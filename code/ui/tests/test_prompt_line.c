@@ -51,11 +51,11 @@ static void expect_line(const char *want, int want_status, const char *msg) {
 
 static void test_keyboard_rebinds_live(void) {
     bind_only("enter");
-    expect_line(CAP("kb_enter"), MOTECH_OK, "a keyboard bound to Enter shows the Enter keycap");
+    expect_line(CAP("=ENTER"), MOTECH_OK, "a keyboard bound to Enter shows the Enter keycap");
     bind_only("f5");
-    expect_line(CAP("kb_f5"), MOTECH_OK, "a keyboard shows the key bound to confirm");
+    expect_line(CAP("=F5"), MOTECH_OK, "a keyboard shows the key bound to confirm");
     bind_only("space");
-    expect_line(CAP("kb_space"), MOTECH_OK, "a rebind shows on the next read with no rebuild");
+    expect_line(CAP("=SPACE"), MOTECH_OK, "a rebind shows on the next read with no rebuild");
     bind_only("mouse2");
     expect_line(CAP("mouse_right"), MOTECH_OK, "a mouse button shows its own cap");
     motech_config_unbind_all(IN_Config());
@@ -77,7 +77,7 @@ static void test_pad_families_and_layouts(void) {
               "the line fits the room of a prompt line");
         expect_line(want, MOTECH_OK, "a pad shows the button its family and layout press for confirm");
         (void)prompt_confirm_cap(seen[i], sizeof seen[i]);
-        check(strstr(seen[i], "kb_") == nullptr, "a pad ignores the keyboard bind");
+        check(strcmp(seen[i], CAP("=F5")) != 0, "a pad ignores the keyboard bind");
     }
     check(strcmp(seen[0], seen[1]) != 0, "an Xbox pad and a PlayStation pad show different buttons");
     check(IN_SeatFamilySet(0, MOTECH_PROMPT_NINTENDO) == MOTECH_OK &&
@@ -90,7 +90,7 @@ static void test_pad_families_and_layouts(void) {
     expect_line(CAP("switch_b"), MOTECH_OK, "only Player 1 decides the line");
     IN_SeatUnbind(0);
     IN_SeatUnbind(1);
-    expect_line(CAP("kb_f5"), MOTECH_OK, "unplugging the pad returns the line to the keyboard bind");
+    expect_line(CAP("=F5"), MOTECH_OK, "unplugging the pad returns the line to the keyboard bind");
 }
 
 /* A pad is connected and Player 1 then touches the keyboard or the mouse: the line shows the confirm key, the pad prompt
@@ -100,14 +100,14 @@ static void test_line_follows_the_last_device(void) {
     check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK, "Player 1 has an Xbox pad");
     expect_line(CAP("xbox_a"), MOTECH_OK, "a connected pad shows its button before any key");
     InTest_Key(SDL_SCANCODE_DOWN, true);
-    expect_line(CAP("kb_f5"), MOTECH_OK, "a key press brings the confirm key back over the pad button");
+    expect_line(CAP("=F5"), MOTECH_OK, "a key press brings the confirm key back over the pad button");
     IN_SeatInputPad(0);
     expect_line(CAP("xbox_a"), MOTECH_OK, "pad input brings the pad button back");
     SDL_Event motion = {0};
     motion.type = SDL_EVENT_MOUSE_MOTION;
     motion.motion.xrel = 2.0f;
     IN_SdlEvent(&motion);
-    expect_line(CAP("kb_f5"), MOTECH_OK, "mouse motion brings the confirm key back over the pad button");
+    expect_line(CAP("=F5"), MOTECH_OK, "mouse motion brings the confirm key back over the pad button");
     IN_SeatUnbind(0);
 }
 
@@ -121,7 +121,7 @@ static void test_strap_names_the_options_input(void) {
           "a strap with no key bound keeps its words alone");
     check(IN_KeymapAssignMenu(IN_Config(), "f5", IN_MENU_OPTIONS) == MOTECH_OK &&
               prompt_strap("OPTIONS", line, sizeof line) == MOTECH_OK &&
-              !strcmp(line, "OPTIONS " MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK),
+              !strcmp(line, "OPTIONS " MWUI_CAP_MARK "cap/=F5" MWUI_CAP_MARK),
           "the strap shows the key bound to the options input");
     check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK && prompt_strap("OPTIONS", line, sizeof line) == MOTECH_OK &&
               !strcmp(line, "OPTIONS"),
@@ -149,7 +149,7 @@ static void test_confirm_cap(void) {
     motech_config_unbind_all(IN_Config());
     check(prompt_confirm_cap(cap, sizeof cap) == MOTECH_ERR_NOT_FOUND && cap[0] == '\0', "an unbound confirm has no cap");
     bind_only("f5");
-    check(prompt_confirm_cap(cap, sizeof cap) == MOTECH_OK && !strcmp(cap, MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK),
+    check(prompt_confirm_cap(cap, sizeof cap) == MOTECH_OK && !strcmp(cap, MWUI_CAP_MARK "cap/=F5" MWUI_CAP_MARK),
           "the keyboard shows its confirm key alone");
     check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK && prompt_confirm_cap(cap, sizeof cap) == MOTECH_OK &&
               !strcmp(cap, MWUI_CAP_MARK "cap/xbox_a" MWUI_CAP_MARK),
@@ -170,8 +170,8 @@ static void test_turn_lines_match_the_family(void) {
     check(IN_KeymapAssignMenu(IN_Config(), "a", IN_MENU_LEFT) == MOTECH_OK &&
               IN_KeymapAssignMenu(IN_Config(), "d", IN_MENU_RIGHT) == MOTECH_OK &&
               prompt_turn(0, first, sizeof first) == MOTECH_OK && prompt_turn(1, second, sizeof second) == MOTECH_OK &&
-              !strcmp(first, "PRESS " MWUI_CAP_MARK "cap/kb_a" MWUI_CAP_MARK) &&
-              !strcmp(second, "OR " MWUI_CAP_MARK "cap/kb_d" MWUI_CAP_MARK),
+              !strcmp(first, "PRESS " MWUI_CAP_MARK "cap/=A" MWUI_CAP_MARK) &&
+              !strcmp(second, "OR " MWUI_CAP_MARK "cap/=D" MWUI_CAP_MARK),
           "the keyboard reads its own keys and no stick");
     check(IN_SeatFamilySet(0, MOTECH_PROMPT_XBOX) == MOTECH_OK && prompt_turn(0, first, sizeof first) == MOTECH_OK &&
               prompt_turn(1, second, sizeof second) == MOTECH_OK && !strcmp(first, "PRESS LEFT") && !strcmp(second, "OR RIGHT"),
@@ -201,7 +201,7 @@ static void test_refusals(void) {
     char *volatile out = room;
     volatile size_t huge = (size_t)INT_MAX + 1u;
     bind_only("f5");
-    check(prompt_confirm_cap(out, huge) == MOTECH_OK && !strcmp(room, CAP("kb_f5")),
+    check(prompt_confirm_cap(out, huge) == MOTECH_OK && !strcmp(room, CAP("=F5")),
           "a huge capacity holds the line");
 }
 

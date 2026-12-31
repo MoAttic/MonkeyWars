@@ -249,9 +249,9 @@ static void old_pk3_refused(const InstGame *game) {
          "a pk3 of an earlier release is refused as older"},
         {"ragewars-us-rev1-recipe-1 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER,
          "a pk3 whose models hold their scale in cartridge order is refused as older"},
-        {"ragewars-us-rev1-recipe-20 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER,
+        {"ragewars-us-rev1-recipe-30 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_OLDER,
          "a pk3 of another recipe is refused, however its number begins"},
-        {"ragewars-us-rev1-recipe-2 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_DAMAGED,
+        {"ragewars-us-rev1-recipe-3 2026-12-23T00:00:00Z monkeywars 1.1.0", INST_ASSETS_DAMAGED,
          "a pk3 of the recipe passes the version and is checked for its media"},
     };
     static InstManifest manifest;
@@ -278,7 +278,7 @@ static void media_pk3(const InstGame *game, const char *pk3, int format, const c
     static const char *const required[] = {
         "data/catalog.json", "data/audio/cues.json", "audio/music/0052.mid", "data/music/0052.json",
         "textures/ui/0000.png", "fonts/menu_font.png", "fonts/prompt_font.png", "fonts/hud_font.png",
-        "data/ui/buttons/atlas.json", "data/ui_menu_font.bin", "data/ui_prompt_font.bin",
+        "data/ui/buttons/atlas.json", "data/ui/buttons/cap-metrics.json", "data/ui_menu_font.bin", "data/ui_prompt_font.bin",
         "data/ui_hud_font_widths.bin", "textures/ui/focus_bar.png", "textures/ui/cursor.png",
         "textures/ui/cursor_hover.png", "textures/ui/cursor_tekbow.png", "textures/ui/cursor_tekbow_hover.png",
         "textures/ui/logo.png", "textures/ui/rock.png", "textures/ui/rock_inset.png",
@@ -318,10 +318,10 @@ static void older_pack_refused(const InstGame *real) {
                "a pack of an earlier release is stale");
     Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "an older pack is extracted again");
     media_pk3(&game, pk3, INST_FORMAT,
-              "ragewars-us-rev1-recipe-2 2026-12-23T00:00:00Z monkeywars 1.1.0");
+              "ragewars-us-rev1-recipe-3 2026-12-23T00:00:00Z monkeywars 1.1.0");
     Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OK, "the current pack is current");
     Test_Check(inst_assets_pack_kept(&game, user, game.dumps->id), "a current pack is kept");
-    media_pk3(&game, pk3, 4, "ragewars-us-rev1-recipe-2 2026-12-23T00:00:00Z monkeywars 1.1.0");
+    media_pk3(&game, pk3, 4, "ragewars-us-rev1-recipe-3 2026-12-23T00:00:00Z monkeywars 1.1.0");
     Test_Check(inst_assets_check(&a, &game, user, NULL) == INST_ASSETS_OLDER, "another format never plays, however high its number");
     Test_Check(!inst_assets_pack_kept(&game, user, game.dumps->id), "it is extracted again");
     Test_Check(!remove(pk3), "drop the fallback pack");

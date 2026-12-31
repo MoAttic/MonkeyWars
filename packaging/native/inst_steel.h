@@ -2,8 +2,8 @@
 #ifndef INST_STEEL_H
 #define INST_STEEL_H
 /**
- * @module The steel button cap pack: the five pictures of images/ui/buttons and the index data/ui/buttons/atlas.json of
- * the UI asset folder, embedded in the installer and written below a staging folder.
+ * @module The button prompt pack: the pictures of textures/ui/buttons and the two tables of data/ui/buttons of the UI asset
+ * folder, embedded in the installer and written below a staging folder.
  */
 #include "packaging/native/inst_images.h"
 
@@ -13,11 +13,11 @@
 /** The folder of the pack index, JSON files belonging under data. */
 #define INST_STEEL_DATA_DIR "data/ui/buttons"
 
-/** The number of files in the pack: atlas.json, atlas.png, cap-left.png, cap-middle.png, cap-right.png and font.png. */
-#define INST_STEEL_FILES 6
+/** The number of files in the pack: the atlas, the font, three slices in each of three styles, and two tables. */
+#define INST_STEEL_FILES 13
 
 /**
- * Writes the six steel cap files below a staging folder, making the folders they need.
+ * Writes the button prompt files below a staging folder, making the folders they need.
  *
  * @param stage The staging folder, which already exists.
  * @param write Writes one new file.

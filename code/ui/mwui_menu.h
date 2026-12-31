@@ -260,7 +260,7 @@ enum { MWUI_WINDOW_ARENA = 2 };
  * callback is not asked. */
 #define MWUI_LITERAL_PREFIX '='
 
-/* A line may hold one keycap among its words: the image key of a steel cap ("cap/kb_enter") between two of these marks.
+/* A line may hold one keycap among its words: the image key of a steel cap ("cap/=ENTER") between two of these marks.
  * The cap is drawn in place of the marks and the key, as tall as the line. */
 #define MWUI_CAP_MARK "\002"
 

@@ -62,112 +62,242 @@ int steel_icon_exists(const char *name) {
     return name && icon_index(need_pack(), name) >= 0;
 }
 
-static const SteelGlyphRec *glyph_of(const SteelPack *pack, char ch) {
+/** The character that stands for broken UTF-8. */
+enum { BROKEN_CHAR = 0xFFFD };
+
+/** The bytes that follow a lead byte, or -1 for a byte that leads nothing. */
+static int bytes_after(unsigned char lead)
+{
+    if (lead < 0x80u)
+        return 0;
+    if (lead < 0xC2u || lead > 0xF4u)
+        return -1;
+    if (lead < 0xE0u)
+        return 1;
+    return lead < 0xF0u ? 2 : 3;
+}
+
+uint32_t steel_next_char(const char **text)
+{
+    static const uint32_t least[] = {0u, 0x80u, 0x800u, 0x10000u};
+    static const uint8_t lead_bits[] = {0x7Fu, 0x1Fu, 0x0Fu, 0x07u};
+    const char *at = *text;
+    const unsigned char lead = (unsigned char)*at++;
+    const int after = bytes_after(lead);
+    uint32_t value = after < 0 ? 0u : (uint32_t)lead & lead_bits[after];
+    int read = 0;
+    for (; read < after && ((unsigned char)*at & 0xC0u) == 0x80u; ++read)
+        value = (value << 6u) | ((unsigned char)*at++ & 0x3Fu);
+    *text = at;
+    if (after < 0 || read < after)
+        return BROKEN_CHAR;
+    return value < least[after] ? BROKEN_CHAR : value;
+}
+
+/** Appends a character as UTF-8 and ends the text there. The room is the caller's to know. */
+static void append_char(char *text, uint32_t ch)
+{
+    static const uint8_t leads[] = {0x00u, 0xC0u, 0xE0u, 0xF0u};
+    int after = 0;
+    if (ch >= 0x80u)
+        after = ch < 0x800u ? 1 : 2;
+    if (ch >= 0x10000u)
+        after = 3;
+    text += strlen(text);
+    *text++ = (char)(leads[after] | (ch >> (6u * (unsigned)after)));
+    while (after-- > 0)
+        *text++ = (char)(0x80u | ((ch >> (6u * (unsigned)after)) & 0x3Fu));
+    *text = '\0';
+}
+
+/** The capital of a letter of ASCII or Latin-1, any other character as it is. */
+static uint32_t capital_of(uint32_t ch)
+{
+    if (ch == 0xF7u)
+        return ch; /* the division sign stands among the accented letters */
+    const bool ascii = ch >= 'a' && ch <= 'z';
+    const bool accented = ch >= 0xE0u && ch <= 0xFEu;
+    return ascii || accented ? ch - 0x20u : ch;
+}
+
+static const SteelGlyphRec *glyph_of(const SteelPack *pack, uint32_t ch)
+{
     for (int i = 0; i < pack->glyph_count; ++i)
         if (pack->glyphs[i].ch == ch)
             return &pack->glyphs[i];
     return NULL;
 }
 
-/* The clear steel left and right of the text of a blank cap, both sides together. */
-enum { BLANK_MARGIN = 8 };
-
-static int text_width(const SteelPack *pack, const char *code) {
+/** The columns a word takes. The last column of a letter is the gap to the next one, so the word ends one before it. */
+static int text_width(const SteelPack *pack, const char *word)
+{
     int w = 0;
-    for (const char *p = code; *p; ++p) {
-        const SteelGlyphRec *g = glyph_of(pack, *p);
-        w += (g ? g->w : 0) + (p != code);
+    for (const char *p = word; *p;) {
+        const SteelGlyphRec *g = glyph_of(pack, steel_next_char(&p));
+        w += g ? g->w : 0;
     }
-    return w;
+    return w > 0 ? w - 1 : 0;
 }
 
-void steel_cap_blank(const char *text, SteelCap *out) {
-    int n = 0;
-    if (!out)
-        return;
-    const SteelPack *pack = need_pack();
+/** The width of a cap drawn for a word, whatever the word is. */
+static int drawn_width(const SteelPack *pack, SteelStyle style, const char *word)
+{
+    const SteelSlices *slices = &pack->slices[style];
+    const int w = text_width(pack, word) + 2 * slices->pad;
+    return w < slices->least_w ? slices->least_w : w;
+}
+
+int steel_word_width(const SteelPack *pack, SteelStyle style, const char *word)
+{
+    int length = 0;
+    for (const char *p = word; *p; ++length)
+        if (!glyph_of(pack, steel_next_char(&p)))
+            return 0;
+    const int w = drawn_width(pack, style, word);
+    const bool held = length > 0 && length <= STEEL_CODE_MAX;
+    return held && w <= STEEL_CAP_MAX_W ? w : 0;
+}
+
+/** The drawn key of any text in one pack. */
+static void key_of_text(const SteelPack *pack, const char *text, SteelCap *out)
+{
     memset(out, 0, sizeof *out);
-    int follow = 0; /* UTF-8 bytes still owed to the character already counted */
-    for (const char *p = text ? text : ""; *p && n < STEEL_CODE_MAX; ++p) {
-        const unsigned char byte = (unsigned char)*p;
-        if (follow > 0 && (byte & 0xC0u) == 0x80u) {
-            --follow;
-            continue;
-        }
-        if (byte >= 0xF0u)
-            follow = 3;
-        else if (byte >= 0xE0u)
-            follow = 2;
-        else
-            follow = byte >= 0xC0u ? 1 : 0;
-        const bool lower = byte >= 'a' && byte <= 'z';
-        const char ch = (char)(lower ? byte - 'a' + 'A' : byte);
-        out->code[n] = glyph_of(pack, ch) ? ch : '?';
-        if (text_width(pack, out->code) + BLANK_MARGIN > STEEL_CAP_MAX_W) {
-            out->code[n] = '\0';
+    const char *p = text ? text : "";
+    for (int n = 0; *p && n < STEEL_CODE_MAX; ++n) {
+        const uint32_t ch = capital_of(steel_next_char(&p));
+        const size_t length = strlen(out->code);
+        append_char(out->code, glyph_of(pack, ch) ? ch : '?');
+        if (drawn_width(pack, STEEL_STYLE_KEY, out->code) > STEEL_CAP_MAX_W) {
+            out->code[length] = '\0';
             break;
         }
-        ++n;
     }
-    if (!n)
+    if (!out->code[0])
         out->code[0] = '?';
 }
 
-/* A pack icon when the name is in the pack, else a blank cap with the fallback code. */
-static int icon_or_blank(SteelCap *out, const char *name, const char *fallback) {
+void steel_cap_blank(const char *text, SteelCap *out) {
+    if (out)
+        key_of_text(need_pack(), text, out);
+}
+
+/* The cap of a pack icon. Every name a lookup gives is in k_icon_names, which the pack holds. */
+static int put_icon(SteelCap *out, const char *name) {
     if (!out)
         return -1;
-    if (name && steel_icon_exists(name)) {
-        set_icon(out, name);
-        return 1;
-    }
-    steel_cap_blank(fallback, out);
+    set_icon(out, name);
+    return 1;
+}
+
+/* The drawn key of a label. */
+static int put_word(SteelCap *out, const char *text) {
+    if (!out)
+        return -1;
+    steel_cap_blank(text, out);
     return 0;
 }
 
-/* ---- keyboard: USB usage numbers, the scancode numbering of SDL ---- */
-static const struct { int code; const char *icon; } k_keys[] = {
-    {40, "kb_enter"}, {41, "kb_escape"}, {42, "kb_backspace"}, {43, "kb_tab"}, {44, "kb_space"},
-    {45, "kb_minus"}, {46, "kb_equals"}, {47, "kb_leftbracket"}, {48, "kb_rightbracket"},
-    {49, "kb_backslash"}, {51, "kb_semicolon"}, {52, "kb_apostrophe"}, {53, "kb_grave"},
-    {54, "kb_comma"}, {55, "kb_period"}, {56, "kb_slash"}, {57, "kb_capslock"},
-    {70, "kb_printscreen"}, {71, "kb_scrolllock"}, {72, "kb_pause"}, {73, "kb_insert"}, {74, "kb_home"},
-    {75, "kb_pageup"}, {76, "kb_delete"}, {77, "kb_end"}, {78, "kb_pagedown"},
-    {79, "kb_right"}, {80, "kb_left"}, {81, "kb_down"}, {82, "kb_up"}, {83, "kb_numlock"},
-    {84, "kb_kp_divide"}, {85, "kb_kp_multiply"}, {86, "kb_kp_minus"}, {87, "kb_kp_plus"},
-    {88, "kb_kp_enter"}, {99, "kb_kp_period"}, {103, "kb_kp_equals"}, {101, "kb_menu"},
-    {224, "kb_lctrl"}, {225, "kb_lshift"}, {226, "kb_lalt"}, {227, "kb_super"},
-    {228, "kb_rctrl"}, {229, "kb_rshift"}, {230, "kb_ralt"}, {231, "kb_super"},
+/* The icon where a pad has one, else the label. */
+static int put_either(SteelCap *out, const char *name, const char *label) {
+    return name ? put_icon(out, name) : put_word(out, label);
+}
+
+/* ---- the names of the pack ---- */
+static const char *const k_icon_names[] = {
+    "mouse_left", "mouse_right", "mouse_middle", "mouse_wheel_up", "mouse_wheel_down",
+    "mouse_look_up", "mouse_look_down", "mouse_look_left", "mouse_look_right", "mouse_4",
+    "mouse_5", "legacy_a", "legacy_b", "legacy_z", "legacy_start",
+    "legacy_c_up", "legacy_c_down", "legacy_c_left", "legacy_c_right", "legacy_l",
+    "legacy_r", "legacy_stick", "legacy_stick_up", "legacy_stick_down", "legacy_stick_left",
+    "legacy_stick_right", "legacy_dpad", "legacy_dpad_up", "legacy_dpad_down", "legacy_dpad_left",
+    "legacy_dpad_right", "xbox_a", "xbox_b", "xbox_x", "xbox_y",
+    "xbox_lb", "xbox_rb", "xbox_lt", "xbox_rt", "xbox_view",
+    "xbox_menu", "xbox_guide", "xbox_share", "ps_cross", "ps_circle",
+    "ps_square", "ps_triangle", "ps_l1", "ps_r1", "ps_l2",
+    "ps_r2", "ps_create", "ps_options", "ps_touchpad", "ps_home",
+    "switch_a", "switch_b", "switch_x", "switch_y", "switch_l",
+    "switch_r", "switch_zl", "switch_zr", "switch_plus", "switch_minus",
+    "switch_home", "switch_capture", "pad_stick_l", "pad_stick_l_click", "pad_stick_l_up",
+    "pad_stick_l_down", "pad_stick_l_left", "pad_stick_l_right", "pad_stick_r", "pad_stick_r_click",
+    "pad_stick_r_up", "pad_stick_r_down", "pad_stick_r_left", "pad_stick_r_right", "pad_dpad",
+    "pad_dpad_up", "pad_dpad_down", "pad_dpad_left", "pad_dpad_right",
 };
 
+/* ---- keyboard: USB usage numbers, the scancode numbering of SDL ---- */
+/* The word each key shows, by its scancode and by the name the config binds. A key that is not here shows its name. */
+static const struct { int code; const char *name, *word; } k_keys[] = {
+    {40, "enter", "ENTER"}, {41, "escape", "ESC"}, {42, "backspace", "BKSP"}, {43, "tab", "TAB"},
+    {44, "space", "SPACE"}, {45, "minus", "-"}, {46, "equals", "="}, {47, "leftbracket", "["},
+    {48, "rightbracket", "]"}, {49, "backslash", "\\"}, {51, "semicolon", ";"}, {52, "apostrophe", "'"},
+    {52, "quote", "'"}, {53, "grave", "`"}, {54, "comma", ","}, {55, "period", "."},
+    {56, "slash", "/"}, {57, "capslock", "CAPS"}, {70, "printscreen", "PRINT"}, {71, "scrolllock", "SCROLL"},
+    {72, "pause", "PAUSE"}, {73, "insert", "INS"}, {74, "home", "HOME"}, {75, "pageup", "PGUP"},
+    {76, "delete", "DEL"}, {77, "end", "END"}, {78, "pagedown", "PGDN"}, {79, "right", "\u2192"},
+    {80, "left", "\u2190"}, {81, "down", "\u2193"}, {82, "up", "\u2191"}, {83, "numlock", "NUM LOCK"},
+    {84, "kp_divide", "NUM /"}, {85, "kp_multiply", "NUM *"}, {86, "kp_minus", "NUM -"}, {87, "kp_plus", "NUM +"},
+    {88, "kp_enter", "NUM ENTER"}, {89, "kp_1", "NUM 1"}, {90, "kp_2", "NUM 2"}, {91, "kp_3", "NUM 3"},
+    {92, "kp_4", "NUM 4"}, {93, "kp_5", "NUM 5"}, {94, "kp_6", "NUM 6"}, {95, "kp_7", "NUM 7"},
+    {96, "kp_8", "NUM 8"}, {97, "kp_9", "NUM 9"}, {98, "kp_0", "NUM 0"}, {99, "kp_period", "NUM ."},
+    {103, "kp_equals", "NUM ="}, {101, "menu", "MENU"}, {224, "lctrl", "LCTRL"}, {225, "lshift", "LSHIFT"},
+    {226, "lalt", "LALT"}, {227, "super", "WIN"}, {228, "rctrl", "RCTRL"}, {229, "rshift", "RSHIFT"},
+    {230, "ralt", "RALT"}, {231, "super", "WIN"},
+};
+
+enum { KEY_CODES = 232, KEY_WORD_MAX = 16 }; /* one past the last scancode of a keyboard, and the room of its word */
+
+/** Writes the word of a scancode. Returns false for a scancode no key has. */
+static bool key_word(int sc, char word[KEY_WORD_MAX])
+{
+    if (sc >= 4 && sc <= 29)
+        put_text(word, KEY_WORD_MAX, "%c", 'A' + (sc - 4));
+    else if (sc >= 30 && sc <= 39)
+        put_text(word, KEY_WORD_MAX, "%d", (sc - 29) % 10);
+    else if (sc >= 58 && sc <= 69)
+        put_text(word, KEY_WORD_MAX, "F%d", sc - 57);
+    else if (sc >= 104 && sc <= 115)
+        put_text(word, KEY_WORD_MAX, "F%d", sc - 91);
+    else {
+        for (int i = 0; i < COUNT(k_keys); ++i)
+            if (k_keys[i].code == sc) {
+                put_text(word, KEY_WORD_MAX, "%s", k_keys[i].word);
+                return true;
+            }
+        return false;
+    }
+    return true;
+}
+
 int steel_cap_for_key(int sc, SteelCap *out) {
-    char name[STEEL_NAME_MAX], code[16];
-    if (sc >= 4 && sc <= 29) {
-        put_text(name, sizeof name, "kb_%c", 'a' + (sc - 4));
-        return icon_or_blank(out, name, name + 3);
+    char word[KEY_WORD_MAX];
+    if (!key_word(sc, word))
+        put_text(word, sizeof word, "K%d", sc);
+    return put_word(out, word);
+}
+
+/** Whether the pack holds a name. */
+static bool names_icon(const char *name)
+{
+    for (int i = 0; i < COUNT(k_icon_names); ++i)
+        if (!strcmp(k_icon_names[i], name))
+            return true;
+    return false;
+}
+
+bool steel_pack_complete(const SteelPack *pack)
+{
+    for (int i = 0; i < COUNT(k_icon_names); ++i)
+        if (icon_index(pack, k_icon_names[i]) < 0)
+            return false;
+    for (int i = 0; i < pack->icon_count; ++i)
+        if (!names_icon(pack->icons[i].name))
+            return false;
+    for (int sc = 0; sc < KEY_CODES; ++sc) {
+        char word[KEY_WORD_MAX];
+        if (key_word(sc, word) && steel_word_width(pack, STEEL_STYLE_KEY, word) == 0)
+            return false;
     }
-    if (sc >= 30 && sc <= 39) {
-        put_text(name, sizeof name, "kb_%d", (sc - 29) % 10);
-        return icon_or_blank(out, name, name + 3);
-    }
-    if (sc >= 58 && sc <= 69) {
-        put_text(name, sizeof name, "kb_f%d", sc - 57);
-        return icon_or_blank(out, name, name + 3);
-    }
-    if (sc >= 104 && sc <= 115) {
-        put_text(name, sizeof name, "kb_f%d", sc - 91);
-        return icon_or_blank(out, name, name + 3);
-    }
-    if (sc >= 89 && sc <= 98) {
-        put_text(name, sizeof name, "kb_kp_%d", sc == 98 ? 0 : sc - 88);
-        put_text(code, sizeof code, "KP%d", sc == 98 ? 0 : sc - 88);
-        return icon_or_blank(out, name, code);
-    }
-    put_text(code, sizeof code, "K%d", sc);
-    for (int i = 0; i < COUNT(k_keys); ++i)
-        if (k_keys[i].code == sc)
-            return icon_or_blank(out, k_keys[i].icon, code);
-    return icon_or_blank(out, NULL, code);
+    /* What an odd label is made of beside the letters and digits of the keys. */
+    return glyph_of(pack, ' ') && glyph_of(pack, '?');
 }
 
 /* ---- mouse ---- */
@@ -175,25 +305,28 @@ int steel_cap_for_mouse_button(int button, SteelCap *out) {
     char code[16];
     put_text(code, sizeof code, "M%d", button);
     switch (button) {
-    case 1: return icon_or_blank(out, "mouse_left", code);
-    case 2: return icon_or_blank(out, "mouse_middle", code);
-    case 3: return icon_or_blank(out, "mouse_right", code);
-    case 4: return icon_or_blank(out, "mouse_4", code);
-    case 5: return icon_or_blank(out, "mouse_5", code);
-    case IN_CODE_WHEEL_UP: return icon_or_blank(out, "mouse_wheel_up", "WHL+");
-    case IN_CODE_WHEEL_DOWN: return icon_or_blank(out, "mouse_wheel_down", "WHL-");
-    default: return icon_or_blank(out, NULL, code);
+    case 1: return put_icon(out, "mouse_left");
+    case 2: return put_icon(out, "mouse_middle");
+    case 3: return put_icon(out, "mouse_right");
+    case 4: return put_icon(out, "mouse_4");
+    case 5: return put_icon(out, "mouse_5");
+    case IN_CODE_WHEEL_UP: return put_icon(out, "mouse_wheel_up");
+    case IN_CODE_WHEEL_DOWN: return put_icon(out, "mouse_wheel_down");
+    default: return put_word(out, code);
     }
 }
 
 /* ---- gamepads: SDL gamepad button numbers, then axes ---- */
 enum { PAD_BUTTONS = 21 };
 static const char *const k_dpad[4] = {"pad_dpad_up", "pad_dpad_down", "pad_dpad_left", "pad_dpad_right"};
+static const char *const k_classic_dpad[4] = {"legacy_dpad_up", "legacy_dpad_down", "legacy_dpad_left",
+                                              "legacy_dpad_right"};
 /* The keyboard family has no pad of its own: it shows pad inputs as Xbox (pad_family). The generic family has no art and
- * no row here: its buttons are blank caps of MoTech's numbered labels. */
+ * no row here: its buttons are drawn keys of MoTech's numbered labels. */
 static const char *const k_pad_buttons[INPUT_FAMILY_COUNT][PAD_BUTTONS] = {
     [INPUT_FAMILY_XBOX] = {"xbox_a", "xbox_b", "xbox_x", "xbox_y", "xbox_view", "xbox_guide", "xbox_menu",
-                                "pad_stick_l_click", "pad_stick_r_click", "xbox_lb", "xbox_rb"},
+                                "pad_stick_l_click", "pad_stick_r_click", "xbox_lb", "xbox_rb", NULL, NULL, NULL, NULL,
+                                "xbox_share"},
     /* Switch: SDL names the face buttons by position, the pad labels them the Nintendo way. */
     [INPUT_FAMILY_SWITCH] = {"switch_b", "switch_a", "switch_y", "switch_x", "switch_minus", "switch_home",
                                   "switch_plus", "pad_stick_l_click", "pad_stick_r_click", "switch_l", "switch_r",
@@ -216,15 +349,15 @@ int steel_cap_for_pad_button(InputFamily family, int button, SteelCap *out) {
     put_text(code, sizeof code, "B%d", button);
     family = pad_family(family);
     if (family == INPUT_FAMILY_GENERIC) {
-        /* A generic joystick numbers its buttons and the pack has no art for them: a blank cap of MoTech's label. */
+        /* A generic joystick numbers its buttons and the pack has no art for them: a drawn key of MoTech's label. */
         const char *label = motech_prompt_physical_label(MOTECH_PROMPT_GENERIC, button);
-        return icon_or_blank(out, NULL, label ? label : code);
+        return put_word(out, label ? label : code);
     }
     if (button >= 11 && button <= 14)
-        return icon_or_blank(out, k_dpad[button - 11], code);
+        return put_icon(out, (family == INPUT_FAMILY_LEGACY ? k_classic_dpad : k_dpad)[button - 11]);
     if (button >= 0 && button < PAD_BUTTONS)
-        return icon_or_blank(out, k_pad_buttons[family][button], code);
-    return icon_or_blank(out, NULL, code);
+        return put_either(out, k_pad_buttons[family][button], code);
+    return put_word(out, code);
 }
 
 int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out) {
@@ -233,30 +366,27 @@ int steel_cap_for_pad_axis(InputFamily family, int axis, int dir, SteelCap *out)
         [INPUT_FAMILY_PS4] = {"ps_l2", "ps_r2"},      [INPUT_FAMILY_LEGACY] = {"legacy_z", "legacy_z"},
     };
     static const char *const c_buttons[2][2] = {{"legacy_c_left", "legacy_c_right"}, {"legacy_c_up", "legacy_c_down"}};
-    static const char *const names[4] = {"LS", "LS", "RS", "RS"};
-    static const char *const sides[4][2] = {{"L", "R"}, {"U", "D"}, {"L", "R"}, {"U", "D"}};
     char code[16], name[STEEL_NAME_MAX];
     family = pad_family(family);
     if (axis == 4 || axis == 5)
-        return icon_or_blank(out, triggers[family][axis - 4], axis == 4 ? "LT" : "RT"); /* generic: no art, blank cap */
+        return put_either(out, triggers[family][axis - 4], axis == 4 ? "LT" : "RT"); /* generic: no art, a drawn key */
     if (axis >= 0 && axis < 4) {
         const int side = dir > 0 ? 1 : 0;
-        if (family == INPUT_FAMILY_LEGACY) {
-            if (axis >= 2)
-                return icon_or_blank(out, c_buttons[axis - 2][side], "C");
-            return icon_or_blank(out, "legacy_stick", "LS");
-        }
-        put_text(code, sizeof code, "%s-%s", names[axis], sides[axis][side]);
+        if (family == INPUT_FAMILY_LEGACY && axis >= 2)
+            return put_icon(out, c_buttons[axis - 2][side]);
         const char *direction;
         if (axis % 2)
             direction = side ? "down" : "up";
         else
             direction = side ? "right" : "left";
-        put_text(name, sizeof name, "pad_stick_%c_%s", axis < 2 ? 'l' : 'r', direction);
-        return icon_or_blank(out, name, code);
+        if (family == INPUT_FAMILY_LEGACY)
+            put_text(name, sizeof name, "legacy_stick_%s", direction);
+        else
+            put_text(name, sizeof name, "pad_stick_%c_%s", axis < 2 ? 'l' : 'r', direction);
+        return put_icon(out, name);
     }
     put_text(code, sizeof code, "A%d%c", axis, dir > 0 ? '+' : '-');
-    return icon_or_blank(out, NULL, code);
+    return put_word(out, code);
 }
 
 /* "mouse1" to "mouse9". */
@@ -269,7 +399,6 @@ static bool is_mouse_name(const char *name)
 }
 
 int steel_cap_for_key_name(const char *name, SteelCap *out) {
-    char icon[STEEL_NAME_MAX];
     if (!out)
         return -1;
     memset(out, 0, sizeof *out);
@@ -284,13 +413,14 @@ int steel_cap_for_key_name(const char *name, SteelCap *out) {
             button = 2;
         return steel_cap_for_mouse_button(button, out);
     }
-    const int n = snprintf(icon, sizeof icon, "kb_%s", name);
-    /* A name too long for any icon is never cut to one that might exist. */
-    return icon_or_blank(out, n > 0 && (size_t)n < sizeof icon ? icon : NULL, name);
+    for (int i = 0; i < COUNT(k_keys); ++i)
+        if (!strcmp(k_keys[i].name, name))
+            return put_word(out, k_keys[i].word);
+    return put_word(out, name);
 }
 
 void steel_cap_for_prompt(InputFamily family, PromptGlyph glyph, SteelCap *out) {
-    icon_or_blank(out, button_icon_cap_name(family, glyph), button_icon_label(family, glyph));
+    (void)put_either(out, button_icon_cap_name(family, glyph), button_icon_label(family, glyph));
 }
 
 /* The menu target each prompt glyph stands for, or -1 where the game's text names a pad button with no menu target. */
@@ -343,7 +473,7 @@ static const SteelIconRec *icon_rec(const SteelPack *pack, const char *name) {
 static int cap_width(const SteelPack *pack, const SteelCap *cap)
 {
     const SteelIconRec *rec = cap->icon[0] ? icon_rec(pack, cap->icon) : NULL;
-    return rec ? rec->w : text_width(pack, cap->code) + BLANK_MARGIN;
+    return rec ? rec->w : drawn_width(pack, STEEL_STYLE_KEY, cap->code);
 }
 
 void steel_cap_size(const SteelCap *cap, int *w, int *h) {
@@ -368,52 +498,57 @@ int steel_cap_inline_trail_gap(const SteelCap *cap, int glyph_spacing) {
     return steel_cap_trail_gap_for_width(w, glyph_spacing);
 }
 
-/* The left end, the repeated middle and the right end of a blank cap. */
-static void render_slices(const SteelPack *p, uint8_t *px, int w)
+/** Lays one texel over another by its opacity. The colours are not multiplied by it. */
+static void lay_texel(uint8_t *under, const uint8_t *over)
+{
+    const unsigned a = over[3], below = (under[3] * (255u - a) + 127u) / 255u, sum = a + below;
+    if (sum == 0u)
+        return;
+    for (int c = 0; c < 3; ++c)
+        under[c] = (uint8_t)((over[c] * a + under[c] * below + sum / 2u) / sum);
+    under[3] = (uint8_t)sum;
+}
+
+/** The left end, the repeated middle and the right end of a drawn cap. */
+static void render_slices(const SteelSlices *s, uint8_t *px, int w)
 {
     for (int y = 0; y < STEEL_CAP_H; ++y) {
         for (int x = 0; x < w; ++x) {
-            const uint8_t *src;
-            if (x < p->left_w)
-                src = p->left + ((size_t)y * (size_t)p->left_w + (size_t)x) * 4u;
-            else if (x >= w - p->right_w)
-                src = p->right + ((size_t)y * (size_t)p->right_w + (size_t)(x - (w - p->right_w))) * 4u;
-            else
-                src = p->mid + (size_t)y * (size_t)p->mid_w * 4u + (size_t)((x - p->left_w) % p->mid_w) * 4u;
-            memcpy(px + ((size_t)y * (size_t)w + (size_t)x) * 4u, src, 4u);
+            const uint8_t *row = s->mid + (size_t)y * (size_t)s->mid_w * 4u;
+            int column = (x - s->left_w) % s->mid_w;
+            if (x < s->left_w) {
+                row = s->left + (size_t)y * (size_t)s->left_w * 4u;
+                column = x;
+            } else if (x >= w - s->right_w) {
+                row = s->right + (size_t)y * (size_t)s->right_w * 4u;
+                column = x - (w - s->right_w);
+            }
+            memcpy(px + ((size_t)y * (size_t)w + (size_t)x) * 4u, row + (size_t)column * 4u, 4u);
         }
     }
 }
 
-/* One glyph of a blank cap's code in one tone, its left edge at x and its top at the row top. */
-static void render_glyph(const SteelPack *p, const SteelGlyphRec *g, const uint8_t *tone, uint8_t *px, int w, int x,
-                         int top)
+/** One letter over the cap, its left edge at x. */
+static void render_glyph(const SteelPack *p, const SteelGlyphRec *g, uint8_t *px, int w, int x)
 {
-    for (int gy = 0; gy < p->font_h; ++gy)
-        for (int gx = 0; gx < g->w; ++gx) {
-            const uint8_t *f = p->font + ((size_t)gy * (size_t)p->font_w + (size_t)(g->x + gx)) * 4u;
-            const int y = top + gy;
-            if (f[3] && y < STEEL_CAP_H && x + gx < w) {
-                uint8_t *d = px + ((size_t)y * (size_t)w + (size_t)(x + gx)) * 4u;
-                d[0] = tone[0], d[1] = tone[1], d[2] = tone[2], d[3] = f[3];
-            }
-        }
+    for (int gy = 0; gy < STEEL_CAP_H; ++gy)
+        for (int gx = 0; gx < g->w && x + gx < w; ++gx)
+            lay_texel(px + ((size_t)gy * (size_t)w + (size_t)(x + gx)) * 4u,
+                      p->font + ((size_t)gy * (size_t)p->font_w + (size_t)(g->x + gx)) * 4u);
 }
 
-/* The code of a blank cap, centred: the shade one row down, then the ink over it. */
-static void render_code(const SteelPack *p, const char *code, uint8_t *px, int w)
+/** The word of a drawn cap, centred. */
+static void render_word(const SteelPack *p, const char *word, uint8_t *px, int w)
 {
-    const int x0 = (w - text_width(p, code)) / 2;
-    for (int pass = 0; pass < 2; ++pass) {
-        const uint8_t *tone = pass ? p->ink : p->shade;
-        int x = x0;
-        for (const char *c = code; *c; ++c) {
-            const SteelGlyphRec *g = glyph_of(p, *c);
-            if (!g)
-                continue;
-            render_glyph(p, g, tone, px, w, x, 3 + (pass ? 0 : 1));
-            x += g->w + 1;
-        }
+    const int room = w - text_width(p, word);
+    int x = room > 0 ? room / 2 : 0;
+    for (const char *c = word; *c;) {
+        const SteelGlyphRec *g = glyph_of(p, steel_next_char(&c));
+        if (!g)
+            continue;
+        if (g->ch != ' ')
+            render_glyph(p, g, px, w, x);
+        x += g->w;
     }
 }
 
@@ -421,14 +556,14 @@ static void render_code(const SteelPack *p, const char *code, uint8_t *px, int w
 static void render_base(const SteelPack *p, const SteelCap *cap, uint8_t *px, int w) {
     const SteelIconRec *rec = cap->icon[0] ? icon_rec(p, cap->icon) : NULL;
     memset(px, 0, (size_t)w * STEEL_CAP_H * 4u);
-    if (rec) {
+    if (rec && !rec->word[0]) {
         for (int y = 0; y < rec->h; ++y)
             memcpy(px + (size_t)y * (size_t)w * 4u, p->atlas + ((size_t)(rec->y + y) * (size_t)p->atlas_w + (size_t)rec->x) * 4u,
                    (size_t)rec->w * 4u);
         return;
     }
-    render_slices(p, px, w);
-    render_code(p, cap->code, px, w);
+    render_slices(&p->slices[rec ? rec->style : STEEL_STYLE_KEY], px, w);
+    render_word(p, rec ? rec->word : cap->code, px, w);
 }
 
 /* Composes a cap of one pack at an integer scale. The arguments are checked by the callers. */
@@ -462,7 +597,7 @@ void steel_cap_render(const SteelCap *cap, uint8_t *dst, int stride, int scale) 
  * Writes the image key of a cap.
  * @param cap the cap
  * @param key the key buffer of STEEL_CAP_KEY_MAX bytes
- * @return 0 on success, -1 for a missing argument or a blank cap with no code
+ * @return 0 on success, -1 for a missing argument or a drawn key with no word
  */
 int steel_cap_key(const SteelCap *cap, char key[STEEL_CAP_KEY_MAX]) {
     if (!cap || !key)
@@ -481,7 +616,7 @@ int steel_cap_key(const SteelCap *cap, char key[STEEL_CAP_KEY_MAX]) {
  * Reads a key written by steel_cap_key back into a cap.
  * @param key the image key
  * @param out the cap to fill
- * @return 0 on success, -1 when the key is not a cap key or names an icon the pack lacks
+ * @return 0 on success, -1 when the key is not a cap key, names an icon the pack lacks or holds a word no drawn key has
  */
 int steel_cap_from_key(const char *key, SteelCap *out) {
     if (!key || !out)
@@ -490,9 +625,11 @@ int steel_cap_from_key(const char *key, SteelCap *out) {
         return -1;
     memset(out, 0, sizeof *out);
     if (key[4] == MWUI_LITERAL_PREFIX) {
-        if (!key[5] || strlen(key + 5) > STEEL_CODE_MAX)
+        SteelCap drawn;
+        steel_cap_blank(key + 5, &drawn);
+        if (strcmp(drawn.code, key + 5) != 0)
             return -1;
-        put_text(out->code, sizeof out->code, "%s", key + 5); /* the length was checked above */
+        *out = drawn;
         return 0;
     }
     if (strlen(key + 4) >= STEEL_NAME_MAX || !steel_icon_exists(key + 4))
@@ -501,11 +638,11 @@ int steel_cap_from_key(const char *key, SteelCap *out) {
     return 0;
 }
 
-/* The editor's pad numbering: the icon of each of the 26 pad inputs, nullptr where the pack has none. Index 16 to 25 are
- * stick directions and triggers, drawn through steel_cap_for_pad_axis. */
+/* The editor's pad numbering: the icon of each pad button. Index 16 to 25 are stick directions and triggers, drawn
+ * through steel_cap_for_pad_axis. */
 static const char *const k_binding_pads[16] = {
     "xbox_a", "xbox_b", "xbox_x", "xbox_y", "xbox_view", "xbox_menu", "pad_stick_l_click", "pad_stick_r_click",
-    "xbox_lb", "xbox_rb", "pad_dpad_up", "pad_dpad_down", "pad_dpad_left", "pad_dpad_right", "xbox_guide", NULL,
+    "xbox_lb", "xbox_rb", "pad_dpad_up", "pad_dpad_down", "pad_dpad_left", "pad_dpad_right", "xbox_guide", "xbox_share",
 };
 
 /* Reads "pad" and decimal digits, nothing else: no sign, no space. A number past the table stops growing, so no count of
@@ -529,7 +666,7 @@ static bool pad_number(const char *key, unsigned *number)
  * Resolves the cap of one binding key name.
  * @param binding_key the key as the Bindings editor lists it
  * @param out the cap to fill
- * @return 1 for a pack icon, 0 for a blank cap, -1 for an empty or missing key
+ * @return 1 for a pack icon, 0 for a drawn key, -1 for an empty or missing key
  */
 int steel_cap_for_binding(const char *binding_key, SteelCap *out)
 {
@@ -542,20 +679,20 @@ int steel_cap_for_binding(const char *binding_key, SteelCap *out)
     if (!pad_number(binding_key, &pad))
         return steel_cap_for_key_name(binding_key, out);
     if (pad < 16)
-        return icon_or_blank(out, k_binding_pads[pad], pad == 15 ? "MISC" : binding_key);
+        return put_icon(out, k_binding_pads[pad]);
     if (pad < 24) {
         const int axis = (int)(pad - 16) / 2;
         return steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, axis, (pad & 1u) != 0 ? 1 : -1, out);
     }
     if (pad < 26)
         return steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, (int)pad - 20, 1, out);
-    return icon_or_blank(out, NULL, binding_key);
+    return put_word(out, binding_key);
 }
 
 /* ---- the sheet ---- */
 
 enum {
-    SHEET_WIDTH = 1024, /* texels, five of the widest slots to a row */
+    SHEET_WIDTH = 1024, /* texels, four of the widest slots to a row */
     CELL_H = STEEL_CAP_H * STEEL_CAP_SHEET_SCALE,
     SLOT_W = STEEL_CAP_MAX_W * STEEL_CAP_SHEET_SCALE,
     SLOTS_PER_ROW = (SHEET_WIDTH - STEEL_CAP_SHEET_GUTTER) / (SLOT_W + STEEL_CAP_SHEET_GUTTER),
@@ -570,14 +707,17 @@ typedef struct {
 struct SteelSheet {
     MoTechImage image; /* what every cap quad samples */
     uint8_t *px;       /* the pixels of the image */
-    int rows;          /* the rows laid out: the icons, then the band of blank slots */
+    int rows;          /* the rows laid out: the icons, the keys, then the band of slots for odd labels */
     int band_y;        /* the first row of the band */
-    int used;          /* blank slots written */
-    char keys[STEEL_EMIT_SLOTS][STEEL_CAP_KEY_MAX];
+    int used;          /* slots written */
+    char words[STEEL_EMIT_SLOTS][STEEL_CODE_BYTES];
+    int key_count; /* the keys of the keyboard, each word once */
+    SteelCap keys[KEY_CODES];
+    SheetAt key_at[KEY_CODES];
     SheetAt icons[];   /* one for each icon of the pack, in its order */
 };
 
-/* The place of one blank slot. */
+/* The place of one slot. */
 static SheetAt slot_at(const struct SteelSheet *sheet, int slot)
 {
     return (SheetAt){STEEL_CAP_SHEET_GUTTER + (slot % SLOTS_PER_ROW) * (SLOT_W + STEEL_CAP_SHEET_GUTTER),
@@ -589,18 +729,41 @@ static uint8_t *sheet_texel(uint8_t *px, SheetAt at)
     return px + ((size_t)at.y * SHEET_WIDTH + (size_t)at.x) * 4u;
 }
 
-/* Places every icon left to right in rows, a clear gutter around each, and the band of blank slots below them. */
+/** Takes the next place left to right in rows of the sheet, a clear gutter around each. */
+static SheetAt take_place(SheetAt *pen, int width)
+{
+    const int w = width * STEEL_CAP_SHEET_SCALE;
+    if (pen->x + w + STEEL_CAP_SHEET_GUTTER > SHEET_WIDTH)
+        *pen = (SheetAt){STEEL_CAP_SHEET_GUTTER, pen->y + CELL_H + STEEL_CAP_SHEET_GUTTER};
+    const SheetAt at = *pen;
+    pen->x += w + STEEL_CAP_SHEET_GUTTER;
+    return at;
+}
+
+/** The key of the sheet that shows a word, or -1. */
+static int sheet_key(const struct SteelSheet *sheet, const char *word)
+{
+    for (int i = 0; i < sheet->key_count; ++i)
+        if (!strcmp(sheet->keys[i].code, word))
+            return i;
+    return -1;
+}
+
+/* Places every icon, every key of the keyboard and the band of slots below them. */
 static void sheet_layout(const SteelPack *pack, struct SteelSheet *sheet)
 {
-    SheetAt at = {STEEL_CAP_SHEET_GUTTER, STEEL_CAP_SHEET_GUTTER};
-    for (int i = 0; i < pack->icon_count; ++i) {
-        const int w = pack->icons[i].w * STEEL_CAP_SHEET_SCALE;
-        if (at.x + w + STEEL_CAP_SHEET_GUTTER > SHEET_WIDTH)
-            at = (SheetAt){STEEL_CAP_SHEET_GUTTER, at.y + CELL_H + STEEL_CAP_SHEET_GUTTER};
-        sheet->icons[i] = at;
-        at.x += w + STEEL_CAP_SHEET_GUTTER;
+    SheetAt pen = {STEEL_CAP_SHEET_GUTTER, STEEL_CAP_SHEET_GUTTER};
+    for (int i = 0; i < pack->icon_count; ++i)
+        sheet->icons[i] = take_place(&pen, pack->icons[i].w);
+    for (int sc = 0; sc < KEY_CODES; ++sc) {
+        char word[KEY_WORD_MAX];
+        if (!key_word(sc, word) || sheet_key(sheet, word) >= 0)
+            continue;
+        SteelCap *key = &sheet->keys[sheet->key_count];
+        key_of_text(pack, word, key);
+        sheet->key_at[sheet->key_count++] = take_place(&pen, cap_width(pack, key));
     }
-    sheet->band_y = at.y + CELL_H + STEEL_CAP_SHEET_GUTTER;
+    sheet->band_y = pen.y + CELL_H + STEEL_CAP_SHEET_GUTTER;
     sheet->rows = sheet->band_y + SLOT_ROWS * (CELL_H + STEEL_CAP_SHEET_GUTTER);
 }
 
@@ -626,6 +789,8 @@ int steel_sheet_build(const SteelPack *pack, struct SteelSheet **out)
         set_icon(&cap, pack->icons[i].name);
         render_scaled(pack, &cap, sheet_texel(sheet->px, sheet->icons[i]), SHEET_WIDTH, STEEL_CAP_SHEET_SCALE);
     }
+    for (int i = 0; i < sheet->key_count; ++i)
+        render_scaled(pack, &sheet->keys[i], sheet_texel(sheet->px, sheet->key_at[i]), SHEET_WIDTH, STEEL_CAP_SHEET_SCALE);
     sheet->image = (MoTechImage){SHEET_WIDTH, (uint32_t)sheet->rows, sheet->px};
     *out = sheet;
     return MOTECH_OK;
@@ -640,22 +805,26 @@ void steel_sheet_free(struct SteelSheet *sheet)
 }
 
 /**
- * Finds or writes the slot of a blank cap. A written slot goes into a fresh pixel buffer, so the renderer sees a new
+ * Finds a drawn key, or writes an odd label into a slot. A written slot goes into a fresh pixel buffer, so the renderer sees a new
  * picture and never old pixels. Each such picture is one clear row taller than the one before it, so no two of them
  * share a size, and a freed buffer's address that comes back is never taken for the picture that had it.
  * @param pack the pack of the sheet
- * @param cap the blank cap
- * @param at receives the place of the slot
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a cap with no code, or MOTECH_ERR_NOMEM with every slot held
+ * @param cap the drawn key
+ * @param at receives its place
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a cap with no word, or MOTECH_ERR_NOMEM with every slot held
  */
-static int blank_slot(const SteelPack *pack, const SteelCap *cap, SheetAt *at)
+static int word_place(const SteelPack *pack, const SteelCap *cap, SheetAt *at)
 {
     struct SteelSheet *sheet = pack->sheet;
-    char key[STEEL_CAP_KEY_MAX] = {0};
-    if (steel_cap_key(cap, key) != 0)
+    if (!cap->code[0])
         return MOTECH_ERR_INVALID;
+    const int key = sheet_key(sheet, cap->code);
+    if (key >= 0) {
+        *at = sheet->key_at[key];
+        return MOTECH_OK;
+    }
     for (int i = 0; i < sheet->used; ++i)
-        if (!strcmp(sheet->keys[i], key)) {
+        if (!strcmp(sheet->words[i], cap->code)) {
             *at = slot_at(sheet, i);
             return MOTECH_OK;
         }
@@ -671,7 +840,7 @@ static int blank_slot(const SteelPack *pack, const SteelCap *cap, SheetAt *at)
     free(sheet->px);
     sheet->px = px;
     sheet->image = (MoTechImage){SHEET_WIDTH, (uint32_t)rows, px};
-    memcpy(sheet->keys[sheet->used++], key, sizeof key);
+    memcpy(sheet->words[sheet->used++], cap->code, sizeof cap->code);
     return MOTECH_OK;
 }
 
@@ -707,7 +876,7 @@ int steel_cap_emit(const SteelCap *cap, const MoTechRendererApi *r, MoTechRect d
         at = pack->sheet->icons[icon];
         width = pack->icons[icon].w;
     } else {
-        const int status = blank_slot(pack, cap, &at);
+        const int status = word_place(pack, cap, &at);
         if (status != MOTECH_OK)
             return status;
         width = cap_width(pack, cap);

@@ -42,7 +42,7 @@ typedef enum {
 typedef enum { PROMPT_NOUN_BUTTON = 0, PROMPT_NOUN_KEY = 1 } PromptNoun;
 
 enum {
-    BTN_ICON_COLS = 48, /* cell holds the widest steel cap */
+    BTN_ICON_COLS = 56, /* cell holds the widest cap, STEEL_CAP_MAX_W */
     BTN_ICON_ROWS = 13, /* every steel cap is 13 rows */
     BTN_ICON_MAX_SCALE = 8
 };
@@ -70,7 +70,7 @@ PromptGlyph button_icon_glyph_for_layout(InputFamily family, MoTechSeatLayout la
 const char *button_icon_label(InputFamily family, PromptGlyph glyph);
 
 /* Name of the pack steel cap a family draws for a glyph, from the same MoTech row as its label. nullptr for a family or
- * glyph out of range and for the generic family, which the pack has no art for: it draws a blank cap of the label. */
+ * glyph out of range and for the keyboard and the generic family, whose caps the game draws from the label. */
 const char *button_icon_cap_name(InputFamily family, PromptGlyph glyph);
 
 /* Maps an IN_Target game bind target to the closest standardized prompt glyph. */

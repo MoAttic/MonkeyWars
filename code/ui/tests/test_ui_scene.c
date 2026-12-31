@@ -2434,7 +2434,7 @@ const char *G_BadgesMedalName(int medal) { return medal == 1 ? "A MEDAL" : ""; }
 /** The words of a strap and the keycap of the TAB key, as with a keyboard that binds it. */
 int prompt_strap(const char *text, char *out, size_t capacity)
 {
-    const int length = snprintf(out, capacity, "%s%s" MWUI_CAP_MARK "cap/kb_tab" MWUI_CAP_MARK, text, text[0] ? " " : "");
+    const int length = snprintf(out, capacity, "%s%s" MWUI_CAP_MARK "cap/=TAB" MWUI_CAP_MARK, text, text[0] ? " " : "");
     return length >= 0 && (size_t)length < capacity ? MOTECH_OK : MOTECH_ERR_INVALID;
 }
 int prompt_turn(int right, char *out, size_t capacity)
@@ -3176,7 +3176,7 @@ static void check_strap_socket(const UI_Assets *assets, const MoTechRendererApi 
     static const float sizes[][2] = {{1440, 1080}, {1680, 1050}, {1920, 1080}, {3344, 2074}};
     const uint8_t *words = UI_AssetsPromptFont(assets)->banks[UI_FONT_STYLE_THIN_STRAP]->rgba;
     SteelCap cap;
-    Test_Check(steel_cap_for_key_name("tab", &cap) == 1, "the TAB cap resolves");
+    Test_Check(steel_cap_for_key_name("tab", &cap) == 0, "the TAB cap resolves");
     reset(-1);
     Test_Check(steel_cap_emit(&cap, api, (MoTechRect){0, 0, 19, 13}, (MoTechColor){255, 255, 255, 255}) == MOTECH_OK,
                "a cap draws from the sheet");
@@ -3717,8 +3717,8 @@ static void check_middle_doors(const MwuiTheme *theme, const UI_Assets *assets, 
 
 /** One key binding row of the keycap page: words with a cap among them and a cap as its value. */
 #define CAP_ROW(a, b) \
-    {.kind = MWUI_CHOICE, .min_w = 400, .text_key = "=BIND " MWUI_CAP_MARK "cap/kb_" a MWUI_CAP_MARK, \
-     .value_key = "=" MWUI_CAP_MARK "cap/kb_" b MWUI_CAP_MARK}
+    {.kind = MWUI_CHOICE, .min_w = 400, .text_key = "=BIND " MWUI_CAP_MARK "cap/=" a MWUI_CAP_MARK, \
+     .value_key = "=" MWUI_CAP_MARK "cap/=" b MWUI_CAP_MARK}
 
 /**
  * A page of ten rows with twenty keycaps draws all its words first and all its caps after them, from one sheet, so the
@@ -3730,15 +3730,15 @@ static void keycap_page(const UI_Assets *assets, const MoTechRendererApi *api)
 {
     ui_test_pack_load();
     static const MwuiNode rows[] = {
-        CAP_ROW("a", "b"), CAP_ROW("c", "d"), CAP_ROW("e", "f"), CAP_ROW("g", "h"), CAP_ROW("i", "j"),
-        CAP_ROW("k", "l"), CAP_ROW("m", "n"), CAP_ROW("o", "p"), CAP_ROW("q", "r"), CAP_ROW("s", "t"),
+        CAP_ROW("A", "B"), CAP_ROW("C", "D"), CAP_ROW("E", "F"), CAP_ROW("G", "H"), CAP_ROW("I", "J"),
+        CAP_ROW("K", "L"), CAP_ROW("M", "N"), CAP_ROW("O", "P"), CAP_ROW("Q", "R"), CAP_ROW("S", "T"),
     };
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(rows)};
     const MwuiTheme *theme = mwui_theme_shared();
     const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w, .design_h = theme->design_h,
                             .text = words};
     SteelCap cap;
-    Test_Check(steel_cap_for_binding("a", &cap) == 1, "the letter cap resolves");
+    Test_Check(steel_cap_for_binding("a", &cap) == 0, "the letter cap resolves");
     reset(-1);
     Test_Check(steel_cap_emit(&cap, api, (MoTechRect){0, 0, 16, 16}, (MoTechColor){255, 255, 255, 255}) == MOTECH_OK,
                "a cap draws from the sheet");

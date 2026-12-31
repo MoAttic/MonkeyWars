@@ -354,7 +354,7 @@ static void check_steel_caps(void) {
     }
 
     static const char *const keys[] = {
-        "", "cap", "cap/", "cap/=", "cap/=TENLETTERS", "cap/no_such_icon", "Cap/kb_enter", "cap/\x01"};
+        "", "cap", "cap/", "cap/=", "cap/=TENLETTERS", "cap/no_such_icon", "Cap/mouse_left", "cap/\x01"};
     for (size_t i = 0; i < COUNT(keys); i++)
         CHECK(steel_cap_from_key(keys[i], &cap) == -1);
     char key[STEEL_CAP_KEY_MAX];

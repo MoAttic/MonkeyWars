@@ -491,7 +491,7 @@ static void stress_caps(void) {
     static const char *const names[] = {
         "mouse0", "mouse10", "mousex", "enter",         "pad",
         "pad-1",  "pad 1",   "pad1x",  "pad4294967296", "pad99999999999999999999",
-        "=====",  "cap/kb_a"};
+        "=====",  "cap/=A"};
     const char *words[BAD_WORDS + sizeof names / sizeof names[0] + 1];
     size_t n = 0;
     for (int i = 0; i < BAD_WORDS; ++i)
@@ -528,8 +528,8 @@ static void stress_caps(void) {
                                            "cap/=",
                                            "cap/=ABCDEFGHIJ",
                                            "cap/no_such_icon",
-                                           "cap/kb_enterkb_enterkb_enterkb_enter",
-                                           "CAP/kb_a"};
+                                           "cap/mouse_leftmouse_leftmouse_left",
+                                           "CAP/mouse_left"};
     for (size_t i = 0; i < sizeof bad_keys / sizeof bad_keys[0]; ++i)
         Test_Check(steel_cap_from_key(bad_keys[i], &cap) == -1, "a broken cap key is refused");
 }
@@ -553,7 +553,7 @@ static void stress_emit(void) {
     int held = 0;
     for (int i = 0; i < STEEL_EMIT_SLOTS + 8; ++i) {
         char text[8];
-        Test_Text(text, sizeof text, "%d", i);
+        Test_Text(text, sizeof text, "#%d", i); /* no key of the keyboard, which has a place of its own */
         steel_cap_blank(text, &cap);
         const float *window = k_windows[i % WINDOWS];
         dst = (MoTechRect){0.0f, 0.0f, window[0], window[1]};
@@ -563,7 +563,7 @@ static void stress_emit(void) {
         held += status == MOTECH_OK;
     }
     Test_Check(held == STEEL_EMIT_SLOTS, "every slot is used");
-    steel_cap_blank("0", &cap);
+    steel_cap_blank("#0", &cap);
     Test_Check(steel_cap_emit(&cap, &api, dst, white) == MOTECH_OK,
                "a held cap still draws when the slots are full");
     const MoTechRect empty[] = {{0, 0, 0, 1}, {0, 0, 1, -1}, {NAN, 0, 1, 1}, {0, 0, INFINITY, 1}};
@@ -644,7 +644,7 @@ static void stress_pack(void) {
     }
     for (int i = 0; i < BAD_WORDS; ++i)
         try_atlas(vfs, k_bad_words[i]);
-    Test_Check(SteelPack_Load(vfs) == MOTECH_OK && steel_icon_exists("kb_enter"),
+    Test_Check(SteelPack_Load(vfs) == MOTECH_OK && steel_icon_exists("mouse_left"),
                "the committed pack loads again");
     free(good);
     free(bad);

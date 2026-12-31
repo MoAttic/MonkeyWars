@@ -253,7 +253,7 @@ static void audit_refuses_broken_numbers(void)
     Test_Check(mwui_theme_audit(&theme, NULL, 0) == 5, "a broken texel, pads, path and name are defects");
 }
 
-static const char k_enter_cap[] = MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK;
+static const char k_enter_cap[] = MWUI_CAP_MARK "cap/=ENTER" MWUI_CAP_MARK;
 
 typedef int (*LineFn)(char *out, size_t capacity);
 
@@ -321,7 +321,7 @@ static void strap_takes_odd_words(void)
     memset(words, 'W', sizeof words - 1);
     char line[PROMPT_LINE_BYTES];
     bind_one("f5", IN_MENU_OPTIONS);
-    const char *cap = MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK;
+    const char *cap = MWUI_CAP_MARK "cap/=F5" MWUI_CAP_MARK;
     Test_Check(prompt_strap(words, line, sizeof line) == MOTECH_ERR_INVALID && line[0] == '\0',
                "overlong words are refused, never cut");
     Test_Check(prompt_strap(words, out, sizeof out) == MOTECH_OK && strlen(out) == LONG - 1 + 1 + strlen(cap),

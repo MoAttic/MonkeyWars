@@ -28,10 +28,10 @@
 
 enum { SKIPPED = 77, EDITIONS = 5, FILE_LIMIT = 256 << 20 };
 
-#define US_REV1 "ragewars-us-rev1-recipe-2"
-#define US "ragewars-us-recipe-2"
-#define EU "ragewars-eu-recipe-2"
-#define DE "ragewars-de-recipe-2"
+#define US_REV1 "ragewars-us-rev1-recipe-3"
+#define US "ragewars-us-recipe-3"
+#define EU "ragewars-eu-recipe-3"
+#define DE "ragewars-de-recipe-3"
 
 static const char *const k_editions[EDITIONS] = {"us-rev1", "us", "eu", "eu-x", "de"};
 
@@ -61,7 +61,7 @@ static void put_pack(const char *user, const char *edition, const char *version,
 {
     static const char *const required[] = {
         "data/catalog.json", "data/audio/cues.json", "audio/music/0052.mid", "data/music/0052.json", "textures/ui/0000.png",
-        "fonts/menu_font.png", "fonts/prompt_font.png", "fonts/hud_font.png", "data/ui/buttons/atlas.json",
+        "fonts/menu_font.png", "fonts/prompt_font.png", "fonts/hud_font.png", "data/ui/buttons/atlas.json", "data/ui/buttons/cap-metrics.json",
         "data/ui_menu_font.bin", "data/ui_prompt_font.bin", "data/ui_hud_font_widths.bin", "textures/ui/focus_bar.png",
         "textures/ui/cursor.png", "textures/ui/cursor_hover.png", "textures/ui/cursor_tekbow.png",
         "textures/ui/cursor_tekbow_hover.png", "textures/ui/logo.png", "textures/ui/rock.png", "textures/ui/rock_inset.png",

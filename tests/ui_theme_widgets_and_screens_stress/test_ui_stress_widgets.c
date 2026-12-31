@@ -750,8 +750,8 @@ static void cap_lookups(void) {
     check(strcmp(cap.code, "?") == 0, "no text is a question mark");
     steel_cap_blank("", &cap);
     check(strcmp(cap.code, "?") == 0, "empty text is a question mark");
-    steel_cap_blank("\xff\xfe\x80\xc3\xa9zzzzzzzz", &cap);
-    check(strlen(cap.code) == STEEL_CODE_MAX, "nine characters are kept");
+    steel_cap_blank("\xff\xfe\x80\xc3\xa9" "eeeeeeee", &cap);
+    check(strcmp(cap.code, "???\xC3\x89" "EEEEE") == 0, "nine characters are kept");
 
     static char longest[5000];
     memset(longest, 'a', sizeof longest - 1);
@@ -794,14 +794,14 @@ static void cap_lookups(void) {
                                        "cap/=",
                                        "cap/=ABCDEFGHIJ",
                                        "cap/nope",
-                                       "kb_enter",
-                                       "CAP/kb_enter",
+                                       "mouse_left",
+                                       "CAP/mouse_left",
                                        "cap/\xff",
                                        "cap/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"};
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i)
         check(steel_cap_from_key(keys[i], &cap) == -1, "key %zu is no cap", i);
     check(steel_cap_from_key(nullptr, &cap) == -1 &&
-              steel_cap_from_key("cap/kb_enter", nullptr) == -1,
+              steel_cap_from_key("cap/=ENTER", nullptr) == -1,
           "a missing argument");
     check(!steel_icon_exists(nullptr) && !steel_icon_exists("") && !steel_icon_exists("\xff"),
           "no such icon");
@@ -855,7 +855,7 @@ static void cap_pictures(void) {
     int held = 0, refused = 0;
     for (int i = 0; i < STEEL_EMIT_SLOTS * 2; ++i) {
         char text[8];
-        Test_Text(text, sizeof text, "%d", i);
+        Test_Text(text, sizeof text, "#%d", i); /* no key of the keyboard */
         SteelCap one;
         steel_cap_blank(text, &one);
         const int status = steel_cap_emit(&one, &r, (MoTechRect){0, 0, 10, 10}, white);
@@ -970,7 +970,7 @@ static void prompt_lines(void) {
           "no words or no room");
     static char words[4000];
     memset(words, 'W', sizeof words - 1);
-    static const char *const texts[] = {"", "OK", "\xff\xfe", "\002cap/kb_enter\002", "%s%n%d"};
+    static const char *const texts[] = {"", "OK", "\xff\xfe", "\002cap/=ENTER\002", "%s%n%d"};
     for (size_t capacity = 1; capacity <= PROMPT_LINE_BYTES; ++capacity) {
         char *out = malloc(capacity);
         if (!out)

@@ -174,13 +174,13 @@ static void caps_take_any_text(void) {
     memset(longest, 'a', sizeof longest - 1);
     SteelCap cap;
     steel_cap_blank(longest, &cap);
-    CHECK(strcmp(cap.code, "AAAAAAAAA") == 0);
+    CHECK(strlen(cap.code) >= 5 && strspn(cap.code, "A") == strlen(cap.code));
     steel_cap_blank(nullptr, &cap);
     CHECK(strcmp(cap.code, "?") == 0);
     steel_cap_blank("", &cap);
     CHECK(strcmp(cap.code, "?") == 0);
     steel_cap_blank("\x01\xc3\xa9", &cap); /* a control byte and one letter of two bytes */
-    CHECK(strcmp(cap.code, "??") == 0);
+    CHECK(strcmp(cap.code, "?\xC3\x89") == 0);
 
     CHECK(steel_cap_for_key_name(nullptr, &cap) == -1 && steel_cap_for_key_name("", &cap) == -1);
     CHECK(cap.icon[0] == '\0' && cap.code[0] == '\0');
@@ -192,7 +192,7 @@ static void caps_take_any_text(void) {
     CHECK(steel_cap_for_binding(nullptr, &cap) == -1 && steel_cap_for_binding("", &cap) == -1);
     CHECK(steel_cap_for_binding("a", nullptr) == -1);
     CHECK(steel_cap_for_binding("pad00", &cap) == 1 && strcmp(cap.icon, "xbox_a") == 0);
-    CHECK(steel_cap_for_binding("pad15", &cap) == 0 && strcmp(cap.code, "MISC") == 0);
+    CHECK(steel_cap_for_binding("pad15", &cap) == 1 && strcmp(cap.icon, "xbox_share") == 0);
     CHECK(steel_cap_for_binding("pad24", &cap) == 1 && strcmp(cap.icon, "xbox_lt") == 0);
     CHECK(steel_cap_for_binding("pad25", &cap) == 1 && strcmp(cap.icon, "xbox_rt") == 0);
     CHECK(steel_cap_for_binding("pad26", &cap) == 0 && cap.icon[0] == '\0');
@@ -204,22 +204,23 @@ static void cap_keys_refuse_what_they_did_not_write(void) {
     static const char *const bad[] = {"",
                                       "cap",
                                       "cap/",
-                                      "CAP/kb_a",
+                                      "CAP/mouse_left",
                                       "cap/=",
-                                      "cap/==x",
+                                      "cap/==X",
+                                      "cap/=low",
                                       "cap/=ABCDEFGHIJ",
                                       "cap/no_such_icon",
-                                      "kb_a",
-                                      "cap/kb_a ",
+                                      "mouse_left",
+                                      "cap/mouse_left ",
                                       "cap/abcdefghijklmnopqrstuvwx"};
     SteelCap cap;
     char key[STEEL_CAP_KEY_MAX];
     for (size_t i = 0; i < COUNT(bad); i++) {
-        /* "==x" is a literal code "=x", which the reader keeps */
-        const int expected = strcmp(bad[i], "cap/==x") == 0 ? 0 : -1;
+        /* "==X" is a literal word "=X", which the reader keeps. No drawn key has a small letter. */
+        const int expected = strcmp(bad[i], "cap/==X") == 0 ? 0 : -1;
         CHECK(steel_cap_from_key(bad[i], &cap) == expected);
     }
-    CHECK(steel_cap_from_key(nullptr, &cap) == -1 && steel_cap_from_key("cap/kb_a", nullptr) == -1);
+    CHECK(steel_cap_from_key(nullptr, &cap) == -1 && steel_cap_from_key("cap/=A", nullptr) == -1);
     CHECK(steel_cap_from_key("cap/=ABCDEFGHI", &cap) == 0 && strcmp(cap.code, "ABCDEFGHI") == 0);
     CHECK(steel_cap_key(&cap, key) == 0 && strcmp(key, "cap/=ABCDEFGHI") == 0);
     const SteelCap empty = {0};
@@ -258,7 +259,7 @@ static void cap_fits_any_rect(void) {
     api.draw_quad = log_quad;
     const MoTechColor tint = {0};
     SteelCap cap;
-    CHECK(steel_cap_for_key(40, &cap) == 1);
+    CHECK(steel_cap_for_key(40, &cap) == 0);
     int w = 0, h = 0;
     steel_cap_size(&cap, &w, &h);
     CHECK(w > 0 && w <= STEEL_CAP_MAX_W && h == STEEL_CAP_H);

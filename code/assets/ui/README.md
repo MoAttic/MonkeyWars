@@ -31,9 +31,8 @@ This directory holds the committed menu art:
   are the rim, the enamel and the picture, and the program names their pictures as it loads it (`../award_art.h`), one for each badge of
   the grid. It loads a picture as a face: clear texels take the color of the nearest art, the clear surround turns opaque so the art
   reaches the rim, and the sampler clamps.
-- `textures/ui/buttons/`: the steel cap pack (`atlas.png`, `font.png`, `cap-left.png`, `cap-middle.png`,
-  `cap-right.png`). See [its README](textures/ui/buttons/README.md).
-- `data/ui/buttons/atlas.json`: the index of the steel cap pack.
+- `textures/ui/buttons/`: the button prompts (`atlas.png`, `font.png` and the slices of the key and the two pills). See [its README](textures/ui/buttons/README.md).
+- `data/ui/buttons/atlas.json` and `cap-metrics.json`: the stored pictures, and the measures of the slices and letters.
 - `gen/`: the skin renderer.
 
 The importer writes the game's pack. It renders the skins from the theme table with `gen/skin_pixels.c` and copies the

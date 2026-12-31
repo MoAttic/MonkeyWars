@@ -517,8 +517,9 @@ static void check_icon_ranges(void)
         for (int g = 0; g < PROMPT_COUNT; g++) {
             const InputFamily family = (InputFamily)f;
             const PromptGlyph glyph = (PromptGlyph)g;
-            Test_Check((button_icon_cap_name(family, glyph) == nullptr) == (family == INPUT_FAMILY_GENERIC),
-                       "only the generic family has no pack art");
+            Test_Check((button_icon_cap_name(family, glyph) == nullptr) ==
+                           (family == INPUT_FAMILY_GENERIC || family == INPUT_FAMILY_KBM),
+                       "only keys and numbered buttons have no picture");
             static const MoTechSeatLayout layouts[] = {MOTECH_SEAT_SOUTH_CONFIRM, MOTECH_SEAT_EAST_CONFIRM};
             for (size_t l = 0; l < sizeof layouts / sizeof layouts[0]; l++) {
                 const PromptGlyph shown = button_icon_glyph_for_layout(family, layouts[l], glyph);

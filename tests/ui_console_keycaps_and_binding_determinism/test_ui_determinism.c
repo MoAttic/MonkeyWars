@@ -472,7 +472,7 @@ static const MwuiNode k_page = {.kind = MWUI_PAGE, .id = 20, MWUI_CHILDREN(k_pag
 static const char *words(void *user, const char *key) {
     (void)user;
     if (strcmp(key, "cap") == 0)
-        return "PRESS " MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " TO go";
+        return "PRESS " MWUI_CAP_MARK "cap/=ENTER" MWUI_CAP_MARK " TO go";
     if (strcmp(key, "title") == 0)
         return "Options 0123 ~!?";
     return key;
@@ -968,14 +968,18 @@ static void run_steel(void) {
     }
     fold_int(pack->glyph_count);
     for (int i = 0; i < pack->glyph_count; ++i) {
-        fold_int(pack->glyphs[i].ch);
+        fold_int((long long)pack->glyphs[i].ch);
         fold_int(pack->glyphs[i].x);
         fold_int(pack->glyphs[i].w);
     }
-    fold(pack->ink, sizeof pack->ink);
-    fold(pack->shade, sizeof pack->shade);
+    for (int i = 0; i < STEEL_STYLE_COUNT; ++i) {
+        const SteelSlices *s = &pack->slices[i];
+        const int measures[] = {s->left_w, s->mid_w, s->right_w, s->pad, s->least_w};
+        fold(measures, sizeof measures);
+        fold(s->mid, (size_t)s->mid_w * STEEL_CAP_H * 4u);
+    }
     fold(pack->atlas, (size_t)pack->atlas_w * (size_t)pack->atlas_h * 4u);
-    fold(pack->font, (size_t)pack->font_w * (size_t)pack->font_h * 4u);
+    fold(pack->font, (size_t)pack->font_w * STEEL_CAP_H * 4u);
 
     SteelCap cap;
     static const char *const names[] = {"a",         "enter",

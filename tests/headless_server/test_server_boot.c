@@ -27,7 +27,7 @@
 
 /** The pack version the check of inst_assets.c asks of this dump. */
 #define DUMP "us-rev1"
-#define PACK_VERSION "ragewars-us-rev1-recipe-2"
+#define PACK_VERSION "ragewars-us-rev1-recipe-3"
 
 enum {
     ANSWER_MS = 30000,
@@ -41,7 +41,7 @@ enum {
 /** The entries the check asks for beside the world sections. */
 static const char *const media[] = {
     "data/catalog.json",       "data/audio/cues.json",        "audio/music/0052.mid",
-    "data/music/0052.json",    "data/ui/buttons/atlas.json",  "data/ui_menu_font.bin",
+    "data/music/0052.json",    "data/ui/buttons/atlas.json", "data/ui/buttons/cap-metrics.json",  "data/ui_menu_font.bin",
     "data/ui_prompt_font.bin", "data/ui_hud_font_widths.bin", "textures/world/index.txt",
 };
 static const char *const pictures[] = {

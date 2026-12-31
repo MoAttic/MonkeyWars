@@ -6,15 +6,18 @@
 #include "steel_caps.h"
 
 /**
- * @module The steel cap pack read from images/ui/buttons through the VFS.
+ * @module The button pack read from textures/ui/buttons and data/ui/buttons through the VFS.
  *
- * The directory holds atlas.png and atlas.json, font.png, cap-left.png, cap-middle.png and cap-right.png.
+ * The pictures are atlas.png, font.png and the left, middle and right slice of the styles cap, pill-red and pill-black. The
+ * tables are atlas.json, the stored icons, and cap-metrics.json, the slices and the letters.
  */
 
 /**
  * Loads the pack and makes it the pack steel_caps.c reads.
- * @behavior Reads and decodes the five PNG files and parses atlas.json through motech_vfs_read.
- * @invariant A missing or malformed file is the error of the call and the previous pack stays. Nothing is substituted.
+ * @behavior Reads and decodes the pictures, parses both tables, adds the icons drawn from slices and those that share a picture,
+ *           and builds the sheet with every key of the keyboard on it.
+ * @invariant A missing or malformed file, a name no lookup gives, a lookup with no picture or a key the font cannot set is the
+ *            error of the call and the previous pack stays. Nothing is substituted.
  */
 int SteelPack_Load(MoTechVfs *vfs);
 

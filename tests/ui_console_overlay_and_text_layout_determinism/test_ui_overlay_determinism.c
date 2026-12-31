@@ -36,7 +36,7 @@ void G_MenuClosed(int owner) {
 static const char *words(void *user, const char *key) {
     (void)user;
     (void)key;
-    return "PRESS THE " MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY";
+    return "PRESS THE " MWUI_CAP_MARK "cap/=ENTER" MWUI_CAP_MARK " KEY";
 }
 
 static const MwuiNode notice_rows[] = {{.kind = MWUI_LABEL, .id = 1, .text_key = "prompt"}};

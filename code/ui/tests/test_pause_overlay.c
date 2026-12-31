@@ -581,14 +581,14 @@ static void check_cap_marks(const MwuiTheme *theme)
         const char *line;
         int status, caps;
     } cases[] = {
-        {MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK, MOTECH_OK, 1},
-        {MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY", MOTECH_OK, 1},
-        {"PRESS THE " MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " KEY", MOTECH_OK, 1},
+        {MWUI_CAP_MARK "cap/=ENTER" MWUI_CAP_MARK, MOTECH_OK, 1},
+        {MWUI_CAP_MARK "cap/=ENTER" MWUI_CAP_MARK " KEY", MOTECH_OK, 1},
+        {"PRESS THE " MWUI_CAP_MARK "cap/=ENTER" MWUI_CAP_MARK " KEY", MOTECH_OK, 1},
         {"PRESS " MWUI_CAP_MARK "cap/=XYZ" MWUI_CAP_MARK, MOTECH_OK, 1},
-        {"PRESS " MWUI_CAP_MARK "cap/kb_enter", MOTECH_ERR_FORMAT, 0},
-        {"PRESS " MWUI_CAP_MARK "kb_enter" MWUI_CAP_MARK, MOTECH_ERR_FORMAT, 0},
+        {"PRESS " MWUI_CAP_MARK "cap/=ENTER", MOTECH_ERR_FORMAT, 0},
+        {"PRESS " MWUI_CAP_MARK "=ENTER" MWUI_CAP_MARK, MOTECH_ERR_FORMAT, 0},
         {"PRESS " MWUI_CAP_MARK "cap/no_such_key" MWUI_CAP_MARK, MOTECH_ERR_FORMAT, 0},
-        {MWUI_CAP_MARK "cap/kb_enter" MWUI_CAP_MARK " OR " MWUI_CAP_MARK "cap/kb_f5" MWUI_CAP_MARK, MOTECH_ERR_FORMAT, 0},
+        {MWUI_CAP_MARK "cap/=ENTER" MWUI_CAP_MARK " OR " MWUI_CAP_MARK "cap/=F5" MWUI_CAP_MARK, MOTECH_ERR_FORMAT, 0},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
         g_line = cases[i].line;
@@ -600,7 +600,8 @@ static void check_cap_marks(const MwuiTheme *theme)
         if (strncmp(cases[i].line, "PRESS THE ", 10) != 0)
             continue;
         const MoTechRect cap = rec.seen.cap.dst;
-        Test_Check(fabsf(cap.w / cap.h - 28.0f / 13.0f) < 1e-2f && fabsf(cap.h - rec.seen.glyph_h_max) <= 1.0f,
+        const float wide = (float)steel_word_width(SteelPack_Current(), STEEL_STYLE_KEY, "ENTER");
+        Test_Check(fabsf(cap.w / cap.h - wide / (float)STEEL_CAP_H) < 1e-2f && fabsf(cap.h - rec.seen.glyph_h_max) <= 1.0f,
                    "the cap keeps its shape and is as tall as its line");
         Test_Check(rec.seen.before_cap_x1 <= cap.x + 1.0f && rec.seen.after_cap_x0 >= cap.x + cap.w - 1.0f,
                    "the cap stands between its words and touches neither");

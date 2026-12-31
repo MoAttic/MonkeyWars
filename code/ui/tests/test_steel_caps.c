@@ -21,33 +21,11 @@ static int is_icon(const SteelCap *c, const char *name) { return !strcmp(c->icon
 
 static void test_every_keyboard_key(void) {
     SteelCap c;
-    /* every pack icon a bind can name resolves, each scancode of the standard 105 key board and keypad too */
+    /* test_dynamic_caps.c names the word of each key. Here every scancode has one, and it is drawn whole. */
     for (int sc = 4; sc <= 231; ++sc) {
-        const int r = steel_cap_for_key(sc, &c);
-        check(r == 0 || r == 1, "key lookup gives an icon or a blank cap");
-        if (r == 1)
-            check(steel_icon_exists(c.icon), "key icon is in the pack");
-        else
-            check(c.icon[0] == 0 && c.code[0] && strlen(c.code) <= STEEL_CODE_MAX, "blank key has a code");
+        check(steel_cap_for_key(sc, &c) == 0 && !c.icon[0] && c.code[0], "a key is drawn and has no picture");
+        check(steel_word_width(SteelPack_Current(), STEEL_STYLE_KEY, c.code) > 0, "its word fits a cap");
     }
-    static const struct { int sc; const char *icon; } named[] = {
-        {4, "kb_a"}, {29, "kb_z"}, {30, "kb_1"}, {39, "kb_0"}, {40, "kb_enter"}, {41, "kb_escape"},
-        {42, "kb_backspace"}, {43, "kb_tab"}, {44, "kb_space"}, {45, "kb_minus"}, {53, "kb_grave"},
-        {58, "kb_f1"}, {69, "kb_f12"}, {104, "kb_f13"}, {115, "kb_f24"}, {70, "kb_printscreen"},
-        {79, "kb_right"}, {80, "kb_left"}, {81, "kb_down"}, {82, "kb_up"}, {89, "kb_kp_1"}, {98, "kb_kp_0"},
-        {99, "kb_kp_period"}, {103, "kb_kp_equals"}, {224, "kb_lctrl"}, {225, "kb_lshift"}, {229, "kb_rshift"},
-        {230, "kb_ralt"}, {227, "kb_super"}, {101, "kb_menu"}, {57, "kb_capslock"}, {83, "kb_numlock"},
-    };
-    for (size_t i = 0; i < sizeof named / sizeof *named; ++i) {
-        check(steel_cap_for_key(named[i].sc, &c) == 1 && is_icon(&c, named[i].icon), named[i].icon);
-    }
-    /* letters, digits, F keys and keypad digits all land on an icon */
-    int icons = 0;
-    for (int sc = 4; sc <= 29; ++sc) icons += steel_cap_for_key(sc, &c) == 1;
-    for (int sc = 30; sc <= 39; ++sc) icons += steel_cap_for_key(sc, &c) == 1;
-    for (int sc = 58; sc <= 69; ++sc) icons += steel_cap_for_key(sc, &c) == 1;
-    for (int sc = 89; sc <= 98; ++sc) icons += steel_cap_for_key(sc, &c) == 1;
-    check(icons == 26 + 10 + 12 + 10, "letters, digits, F1 to F12 and keypad digits all have icons");
 }
 
 static void test_mouse(void) {
@@ -85,7 +63,7 @@ static void test_pad_families(void) {
         {INPUT_FAMILY_LEGACY, 0, "legacy_a"}, {INPUT_FAMILY_LEGACY, 1, "legacy_b"},
         {INPUT_FAMILY_LEGACY, 6, "legacy_start"}, {INPUT_FAMILY_LEGACY, 9, "legacy_l"},
         {INPUT_FAMILY_LEGACY, 10, "legacy_r"}, {INPUT_FAMILY_LEGACY, 3, "legacy_c_up"},
-        {INPUT_FAMILY_LEGACY, 12, "pad_dpad_down"},
+        {INPUT_FAMILY_LEGACY, 12, "legacy_dpad_down"},
     };
     SteelCap c;
     for (size_t i = 0; i < sizeof buttons / sizeof *buttons; ++i) {
@@ -103,7 +81,7 @@ static void test_pad_families(void) {
     check(steel_cap_for_pad_axis(INPUT_FAMILY_PS4, 3, 1, &c) == 1 && is_icon(&c, "pad_stick_r_down"),
           "right stick down");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 3, -1, &c) == 1 && is_icon(&c, "legacy_c_up"), "c up");
-    check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 0, 1, &c) == 1 && is_icon(&c, "legacy_stick"), "legacy stick");
+    check(steel_cap_for_pad_axis(INPUT_FAMILY_LEGACY, 0, 1, &c) == 1 && is_icon(&c, "legacy_stick_right"), "legacy stick right");
     /* a pad shown on a keyboard player reads as Xbox */
     check(steel_cap_for_pad_button(INPUT_FAMILY_KBM, 0, &c) == 1 && is_icon(&c, "xbox_a"), "kbm pad is xbox");
     /* the four families draw four different icons for the same button */
@@ -122,8 +100,9 @@ static void test_prompts_resolve_to_pack(void) {
     for (int f = 0; f < INPUT_FAMILY_COUNT; ++f)
         for (int g = 0; g < PROMPT_COUNT; ++g) {
             steel_cap_for_prompt((InputFamily)f, (PromptGlyph)g, &c);
-            if (f == INPUT_FAMILY_GENERIC)
-                check(!c.icon[0] && c.code[0], "a generic pad prompt is a blank cap of its label");
+            if (f == INPUT_FAMILY_GENERIC || f == INPUT_FAMILY_KBM)
+                check(!c.icon[0] && !strcmp(c.code, button_icon_label((InputFamily)f, (PromptGlyph)g)),
+                      "a key and a generic pad prompt are drawn from their label");
             else
                 check(c.icon[0] && steel_icon_exists(c.icon), "every prompt is a pack icon");
         }
@@ -172,8 +151,10 @@ static void test_blank_cap_truncation(void) {
     check(!strcmp(c.code, "ABC"), "short code kept, in capitals");
     steel_cap_blank("123456789", &c);
     check(!strcmp(c.code, "123456789"), "exactly 9 kept");
-    steel_cap_blank("A~C@E!G", &c);
+    steel_cap_blank("A~C{E|G", &c);
     check(!strcmp(c.code, "A?C?E?G"), "a character the font lacks becomes ?");
+    steel_cap_blank("\xC3\xA9\xC3\xB1\xC3\xBC\xC3\xB7", &c);
+    check(!strcmp(c.code, "\xC3\x89\xC3\x91\xC3\x9C?"), "letters with accents read as their capitals");
     steel_cap_blank("", &c);
     check(!strcmp(c.code, "?"), "empty text still draws a cap");
     steel_cap_blank(NULL, &c);
@@ -184,27 +165,27 @@ static void test_blank_cap_truncation(void) {
     check(steel_cap_for_pad_button(INPUT_FAMILY_XBOX, 25, &c) == 0 && !strcmp(c.code, "B25"), "unknown pad button");
     check(steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 12345, 1, &c) == 0 && !strcmp(c.code, "A12345+"),
           "unknown axis code");
-    check(steel_cap_for_key_name("zzzzzzzzzzzz", &c) == 0 && !c.icon[0] && !strcmp(c.code, "ZZZZZZZZZ"),
+    check(steel_cap_for_key_name("eeeeeeeeeeee", &c) == 0 && !c.icon[0] && !strcmp(c.code, "EEEEEEEEE"),
           "unknown key name cut to 9");
     check(steel_cap_for_key_name("", &c) == -1 && steel_cap_for_key_name(nullptr, &c) == -1,
           "nothing bound draws no cap");
 
-    /* the blank cap is drawn: width is text plus 8, left, middle and right slices, clear outside the rim */
+    /* the cap is drawn: as wide as its word asks, left, middle and right slices, white letters */
     steel_cap_blank("AB", &c);
     int w, h;
     steel_cap_size(&c, &w, &h);
-    check(h == STEEL_CAP_H && w == 3 + 1 + 3 + 8, "blank cap width is text width plus 8");
+    check(h == STEEL_CAP_H && w == steel_word_width(SteelPack_Current(), STEEL_STYLE_KEY, "AB"), "a cap is as wide as its word asks");
+    check(w > steel_word_width(SteelPack_Current(), STEEL_STYLE_KEY, "A"), "a second letter makes it wider");
     uint8_t px[STEEL_CAP_MAX_W * STEEL_CAP_H * 4];
     memset(px, 0, sizeof px);
     steel_cap_render(&c, px, w, 1);
     int opaque = 0, ink = 0;
     for (size_t i = 0; i < (size_t)w * (size_t)h; ++i) {
         opaque += px[i * 4 + 3] == 255;
-        ink += px[i * 4] == SteelPack_Current()->ink[0] && px[i * 4 + 1] == SteelPack_Current()->ink[1] &&
-               px[i * 4 + 2] == SteelPack_Current()->ink[2];
+        ink += px[i * 4] > 200 && px[i * 4 + 1] > 200 && px[i * 4 + 2] > 200;
     }
     check(opaque > w * h / 2, "blank cap body is opaque steel");
-    check(ink > 4, "blank cap letters are drawn in the ink tone");
+    check(ink > 4, "its letters are white");
     /* a label of the widest letters ends before it is wider than the widest cap, and no letter is cut through */
     steel_cap_blank("WMWMWMWMW", &c);
     steel_cap_size(&c, &w, &h);
@@ -354,28 +335,24 @@ static int log_quad(void *self, const MoTechQuad *quad) {
 static void test_binding_caps(void) {
     SteelCap c;
     check(steel_cap_for_binding("mouse1", &c) == 1 && is_icon(&c, "mouse_left"), "mouse1 is the left button");
-    check(steel_cap_for_binding("g", &c) == 1 && is_icon(&c, "kb_g"), "a letter key is its keycap");
+    check(steel_cap_for_binding("g", &c) == 0 && !strcmp(c.code, "G"), "a letter key is drawn");
     check(steel_cap_for_binding("pad0", &c) == 1 && is_icon(&c, "xbox_a"), "pad0 is south");
     check(steel_cap_for_binding("pad8", &c) == 1 && is_icon(&c, "xbox_lb"), "pad8 is the left bumper");
     check(steel_cap_for_binding("pad12", &c) == 1 && is_icon(&c, "pad_dpad_left"), "pad12 is dpad left");
-    check(steel_cap_for_binding("pad15", &c) == 0 && !strcmp(c.code, "MISC"), "pad15 is a blank MISC cap");
-    check(steel_cap_for_binding("pad16", &c) >= 0 && (is_icon(&c, "pad_stick_l_left") || !strcmp(c.code, "LS-L")),
-          "pad16 is LS left");
-    check(steel_cap_for_binding("pad19", &c) >= 0 && (is_icon(&c, "pad_stick_l_down") || !strcmp(c.code, "LS-D")),
-          "pad19 is LS down");
+    check(steel_cap_for_binding("pad15", &c) == 1 && is_icon(&c, "xbox_share"), "pad15 is the Share button");
+    check(steel_cap_for_binding("pad16", &c) == 1 && is_icon(&c, "pad_stick_l_left"), "pad16 is LS left");
+    check(steel_cap_for_binding("pad19", &c) == 1 && is_icon(&c, "pad_stick_l_down"), "pad19 is LS down");
     check(steel_cap_for_binding("pad24", &c) == 1 && is_icon(&c, "xbox_lt"), "pad24 is the left trigger");
     check(steel_cap_for_binding("pad25", &c) == 1 && is_icon(&c, "xbox_rt"), "pad25 is the right trigger");
     check(steel_cap_for_binding("pad99", &c) == 0 && !strcmp(c.code, "PAD99"), "a pad past the table is blank");
     check(steel_cap_for_binding("", &c) == -1 && !c.icon[0] && !c.code[0], "an empty key is nothing");
     check(steel_cap_for_binding(NULL, &c) == -1, "a missing key is nothing");
     check(steel_cap_for_binding("g", NULL) == -1, "a missing output is refused");
-    /* Each side of each modifier has a keycap of its own in the pack, named after the key. */
-    static const char *const modifiers[] = {"lshift", "lctrl", "lalt", "rshift", "rctrl", "ralt"};
-    for (size_t i = 0; i < sizeof modifiers / sizeof *modifiers; ++i) {
-        char icon[STEEL_NAME_MAX];
-        check(snprintf(icon, sizeof icon, "kb_%s", modifiers[i]) > 0, "an icon name is formatted");
-        check(steel_cap_for_binding(modifiers[i], &c) == 1 && is_icon(&c, icon), modifiers[i]);
-    }
+    /* Each side of each modifier says which side it is. */
+    static const char *const modifiers[][2] = {{"lshift", "LSHIFT"}, {"lctrl", "LCTRL"}, {"lalt", "LALT"},
+                                               {"rshift", "RSHIFT"}, {"rctrl", "RCTRL"}, {"ralt", "RALT"}};
+    for (size_t i = 0; i < sizeof modifiers / sizeof *modifiers; ++i)
+        check(steel_cap_for_binding(modifiers[i][0], &c) == 0 && !strcmp(c.code, modifiers[i][1]), modifiers[i][0]);
 }
 
 static void test_emit(void) {
@@ -398,10 +375,13 @@ static void test_emit(void) {
     check(steel_cap_emit(&cap, &api, box, tint) == MOTECH_OK && log.last.image == first,
           "the same cap keeps one stable image");
     SteelCap blank;
-    steel_cap_blank("ESC", &blank);
     const uint8_t *pixels = log.last.image->rgba;
+    steel_cap_for_binding("escape", &blank);
+    check(steel_cap_emit(&blank, &api, box, tint) == MOTECH_OK && log.last.image == first && first->rgba == pixels,
+          "a key of the keyboard stands on the sheet from the load on");
+    steel_cap_blank("NEW", &blank);
     check(steel_cap_emit(&blank, &api, box, tint) == MOTECH_OK && log.last.image == first && first->rgba != pixels,
-          "a new blank cap joins the sheet in fresh pixels");
+          "an odd label joins the sheet in fresh pixels");
     pixels = first->rgba;
     check(steel_cap_emit(&blank, &api, box, tint) == MOTECH_OK && first->rgba == pixels, "a written slot is kept");
     SteelCap stray = {.icon = "no_such_icon"};
@@ -445,6 +425,7 @@ static int rects_meet(MoTechRect a, MoTechRect b) {
 /* Twenty caps, icons and blank ones, are one picture: each rect inside it, apart from the others, in a clear gutter. */
 static void test_sheet(void) {
     enum { CAPS = 20, ICONS = 14 };
+    /* keys and icons, the places the sheet has from the load on */
     static const char *const names[ICONS] = {"a", "b", "c", "d", "w", "enter", "escape", "space", "tab", "mouse1",
                                              "mouse2", "pad0", "pad8", "f5"};
     QuadLog log = {0};
@@ -455,7 +436,7 @@ static void test_sheet(void) {
     for (int i = 0; i < CAPS; ++i) {
         SteelCap cap;
         if (i < ICONS) {
-            check(steel_cap_for_binding(names[i], &cap) == 1, names[i]);
+            check(steel_cap_for_binding(names[i], &cap) >= 0, names[i]);
         } else {
             const char code[3] = {'Q', (char)('0' + i - ICONS), '\0'};
             steel_cap_blank(code, &cap);

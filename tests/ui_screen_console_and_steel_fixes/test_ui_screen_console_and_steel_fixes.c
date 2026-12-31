@@ -168,27 +168,29 @@ static void emit_follows_a_reload(void) {
     Test_Check(fs->read(fs->self, Test_SourcePath("code/assets/ui/data/ui/buttons/atlas.json"), 1u << 20u, &data,
                         &size) == MOTECH_OK,
                "atlas.json reads");
-    static const char from[] = "\"kb_enter\": {\"x\":226,\"y\":56,\"w\":28";
-    static const char to[] = "\"kb_enter\": {\"x\":226,\"y\":56,\"w\":20";
+    static const char to[] = "\"w\": 11";
     char *narrow = strndup(data, size);
-    char *at = narrow ? strstr(narrow, from) : nullptr;
-    Test_Check(at != nullptr, "the kb_enter record is where the test expects it");
-    memcpy(at, to, sizeof to - 1);
+    char *at = narrow ? strstr(narrow, "\"ps_touchpad\"") : nullptr;
+    at = at ? strstr(at, "\"w\": ") : nullptr;
+    Test_Check(at != nullptr, "the ps_touchpad record has a width");
+    memcpy(at, to, sizeof to - 1); /* two digits, as the committed width has */
 
     Seen seen = {.finite = true};
     const MoTechRendererApi api = renderer_of(&seen);
     const MoTechRect box = {0.0f, 0.0f, 200.0f, 100.0f};
     const MoTechColor white = {255, 255, 255, 255};
     SteelCap cap;
-    Test_Check(load_pack(nullptr) == MOTECH_OK && steel_cap_for_key_name("enter", &cap) == 1,
+    Test_Check(load_pack(nullptr) == MOTECH_OK && steel_cap_for_pad_button(INPUT_FAMILY_PS4, 20, &cap) == 1,
                "the pack loads");
-    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.src_w == 28.0f * 4.0f,
-          "the committed enter cap");
+    int w = 0;
+    steel_cap_size(&cap, &w, nullptr);
+    const float whole = (float)(w * STEEL_CAP_SHEET_SCALE);
+    check(w > 11 && steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.src_w == whole, "the committed touchpad cap");
     check(load_pack(narrow) == MOTECH_OK, "the narrower pack loads");
-    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.src_w == 20.0f * 4.0f,
+    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.src_w == 11.0f * STEEL_CAP_SHEET_SCALE,
           "a reloaded pack is what the emitter draws");
     check(load_pack(nullptr) == MOTECH_OK, "the committed pack loads again");
-    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.src_w == 28.0f * 4.0f,
+    check(steel_cap_emit(&cap, &api, box, white) == MOTECH_OK && seen.src_w == whole,
           "and the emitter follows it back");
     free(narrow);
     free(data);
@@ -197,9 +199,9 @@ static void emit_follows_a_reload(void) {
 /* One character the font lacks is one question mark, however many bytes it takes. */
 static void blank_caps_count_characters(void) {
     SteelCap cap;
-    steel_cap_blank("\xC3\x89x", &cap);
+    steel_cap_blank("\xC3\xA6x", &cap);
     check(strcmp(cap.code, "?X") == 0, "a two byte letter is one character");
-    steel_cap_blank("\xE2\x86\x92\xF0\x9F\x8E\xAE"
+    steel_cap_blank("\xE2\x82\xAC\xF0\x9F\x8E\xAE"
                     "abcdefgh",
                     &cap);
     check(strcmp(cap.code, "??ABCDEFG") == 0, "nine characters are kept, not nine bytes");

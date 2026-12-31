@@ -177,12 +177,16 @@ add_custom_command(OUTPUT "${installer_m_c}"
     DEPENDS "${installer_m_source}" "${RAGE_EMBED_BINARY}"
     COMMENT "Embedding the installer M"
     VERBATIM)
-# The six steel button cap files the pack export writes to textures/ui/buttons, one generated unit each.
+# The button prompt files the pack export writes to textures/ui/buttons and data/ui/buttons, one generated unit each.
 set(steel_dir "${CMAKE_CURRENT_SOURCE_DIR}/code/assets/ui")
 set(steel_embedded "")
-foreach(steel atlas_json:data/ui/buttons/atlas.json atlas_png:textures/ui/buttons/atlas.png
+foreach(steel atlas_json:data/ui/buttons/atlas.json metrics_json:data/ui/buttons/cap-metrics.json
+        atlas_png:textures/ui/buttons/atlas.png font:textures/ui/buttons/font.png
         cap_left:textures/ui/buttons/cap-left.png cap_middle:textures/ui/buttons/cap-middle.png
-        cap_right:textures/ui/buttons/cap-right.png font:textures/ui/buttons/font.png)
+        cap_right:textures/ui/buttons/cap-right.png pill_red_left:textures/ui/buttons/pill-red-left.png
+        pill_red_middle:textures/ui/buttons/pill-red-middle.png pill_red_right:textures/ui/buttons/pill-red-right.png
+        pill_black_left:textures/ui/buttons/pill-black-left.png pill_black_middle:textures/ui/buttons/pill-black-middle.png
+        pill_black_right:textures/ui/buttons/pill-black-right.png)
     string(REPLACE ":" ";" steel_parts "${steel}")
     list(GET steel_parts 0 steel_symbol)
     list(GET steel_parts 1 steel_file)

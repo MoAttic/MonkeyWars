@@ -55,15 +55,13 @@ int input_family_detect(int pad_type, unsigned vendor, unsigned product, int eas
     return MOTECH_OK;
 }
 
-/* The pack art of every cap MoTech names for a prompt glyph. A MoTech cap is "<family>.<button>" and the pack draws it
- * under its own icon name, so this table is the one place the two vocabularies meet. The generic family has no art. */
+/* The pack art of every pad cap MoTech names for a prompt glyph. A MoTech cap is "<family>.<button>" and the pack draws it
+ * under its own icon name, so this table is the one place the two vocabularies meet. A key of the keyboard and a button of a
+ * generic pad have no art: the game draws them from their label. */
 static const struct {
     const char *cap;
     const char *icon;
 } k_pack_icons[] = {
-    {"keyboard.enter", "kb_enter"}, {"keyboard.escape", "kb_escape"}, {"keyboard.tab", "kb_tab"},
-    {"keyboard.e", "kb_e"},         {"keyboard.space", "kb_space"},   {"keyboard.q", "kb_q"},
-    {"keyboard.r", "kb_r"},
     {"xbox.a", "xbox_a"},           {"xbox.b", "xbox_b"},             {"xbox.x", "xbox_x"},
     {"xbox.y", "xbox_y"},           {"xbox.menu", "xbox_menu"},       {"xbox.lb", "xbox_lb"},
     {"xbox.rb", "xbox_rb"},
@@ -85,7 +83,8 @@ const char *button_icon_label(InputFamily family, PromptGlyph glyph) {
 
 const char *button_icon_cap_name(InputFamily family, PromptGlyph glyph) {
     const char *cap = motech_prompt_cap((MoTechPromptFamily)family, (MoTechPromptGlyph)glyph);
-    if (!cap || family == INPUT_FAMILY_GENERIC)
+    const bool drawn = family == INPUT_FAMILY_KBM || family == INPUT_FAMILY_GENERIC;
+    if (!cap || drawn)
         return nullptr;
     for (size_t i = 0; i < sizeof k_pack_icons / sizeof *k_pack_icons; ++i)
         if (!strcmp(k_pack_icons[i].cap, cap))

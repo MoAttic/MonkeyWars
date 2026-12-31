@@ -211,12 +211,12 @@ static void test_cap_as_image_node(void) {
     MwuiNode node;
     char key[STEEL_CAP_KEY_MAX];
     int cw, ch;
-    steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_CONFIRM, &cap);
+    steel_cap_for_prompt(INPUT_FAMILY_XBOX, PROMPT_CONFIRM, &cap);
     steel_cap_size(&cap, &cw, &ch);
     check(steel_cap_node(&cap, &node, key) == 0 && node.kind == MWUI_IMAGE && node.text_key == key &&
               node.min_w == (float)cw && node.min_h == (float)ch,
           "an icon cap is an image node of the cap's own size");
-    check(!strcmp(key, "cap/kb_enter") && steel_cap_from_key(key, &back) == 0 && !strcmp(back.icon, cap.icon),
+    check(!strcmp(key, "cap/xbox_a") && steel_cap_from_key(key, &back) == 0 && !strcmp(back.icon, cap.icon),
           "an icon cap key reads back to the icon");
     SteelCap blank;
     steel_cap_blank("left", &blank);
@@ -234,7 +234,7 @@ static void test_cap_as_image_node(void) {
                   steel_cap_from_key(node.text_key, &back) == 0,
               "a prompt of every family is an image node over a cap the pack holds");
     }
-    uint8_t rgba[48 * 4 * 13 * 4 * 4] = {0};
+    uint8_t rgba[STEEL_CAP_MAX_W * 4 * STEEL_CAP_H * 4 * 4] = {0};
     steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_CONFIRM, &cap);
     steel_cap_size(&cap, &cw, &ch);
     steel_cap_render(&cap, rgba, cw * 4, 4);
@@ -312,8 +312,8 @@ static void test_player_prompt_caps(void) {
     InTest_Destroy();
 }
 
-/* A prompt's label and its cap come from one row: the cap the steel caps draw is the cap that row names, with that row's
- * label as its text when the art is missing. The keyboard family shows pad inputs the way the Xbox family does. */
+/* A prompt's label and its cap come from one row: a pad shows the picture that row names, a key and a generic button are
+ * drawn from that row's label. The keyboard family shows pad inputs the way the Xbox family does. */
 static void test_one_prompt_table(void) {
     for (int f = 0; f < INPUT_FAMILY_COUNT; ++f) {
         for (int g = 0; g < PROMPT_COUNT; ++g) {
@@ -322,24 +322,17 @@ static void test_one_prompt_table(void) {
             const char *label = button_icon_label((InputFamily)f, (PromptGlyph)g);
             check(label && label[0], "every prompt has a label");
             steel_cap_for_prompt((InputFamily)f, (PromptGlyph)g, &cap);
-            if (f == INPUT_FAMILY_GENERIC) {
-                /* The pack has no art for numbered buttons: a blank cap that shows MoTech's label. */
-                SteelCap blank;
-                steel_cap_blank(label, &blank);
-                check(name == nullptr && !cap.icon[0] && !strcmp(cap.code, blank.code),
-                      "a generic prompt is a blank cap of its label");
+            if (f == INPUT_FAMILY_GENERIC || f == INPUT_FAMILY_KBM) {
+                check(name == nullptr && !cap.icon[0] && !strcmp(cap.code, label), "a key and a numbered button show their label");
                 continue;
             }
-            check(name && name[0], "every prompt names a cap");
-            /* The art of the row when the pack has it, else a blank cap that shows the row's label. */
-            check(cap.icon[0] ? (name && !strcmp(cap.icon, name)) : (label && !strcmp(cap.code, label)),
-                  "the cap drawn for a prompt is its row's cap, or its row's label when the art is missing");
-            check(cap.icon[0] != 0, "the pack has the art every row names");
+            check(name && !strcmp(cap.icon, name) && steel_icon_exists(name), "a pad prompt shows the picture of its row");
         }
     }
-    check(!strcmp(button_icon_cap_name(INPUT_FAMILY_KBM, PROMPT_CONFIRM), "kb_enter") &&
-              !strcmp(button_icon_label(INPUT_FAMILY_KBM, PROMPT_CONFIRM), "ENTER"),
-          "the keyboard confirm is the Enter key in both");
+    SteelCap prompt, bound;
+    steel_cap_for_prompt(INPUT_FAMILY_KBM, PROMPT_BACK, &prompt);
+    check(steel_cap_for_key_name("escape", &bound) == 0 && !strcmp(prompt.code, bound.code) && !strcmp(bound.code, "ESC"),
+          "a prompt and the bind of the same key show the same word");
     check(button_icon_cap_name((InputFamily)99, (PromptGlyph)99) == nullptr &&
               button_icon_label((InputFamily)99, PROMPT_CONFIRM) == nullptr &&
               button_icon_label(INPUT_FAMILY_XBOX, (PromptGlyph)99) == nullptr,

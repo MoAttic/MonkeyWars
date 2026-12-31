@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The lights of the arena props that a player looks for: the Monkey Tag platform and the teleporter. The
- * places here also name what takes a sunbeam glow (r_prop_glow.h), which adds the flag and the lava.
+ * @module The lights of the arena props that a player looks for: the Monkey Tag platform, the teleporter and the flag
+ * of Capture the Flag. The places here also name what takes a sunbeam glow (r_prop_glow.h), which adds the lava.
  *
  * Each light is a small steady pool in the colour of its kind, weaker than the weakest gun. A camera takes at most
  * R_PROP_MAX_LIGHTS of them, the nearest ones, and each fades to nothing before the end of its sight. They are
  * R_LIGHT_PROP, which a full frame gives up before a light of combat and which shows only under Dynamic level lighting
- * with the prop lights on.
+ * with the prop lights on. The flag's light alone casts shadows, as the shadow quality setting allows.
  */
 #ifndef R_PROP_LIGHTS_H
 #define R_PROP_LIGHTS_H
@@ -24,7 +24,7 @@ enum { R_PROP_MAX_LIGHTS = 4 }; /* prop lights one camera adds a frame */
 #define R_PROP_SIGHT 1500.0f
 #define R_PROP_FADE 1100.0f
 
-/* The flag and the lava take the glow alone: the lava's light is r_lava_lights.h and the flag has no light. */
+/* The lava takes the glow alone here: its light is r_lava_lights.h. */
 typedef enum R_PropKind {
     R_PROP_TAG_PLATFORM,
     R_PROP_TELEPORTER,
@@ -38,7 +38,7 @@ typedef struct R_PropPlace {
     R_PropKind kind;
     float base[3];    /* where it stands */
     uintptr_t source; /* names it, never 0 */
-    float color[3];   /* the hue of a flag or of lava. A kind with a light takes the hue of its row. */
+    float color[3];   /* the hue of lava. A kind with a light takes the hue of its row. */
 } R_PropPlace;
 
 /**

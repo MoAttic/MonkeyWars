@@ -43,12 +43,13 @@ static void test_rows(void)
     const R_Shot *gun = R_ShotFor(SIDEARM);
     for (int kind = 0; kind < R_PROP_KINDS; ++kind) {
         const R_Shot *row = R_PropLightFor((R_PropKind)kind);
-        if (kind == R_PROP_FLAG || kind == R_PROP_LAVA) {
-            Test_Check(row == NULL, "the flag and the lava take no prop light");
+        if (kind == R_PROP_LAVA) {
+            Test_Check(row == NULL, "the lava takes no prop light");
             continue;
         }
         Test_Check(row != NULL && row->own_color, "each kind has a light in its own colour");
-        Test_Check(row->flags == R_LIGHT_PROP, "it casts no shadow and is no weapon light");
+        const unsigned casts = kind == R_PROP_FLAG ? R_LIGHT_SHADOW : 0u;
+        Test_Check(row->flags == (R_LIGHT_PROP | casts), "only the flag casts a shadow and none is a weapon light");
         Test_Check(row->strength > 0.3f && row->strength < 0.5f * gun->strength, "it is weaker than half a sidearm");
         Test_Check(row->range <= 4.0f && row->size >= 0.5f, "it is small in reach and wide in source");
         Test_Check(row->life == 0.0f && !row->burst && row->lead >= 1.0f, "it is steady and clear of its floor");
@@ -57,6 +58,9 @@ static void test_rows(void)
     const R_Shot *teleporter = R_PropLightFor(R_PROP_TELEPORTER);
     Test_Check(platform->color[0] > 2.0f * platform->color[2], "the platform is warm");
     Test_Check(teleporter->color[2] > 2.0f * teleporter->color[0], "the teleporter is cold");
+    const R_Shot *flag = R_PropLightFor(R_PROP_FLAG);
+    Test_Check(flag->color[1] > 2.0f * flag->color[0] && flag->color[1] > 2.0f * flag->color[2], "the flag is green");
+    Test_Check(flag->strength < platform->strength && flag->strength < teleporter->strength, "the flag is the faintest");
     Test_Check(R_PropLightFor(R_PROP_KINDS) == NULL, "no other kind shines");
 }
 
@@ -93,6 +97,21 @@ static void test_gate(void)
     R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsSnapshot(&frame);
     Test_Check(frame.count == 0, "the store takes no prop light under Original lighting");
+}
+
+static void test_flag(void)
+{
+    const R_PropPlace place = {.kind = R_PROP_FLAG, .base = {100.0f, 20.0f, 0.0f}, .source = 7u};
+    const R_Shot *row = R_PropLightFor(R_PROP_FLAG);
+    R_LightFrame frame = frame_of(R_LIGHT_MODE_DYNAMIC, 1, &place, 1, 0);
+    Test_Check(frame.count == 1, "a flag shines");
+    const R_DynamicLight *light = &frame.lights[0];
+    Test_Check((light->flags & (R_LIGHT_PROP | R_LIGHT_SHADOW)) == (R_LIGHT_PROP | R_LIGHT_SHADOW),
+               "its shadow request reaches the frame");
+    Test_Check(light->pos[1] == 20.0f + row->lead * R_SHOT_METRE, "over the flag, wherever it lies");
+    Test_Check(light->color[1] == row->color[1] && light->intensity == row->strength, "at its own hue and strength");
+    frame = frame_of(R_LIGHT_MODE_AUTHENTIC, 1, &place, 1, 0);
+    Test_Check(frame.count == 0, "Original lighting has no flag light");
 }
 
 static void test_bounds(void)
@@ -141,6 +160,7 @@ int main(void)
 {
     test_rows();
     test_gate();
+    test_flag();
     test_bounds();
     test_fade();
     R_LightsReset();

@@ -12,6 +12,7 @@
 #include "renderer/r_model.h"
 #include "renderer/r_outline.h"
 #include "renderer/r_plugin.h"
+#include "renderer/r_prop_lights.h"
 #include "renderer/r_weld.h"
 #include "test_check.h"
 #include "test_combiner.h"
@@ -1862,6 +1863,44 @@ static void test_own_shots(void) {
     Test_Check(pass[0].own_shots == 2u && pass[1].own_shots == 0 && pass[2].own_shots == 0,
                "only the shooter names its shot, and the weapon in the hand takes all of it");
     Test_Check(set && set->weapon_lift > 0.1f && set->weapon_lift < 0.2f, "the weapon shows more light");
+    R_FramePacketFree(&packet);
+    R_LightsReset();
+    R_ModelRelease(model);
+}
+
+/**
+ * The light of a flag gives a body beside it a shadow tile.
+ */
+static void test_flag_light_casts(void) {
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    R_ModelState casting = plain_state(0);
+    casting.caster = 77;
+    const float eye[3] = {0.0f, 0.0f, 10.0f};
+    const R_PropPlace flag = {.kind = R_PROP_FLAG, .base = {50.0f, 0.0f, 0.0f}, .source = 1u};
+
+    R_LightsReset();
+    R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
+    R_LightsSetShadowQuality(R_SHADOW_HIGH);
+    R_LightsBeginFrame();
+    R_LightsSetCamera(eye, (const float[3]){0.0f, 0.0f, -1.0f});
+    Test_Check(R_PropLightsEmit(eye, &flag, 1) == 1, "the flag shines");
+    R_LightsCommitFrame();
+
+    frame_open();
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &casting) == MOTECH_OK, "a body beside the flag");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    const R_LightSet *set = packet.list.passes[0].lights;
+    Test_Check(set && set->world_light_count == set->rig_count + set->room_count + 1u, "one dynamic light");
+    Test_Check(set && set->tile_count == 1 && set->tiles[0].light == (float)(set->world_light_count - 1u) &&
+                   set->tiles[0].caster == 1.0f,
+               "the body casts from the flag's light");
     R_FramePacketFree(&packet);
     R_LightsReset();
     R_ModelRelease(model);
@@ -3837,6 +3876,7 @@ static void run(bool smp) {
     test_level_light_changes_under_a_frame();
     test_lights();
     test_own_shots();
+    test_flag_light_casts();
     test_vertex_lighting();
     test_rig_balance();
     test_rig_keeps_the_original_hue();

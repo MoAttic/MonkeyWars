@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * Which props of a level shine and glow. The defects this guards against are a platform that shines outside Monkey Tag or
- * once it is used, a teleporter that shines while it is switched off, a flag that glows while it is carried, and any of
- * them under Original lighting.
+ * once it is used, a teleporter that shines while it is switched off, a flag that shines or glows while it is carried, and
+ * any of them under Original lighting.
  */
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/RESULTS.H"
@@ -112,18 +112,24 @@ int main(void) {
     s_health = (SceneEffect){.model = 0, .position = {60.0f, 0.0f, 0.0f}, .next = &s_flag};
     s_flag = (SceneEffect){.model = 1, .position = {0.0f, 0.0f, 300.0f}};
     g_world.system11778.head = &s_health;
-    Test_Check(lights().count == 1 && glows() == 2, "a flag on its stand glows and takes no light");
+    frame = lights();
+    Test_Check(frame.count == 2 && glows() == 2, "a flag on its stand shines and glows");
+    Test_Check(frame.lights[1].pos[2] == 300.0f && (frame.lights[1].flags & R_LIGHT_SHADOW) != 0 &&
+                   frame.lights[1].color[1] > frame.lights[1].color[0],
+               "green where it stands, and it casts");
     s_flag.position = (CVector3){-500.0f, 0.0f, 80.0f};
-    Test_Check(lights().count == 1 && glows() == 2, "a dropped flag glows too");
+    frame = lights();
+    Test_Check(frame.count == 2 && glows() == 2 && frame.lights[1].pos[0] == -500.0f,
+               "a dropped flag shines where it lies");
     Test_Check(G_FlagClaim(&g_gameSettings.playerSettings[0]), "a player takes the flag");
-    Test_Check(lights().count == 1 && glows() == 1, "a carried flag does not");
+    Test_Check(lights().count == 1 && glows() == 1, "a carried flag does neither");
     Test_Roles(ROLES_FRAG_TAG);
 
     const float a[3] = {0.0f, 0.0f, 0.0f}, b[3] = {128.0f, 0.0f, 0.0f}, c[3] = {0.0f, 0.0f, 128.0f};
     R_LavaScanBegin(1u);
     R_LavaAddTriangle(a, b, c);
     R_LavaScanEnd();
-    Test_Check(lights().count == 2 && glows() == 4, "a pool of lava glows");
+    Test_Check(lights().count == 3 && glows() == 4, "a pool of lava glows");
 
     R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
     Test_Check(lights().count == 0 && glows() == 0, "Original lighting has no glow");

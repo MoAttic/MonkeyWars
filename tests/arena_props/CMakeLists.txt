@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The arena props as the game hands them to the renderer: the lights of the platforms and teleporters, the glow of those,
-# the flag and the lava, and the shadow of the flag. The real game units run. The functions a test does not reach are dropped with their sections.
+# The arena props as the game hands them to the renderer: the lights of the platforms, teleporters and the flag, the glow of
+# those and the lava, and the shadow of the flag. The real game units run. The functions a test does not reach are dropped with their sections.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
     return()
 endif()

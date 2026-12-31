@@ -75,6 +75,17 @@ static void test_shapes(void)
     }
 }
 
+static void test_flag_hue(void)
+{
+    lighting(R_LIGHT_MODE_DYNAMIC, 1);
+    const R_PropPlace place = place_at(R_PROP_FLAG, 300.0f);
+    R_GlowShape shapes[R_GLOW_SHAPES_PER_PROP];
+    Test_Check(R_PropGlow_Shapes(k_eye, &place, 1, shapes, R_GLOW_SHAPES_PER_PROP) == R_GLOW_SHAPES_PER_PROP,
+               "a flag glows");
+    Test_Check(shapes[0].color[1] > 2.0f * shapes[0].color[0] && shapes[0].color[1] > 2.0f * shapes[0].color[2],
+               "green as its light, whatever hue the place names");
+}
+
 static void test_distance(void)
 {
     lighting(R_LIGHT_MODE_DYNAMIC, 1);
@@ -147,6 +158,7 @@ int main(void)
 {
     test_gate();
     test_shapes();
+    test_flag_hue();
     test_distance();
     test_bad_and_many();
     test_masks();

@@ -467,8 +467,7 @@ static R_PropPlace prop_place(R_PropKind kind, const LevelActor *actor) {
                          .source = (uintptr_t)actor};
 }
 /* The flags that stand or lie in the level. A taken flag leaves the list, and none shows while one is carried. No stand
- * belongs to a team (every base takes any carrier), so each shows in the flag's own violet, the colour of its pickup row
- * in r_particle_lights.c. */
+ * belongs to a team (every base takes any carrier), so every flag shows in the hue of the flag's row (r_prop_lights.h). */
 static int flag_places(R_PropPlace *places) {
     const SceneEffect *effect = g_world.system11778.head;
     int count = 0;
@@ -481,8 +480,7 @@ static int flag_places(R_PropPlace *places) {
         }
         places[count++] = (R_PropPlace){.kind = R_PROP_FLAG,
                                         .base = {effect->position.x, effect->position.y, effect->position.z},
-                                        .source = (uintptr_t)effect,
-                                        .color = {0.90f, 0.34f, 1.00f}};
+                                        .source = (uintptr_t)effect};
     }
     return count;
 }

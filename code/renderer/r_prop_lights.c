@@ -7,12 +7,15 @@
 #include <stddef.h>
 
 /* The colours are linear. The size keeps the floor right below free of a white spot, and the reach ends inside the prop's
- * own corner of the room. */
+ * own corner of the room. The flag's light is the weakest and stands over the flag, so the flag and the fighters beside it
+ * throw a shadow. */
 static const R_Shot k_props[R_PROP_KINDS] = {
     [R_PROP_TAG_PLATFORM] = {.strength = 0.60f, .size = 0.60f, .range = 3.5f, .color = {1.00f, 0.56f, 0.14f},
                              .own_color = true, .flags = R_LIGHT_PROP, .lead = 1.0f},
     [R_PROP_TELEPORTER] = {.strength = 0.70f, .size = 0.60f, .range = 4.0f, .color = {0.24f, 0.52f, 1.00f},
                            .own_color = true, .flags = R_LIGHT_PROP, .lead = 1.2f},
+    [R_PROP_FLAG] = {.strength = 0.40f, .size = 0.50f, .range = 3.5f, .color = {0.22f, 1.00f, 0.30f},
+                     .own_color = true, .flags = R_LIGHT_PROP | R_LIGHT_SHADOW, .lead = 1.6f},
 };
 
 const R_Shot *R_PropLightFor(R_PropKind kind)

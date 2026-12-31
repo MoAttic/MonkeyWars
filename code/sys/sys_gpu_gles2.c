@@ -702,7 +702,8 @@ static bool es2_show(int window_width, int window_height) {
     static const float camera[SYS_CAMERA_FLOATS] = {[0] = 1, [5] = 1, [10] = 1, [15] = 1};
     static const float block[SYS_MATERIAL_FLOATS] = {[8] = R_COMBINER_TEXTURE_ONLY, [11] = 1.0f, [26] = 1.0f, [27] = 1.0f};
     Sys_PresentRect rect;
-    if (!Sys_PresentFit((uint32_t)gl.full.width, (uint32_t)gl.full.height, (uint32_t)window_width, (uint32_t)window_height, &rect))
+    if (!Sys_PresentFit((uint32_t)gl.full.width, (uint32_t)gl.full.height, (uint32_t)window_width, (uint32_t)window_height,
+                        &rect))
         return Sys_VideoFail("fit the picture into the window");
     const bool same = (int)rect.width == gl.full.width && (int)rect.height == gl.full.height;
     glBindFramebuffer(GL_FRAMEBUFFER, 0);

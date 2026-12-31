@@ -2563,6 +2563,38 @@ static bool gpu_present_supported(Sys_PresentMode mode) {
 }
 
 /**
+ * Sets how the next show takes the swapchain of a claimed window, or how large the output of an offscreen one is.
+ *
+ * @param mode The present mode, applied to the swapchain when it changed.
+ * @param width Width of the window in pixels.
+ * @param height Height of the window in pixels.
+ * @return True when set.
+ */
+static bool aim_presenter(Sys_PresentMode mode, int width, int height) {
+    if (!claimed)
+        return motech_sdl3_gpu_set_output(presenter, width, height) == MOTECH_OK ||
+               Sys_VideoFail("set the size of the offscreen output");
+    if (mode != applied_mode) {
+        if (!SDL_SetGPUSwapchainParameters(device, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, gpu_present_mode(mode)))
+            return Sys_VideoFail("set the present mode");
+        applied_mode = mode;
+    }
+    /* The prewarm does not wait for an image: a window that is not shown yet may never give one. */
+    return motech_sdl3_gpu_set_wait(presenter, !Sys_VideoPrewarming()) == MOTECH_OK ||
+           Sys_VideoFail("set the wait for a swapchain image");
+}
+
+/**
+ * Tells the shared body when a prewarm frame reached no window, so it draws that frame again.
+ *
+ * @param shown True when the picture went to the window.
+ */
+static void note_unshown(bool shown) {
+    if (!shown && claimed && Sys_VideoPrewarming())
+        Sys_VideoFrameSkipped();
+}
+
+/**
  * Shows the last rendered target again, as a new swapchain frame, without drawing any pass. The MoTech device takes the
  * swapchain image and presents it. The target keeps its aspect: a window of another aspect gets black bars, never a stretch.
  *
@@ -2572,24 +2604,15 @@ static bool gpu_present_supported(Sys_PresentMode mode) {
 static bool gpu_present(Sys_PresentMode mode) {
     if (!device || !full.color)
         return false;
-    if (claimed && mode != applied_mode) {
-        if (!SDL_SetGPUSwapchainParameters(device, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, gpu_present_mode(mode)))
-            return Sys_VideoFail("set the present mode");
-        applied_mode = mode;
-    }
     int width = 0, height = 0;
     if (!SDL_GetWindowSizeInPixels(window, &width, &height))
         return Sys_VideoFail("read the window size for present");
     if (width < 1 || height < 1) {
-        if (Sys_VideoPrewarming())
-            Sys_VideoFrameSkipped();
+        note_unshown(false);
         return true;
     }
-    /* The prewarm does not wait for an image: a window that is not shown yet may never give one. */
-    if (motech_sdl3_gpu_set_wait(presenter, !Sys_VideoPrewarming()) != MOTECH_OK)
-        return Sys_VideoFail("set the wait for a swapchain image");
-    if (!claimed && motech_sdl3_gpu_set_output(presenter, width, height) != MOTECH_OK)
-        return Sys_VideoFail("set the size of the offscreen output");
+    if (!aim_presenter(mode, width, height))
+        return false;
     const SysShowTexture picture = {.object = full.color, .width = full.width, .height = full.height};
     const uint64_t shown_before = motech_sdl3_gpu_presented(presenter);
     const uint64_t start_ns = Sys_Nanoseconds();
@@ -2597,10 +2620,10 @@ static bool gpu_present(Sys_PresentMode mode) {
         return false;
     Sys_CrashProgress();
     const uint64_t end_ns = Sys_Nanoseconds();
-    if (motech_sdl3_gpu_presented(presenter) != shown_before)
+    const bool shown = motech_sdl3_gpu_presented(presenter) != shown_before;
+    if (shown)
         sys_video_window_swap(&video_window, end_ns, end_ns - start_ns);
-    else if (claimed && Sys_VideoPrewarming())
-        Sys_VideoFrameSkipped();
+    note_unshown(shown);
     video_window_log(end_ns);
     return true;
 }

@@ -1,14 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The one way a finished picture reaches the window: a show of the MoTech GPU device, through the filters of MoTech.
+ * @module The one way a finished picture reaches the window: a show of the MoTech GPU device,
+ * through the filters of MoTech.
  *
- * A device of the game (sys_gpu_sdl.c, sys_gpu_gles3.c) draws the scene into a texture of its own and lends that texture. The
- * show reads it where it lies, with no copy. The MoTech device takes the image of the window, clears it to black, draws the
- * picture at its place and presents it. The game has no present of its own beside this one.
+ * A device of the game (sys_gpu_sdl.c, sys_gpu_gles3.c) draws the scene into a texture of its own
+ * and lends that texture. The show reads it where it lies, with no copy. The MoTech device takes
+ * the image of the window, clears it to black, draws the picture at its place and presents it. The
+ * game has no present of its own beside this one.
  *
- * Sys_ShowDrop may run on the render thread, which makes the targets. Every other call runs on the thread that made the
- * window, and never while the render thread draws. So a new texture is lent by the next show and not when it is made, and a
- * texture that is still lent stays until that show has ended its loan.
+ * Sys_ShowDrop may run on the render thread, which makes the targets. Every other call runs on the
+ * thread that made the window, and never while the render thread draws. So a new texture is lent by
+ * the next show and not when it is made, and a texture that is still lent stays until that show has
+ * ended its loan.
  */
 #ifndef SYS_VIDEO_SHOW_H
 #define SYS_VIDEO_SHOW_H
@@ -18,7 +21,8 @@
 #include "motech/gpu.h"
 #include "sys_video_policy.h"
 
-/** A texture of the game that holds a finished picture. The member of the other API is nullptr or 0. */
+/** A texture of the game that holds a finished picture. The member of the other API is nullptr or
+ * 0. */
 typedef struct SysShowTexture {
     void *object;        /* the SDL_GPUTexture, or the pixels of the software device */
     uint32_t gl_texture; /* the OpenGL name */
@@ -37,7 +41,8 @@ typedef void (*SysShowFree)(const SysShowTexture *texture);
  */
 [[nodiscard]] bool Sys_ShowOpen(const MoTechGpuApi *device, SysShowFree free_texture);
 
-/** Ends the loan, frees a texture that waited for it and takes the filters away. The device stays. */
+/** Ends the loan, frees a texture that waited for it and takes the filters away. The device stays.
+ */
 void Sys_ShowClose(void);
 
 /**
@@ -59,6 +64,7 @@ void Sys_ShowDrop(const SysShowTexture *texture);
  * @param window_height Height of the window in pixels.
  * @return True when the device took the show. False has said why through Sys_VideoFail.
  */
-[[nodiscard]] bool Sys_Show(const SysShowTexture *texture, uint32_t window_width, uint32_t window_height);
+[[nodiscard]] bool Sys_Show(const SysShowTexture *texture, uint32_t window_width,
+                            uint32_t window_height);
 
 #endif

@@ -580,6 +580,11 @@ const MoTechGpuApi *wrap_presenter(const void *device) {
     return &watch.table;
 }
 
+/** The pixel of the picture that an unsmoothed show puts at a pixel of the output (picture.glsl of the MoTech device). */
+static size_t nearest(int at, uint32_t source, uint32_t shown) {
+    return (size_t)(((float)at + 0.5f) * (float)source / (float)shown + 1.0f / 256.0f);
+}
+
 /** Whether the output holds the drawn picture at its place moved by an offset, times a brightness, over black. */
 static bool output_holds(uint32_t width, uint32_t height, int dx, int dy, float brightness) {
     Sys_PresentRect place;
@@ -590,9 +595,9 @@ static bool output_holds(uint32_t width, uint32_t height, int dx, int dy, float 
             const int across = x - left, down = y - top;
             const uint32_t got = watch.pixels[(size_t)y * (size_t)watch.width + (size_t)x];
             const bool inside = across >= 0 && down >= 0 && across < (int)place.width && down < (int)place.height;
-            const size_t from = inside ? ((size_t)(((float)down + 0.5f) * (float)height / (float)place.height + 1.0f / 256.0f) * width +
-                                          (size_t)(((float)across + 0.5f) * (float)width / (float)place.width + 1.0f / 256.0f)) * 4u
-                                       : 0u;
+            const size_t row = inside ? nearest(down, height, place.height) : 0u;
+            const size_t column = inside ? nearest(across, width, place.width) : 0u;
+            const size_t from = (row * width + column) * 4u;
             for (unsigned channel = 0; channel < 3; ++channel) {
                 const float wanted = inside ? (float)picture[from + channel] * brightness : 0.0f;
                 if (fabsf((float)(got >> channel * 8u & 255u) - wanted) > (float)CHANNEL_STEP)

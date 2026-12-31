@@ -97,7 +97,7 @@ rage_test_layer(slice code/input/tests in_test_look_math)
 rage_test_layer(slice tests/install install_game2 install_module install_catalog_real)
 rage_test_layer(slice packaging/native/tests pack_world pack_export_rom pack_multi_rom_real)
 rage_test_layer(slice code/assets/tests assets_test_particle_sounds_rom
-    assets_test_fighter_bodies_rom)
+    assets_test_fighter_bodies_rom assets_test_floating_platforms_rom)
 rage_test_layer(slice code/fighter/tests fighter_unit_gib_cast_rom)
 rage_test_layer(slice code/audio/tests
     # Seconds of sound through the SDL disk and dummy devices, in device time.

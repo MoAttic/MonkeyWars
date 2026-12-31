@@ -486,13 +486,13 @@ static bool s_flight;    /* the camera that opens a match is still in the air */
 static int s_flight_cuts; /* the times a press asked it to end */
 
 /* Linker wraps: flow_stubs.c is shared with another test, which keeps its own idle flight. */
-int __wrap_Cinema_IsSequenceActive(void);
-int __wrap_Cinema_IsSequenceActive(void) {
+int flight_is_active(void) __asm__("__wrap_Cinema_IsSequenceActive");
+int flight_is_active(void) {
     return s_flight ? 1 : 0;
 }
 
-void __wrap_Cinema_RequestSequenceFade(void);
-void __wrap_Cinema_RequestSequenceFade(void) {
+void flight_cut(void) __asm__("__wrap_Cinema_RequestSequenceFade");
+void flight_cut(void) {
     s_flight_cuts++;
 }
 

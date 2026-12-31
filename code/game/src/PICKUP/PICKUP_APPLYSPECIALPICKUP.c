@@ -64,7 +64,7 @@ enum {
 enum {
     REACTION_COUNT = 13,
     /** Effect bits that a new random power keeps. */
-    REACTION_KEPT_FLAGS = PLAYER_FX_SLOWMO | 0x4000,
+    REACTION_KEPT_FLAGS = PLAYER_FX_SLOWMO | 0x4000u,
     SPECIAL_PROFILES = sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0],
     SPECIAL_PLAYER_WEAPONS = sizeof((SharedPlayer *)0)->slots / sizeof((SharedPlayer *)0)->slots[0],
     HEALTH_BONUS = 1280
@@ -140,6 +140,18 @@ static s32 apply_flag_claim(SharedPlayer *recipient) {
     return 1;
 }
 
+/** True when the slow power hits the other player: any other player, and in a team match a player of another rank. */
+static bool is_opponent(const SharedPlayer *other, const SharedPlayer *recipient) {
+    if (other == recipient) {
+        return false;
+    }
+    if (g_gameSettings.counters.teams == 0) {
+        return true;
+    }
+    const bool rated = other->record != nullptr && recipient->record != nullptr;
+    return rated && other->record->rank != recipient->record->rank;
+}
+
 /** Slows every opponent of the recipient. Every player, the recipient included, is told. */
 static void apply_slow_opponents(const SharedPlayer *recipient) {
     SharedPlayer *players = g_gameSession.menu[0].m_Players;
@@ -149,9 +161,7 @@ static void apply_slow_opponents(const SharedPlayer *recipient) {
     }
     for (s32 i = 0; i < g_gameSession.menu[0].count; i++) {
         SharedPlayer *other = &players[i];
-        if (other != recipient &&
-            (g_gameSettings.counters.teams == 0 ||
-             (other->record != nullptr && recipient->record != nullptr && other->record->rank != recipient->record->rank))) {
+        if (is_opponent(other, recipient)) {
             other->fxFlags = ((u32)other->fxFlags | PLAYER_FX_SLOWMO);
             other->timeScaleCountdown += 195.0f;
         }
@@ -250,59 +260,79 @@ static void apply_level_progress(SharedPlayer *recipient, s32 times) {
 
 /** Ids that are handled with feedback alone. */
 static bool is_feedback_only(s32 id) {
-    return id == 5000 || (id >= 5003 && id <= 5015) || (id >= 5017 && id <= 5022) || (id >= 5025 && id <= 5031) ||
-           id == 5033 || id == 5034 || id == 5037 || id == 5052;
+    static const struct {
+        s32 first;
+        s32 last;
+    } k_ids[] = {{5000, 5000}, {5003, 5015}, {5017, 5022}, {5025, 5031}, {5033, 5034}, {5037, 5037}, {5052, 5052}};
+
+    for (size_t i = 0; i < sizeof k_ids / sizeof k_ids[0]; i++) {
+        if (id >= k_ids[i].first && id <= k_ids[i].last) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Gives the health bonus and counts it in the profile. */
+static void apply_health_bonus(SharedPlayer *recipient) {
+    Profile *profile = recipient_profile(recipient);
+
+    if (profile != nullptr) {
+        profile->progress += HEALTH_BONUS;
+    }
+    recipient->health += HEALTH_BONUS;
+    Track_RequestTrackByKey(504);
+}
+
+/** Counts one pickup in the profile. */
+static void count_in_profile(const SharedPlayer *recipient) {
+    Profile *profile = recipient_profile(recipient);
+
+    if (profile != nullptr) {
+        profile->count++;
+    }
+}
+
+/** Runs the effect of the item id. Returns 1 when the item is handled. */
+static s32 apply_effect(SharedPlayer *recipient, s32 pickupId) {
+    switch (pickupId) {
+    case SPECIAL_RETALIATION:
+        return apply_retaliation(recipient);
+    case SPECIAL_FLAG_CLAIMED:
+        return apply_flag_claim(recipient);
+    case SPECIAL_RANDOM_POWER:
+        apply_random_power(recipient);
+        return 1;
+    case SPECIAL_LEVEL_PROGRESS_DOUBLE:
+        apply_level_progress(recipient, 2);
+        return 1;
+    case SPECIAL_LEVEL_PROGRESS:
+        apply_level_progress(recipient, 1);
+        return 1;
+    case SPECIAL_EXPLOSIVE_AMMO:
+    case SPECIAL_ENERGY_AMMO:
+    case SPECIAL_BULLET_AMMO:
+        apply_ammo_bonus(recipient, pickupId);
+        return 1;
+    case SPECIAL_HEALTH_BONUS:
+        apply_health_bonus(recipient);
+        return 1;
+    case SPECIAL_PROFILE_COUNT:
+        count_in_profile(recipient);
+        return 1;
+    default:
+        return is_feedback_only(pickupId) ? 1 : 0;
+    }
 }
 
 /* Special pickup handler. The row id selects the effect: match-mode switches (3030, and 3031 which tells every other
    player), a random power (3032), level progress (5001, 5002) and ammunition, health and count bonuses. A handled
    pickup then gives the row's feedback. Returns 1 when handled. */
 s32 Pickup_ApplySpecialPickup(SharedPlayer *recipientActor, const PickupSpecialRow *row) {
-    s32 handled = 1;
-
     if (recipientActor == nullptr || row == nullptr || recipientActor->health <= 0) {
         return 0;
     }
-    const s32 pickupId = row->head.id;
-    Profile *profile = recipient_profile(recipientActor);
-
-    switch (pickupId) {
-    case SPECIAL_RETALIATION:
-        handled = apply_retaliation(recipientActor);
-        break;
-    case SPECIAL_FLAG_CLAIMED:
-        handled = apply_flag_claim(recipientActor);
-        break;
-    case SPECIAL_RANDOM_POWER:
-        apply_random_power(recipientActor);
-        break;
-    case SPECIAL_LEVEL_PROGRESS_DOUBLE:
-        apply_level_progress(recipientActor, 2);
-        break;
-    case SPECIAL_LEVEL_PROGRESS:
-        apply_level_progress(recipientActor, 1);
-        break;
-    case SPECIAL_EXPLOSIVE_AMMO:
-    case SPECIAL_ENERGY_AMMO:
-    case SPECIAL_BULLET_AMMO:
-        apply_ammo_bonus(recipientActor, pickupId);
-        break;
-    case SPECIAL_HEALTH_BONUS:
-        if (profile != nullptr) {
-            profile->progress += HEALTH_BONUS;
-        }
-        recipientActor->health += HEALTH_BONUS;
-        Track_RequestTrackByKey(504);
-        break;
-    case SPECIAL_PROFILE_COUNT:
-        if (profile != nullptr) {
-            profile->count++;
-        }
-        break;
-    default:
-        handled = is_feedback_only(pickupId) ? 1 : 0;
-        break;
-    }
+    const s32 handled = apply_effect(recipientActor, row->head.id);
     if (handled != 0) {
         Pickup_ShowFeedback(recipientActor, &row->head);
     }
@@ -315,14 +345,18 @@ s32 Pickup_ApplySpecialPickup(SharedPlayer *recipientActor, const PickupSpecialR
    outside tag matches it becomes the pending weapon. Then the feedback plays and the entry's ammunition is added.
    Returns 1 when taken. */
 int Pickup_HandlePowerWeaponPickup(SharedPlayer *player, const PickupPowerupRow *row) {
-    if (player == nullptr || player->record == nullptr || row == nullptr || row->slot < 0 ||
-        row->slot >= SPECIAL_PLAYER_WEAPONS) {
+    if (player == nullptr || player->record == nullptr || row == nullptr) {
+        return 0;
+    }
+    if (row->slot < 0 || row->slot >= SPECIAL_PLAYER_WEAPONS) {
         return 0;
     }
     const bool tagged = G_IsMonkey(player->record);
+    const bool special = player->actor.type == g_playerSpecialModelIds[0] ||
+                         player->actor.type == g_playerSpecialModelIds[1];
+    const bool feedbackOnly = !tagged || special;
 
-    if (player->slots[row->slot].category != -1 && (!tagged || player->actor.type == g_playerSpecialModelIds[0] ||
-                                                    player->actor.type == g_playerSpecialModelIds[1])) {
+    if (player->slots[row->slot].category != -1 && feedbackOnly) {
         Pickup_ShowFeedback(player, &row->head);
         return 1;
     }

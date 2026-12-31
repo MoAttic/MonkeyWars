@@ -27,6 +27,7 @@
 #include "FX/FX_BLOODPICTURE.H"
 #include "include_asm.h"
 #include "PORT/FIGHTER_BODY.H"
+#include "PORT/GAME_FAIL.H"
 #include "renderer/r_smoke.h"
 #include "FX/FX_SPAWNIMPACTMARK.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
@@ -190,7 +191,11 @@ static constexpr float FX_SPATTER_SCALE = 0.6f;
 static bool SpatterHit(const MoTechLevelMesh *mesh, MoTechVec3 from, MoTechVec3 way, MoTechVec3 *point, MoTechVec3 *normal) {
     float nearest = FX_SPATTER_REACH;
     bool found = false;
+    const bool unbacked = mesh->indices == nullptr || mesh->vertices == nullptr;
 
+    if (mesh->triangle_count != 0 && unbacked) {
+        G_Fatal("a level mesh of %u triangles has no vertex data", (unsigned)mesh->triangle_count);
+    }
     for (u32 i = 0; i < mesh->triangle_count; i++) {
         const uint32_t *corner = &mesh->indices[(size_t)i * 3];
         const MoTechVec3 a = mesh->vertices[corner[0]];

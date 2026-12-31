@@ -39,6 +39,22 @@ extern void ScaleMatrixLocal(void *, f32, f32, f32);
 extern void *Fx_AppendRibbonSegment(void *, void *, void *);
 extern void Fx_DetachEffectObject(ItemMenuRenderNode *state);
 
+/* True when the ribbon has a pool to draw from, a description and a segment. */
+static bool colored_ribbon_drawable(const RibbonWorld *pool, const ItemMenuRenderNode *actor) {
+    if (pool == 0 || actor == 0) {
+        return false;
+    }
+    return actor->node != 0 && actor->tail != 0;
+}
+
+/* True while both ends of a strip are there and alive. */
+static bool colored_pair_live(const RibbonSegment *segment, const RibbonSegment *next) {
+    if (segment == 0 || next == 0) {
+        return false;
+    }
+    return 0.0f < segment->value && 0.0f < next->value;
+}
+
 void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, GameplayCamera *camera) {
     Morph storage;
     RibbonSegment *segment, *next;
@@ -47,7 +63,7 @@ void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gameplay
     s32 count;
 
     (void)camera;
-    if (pool == 0 || actor == 0 || actor->node == 0 || actor->tail == 0) {
+    if (!colored_ribbon_drawable(pool, actor)) {
         return;
     }
     track = actor->node;
@@ -56,7 +72,8 @@ void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gameplay
     if (count < 2) {
         return;
     }
-    storage.blends = ((struct CROMSwoosh_t *)actor->node)->blends;
+    /* The blend records follow the header, one per corner, past the one-record member. */
+    storage.blends = (u8 *)actor->node + offsetof(struct CROMSwoosh_t, blends);
     storage.count = count;
     storage.first = actor->first;
     storage.second = (actor->flags & 2u) ? actor->second : actor->first;
@@ -70,7 +87,7 @@ void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gameplay
     R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)segment, R_INTERP_RIBBON, 0, (uint64_t)(uintptr_t)actor,
                                     (uintptr_t)&segment->matrices[g_lightingBufferIndex],
                                     &segment->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-    while (segment != 0 && next != 0 && 0.0f < segment->value && 0.0f < next->value) {
+    while (colored_pair_live(segment, next)) {
         vertices = Fx_AllocateRibbonVertices(pool, count);
         if (vertices == 0) break;
         Fx_BuildColoredRibbonVertices(actor, segment, vertices, &storage);
@@ -111,6 +128,13 @@ static s32 ribbon_playback_frame(f32 position) {
     return (s32)position;
 }
 
+/* The strip runs forward and back, so one round is twice the frames less the two ends. */
+static s32 ribbon_pingpong_frame(s32 frame, s32 count) {
+    const long long period = (long long)count * 2 - 2;
+    const long long step = period > 0 ? frame % period : 0;
+    return (s32)(step >= count ? period - step : step);
+}
+
 /* Selects a frame using clamping, looping, ping-pong or random playback. The ribbon keeps the end point in count_up,
    the playback position in total and a random frame in cachedFrame. */
 s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state,
@@ -118,7 +142,8 @@ s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state,
     s32 frame;
     s32 count;
 
-    if (state == 0 || definition == 0 || frame_count == 0 || *frame_count <= 0) {
+    const bool missing = state == 0 || definition == 0;
+    if (missing || frame_count == 0 || *frame_count <= 0) {
         G_Fatal("the ribbon frame pick has no frame to choose from");
     }
     count = *frame_count;
@@ -133,18 +158,15 @@ s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state,
     case 1:
         if (frame >= count) {
             frame = count - 1;
+            state->count_up = (f32)count;
         }
         break;
     case 2:
         frame %= count;
         break;
-    case 3: {
-        /* The strip runs forward and back, so one round is twice the frames less the two ends. */
-        const long long period = (long long)count * 2 - 2;
-        const long long step = period > 0 ? frame % period : 0;
-        frame = (s32)(step >= count ? period - step : step);
+    case 3:
+        frame = ribbon_pingpong_frame(frame, count);
         break;
-    }
     case 4:
         frame = ribbon_random_frame(count);
         break;

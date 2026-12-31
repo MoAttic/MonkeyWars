@@ -39,57 +39,58 @@ static inline CItem *selected_entry(CItemMenu *menu) {
     return &menu->entries[(u32)menu->m_LastItemPos % 4U];
 }
 
-void ItemMenu_UpdateToggleMenu(ToggleMenu *toggleMenu, SharedPlayer *input) {
-    CItemMenu *menu = (CItemMenu *)toggleMenu;
-    CItem *item;
-    s32 i;
-    /* The counters count authored frames. The buttons are read on every frame. */
-    const bool due = Game_AuthoredFrameDue();
-    if (due) {
-        menu->m_FrameCount++;
-    }
-    if (ItemMenu_IsSelectedEntryActive(toggleMenu) == 0) {
+/* Runs the select callback of the item under the cursor, then toggles it when that reports 1 or there is none. */
+static void run_selected(SharedPlayer *input, CItemMenu *menu) {
+    CItem *item = selected_entry(menu);
+    if (item->active == 0) {
         return;
     }
+    if (item->selectCallback != NULL && ((ItemMenuCallback)item->selectCallback)(input, item) != 1) {
+        return;
+    }
+    ItemMenu_ToggleEntry(item, menu);
+}
+
+/* Button 0x20 starts to open the menu, and its release starts to close it over the selected item. */
+static void read_open_button(SharedPlayer *input, CItemMenu *menu) {
+    const bool held = ((u32)input->inputFlags & 0x20U) != 0;
+
     if (menu->active < 2) {
-        if (((u32)input->inputFlags & 0x20U) && menu->active != 1) {
+        if (held && menu->active != 1) {
             menu->active = 1;
         }
-    } else if (!((u32)input->inputFlags & 0x20U) && menu->active != 3) {
+    } else if (!held && menu->active != 3) {
         menu->active = 3;
-        item = selected_entry(menu);
-        if (item->active != 0) {
-            if (item->selectCallback != NULL) {
-#line 57
-                if (((ItemMenuCallback)item->selectCallback)(input, item) == 1) {
-#line 58
-                    ItemMenu_ToggleEntry(item, menu);
-                }
-            } else {
-                ItemMenu_ToggleEntry(item, menu);
-            }
+        run_selected(input, menu);
+    }
+}
+
+/* Settles the bounce of one item and switches it off when its update callback fails. */
+static void settle_item(SharedPlayer *input, CItemMenu *menu, CItem *item, bool due) {
+    if (due && item->transitionStep > 0) {
+        item->transitionStep--;
+    } else if (due && item->transitionStep < 0) {
+        item->transitionStep++;
+    }
+    const bool watched = item->active != 0 && item->state != 0;
+    if (watched && item->updateCallback != NULL && ((ItemMenuCallback)item->updateCallback)(input, item) == 0) {
+        ItemMenu_ToggleEntry(item, menu);
+    }
+}
+
+/* The blink counter advances twice a frame. */
+static void advance_blink(CItemMenu *menu, bool due) {
+    for (s32 step = 0; step < 2; step++) {
+        if (due && ++menu->m_ItemAlphaFade >= 5) {
+            menu->m_ItemAlphaFade = -5;
         }
     }
-    for (i = 0; i < 4; i++) {
-        item = &menu->entries[i];
-        if (due && item->transitionStep > 0) {
-            item->transitionStep--;
-        } else if (due && item->transitionStep < 0) {
-            item->transitionStep++;
-        }
-        if (item->active != 0 && item->state != 0 && item->updateCallback != NULL &&
-#line 75
-            ((ItemMenuCallback)item->updateCallback)(input, item) == 0) {
-#line 76
-            ItemMenu_ToggleEntry(item, menu);
-        }
-    }
-    if (due && ++menu->m_ItemAlphaFade >= 5) {
-        menu->m_ItemAlphaFade = -5;
-    }
-    if (due && ++menu->m_ItemAlphaFade >= 5) {
-        menu->m_ItemAlphaFade = -5;
-    }
+}
+
+/* Finishes opening or closing, or moves the selection of a menu that is at rest. */
+static void advance_open_state(ToggleMenu *toggleMenu, const SharedPlayer *input, bool due) {
+    CItemMenu *menu = (CItemMenu *)toggleMenu;
+
     if (menu->active == 1) {
         if (due && ++menu->m_ModePos >= 5) {
             menu->active = 2;
@@ -105,126 +106,137 @@ void ItemMenu_UpdateToggleMenu(ToggleMenu *toggleMenu, SharedPlayer *input) {
     }
 }
 
+void ItemMenu_UpdateToggleMenu(ToggleMenu *toggleMenu, SharedPlayer *input) {
+    CItemMenu *menu = (CItemMenu *)toggleMenu;
+    /* The counters count authored frames. The buttons are read on every frame. */
+    const bool due = Game_AuthoredFrameDue();
+
+    if (due) {
+        menu->m_FrameCount++;
+    }
+    if (ItemMenu_IsSelectedEntryActive(toggleMenu) == 0) {
+        return;
+    }
+    read_open_button(input, menu);
+    for (s32 i = 0; i < 4; i++) {
+        settle_item(input, menu, &menu->entries[i], due);
+    }
+    advance_blink(menu, due);
+    advance_open_state(toggleMenu, input, due);
+}
+
 /* 802A6AC0_7.CPP */
 
+
+/* Orders the items by the frame they were switched on, oldest first. */
+static void sort_by_activation(CItem *sorted[4]) {
+    s32 swapped;
+
+    do {
+        swapped = 0;
+        for (s32 i = 0; i < 3; i++) {
+            CItem *first = sorted[i];
+            CItem *second = sorted[i + 1];
+            if ((u32)first->transitionFrame > (u32)second->transitionFrame) {
+                swapped = 1;
+                sorted[i] = second;
+                sorted[i + 1] = first;
+            }
+        }
+    } while (swapped);
+}
+
+/* Draws the switched-on items in a row, each fading with its bounce. */
+static void draw_active_items(CItem *const sorted[4], const HudCounterView *view) {
+    const f32 fadeStep = 0.1f;
+    const f32 grid = 0.25f;
+    const f32 origin = 0.75f;
+    f32 spacing = 0.0f;
+    s32 n = 0;
+
+    for (s32 i = 0; i < 4; i++) {
+        CItem *slot = sorted[i];
+        const s16 step = slot->transitionStep;
+        const s16 magnitude = (s16)(step < 0 ? -step : step);
+        const bool shown = slot->state || magnitude != 0;
+        if (!slot->active || !shown) {
+            continue;
+        }
+        s32 width = 0;
+        s32 height = 0;
+        OnScreen_GetImageDimensions(slot->imageResource, slot->imageFrameOrTextureHandle, &width, &height);
+        if (width == 0) {
+            continue;
+        }
+        const bool leaving = magnitude != step;
+        const f32 opacity = (leaving ? (f32)magnitude : (f32)(5 - magnitude)) * fadeStep;
+        const s32 row = n / 4;
+        const u32 tint = 0xFFFFFF00U | (u32)(u8)(s32)(opacity * 255.0f);
+        const HudSpritePlace place =
+            Hud_CentredSprite(view, 640.0f, 480.0f, origin - (f32)(n - row * 4) * grid + spacing,
+                              origin - (f32)row, (f32)width, (f32)height, 1.0f);
+        OnScreen_DrawSpriteResource(slot->imageResource, slot->imageFrameOrTextureHandle, place.x, place.y,
+                                    place.scaleX, place.scaleY, 1, tint);
+        if (leaving && opacity < grid) {
+            spacing += grid - opacity;
+        }
+        n++;
+    }
+}
+
+/* The opacity of the selected item of the open menu, pulsing with the blink counter. */
+static f32 pulse_opacity(s32 blink) {
+    const s32 level = (RW_ABS(blink) * 191) / 5 + 64;
+    return (f32)level * 0.00390625f;
+}
+
+/* Draws the open menu with a pulsing highlight on its selected item. */
+static void draw_open_menu(CItemMenu *panel, const HudCounterView *view) {
+    const f32 colorScale = (f32)(panel->m_ModePos * 51);
+    s32 n = 0;
+
+    for (s32 i = 0; i < 4; i++) {
+        CItem *slot = &panel->entries[i];
+        if (!slot->active) {
+            continue;
+        }
+        s32 width = 0;
+        s32 height = 0;
+        OnScreen_GetImageDimensions(slot->imageResource, slot->imageFrameOrTextureHandle, &width, &height);
+        if (width == 0) {
+            continue;
+        }
+        const s32 row = n / 4;
+        const HudSpritePlace place =
+            Hud_CentredSprite(view, 320.0f, 240.0f, 0.5f * (f32)(n - row * 4) - 0.75f, 2.0f * (f32)row - 0.5f,
+                              (f32)width, (f32)height, 1.0f);
+        const bool selected = i == panel->m_LastItemPos;
+        const f32 opacity = selected ? pulse_opacity(panel->m_ItemAlphaFade) : 0.5f;
+        const u32 shade = selected ? 0xFFFFFF00U : 0x80808000U;
+        const u32 tint = shade | (u32)(u8)(s32)(opacity * colorScale);
+        n++;
+        OnScreen_DrawSpriteResource(slot->imageResource, slot->imageFrameOrTextureHandle, place.x, place.y,
+                                    place.scaleX, place.scaleY, 1, tint);
+    }
+}
 
 /* Draw active toggle-menu items in activation order, then draw the open menu
 * with a pulsing highlight on its selected item. */
 void ItemMenu_DrawEntries(ToggleMenu *toggleMenu, SharedPlayer *player) {
     CItemMenu *panel = (CItemMenu *)toggleMenu;
     CItem *sorted[4];
-    s32 width;
-    s32 height;
-    CItem *slot;
-    CItem *first;
-    CItem *second;
-    s32 i;
-    s32 swapped;
-    s32 n;
-    s16 magnitude;
-    s32 pulse;
-    s16 r, g, b;
-    f32 spacing;
-    f32 opacity;
-    f32 unit;
-    f32 colorScale;
-    f32 fadeStep;
-    f32 grid;
-    f32 origin;
-    s32 row;
-    f32 factor;
 
     if (player->view == NULL) {
         return;
     }
-    spacing = 0.0f;
-    for (i = 0; i < 4; i++) {
+    for (s32 i = 0; i < 4; i++) {
         sorted[i] = &panel->entries[i];
     }
-    do {
-        swapped = 0;
-        for (i = 0; i < 3; i++) {
-            first = sorted[i];
-            second = sorted[i + 1];
-            if ((u32)first->transitionFrame > (u32)second->transitionFrame) {
-                swapped = 1;
-                sorted[i] = second;
-                sorted[i+1] = first;
-            }
-        }
-    } while (swapped);
-    r = g = b = 255;
-    i = 0;
-    n = i;
-    colorScale = 255.0f;
-    fadeStep = 0.1f;
-    grid = 0.25f;
-    origin = 0.75f;
-
+    sort_by_activation(sorted);
     const HudCounterView view = Hud_ViewOf((GameplayCamera *)(player->view));
-#line 205
-    for (i = 0; i < 4; i++) {
-        slot = sorted[i];
-        magnitude = slot->transitionStep;
-        if ((f32)magnitude < 0.0f) {
-            magnitude = (s16)-magnitude;
-        }
-        if (slot->active && (slot->state || magnitude != 0)) {
-            OnScreen_GetImageDimensions(slot->imageResource, slot->imageFrameOrTextureHandle, &width, &height);
-            if (width != 0) {
-                opacity = (magnitude != slot->transitionStep ? (f32)magnitude : (f32)(5-magnitude)) * fadeStep;
-                row = n / 4;
-                const u32 tint = ((u32)(u8)r << 24U) | ((u32)(u8)g << 16U) |
-                                 ((u32)(u8)b << 8U) | (u32)(u8)(s32)(opacity * colorScale);
-                const HudSpritePlace place =
-                    Hud_CentredSprite(&view, 640.0f, 480.0f, origin - (f32)(n - row * 4) * grid + spacing,
-                                      origin - (f32)row, (f32)width, (f32)height, 1.0f);
-                OnScreen_DrawSpriteResource(slot->imageResource, slot->imageFrameOrTextureHandle, place.x, place.y,
-                                            place.scaleX, place.scaleY, 1, tint);
-                if (magnitude != slot->transitionStep && opacity < grid) {
-                    spacing += grid - opacity;
-                }
-                n++;
-            }
-        }
-    }
+    draw_active_items(sorted, &view);
     if (panel->active) {
-        i = 0;
-        n = i;
-        unit = 0.5f;
-
-        colorScale = (f32)(panel->m_ModePos*51);
-        for (i = 0; i < 4; i++) {
-            slot = &panel->entries[i];
-            if (slot->active) {
-                OnScreen_GetImageDimensions(slot->imageResource, slot->imageFrameOrTextureHandle, &width, &height);
-                if (width != 0) {
-                    row = n / 4;
-                    const HudSpritePlace place =
-                        Hud_CentredSprite(&view, 320.0f, 240.0f, 0.5f * (f32)(n - row * 4) - 0.75f, 2.0f * (f32)row - 0.5f,
-                                          (f32)width, (f32)height, 1.0f);
-                    if (i == panel->m_LastItemPos) {
-                        pulse = panel->m_ItemAlphaFade;
-                        const s32 level = (RW_ABS(pulse) * 191) / 5 + 64;
-                        factor = (f32)level;
-                        opacity = factor * 0.00390625f;
-                        r = 255;
-                        g = 255;
-                        b = 255;
-                    } else {
-                        r = 128;
-                        g = 128;
-                        b = 128;
-                        opacity = unit;
-                    }
-                    const u32 tint = ((u32)(u8)r << 24U) | ((u32)(u8)g << 16U) |
-                                     ((u32)(u8)b << 8U) | (u32)(u8)(s32)(opacity * colorScale);
-                    n++;
-                    OnScreen_DrawSpriteResource(slot->imageResource, slot->imageFrameOrTextureHandle, place.x, place.y,
-                                                place.scaleX, place.scaleY, 1, tint);
-                }
-            }
-        }
+        draw_open_menu(panel, &view);
     }
 }
 
@@ -242,20 +254,26 @@ void ItemMenu_ResetEntries(CItemMenu *rec) {
 
 /* Finds or allocates one of four records and updates its parameters. */
 s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResource, s32 imageFrame, f32 restoreValue, s32 restoreExtra, void *selectCallback, void *updateCallback) {
-    s32 entryIndex;
-    u32 key;
-    char *entryStorage;
+    CItemMenu *panel = (CItemMenu *)(void *)menu;
     /* An entry holds the key in one byte, so the search compares that byte. */
-    key = (u32)entryKey & 0xFFU;
+    const struct {
+        s32 resource;
+        u8 key;
+        s32 image;
+        s32 frame;
+        f32 restoreValue;
+        s32 restoreExtra;
+    } fill = {entryValue, (u8)entryKey, imageResource, imageFrame, restoreValue, restoreExtra};
+    s32 entryIndex;
+
     for (entryIndex = 0; entryIndex < 4; entryIndex++) {
-        if (((CItemMenu *)(void *)menu)->entries[entryIndex].active != 0 &&
-            ((CItemMenu *)(void *)menu)->entries[entryIndex].key == key) {
+        if (panel->entries[entryIndex].active != 0 && panel->entries[entryIndex].key == fill.key) {
             break;
         }
     }
     if (entryIndex == 4) {
         for (entryIndex = 0; entryIndex < 4; entryIndex++) {
-            if (((CItemMenu *)(void *)menu)->entries[entryIndex].active == 0) {
+            if (panel->entries[entryIndex].active == 0) {
                 break;
             }
         }
@@ -263,18 +281,18 @@ s32 ItemMenu_SetEntry(char *menu, s32 entryValue, s32 entryKey, s32 imageResourc
             return 0;
         }
     }
-    entryStorage = (char *)&((CItemMenu *)(void *)menu)->entries[entryIndex];
-    ((CItemMenu *)(void *)menu)->m_LastItemPos = (short)entryIndex;
-    ((CItem *)(void *)(entryStorage))->active = 1;
-    ((CItem *)(void *)(entryStorage))->resource = entryValue;
-    ((CItem *)(void *)(entryStorage))->key = (u8)entryKey;
-    ((CItem *)(void *)(entryStorage))->imageResource = imageResource;
-    ((CItem *)(void *)(entryStorage))->imageFrameOrTextureHandle = imageFrame;
-    ((CItem *)(void *)(entryStorage))->restoreValue = restoreValue;
-    ((CItem *)(void *)(entryStorage))->restoreExtra = restoreExtra;
-    ((CItem *)(void *)(entryStorage))->selectCallback = selectCallback;
-    ((CItem *)(void *)(entryStorage))->generation = (u8) (((CItem *)(void *)(entryStorage))->generation + 1);
-    ((CItem *)(void *)(entryStorage))->updateCallback = updateCallback;
+    CItem *entry = &panel->entries[entryIndex];
+    panel->m_LastItemPos = (short)entryIndex;
+    entry->active = 1;
+    entry->resource = fill.resource;
+    entry->key = fill.key;
+    entry->imageResource = fill.image;
+    entry->imageFrameOrTextureHandle = fill.frame;
+    entry->restoreValue = fill.restoreValue;
+    entry->restoreExtra = fill.restoreExtra;
+    entry->selectCallback = selectCallback;
+    entry->generation = (u8)(entry->generation + 1);
+    entry->updateCallback = updateCallback;
     return 1;
 }
 
@@ -335,29 +353,34 @@ s32 ItemMenu_RestoreBootMemory(void) {
     return 0;
 }
 
+/* True when the address lies in the range of that many bytes from the base. */
+static bool in_region(u32 address, uintptr_t base, uintptr_t size) {
+    return address >= base && address < base + size;
+}
+
 s32 ItemMenu_IsRestorableAddress(u32 address) {
     address |= 0x80000000;
-    if (((address) >= ((uintptr_t)(&(g_systemBootMarker))) && (address) < ((uintptr_t)(&(g_systemBootMarker))) + (16)) || address == ((uintptr_t)(&g_systemBootMarkerComparison))) {
-#line 440
+    if (in_region(address, (uintptr_t)&g_systemBootMarker, 16) ||
+        address == (uintptr_t)&g_systemBootMarkerComparison) {
         return 0;
     }
     if (g_systemBootMarkerComparison != 0) {
         return 1;
     }
-    if (((address) >= ((uintptr_t)(&(g_controllerActorSnapshot))) && (address) < ((uintptr_t)(&(g_controllerActorSnapshot))) + (1072))) {
+    if (in_region(address, (uintptr_t)&g_controllerActorSnapshot, 1072)) {
         return 0;
     }
-    if (((address) >= ((uintptr_t)(&(g_gameSettings))) && (address) < ((uintptr_t)(&(g_gameSettings))) + offsetof(Shared_Game, state))) {
+    if (in_region(address, (uintptr_t)&g_gameSettings, offsetof(Shared_Game, state))) {
         return 0;
     }
-    if (((address) >= ((uintptr_t)(&(g_worldSnapshotNoteData))) && (address) < ((uintptr_t)(&(g_worldSnapshotNoteData))) + (22528))) {
+    if (in_region(address, (uintptr_t)&g_worldSnapshotNoteData, 22528)) {
         return 0;
     }
-    if (((address) >= ((uintptr_t)(&(g_sceneCollisionStorage))) && (address) < ((uintptr_t)(&(g_sceneCollisionStorage))) + (0x5000))) {
+    if (in_region(address, (uintptr_t)&g_sceneCollisionStorage, 0x5000)) {
         return 0;
     }
-    if (address >= ((uintptr_t)(&g_gameSettings.counters)) && address <= ((uintptr_t)(&g_gameSettings.counters)) + 176) {
-#line 458
+    /* The counters count as protected through their last byte, one past the range of the others. */
+    if (in_region(address, (uintptr_t)&g_gameSettings.counters, 177)) {
         return 0;
     }
     return 1;

@@ -54,7 +54,8 @@ static TextStep glyphStep(const u8 *text, s32 language)
     if (language == 0)
         return (TextStep){g_fontAlternateGlyphLookup[ch], 0, Menu_GetGlyphAdvance(ch, text[1], cell, cell)};
     const u8 index = language <= 3 ? g_fontGlyphLookup[ch] : ch;
-    const int icon = language == 1 && (index == 37 || index == 43 || index == 61);
+    const bool iconIndex = index == 37 || index == 43 || index == 61;
+    const int icon = language == 1 && iconIndex;
     return (TextStep){index, icon, cell};
 }
 
@@ -75,7 +76,8 @@ void OnScreen_RegisterTextGlyphs(s32 language)
     CacheResourceNode *font = validFont(language) ? Scene_StartWorldEffect(&g_world, fonts[language].resource, 16, 1) : NULL;
     if (!font)
         return;
-    for (u8 character = '!'; character <= '~'; ++character) {
+    for (int code = '!'; code <= '~'; ++code) {
+        const u8 character = (u8)code;
         rememberGlyph(font, language, character);
         if (R_FontLookup(language, character, NULL) && R_HudGlyphRegister(language, character) != MOTECH_OK)
             G_Fatal("the renderer refused glyph %d of language %d", character, (int)language);
@@ -122,12 +124,16 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
 {
     char line[512];
     size_t length = 0;
-    uint8_t rgba[4] = {0, 0, 0, (uint8_t)alpha};
+    const struct {
+        bool shadow;
+        uint8_t alpha;
+    } pass = {shadow != 0, (uint8_t)alpha};
+    uint8_t rgba[4] = {0, 0, 0, pass.alpha};
     FontStyle *style = &g_tutorialStatusBars;
     CacheResourceNode *font;
     if (!validFont(language))
         return;
-    if (shadow) {
+    if (pass.shadow) {
         /* The offset is target pixels, taken back to reference units through the scale of the open frame. */
         const float unitX = Hud_TargetX(1.0f) - Hud_TargetX(0.0f);
         const float unitY = Hud_TargetY(1.0f) - Hud_TargetY(0.0f);

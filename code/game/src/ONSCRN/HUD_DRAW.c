@@ -167,7 +167,8 @@ void Hud_FrameOpen(void) {
 bool Hud_FrameReplay(void) {
     uint32_t targetW = 0;
     uint32_t targetH = 0;
-    if (s_frameOpen || s_targetW == 0 || s_targetH == 0 || !R_FrameReplayable()) {
+    const bool noPicture = s_targetW == 0 || s_targetH == 0;
+    if (s_frameOpen || noPicture || !R_FrameReplayable()) {
         return false;
     }
     (void)Sys_SetRenderSize(0, 0);
@@ -486,12 +487,24 @@ void Hud_TileDecode(uint8_t *rgba, size_t stride, const uint8_t *pixels, const u
     }
 }
 
+/**
+ * Tells whether a texel buffer of a size can be drawn.
+ * @param texels Texel bytes.
+ * @param width Width in texels.
+ * @param height Height in texels.
+ * @return True when there are texels and both sides are above zero.
+ */
+static bool hasTexels(const uint8_t *texels, int width, int height) {
+    return texels != NULL && width > 0 && height > 0;
+}
+
 void Hud_Tile(const uint8_t *pixels, const uint8_t *opacity, int width, int height, float x, float y, float w, float h,
               uint32_t rgba) {
     uint8_t tint[4];
     uint8_t *data;
     R_Quad quad = {toViewX(x), toViewY(y), toViewX(x + w), toViewY(y + h), 0.0f, 0.0f, 1.0f, 1.0f};
-    if (pixels == NULL || width <= 0 || height <= 0 || !(w > 0.0f) || !(h > 0.0f) || (rgba & 255u) == 0) {
+    const bool area = w > 0.0f && h > 0.0f;
+    if (!hasTexels(pixels, width, height) || !area || (rgba & 255u) == 0) {
         return;
     }
     data = malloc((size_t)width * (size_t)height * 4u);
@@ -533,32 +546,31 @@ void Hud_FlashRegister(const uint8_t *coverage, int width, int height) {
 
 void Hud_FlashTile(const uint8_t *coverage, int width, int height, float x, float y, float sx, float sy, float left,
                    float top, float right, float bottom, uint32_t tint) {
+    const float at[2] = {x, y};
+    const float scale[2] = {sx, sy};
+    const float clip[4] = {left, top, right, bottom};
     uint8_t tintRgba[4];
-    uint8_t *data;
-    float l;
-    float t;
-    float r;
-    float b;
-    R_Quad quad;
-    if (coverage == NULL || width <= 0 || height <= 0 || !(sx > 0.0f && sy > 0.0f)) {
+    const bool scaled = scale[0] > 0.0f && scale[1] > 0.0f;
+    if (!hasTexels(coverage, width, height) || !scaled) {
         G_Fatal("a flash tile has no coverage or no size");
     }
-    l = x < left ? left : x;
-    t = y < top ? top : y;
-    r = x + (float)width * sx;
-    b = y + (float)height * sy;
-    if (r > right) {
-        r = right;
+    const float l = at[0] < clip[0] ? clip[0] : at[0];
+    const float t = at[1] < clip[1] ? clip[1] : at[1];
+    float r = at[0] + (float)width * scale[0];
+    float b = at[1] + (float)height * scale[1];
+    if (r > clip[2]) {
+        r = clip[2];
     }
-    if (b > bottom) {
-        b = bottom;
+    if (b > clip[3]) {
+        b = clip[3];
     }
     if (r <= l || b <= t || (tint & 255u) == 0) {
         return;
     }
-    data = flashDecode(coverage, width, height);
-    quad = (R_Quad){toViewX(l), toViewY(t), toViewX(r), toViewY(b), (l - x) / (sx * (float)width), (t - y) / (sy * (float)height),
-                    (r - x) / (sx * (float)width), (b - y) / (sy * (float)height)};
+    uint8_t *data = flashDecode(coverage, width, height);
+    const R_Quad quad = {toViewX(l), toViewY(t), toViewX(r), toViewY(b),
+                         (l - at[0]) / (scale[0] * (float)width), (t - at[1]) / (scale[1] * (float)height),
+                         (r - at[0]) / (scale[0] * (float)width), (b - at[1]) / (scale[1] * (float)height)};
     tintBytes(tint, tintRgba);
     imageDraw(data, width, height, &quad, tintRgba);
     free(data);
@@ -568,7 +580,8 @@ void Hud_Image(const uint8_t *rgba, int width, int height, float x0, float y0, f
                float u1, float v1, uint32_t tint) {
     uint8_t tintRgba[4];
     const R_Quad quad = {toViewX(x0), toViewY(y0), toViewX(x1), toViewY(y1), u0, v0, u1, v1};
-    if (rgba == NULL || width <= 0 || height <= 0 || !(x1 > x0) || !(y1 > y0)) {
+    const bool area = x1 > x0 && y1 > y0;
+    if (!hasTexels(rgba, width, height) || !area) {
         G_Fatal("a HUD image has no texels or no area");
     }
     tintBytes(tint, tintRgba);
@@ -591,43 +604,77 @@ void Hud_Gradient(float x0, float y0, float x1, float y1, const uint8_t rgba[4][
     imageDraw(texels, 2, 2, &quad, white);
 }
 
-uint8_t *Hud_ImageDecode(const uint8_t *pixels, const uint8_t *palette, int pixelType, int width, int height,
-                         int stride, bool keepAlpha, bool swizzled) {
-    uint8_t *rgba;
-    size_t unpadded;
-    size_t rowBytes;
-    int y;
-    int x;
-    if (pixels == NULL || width <= 0 || height <= 0 || stride < width ||
-        (pixelType != HUD_PIXEL_CI4 && pixelType != HUD_PIXEL_CI8 && pixelType != HUD_PIXEL_RGBA16) ||
-        (pixelType != HUD_PIXEL_RGBA16 && palette == NULL)) {
+/**
+ * Fails the frame on a menu image whose layout cannot be decoded.
+ * @param pixels Texel bytes.
+ * @param palette Palette bytes of an indexed image.
+ * @param pixelType HUD_PIXEL_CI4, HUD_PIXEL_CI8 or HUD_PIXEL_RGBA16.
+ * @param width Width in texels.
+ * @param height Height in texels.
+ * @param stride Texels of one stored row.
+ */
+static void layoutCheck(const uint8_t *pixels, const uint8_t *palette, int pixelType, int width, int height,
+                        int stride) {
+    const bool indexed = pixelType == HUD_PIXEL_CI4 || pixelType == HUD_PIXEL_CI8;
+    const bool typed = indexed || pixelType == HUD_PIXEL_RGBA16;
+    const bool sized = hasTexels(pixels, width, height) && stride >= width;
+    const bool coloured = !indexed || palette != NULL;
+    if (!sized || !typed || !coloured) {
         G_Fatal("a menu image has an unusable layout: type %d, %dx%d, stride %d", pixelType, width, height, stride);
     }
-    rgba = malloc((size_t)width * (size_t)height * 4u);
+}
+
+/**
+ * Gives the bytes of one stored row. The cartridge stores each row rounded up to 8 bytes.
+ * @param pixelType Texel format.
+ * @param stride Texels of one stored row.
+ * @return Bytes from one row to the next.
+ */
+static size_t rowSize(int pixelType, int stride) {
+    size_t unpadded = (size_t)stride * 2u;
+    if (pixelType == HUD_PIXEL_CI4) {
+        unpadded = ((size_t)stride + 1u) / 2u;
+    } else if (pixelType == HUD_PIXEL_CI8) {
+        unpadded = (size_t)stride;
+    }
+    return (unpadded + 7u) / 8u * 8u;
+}
+
+/**
+ * Reads the palette index of one texel of an indexed row.
+ * @param row Stored row.
+ * @param pixelType HUD_PIXEL_CI4 or HUD_PIXEL_CI8.
+ * @param x Texel column.
+ * @param flip Byte offset bits of a swapped row.
+ * @return Palette index.
+ */
+static unsigned paletteIndex(const uint8_t *row, int pixelType, int x, size_t flip) {
+    if (pixelType == HUD_PIXEL_CI8) {
+        return row[(size_t)x ^ flip];
+    }
+    const unsigned pair = row[(size_t)((unsigned)x >> 1u) ^ flip];
+    return (unsigned)x & 1u ? pair & 15u : pair >> 4u;
+}
+
+uint8_t *Hud_ImageDecode(const uint8_t *pixels, const uint8_t *palette, int pixelType, int width, int height,
+                         int stride, bool keepAlpha, bool swizzled) {
+    layoutCheck(pixels, palette, pixelType, width, height, stride);
+    uint8_t *rgba = malloc((size_t)width * (size_t)height * 4u);
     if (rgba == NULL) {
         G_Fatal("no memory for a %dx%d menu image", width, height);
     }
-    /* The cartridge stores each row rounded up to 8 bytes, and a large image holds its odd rows with the two words of
-     * every 8 byte group swapped. */
-    if (pixelType == HUD_PIXEL_CI4)
-        unpadded = ((size_t)stride + 1u) / 2u;
-    else
-        unpadded = pixelType == HUD_PIXEL_CI8 ? (size_t)stride : (size_t)stride * 2u;
-    rowBytes = (unpadded + 7u) / 8u * 8u;
-    for (y = 0; y < height; ++y) {
+    /* A large image holds its odd rows with the two words of every 8 byte group swapped. */
+    const size_t rowBytes = rowSize(pixelType, stride);
+    for (int y = 0; y < height; ++y) {
         const uint8_t *row = pixels + (size_t)y * rowBytes;
         const size_t flip = swizzled && ((unsigned)y & 1u) ? 4u : 0u;
-        for (x = 0; x < width; ++x) {
+        for (int x = 0; x < width; ++x) {
             uint8_t *out = rgba + ((size_t)y * (size_t)width + (size_t)x) * 4u;
             if (pixelType == HUD_PIXEL_RGBA16) {
                 const uint8_t entry[2] = {row[((size_t)x * 2u) ^ flip], row[((size_t)x * 2u + 1u) ^ flip]};
                 put5551(out, entry, keepAlpha);
             } else {
-                const size_t at = (pixelType == HUD_PIXEL_CI8 ? (size_t)x : (size_t)((unsigned)x >> 1u)) ^ flip;
-                unsigned index = row[at];
-                if (pixelType != HUD_PIXEL_CI8)
-                    index = (unsigned)x & 1u ? index & 15u : index >> 4u;
-                put5551(out, palette + (size_t)index * 2u, keepAlpha);
+                put5551(out, palette + (size_t)paletteIndex(row, pixelType, x, flip) * 2u, keepAlpha);
             }
         }
     }

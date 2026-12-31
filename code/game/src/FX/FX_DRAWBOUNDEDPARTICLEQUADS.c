@@ -111,9 +111,11 @@ static void BeginTintedDraws(void) {
 }
 
 static bool InCameraVolume(const f32 pos[3]) {
-    return pos[0] < g_cameraVolumeBounds.max.x && pos[1] < g_cameraVolumeBounds.max.y &&
-           pos[2] < g_cameraVolumeBounds.max.z && g_cameraVolumeBounds.min.x <= pos[0] &&
-           g_cameraVolumeBounds.min.y <= pos[1] && g_cameraVolumeBounds.min.z <= pos[2];
+    const bool below = pos[0] < g_cameraVolumeBounds.max.x && pos[1] < g_cameraVolumeBounds.max.y &&
+                       pos[2] < g_cameraVolumeBounds.max.z;
+    const bool above = g_cameraVolumeBounds.min.x <= pos[0] && g_cameraVolumeBounds.min.y <= pos[1] &&
+                       g_cameraVolumeBounds.min.z <= pos[2];
+    return below && above;
 }
 
 /* The vertex coordinate at the start of a picture and at its end, on both axes. */
@@ -314,9 +316,10 @@ static bool ReadView(FxView *view) {
         return false;
     }
     for (k = 0; k < 3; k++) {
-        view->right[k] = projection[4 * k] / wide;
-        view->up[k] = projection[4 * k + 1] / tall;
-        view->ahead[k] = projection[4 * k + 3] / deep;
+        const size_t column = (size_t)k * 4u;
+        view->right[k] = projection[column] / wide;
+        view->up[k] = projection[column + 1u] / tall;
+        view->ahead[k] = projection[column + 3u] / deep;
     }
     view->offset = projection[15] / deep;
     return true;

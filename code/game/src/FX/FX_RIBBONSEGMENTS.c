@@ -90,7 +90,10 @@ void *Fx_AppendRibbonSegment(void *effectSystem, void *ribbon, void *local) {
     RibbonSegment *segment;
     RibbonSegment *cursor;
 
-    if (effectSystem == 0 || owner == 0 || owner->node == 0 || local == 0) {
+    if (effectSystem == 0 || local == 0) {
+        return 0;
+    }
+    if (owner == 0 || owner->node == 0) {
         return 0;
     }
     segment = Fx_AllocateRibbonSegment(effectSystem, ribbon);
@@ -209,6 +212,18 @@ static void Fx_BuildRibbonCorner(Vtx *out, const Blend *blend, const Morph *morp
 }
 
 /**
+ * Tells whether a key frame description holds its blends and both frames.
+ * @param morph Key frame description.
+ * @return True when all of them are there.
+ */
+static bool Fx_MorphReady(const Morph *morph) {
+    if (morph == 0 || morph->blends == 0) {
+        return false;
+    }
+    return morph->first != 0 && morph->second != 0;
+}
+
+/**
  * Builds the vertex row of a coloured ribbon between its two key frames.
  * @param actor Ribbon actor.
  * @param segment Segment the row belongs to.
@@ -216,8 +231,10 @@ static void Fx_BuildRibbonCorner(Vtx *out, const Blend *blend, const Morph *morp
  * @param morph Key frame description of the ribbon.
  */
 void Fx_BuildColoredRibbonVertices(ItemMenuRenderNode *actor, RibbonSegment *segment, Vtx *out, Morph *morph) {
-    if (actor == 0 || actor->node == 0 || segment == 0 || out == 0 || morph == 0 || morph->blends == 0 ||
-        morph->first == 0 || morph->second == 0) {
+    if (actor == 0 || actor->node == 0 || segment == 0) {
+        return;
+    }
+    if (out == 0 || !Fx_MorphReady(morph)) {
         return;
     }
     const f32 t = 1.0f - Fx_RibbonRowWeight(actor, segment);
@@ -250,40 +267,87 @@ static void Fx_BuildTexturedRibbonVertices(ItemMenuRenderNode *actor, RibbonSegm
 }
 
 /**
+ * Gives the time one frame adds to a ribbon, scaled by the clocks the ribbon follows.
+ * @param state Ribbon effect state.
+ * @return Time step of this frame.
+ */
+static f32 Fx_RibbonFrameStep(const ItemMenuRenderNode *state) {
+    f32 step = g_frameElapsedTime;
+    if (state->flags & 2u) {
+        step *= g_particleSimulationTimeScale;
+    }
+    if (state->flags & 1u) {
+        step *= g_roundTimerStep;
+    }
+    return step;
+}
+
+/**
+ * Lets a linked ribbon go of its owner after three cartridge frames with no new segment.
+ * @param state Ribbon effect state.
+ */
+static void Fx_ReleaseIdleRibbon(ItemMenuRenderNode *state) {
+    if (!(state->flags & 8u) || !Game_AuthoredFrameDue()) {
+        return;
+    }
+    if (state->retries < 3) {
+        state->retries++;
+    }
+    if (state->retries >= 3) {
+        state->object = 0;
+    }
+}
+
+/**
+ * Ages one segment. A dead segment fades out by the cartridge frame and is freed past the cutoff.
+ * @param owner Effect system that owns the segment.
+ * @param state Ribbon effect state.
+ * @param node Segment to age.
+ * @param frameStep Time step of this frame.
+ */
+static void Fx_AgeRibbonSegment(void *owner, ItemMenuRenderNode *state, RibbonSegment *node, f32 frameStep) {
+    if (state->value <= 0.0f && node->value > 0.0f) {
+        node->value = 0.0f;
+    }
+    const f32 value = node->value;
+    if (value <= 0.0f) {
+        if (Game_AuthoredFrameDue()) {
+            const f32 faded = value - g_ribbonNodeTransformDecayConstants[1];
+            node->value = faded;
+            if (faded < g_ribbonNodeTransformCutoffConstants[0]) {
+                Fx_FreeRibbonSegment(owner, state, node);
+            }
+        }
+        return;
+    }
+    const f32 updated = value - frameStep;
+    node->value = updated < 0.0f ? 0.0f : updated;
+}
+
+/**
+ * Tells whether a ribbon still lives: it has segments, or life left and an owner.
+ * @param state Ribbon effect state.
+ * @return True while it lives.
+ */
+static bool Fx_RibbonAlive(const ItemMenuRenderNode *state) {
+    if (state->vertexCount != 0) {
+        return true;
+    }
+    return state->value != 0.0f && state->object != 0;
+}
+
+/**
  * Ages the segments of one attached ribbon effect.
  * @param owner Effect system that owns the segments.
  * @param state Ribbon effect state.
  * @return Zero when the effect is finished, one while it lives.
  */
 s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
-    LevelActor *object;
-    RibbonSegment *node;
-    RibbonSegment *next;
-    f32 frameStep;
-    f32 decay;
-    f32 cutoff;
-    f32 value;
-    f32 updated;
-
     if (owner == 0 || state == 0) {
         return 0;
     }
-    frameStep = g_frameElapsedTime;
-    if (state->flags & 2u) {
-        frameStep *= g_particleSimulationTimeScale;
-    }
-    if (state->flags & 1u) {
-        frameStep *= g_roundTimerStep;
-    }
-    if ((state->flags & 8u) && Game_AuthoredFrameDue()) {
-        /* A linked ribbon lets go of its owner after three cartridge frames with no new segment. */
-        if (state->retries < 3) {
-            state->retries++;
-        }
-        if (state->retries >= 3) {
-            state->object = 0;
-        }
-    }
+    const f32 frameStep = Fx_RibbonFrameStep(state);
+    Fx_ReleaseIdleRibbon(state);
     if (state->count_up >= 0.0f) {
         state->total += frameStep;
     }
@@ -291,49 +355,17 @@ s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
     if (state->value < 0.0f) {
         state->value = 0.0f;
     }
-    node = state->vertices;
-    if (node != 0) {
-        decay = g_ribbonNodeTransformDecayConstants[1];
-        cutoff = g_ribbonNodeTransformCutoffConstants[0];
-        do {
-            next = node->next;
-            if (state->value <= 0.0f && node->value > 0.0f) {
-                node->value = 0.0f;
-            }
-            value = node->value;
-            if (value <= 0.0f) {
-                /* A dead segment fades out by the cartridge frame. */
-                if (Game_AuthoredFrameDue()) {
-                    updated = value - decay;
-                    node->value = updated;
-                    if (updated < cutoff) {
-                        Fx_FreeRibbonSegment(owner, state, node);
-                    }
-                }
-            } else {
-                updated = value - frameStep;
-                node->value = updated;
-                if (updated < 0.0f) {
-                    node->value = 0.0f;
-                }
-            }
-            node = next;
-        } while (node != 0);
+    RibbonSegment *node = state->vertices;
+    while (node != 0) {
+        RibbonSegment *next = node->next;
+        Fx_AgeRibbonSegment(owner, state, node, frameStep);
+        node = next;
     }
-    object = state->object;
+    const LevelActor *object = state->object;
     if (object != 0 && (state->flags & 1u) && !((u32)object->flags & 0x200u)) {
         Fx_DetachEffectObject(state);
     }
-    if (state->vertexCount == 0) {
-        if (state->value != 0.0f) {
-            if (state->object == 0) {
-                return 0;
-            }
-        } else {
-            return 0;
-        }
-    }
-    return 1;
+    return Fx_RibbonAlive(state) ? 1 : 0;
 }
 
 /**
@@ -352,7 +384,10 @@ void Fx_BuildRibbonSegmentMatrix(RibbonSegment *firstSegment, RibbonSegment *sec
     f32 neg_y;
     f32 neg_z;
 
-    if (firstSegment == 0 || secondSegment == 0 || camera == 0 || matrix == 0) {
+    if (firstSegment == 0 || secondSegment == 0) {
+        return;
+    }
+    if (camera == 0 || matrix == 0) {
         return;
     }
     Graphu64_SubtractVectors(&first, &firstSegment->position, &secondSegment->position);
@@ -410,7 +445,10 @@ void Fx_UpdateRibbonMatrices(void *ribbon, void *camera) {
     RibbonSegment *next;
     ItemMenuRenderNode *state = ribbon;
 
-    if (state == 0 || camera == 0 || state->vertexCount < 2 || state->vertices == 0) {
+    if (state == 0 || camera == 0) {
+        return;
+    }
+    if (state->vertexCount < 2 || state->vertices == 0) {
         return;
     }
     first = state->vertices;
@@ -525,64 +563,30 @@ static f32 Fx_WrapPhaseBelow(f32 phase, f32 limit, f32 period) {
 }
 
 /**
- * Draws a textured ribbon: spaces the texture along the tail by length, picks the animation frame, sets the colours
- * (greyscale on a monochrome camera), then emits two vertex rows per segment and the strip between them. A ribbon with no
- * segment, or a cross section of fewer than two corners, has nothing to draw.
- * @param pool Vertex arena the rows are allocated from.
+ * Spaces the texture along the tail by length, for a ribbon that stretches it over its whole length.
  * @param actor Ribbon actor.
+ */
+static void Fx_SpaceRibbonPhases(ItemMenuRenderNode *actor) {
+    const struct CROMSwoosh_t *track = actor->node;
+    if (track->kind != 2 || !(0.0f < actor->length)) {
+        return;
+    }
+    f32 offset = 0.0f;
+    for (RibbonSegment *node = actor->vertices; node != 0; node = node->next) {
+        node->phase = offset / actor->length;
+        offset += node->segmentLength;
+    }
+}
+
+/**
+ * Sets the colours of a textured ribbon from its animation kind, greyscale on a monochrome camera.
+ * @param kind Animation kind of the texture.
+ * @param track Ribbon description.
  * @param camera Camera the ribbon is drawn for.
  */
-void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, GameplayCamera *camera) {
-    struct Shared_AnimInfo info;
-    Morph storage;
-    const struct Shared_AnimFrame *animation;
-    void *model;
-    struct CROMSwoosh_t *track;
-    RibbonSegment *segment, *next, *node;
-    Vtx *vertices;
-    f32 offset;
-    f32 period;
+static void Fx_SetRibbonColors(s32 kind, const struct CROMSwoosh_t *track, const GameplayCamera *camera) {
     u32 grey;
-    s32 count, used, frame;
-
-    if (pool == 0 || actor == 0 || camera == 0 || actor->node == 0 || actor->tail == 0) {
-        return;
-    }
-    track = actor->node;
-    if (track->count < 2) {
-        return;
-    }
-    used = 0;
-    if (track->kind == 2 && 0.0f < actor->length) {
-        offset = 0.0f;
-        for (node = actor->vertices; node != 0; node = node->next) {
-            node->phase = offset / actor->length;
-            offset += node->segmentLength;
-        }
-    }
-    model = Textload_RequestTextureVariation(&actor->model, -1, actor->palette);
-    if (model == 0) return;
-    Textload_ReadTextureAnimationInfo(model, &info);
-    animation = info.frame;
-    if (animation == 0 || animation->shiftS > FX_TEXEL_SHIFT_MAX || animation->shiftT > FX_TEXEL_SHIFT_MAX) {
-        G_Fatal("the ribbon texture has no usable animation record");
-    }
-    storage.blends = track->blends;
-    storage.count = track->count;
-    storage.first = actor->first;
-    storage.second = (actor->flags & 2u) ? actor->second : actor->first;
-    storage.scaleS = (f32)track->scaleS * g_texturedRibbonTextureCoordinateScale;
-    storage.scaleT = (f32)track->scaleT * g_texturedRibbonTextureCoordinateScale;
-    storage.textureScaleS = (f32)(1u << ((u32)animation->shiftS + 5u)) * (f32)track->textureScale - g_ribbonTextureCoordinateOffset;
-    storage.textureScaleT = (f32)(1u << ((u32)animation->shiftT + 5u));
-    storage.step = g_ribbonInterpolationUnit / ((f32)storage.count - g_ribbonInterpolationUnit);
-    period = g_ribbonTexturePeriod;
-    if (!isfinite(actor->phase)) {
-        actor->phase = 0.0f;
-    } else if (actor->phase >= period) {
-        actor->phase = fmodf(actor->phase, period);
-    }
-    switch (animation->kind) {
+    switch (kind) {
     case 3:
         Effect_SetMix(R_MIX_DUOTONE_FADED);
         if (camera->monochrome) {
@@ -603,19 +607,52 @@ void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gamepla
     default:
         abort();
     }
-    segment = actor->tail;
-    count = track->count;
-    next = segment->prev;
-    frame = Fx_SelectAnimationFrame(actor, (AnimationFrameDefinition *)track, &info.count);
-    Textload_BindEffectFrame(model, (unsigned int)frame, 0xFFFF, 0xFFFF, 0);
-    R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)segment, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
-                                    (uintptr_t)&segment->matrices[g_lightingBufferIndex],
-                                    &segment->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
-    while (segment != 0 && next != 0 && 0.0f < segment->value && 0.0f < next->value && used + count * 2 < 32) {
-        f32 scale;
-        vertices = Fx_AllocateRibbonVertices(pool, count);
+}
+
+/**
+ * Holds the texture phase of a ribbon inside one period.
+ * @param actor Ribbon actor.
+ * @param period Length of one period.
+ */
+static void Fx_WrapRibbonPhase(ItemMenuRenderNode *actor, f32 period) {
+    if (!isfinite(actor->phase)) {
+        actor->phase = 0.0f;
+    } else if (actor->phase >= period) {
+        actor->phase = fmodf(actor->phase, period);
+    }
+}
+
+/**
+ * Tells whether both ends of a strip are there and alive.
+ * @param segment Near segment of the strip.
+ * @param next Far segment of the strip.
+ * @return True while both live.
+ */
+static bool Fx_RibbonPairLive(const RibbonSegment *segment, const RibbonSegment *next) {
+    if (segment == 0 || next == 0) {
+        return false;
+    }
+    return 0.0f < segment->value && 0.0f < next->value;
+}
+
+/**
+ * Emits two vertex rows per segment of a textured ribbon and the strip between them.
+ * @param pool Vertex arena the rows are allocated from.
+ * @param actor Ribbon actor.
+ * @param morph Key frame description of the ribbon.
+ * @param period Length of one texture period.
+ */
+static void Fx_DrawRibbonStrips(RibbonWorld *pool, ItemMenuRenderNode *actor, Morph *morph, f32 period) {
+    const struct CROMSwoosh_t *track = actor->node;
+    const s32 count = track->count;
+    RibbonSegment *segment = actor->tail;
+    RibbonSegment *next = segment->prev;
+    s32 used = 0;
+
+    while (Fx_RibbonPairLive(segment, next) && used + count * 2 < 32) {
+        Vtx *vertices = Fx_AllocateRibbonVertices(pool, count);
         if (vertices == 0) break;
-        Fx_BuildTexturedRibbonVertices(actor, segment, vertices, segment->phase, &storage);
+        Fx_BuildTexturedRibbonVertices(actor, segment, vertices, segment->phase, morph);
         const void *first = vertices;
         used += count;
         R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)next, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
@@ -623,8 +660,8 @@ void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gamepla
                                         &next->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
         vertices = Fx_AllocateRibbonVertices(pool, count);
         if (vertices == 0) break;
-        scale = Fx_WrapPhaseBelow(next->phase, segment->phase, period);
-        Fx_BuildTexturedRibbonVertices(actor, next, vertices, scale, &storage);
+        const f32 scale = Fx_WrapPhaseBelow(next->phase, segment->phase, period);
+        Fx_BuildTexturedRibbonVertices(actor, next, vertices, scale, morph);
         used += count;
         Effect_SetOwner((uint64_t)(uintptr_t)segment);
         Effect_Check(Effect_DrawRibbon(first, vertices, &segment->matrices[g_lightingBufferIndex],
@@ -633,5 +670,57 @@ void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, Gamepla
         segment = next;
         next = segment->prev;
     }
+}
+
+/**
+ * Draws a textured ribbon: spaces the texture along the tail by length, picks the animation frame, sets the colours
+ * (greyscale on a monochrome camera), then emits two vertex rows per segment and the strip between them. A ribbon with no
+ * segment, or a cross section of fewer than two corners, has nothing to draw.
+ * @param pool Vertex arena the rows are allocated from.
+ * @param actor Ribbon actor.
+ * @param camera Camera the ribbon is drawn for.
+ */
+void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, GameplayCamera *camera) {
+    struct Shared_AnimInfo info;
+    Morph storage;
+
+    if (pool == 0 || actor == 0 || camera == 0) {
+        return;
+    }
+    if (actor->node == 0 || actor->tail == 0) {
+        return;
+    }
+    struct CROMSwoosh_t *track = actor->node;
+    if (track->count < 2) {
+        return;
+    }
+    Fx_SpaceRibbonPhases(actor);
+    void *model = Textload_RequestTextureVariation(&actor->model, -1, actor->palette);
+    if (model == 0) return;
+    Textload_ReadTextureAnimationInfo(model, &info);
+    const struct Shared_AnimFrame *animation = info.frame;
+    if (animation == 0 || animation->shiftS > FX_TEXEL_SHIFT_MAX || animation->shiftT > FX_TEXEL_SHIFT_MAX) {
+        G_Fatal("the ribbon texture has no usable animation record");
+    }
+    /* The blend records follow the header, one per corner, past the one-record member. */
+    storage.blends = (u8 *)track + offsetof(struct CROMSwoosh_t, blends);
+    storage.count = track->count;
+    storage.first = actor->first;
+    storage.second = (actor->flags & 2u) ? actor->second : actor->first;
+    storage.scaleS = (f32)track->scaleS * g_texturedRibbonTextureCoordinateScale;
+    storage.scaleT = (f32)track->scaleT * g_texturedRibbonTextureCoordinateScale;
+    storage.textureScaleS = (f32)(1u << ((u32)animation->shiftS + 5u)) * (f32)track->textureScale - g_ribbonTextureCoordinateOffset;
+    storage.textureScaleT = (f32)(1u << ((u32)animation->shiftT + 5u));
+    storage.step = g_ribbonInterpolationUnit / ((f32)storage.count - g_ribbonInterpolationUnit);
+    const f32 period = g_ribbonTexturePeriod;
+    Fx_WrapRibbonPhase(actor, period);
+    Fx_SetRibbonColors(animation->kind, track, camera);
+    RibbonSegment *segment = actor->tail;
+    const s32 frame = Fx_SelectAnimationFrame(actor, (AnimationFrameDefinition *)track, &info.count);
+    Textload_BindEffectFrame(model, (unsigned int)frame, 0xFFFF, 0xFFFF, 0);
+    R_InterpGlobalRecordPackedFixed((uint64_t)(uintptr_t)segment, R_INTERP_RIBBON, 1, (uint64_t)(uintptr_t)actor,
+                                    (uintptr_t)&segment->matrices[g_lightingBufferIndex],
+                                    &segment->matrices[g_lightingBufferIndex], R_INTERP_FLAG_NONE);
+    Fx_DrawRibbonStrips(pool, actor, &storage, period);
     Cache_UnlockResource(0, model);
 }

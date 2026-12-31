@@ -61,16 +61,36 @@ static s32 may_take_weapon(SharedPlayer *actor, const PickupWeaponRow *weapon) {
     return actor->ammo[weapon->ammoSlot] < level || Weapon_PoolsWant(actor, weapon->ammoSlot);
 }
 
+/* Returns whether the actor can use the item by the table that lists its id. */
+static s32 may_take_item(void *prop, SharedPlayer *actor, s32 id) {
+    const PickupPowerupRow *powerup = Pickup_FindPowerup(id);
+    if (powerup != 0) {
+        return may_take_powerup(prop, actor, powerup);
+    }
+    const PickupWeaponRow *weapon = Pickup_FindWeapon(id);
+    if (weapon != 0) {
+        return may_take_weapon(actor, weapon);
+    }
+    if (Pickup_FindHealth(id) != 0) {
+        return actor->health < Player_GetMaxHealth(actor);
+    }
+    const PickupBundleRow *bundle = Pickup_FindBundle(id);
+    if (bundle != 0) {
+        return Ammo_BundleInPlay(bundle);
+    }
+    const PickupSpecialRow *special = Pickup_FindSpecial(id);
+    if (special != 0) {
+        return special->head.id != 3030;
+    }
+    return 0;
+}
+
 /* Returns whether a player actor can use the item picked up through InstHdr_GetActorType: never for non-players or disabled actors, always during a team round when the model says so, and otherwise by the item's table: a g_pickupPowerupDefinitions power-up when the actor's team matches a g_playerSpecialModelIds entry or its slot is free while not both states 3 and 7 are in use, a g_pickupWeaponDefinitions weapon when on those teams or below the level from Player_GetAmmoCapacity, a g_pickupHealthDefinitions item when Player_GetMaxHealth exceeds the actor's health, a g_pickupAmmoDefinitions item when a weapon of the match fires from one of its stores (a weapon item asks the same of its own store), and a g_pickupSpecialDefinitions item unless it is item 0xBD6. A life or timed item is refused: only a tagged player of a Frag Tag match touches one. */
 s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
-    const PickupPowerupRow *powerup;
-    const PickupWeaponRow *weapon;
-    const PickupSpecialRow *special;
-    s32 id;
     if (prop == nullptr || actor == nullptr) {
         return 0;
     }
-    id = InstHdr_GetActorType(prop);
+    const s32 id = InstHdr_GetActorType(prop);
     if (actor->actor.kind != 1 || ((u32)actor->actor.flags & 0x300000U) == 0) {
         return 0;
     }
@@ -83,97 +103,90 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     if (actor->record != nullptr && !G_GameModeMayTakeWeapons(actor) && arms_item(id)) {
         return 0;
     }
-    powerup = Pickup_FindPowerup(id);
-    if (powerup != 0) {
-        return may_take_powerup(prop, actor, powerup);
-    }
-    weapon = Pickup_FindWeapon(id);
-    if (weapon != 0) {
-        return may_take_weapon(actor, weapon);
-    }
-    if (Pickup_FindHealth(id) != 0) {
-        return actor->health < Player_GetMaxHealth(actor);
-    }
-    const PickupBundleRow *bundle = Pickup_FindBundle(id);
-    if (bundle != 0) {
-        return Ammo_BundleInPlay(bundle);
-    }
-    special = Pickup_FindSpecial(id);
-    if (special != 0) {
-        return special->head.id != 3030;
-    }
-    return 0;
+    return may_take_item(prop, actor, id);
 }
 
-/* Dispatches an item effect with the given id to an actor that can receive it: looks the id up in each pickup table in turn (powerup, weapon, health, life, ammo pack, timed and special) and returns the first nonzero handler result, clearing the given target from every actor's two lock-on slots after the ammo pack handler. */
-s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
-    const PickupPowerupRow *powerup;
-    const PickupWeaponRow *weapon;
-    const PickupHealthRow *health;
-    const PickupLifeRow *life;
-    const PickupBundleRow *bundle;
-    const PickupTimedRow *timed;
-    const PickupSpecialRow *special;
-    SharedPlayer *other;
-    s32 result = 0;
-
-    if (actor == nullptr || actor->health == 0) {
+/* Applies a power-up or the pack weapon lying there. Returns 0 for any other id. */
+static s32 dispatch_powerup(SharedPlayer *actor, void *target, s32 id) {
+    const PickupPowerupRow *powerup = Pickup_FindPowerup(id);
+    if (powerup == 0) {
         return 0;
     }
-    powerup = Pickup_FindPowerup(id);
-    if (powerup != 0) {
-        const s32 lying = PackArms_Lying(target);
-        result = lying >= 0 ? PackArms_Take(actor, target, lying) : powerup->apply(actor, powerup);
+    const s32 lying = PackArms_Lying(target);
+    return lying >= 0 ? PackArms_Take(actor, target, lying) : powerup->apply(actor, powerup);
+}
+
+static s32 dispatch_weapon(SharedPlayer *actor, s32 id) {
+    const PickupWeaponRow *weapon = Pickup_FindWeapon(id);
+    return weapon != 0 ? weapon->apply(actor, weapon) : 0;
+}
+
+static s32 dispatch_health(SharedPlayer *actor, s32 id) {
+    const PickupHealthRow *health = Pickup_FindHealth(id);
+    return health != 0 ? health->apply(actor, health) : 0;
+}
+
+static s32 dispatch_life(SharedPlayer *actor, s32 id) {
+    const PickupLifeRow *life = Pickup_FindLife(id);
+    return life != 0 ? life->apply(actor, life) : 0;
+}
+
+/* Returns the first nonzero result of the power-up, weapon, health and life tables. */
+static s32 dispatch_gear(SharedPlayer *actor, void *target, s32 id) {
+    s32 result = dispatch_powerup(actor, target, id);
+    if (result == 0) {
+        result = dispatch_weapon(actor, id);
     }
-    if (result != 0) {
-        return result;
+    if (result == 0) {
+        result = dispatch_health(actor, id);
     }
-    weapon = Pickup_FindWeapon(id);
-    if (weapon != 0) {
-        result = weapon->apply(actor, weapon);
+    if (result == 0) {
+        result = dispatch_life(actor, id);
     }
-    if (result != 0) {
-        return result;
-    }
-    health = Pickup_FindHealth(id);
-    if (health != 0) {
-        result = health->apply(actor, health);
-    }
-    if (result != 0) {
-        return result;
-    }
-    life = Pickup_FindLife(id);
-    if (life != 0) {
-        result = life->apply(actor, life);
-    }
-    if (result != 0) {
-        return result;
-    }
-    bundle = Pickup_FindBundle(id);
-    if (bundle != 0) {
-        result = bundle->apply(actor, bundle);
-    }
-    for (other = g_transientPlayerList; other != 0; other = other->next) {
+    return result;
+}
+
+/* Clears the target from the two lock-on slots of every actor. */
+static void clear_lockons(const void *target) {
+    for (SharedPlayer *other = g_transientPlayerList; other != 0; other = other->next) {
         if (other->projectiles[0] == target) {
             other->projectiles[0] = 0;
         } else if (other->projectiles[1] == target) {
             other->projectiles[1] = 0;
         }
     }
-    if (result != 0) {
-        return result;
-    }
-    timed = Pickup_FindTimed(id);
-    if (timed != 0) {
-        result = timed->apply(actor, timed, target);
-    }
-    if (result != 0) {
-        return result;
-    }
-    special = Pickup_FindSpecial(id);
-    if (special != 0) {
-        result = special->apply(actor, special);
-    }
+}
+
+static s32 dispatch_ammo_pack(SharedPlayer *actor, void *target, s32 id) {
+    const PickupBundleRow *bundle = Pickup_FindBundle(id);
+    const s32 result = bundle != 0 ? bundle->apply(actor, bundle) : 0;
+    clear_lockons(target);
     return result;
+}
+
+static s32 dispatch_timed_or_special(SharedPlayer *actor, void *target, s32 id) {
+    const PickupTimedRow *timed = Pickup_FindTimed(id);
+    const s32 result = timed != 0 ? timed->apply(actor, timed, target) : 0;
+    if (result != 0) {
+        return result;
+    }
+    const PickupSpecialRow *special = Pickup_FindSpecial(id);
+    return special != 0 ? special->apply(actor, special) : 0;
+}
+
+/* Dispatches an item effect with the given id to an actor that can receive it: looks the id up in each pickup table in turn (powerup, weapon, health, life, ammo pack, timed and special) and returns the first nonzero handler result, clearing the given target from every actor's two lock-on slots after the ammo pack handler. */
+s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
+    if (actor == nullptr || actor->health == 0) {
+        return 0;
+    }
+    s32 result = dispatch_gear(actor, target, id);
+    if (result != 0) {
+        return result;
+    }
+    result = dispatch_ammo_pack(actor, target, id);
+    if (result != 0) {
+        return result;
+    }
+    return dispatch_timed_or_special(actor, target, id);
 }
 

@@ -131,136 +131,145 @@ extern void *Scene_StartWorldEffect(void *world, s32 effectId, s32 flags, s32 ex
 extern void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32 scaleX, f32 scaleY, s32 scaled, u32, int, int);
 
 
-void OnScreen_UpdateMoverScript(COverlay *m) {
-    s32 next;
-    f32 dx;
-    f32 dy;
-    s32 bottom;
-    s32 right;
+/* Takes the next word of the mover's script. */
+static s32 script_operand(COverlay *m) {
+    return *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
+}
 
+static void end_script(COverlay *m, s32 state) {
+    m->state = state;
+    m->script = (void *)(0);
+}
+
+/* Starts a glide to a point over a count of frames. A glide of no frames arrives in one. */
+static void start_glide(COverlay *m) {
+    m->active = 1;
+    m->state = 4;
+    m->targetX = (f32)script_operand(m);
+    m->targetY = (f32)script_operand(m);
+    const s32 frames = script_operand(m);
+    m->rate = frames > 0 ? 1.0f / (f32)frames : 1.0f;
+}
+
+/* Runs one command of the script. Returns true when the next command runs at once. */
+static bool run_script_command(COverlay *m) {
+    if ((uintptr_t)(m->script) == 0) {
+        m->state = 1;
+        return false;
+    }
+    switch (script_operand(m)) {
+    case 6:
+        end_script(m, 0);
+        return false;
+    case 1:
+        m->x = (f32)script_operand(m);
+        m->y = (f32)script_operand(m);
+        return true;
+    case 2:
+        m->state = 3;
+        m->wait = script_operand(m);
+        return false;
+    case 3:
+        start_glide(m);
+        return false;
+    case 4:
+        m->active = 1;
+        m->state = 5;
+        m->velY = 0.0f;
+        m->accelY = (f32)script_operand(m) * (1.0f / 65536.0f);
+        return false;
+    case 5:
+        m->active = 1;
+        m->state = 6;
+        m->velX = 0.0f;
+        m->accelX = (f32)script_operand(m) * (1.0f / 65536.0f);
+        return false;
+    default:
+        end_script(m, 1);
+        return false;
+    }
+}
+
+static bool near_zero(f32 delta) {
+    return (delta < 0.0f ? -delta : delta) < 0.25f;
+}
+
+/* Moves a gliding mover toward its target. Returns true once it arrives. */
+static bool step_glide(COverlay *m) {
+    const f32 dx = (m->targetX - m->x) * m->rate;
+    const f32 dy = (m->targetY - m->y) * m->rate;
+
+    m->x += dx;
+    m->y += dy;
+    if (!near_zero(dx) || !near_zero(dy)) {
+        return false;
+    }
+    m->x = m->targetX;
+    m->y = m->targetY;
+    return true;
+}
+
+/* Lets a mover fall. Returns true once it left the screen. */
+static bool step_fall(COverlay *m, s32 bottom) {
+    m->y += m->velY;
+    m->velY += m->accelY;
+    if ((f32)bottom < m->y || m->y < -90.0f) {
+        m->active = 0;
+        return true;
+    }
+    return false;
+}
+
+/* Lets a mover slide. Returns true once it left the screen. */
+static bool step_slide(COverlay *m, s32 right) {
+    m->x += m->velX;
+    m->velX += m->accelX;
+    if ((f32)right < m->x || m->x < -90.0f) {
+        m->active = 0;
+        return true;
+    }
+    return false;
+}
+
+/* Advances the mover in its state. Returns true when its next script command is due. */
+static bool step_mover(COverlay *m, s32 bottom, s32 right) {
+    switch (m->state) {
+    case 2:
+        return run_script_command(m);
+    case 3:
+        return m->wait-- <= 0;
+    case 4:
+        return step_glide(m);
+    case 5:
+        return step_fall(m, bottom);
+    case 6:
+        return step_slide(m, right);
+    default:
+        return false;
+    }
+}
+
+void OnScreen_UpdateMoverScript(COverlay *m) {
     /* A script, its waits and its glides count authored frames. */
     if (!Game_AuthoredFrameDue()) {
         return;
     }
-    bottom = g_hudReferenceViewportHeight + 96;
-    right = g_hudReferenceViewportWidth + 96;
-    do {
-        next = 0;
-        switch (m->state) {
-        case 0:
-        case 1:
-            break;
-        case 2:
-            if (((uintptr_t)(m->script))!= 0) {
-#line 158
-                switch (*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)))) {
-#line 159
-                case 6:
-                    m->state = 0;
-                    ((m->script) = (void *)(0));
-#line 162
-                    break;
-                case 1:
-                    next = 1;
-                    m->x = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
-#line 166
-                    m->y = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
-#line 167
-                    break;
-                case 2:
-                    m->state = 3;
-                    m->wait = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
-#line 171
-                    break;
-                case 3:
-                    m->active = 1;
-                    m->state = 4;
-                    m->targetX = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
-#line 176
-                    m->targetY = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
-#line 177
-                    {
-                        /* A glide of no frames arrives in one. */
-                        const s32 frames = *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
-                        m->rate = frames > 0 ? 1.0f / (f32)frames : 1.0f;
-                    }
-#line 178
-                    break;
-                case 4:
-                    m->active = 1;
-                    m->state = 5;
-                    m->velY = 0.0f;
-                    m->accelY = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32))) * (1.0f / 65536.0f);
-#line 184
-                    break;
-                case 5:
-                    m->active = 1;
-                    m->state = 6;
-                    m->velX = 0.0f;
-                    m->accelX = (f32)*((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32))) * (1.0f / 65536.0f);
-#line 190
-                    break;
-                default:
-                    m->state = 1;
-                    ((m->script) = (void *)(0));
-#line 194
-                    break;
-                }
-            } else {
-                m->state = 1;
-            }
-            break;
-        case 3:
-            if (m->wait-- <= 0) {
-                next = 1;
-            }
-            break;
-        case 4:
-            dx = (m->targetX - m->x) * m->rate;
-            dy = (m->targetY - m->y) * m->rate;
-            m->x += dx;
-            m->y += dy;
-            const bool nearX = dx < 0.0f ? -dx < 0.25f : dx < 0.25f;
-            if (nearX && (dy < 0.0f ? -dy < 0.25f : dy < 0.25f)) {
-                m->x = m->targetX;
-                m->y = m->targetY;
-                next = 1;
-            }
-            break;
-        case 5:
-            m->y += m->velY;
-            m->velY += m->accelY;
-            if ((f32)bottom < m->y || m->y < -90.0f) {
-                m->active = 0;
-                next = 1;
-            }
-            break;
-        case 6:
-            m->x += m->velX;
-            m->velX += m->accelX;
-            if ((f32)right < m->x || m->x < -90.0f) {
-                m->active = 0;
-                next = 1;
-            }
-            break;
-        default:
-            break;
-        }
-        if (next) {
-            m->state = 2;
-        }
-    } while (next);
+    const s32 bottom = g_hudReferenceViewportHeight + 96;
+    const s32 right = g_hudReferenceViewportWidth + 96;
+    while (step_mover(m, bottom, right)) {
+        m->state = 2;
+    }
 }
 
 void OnScreen_DrawBevelBox(s32 x0,s32 y0,s32 x1,s32 y1,s32 border,s32 invert,s32 red,s32 green,s32 blue,s32 alpha) {
-    u8 r=(u8)red,g=(u8)green,b=(u8)blue,a=(u8)alpha;
-    s32 lightR,lightG,lightB,darkR,darkG,darkB;
-    lightR=(s32)(invert ? (u32)r>>1U : (u32)r<<1U);
-    lightG=(s32)(invert ? (u32)g>>1U : (u32)g<<1U);
-    lightB=(s32)(invert ? (u32)b>>1U : (u32)b<<1U);
-    darkR=(s32)(invert ? (u32)r<<1U : (u32)r>>1U);
-    darkG=(s32)(invert ? (u32)g<<1U : (u32)g>>1U);
-    darkB=(s32)(invert ? (u32)b<<1U : (u32)b>>1U);
+    const u8 color[4] = {(u8)red, (u8)green, (u8)blue, (u8)alpha};
+    const u8 r=color[0],g=color[1],b=color[2],a=color[3];
+    const s32 lightR=(s32)(invert ? (u32)r>>1U : (u32)r<<1U);
+    const s32 lightG=(s32)(invert ? (u32)g>>1U : (u32)g<<1U);
+    const s32 lightB=(s32)(invert ? (u32)b>>1U : (u32)b<<1U);
+    const s32 darkR=(s32)(invert ? (u32)r<<1U : (u32)r>>1U);
+    const s32 darkG=(s32)(invert ? (u32)g<<1U : (u32)g>>1U);
+    const s32 darkB=(s32)(invert ? (u32)b<<1U : (u32)b>>1U);
     rectangle(x0,y0,x1,y1,r,g,b,a);
     rectangle(x0,y0,x1,y0+border,lightR,lightG,lightB,a);
     rectangle(x1-border,y0,x1,y1,lightR,lightG,lightB,a);
@@ -268,8 +277,29 @@ void OnScreen_DrawBevelBox(s32 x0,s32 y0,s32 x1,s32 y1,s32 border,s32 invert,s32
     rectangle(x0,y0,x0+border,y1,darkR,darkG,darkB,a);
 }
 
+/* Writes the decimal digits of a number, lowest first and the sign as digit 10 last. Returns their count. */
+static s32 split_digits(s32 value, s32 minDigits, s32 digits[5]) {
+    s32 count = 0;
+    s32 magnitude = value < 0 ? -value : value;
+
+    do {
+        digits[count++] = magnitude % 10;
+        magnitude /= 10;
+    } while (magnitude || count < minDigits);
+    if (value < 0) {
+        digits[count++] = 10;
+    }
+    return count;
+}
+
 void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled, s32 rightAlign, s32 minDigits, u32 rgba) {
-    if (minDigits < 0 || minDigits > 4 || value < -9999 || value > 9999)
+    const struct {
+        bool rightAlign;
+        s32 minDigits;
+    } layout = {rightAlign != 0, minDigits};
+    const bool badWidth = layout.minDigits < 0 || layout.minDigits > 4;
+    const bool badValue = value < -9999 || value > 9999;
+    if (badWidth || badValue)
         return;
     if (!scaled)
         size = scaleY = 1.0f;
@@ -280,24 +310,17 @@ void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s3
         return;
 
     /* Store the sign in the same run as the digits so either edge anchors the whole number. */
-    s32 digits[5], count = 0;
-    s32 magnitude = value < 0 ? -value : value;
-    do {
-        digits[count++] = magnitude % 10;
-        magnitude /= 10;
-    } while (magnitude || count < minDigits);
-    if (value < 0)
-        digits[count++] = 10;
+    s32 digits[5];
+    const s32 count = split_digits(value, layout.minDigits, digits);
 
     struct CacheResourceNode *font = sprites;
-    s32 i;
-    for (i = 0; i < count; ++i) {
-        const s32 digit = digits[rightAlign ? i : count - 1 - i];
+    for (s32 i = 0; i < count; ++i) {
+        const s32 digit = digits[layout.rightAlign ? i : count - 1 - i];
         const f32 advance = (digit == 1 ? 0.7f : 1.0f) * (size * 13.0f) * Hud_TextAspectScale();
-        if (rightAlign)
+        if (layout.rightAlign)
             x -= advance;
         Text_DrawTileGridF(font, digit, x, y, size, scaleY, 1, rgba, -1, 0);
-        if (!rightAlign)
+        if (!layout.rightAlign)
             x += advance;
     }
     Cache_UnlockResource(0, font);

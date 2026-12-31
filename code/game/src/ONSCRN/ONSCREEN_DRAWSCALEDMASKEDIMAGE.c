@@ -13,10 +13,14 @@
 
 /* 802A8A94_3.CPP */
 void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shadow, f32 scaleX, f32 scaleY) {
+    const struct {
+        bool centred;
+        bool shadow;
+    } style = {centred != 0, shadow != 0};
     const s32 language = g_creditsTextDrawingEnabled;
     f32 w = g_tutorialStatusBars.width * scaleX;
     const f32 h = g_tutorialStatusBars.height * scaleY;
-    if (centred) {
+    if (style.centred) {
         const f32 square = Hud_TextAspectScale();
         const f32 limit = Hud_LineLimit((f32)g_hudReferenceViewportWidth, Hud_PanelWidth(), square);
         const f32 width = OnScreen_FitLine(text, language, limit, &w);
@@ -24,7 +28,7 @@ void Onscrn_DrawTextF(void *text, f32 x, f32 y, s32 alpha, s32 centred, s32 shad
             return;
         x -= width * 0.5f * square;
     }
-    if (shadow)
+    if (style.shadow)
         OnScreen_DrawTextGlyphs(text, x, y, w, h, 1, alpha, language);
     OnScreen_DrawTextGlyphs(text, x, y, w, h, 0, alpha, language);
 }

@@ -171,7 +171,9 @@ static void draw_picture(const TextureTileGrid *grid, bool intensity, const Grid
     const float w = (float)width * draw->sx * Hud_TextAspectScale();
     const float h = (float)height * draw->sy;
     /* A picture with no texels, no size at its place or a clear tint draws nothing. */
-    if (!width || !height || !(draw->x + w > draw->x) || !(draw->y + h > draw->y) || !(draw->rgba & 255u))
+    const bool sized = width != 0 && height != 0;
+    const bool placed = draw->x + w > draw->x && draw->y + h > draw->y;
+    if (!sized || !placed || !(draw->rgba & 255u))
         return;
     if (draw->play) {
         Hud_PicturePlay(register_picture(grid, intensity), draw->play, draw->x, draw->y, draw->x + w, draw->y + h, draw->rgba);
@@ -216,7 +218,8 @@ static void draw_grid(void *handle, s32 index, const GridDraw *draw) {
     const TextureTileGrid *grid = resource;
     if (!grid)
         return;
-    if (draw->language >= 0 && intensity && grid->rows && grid->columns) {
+    const bool remembered = draw->language >= 0 && intensity;
+    if (remembered && grid->rows && grid->columns) {
         const TextureTileBlock *first = (const TextureTileBlock *)(const void *)grid->blocks;
         R_FontRemember(draw->language, (unsigned)draw->code, first->pixels, (int)first->width, (int)first->height);
     }

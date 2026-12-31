@@ -181,12 +181,14 @@ void OnScreen_FillRectangle(s32 x0,s32 y0,s32 x1,s32 y1,u8 r,u8 g,u8 b,u8 a) {
 
 /** Store six words into the global record. */
 void OnScreen_SetTextColors(int environmentRed, int environmentGreen, int environmentBlue, int primitiveRed, int primitiveGreen, int primitiveBlue) {
-    g_tutorialStatusBars.envR = environmentRed;
-    g_tutorialStatusBars.envG = environmentGreen;
-    g_tutorialStatusBars.envB = environmentBlue;
-    g_tutorialStatusBars.primR = primitiveRed;
-    g_tutorialStatusBars.primG = primitiveGreen;
-    g_tutorialStatusBars.primB = primitiveBlue;
+    const int environment[3] = {environmentRed, environmentGreen, environmentBlue};
+    const int primitive[3] = {primitiveRed, primitiveGreen, primitiveBlue};
+    g_tutorialStatusBars.envR = environment[0];
+    g_tutorialStatusBars.envG = environment[1];
+    g_tutorialStatusBars.envB = environment[2];
+    g_tutorialStatusBars.primR = primitive[0];
+    g_tutorialStatusBars.primG = primitive[1];
+    g_tutorialStatusBars.primB = primitive[2];
 }
 
 void OnScreen_SetTextScale(float horizontalScale, float verticalScale) {
@@ -245,6 +247,7 @@ void OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f3
     TextureTileGrid *grid;
     TextureTileBlock *tile;
     f32 px, py, column, row;
+    const f32 origin[2] = {(f32)x, (f32)y};
     const u32 tint = ((u32)env[0] << 24U) | ((u32)env[1] << 16U) | ((u32)env[2] << 8U) | (u32)env[3];
 
     if (g_screenImageResourcesEnabled == 0) {
@@ -258,12 +261,12 @@ void OnScreen_DrawFlareSpriteNative(s32 resourceId, s16 x, s16 y, f32 scaleX, f3
     grid = resource;
     if (grid != 0 && intensity != 0) {
         tile = (TextureTileBlock *)(void *)grid->blocks;
-        py = (f32)y;
+        py = origin[1];
         row = (f32)grid->rows;
         while (row-- != 0.0f) {
             u32 height = 0;
             column = (f32)grid->columns;
-            px = (f32)x;
+            px = origin[0];
             while (column-- != 0.0f) {
                 u32 width = tile->width;
                 const f32 drawn = (f32)width * scaleX * Hud_TextAspectScale();

@@ -226,7 +226,7 @@ const char *Pack_CastName(int number)
 static const Pack_Arena g_places[] = {{.level = 64, .portrait = "textures/ui/button.png"},
                                       {.level = 65, .portrait = "textures/ui/torn.png"}};
 /* The melee weapons of the Turok packs, and one more weapon whose icon is a picture of the port's own. */
-enum { ARMS_MELEE = 8, ARMS_OTHER = ARMS_MELEE, ARMS };
+enum { ARMS_MELEE = 8, ARMS_OTHER = ARMS_MELEE, ARMS = ARMS_MELEE + 1 };
 static Pack_Weapon g_arms[ARMS] = {{.name = "turok1:knife"},   {.name = "turok2:raptor_claw"}, {.name = "turok2:talon"},
                                    {.name = "turok2:war_blade"}, {.name = "turok3:blade"},     {.name = "turok3:claw"},
                                    {.name = "turok3:spear"},   {.name = "turok3:tomahawk"},

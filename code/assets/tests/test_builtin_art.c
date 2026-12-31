@@ -91,7 +91,7 @@ enum { FACE_SIDE = 8 };
 /** Tells whether a texel has a colour and an alpha. */
 static bool texel_is(const uint8_t *rgba, int x, int y, const uint8_t want[4])
 {
-    return memcmp(&rgba[4 * (y * FACE_SIDE + x)], want, 4) == 0;
+    return memcmp(&rgba[(size_t)4 * (size_t)(y * FACE_SIDE + x)], want, 4) == 0;
 }
 
 /**
@@ -105,7 +105,7 @@ static void check_face(MoTechVfs *vfs)
     for (int y = 0; y < FACE_SIDE; ++y) {
         for (int x = 0; x < FACE_SIDE; ++x) {
             const bool art = x >= 2 && x <= 5 && y >= 1 && y <= 6;
-            memcpy(&rgba[4 * (y * FACE_SIDE + x)], art && !(x == 3 && y == 3) ? red : green, 4);
+            memcpy(&rgba[(size_t)4 * (size_t)(y * FACE_SIDE + x)], art && !(x == 3 && y == 3) ? red : green, 4);
         }
     }
     Pack_Image picture = {.width = FACE_SIDE, .height = FACE_SIDE, .rgba = rgba};
@@ -118,13 +118,13 @@ static void check_face(MoTechVfs *vfs)
 
     static const uint8_t blue[4] = {0, 0, 200, 255};
     for (int i = 0; i < FACE_SIDE * FACE_SIDE; ++i) {
-        memcpy(&rgba[4 * i], i == 0 ? red : i == FACE_SIDE * FACE_SIDE - 1 ? blue : green, 4);
+        memcpy(&rgba[(size_t)4 * (size_t)i], i == 0 ? red : i == FACE_SIDE * FACE_SIDE - 1 ? blue : green, 4);
     }
     Test_Check(AwardArt_Face(&picture) == MOTECH_OK && texel_is(rgba, 1, 1, red) && texel_is(rgba, 6, 6, blue),
                "a clear texel takes the colour of the nearest art");
 
     for (int i = 0; i < FACE_SIDE * FACE_SIDE; ++i) {
-        memcpy(&rgba[4 * i], green, 4);
+        memcpy(&rgba[(size_t)4 * (size_t)i], green, 4);
     }
     Test_Check(AwardArt_Face(&picture) == MOTECH_OK && texel_is(rgba, 0, 0, green) && texel_is(rgba, 4, 4, green),
                "a picture with no art is left as it is");
@@ -157,17 +157,17 @@ static void check_locked(void)
     int light = 0;
     for (int y = 0; y < SIDE; ++y) {
         for (int x = 0; x < SIDE; ++x) {
-            const uint8_t *at = &rgba[4 * (y * SIDE + x)];
+            const uint8_t *at = &rgba[(size_t)4 * (size_t)(y * SIDE + x)];
             const int across = x < HALF ? HALF - x : x - HALF + 1, down = y < HALF ? HALF - y : y - HALF + 1;
             const bool inner = across <= REACH && down <= REACH && across + down <= CORNER;
             Test_Check(!inner || at[3] == 255, "the badge is whole inside its rim");
-            Test_Check(!inner || memcmp(at, &rgba[4 * (y * SIDE + SIDE - 1 - x)], 4) == 0, "the padlock stands in the middle");
+            Test_Check(!inner || memcmp(at, &rgba[(size_t)4 * (size_t)(y * SIDE + SIDE - 1 - x)], 4) == 0, "the padlock stands in the middle");
             light += inner && at[0] > 150;
         }
     }
     Test_Check(rgba[3] == 0 && rgba[4 * (SIDE - 1) + 3] == 0 && rgba[4 * (SIDE * SIDE - 1) + 3] == 0, "its corners are clear");
     Test_Check(light > 300 && light < 1000, "the padlock is light and leaves dark enamel around it");
-    Test_Check(rgba[4 * ((HALF + 5) * SIDE + HALF)] < 60, "and has a dark keyhole");
+    Test_Check(rgba[(size_t)4 * (size_t)((HALF + 5) * SIDE + HALF)] < 60, "and has a dark keyhole");
 }
 
 /** Writes a file that is neither a model nor a picture. */

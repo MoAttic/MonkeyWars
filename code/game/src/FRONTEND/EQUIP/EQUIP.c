@@ -75,8 +75,9 @@ typedef struct LoadTable {
     s32 count;
 } LoadTable;
 
-/** The tables. Those before LOAD_GUN_TABLES hold the guns, which a drawn rack is dealt from. */
-enum { LOAD_TABLE_MAIN, LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH, LOAD_GUN_TABLES, LOAD_TABLE_MELEE = LOAD_GUN_TABLES, LOAD_TABLES };
+enum { LOAD_TABLE_MAIN, LOAD_TABLE_WEAPON, LOAD_TABLE_FOURTH, LOAD_TABLE_MELEE, LOAD_TABLES };
+/** The tables of guns, which a drawn rack is dealt from, stand before the melee table. */
+enum { LOAD_GUN_TABLES = LOAD_TABLE_MELEE };
 
 static const LoadTable k_tables[LOAD_TABLES] = {
     [LOAD_TABLE_MAIN] = {g_loadoutColumnOneItems, sizeof g_loadoutColumnOneItems / sizeof g_loadoutColumnOneItems[0]},

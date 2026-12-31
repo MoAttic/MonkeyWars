@@ -52,7 +52,7 @@ extern void Equip_ApplySelectedPlayerLoadouts(void);
 struct Shared_PlayerSettingsRecord;
 
 /** Item columns of the free rack: two of the first item table, two of the weapon table, one of the fourth and the melee weapon. */
-enum { EQUIP_GUN_COLUMNS = 5, EQUIP_MELEE_COLUMN = EQUIP_GUN_COLUMNS, EQUIP_ITEM_COLUMNS };
+enum { EQUIP_GUN_COLUMNS = 5, EQUIP_MELEE_COLUMN = EQUIP_GUN_COLUMNS, EQUIP_ITEM_COLUMNS = EQUIP_GUN_COLUMNS + 1 };
 
 /** Guns of the three tables of the free rack together. */
 enum { EQUIP_ITEMS = 15 };

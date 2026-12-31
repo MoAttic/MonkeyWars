@@ -1009,7 +1009,9 @@ static void spare_pad_pauses_people(void) {
 
 /* Start during the flight over the arena only cuts it short. The next Start opens the pause bay. */
 static void start_cuts_the_flight_then_pauses(void) {
+    static _Alignas(max_align_t) unsigned char flight_record[512]; /* a built frame reads the camera's time */
     in_match(0xA5);
+    g_cinemaSequenceState = flight_record;
     s_flight = true;
     s_flight_cuts = 0;
     s_log[0] = '\0';

@@ -295,9 +295,12 @@ int G_PauseRulesAction(const MwuiAction *action) {
         return UI_ScreenClose(PAUSE_SCREEN_RULES);
     }
     const bool pressed = action->kind == MWUI_ACT_ACTIVATE || action->kind == MWUI_ACT_ADJUST;
+    const bool named = action->id >= PAUSE_ROW_CHEAT0 && action->id < PAUSE_ROW_CHEAT0 + PAUSE_CHEAT_COUNT;
+    if (!pressed || !named) {
+        return MOTECH_OK;
+    }
     const int cheat = action->id - PAUSE_ROW_CHEAT0;
-    const bool named = cheat >= 0 && cheat < PAUSE_CHEAT_COUNT;
-    if (!pressed || !named || Cheat_Locked(cheat)) {
+    if (Cheat_Locked(cheat)) {
         return MOTECH_OK;
     }
     Cheat_Set(cheat, !Cheat_IsOn(cheat));

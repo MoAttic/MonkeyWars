@@ -822,6 +822,7 @@ static void keep_seat(UI_SelectState *state, s32 seat, s32 first) {
     }
     const int status = stand_on(entry, fighter, first);
     if (status != MOTECH_OK) {
+        /* invariant: the first fighter of a category is on offer, and every fighter on offer has a preview */
         G_Fatal("no preview model for the character of player %d: status %d", (int)fighter, status);
     }
     if (!asks) {

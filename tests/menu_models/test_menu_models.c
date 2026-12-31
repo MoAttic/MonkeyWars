@@ -13,6 +13,7 @@
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "CINEMA/CINEMA.H"
 #include "COMMON/CHARACTERSELECTIONROOT.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -63,8 +64,6 @@ s32 g_hudReferenceViewportWidth = 320;
 s32 g_hudReferenceViewportHeight = 240;
 f32 g_menuModelFillColor[5] = {255.0f, 255.0f, 255.0f, 255.0f, 255.0f};
 s32 g_menuModelFillEnabled;
-
-double g_tickSeconds = 1.0 / 60.0;
 
 /* The one pack weapon, which turns 90 degrees a second from 30 and leans by 10. */
 static constexpr uint32_t ARMS_KEY = 0x4F1234;
@@ -1094,8 +1093,9 @@ static void check_arms(void) {
     s_arms_draws = s_arms_placed = 0;
     Menu_DrawModels();
     Test_Check(s_arms_draws == 1 && s_arms_placed == 1, "the row shows the pack weapon");
-    Test_Check(s_scale.x == 13.0f && s_turn.x == -10.0f && s_turn.y == 30.0f && fabsf(s_spin.y - 1.5f) < 1e-5f,
-               "in the size, the lean, the turn and the spin of its preview");
+    Test_Check(s_scale.x == 13.0f && s_turn.x == -10.0f && s_turn.y == 30.0f, "in the size, the lean and the turn of its preview");
+    Test_Check(fabsf(s_spin.y * (f32)GAME_AUTHORED_HZ - s_zapper.spec.preview.spin_speed) < 1e-3f,
+               "and it turns by the degrees a second its pack names, over the authored frames of a second");
     Menu_DrawModels();
     Test_Check(s_arms_draws == 2 && s_arms_placed == 1, "it turns on without being placed again");
     s_shown = PACK_WEAPON_FIRST + 1;

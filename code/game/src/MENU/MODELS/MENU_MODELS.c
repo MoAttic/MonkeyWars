@@ -289,7 +289,8 @@ static void draw_arms(struct ArmsItem *shown, s32 weapon, f32 side, f32 row, CVe
         position.y += preview->y_offset * row;
         place(&shown->item, 0, side / size * preview->scale, position, 0.0f);
         Frontend_SetPreviewRotation(&shown->item, (CVector3){preview->pitch, preview->yaw + angle, 0.0f});
-        Frontend_SetPreviewRotationSpeed(&shown->item, (CVector3){0.0f, preview->spin_speed * (f32)g_tickSeconds, 0.0f});
+        /* A model turns once an authored frame, at any tick rate. */
+        Frontend_SetPreviewRotationSpeed(&shown->item, (CVector3){0.0f, preview->spin_speed * (f32)GAME_AUTHORED_SECONDS, 0.0f});
         shown->weapon = weapon;
     }
     Menu_DrawModelIn(&shown->item, picture, target_w, target_h, (MenuModelLook){.pack_key = key}, true, false);

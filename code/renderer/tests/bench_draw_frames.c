@@ -56,8 +56,11 @@ static char adapter[256];
 
 static void SDLCALL keep_adapter(void *user, int category, SDL_LogPriority priority, const char *message) {
     static const char prefix[] = "Vulkan Device: ";
-    if (category == SDL_LOG_CATEGORY_GPU && strncmp(message, prefix, sizeof prefix - 1u) == 0)
-        (void)snprintf(adapter, sizeof adapter, "%s", message + sizeof prefix - 1u);
+    if (category == SDL_LOG_CATEGORY_GPU && strncmp(message, prefix, sizeof prefix - 1u) == 0) {
+        const int length = snprintf(adapter, sizeof adapter, "%s", message + sizeof prefix - 1u);
+        if (length < 0 || (size_t)length >= sizeof adapter)
+            adapter[0] = '\0'; /* a failed or cut name counts as none, so open_target fails */
+    }
     SDL_GetDefaultLogOutputFunction()(user, category, priority, message);
 }
 
@@ -142,7 +145,10 @@ static bool time_texture_uploads(R_Build *build, R_CommandList *list, const R_Dr
             return false;
         const R_Mesh mesh = R_BuildResources(build);
         char label[64];
-        (void)snprintf(label, sizeof(label), "of a new %ux%u texture", sizes[s].width, sizes[s].height);
+        const int length =
+            snprintf(label, sizeof(label), "of a new %ux%u texture", sizes[s].width, sizes[s].height);
+        if (length < 0 || (size_t)length >= sizeof(label))
+            return false;
         if (!time_uploads(&mesh, mesh.texture_count - 1u, label) ||
             !time_uploads(&mesh, mesh.texture_count, "with nothing new"))
             return false;

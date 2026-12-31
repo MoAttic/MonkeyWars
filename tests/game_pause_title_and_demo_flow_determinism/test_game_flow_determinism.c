@@ -482,6 +482,19 @@ s32 Control_IsStartPressed(struct ControllerProfile *profile) {
     return (s_start_mask >> (unsigned)(profile - g_controllerProfiles)) & 1u ? 1 : 0;
 }
 
+static bool s_flight;    /* the camera that opens a match is still in the air */
+static int s_flight_cuts; /* the times a press asked it to end */
+
+int Cinema_IsSequenceActive(void);
+int Cinema_IsSequenceActive(void) {
+    return s_flight ? 1 : 0;
+}
+
+void Cinema_RequestSequenceFade(void);
+void Cinema_RequestSequenceFade(void) {
+    s_flight_cuts++;
+}
+
 /* The pool reset the boot runs leaves no player in the game. */
 void Player_ResetMenuPool(void *menu);
 void Player_ResetMenuPool(void *menu) {
@@ -993,6 +1006,22 @@ static void spare_pad_pauses_people(void) {
     Test_Check(G_MatchPaused() && !s_unheld_start, "a pad no player holds stops it too");
 }
 
+/* Start during the flight over the arena only cuts it short. The next Start opens the pause bay. */
+static void start_cuts_the_flight_then_pauses(void) {
+    in_match(0xA5);
+    s_flight = true;
+    s_flight_cuts = 0;
+    s_log[0] = '\0';
+    press_start(1);
+    Test_Check(s_flight_cuts == 1 && !G_MatchPaused() && count_of("o1 ") == 0,
+               "Start in the flight ends the flight and opens no menu");
+    s_flight = false;
+    steps(8);
+    press_start(1);
+    Test_Check(G_MatchPaused() && count_of("o1 ") == 1 && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT,
+               "the next Start opens the pause bay");
+}
+
 static void paused_match_holds(void) {
     in_match(0x5A);
     const double before = match_seconds();
@@ -1306,6 +1335,7 @@ static const struct {
     SCENARIO(every_player_pauses),
     SCENARIO(any_pad_pauses_bots_alone),
     SCENARIO(spare_pad_pauses_people),
+    SCENARIO(start_cuts_the_flight_then_pauses),
     SCENARIO(paused_match_holds),
     SCENARIO(pause_is_refused),
     SCENARIO(cup_skip),

@@ -788,6 +788,28 @@ static int open_racks(void) {
 }
 
 /**
+ * Moves the cursor to a room. A tap on the room the drawer shows starts its match, and one on any other room shows that.
+ * @param room The number of the room.
+ * @param tapped Whether it is tapped, not stepped to.
+ * @return MOTECH_OK or a refusal.
+ */
+static int take_room(int room, bool tapped) {
+    const bool shown = TrialDrawer_IsOut() && s_run.at == room;
+    const int status = TrialsRun_Focus(&s_run, room);
+    TrialMap_EndPeek();
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    if (tapped && shown) {
+        return start_room();
+    }
+    if (tapped) {
+        TrialDrawer_Show();
+    }
+    return UI_ScreenRefresh(TRIALS_OWNER_CATALOG);
+}
+
+/**
  * Answers the map of a run. The cursor moves to a room, and a step up past the last one or the wheel peeks. A tap on a room slides the
  * drawer out and shows it there, and a tap on the room the drawer shows, or on the drawer, leads to the notice of its match. The
  * weapon chooser and the items open from their own buttons alone.
@@ -815,20 +837,7 @@ int TrialsFlow_MapAction(const MwuiAction *action) {
     if (action->id < TRIALS_ID_ROOM_FIRST) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    const int room = action->id - TRIALS_ID_ROOM_FIRST;
-    const bool tapped = action->kind == MWUI_ACT_ACTIVATE, shown = TrialDrawer_IsOut() && s_run.at == room;
-    const int status = TrialsRun_Focus(&s_run, room);
-    TrialMap_EndPeek();
-    if (status != MOTECH_OK) {
-        return status;
-    }
-    if (tapped && shown) {
-        return start_room();
-    }
-    if (tapped) {
-        TrialDrawer_Show();
-    }
-    return UI_ScreenRefresh(TRIALS_OWNER_CATALOG);
+    return take_room(action->id - TRIALS_ID_ROOM_FIRST, action->kind == MWUI_ACT_ACTIVATE);
 }
 
 /* ---- the weapon chooser ------------------------------------------------------------------------------------------------- */

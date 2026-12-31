@@ -229,7 +229,37 @@ static int trials_pick(int owner, int trial, bool drawn) {
     g_trialCatalogue.selection = trial;
     trials_kept = trial;
     const int named = trials_read_name(trial);
-    return named == MOTECH_OK && (drawn || TrialDrawer_IsOut()) ? UI_ScreenRefresh(owner) : named;
+    const bool builds = drawn || TrialDrawer_IsOut();
+    return named == MOTECH_OK && builds ? UI_ScreenRefresh(owner) : named;
+}
+
+/**
+ * Answers a tap on an open trial: the one the drawer shows starts, and any other one is shown.
+ * @param owner The page of the tree.
+ * @param trial The trial.
+ * @return MOTECH_OK or the first failing status.
+ */
+static int trials_tap(int owner, int trial) {
+    if (TrialDrawer_IsOut() && trial == g_trialCatalogue.selection) {
+        return trials_start();
+    }
+    TrialDrawer_Show();
+    return trials_pick(owner, trial, true);
+}
+
+/**
+ * Answers back on a map: the drawer slides in. With none out, a run is kept and goes on from the list, and the mission tree asks whether
+ * to leave. The question stands over the tree, which stays as it is under it.
+ * @param owner The page of the map.
+ * @param run Whether it is the map of a run.
+ * @return MOTECH_OK or the first failing status.
+ */
+static int trials_back(int owner, bool run) {
+    if (TrialDrawer_IsOut()) {
+        TrialDrawer_Hide();
+        return UI_ScreenRefresh(owner);
+    }
+    return run ? trials_go(owner, TRIALS_OWNER_SUBMENU) : UI_ScreenOpen(TRIALS_OWNER_QUIT);
 }
 
 /**
@@ -242,13 +272,8 @@ static int trials_pick(int owner, int trial, bool drawn) {
  */
 static int trials_catalog(int owner, const MwuiAction *action) {
     const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
-    if (action->kind == MWUI_ACT_BACK && TrialDrawer_IsOut()) {
-        TrialDrawer_Hide();
-        return UI_ScreenRefresh(owner);
-    }
     if (action->kind == MWUI_ACT_BACK) {
-        /* A run is kept and goes on from the list. The question stands over the tree, which stays as it is under it. */
-        return run ? trials_go(owner, TRIALS_OWNER_SUBMENU) : UI_ScreenOpen(TRIALS_OWNER_QUIT);
+        return trials_back(owner, run);
     }
     if (action->id == TRIALS_ID_OPTIONS) {
         return action->kind == MWUI_ACT_ACTIVATE ? trials_options() : MOTECH_OK;
@@ -269,14 +294,7 @@ static int trials_catalog(int owner, const MwuiAction *action) {
     if (!Defs_TestBit(g_trialCatalogue.owned, trial)) {
         return MOTECH_ERR_INVALID;
     }
-    if (action->kind == MWUI_ACT_FOCUS) {
-        return trials_pick(owner, trial, false);
-    }
-    if (TrialDrawer_IsOut() && trial == g_trialCatalogue.selection) {
-        return trials_start();
-    }
-    TrialDrawer_Show();
-    return trials_pick(owner, trial, true);
+    return action->kind == MWUI_ACT_FOCUS ? trials_pick(owner, trial, false) : trials_tap(owner, trial);
 }
 
 /**

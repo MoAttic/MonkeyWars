@@ -519,7 +519,8 @@ static bool map_page(int top) {
  * options and the notice over one, and of the options over a match, or the bay of the match setup, which has no rack. The options and the
  * notice over a map of two have a fighter in that bay, so the arena stays behind their glass where the drawer was. */
 static int arena_square(void) {
-    if (s_view_trial && (Menu_TrialPair() || map_page(UI_ScreenTop(UI_LAYER_MENU)))) {
+    const bool keeps_drawer = Menu_TrialPair() || map_page(UI_ScreenTop(UI_LAYER_MENU));
+    if (s_view_trial && keeps_drawer) {
         return TRIALS_ID_VIEW_DRAWER;
     }
     return s_view_trial || s_flight.camera != nullptr ? TRIALS_ID_VIEW_LOWER : MATCH_VIEW_ARENA;

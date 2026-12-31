@@ -188,8 +188,9 @@ static void add_row(Drawing *draw, const MapPlace *place) {
         return;
     }
     const float y = scrolls ? fminf(fmaxf(place->at.y, pane->top), pane->bottom) : place->at.y;
-    WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_BUTTON, .id = place->row, .bare = 1, .wheels = draw->map->wheels,
-                         .press = draw->map->taps ? MWUI_PRESS_KEEPS : MWUI_PRESS_PICKS, .step = place->step, .cells = shown ? box_of(draw, place) : (MwuiCells){place->at.x, y, 0.0f, 0.0f}});
+    const MwuiPress press = draw->map->taps ? MWUI_PRESS_KEEPS : MWUI_PRESS_PICKS;
+    WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_BUTTON, .id = place->row, .bare = 1, .wheels = draw->map->wheels, .press = press,
+                         .step = place->step, .cells = shown ? box_of(draw, place) : (MwuiCells){place->at.x, y, 0.0f, 0.0f}});
 }
 
 /** Adds the brackets that stand around a place that lights up while the cursor is on it. They pulse with its picture. */

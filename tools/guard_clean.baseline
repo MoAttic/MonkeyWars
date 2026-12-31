@@ -154,7 +154,7 @@ clean.boolean-chain code/input/in_capture.c 1
 clean.boolean-chain code/input/in_look.c 1
 clean.boolean-chain code/input/in_mouse.c 1
 clean.boolean-chain code/input/in_pfs.c 1
-clean.boolean-chain code/input/in_plugin.c 3
+clean.boolean-chain code/input/in_plugin.c 2
 clean.boolean-chain code/input/in_rig.c 5
 clean.boolean-chain code/input/in_script.c 1
 clean.boolean-chain code/input/in_seat.c 3
@@ -425,9 +425,9 @@ clean.function-complexity code/input/in_pfs.c 5
 clean.function-complexity code/input/in_rig.c 1
 clean.function-complexity code/level/level_mesh.c 2
 clean.function-complexity code/level/level_nav.c 24
-clean.function-complexity code/level/level_root.c 28
+clean.function-complexity code/level/level_root.c 27
 clean.function-complexity code/level/level_tour.c 1
-clean.function-complexity code/level/level_zone.c 21
+clean.function-complexity code/level/level_zone.c 18
 clean.function-complexity code/net/net_channel.c 3
 clean.function-complexity code/net/net_match.c 4
 clean.function-complexity code/qcommon/com_award.c 4

@@ -95,7 +95,7 @@ typedef struct Layout {
     float sign;           /* the side of a picture in place of the value */
 } Layout;
 
-static constexpr Layout k_layouts[2] = {
+static const Layout k_layouts[2] = {
     {.shape = &GLASS_SHAPE_SMALL, .line = GLASS_SHADE_LINE_SMALL, .heading = 5.1f, .heading_letters = 0.59f, .value_letters = 0.79f,
      .words = 15.0f, .bar = 3.4f, .bar_high = 13.0f, .bar_middle = 15.8f, .arrow = 8.5f, .arrow_high = 8.0f, .arrow_end = 10.2f,
      .sign = 9.7f},

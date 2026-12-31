@@ -1119,12 +1119,6 @@ static MwuiAction press_at(float fx, float fy) {
     return point_with(MOTECH_POINTER_PRESS, fx, fy);
 }
 
-/** Presses and lets go, which activates a button. */
-static MwuiAction click_button(float fx, float fy) {
-    (void)press_at(fx, fy);
-    return point_with(MOTECH_POINTER_RELEASE, fx, fy);
-}
-
 /** The name of the fighter stands on its plate with nothing to press, since the grid chooses it. */
 static void check_name_plate(MwuiRect bay) {
     UI_SceneRow row;

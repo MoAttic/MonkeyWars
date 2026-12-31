@@ -172,7 +172,7 @@ static int begin(int seat) {
     if (prepared != MOTECH_OK || !ready) {
         return prepared;
     }
-    s_slot = seat;
+    s_slot = seat < COM_SEAT_LOCAL_MAX ? seat : 0; /* a pad no player holds has no slot of its own */
     return follow_with(G_PlayerFlowProfiles);
 }
 

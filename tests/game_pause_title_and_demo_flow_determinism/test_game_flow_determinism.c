@@ -470,6 +470,14 @@ void Control_ResetControllerPak(struct ControllerProfile *profile) {
     profile->mode = 0;
 }
 
+static bool s_unheld_start; /* Start went down on a pad no player holds */
+
+bool IN_ConsumeSpareStart(void) {
+    const bool pressed = s_unheld_start;
+    s_unheld_start = false;
+    return pressed;
+}
+
 s32 Control_IsStartPressed(struct ControllerProfile *profile) {
     return (s_start_mask >> (unsigned)(profile - g_controllerProfiles)) & 1u ? 1 : 0;
 }
@@ -970,7 +978,7 @@ static void any_pad_pauses_bots_alone(void) {
     Test_Check(!G_MatchPaused() && count_of("o1 ") == 0, "a demo has no pause");
 }
 
-/* A pad that moves nobody pauses the match of the people. */
+/* A pad that moves nobody pauses the match of the people, an idle port's and one no player holds. */
 static void spare_pad_pauses_people(void) {
     enum { SPARE = IN_PLAYERS - 1 };
     static_assert(SPARE >= PLAYERS, "the last pad moves nobody here");
@@ -979,6 +987,10 @@ static void spare_pad_pauses_people(void) {
     press_start(1u << (unsigned)SPARE);
     Test_Check(G_MatchPaused() && count_of("o1 ") == 1, "the match stands");
     Test_Check(act_pause(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0) == MOTECH_OK && !G_MatchPaused(), "Back resumes");
+    steps(8);
+    s_unheld_start = true;
+    press_start(0);
+    Test_Check(G_MatchPaused() && !s_unheld_start, "a pad no player holds stops it too");
 }
 
 static void paused_match_holds(void) {

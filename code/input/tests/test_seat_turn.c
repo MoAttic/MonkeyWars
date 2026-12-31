@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The seats a player changes from Controllers, on faked SDL pads: a player plugs in on a free pad and out again, the
  * players above move down, an input another player holds changes places, and the first player can play on the keyboard and
- * mouse alone. */
+ * mouse alone. A pad no player holds moves the menus alone. */
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_gamepad.h>
@@ -16,7 +16,7 @@
 #include "in_test_support.h"
 #include "motech/status.h"
 
-enum { PADS = 3, FIRST_ID = 11, VENDOR = 0x1209 };
+enum { PADS = IN_PLAYERS + 1, FIRST_ID = 11, VENDOR = 0x1209 };
 
 /** One faked pad. SDL keeps the type opaque, so the test gives it its content. */
 struct SDL_Gamepad {
@@ -25,7 +25,10 @@ struct SDL_Gamepad {
     int player;
 };
 
-static SDL_Gamepad fakes[PADS] = {{"pad one", 0, -1}, {"pad two", 0, -1}, {"pad three", 0, -1}};
+static SDL_Gamepad fakes[PADS] = {{"pad one", 0, -1},   {"pad two", 0, -1},   {"pad three", 0, -1},
+                                  {"pad four", 0, -1},  {"pad five", 0, -1},  {"pad six", 0, -1},
+                                  {"pad seven", 0, -1}, {"pad eight", 0, -1}, {"pad nine", 0, -1}};
+static int plugged = 3; /* the pads SDL lists */
 static bool gamepads_started;
 
 /* The linker option --wrap sends each SDL call to the symbol in the quotes, so every fake takes that symbol. */
@@ -60,9 +63,9 @@ SDL_JoystickID *Fake_GetGamepads(int *count)
 {
     SDL_JoystickID *ids = SDL_calloc(PADS + 1, sizeof *ids);
     TEST_CHECK(ids != nullptr);
-    for (int i = 0; i < PADS; ++i)
+    for (int i = 0; i < plugged; ++i)
         ids[i] = (SDL_JoystickID)(FIRST_ID + i);
-    *count = PADS;
+    *count = plugged;
     return ids;
 }
 
@@ -225,6 +228,83 @@ static void unplugging_centres_the_stick(void)
     TEST_CHECK(centred);
 }
 
+/**
+ * Presses or releases a button of a faked pad.
+ * @param pad Number of the pad.
+ * @param button SDL button.
+ * @param down True for a press.
+ */
+static void press(int pad, SDL_GamepadButton button, bool down)
+{
+    SDL_Event event = {0};
+    event.gbutton.type = down ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
+    event.gbutton.which = (SDL_JoystickID)(FIRST_ID + pad);
+    event.gbutton.button = (Uint8)button;
+    event.gbutton.down = down;
+    IN_SdlEvent(&event);
+}
+
+/**
+ * Drops every queued event.
+ */
+static void drain(void)
+{
+    MoTechInputEvent event;
+    while (IN_SdlPop(&event) == 1) {
+    }
+}
+
+/**
+ * Takes the queue, which must hold one key of the spare menu seat and nothing else, so no player action.
+ * @param key Menu key number.
+ * @param down True for a press.
+ * @return True when it does.
+ */
+static bool spare_only(int key, bool down)
+{
+    MoTechInputEvent event;
+    if (IN_SdlPop(&event) != 1)
+        return false;
+    const bool match = event.type == MOTECH_INPUT_BUTTON && event.code == IN_CODE_PAD(IN_PAD_MENU_SEAT + IN_MENU_SEAT_SPARE, key) &&
+                       (event.value != 0.0f) == down;
+    return match && IN_SdlPop(&event) == 0;
+}
+
+/**
+ * A freed pad and a pad past the last player stay open and move menus alone. Their keys are released when they take a
+ * seat or leave.
+ */
+static void a_pad_with_no_player_moves_menus_alone(void)
+{
+    IN_SdlShutdown();
+    TEST_CHECK(IN_SdlScan() == 3 && IN_SdlSeatPlug(1, false) == MOTECH_OK && seated(0, 2, -1) && fakes[1].opens == 1);
+    drain();
+    press(1, SDL_GAMEPAD_BUTTON_SOUTH, true);
+    TEST_CHECK(spare_only(0, true));
+    TEST_CHECK(IN_SdlSeatPlug(2, true) == MOTECH_OK && seated(0, 2, 1));
+    TEST_CHECK(spare_only(0, false));
+
+    TEST_CHECK(IN_SdlSeatPlug(2, false) == MOTECH_OK && fakes[1].opens == 1);
+    drain();
+    move_axis(1, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767);
+    move_axis(1, SDL_GAMEPAD_AXIS_LEFTX, 32767);
+    TEST_CHECK(spare_only(17, true));
+    SDL_Event removed = {0};
+    removed.gdevice.type = SDL_EVENT_GAMEPAD_REMOVED;
+    removed.gdevice.which = FIRST_ID + 1;
+    IN_SdlEvent(&removed);
+    TEST_CHECK(spare_only(17, false) && fakes[1].opens == 0);
+
+    IN_SdlShutdown();
+    plugged = PADS;
+    TEST_CHECK(IN_SdlScan() == IN_PLAYERS && fakes[IN_PLAYERS].opens == 1 && fakes[IN_PLAYERS].player == -1);
+    drain();
+    press(IN_PLAYERS, SDL_GAMEPAD_BUTTON_START, true);
+    TEST_CHECK(spare_only(IN_PAD_KEY_START, true));
+    press(IN_PLAYERS, SDL_GAMEPAD_BUTTON_START, false);
+    TEST_CHECK(spare_only(IN_PAD_KEY_START, false));
+}
+
 int main(void)
 {
     /* Nobody is seated before the gamepad subsystem runs. */
@@ -258,6 +338,7 @@ int main(void)
 
     TEST_CHECK(IN_SdlSeatTurn(1, 0) == MOTECH_ERR_INVALID && IN_SdlSeatTurn(1, 2) == MOTECH_ERR_INVALID && seated(0, 1, 2));
     unplugging_centres_the_stick();
+    a_pad_with_no_player_moves_menus_alone();
 
     IN_SdlShutdown();
     for (int i = 0; i < PADS; ++i)

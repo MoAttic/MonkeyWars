@@ -115,13 +115,17 @@ static bool watched_match(const CPlayerPool *world) {
 }
 
 /**
- * Tells whether Start was pressed on a pad that moves nobody in the match.
+ * Tells whether Start was pressed on a pad that moves nobody in the match: the pad of an idle port, or one no player holds.
  * @param world The player pool.
  * @return true for such a press. A demo and a network match take none.
  */
 static bool spare_start(const CPlayerPool *world) {
+    const bool unheld = IN_ConsumeSpareStart(); /* taken every tick, so that no old press pauses a later match */
     if (g_gameSettings.counters.transitionActive != 0 || g_netSeam != NULL) {
         return false;
+    }
+    if (unheld) {
+        return true;
     }
     for (int port = 0; port < IN_PLAYERS; port++) {
         const struct ControllerProfile *const pad = &g_controllerProfiles[port];

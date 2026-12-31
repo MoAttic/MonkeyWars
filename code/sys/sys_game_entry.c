@@ -1776,7 +1776,7 @@ static const MwuiInput menu_inputs[IN_MENU_COUNT] = {
     [IN_MENU_RIGHT] = MWUI_IN_RIGHT, [IN_MENU_CONFIRM] = MWUI_IN_ACCEPT, [IN_MENU_BACK] = MWUI_IN_BACK,
     [IN_MENU_OPTIONS] = MWUI_IN_OPTIONS, [IN_MENU_PREV_PAGE] = MWUI_IN_PREV_PAGE, [IN_MENU_NEXT_PAGE] = MWUI_IN_NEXT_PAGE,
 };
-static bool menu_fired[IN_PLAYERS][IN_MENU_COUNT];
+static bool menu_fired[IN_MENU_SEATS][IN_MENU_COUNT];
 
 /**
  * Sends one input of a seat to the open menu screen and names a refusal on stderr.
@@ -1834,7 +1834,7 @@ static bool console_is_open(void) {
  */
 static void menu_inputs_drop(void) {
     IN_ClearMenuInputs();
-    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+    for (int seat = 0; seat < IN_MENU_SEATS; ++seat)
         for (int i = 0; i < IN_MENU_COUNT; ++i)
             sys_menu_hold(&menu_fired[seat][i], IN_MenuDown(seat, i), false);
 }
@@ -1876,7 +1876,7 @@ static uint32_t menu_poll_pointers(void) {
  */
 static bool menu_poll_actions(uint32_t clicked) {
     bool accepted = false;
-    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
+    for (int seat = 0; seat < IN_MENU_SEATS; ++seat) {
         const uint32_t edges = IN_ConsumeMenuEdges(seat);
         for (int i = 0; i < IN_MENU_COUNT; ++i) {
             if (!sys_menu_fire(&menu_fired[seat][i], IN_MenuDown(seat, i), (edges & (1u << (unsigned)i)) != 0u))
@@ -1908,8 +1908,10 @@ static void menu_poll_inputs(void) {
     if (!console_is_open())
         G_SequencePress(any_button, !taking_input && IN_ConfirmPressed());
     /* Taps made in a menu never reach the game, which reads no pad while a menu holds the input. */
-    if (taking_input)
+    if (taking_input) {
         IN_PadClearPending();
+        (void)IN_ConsumeSpareStart();
+    }
     if (!taking_input || opening) {
         menu_inputs_drop();
         return;

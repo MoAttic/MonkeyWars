@@ -320,6 +320,20 @@ int main(void)
     only(-1, -1);
     TEST_CHECK(fakes[REAL].opened_ever == 0);
 
+    /* A freed virtual pad moves the menus and no player, and the real one stays closed. */
+    TEST_CHECK(IN_SdlSeatPlug(2, false) == MOTECH_OK && fakes[3].opens == 1 && fakes[REAL].opened_ever == 0);
+    MoTechInputEvent event;
+    while (IN_SdlPop(&event) == 1) {
+    }
+    SDL_Event south = {0};
+    south.gbutton.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+    south.gbutton.which = FIRST_ID + 3;
+    south.gbutton.button = SDL_GAMEPAD_BUTTON_SOUTH;
+    south.gbutton.down = true;
+    IN_SdlEvent(&south);
+    TEST_CHECK(IN_SdlPop(&event) == 1 && event.code == IN_CODE_PAD(IN_PAD_MENU_SEAT + IN_MENU_SEAT_SPARE, 0));
+    TEST_CHECK(IN_SdlPop(&event) == 0);
+
     IN_SdlShutdown();
     InTest_Destroy();
     return 0;

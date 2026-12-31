@@ -33,8 +33,9 @@ static uint64_t signature;
 static bool frame_open;
 static bool scanned;
 static bool console_was_open;
-static uint32_t menu_edges_pending[IN_PLAYERS];
-static uint32_t menu_keys_held[IN_PLAYERS]; /* one bit for each pad key a pad holds, in the layout of the menus */
+static uint32_t menu_edges_pending[IN_MENU_SEATS];
+static uint32_t menu_keys_held[IN_MENU_SEATS]; /* one bit for each pad key a pad holds, in the layout of the menus */
+static bool spare_start_pending;
 static bool pointer_press_pending;
 static bool pointer_move_pending;
 static bool any_button_pending;
@@ -111,7 +112,7 @@ static void menu_keys_follow(const MoTechInputEvent *event, bool down)
     if (event->type != MOTECH_INPUT_BUTTON || event->device != MOTECH_DEVICE_GAMEPAD || (event->value != 0.0f) != down)
         return;
     const uint32_t owner = (event->code >> 8u) & 0xFFu, key = event->code & 0xFFu;
-    if (owner < IN_PAD_MENU_SEAT || owner >= IN_PAD_MENU_SEAT + IN_PLAYERS || key >= IN_PAD_BUTTONS + IN_PAD_HALF_AXES)
+    if (owner < IN_PAD_MENU_SEAT || owner >= IN_PAD_MENU_SEAT + IN_MENU_SEATS || key >= IN_PAD_BUTTONS + IN_PAD_HALF_AXES)
         return;
     uint32_t *held = &menu_keys_held[owner - IN_PAD_MENU_SEAT];
     *held = down ? *held | (1u << key) : *held & ~(1u << key);
@@ -227,9 +228,9 @@ static void pointer_record(const MoTechInputEvent *event)
  * Reads the menu actions every seat holds.
  * @param out Receives one bit for each IN_MenuTarget of each seat.
  */
-static void menu_snapshot(uint32_t out[IN_PLAYERS])
+static void menu_snapshot(uint32_t out[IN_MENU_SEATS])
 {
-    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
+    for (int seat = 0; seat < IN_MENU_SEATS; ++seat) {
         out[seat] = 0;
         for (int target = 0; target < IN_MENU_COUNT; ++target)
             if (IN_MenuDown(seat, target))
@@ -268,7 +269,7 @@ static bool runs_command_alone(const MoTechInputEvent *event)
         const uint32_t owner = (event->code >> 8u) & 0xFFu, key = event->code & 0xFFu;
         source.code = key;
         /* The menu copy names the button by its meaning. The bind belongs to the button under the thumb. */
-        if (owner >= IN_PAD_MENU_SEAT && owner < IN_PAD_MENU_SEAT + IN_PLAYERS)
+        if (owner >= IN_PAD_MENU_SEAT && owner < IN_PAD_MENU_SEAT + IN_MENU_SEATS)
             source.code = (uint32_t)IN_SeatMenuIndex(IN_SeatLayout((int)owner - IN_PAD_MENU_SEAT), (int)key);
     }
     return IN_KeymapCommandOnly(config, source);
@@ -286,7 +287,7 @@ static bool feed(const MoTechInputEvent *event)
     if (IN_CaptureFeed(event))
         return true;
     if (!motech_console_is_open(console)) {
-        uint32_t before[IN_PLAYERS], after[IN_PLAYERS];
+        uint32_t before[IN_MENU_SEATS], after[IN_MENU_SEATS];
         menu_snapshot(before);
         IN_PadDown pad_before;
         IN_PadSnapshot(&pad_before);
@@ -294,11 +295,14 @@ static bool feed(const MoTechInputEvent *event)
         menu_keys_follow(event, true);
         IN_PadLatch(&pad_before);
         menu_snapshot(after);
-        for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        for (int seat = 0; seat < IN_MENU_SEATS; ++seat)
             menu_edges_pending[seat] |= after[seat] & ~before[seat];
         if (event->type == MOTECH_INPUT_BUTTON && event->value != 0.0f) {
             if (!runs_command_alone(event))
                 any_button_pending = true;
+            if (event->device == MOTECH_DEVICE_GAMEPAD &&
+                event->code == IN_CODE_PAD(IN_PAD_MENU_SEAT + IN_MENU_SEAT_SPARE, IN_PAD_KEY_START))
+                spare_start_pending = true;
             if (event->device == MOTECH_DEVICE_MOUSE && event->code == IN_KeymapMouseCode(SDL_BUTTON_LEFT))
                 pointer_press_pending = true;
             if (event->device == MOTECH_DEVICE_MOUSE &&
@@ -427,16 +431,16 @@ bool IN_MenuDown(int seat, int target)
     static const int scripted[IN_MENU_COUNT] = {
         IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B, IN_ACT_CUP, IN_ACT_L, IN_ACT_R,
     };
-    if (!maps.shared || seat < 0 || seat >= IN_PLAYERS || target < 0 || target >= IN_MENU_COUNT)
+    if (!maps.shared || seat < 0 || seat >= IN_MENU_SEATS || target < 0 || target >= IN_MENU_COUNT)
         return false;
     return (menu_keys_held[seat] & IN_KeymapMenuPadKeys(target)) != 0u ||
            (seat == 0 && motech_input_action_down(maps.shared, ids.menu[target])) ||
-           (IN_ScriptPresent(seat) && motech_input_action_down(maps.seat[seat], ids.action[scripted[target]]));
+           (seat < IN_PLAYERS && IN_ScriptPresent(seat) && motech_input_action_down(maps.seat[seat], ids.action[scripted[target]]));
 }
 
 uint32_t IN_ConsumeMenuEdges(int seat)
 {
-    if (seat < 0 || seat >= IN_PLAYERS)
+    if (seat < 0 || seat >= IN_MENU_SEATS)
         return 0;
     const uint32_t edges = menu_edges_pending[seat];
     menu_edges_pending[seat] = 0;
@@ -453,8 +457,15 @@ bool IN_ConsumePointerPress(void)
 bool IN_ConfirmPressed(void)
 {
     bool pressed = pointer_press_pending;
-    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+    for (int seat = 0; seat < IN_MENU_SEATS; ++seat)
         pressed = pressed || (menu_edges_pending[seat] & (1u << (unsigned)IN_MENU_CONFIRM)) != 0u;
+    return pressed;
+}
+
+bool IN_ConsumeSpareStart(void)
+{
+    const bool pressed = spare_start_pending;
+    spare_start_pending = false;
     return pressed;
 }
 
@@ -488,7 +499,7 @@ size_t IN_DrainPointerEvents(MoTechPointerEvent *out, size_t capacity)
 void IN_ClearMenuInputs(void)
 {
     pointer_count = 0; /* the serial keeps growing so a stream never sees one twice */
-    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+    for (int seat = 0; seat < IN_MENU_SEATS; ++seat)
         menu_edges_pending[seat] = 0;
     pointer_press_pending = false;
     pointer_move_pending = false;
@@ -508,8 +519,9 @@ void IN_Shutdown(void)
     if (maps.shared)
         abandon();
     IN_ClearMenuInputs();
-    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+    for (int seat = 0; seat < IN_MENU_SEATS; ++seat)
         menu_keys_held[seat] = 0;
+    spare_start_pending = false;
     IN_PadClearPending();
     frame_open = scanned = console_was_open = false;
     signature = 0;

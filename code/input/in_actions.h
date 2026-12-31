@@ -90,7 +90,13 @@ enum { IN_CODE_WHEEL_UP = 0x100, IN_CODE_WHEEL_DOWN = 0x101 };
 
 /* The player field of IN_CODE_PAD a pad also uses for the menu actions of its seat: this value plus the zero based seat. */
 enum { IN_PAD_MENU_SEAT = 16 };
-static_assert((int)IN_PLAYERS <= (int)IN_PAD_MENU_SEAT, "no player number reaches the menu seats");
+
+/* The menu seats: one for each player and, after them, the spare seat of every pad no player holds. It owns no fighter. */
+enum { IN_MENU_SEAT_SPARE = IN_PLAYERS, IN_MENU_SEATS };
+static_assert((int)IN_MENU_SEATS <= (int)IN_PAD_MENU_SEAT, "no player number reaches the menu seats");
+
+/* The pad key number of the Start button. */
+enum { IN_PAD_KEY_START = 5 };
 
 /**
  * Names a game bind target.

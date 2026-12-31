@@ -3,7 +3,8 @@
  * @module The one SDL gamepad owner and the translation of SDL events into MoTechInputEvent.
  *
  * Sys_PollInput pumps SDL and hands every event to IN_SdlEvent. The translated events wait in a ring that the plugin
- * poll drains. Gamepads are opened here and nowhere else: the first free player slot takes a new pad.
+ * poll drains. Gamepads are opened here and nowhere else: the first free player slot takes a new pad. A pad no player
+ * holds stays open, and its buttons and sticks are menu actions of the spare menu seat alone (in_actions.h).
  */
 #ifndef IN_SDL_H
 #define IN_SDL_H

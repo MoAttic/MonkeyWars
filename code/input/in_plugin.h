@@ -44,7 +44,7 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds);
 /**
  * Tests a menu action of one seat. The pad of the seat holds it by the pad keys bound to the action, a scripted pad by its
  * d-pad, A and B, and the keyboard and mouse binds count for the first seat.
- * @param seat Zero based seat.
+ * @param seat Zero based seat, or IN_MENU_SEAT_SPARE for the pads no player holds.
  * @param target An IN_MenuTarget value.
  * @return True while the seat holds the action, false for a seat or target out of range.
  */
@@ -70,6 +70,12 @@ bool IN_ConsumePointerPress(void);
  * @return True when one did.
  */
 bool IN_ConfirmPressed(void);
+
+/**
+ * Consumes a latched press of Start on a pad no player holds, which pauses a match.
+ * @return True if one occurred since the last consume.
+ */
+bool IN_ConsumeSpareStart(void);
 
 /**
  * Consumes a latched mouse motion flag recorded during input polling.

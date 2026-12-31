@@ -27,7 +27,7 @@
 #include "sys/sys_engine.h"
 #include "ui/name_entry.h"
 
-enum { RING_SIZE = 1024, HELD_MAX = 256, STICK_AXES = 4, TRIGGER_FIRST = 4, HALF_BASE = 16, WHEEL_NOTCHES_MAX = 16 };
+enum { RING_SIZE = 1024, HELD_MAX = 256, STICK_AXES = 4, TRIGGER_FIRST = 4, HALF_BASE = 16, WHEEL_NOTCHES_MAX = 16, SPARE_PADS = 8 };
 
 typedef struct Pad {
     SDL_Gamepad *pad;
@@ -36,12 +36,21 @@ typedef struct Pad {
     bool deflected[SDL_GAMEPAD_AXIS_COUNT]; /* the axes whose last analog value was not zero */
 } Pad;
 
+/** A connected pad no player holds. It stays open and speaks for the spare menu seat alone. */
+typedef struct Spare {
+    SDL_Gamepad *pad;
+    SDL_JoystickID id;
+    MoTechSeatLayout layout;
+    uint32_t keys; /* one bit for each menu key it holds down */
+} Spare;
+
 typedef struct Held {
     uint32_t device;
     uint32_t code;
 } Held;
 
 static Pad pads[IN_PLAYERS];
+static Spare spares[SPARE_PADS];
 static MoTechInputEvent ring[RING_SIZE];
 static _Atomic size_t ring_head;
 static _Atomic size_t ring_tail;
@@ -163,6 +172,74 @@ static int slot_of(SDL_JoystickID id)
 }
 
 /**
+ * Finds the spare pad of an SDL joystick id.
+ * @param id The id.
+ * @return Its place among the spares, or -1.
+ */
+static int spare_of(SDL_JoystickID id)
+{
+    for (int i = 0; i < SPARE_PADS; ++i)
+        if (spares[i].pad && spares[i].id == id)
+            return i;
+    return -1;
+}
+
+/**
+ * Presses or releases one key of the spare menu seat. A key another spare pad still holds stays down.
+ * @param spare The pad.
+ * @param key Menu key number.
+ * @param down True for a press.
+ */
+static void spare_key(Spare *spare, int key, bool down)
+{
+    const uint32_t bit = 1u << (unsigned)key;
+    spare->keys = down ? spare->keys | bit : spare->keys & ~bit;
+    bool held_elsewhere = false;
+    for (int i = 0; i < SPARE_PADS; ++i)
+        held_elsewhere = held_elsewhere || (spares[i].keys & bit) != 0u;
+    if (down || !held_elsewhere)
+        emit_button(MOTECH_DEVICE_GAMEPAD, IN_CODE_PAD(IN_PAD_MENU_SEAT + IN_MENU_SEAT_SPARE, key), down);
+}
+
+/**
+ * Releases the keys a spare pad holds and closes it.
+ * @param at Its place among the spares.
+ */
+static void spare_close(int at)
+{
+    for (int key = 0; key < IN_PAD_BUTTONS + IN_PAD_HALF_AXES; ++key)
+        if ((spares[at].keys & (1u << (unsigned)key)) != 0u)
+            spare_key(&spares[at], key, false);
+    SDL_CloseGamepad(spares[at].pad);
+    spares[at] = (Spare){0};
+}
+
+/**
+ * Opens a pad no player holds as a spare. A real controller stays closed in an automatic run.
+ * @param id The SDL joystick id.
+ */
+static void spare_open(SDL_JoystickID id)
+{
+    if (slot_of(id) >= 0 || spare_of(id) >= 0 || IN_RunnerRefuses(id))
+        return;
+    int at = 0;
+    while (at < SPARE_PADS && spares[at].pad)
+        ++at;
+    if (at == SPARE_PADS) {
+        IN_Log(MOTECH_LOG_ERROR, "the gamepad %u stays closed, %d pads have no player already", (unsigned)id, SPARE_PADS);
+        return;
+    }
+    SDL_Gamepad *pad = SDL_OpenGamepad(id);
+    if (!pad) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot open the gamepad %u: %s", (unsigned)id, SDL_GetError());
+        return;
+    }
+    const bool east_is_a = SDL_GetGamepadButtonLabel(pad, SDL_GAMEPAD_BUTTON_EAST) == SDL_GAMEPAD_BUTTON_LABEL_A;
+    spares[at] = (Spare){.pad = pad, .id = id, .layout = east_is_a ? MOTECH_SEAT_EAST_CONFIRM : MOTECH_SEAT_SOUTH_CONFIRM};
+    SDL_SetGamepadPlayerIndex(pad, -1);
+}
+
+/**
  * Opens a pad in an empty slot.
  * @param slot The player slot.
  * @param id The SDL joystick id.
@@ -185,6 +262,9 @@ static int open_pad_in(int slot, SDL_JoystickID id)
         SDL_CloseGamepad(pad);
         return status;
     }
+    const int spare = spare_of(id);
+    if (spare >= 0)
+        spare_close(spare);
     pads[slot] = (Pad){.pad = pad, .id = id};
     SDL_SetGamepadPlayerIndex(pad, slot);
     const char *name = SDL_GetGamepadName(pad);
@@ -193,9 +273,9 @@ static int open_pad_in(int slot, SDL_JoystickID id)
 }
 
 /**
- * Opens a pad in the first free slot.
+ * Opens a pad in the first free slot, or as a spare when every slot is taken.
  * @param id The SDL joystick id.
- * @return True when the pad was opened.
+ * @return True when a player took the pad.
  */
 static bool open_pad(SDL_JoystickID id)
 {
@@ -204,6 +284,7 @@ static bool open_pad(SDL_JoystickID id)
     for (int i = 0; i < IN_PLAYERS; ++i)
         if (!pads[i].pad)
             return open_pad_in(i, id) == MOTECH_OK;
+    spare_open(id);
     return false;
 }
 
@@ -304,6 +385,37 @@ static void gamepad_axis(int slot, int axis, int16_t raw)
     } else if (axis < TRIGGER_FIRST + 2) {
         trigger_axis(slot, HALF_BASE + 8 + (axis - TRIGGER_FIRST), value);
     }
+}
+
+/**
+ * Presses or releases the menu key of one half of a stick of a spare pad.
+ * @param spare The pad.
+ * @param index Pad key number of the half axis.
+ * @param level Axis magnitude in the direction of the half, 0 to 1.
+ */
+static void spare_half(Spare *spare, int index, float level)
+{
+    const float threshold = (float)IN_BUTTON_THRESHOLD_FACTORY_RAW / 32767.0f;
+    const bool down = (spare->keys & (1u << (unsigned)index)) != 0u;
+    if (!down && level >= threshold)
+        spare_key(spare, index, true);
+    else if (down && level < threshold - 0.1f)
+        spare_key(spare, index, false);
+}
+
+/**
+ * Translates one axis event of a spare pad. Only the sticks move menus.
+ * @param spare The pad.
+ * @param axis SDL axis number.
+ * @param raw Raw axis value.
+ */
+static void spare_axis(Spare *spare, int axis, int16_t raw)
+{
+    if (axis < 0 || axis >= STICK_AXES)
+        return;
+    const float value = raw < 0 ? (float)raw / 32768.0f : (float)raw / 32767.0f;
+    spare_half(spare, HALF_BASE + axis * 2, value < 0 ? -value : 0.0f);
+    spare_half(spare, HALF_BASE + axis * 2 + 1, value > 0 ? value : 0.0f);
 }
 
 /**
@@ -585,22 +697,31 @@ static void gamepad_event(const SDL_Event *event)
         return;
     case SDL_EVENT_GAMEPAD_REMOVED: {
         const int slot = slot_of(event->gdevice.which);
+        const int spare = spare_of(event->gdevice.which);
         if (slot >= 0)
             close_pad(slot);
+        if (spare >= 0)
+            spare_close(spare);
         return;
     }
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP: {
         const int slot = slot_of(event->gbutton.which);
+        const int spare = spare_of(event->gbutton.which);
         const int index = pad_index((SDL_GamepadButton)event->gbutton.button);
         if (slot >= 0 && index >= 0)
             emit_pad(slot, index, event->gbutton.down);
+        if (spare >= 0 && index >= 0)
+            spare_key(&spares[spare], IN_SeatMenuIndex(spares[spare].layout, index), event->gbutton.down);
         return;
     }
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
         const int slot = slot_of(event->gaxis.which);
+        const int spare = spare_of(event->gaxis.which);
         if (slot >= 0)
             gamepad_axis(slot, event->gaxis.axis, event->gaxis.value);
+        if (spare >= 0)
+            spare_axis(&spares[spare], event->gaxis.axis, event->gaxis.value);
         return;
     }
     default:
@@ -731,6 +852,22 @@ static SDL_JoystickID *pad_ids(int *count)
 }
 
 /**
+ * Opens as a spare every connected gamepad a change of seats left without a player.
+ */
+static void keep_spares(void)
+{
+    int count = 0;
+    SDL_JoystickID *ids = pad_ids(&count);
+    if (!ids) {
+        IN_Log(MOTECH_LOG_ERROR, "cannot list the gamepads: %s", SDL_GetError());
+        return;
+    }
+    for (int i = 0; i < count; ++i)
+        spare_open(ids[i]);
+    SDL_free(ids);
+}
+
+/**
  * Opens every connected gamepad that no slot holds yet.
  * @return The number of pads opened.
  */
@@ -790,7 +927,9 @@ int IN_SdlSeatPlug(int player, bool on)
         return MOTECH_OK;
     if (!on) {
         close_pad(player);
-        return close_gaps();
+        const int closed = close_gaps();
+        keep_spares();
+        return closed;
     }
     int count = 0;
     SDL_JoystickID *ids = pad_ids(&count);
@@ -856,7 +995,10 @@ static int swap_pads(int player, SDL_JoystickID own, SDL_JoystickID wanted)
     int status = wanted ? open_pad_in(player, wanted) : MOTECH_OK;
     if (status == MOTECH_OK && holder >= 0 && own)
         status = open_pad_in(holder, own);
-    return status == MOTECH_OK ? close_gaps() : status;
+    if (status == MOTECH_OK)
+        status = close_gaps();
+    keep_spares();
+    return status;
 }
 
 /**
@@ -1005,6 +1147,9 @@ void IN_SdlShutdown(void)
     for (int i = 0; i < IN_PLAYERS; ++i)
         if (pads[i].pad)
             close_pad(i);
+    for (int i = 0; i < SPARE_PADS; ++i)
+        if (spares[i].pad)
+            spare_close(i);
     held_count = 0;
     wheel_rest = 0;
     atomic_store(&ring_tail, atomic_load(&ring_head));

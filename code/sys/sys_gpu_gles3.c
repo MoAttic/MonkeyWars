@@ -774,6 +774,20 @@ static void resolve(const GlTargets *set) {
 }
 
 /**
+ * Makes the targets of the world picture of a list, unless they fit already.
+ *
+ * @param commands The list.
+ * @return True when they fit, or when the list has no world size.
+ */
+static bool fit_world(const R_CommandList *commands) {
+    const bool sized = gl.world.width == (int)commands->world_width && gl.world.height == (int)commands->world_height;
+    const bool fits = sized && gl.world.samples == gl.full.samples;
+    if (!commands->world_width || fits)
+        return true;
+    return make_targets(&gl.world, commands->world_width, commands->world_height, (uint32_t)gl.full.samples);
+}
+
+/**
  * Draws a frame into the target.
  *
  * @param commands The frame, with at least one pass.
@@ -788,10 +802,7 @@ static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
         return false;
     if (!Sys_GpuFrameLights(commands->passes, commands->pass_count, &set))
         return Sys_VideoFail("the lit passes of one frame must share one light set");
-    const bool world_fits = gl.world.width == (int)commands->world_width && gl.world.height == (int)commands->world_height &&
-                            gl.world.samples == gl.full.samples;
-    if (commands->world_width && !world_fits &&
-        !make_targets(&gl.world, commands->world_width, commands->world_height, (uint32_t)gl.full.samples))
+    if (!fit_world(commands))
         return false;
     glBindVertexArray(gl.vao);
     if (!upload_geometry(commands))

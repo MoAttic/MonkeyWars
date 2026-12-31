@@ -208,7 +208,7 @@ clean.boolean-chain code/sys/sys_frame.c 4
 clean.boolean-chain code/sys/sys_game_entry.c 1
 clean.boolean-chain code/sys/sys_gpu_gles3.c 2
 clean.boolean-chain code/sys/sys_gpu_light.h 1
-clean.boolean-chain code/sys/sys_gpu_sdl.c 11
+clean.boolean-chain code/sys/sys_gpu_sdl.c 10
 clean.boolean-chain code/sys/sys_jobs.c 3
 clean.boolean-chain code/sys/sys_live.c 2
 clean.boolean-chain code/sys/sys_live_apply.c 2
@@ -434,7 +434,7 @@ clean.function-complexity code/qcommon/com_award.c 4
 clean.function-complexity code/qcommon/com_matchspec.c 40
 clean.function-complexity code/qcommon/com_split.c 9
 clean.function-complexity code/qcommon/com_surface.c 7
-clean.function-complexity code/sys/sys_gpu_sdl.c 123
+clean.function-complexity code/sys/sys_gpu_sdl.c 121
 clean.function-complexity code/sys/sys_video.c 69
 clean.function-complexity code/trials/trials_page.c 16
 clean.function-complexity code/ui/menu_rock.c 1

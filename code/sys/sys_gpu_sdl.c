@@ -1342,11 +1342,13 @@ static BatchImages batch_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan
                           .next = default_white,
                           .normal = default_white,
                           .next_normal = default_white,
-                          .scene_depth = plan->state.soft > 0.0f ? target->scene_depth : default_white,
+                          .scene_depth = default_white,
                           .sampler = samplers[wrap->wrap_u][wrap->wrap_v][plan->shown_filter],
                           /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
                           .relief = samplers[wrap->wrap_u][wrap->wrap_v][R_FILTER_LINEAR],
                           .lights = set};
+    if (plan->state.soft > 0.0f)
+        images.scene_depth = target->scene_depth;
     if (fades)
         images.next = texture_of(shown->next_texture);
     if (mapped)

@@ -3422,7 +3422,9 @@ static bool state_ok(const R_ModelState *state) {
                        (uint32_t)state->fill < R_FILL_COUNT;
     if (!known)
         return false;
-    if (!soft_ok(state) || (state->fill != R_FILL_NONE && !mix_takes_fill(state->mix)))
+    if (!soft_ok(state))
+        return false;
+    if (state->fill != R_FILL_NONE && !mix_takes_fill(state->mix))
         return false;
     const bool framed = R_ValidateViewport(&state->view) && R_ValidateScissor(&state->scissor);
     return framed && R_ValidateFog(&state->fog) && R_ValidateLight(&state->lights);

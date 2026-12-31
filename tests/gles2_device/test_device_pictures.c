@@ -309,8 +309,11 @@ static R_CommandList smoke_list(float soft) {
 /** The hard smoke ends in a line at the wall and the soft one does not. Away from the wall both are the same. */
 static void draw_soft(FILE *out) {
     enum { UPPER = HEIGHT / 2, LOWER = HEIGHT * 3 / 4 };
-    R_CommandList hard = smoke_list(0.0f), soft = smoke_list(25.0f);
-    unsigned char *cut = shoot(&hard), *faded = shoot(&soft);
+    /* The lists share their draw states, so each is drawn before the next is built. */
+    R_CommandList hard = smoke_list(0.0f);
+    unsigned char *cut = shoot(&hard);
+    R_CommandList soft = smoke_list(25.0f);
+    unsigned char *faded = shoot(&soft);
     const int rows[2] = {UPPER, LOWER};
     for (int view = 0; view < 2; ++view) {
         /* The edges of the smoke itself lie outside of these columns, and at three quarters the wall is 25 units behind it. */

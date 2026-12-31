@@ -33,6 +33,7 @@ typedef struct ModelPreview {
     f32 angleDegrees;
     s32 pitchDegrees;
     bool measured;       /* the shape below is the one of the model that is loaded */
+    bool whole;          /* frame every shown part together instead of one head bone, for a swarm */
     PreviewShape shape;  /* what the framing of its bay needs to know of the bust */
 } ModelPreview;
 extern void *Preview_InitModelPreview(ModelPreview *, s32 id, s32 modelKind, s32 previewModelId, s32 animation, CVector3, CVector3, f32, s32);

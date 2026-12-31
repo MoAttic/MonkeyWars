@@ -215,6 +215,18 @@ static void check_measured(ModelPreview *fighter) {
     Test_Check(fabsf(top_with(fighter, LOW, FLAG_HIGH) - plain) < 1e-6f, "a flag and a shield over the head move nothing");
     Preview_SetSkin(fighter, 1);
     Test_Check(!fighter->measured, "switching skin drops the cached shape so a new body part is measured");
+    ((ActorDefinitionHeader *)fighter->sub190.definition)->character = LAST_FIGHTER;
+    fighter->whole = true;
+    place(3, 0.0f, LOW, 0.1f);
+    for (uint32_t i = 0; i < 4; i++) {
+        s_vertices[3 * 4 + i].position[0] += 0.4f; /* shift skin 1 body off the panel axis */
+    }
+    place(5, 0.0f, FLAG_HIGH, 0.1f);
+    fighter->measured = false;
+    const PreviewBay bay = {.panel = {0.5f * PREVIEW_PICTURE - 0.1f, 0.2f, 0.5f * PREVIEW_PICTURE + 0.1f, 0.8f}};
+    Test_Check(Preview_Measure(fighter, &bay) && fabsf(fighter->shape.top - plain) < 1e-6f,
+               "whole-body measurement frames the shown skin part even off axis and ignores hidden flags");
+    fighter->whole = false;
 }
 
 int main(void) {

@@ -718,9 +718,12 @@ static void check_load(void) {
             Test_Check(s_load.kind == 11 && s_load.character == row->characterIndex &&
                            s_load.model == Character_ModelId(row->characterIndex) && s_load.extra == 24100,
                        "the preview is the fighter of the match, standing unarmed");
-            Test_Check(s_load.scale.x == s_load.scale.y && s_load.scale.x == s_load.scale.z && s_load.scale.x > 0.0f && s_load.pitch == 0 &&
+            const bool swarm = row->characterIndex == 18;
+            const bool pitched = swarm ? s_load.pitch > 0 : s_load.pitch == 0;
+            Test_Check(s_load.scale.x == s_load.scale.y && s_load.scale.x == s_load.scale.z && s_load.scale.x > 0.0f && pitched &&
                            (s_load.position.x > 0.0f) == (player % 2 == 0) && s_load.position.y < 0.0f && s_load.angle == row->rotationY[player],
                        "it keeps its shape, stands level on the side of its panel and turns as the table says");
+            Test_Check(entry.model.whole == swarm, "only the swarm frames its whole body");
             Test_Check(row->characterIndex < 17 || s_load.position.y > -40.0f,
                        "the lower non-bipedal fighters stay inside the camera view");
             Test_Check(s_worn == entry.choice, "and it wears the skin of its entry");

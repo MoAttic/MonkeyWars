@@ -205,6 +205,7 @@ void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 pr
     memset(&local60, 0, sizeof(local60));
     view = &g_gameSession.players->rendering;
     self->measured = false;
+    self->whole = false;
     self->pitchDegrees = pitchDegrees;
     draw = &self->sub190;
     source = Scene_FindActorDefinition(&g_world, id, modelKind);

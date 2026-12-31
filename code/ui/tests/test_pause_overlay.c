@@ -740,8 +740,8 @@ static void check_expansions(void)
     const MwuiAction again = {.kind = MWUI_ACT_ACTIVATE, .id = REFRESH};
     const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = INT_MAX};
     const MwuiAction back = {.kind = MWUI_ACT_ACTIVATE, .id = BACK};
-    const MwuiAction last = {.kind = MWUI_ACT_ACTIVATE, .id = EXPANSIONS_ROW_PACK + 23};
-    const MwuiAction past = {.kind = MWUI_ACT_ACTIVATE, .id = EXPANSIONS_ROW_PACK + 24};
+    const MwuiAction last = {.kind = MWUI_ACT_ADJUST, .id = EXPANSIONS_ROW_PACK + 23, .delta = 1};
+    const MwuiAction past = {.kind = MWUI_ACT_ADJUST, .id = EXPANSIONS_ROW_PACK + 24, .delta = 1};
     Test_Check(Content_Action(&last) == MOTECH_OK && s_expansions.turns == 1 && s_expansions.turned == 23 && s_expansions.off,
                "the last pack turns off");
     Test_Check(Content_Action(&past) == MOTECH_OK && s_expansions.turns == 1, "a row past it turns nothing");

@@ -452,7 +452,7 @@ static void rows(void) {
     }
     press(HEADCOUNT_ID_BACK);
     Test_Check(top() == MATCH_SCREEN_MULTIPLAYER, "and then leads to the page that asked");
-    static const int gone[] = {20027, 20045, 20050, 20051, 20052};
+    static const int gone[] = {20027, 20045, 20050, 20051};
     const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_BACK};
     for (size_t i = 0; i < sizeof gone / sizeof gone[0]; i++) {
         bool registered = false;

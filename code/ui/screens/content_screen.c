@@ -16,6 +16,7 @@
 #include "ui/mwui_theme.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/expansions_screen.h"
+#include "ui/screens/pack_screen.h"
 #include "ui/screens/pak_card.h"
 #include "ui/screens/rom_text.h"
 #include "ui/ui_scene.h"
@@ -371,8 +372,13 @@ static bool row_act(const MwuiAction *action)
         s_notice = nullptr;
         return true;
     }
-    if (s_tab == TAB_MODS)
-        return Expansions_Act(action);
+    if (s_tab == TAB_MODS) {
+        const bool rebuild = Expansions_Act(action);
+        /* The showcase of a pack opened over the page, which comes back with the cursor on that pack. */
+        if (UI_ScreenTop(UI_LAYER_MENU) == PACK_SCREEN_OWNER)
+            s_focus = action->id;
+        return rebuild;
+    }
     pak_act(action, action->kind == MWUI_ACT_ACTIVATE ? 1 : action->delta);
     return true;
 }

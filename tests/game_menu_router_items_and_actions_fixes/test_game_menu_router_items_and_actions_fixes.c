@@ -449,7 +449,7 @@ static void check_router(void) {
 
 /** The pages of the old menus are gone, and nothing takes their place. */
 static void check_dead_pages(void) {
-    static const int gone[] = {4, 6, 11, 13, 28, 20027, 20029, 20030, 20034, 20045, 20050, 20052};
+    static const int gone[] = {4, 6, 11, 13, 28, 20027, 20029, 20030, 20034, 20045, 20050};
     const MwuiAction press = {.kind = MWUI_ACT_ACTIVATE, .id = 1};
     for (size_t i = 0; i < sizeof gone / sizeof gone[0]; i++)
         Test_Check(G_MenuAction(gone[i], &press) == MOTECH_ERR_NOT_FOUND, "an old page has no slice");

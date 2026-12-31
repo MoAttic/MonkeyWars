@@ -21,6 +21,7 @@ enum { ROW_REFRESH = 1, ROW_BACK = 2, ROW_TAB = 3, ROW_PACK = EXPANSIONS_ROW_PAC
 /** The fake pack list, which every refresh grows by one. */
 static int g_packs;
 static int g_refreshes;
+static int g_opens;
 static unsigned g_off;   /* one bit for each pack that is off */
 static bool g_fixed;     /* a match plays */
 static uint64_t g_serial;
@@ -62,6 +63,13 @@ static void turn(void *ctx, size_t index, bool on) {
     (void)ctx;
     Test_Check(on == ((g_off >> index & 1u) != 0), "a row turns to the other state");
     g_off ^= 1u << index;
+}
+
+static bool open_pack(void *ctx, size_t index) {
+    (void)ctx;
+    (void)index;
+    ++g_opens;
+    return true;
 }
 
 static void refresh(void *ctx) {
@@ -106,11 +114,13 @@ static void check_pack_rows_turn(void) {
     Test_Check(focus() == ROW_PACK, "down reaches the first pack");
     press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);
-    Test_Check(focus() == ROW_PACK + 1 && g_off == 2u, "accept turns the second pack off and stays on it");
+    Test_Check(focus() == ROW_PACK + 1 && g_off == 0u && g_opens == 1, "accept opens the second pack and switches nothing");
     press(MWUI_IN_RIGHT);
-    Test_Check(focus() == ROW_PACK + 1 && g_off == 0u, "a turn to the side turns it on");
+    Test_Check(focus() == ROW_PACK + 1 && g_off == 2u, "a turn to the side turns it off and stays on it");
     press(MWUI_IN_LEFT);
-    Test_Check(g_off == 2u, "and one to the other side off again");
+    Test_Check(g_off == 0u, "and one to the other side on again");
+    press(MWUI_IN_LEFT);
+    Test_Check(g_off == 2u && g_opens == 1, "a turn opens nothing");
     press(MWUI_IN_DOWN);
     press(MWUI_IN_DOWN);
     Test_Check(focus() == ROW_REFRESH && g_refreshes == 0, "REFRESH follows the last pack");
@@ -121,8 +131,10 @@ static void check_fixed_rows_take_no_focus(void) {
     open_page(3);
     press(MWUI_IN_DOWN);
     g_fixed = true;
+    g_opens = 0;
     press(MWUI_IN_ACCEPT);
-    Test_Check(g_off == 0u, "a pack that is fixed since the page was built does not turn");
+    press(MWUI_IN_RIGHT);
+    Test_Check(g_off == 0u && g_opens == 0, "a pack that is fixed since the page was built neither turns nor opens");
     Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_TAB, "the cursor leaves a greyed pack");
     press(MWUI_IN_DOWN);
     Test_Check(focus() == ROW_REFRESH, "down passes every greyed pack");
@@ -135,7 +147,7 @@ static void check_no_hooks(void) {
     open_page(3);
     Expansions_Bind(nullptr);
     Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK, "a page with no hooks builds");
-    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .turn = turn, .refresh = refresh});
+    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .open = open_pack, .turn = turn, .refresh = refresh});
 }
 
 static const char *no_words(void *user, const char *key) {
@@ -195,14 +207,40 @@ static void check_clicks(const TestMatrixSize *size) {
     }
 }
 
+/* A click on the name of a pack opens it, and one on its ON or OFF switches it. */
+static void check_row_clicks(void) {
+    const float w = 1280.0f, h = 720.0f;
+    MoTechViewportRect fit;
+    const float aspect = mwui_theme_shared()->design_w / mwui_theme_shared()->design_h;
+    Test_Check(motech_viewport_fit(w, h, aspect, &fit) == MOTECH_OK, "the picture fits the window");
+    open_page(2);
+    g_opens = 0;
+    g_off = 0;
+    UI_SceneRow rows[16];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, 16);
+    int at = 0;
+    while (at < count && rows[at].id != ROW_PACK)
+        ++at;
+    Test_Check(at < count, "the pack row is on the page");
+    const float wide = rows[at].x1 - rows[at].x0, fy = 0.5f * (rows[at].y0 + rows[at].y1);
+    pointer(&fit, MOTECH_POINTER_PRESS, rows[at].x0 + 0.1f * wide, fy, w, h);
+    pointer(&fit, MOTECH_POINTER_RELEASE, rows[at].x0 + 0.1f * wide, fy, w, h);
+    Test_Check(g_opens == 1 && g_off == 0u, "a click on the name opens");
+    pointer(&fit, MOTECH_POINTER_PRESS, rows[at].x1 - 0.03f * wide, fy, w, h);
+    pointer(&fit, MOTECH_POINTER_RELEASE, rows[at].x1 - 0.03f * wide, fy, w, h);
+    Test_Check(g_opens == 1 && g_off == 1u, "a click on the value switches");
+    g_off = 0;
+}
+
 int main(void) {
-    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .turn = turn, .refresh = refresh});
+    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .open = open_pack, .turn = turn, .refresh = refresh});
     UI_ScreensContent();
 
     check_refresh_keeps_focus();
     check_pack_rows_turn();
     check_fixed_rows_take_no_focus();
     check_no_hooks();
+    check_row_clicks();
     check_fallback();
     int weird = 0;
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {

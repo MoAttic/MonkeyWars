@@ -55,7 +55,7 @@ ROM (with `RAGE_RUN_ROOT`, the folder of the shared packs and run folders) and `
 
 ## Build folders and the compiler cache
 
-Give each worktree its own build folder and share objects through ccache (`CCACHE_DIR` or `CMAKE_{C,CXX}_COMPILER_LAUNCHER`).
+Give each worktree its own build folder. Name a compiler cache in `CMAKE_{C,CXX}_COMPILER_LAUNCHER` to share objects.
 
 These rules keep a second worktree and a repeated build warm:
 

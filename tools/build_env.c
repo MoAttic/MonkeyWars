@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The stable compiler environment of every target, including custom original-unit steps: the launcher
- * cmake/ccache.cmake puts before each compile.
+ * cmake/source_view.cmake puts before each compile.
  *
  *   build_env [--source-view SOURCE BINARY] PROGRAM [ARGUMENT...]
  *
  * --source-view names every source path argument through BINARY/.src, a link to SOURCE that
- * cmake/ccache.cmake makes. In BINARY, where Ninja runs each compile, that path and every path of
+ * cmake/source_view.cmake makes. In BINARY, where Ninja runs each compile, that path and every path of
  * the build tree are relative. So one compile command, and the line markers of its preprocessed
  * text, read the same from every worktree and build directory, and any compiler cache shares them.
  * Every locale category is dropped, without a platform list. */

@@ -12,7 +12,7 @@ option(RAGE_ANDROID "Build the Android alpha shell library" OFF)
 set(RAGE_GPU "" CACHE STRING "GPU device of the game: sdl, gles3 or gles2, empty for the one of the platform")
 set(RAGE_DECOMP_ROM "" CACHE FILEPATH "Optional user ROM for the importer and scenario runner checks")
 set(RAGE_RUN_ROOT "" CACHE PATH "Folder of the shared read only packs and run folders, required with RAGE_DECOMP_ROM")
-include(cmake/ccache.cmake)
+include(cmake/source_view.cmake)
 project(MonkeyWars VERSION 1.1.0 LANGUAGES C CXX)
 # One LLVM major builds every platform: Linux, Windows (mingw-w64 runtime) and Android (NDK sysroot). No other compiler
 # family and no other Clang major is accepted. tools/ci/install-llvm.sh, CMakePresets.json and the toolchain files name it too.
@@ -48,7 +48,6 @@ if(RAGE_VERSION_PRERELEASE)
     string(APPEND RAGE_VERSION "-${RAGE_VERSION_PRERELEASE}")
 endif()
 if(CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
-    rage_release_ccache_namespace()
     # Include the real roots for builds reached through symlinks. The build
     # maps come last so they win for builds nested under the source root.
     # A compiler cache names the sources from the build directory (base_dir), so that form maps to the same place.
@@ -65,8 +64,8 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release" AND NOT MSVC)
                 list(APPEND rage_release_path_maps "-ffile-prefix-map=${path}=/src/monkeywars")
             endforeach()
         else()
-            # Map binary-dir files to build-dir-relative paths so ccache (base_dir relativization)
-            # and non-ccache builds emit identical __FILE__ strings.
+            # Map binary-dir files to build-dir-relative paths so a compiler cache (base_dir
+            # relativization) and a build without one emit identical __FILE__ strings.
             foreach(path IN LISTS roots)
                 list(APPEND rage_release_path_maps "-ffile-prefix-map=${path}=.")
                 list(APPEND rage_release_path_maps "-ffile-prefix-map=${path}/=")

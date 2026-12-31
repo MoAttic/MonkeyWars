@@ -224,6 +224,7 @@ jobs:
           export CCACHE_MAXSIZE="1G"
           export CCACHE_COMPRESS="1"
           export CCACHE_COMPILERCHECK='%compiler% --version'
+          export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export FETCHCONTENT_BASE_DIR="$HOME/mw-deps"
           export CI_OUT="$RUNNER_TEMP/ci-out"
           mkdir -p "$CCACHE_DIR" "$FETCHCONTENT_BASE_DIR" "$CI_OUT" dist
@@ -354,6 +355,7 @@ jobs:
           export CCACHE_MAXSIZE="1G"
           export CCACHE_COMPRESS="1"
           export CCACHE_COMPILERCHECK='%compiler% --version'
+          export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export FETCHCONTENT_BASE_DIR="$HOME/mw-deps"
           export RAGE_DEPS_OFFLINE="0"
           export CI_OUT="$RUNNER_TEMP/ci-out"
@@ -424,6 +426,7 @@ jobs:
           export CCACHE_MAXSIZE="1G"
           export CCACHE_COMPRESS="1"
           export CCACHE_COMPILERCHECK='%compiler% --version'
+          export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export FETCHCONTENT_BASE_DIR="$HOME/mw-deps"
           export RAGE_DEPS_OFFLINE="0"
           export RAGE_PACKAGE_ONLY="1"
@@ -509,6 +512,7 @@ jobs:
           export CCACHE_MAXSIZE="2G"
           export CCACHE_COMPRESS="1"
           export CCACHE_COMPILERCHECK='%compiler% --version'
+          export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache
           export FETCHCONTENT_BASE_DIR="$HOME/mw-deps"
           export RAGE_DEPS_OFFLINE="0"
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/29.0.14206865"

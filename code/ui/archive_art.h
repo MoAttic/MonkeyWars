@@ -39,8 +39,7 @@
 #define UI_ART_OK "0178"
 #define UI_ART_DOT "0199"
 #define UI_ART_WIRE "0190"
-/* The shapes of the badges of a rack as inks, for a tile that has them cut into steel: any record, and OK. */
-#define UI_ART_INK_RECORD "ink/ui/%04d"
+/* The shape of OK as an ink, for a tile that has it cut into steel. The weapons have shapes of their own (weapon_icon.h). */
 #define UI_ART_INK_OK "ink/ui/" UI_ART_OK
 
 /* The arrows of a selector, pointing left and right: 4 cells wide and 10 tall. */

@@ -9,27 +9,24 @@
 #include <string.h>
 
 #include "motech/status.h"
-#include "qcommon/com_format.h"
 #include "ui/archive_art.h"
-#include "ui/portrait_key.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/select_rack.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/steel_tile.h"
 #include "ui/ui_screen.h"
+#include "ui/weapon_icon.h"
 
 /** The slots are the items of a player and OK. */
 static_assert(UI_SELECT_EQUIP_ROWS == RACK_ROWS, "every row has a slot of the rack");
 
 /* ---- the rack --------------------------------------------------------------------------------------------------- */
 
-/** The longest image key of a tile, with its NUL. */
-enum { TILE_KEY_MAX = 24 };
 /** The lights of the ammunition under the tiles of a rack, column by column: bullets, energy and explosives, as 0xRRGGBB. */
 static const uint32_t k_ammunition[UI_SELECT_EQUIP_COLUMNS] = {0x5C93D6, 0x5C93D6, 0x74B84E, 0x74B84E, 0xD0603C};
-/** The alpha of the picture of a pack weapon out of the cursor, and the darkness over the bay of a player who waits for the turn. */
-enum { PACK_TILE_IDLE = 130, WAITING_DIM = 150 };
+/** The darkness over the bay of a player who waits for the turn. */
+enum { WAITING_DIM = 150 };
 
 /** The rack of a corner and whose it is. */
 typedef struct WeaponRack {
@@ -40,44 +37,31 @@ typedef struct WeaponRack {
 } WeaponRack;
 
 /**
- * Adds the tile of a slot: the shape of the cartridge cut into steel over the light of its ammunition. A pack weapon brings a picture
- * of its own, which lies on the steel as it is. The one under the cursor is framed in the colour of the player.
+ * Adds the tile of a slot: the shape of the weapon cut into steel over the light of its ammunition, whoever brings the weapon. The one
+ * under the cursor is framed in the colour of the player.
  * @param sheet The sheet.
  * @param rack The rack.
  * @param slot The slot, whose last one is OK.
  */
 static void add_tile(Sheet *sheet, const WeaponRack *rack, int slot) {
-    static char keys[SELECT_CORNERS][RACK_ROWS][TILE_KEY_MAX];
+    static char keys[SELECT_CORNERS][UI_SELECT_EQUIP_COLUMNS][WEAPON_ICON_KEY];
     const UI_SelectLoadout *loadout = rack->loadout;
     const BayView inner = Rack_Inner(rack->corner, rack->fit);
     const bool ok = slot == UI_SELECT_EQUIP_COLUMNS, under = rack->active && slot == loadout->column;
-    const int badge = ok ? 0 : loadout->badge[slot];
-    const bool pack = badge >= PACK_PICTURE_FIRST;
-    char *key = keys[rack->corner][slot];
     /* once the player is done every tile is in force */
     SteelTile tile = {.cells = Rack_Slot(rack->corner, slot),
+                      .shape = UI_ART_INK_OK,
                       .shape_cells = Rack_Icon(rack->corner, slot),
                       .lit = under || !loadout->choosing};
-    if (ok) {
-        Com_Text(key, TILE_KEY_MAX, "%s", UI_ART_INK_OK);
-    } else {
+    if (!ok) {
+        char *key = keys[rack->corner][slot];
         tile.glow = k_ammunition[slot];
-    }
-    if (pack) {
-        UI_BadgeKey(badge, key);
-    } else {
-        tile.shape = key;
-    }
-    if (!ok && !pack) {
-        Com_Text(key, TILE_KEY_MAX, UI_ART_INK_RECORD, badge);
+        tile.shape = WeaponIcon_Key(loadout->badge[slot], key) ? key : nullptr;
     }
     MwuiNode nodes[STEEL_TILE_NODES], frame[STEEL_FRAME_NODES];
     const int count = SteelTile_Build(&tile, nodes);
     for (int i = 0; i < count; i++) {
         Sheet_Put(sheet, &inner, nodes[i]);
-    }
-    if (pack) {
-        Sheet_Put(sheet, &inner, Sheet_Image(key, tile.shape_cells, tile.lit ? SHEET_SOLID : PACK_TILE_IDLE));
     }
     SteelTile_BuildFrame(tile.cells, Rack_CornerOf(rack->corner).colour, frame);
     for (int i = 0; under && i < STEEL_FRAME_NODES; i++) {

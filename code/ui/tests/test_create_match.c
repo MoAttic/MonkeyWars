@@ -37,6 +37,7 @@
 #include "../ui_scene.h"
 #include "../ui_shade.h"
 #include "../ui_screen.h"
+#include "../weapon_icon.h"
 
 /** The archive has 201 pictures. The fixture font is wider than any letter of the cartridge fonts: 9 pixels less 2 of spacing. */
 enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512, MAX_FILLS = 2048,
@@ -342,11 +343,17 @@ static UI_Assets *fixture_assets(void) {
         Test_Check(UI_AssetsAddImage(assets, key, &pictures[i]) == MOTECH_OK, "one set holds the whole archive");
     }
     /* The inks of the select pages are the shapes of pictures, so each counts as the picture it is cut from. */
-    static const int inks[] = {47, 95, 96, 97, 98, 99, 152, 154, 169, 171, 178, 179, 195, 196};
+    static const int inks[] = {47, 95, 96, 97, 98, 99, 178, 195, 196};
     for (size_t i = 0; i < sizeof inks / sizeof inks[0]; i++) {
         char key[16];
-        Test_Text(key, sizeof key, UI_ART_INK_RECORD, inks[i]);
+        Test_Text(key, sizeof key, "ink/ui/%04d", inks[i]);
         Test_Check(UI_AssetsAddImage(assets, key, &pictures[inks[i]]) == MOTECH_OK, "and the inks of the select pages");
+    }
+    static const int weapons[] = {152, 154, 169, 171, 179};
+    for (size_t i = 0; i < sizeof weapons / sizeof weapons[0]; i++) {
+        char key[WEAPON_ICON_KEY];
+        Test_Check(WeaponIcon_Key(weapons[i], key) && UI_AssetsAddImage(assets, key, &pictures[weapons[i]]) == MOTECH_OK,
+                   "and the engraved weapons");
     }
     s_square = s_pictures[strtol(UI_ART_CELL, nullptr, 10)];
     static MoTechImage icons[PORTRAITS];

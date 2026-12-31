@@ -2,7 +2,8 @@
 /**
  * @module The art of the port that no cartridge holds, carried in the program: the question mark over the chain of the pack
  * arenas with its picture, the veiled totem that stands over an empty chain while there is no pack arena, the skins of the cuts of a
- * split fighter and the awards of Rage Wars and the port with their badges and plate, all from code/assets/ui. A mounted pack or mod
+ * split fighter, the engraved weapons of the loadout page and the awards of Rage Wars and the port with their badges and plate, all
+ * from code/assets/ui. A mounted pack or mod
  * that holds the same path of a picture or a model takes its place.
  */
 #ifndef BUILTIN_ART_H
@@ -23,6 +24,8 @@
 #define BUILTIN_FLESH_PICTURE "textures/gibs/flesh.png"
 #define BUILTIN_METAL_PICTURE "textures/gibs/metal.png"
 #define BUILTIN_EMBER_PICTURE "textures/gibs/ember.png"
+/** What the pack path of an engraved weapon starts with, before its name and ".png". */
+#define BUILTIN_WEAPON_PICTURES "textures/ui/weapons/"
 
 /**
  * Loads a model by its pack path: the file of the mounted layers, or the copy in the program when no layer holds it.

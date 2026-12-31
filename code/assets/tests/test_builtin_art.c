@@ -14,6 +14,7 @@
 #include "assets/builtin_art.h"
 #include "assets/pack_texture.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 
 /** Checks the model and picture of the port as they load through a vfs. */
 static void check_shipped(MoTechVfs *vfs)
@@ -43,6 +44,19 @@ static void check_shipped(MoTechVfs *vfs)
         Test_Check(Builtin_HasImage(cuts[i]), "the program says that it carries the skin of a cut");
         Test_Check(Builtin_ImageLoad(vfs, cuts[i], &picture) == MOTECH_OK && picture.width == 128 && picture.height == 128,
                    "the skin of a cut is 128 by 128");
+        Pack_ImageFree(&picture);
+    }
+    static const char *const weapons[] = {
+        "assault_rifle", "mag_60",        "minigun",        "shotgun",          "boomerang",          "chest_burster",
+        "emaciator",     "flare_gun",     "freeze_gun",     "inflator",         "plasma_rifle",       "tek_crossbow",
+        "grenades",      "napalm_gel",    "scorpion",       "base-warhammer",   "turok1-knife",       "turok2-raptor_claw",
+        "turok2-talon",  "turok2-war_blade", "turok3-blade", "turok3-claw",     "turok3-spear",       "turok3-tomahawk"};
+    for (size_t i = 0; i < sizeof weapons / sizeof weapons[0]; ++i) {
+        char path[64];
+        Com_Text(path, sizeof path, "%s%s.png", BUILTIN_WEAPON_PICTURES, weapons[i]);
+        Test_Check(Builtin_HasImage(path) && Builtin_ImageLoad(vfs, path, &picture) == MOTECH_OK && picture.width == 78 &&
+                       picture.height == 30,
+                   "an engraved weapon is 78 by 30");
         Pack_ImageFree(&picture);
     }
     Test_Check(!Builtin_HasImage("textures/gibs/none.png") && !Builtin_HasImage(nullptr), "and no other");

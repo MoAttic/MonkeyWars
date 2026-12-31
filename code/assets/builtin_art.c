@@ -50,6 +50,54 @@ extern const uint8_t builtin_award_four_pads_data[];
 extern const size_t builtin_award_four_pads_size;
 extern const uint8_t builtin_award_world_tour_data[];
 extern const size_t builtin_award_world_tour_size;
+extern const uint8_t builtin_weapon_assault_rifle_data[];
+extern const size_t builtin_weapon_assault_rifle_size;
+extern const uint8_t builtin_weapon_mag_60_data[];
+extern const size_t builtin_weapon_mag_60_size;
+extern const uint8_t builtin_weapon_minigun_data[];
+extern const size_t builtin_weapon_minigun_size;
+extern const uint8_t builtin_weapon_shotgun_data[];
+extern const size_t builtin_weapon_shotgun_size;
+extern const uint8_t builtin_weapon_boomerang_data[];
+extern const size_t builtin_weapon_boomerang_size;
+extern const uint8_t builtin_weapon_chest_burster_data[];
+extern const size_t builtin_weapon_chest_burster_size;
+extern const uint8_t builtin_weapon_emaciator_data[];
+extern const size_t builtin_weapon_emaciator_size;
+extern const uint8_t builtin_weapon_flare_gun_data[];
+extern const size_t builtin_weapon_flare_gun_size;
+extern const uint8_t builtin_weapon_freeze_gun_data[];
+extern const size_t builtin_weapon_freeze_gun_size;
+extern const uint8_t builtin_weapon_inflator_data[];
+extern const size_t builtin_weapon_inflator_size;
+extern const uint8_t builtin_weapon_plasma_rifle_data[];
+extern const size_t builtin_weapon_plasma_rifle_size;
+extern const uint8_t builtin_weapon_tek_crossbow_data[];
+extern const size_t builtin_weapon_tek_crossbow_size;
+extern const uint8_t builtin_weapon_grenades_data[];
+extern const size_t builtin_weapon_grenades_size;
+extern const uint8_t builtin_weapon_napalm_gel_data[];
+extern const size_t builtin_weapon_napalm_gel_size;
+extern const uint8_t builtin_weapon_scorpion_data[];
+extern const size_t builtin_weapon_scorpion_size;
+extern const uint8_t builtin_weapon_base_warhammer_data[];
+extern const size_t builtin_weapon_base_warhammer_size;
+extern const uint8_t builtin_weapon_turok1_knife_data[];
+extern const size_t builtin_weapon_turok1_knife_size;
+extern const uint8_t builtin_weapon_turok2_raptor_claw_data[];
+extern const size_t builtin_weapon_turok2_raptor_claw_size;
+extern const uint8_t builtin_weapon_turok2_talon_data[];
+extern const size_t builtin_weapon_turok2_talon_size;
+extern const uint8_t builtin_weapon_turok2_war_blade_data[];
+extern const size_t builtin_weapon_turok2_war_blade_size;
+extern const uint8_t builtin_weapon_turok3_blade_data[];
+extern const size_t builtin_weapon_turok3_blade_size;
+extern const uint8_t builtin_weapon_turok3_claw_data[];
+extern const size_t builtin_weapon_turok3_claw_size;
+extern const uint8_t builtin_weapon_turok3_spear_data[];
+extern const size_t builtin_weapon_turok3_spear_size;
+extern const uint8_t builtin_weapon_turok3_tomahawk_data[];
+extern const size_t builtin_weapon_turok3_tomahawk_size;
 
 /* Every picture the program carries, by its pack path. */
 static const struct {
@@ -73,6 +121,30 @@ static const struct {
     {"textures/awards/first_contact.png", builtin_award_first_contact_data, &builtin_award_first_contact_size},
     {"textures/awards/four_pads.png", builtin_award_four_pads_data, &builtin_award_four_pads_size},
     {"textures/awards/world_tour.png", builtin_award_world_tour_data, &builtin_award_world_tour_size},
+    {BUILTIN_WEAPON_PICTURES "assault_rifle.png", builtin_weapon_assault_rifle_data, &builtin_weapon_assault_rifle_size},
+    {BUILTIN_WEAPON_PICTURES "mag_60.png", builtin_weapon_mag_60_data, &builtin_weapon_mag_60_size},
+    {BUILTIN_WEAPON_PICTURES "minigun.png", builtin_weapon_minigun_data, &builtin_weapon_minigun_size},
+    {BUILTIN_WEAPON_PICTURES "shotgun.png", builtin_weapon_shotgun_data, &builtin_weapon_shotgun_size},
+    {BUILTIN_WEAPON_PICTURES "boomerang.png", builtin_weapon_boomerang_data, &builtin_weapon_boomerang_size},
+    {BUILTIN_WEAPON_PICTURES "chest_burster.png", builtin_weapon_chest_burster_data, &builtin_weapon_chest_burster_size},
+    {BUILTIN_WEAPON_PICTURES "emaciator.png", builtin_weapon_emaciator_data, &builtin_weapon_emaciator_size},
+    {BUILTIN_WEAPON_PICTURES "flare_gun.png", builtin_weapon_flare_gun_data, &builtin_weapon_flare_gun_size},
+    {BUILTIN_WEAPON_PICTURES "freeze_gun.png", builtin_weapon_freeze_gun_data, &builtin_weapon_freeze_gun_size},
+    {BUILTIN_WEAPON_PICTURES "inflator.png", builtin_weapon_inflator_data, &builtin_weapon_inflator_size},
+    {BUILTIN_WEAPON_PICTURES "plasma_rifle.png", builtin_weapon_plasma_rifle_data, &builtin_weapon_plasma_rifle_size},
+    {BUILTIN_WEAPON_PICTURES "tek_crossbow.png", builtin_weapon_tek_crossbow_data, &builtin_weapon_tek_crossbow_size},
+    {BUILTIN_WEAPON_PICTURES "grenades.png", builtin_weapon_grenades_data, &builtin_weapon_grenades_size},
+    {BUILTIN_WEAPON_PICTURES "napalm_gel.png", builtin_weapon_napalm_gel_data, &builtin_weapon_napalm_gel_size},
+    {BUILTIN_WEAPON_PICTURES "scorpion.png", builtin_weapon_scorpion_data, &builtin_weapon_scorpion_size},
+    {BUILTIN_WEAPON_PICTURES "base-warhammer.png", builtin_weapon_base_warhammer_data, &builtin_weapon_base_warhammer_size},
+    {BUILTIN_WEAPON_PICTURES "turok1-knife.png", builtin_weapon_turok1_knife_data, &builtin_weapon_turok1_knife_size},
+    {BUILTIN_WEAPON_PICTURES "turok2-raptor_claw.png", builtin_weapon_turok2_raptor_claw_data, &builtin_weapon_turok2_raptor_claw_size},
+    {BUILTIN_WEAPON_PICTURES "turok2-talon.png", builtin_weapon_turok2_talon_data, &builtin_weapon_turok2_talon_size},
+    {BUILTIN_WEAPON_PICTURES "turok2-war_blade.png", builtin_weapon_turok2_war_blade_data, &builtin_weapon_turok2_war_blade_size},
+    {BUILTIN_WEAPON_PICTURES "turok3-blade.png", builtin_weapon_turok3_blade_data, &builtin_weapon_turok3_blade_size},
+    {BUILTIN_WEAPON_PICTURES "turok3-claw.png", builtin_weapon_turok3_claw_data, &builtin_weapon_turok3_claw_size},
+    {BUILTIN_WEAPON_PICTURES "turok3-spear.png", builtin_weapon_turok3_spear_data, &builtin_weapon_turok3_spear_size},
+    {BUILTIN_WEAPON_PICTURES "turok3-tomahawk.png", builtin_weapon_turok3_tomahawk_data, &builtin_weapon_turok3_tomahawk_size},
 };
 
 /* Every model the program carries, by its pack path. */

@@ -17,6 +17,9 @@
 #include "../screens/weapon_select.h"
 #include "../ui_scene.h"
 #include "../ui_screen.h"
+#include "../weapon_icon.h"
+#include "assets/builtin_art.h"
+#include "assets/pack_arsenal.h"
 #include "motech/status.h"
 #include "test_check.h"
 #include "test_text.h"
@@ -30,6 +33,24 @@ static UI_SelectState s_state, s_game;
 static UI_ScreenDef s_page;
 static MwuiBox s_boxes[BOXES];
 static int s_count, s_focus;
+
+/** The melee weapons of the Turok packs, and one of a pack the program has no shape of. */
+static const char *const k_arms[] = {"turok1:knife", "turok2:raptor_claw", "turok2:talon",    "turok2:war_blade", "turok3:blade",
+                                     "turok3:claw",  "turok3:spear",       "turok3:tomahawk", "fixture:zapper"};
+enum { ARMS = sizeof k_arms / sizeof k_arms[0] };
+
+/** The badges of the 15 guns of the cartridge. */
+static const int k_guns[] = {169, 171, 172, 177, 179, 162, 154, 155, 153, 170, 174, 176, 152, 173, 175};
+enum { GUNS = sizeof k_guns / sizeof k_guns[0] };
+
+const char *Pack_ArsenalName(int number) {
+    const int place = number - PACK_WEAPON_FIRST;
+    return place >= 0 && place < ARMS ? k_arms[place] : nullptr;
+}
+
+bool Builtin_HasImage(const char *path) {
+    return strncmp(path, BUILTIN_WEAPON_PICTURES "turok", sizeof BUILTIN_WEAPON_PICTURES - 1 + 5) == 0;
+}
 
 /* ---- the registry, the words and the game, faked ---------------------------------------------------------------- */
 
@@ -179,6 +200,46 @@ static void check_layout(void) {
     }
 }
 
+/** Checks that a picture is cut into the steel of a slot: a light edge, a dark edge and a floor in its own proportion, inside the slot. */
+static void check_cut(const char *key, int slot) {
+    const MwuiBox *row = box_of(UI_SelectEquipRow(0, slot));
+    int cuts = 0;
+    for (int i = 0; i < s_count; i++) {
+        const MwuiNode *node = s_boxes[i].node;
+        if (node->kind != MWUI_IMAGE || strcmp(node->text_key, key) != 0) {
+            continue;
+        }
+        const MwuiRect at = s_boxes[i].rect;
+        cuts++;
+        Test_Check(node->fit == MWUI_FIT_CONTAIN && node->rgb != 0, "a cut keeps the proportion of its shape and has a colour of the steel");
+        Test_Check(row && at.x0 >= row->rect.x0 && at.x1 <= row->rect.x1 && at.y0 >= row->rect.y0 && at.y1 <= row->rect.y1, "and lies in its slot");
+    }
+    Test_Check(cuts == 3, "a weapon is cut into the steel and nothing lies on it");
+}
+
+/** Every weapon is cut into its tile, whoever brings it. A badge of no weapon leaves the steel whole. */
+static void check_icons(void) {
+    static const float window[2] = {1920, 1080};
+    for (int i = 0; i < GUNS + ARMS; i++) {
+        const int badge = i < GUNS ? k_guns[i] : Pack_ArsenalPictureOf(PACK_WEAPON_FIRST + i - GUNS, PACK_PICTURE_ICON);
+        char key[WEAPON_ICON_KEY];
+        Test_Check(WeaponIcon_Key(badge, key), "a weapon has a picture");
+        seat_players(1, 0, 1);
+        s_game.loadout[0].badge[0] = -1;
+        s_game.loadout[0].badge[1] = -1;
+        s_game.loadout[0].badge[2] = badge;
+        s_game.loadout[0].badge[3] = -1;
+        s_game.loadout[0].badge[4] = -1;
+        solve(window);
+        check_cut(key, 2);
+        check_cut(UI_ART_INK_OK, UI_SELECT_EQUIP_COLUMNS);
+    }
+    seat_players(1, 0, 0);
+    s_game.loadout[0].badge[2] = 1;
+    solve(window);
+    Test_Check(box_of(UI_SelectEquipRow(0, 2)) != nullptr, "a badge of no weapon closes no page");
+}
+
 /** Racks of one to twelve slots on either side: every icon has a wire that starts at it, whose pieces meet and that ends at one point. */
 static void check_any_slots(void) {
     for (int corner = 0; corner < SELECT_CORNERS; corner++) {
@@ -268,6 +329,7 @@ int main(void) {
     WeaponSelect_Register();
     Test_Check(s_page.owner == UI_SELECT_OWNER_EQUIPMENT && s_page.build && s_page.state == &s_state, "the page registers itself");
     check_layout();
+    check_icons();
     check_any_slots();
     check_focus();
     check_words_and_ids();

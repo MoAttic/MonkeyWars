@@ -53,9 +53,11 @@ constexpr int UI_ASSETS_PORTRAITS = 128;
 constexpr int UI_ASSETS_PLANS = 12;
 /** The flat badges of the awards beside the medals of the cartridge. */
 constexpr int UI_ASSETS_AWARDS = 256;
+/** The engraved weapons of the program. */
+constexpr int UI_ASSETS_WEAPONS = 24;
 /** The most images, beyond the skins and the font, one asset set holds: the 201 pictures of the menu archive, the port's, the
- * portraits, the plans, the badges, the totem and the shades of UI_ShadeCompose. */
-constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS + UI_ASSETS_AWARDS + 12;
+ * portraits, the plans, the badges, the engraved weapons, the totem and the shades of UI_ShadeCompose. */
+constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS + UI_ASSETS_AWARDS + UI_ASSETS_WEAPONS + 12;
 
 /** The longest image key, with its NUL. */
 constexpr int UI_ASSETS_KEY_MAX = 64;
@@ -141,6 +143,13 @@ void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height);
 void UI_AssetsInk(struct Pack_Image *picture);
 
 /**
+ * Turns the icon of a pack weapon into the shape a steel tile has cut into it: white all over. An icon that stands free keeps its
+ * outline, whatever its colours, and one with no clear texel is taken as an ink. It is halved as an ink is.
+ * @param picture The picture, changed in place.
+ */
+void UI_AssetsEtch(struct Pack_Image *picture);
+
+/**
  * Loads every image a tree names.
  * @behavior Walks the tree. An MWUI_IMAGE node whose key is not held yet is read as images/ui/<key>.png through the VFS
  *           and its clear texels filled by UI_AssetsEdgeFill. A "cap/" key is only checked against the steel cap pack:
@@ -148,7 +157,8 @@ void UI_AssetsInk(struct Pack_Image *picture);
  *           "icon/<number>" key is the portrait of a pack character. At most UI_ASSETS_PORTRAITS of them stay loaded, and
  *           none that this tree names is dropped. A portrait that does not decode hides its character with the reason and
  *           leaves a clear picture. An "ink/<path>" key is the shape in textures/<path>.png that UI_AssetsInk leaves, for a
- *           node to draw through a colour of its own.
+ *           node to draw through a colour of its own. An "etch/<number>" key is the picture of a pack weapon as UI_AssetsEtch
+ *           leaves it. It counts as a portrait.
  * @invariant A missing image is MOTECH_ERR_NOT_FOUND and nothing is substituted. The VFS may be nullptr only when every
  *            key is held already.
  */

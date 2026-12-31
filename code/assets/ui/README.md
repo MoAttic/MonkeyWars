@@ -17,6 +17,9 @@ This directory holds the committed menu art:
   faint over three empty chains while there is no pack arena. The program carries it, as it does the question mark.
 - `textures/ui/random_mark.png`: the flat question mark of a random arena on Level Select, the house's own art, 128 by 148. The program
   carries it. The ring around it is two arches of the menu archive of the cartridge.
+- `textures/ui/weapons/`: the shapes that Weapon Select has cut into its steel tiles, the house's own art, 78 by 30: `<weapon>.png` for
+  the 15 guns of the cartridge, and `base-warhammer.png` and `<pack>-<weapon>.png` for the melee weapons. A shape is white and its alpha
+  is the cut. An ink of more than 34 lines is halved, so 30 lines is the finest that stays whole. The program carries them.
 - `textures/gibs/`: what the cut of a split fighter shows, the house's own art, 128 by 128: `flesh.png`, `metal.png` and
   `ember.png`. Black shows the colour of the gib skin and white stays white ([Ragdolls](../../../docs/Ragdolls.md)). The
   program carries them.

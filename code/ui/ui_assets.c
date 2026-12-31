@@ -112,13 +112,23 @@ static void slot_drop(UI_Assets *assets, ImageSlot *slot)
 }
 
 /**
+ * Tells whether a key names the shape of a pack weapon that is cut into steel.
+ * @param key the key
+ * @return true for "etch/" and a number
+ */
+static bool is_etched(const char *key)
+{
+    return strncmp(key, "etch/", 5) == 0;
+}
+
+/**
  * Tells whether a key names a picture of a pack weapon.
  * @param key the key
- * @return true for "arms/" and a number
+ * @return true for "arms/" or "etch/" and a number
  */
 static bool is_arms(const char *key)
 {
-    return strncmp(key, "arms/", 5) == 0;
+    return strncmp(key, "arms/", 5) == 0 || is_etched(key);
 }
 
 /** What the key of the picture of a pack level starts with. */
@@ -155,7 +165,7 @@ static const char *level_picture(const char *key)
 /**
  * Tells whether a key names a picture of a pack, which is loaded on demand and leaves again.
  * @param key the key
- * @return true for "icon/", "arms/" or "level/" and a number
+ * @return true for "icon/", "arms/", "etch/" or "level/" and a number
  */
 static bool is_portrait(const char *key)
 {
@@ -806,8 +816,8 @@ void UI_AssetsEdgeFill(uint8_t *rgba, uint32_t width, uint32_t height)
 
 /**
  * Finds the pack file of an image key.
- * @param key the key, "icon/<character number>" for the portrait of a pack character, "arms/<picture number>" for a picture of
- *            a pack weapon, else the name of a menu picture
+ * @param key the key, "icon/<character number>" for the portrait of a pack character, "arms/<picture number>" or
+ *            "etch/<picture number>" for a picture of a pack weapon, else the name of a menu picture
  * @param menu receives the path of a menu picture
  * @return the path, or nullptr for a number that names no pack character or a key too long for a path
  */
@@ -930,6 +940,18 @@ void UI_AssetsInk(Pack_Image *picture)
         halve(picture);
 }
 
+void UI_AssetsEtch(Pack_Image *picture)
+{
+    static const uint8_t white[3] = {255, 255, 255};
+    const size_t texels = (size_t)picture->width * picture->height;
+    bool stands_free = false;
+    for (size_t i = 0; i < texels && !stands_free; ++i)
+        stands_free = picture->rgba[4u * i + 3u] == 0;
+    for (size_t i = 0; i < texels && stands_free; ++i)
+        memcpy(picture->rgba + 4u * i, white, sizeof white);
+    UI_AssetsInk(picture);
+}
+
 /**
  * Loads one image key that is not held yet.
  * @param assets the assets
@@ -954,6 +976,8 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
         if (status == MOTECH_OK) {
             if (is_ink(key))
                 UI_AssetsInk(&slot->pixels);
+            else if (is_etched(key))
+                UI_AssetsEtch(&slot->pixels);
             else
                 UI_AssetsEdgeFill(slot->pixels.rgba, slot->pixels.width, slot->pixels.height);
             slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};

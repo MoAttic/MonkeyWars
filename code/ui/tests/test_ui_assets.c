@@ -12,6 +12,8 @@
 #include "../menu_rock.h"
 #include "../portrait_key.h"
 #include "../ui_assets.h"
+#include "../weapon_icon.h"
+#include "assets/pack_arsenal.h"
 #include "assets/pack_texture.h"
 #include "ui_test_pack.h"
 #include "../../../tests/source_tree.h"
@@ -223,7 +225,14 @@ const char *Pack_CastName(int number)
 /* One pack with two arenas: one brings a view of itself, the other names one that is not there. */
 static const Pack_Arena g_places[] = {{.level = 64, .portrait = "textures/ui/button.png"},
                                       {.level = 65, .portrait = "textures/ui/torn.png"}};
-static const Pack_Additive g_views = {.id = "fixture", .arenas = g_places, .arena_count = 2};
+/* The melee weapons of the Turok packs, and one more weapon whose icon is a picture of the port's own. */
+enum { ARMS_MELEE = 8, ARMS_OTHER = ARMS_MELEE, ARMS };
+static Pack_Weapon g_arms[ARMS] = {{.name = "turok1:knife"},   {.name = "turok2:raptor_claw"}, {.name = "turok2:talon"},
+                                   {.name = "turok2:war_blade"}, {.name = "turok3:blade"},     {.name = "turok3:claw"},
+                                   {.name = "turok3:spear"},   {.name = "turok3:tomahawk"},
+                                   {.name = "fixture:zapper", .spec = {.icon = "textures/ui/cursor.png"}}};
+static const Pack_Additive g_views = {
+    .id = "fixture", .arenas = g_places, .arena_count = 2, .weapons = g_arms, .weapon_count = ARMS};
 
 size_t Pack_AdditiveCount(void)
 {
@@ -255,6 +264,91 @@ static void check_level_views(const Fixture *fixture)
     Test_Check(UI_AssetsPrepare(assets, vfs, &none) == MOTECH_ERR_NOT_FOUND, "a number of no arena is refused");
     UI_AssetsFree(assets);
     motech_vfs_destroy(vfs);
+}
+
+/** Prepares a picture of a page of its own. */
+static const MoTechImage *prepare_one(UI_Assets *assets, MoTechVfs *vfs, const char *key)
+{
+    const MwuiNode node = {.kind = MWUI_IMAGE, .text_key = key};
+    Test_Check(UI_AssetsPrepare(assets, vfs, &node) == MOTECH_OK, key);
+    return UI_AssetsImage(assets, key);
+}
+
+/** Checks that a picture is white all over and that some of it is cut and some is not. */
+static void check_cut(const MoTechImage *shape)
+{
+    size_t cut = 0, whole = 0;
+    const size_t texels = (size_t)shape->width * shape->height;
+    for (size_t i = 0; i < texels; i++) {
+        const uint8_t *px = shape->rgba + 4 * i;
+        Test_Check(px[0] == 255 && px[1] == 255 && px[2] == 255, "a cut takes the colour it is drawn in");
+        cut += px[3] == 255;
+        whole += px[3] == 0;
+    }
+    Test_Check(cut > texels / 20 && whole > texels / 20, "it is a shape and no box");
+}
+
+/** Every weapon of the loadout page and every melee weapon of the Turok packs has an engraved shape in the program, at the full size
+ * the ink keeps. Any other pack weapon is cut from its own icon, and a badge of nothing has no shape. */
+static void check_weapon_icons(const Fixture *fixture)
+{
+    static const struct {
+        int badge;
+        const char *key;
+    } icons[] = {{169, "ink/ui/weapons/assault_rifle"}, {171, "ink/ui/weapons/mag_60"},
+                 {172, "ink/ui/weapons/minigun"},       {177, "ink/ui/weapons/shotgun"},
+                 {179, "ink/ui/weapons/boomerang"},     {162, "ink/ui/weapons/chest_burster"},
+                 {154, "ink/ui/weapons/emaciator"},     {155, "ink/ui/weapons/flare_gun"},
+                 {153, "ink/ui/weapons/freeze_gun"},    {170, "ink/ui/weapons/inflator"},
+                 {174, "ink/ui/weapons/plasma_rifle"},  {176, "ink/ui/weapons/tek_crossbow"},
+                 {152, "ink/ui/weapons/grenades"},      {173, "ink/ui/weapons/napalm_gel"},
+                 {175, "ink/ui/weapons/scorpion"},      {WEAPON_ICON_WARHAMMER, "ink/ui/weapons/base-warhammer"}};
+    static const char *const melee[ARMS_MELEE] = {
+        "ink/ui/weapons/turok1-knife", "ink/ui/weapons/turok2-raptor_claw", "ink/ui/weapons/turok2-talon", "ink/ui/weapons/turok2-war_blade",
+        "ink/ui/weapons/turok3-blade", "ink/ui/weapons/turok3-claw",        "ink/ui/weapons/turok3-spear", "ink/ui/weapons/turok3-tomahawk"};
+    const MoTechImage art[UI_ART_COUNT] = {{1, 1, g_one}, {1, 1, g_one}};
+    UI_Assets *assets = nullptr;
+    MoTechVfs *vfs = motech_vfs_create();
+    motech_vfs_set_fs(vfs, motech_fs_host());
+    Test_Check(vfs && UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, art, &assets) == MOTECH_OK,
+               "no layer is mounted, so every shape is the one of the program");
+    enum { RANGED = sizeof icons / sizeof icons[0] };
+    static_assert(RANGED + ARMS_MELEE == UI_ASSETS_WEAPONS, "the program carries one for each");
+    char key[WEAPON_ICON_KEY];
+    for (int i = 0; i < UI_ASSETS_WEAPONS; i++) {
+        const bool pack = i >= RANGED;
+        const int badge = pack ? Pack_ArsenalPictureOf(PACK_WEAPON_FIRST + i - RANGED, PACK_PICTURE_ICON) : icons[i].badge;
+        Test_Check(WeaponIcon_Key(badge, key) && strcmp(key, pack ? melee[i - RANGED] : icons[i].key) == 0, "a weapon has its own shape");
+        const MoTechImage *shape = prepare_one(assets, vfs, key);
+        Test_Check(shape && shape->width == 78 && shape->height == 30, "which is not halved");
+        check_cut(shape);
+    }
+    Test_Check(motech_vfs_add_layer(vfs, "ui", Test_SourcePath("code/assets/ui")) == MOTECH_OK, "a pack is mounted");
+    Test_Check(WeaponIcon_Key(Pack_ArsenalPictureOf(PACK_WEAPON_FIRST + ARMS_OTHER, PACK_PICTURE_ICON), key) &&
+                   strcmp(key, "etch/1048616") == 0,
+               "a weapon the program has no shape of is cut from its icon");
+    const MoTechImage *etched = prepare_one(assets, vfs, key);
+    Test_Check(etched && etched->height <= UI_ASSETS_INK_LINES, "as fine as an ink");
+    check_cut(etched);
+    static const int strangers[] = {0, -1, 178, 3001, PACK_PICTURE_FIRST + ARMS * PACK_PICTURE_COUNT};
+    for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++)
+        Test_Check(!WeaponIcon_Key(strangers[i], key) && key[0] == '\0', "a badge of no weapon has none");
+    UI_AssetsFree(assets);
+    motech_vfs_destroy(vfs);
+}
+
+/** An icon that stands free is cut along its outline whatever its colours, and one that fills its box by its light. */
+static void check_etch(void)
+{
+    uint8_t free_px[] = {10, 20, 90, 255, 200, 40, 0, 255, 90, 90, 90, 128, 0, 255, 0, 0};
+    Pack_Image icon = {4, 1, free_px};
+    UI_AssetsEtch(&icon);
+    Test_Check(free_px[3] == 255 && free_px[7] == 255 && free_px[11] == 128 && free_px[15] == 0 && free_px[0] == 255 && free_px[6] == 255,
+               "a dark part is cut as deep as a light one");
+    uint8_t full_px[] = {240, 240, 240, 255, 120, 120, 120, 255, 0, 0, 0, 255, 0, 0, 0, 255};
+    Pack_Image full = {4, 1, full_px};
+    UI_AssetsEtch(&full);
+    Test_Check(full_px[3] == 255 && full_px[7] > 115 && full_px[7] < 135 && full_px[11] == 0, "a picture with no outline is cut by its light");
 }
 
 /** A portrait number has its picture key, and the key of a pack character loads the icon its pack names. */
@@ -362,9 +456,11 @@ int main(void)
     check_refused_sizes(&fixture);
     check_portraits(&fixture);
     check_level_views(&fixture);
+    check_weapon_icons(&fixture);
     check_portrait_bound(&fixture);
     check_edge_fill();
     check_ink();
+    check_etch();
     /* A wide and a tall rock of odd sides, past the enlargement limit, thin so the healing of each texel stays quick. */
     check_rock(&fixture, 1337, 199);
     check_rock(&fixture, 137, 1999);

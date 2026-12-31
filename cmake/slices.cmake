@@ -117,6 +117,12 @@ function(rage_define_slices sdl_target)
         award_platinum:textures/awards/platinum.png award_packed_arena:textures/awards/packed_arena.png
         award_first_contact:textures/awards/first_contact.png award_four_pads:textures/awards/four_pads.png
         award_world_tour:textures/awards/world_tour.png)
+    foreach(weapon assault_rifle mag_60 minigun shotgun boomerang chest_burster emaciator flare_gun freeze_gun inflator
+            plasma_rifle tek_crossbow grenades napalm_gel scorpion base-warhammer turok1-knife turok2-raptor_claw turok2-talon
+            turok2-war_blade turok3-blade turok3-claw turok3-spear turok3-tomahawk)
+        string(REPLACE "-" "_" weapon_symbol "${weapon}")
+        list(APPEND builtin_art "weapon_${weapon_symbol}:textures/ui/weapons/${weapon}.png")
+    endforeach()
     foreach(art ${builtin_art})
         string(REPLACE ":" ";" art_parts "${art}")
         list(GET art_parts 0 art_symbol)

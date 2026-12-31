@@ -32,8 +32,8 @@ typedef struct SteelPaint {
 /** A tile: a shape cut into steel over a light along its foot. */
 typedef struct SteelTile {
     MwuiCells cells;       /* its box */
-    const char *shape;     /* the ink of the shape, an "ink/" key, or nullptr for a tile with none */
-    MwuiCells shape_cells; /* where the shape stands */
+    const char *shape;     /* the shape, an "ink/" or "etch/" key, or nullptr for a tile with none */
+    MwuiCells shape_cells; /* the box it stands in the middle of, as large as it fits */
     uint32_t glow;         /* the colour of its light as 0xRRGGBB, 0 for a tile with no light */
     bool lit;              /* it is the one that is picked */
 } SteelTile;

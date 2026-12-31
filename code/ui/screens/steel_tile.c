@@ -58,7 +58,7 @@ static MwuiNode box(MwuiCells cells, uint32_t rgb) {
     return (MwuiNode){.kind = MWUI_FILL, .rgb = rgb, .alpha = SOLID, .cells = cells};
 }
 
-/** Builds an ink in a colour. */
+/** Builds an ink in a colour that fills its box. */
 static MwuiNode ink(const char *key, MwuiCells cells, uint32_t rgb, int alpha) {
     return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .rgb = rgb, .alpha = alpha, .cells = cells};
 }
@@ -100,9 +100,14 @@ int SteelTile_Build(const SteelTile *tile, MwuiNode out[STEEL_TILE_NODES]) {
     if (tile->shape != nullptr) {
         const uint32_t behind = tile->glow != 0 ? tile->glow : (uint32_t)STEEL_LIT_EDGE; /* the light a lit cut lets through */
         const uint32_t floor = tile->lit ? mix_rgb(behind, 0xFFFFFF, 90) : (uint32_t)CUT_IDLE;
+        /* the icon of a pack may be of any shape, so a cut keeps its proportion */
+        const int first = count;
         out[count++] = ink(tile->shape, moved(tile->shape_cells, CUT_LIGHT, CUT_LIGHT), CUT_EDGE, 120);
         out[count++] = ink(tile->shape, moved(tile->shape_cells, -CUT_SHADE, -CUT_SHADE), CUT_DEEP, SOLID);
         out[count++] = ink(tile->shape, tile->shape_cells, floor, SOLID);
+        for (int i = first; i < count; i++) {
+            out[i].fit = MWUI_FIT_CONTAIN;
+        }
     }
     return count;
 }

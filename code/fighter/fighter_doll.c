@@ -936,6 +936,14 @@ static int corner_in_wall(const FighterDoll *doll, MoTechVec3 open, MoTechVec3 c
     return MOTECH_OK;
 }
 
+/* One of the eight corners of the box of a bone that lies at a place. */
+static MoTechVec3 corner_of(const Pack_DollBone *bone, MoTechPose box, unsigned corner) {
+    const float x = (corner & 1u) != 0 ? bone->half.x : -bone->half.x;
+    const float y = (corner & 2u) != 0 ? bone->half.y : -bone->half.y;
+    const float z = (corner & 4u) != 0 ? bone->half.z : -bone->half.z;
+    return motech_vec3_add(box.position, motech_quat_rotate(box.rotation, motech_vec3(x, y, z)));
+}
+
 /* The level way that takes the deepest corner of the trunk out of a wall, seen from an open place. Zero when none is in one. */
 static int trunk_in_wall(const FighterDoll *doll, MoTechVec3 open, const MoTechPose *joints, MoTechVec3 *out) {
     *out = motech_vec3(0.0f, 0.0f, 0.0f);
@@ -946,10 +954,8 @@ static int trunk_in_wall(const FighterDoll *doll, MoTechVec3 open, const MoTechP
         }
         const MoTechPose box = compose(joints[bone->joint], bone->box);
         for (unsigned c = 0; c < 8; c++) {
-            const MoTechVec3 own = {(c & 1u) != 0 ? bone->half.x : -bone->half.x, (c & 2u) != 0 ? bone->half.y : -bone->half.y,
-                                    (c & 4u) != 0 ? bone->half.z : -bone->half.z};
             MoTechVec3 way;
-            const int status = corner_in_wall(doll, open, compose(box, (MoTechPose){own, motech_quat_identity()}).position, &way);
+            const int status = corner_in_wall(doll, open, corner_of(bone, box, c), &way);
             if (status < 0) {
                 return status;
             }

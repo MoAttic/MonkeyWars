@@ -1144,7 +1144,8 @@ static void check_match_starts(void) {
     (void)confirm_loadout(0);
     Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_EQUIP_DEFAULT, 0) == MOTECH_OK && panels[0].values[4] == 1,
                "a player who confirmed keeps the rack");
-    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SelectEquipRow(1, 3), 0) == MOTECH_OK && panels[1].selection == 3 && panels[0].selection == 4,
+    Test_Check(act_as(1, MWUI_ACT_FOCUS, UI_SelectEquipRow(1, 3), 0) == MOTECH_OK && panels[1].selection == 3 &&
+                   panels[0].selection == UI_SELECT_EQUIP_COLUMNS,
                "the second player has an own cursor on the own turn");
     Test_Check(act_as(1, MWUI_ACT_ADJUST, UI_SelectEquipRow(0, 4), 1) == MOTECH_OK && panels[0].values[4] == 1 && panels[1].values[4] == 0,
                "a player turns nothing on the rack of another");

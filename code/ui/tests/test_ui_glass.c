@@ -111,6 +111,30 @@ static MwuiRect menu_box(int lines)
 }
 
 /**
+ * Checks a pane with cut corners: every row once in the middle, none beside the slopes and no clear edge.
+ * @param look The look.
+ * @param lines The height of the window.
+ */
+static void check_cut(const MwuiGlass *look, int lines)
+{
+    const float scale = (float)lines / 240.0f, slope = floorf(12.0f * scale);
+    const MwuiRect box = menu_box(lines);
+    clear(box);
+    Test_Check(UI_GlassCut(&api, look, box, scale, slope, slope) == MOTECH_OK && canvas.whole, "a cut pane draws whole pixels");
+    int wrong = 0, beside = 0;
+    for (int y = (int)box.y0; y < (int)box.y1; ++y) {
+        const float from_edge = fminf((float)y - box.y0, box.y1 - 1.0f - (float)y);
+        wrong += canvas.drawn[y] != 1;
+        if (from_edge < slope - 2.0f)
+            beside += canvas.edge_drawn[y];
+        else if (from_edge > slope)
+            wrong += canvas.edge_drawn[y] != 1;
+    }
+    Test_Check(wrong == 0 && beside == 0, "its corners are cut and the rest of it is there once");
+    Test_Check(UI_GlassCut(&api, look, (MwuiRect){10.0f, 10.0f, 200.0f, 11.0f}, scale, slope, 1.0f) == MOTECH_OK, "one folded to a line draws");
+}
+
+/**
  * Checks a pane at one size: whole pixels, each drawn once, its shade, its light, its bands and its edge.
  * @param look The look.
  * @param lines The height of the window.
@@ -119,6 +143,7 @@ static void check_size(const MwuiGlass *look, int lines)
 {
     const float scale = (float)lines / 240.0f;
     const MwuiRect box = menu_box(lines);
+    check_cut(look, lines);
     clear(box);
     Test_Check(UI_GlassDraw(&api, look, box, scale, 0.0f) == MOTECH_OK && canvas.whole, "a pane draws whole pixels");
     int wrong = 0;

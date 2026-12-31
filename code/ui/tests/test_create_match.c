@@ -25,6 +25,8 @@
 #include "../archive_art.h"
 #include "../screens/console_frame.h"
 #include "../screens/console_page.h"
+#include "../screens/glass_panel.h"
+#include "../screens/select_rack.h"
 #include "../portrait_key.h"
 #include "../preview_bay.h"
 #include "../bay_motion.h"
@@ -34,6 +36,7 @@
 #include "../screens/seat_colours.h"
 #include "../screens/select_state.h"
 #include "../screens/steel_tile.h"
+#include "../glass_shade.h"
 #include "../ui_scene.h"
 #include "../ui_shade.h"
 #include "../ui_screen.h"
@@ -42,6 +45,7 @@
 /** The archive has 201 pictures. The fixture font is wider than any letter of the cartridge fonts: 9 pixels less 2 of spacing. */
 enum { RECORDS = 201, PICTURE = 8, GLYPH_W = 9, GLYPH_CELL = 12, FONT_LINE = 10, FONT_BANKS = 7, MAX_IDS = 512, MAX_FILLS = 2048,
        MAX_SQUARES = 8192 };
+enum { PANEL_PICTURES = 8 }; /* the pictures of the glass panel */
 enum { CAST = 60 };       /* a cast no window holds whole */
 enum { PORTRAITS = CAST }; /* and its portraits */
 
@@ -71,8 +75,10 @@ static struct {
     struct {
         MwuiRect at;
         uint32_t rgb;
+        int alpha;
     } fill[MAX_FILLS]; /* the solid quads, in draw order */
     int fills;
+    int panel[PANEL_PICTURES]; /* the quads of each picture of the glass panel, in the order of its keys */
     struct {
         MwuiRect at;
         float from, across; /* the columns of the picture it shows */
@@ -97,6 +103,7 @@ static const uint8_t *s_veil[2]; /* the pixels of the two veils */
 static const uint8_t *s_tile; /* the pixels of the tile behind the portrait of a pack character */
 static const uint8_t *s_tab[8]; /* the pixels of the two tabs and of their lights, then those of the narrow ones */
 static const uint8_t *s_square; /* the pixels of an empty square of character select */
+static const uint8_t *s_panel[PANEL_PICTURES]; /* the pixels of the pictures of the glass panel */
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_icons[PORTRAITS][PICTURE * PICTURE * 4];
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
@@ -253,6 +260,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
                 at = (MwuiRect){fmaxf(at.x0, (float)clip.x), fmaxf(at.y0, (float)clip.y),
                                 fminf(at.x1, (float)(clip.x + clip.width)), fminf(at.y1, (float)(clip.y + clip.height))};
             s_drawn.fill[s_drawn.fills].at = at;
+            s_drawn.fill[s_drawn.fills].alpha = quad->color.a;
             s_drawn.fill[s_drawn.fills++].rgb =
                 (uint32_t)quad->color.r << 16U | (uint32_t)quad->color.g << 8U | (uint32_t)quad->color.b;
         }
@@ -269,6 +277,8 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         if (quad->image->rgba == s_veil[side])
             cover(&s_drawn.veil[side], quad);
     }
+    for (int i = 0; i < PANEL_PICTURES; i++)
+        s_drawn.panel[i] += quad->image->rgba == s_panel[i];
     for (int i = 0; i < 8; i++) {
         if (quad->image->rgba == s_tab[i]) {
             cover(&s_drawn.tab[i % 4], quad);
@@ -354,6 +364,9 @@ static UI_Assets *fixture_assets(void) {
                                        UI_SHADE_TAB_NARROW_LIT_LEFT, UI_SHADE_TAB_NARROW_LIT_RIGHT};
     for (int i = 0; i < 8; i++)
         s_tab[i] = UI_AssetsImage(assets, tabs[i])->rgba;
+    static const char *const panels[PANEL_PICTURES] = GLASS_SHADE_KEYS;
+    for (int i = 0; i < PANEL_PICTURES; i++)
+        s_panel[i] = UI_AssetsImage(assets, panels[i])->rgba;
     for (int i = 0; i < RECORDS; i++) {
         char key[8];
         Test_Text(key, sizeof key, "%04d", i);
@@ -366,7 +379,7 @@ static UI_Assets *fixture_assets(void) {
                    UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_RIGHT, &pictures[PLAIN_LEFT + 1]) == MOTECH_OK,
                "and the consoles with no strap");
     /* The inks of the select pages are the shapes of pictures, so each counts as the picture it is cut from. */
-    static const int inks[] = {47, 95, 96, 97, 98, 99, 178, 195, 196};
+    static const int inks[] = {47, 95, 96, 97, 98, 99, 178};
     for (size_t i = 0; i < sizeof inks / sizeof inks[0]; i++) {
         char key[16];
         Test_Text(key, sizeof key, "ink/ui/%04d", inks[i]);
@@ -1184,41 +1197,136 @@ static void check_characters(const UI_Assets *assets) {
     check_seat_cursors();
 }
 
-/** The faces of an idle and of a picked steel tile. */
-enum { TILE_IDLE = 0x4A4D53, TILE_LIT = 0x767A82 };
+/** The pictures of the glass panel in the order of their keys. */
+enum { PANEL_LINE = 0, PANEL_LINE_SMALL, PANEL_BAR, PANEL_BAR_LIT, PANEL_LEFT, PANEL_RIGHT, PANEL_LIT_LEFT, PANEL_LIT_RIGHT };
+/** The gold of an outline, which no option of the page may have. */
+enum { OUTLINE = 0xEE9C00 };
 
-/** The skin step shows a numbered tile for each skin, the picked one lit and framed, and no other step shows one. */
-static void check_skin_step(const UI_Assets *assets) {
-    for (int skins = 2; skins <= UI_SELECT_COSTUMES; skins++) {
-        float lit_at = -1.0f;
-        for (int picked = 0; picked < skins; picked++) {
-            s_game = (UI_SelectState){0};
-            s_game.seat[0] = (UI_SelectSeat){.seated = true, .choosing = true, .step = SELECT_STEP_SKIN, .costume = picked, .costumes = skins};
-            open_page(UI_SELECT_OWNER_CHARACTER);
-            if (picked == 0 && skins == UI_SELECT_COSTUMES) {
-                draw_everywhere(assets, "character select on the skin step");
-            }
-            memset(&s_drawn, 0, sizeof s_drawn);
-            MwuiRect bay = {0}, lit = {0}, mark = {0};
-            Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK &&
-                           UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &bay) == MOTECH_OK,
-                       "the seat has a bay");
-            Test_Check(fills_in(bay, TILE_LIT, &lit) == 1 && fills_in(bay, TILE_IDLE, &mark) == skins - 1, "a tile for each skin, one lit");
-            Test_Check(fills_in(bay, colour_of(0), &mark) == 1 + STEEL_FRAME_NODES, "the badge bar and the frame have the player's colour");
-            Test_Check(lit.x0 > lit_at && lit.y0 > 0.5f * (bay.y0 + bay.y1) && lit.y1 <= bay.y1, "the lit tile moves along the foot");
-            lit_at = lit.x0;
-        }
-    }
-    s_game.seat[0].step = SELECT_STEP_FIGHTER;
-    open_page(UI_SELECT_OWNER_CHARACTER);
+/** Draws the page at full HD and forgets the draw before. */
+static void draw_page(const UI_Assets *assets) {
     memset(&s_drawn, 0, sizeof s_drawn);
-    MwuiRect bay = {0}, mark = {0};
-    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK &&
-                   UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1920.0f, 1080.0f, &bay) == MOTECH_OK &&
-                   fills_in(bay, TILE_LIT, &mark) == 0 && fills_in(bay, TILE_IDLE, &mark) == 0,
-               "the other steps show no skin tile");
-    s_game = (UI_SelectState){0};
+    Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK, "the page draws");
+}
+
+/** Counts the solid quads of black at an alpha that lie on the middle of a box. */
+static int darks_on(MwuiRect box, int alpha) {
+    const float x = 0.5f * (box.x0 + box.x1), y = 0.5f * (box.y0 + box.y1);
+    int found = 0;
+    for (int i = 0; i < s_drawn.fills; i++) {
+        const MwuiRect at = s_drawn.fill[i].at;
+        const bool on = x >= at.x0 && x < at.x1 && y >= at.y0 && y < at.y1;
+        found += on && s_drawn.fill[i].rgb == 0 && s_drawn.fill[i].alpha == alpha;
+    }
+    return found;
+}
+
+/** Moves the panels by a time in ticks of the test. */
+static void step_panels(int steps) {
+    for (int i = 0; i < steps; i++)
+        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK, "the panel moves");
+}
+
+/** The steps a panel takes for each of its motions, and one more. */
+enum { STEPS_PANEL = 5 };
+
+/** One player who chooses for a bot in the corner under the grid while the others are ready. */
+static void seat_ready_and_one(int one, SelectStep step) {
+    memset(&s_game, 0, sizeof s_game);
+    for (int i = 0; i < UI_SELECT_ROSTER; i++)
+        s_game.open[i] = true;
+    for (int i = 0; i < SELECT_CORNERS; i++)
+        s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i == one, .step = i == one ? step : SELECT_STEP_DONE, .cell = i, .costumes = 3,
+                                         .leveled = i > 0, .level = 1, .name = "TUROK"};
+    s_game.teams = 4;
+    s_drives[0] = one;
+}
+
+/** The panel opens over the page once a character is taken, darkens the ready bays and the grid with it, takes no press on its way and
+ * gives the light back as it folds. The 3D of a dark bay stays on the page all the time. */
+static void check_panel_way(const UI_Assets *assets) {
+    enum { BOT = 3 };
+    const MwuiRect grid = {900.0f, 800.0f, 1020.0f, 860.0f};
+    MwuiRect bay[SELECT_CORNERS];
+    UI_SceneRow row;
+    seat_ready_and_one(BOT, SELECT_STEP_FIGHTER);
     open_page(UI_SELECT_OWNER_CHARACTER);
+    draw_page(assets);
+    for (int i = 0; i < SELECT_CORNERS; i++) {
+        Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, 1920.0f, 1080.0f, &bay[i]) == MOTECH_OK, "every seat has a bay");
+        Test_Check(darks_on(bay[i], WAITING_DIM) == 0, "with no panel every bay has its light");
+    }
+    Test_Check(s_drawn.panel[PANEL_LINE] == 0 && s_drawn.panel[PANEL_LINE_SMALL] == 0, "no panel stands over the choice of the character");
+
+    s_game.seat[BOT].step = SELECT_STEP_SKIN;
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the character is taken");
+    for (int i = 0; i < STEPS_PANEL; i++) {
+        s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+        Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK &&
+                       s_action.kind == MWUI_ACT_NONE,
+                   "a panel on its way takes no press");
+        step_panels(1);
+        draw_page(assets);
+        for (int seat = 0; seat < SELECT_CORNERS; seat++)
+            Test_Check(row_of(UI_SELECT_ID_CHARACTER_VIEW + seat, &row), "every fighter keeps its 3D");
+    }
+    Test_Check(s_drawn.panel[PANEL_LINE] == 1 && s_drawn.panel[PANEL_BAR] == 1 && s_drawn.panel[PANEL_LEFT] == 1 && s_drawn.panel[PANEL_RIGHT] == 1,
+               "it stands with its line, its bar and two arrows");
+    for (int seat = 0; seat < SELECT_CORNERS; seat++)
+        Test_Check(darks_on(bay[seat], WAITING_DIM) == (seat != BOT), "black at the alpha of weapon select lies over the ready bays alone");
+    Test_Check(darks_on(grid, WAITING_DIM) == 1, "and over the grid");
+    Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ADJUST, "a panel that stands turns");
+
+    s_game.seat[BOT].step = SELECT_STEP_TEAM;
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the skin is taken");
+    step_panels(2);
+    draw_page(assets);
+    Test_Check(s_drawn.panel[PANEL_LINE] == 1 && darks_on(grid, WAITING_DIM) == 1, "the next row comes on glass that stands, in the same dark");
+    step_panels(STEPS_PANEL);
+
+    s_game.seat[BOT].step = SELECT_STEP_FIGHTER;
+    Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "back closes it");
+    step_panels(1);
+    draw_page(assets);
+    Test_Check(s_drawn.panel[PANEL_LINE] == 1 && darks_on(bay[0], WAITING_DIM) == 0, "the panel folds while the light comes back");
+    step_panels(STEPS_PANEL);
+    draw_page(assets);
+    Test_Check(s_drawn.panel[PANEL_LINE] == 0 && darks_on(grid, WAITING_DIM) == 0, "and is gone");
+    draw_everywhere(assets, "character select after a panel");
+    s_drives[0] = 0;
+    memset(&s_game, 0, sizeof s_game);
+}
+
+/** Two who choose at once have a panel each in their own bay over a grid that keeps its light. The pointer is held by the panel of its
+ * player, and a press outside closes that one alone while the others go on. */
+static void check_panels_apart(const UI_Assets *assets) {
+    const MwuiRect grid = {900.0f, 800.0f, 1020.0f, 860.0f};
+    MwuiRect bay[SELECT_CORNERS];
+    seat_ready_and_one(0, SELECT_STEP_SKIN);
+    s_game.seat[1].choosing = true;
+    s_game.seat[1].step = SELECT_STEP_TEAM;
+    s_game.seat[2].choosing = true;
+    s_game.seat[2].step = SELECT_STEP_FIGHTER;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    draw_everywhere(assets, "character select with two panels");
+    for (int i = 0; i < SELECT_CORNERS; i++)
+        Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + i, 1920.0f, 1080.0f, &bay[i]) == MOTECH_OK, "every seat has a bay");
+    Test_Check(s_drawn.panel[PANEL_LINE] == 0 && s_drawn.panel[PANEL_LINE_SMALL] == 2, "each has its own small panel");
+    Test_Check(darks_on(bay[3], WAITING_DIM) == 1 && darks_on(bay[0], WAITING_DIM) == 0 && darks_on(bay[1], WAITING_DIM) == 0 &&
+                   darks_on(bay[2], WAITING_DIM) == 0 && darks_on(grid, WAITING_DIM) == 0,
+               "the one who is ready is dark, and the grid is light for the one who still chooses there");
+    UI_SceneRow cell;
+    Test_Check(row_of(UI_SELECT_ID_CHARACTER_CELL + 4, &cell), "a portrait stands beside them");
+    const float x = 0.5f * (cell.x0 + cell.x1), y = 0.5f * (cell.y0 + cell.y1);
+    Test_Check(point_with(MOTECH_POINTER_MOVE, x, y).kind == MWUI_ACT_NONE, "the pointer takes no portrait past the panel of its player");
+    const MwuiAction left = press_at(x, y);
+    Test_Check(left.kind == MWUI_ACT_BACK && left.seat == 0, "a press there closes that panel");
+    Test_Check(point_with(MOTECH_POINTER_RELEASE, x, y).kind == MWUI_ACT_NONE, "and picks nothing as it is let go");
+    Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 2, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_FOCUS && s_action.seat == 2,
+               "the pad of another player walks the grid meanwhile");
+    Test_Check(UI_ScreenInput(MWUI_IN_RIGHT, 1, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ADJUST && s_action.id == UI_SELECT_ID_CHARACTER_ROW + 1,
+               "and that of a third turns its own panel");
+    s_drives[0] = 0;
+    memset(&s_game, 0, sizeof s_game);
 }
 
 /** Which places of the fake cast did not load. */
@@ -2504,57 +2612,82 @@ static void check_steel(const UI_Assets *assets) {
     Test_Check(fabsf((wide.x1 - wide.x0) - 1920.0f) <= 2.0f, "a console page stops widening at 16:9");
 }
 
-/** Checks the selector of what is chosen for a bot: left and right turn it, a press in its middle takes it and one at its ends turns it.
- * A secondary press turns it back, save at its right end, where it does nothing. The pointer brings an outline of the whole plate, and at
- * an end one of the arrow. */
-static void check_choice(const UI_Assets *assets, int bot, MwuiRect bay) {
-    static constexpr float ROUNDING = 2.0f; /* a 3D box ends on whole pixels inside its bay */
-    enum { OUTLINE = 0xEE9C00, SIDES = 4 };
-    static const SelectStep steps[] = {SELECT_STEP_LEVEL, SELECT_STEP_SKIN, SELECT_STEP_TEAM};
+/** Gives the middle of a box in shares of the window. */
+static MoTechPointerPoint middle_of_box(MwuiRect at) {
+    return (MoTechPointerPoint){0.5f * (at.x0 + at.x1), 0.5f * (at.y0 + at.y1)};
+}
+
+/** Draws the page with the pointer where it is and checks which lights of the panel show, and that nothing has an outline. */
+static void check_lights(const UI_Assets *assets, int bar, int left, int right) {
+    const MwuiRect all = {0.0f, 0.0f, 1920.0f, 1080.0f};
+    MwuiRect found;
+    draw_page(assets);
+    Test_Check(s_drawn.panel[PANEL_BAR_LIT] == bar && s_drawn.panel[PANEL_LIT_LEFT] == left && s_drawn.panel[PANEL_LIT_RIGHT] == right,
+               "the part under the pointer alone has its light");
+    Test_Check(fills_in(all, OUTLINE, &found) == 0, "and no option has a line round it");
+}
+
+/**
+ * Checks the panel of what is chosen for a bot: left and right turn it, a press on it or on the fighter takes it, a press on an arrow turns
+ * it and a secondary press turns it back on both arrows too. A press anywhere else goes back. The bar is yellow under the pointer
+ * and an arrow glows.
+ */
+static void check_choice(const UI_Assets *assets, int bot, bool large) {
+    static const SelectStep steps[] = {SELECT_STEP_SKIN, SELECT_STEP_TEAM, SELECT_STEP_LEVEL};
     const int choice = UI_SELECT_ID_CHARACTER_ROW + bot, take_row = UI_SELECT_ID_CHARACTER_TAKE + bot;
-    UI_SceneRow row, middle;
-    MwuiRect plate, found;
+    UI_SceneRow row, fighter;
+    MwuiRect bay;
     const int hand = s_drives[0];
     s_drives[0] = bot;
     for (size_t i = 0; i < sizeof steps / sizeof steps[0]; i++) {
         s_game.seat[bot].step = steps[i];
         open_page(UI_SELECT_OWNER_CHARACTER);
-        Test_Check(row_of(choice, &row) && row_of(take_row, &middle) && UI_SceneFocus(UI_LAYER_MENU) == choice,
-                   "the cursor stands on the one selector, which has a middle and two ends");
-        Test_Check(row.x0 < middle.x0 && row.x1 > middle.x1 && row.x0 * 1920.0f >= bay.x0 - ROUNDING &&
-                       row.x1 * 1920.0f <= bay.x1 + ROUNDING && row.y1 * 1080.0f <= bay.y1 + ROUNDING && row.y0 * 1080.0f > 0.5f * (bay.y0 + bay.y1),
-                   "along the foot of the window");
-        memset(&s_drawn, 0, sizeof s_drawn);
-        s_words_in = (MwuiRect){row.x0 * 1920.0f, row.y0 * 1080.0f, row.x1 * 1920.0f, row.y1 * 1080.0f};
-        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && fills_in(bay, CHOICE_PLATE, &plate) == 1, "one selector draws");
-        const MwuiRect around = {plate.x0 - 1.0f, plate.y0 - 1.0f, plate.x1 + 1.0f, plate.y1 + 1.0f};
-        Test_Check((s_drawn.words.x1 > s_drawn.words.x0) == (steps[i] != SELECT_STEP_TEAM), "with a word, or the signs of the teams");
+        Test_Check(row_of(choice, &row) && row.picks && UI_SceneFocus(UI_LAYER_MENU) == choice, "the cursor stands on the one panel");
+        Test_Check(row_of(take_row, &fighter) == large && UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW + bot, 1920.0f, 1080.0f, &bay) == MOTECH_OK,
+                   "and its fighter takes a press of its own beside the large one");
+        const MoTechPointerPoint middle = middle_of_box((MwuiRect){row.x0, row.y0, row.x1, row.y1});
+        Test_Check(large ? fabsf(middle.x - 0.5f) < 0.002f : fabsf(middle.x * 1920.0f - 0.5f * (bay.x0 + bay.x1)) < 2.0f,
+                   "it stands in the middle of the screen, or in the bay");
+        const MoTechPointerPoint ends[2] = {middle_of_box(row.back), middle_of_box(row.on)};
+        Test_Check(ends[0].x < middle.x && ends[1].x > middle.x && fabsf(ends[0].y - ends[1].y) < 1e-4f, "it has an arrow at each end");
+        draw_page(assets);
+        Test_Check(s_drawn.panel[large ? PANEL_LINE : PANEL_LINE_SMALL] == 1 && s_drawn.panel[PANEL_LEFT] == 1 && s_drawn.panel[PANEL_RIGHT] == 1,
+                   "one panel draws");
         for (int way = 0; way < 2; way++) {
+            const int by = way == 0 ? -1 : 1;
             Test_Check(UI_ScreenInput(way == 0 ? MWUI_IN_LEFT : MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ADJUST &&
-                           s_action.id == choice && s_action.delta == (way == 0 ? -1 : 1) && s_action.seat == bot,
+                           s_action.id == choice && s_action.delta == by && s_action.seat == bot,
                        "a pad turns it");
-            const float end = 0.5f * (way == 0 ? row.x0 + middle.x0 : middle.x1 + row.x1), level = 0.5f * (row.y0 + row.y1);
-            const MwuiAction turned = press_at(end, level);
-            (void)point_with(MOTECH_POINTER_RELEASE, end, level);
-            Test_Check(turned.kind == MWUI_ACT_ADJUST && turned.id == choice && turned.delta == (way == 0 ? -1 : 1), "and so does the pointer at an end");
-            const MwuiAction back = point_with(MOTECH_POINTER_BACK, end, level);
-            Test_Check(way == 0 ? back.kind == MWUI_ACT_ADJUST && back.id == choice && back.delta == -1 : back.kind == MWUI_ACT_NONE,
-                       "a secondary press turns it back on the left arrow and does nothing on the right one");
-            memset(&s_drawn, 0, sizeof s_drawn);
-            Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && fills_in(around, OUTLINE, &found) == 2 * SIDES,
-                       "the plate and the arrow under the pointer have an outline each");
+            const MwuiAction turned = press_at(ends[way].x, ends[way].y);
+            (void)point_with(MOTECH_POINTER_RELEASE, ends[way].x, ends[way].y);
+            Test_Check(turned.kind == MWUI_ACT_ADJUST && turned.id == choice && turned.delta == by, "and so does the pointer on an arrow");
+            check_lights(assets, 0, way == 0, way == 1);
+            const MwuiAction back = point_with(MOTECH_POINTER_BACK, ends[way].x, ends[way].y);
+            Test_Check(back.kind == MWUI_ACT_ADJUST && back.id == choice && back.delta == -1, "a secondary press turns it back on either arrow");
         }
-        const float across = 0.5f * (middle.x0 + middle.x1), down = 0.5f * (middle.y0 + middle.y1);
-        const MwuiAction back = point_with(MOTECH_POINTER_BACK, across, down);
+        const float level = ends[0].y;
+        const MwuiAction back = point_with(MOTECH_POINTER_BACK, middle.x, level);
         Test_Check(back.kind == MWUI_ACT_ADJUST && back.id == choice && back.delta == -1, "between them it turns it back");
-        memset(&s_drawn, 0, sizeof s_drawn);
-        Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && fills_in(around, OUTLINE, &found) == SIDES,
-                   "and there the plate alone has an outline");
-        const MwuiAction taken = click_button(across, down);
-        Test_Check(taken.kind == MWUI_ACT_ACTIVATE && taken.id == take_row, "the pointer takes it in the middle");
-        Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE && s_action.id == choice, "and accept anywhere");
+        check_lights(assets, 1, 0, 0);
+        const MwuiAction taken = press_at(middle.x, level);
+        (void)point_with(MOTECH_POINTER_RELEASE, middle.x, level);
+        Test_Check(taken.kind == MWUI_ACT_ACTIVATE && taken.id == choice, "the pointer takes it in the middle");
+        const float across = 0.5f * (bay.x0 + bay.x1) / 1920.0f, high = (bay.y0 + 0.25f * (bay.y1 - bay.y0)) / 1080.0f;
+        const MwuiAction first = press_at(across, high), let_go = point_with(MOTECH_POINTER_RELEASE, across, high);
+        const MwuiAction on_fighter = large ? let_go : first;
+        Test_Check(on_fighter.kind == MWUI_ACT_ACTIVATE && on_fighter.id == (large ? take_row : choice), "and on the fighter");
+        Test_Check(UI_ScreenInput(MWUI_IN_ACCEPT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE && s_action.id == choice, "accept takes it");
+        /* a corner of the window, then the lowest portrait of the grid */
+        static const float outside[][2] = {{0.01f, 0.01f}, {0.5f, 0.9f}};
+        for (size_t at = 0; at < sizeof outside / sizeof outside[0]; at++) {
+            const float x = outside[at][0], y = outside[at][1];
+            Test_Check(point_with(MOTECH_POINTER_MOVE, x, y).kind == MWUI_ACT_NONE, "outside it the pointer takes nothing");
+            check_lights(assets, 0, 0, 0);
+            Test_Check(press_at(x, y).kind == MWUI_ACT_BACK && point_with(MOTECH_POINTER_RELEASE, x, y).kind == MWUI_ACT_NONE, "a press there goes back, once");
+            Test_Check(point_with(MOTECH_POINTER_BACK, x, y).kind == MWUI_ACT_BACK, "and so does a secondary one");
+        }
+        Test_Check(UI_ScreenInput(MWUI_IN_BACK, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_BACK && s_action.seat == bot, "as back does");
     }
-    s_words_in = (MwuiRect){0};
     s_drives[0] = hand;
 }
 
@@ -2574,7 +2707,7 @@ static void check_corners(const UI_Assets *assets) {
 
     /* Two players who are ready and the bots that share their corners, one of them chosen now. */
     for (int i = 0; i < UI_SELECT_SEATS; i++)
-        s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i == 5 || i == 6, .idle = i == 6, .cell = i, .costumes = 2, .barred = -1,
+        s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i == 5 || i == 6, .idle = i == 6, .cell = i, .costumes = 2,
                                          .step = i == 5 ? SELECT_STEP_LEVEL : SELECT_STEP_DONE,
                                          .leveled = i >= 2, .level = 1, .name = "TUROK", .number = i + 1};
     s_game.teams = 4;
@@ -2609,7 +2742,11 @@ static void check_corners(const UI_Assets *assets) {
                    "with the sign of its team alone, and no word");
     }
     s_words_in = (MwuiRect){0};
-    check_choice(assets, 5, bay[5]);
+    check_choice(assets, 5, true);
+    s_game.seat[6].idle = false; /* somebody else is chosen for, so the panel stands in the bay */
+    check_choice(assets, 5, false);
+    s_game.seat[6].idle = true;
+    s_game.seat[5].step = SELECT_STEP_LEVEL;
 
     /* The bot is locked in: the two windows tween to halves for as long as the flash lasts. */
     s_drives[0] = 5;
@@ -2670,7 +2807,7 @@ static void check_bot_turn(const UI_Assets *assets) {
             s_game.open[i] = true;
         for (int i = 0; i < SELECT_CORNERS; i++)
             s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i > 0, .idle = i > 0, .cell = i, .costumes = 2, .leveled = i > 0,
-                                             .level = 1, .barred = -1, .name = "TUROK"};
+                                             .level = 1, .name = "TUROK"};
         s_drives[0] = 0;
         open_page(UI_SELECT_OWNER_CHARACTER);
         const MwuiRect whole = portrait_at(assets, bot);
@@ -2696,42 +2833,23 @@ static void check_bot_turn(const UI_Assets *assets) {
     memset(&s_game, 0, sizeof s_game);
 }
 
-/** The team step shows the signs of the teams a fighter may join, its own in a frame. The last fighter does not see the team of all others. */
+/** The team row shows the sign of the team that is chosen now and no other one. */
 static void check_team_step(const UI_Assets *assets) {
-    enum { TEAMS = 4, MANY = 6, FRAME = 0xE09A1C };
+    enum { TEAMS = 4, MANY = 6 };
+    const MwuiRect middle = {690.0f, 440.0f, 1232.0f, 632.0f};
     MwuiRect found;
-    for (int barred = -1; barred < TEAMS; barred++) {
-        for (int team = 0; team < TEAMS; team++) {
-            if (team == barred)
-                continue;
-            memset(&s_game, 0, sizeof s_game);
-            for (int i = 0; i < UI_SELECT_ROSTER; i++)
-                s_game.open[i] = true;
-            for (int i = 0; i < SELECT_CORNERS; i++)
-                s_game.seat[i] = (UI_SelectSeat){.seated = true, .choosing = i == 0, .cell = i, .costumes = 1, .barred = barred,
-                                                 .step = i == 0 ? SELECT_STEP_TEAM : SELECT_STEP_DONE, .team = i == 0 ? team : (barred + TEAMS) % TEAMS, .name = "TUROK"};
-            s_game.teams = TEAMS;
-            open_page(UI_SELECT_OWNER_CHARACTER);
-            const MwuiRect bay = portrait_at(assets, 0);
-            for (int other = 0; other < TEAMS; other++)
-                Test_Check(fills_in(bay, Team_Look((uint32_t)other).rgb, &found) == (other != barred), "each team it may join has its sign");
-            MwuiRect own = {0}, frame = {0};
-            Test_Check(fills_in(bay, Team_Look((uint32_t)team).rgb, &own) == 1, "the own one among them");
-            bool framed = false;
-            for (int i = 0; i < s_drawn.fills; i++) {
-                frame = s_drawn.fill[i].at;
-                framed = framed || (s_drawn.fill[i].rgb == FRAME && frame.x0 < own.x0 && frame.x1 > own.x1 && frame.y0 < own.y0 && frame.y1 > own.y1);
-            }
-            Test_Check(framed, "in a frame");
-        }
+    for (int team = 0; team < MANY; team++) {
+        const int teams = team < TEAMS ? TEAMS : MANY;
+        seat_ready_and_one(0, SELECT_STEP_TEAM);
+        s_game.teams = teams;
+        s_game.seat[0].team = team;
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        draw_page(assets);
+        for (int other = 0; other < teams; other++)
+            Test_Check(fills_in(middle, Team_Look((uint32_t)other).rgb, &found) == (other == team), "the panel shows its own team alone");
     }
     draw_everywhere(assets, "character select with teams");
-    s_game.teams = MANY;
-    s_game.seat[0].barred = -1;
-    s_game.seat[0].team = MANY - 1;
-    open_page(UI_SELECT_OWNER_CHARACTER);
-    draw_everywhere(assets, "character select with more teams than signs");
-    Test_Check(fills_in(portrait_at(assets, 0), Team_Look(MANY - 1).rgb, &found) == 1, "the last of many teams shows");
+    s_drives[0] = 0;
     memset(&s_game, 0, sizeof s_game);
 }
 
@@ -2916,7 +3034,8 @@ int main(int argc, char **argv) {
     check_corners(assets);
     check_bot_turn(assets);
     check_team_step(assets);
-    check_skin_step(assets);
+    check_panel_way(assets);
+    check_panels_apart(assets);
     check_page_arrows(assets);
     check_notice(assets);
     check_notice_click();

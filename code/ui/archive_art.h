@@ -48,8 +48,6 @@
 /* The arrows of a selector, pointing left and right: 4 cells wide and 10 tall. */
 #define UI_ART_ARROW_LEFT "0195"
 #define UI_ART_ARROW_RIGHT "0196"
-#define UI_ART_INK_ARROW_LEFT "ink/ui/" UI_ART_ARROW_LEFT
-#define UI_ART_INK_ARROW_RIGHT "ink/ui/" UI_ART_ARROW_RIGHT
 
 /* The Controller Pak pages: the two halves of the steel square with the bar on each side of it, the lined glow inside its left
  * and right edge, the boxed icons and the arrows of the name entry. The two upright arrows are one picture. */

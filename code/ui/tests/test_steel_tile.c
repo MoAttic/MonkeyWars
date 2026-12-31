@@ -113,105 +113,14 @@ static void check_frame(void) {
     Test_Check(fabsf(area - (k_box.w * k_box.h - (k_box.w - 2.0f * side) * (k_box.h - 2.0f * side))) < 1e-3f, "no two sides overlap");
 }
 
-/** A selector has its word in white on a plate of black glass between two arrows, or room for a picture there. A name has no arrows. */
-static void check_selector(void) {
-    enum { ROW = 7, FACE = 0x08080A };
-    static const char *const words[] = {"=EASY", nullptr};
-    enum { WORDED_NODES = 4 };
-    MwuiNode nodes[STEEL_SELECTOR_NODES];
-    const MwuiNode *left = nullptr, *right = nullptr;
-    for (int i = 0; i < 2; i++) {
-        const SteelSelector selector = {.cells = k_box, .word = words[i], .row = ROW};
-        const int count = SteelTile_BuildSelector(&selector, nodes);
-        int labels = 0;
-        Test_Check(count == WORDED_NODES - i, "the word is all that a picture takes the place of");
-        Test_Check(pictures_of(nodes, count, UI_ART_INK_ARROW_LEFT, &left) == 1 && pictures_of(nodes, count, UI_ART_INK_ARROW_RIGHT, &right) == 1 &&
-                       left->cells.x + left->cells.w < right->cells.x && left->turns_back == ROW && right->turns_back == 0 &&
-                       left->turns_on == 0 && right->turns_on == ROW,
-                   "it has an arrow on each side, the left one turns it back and the right one on");
-        Test_Check(fills_of(nodes, count, FACE) == 1 && nodes[0].rgb == FACE && nodes[0].alpha == 179,
-                   "on one plate the portrait shows through");
-        for (int k = 0; k < count; k++) {
-            Test_Check(inside(nodes[k].cells, k_box), "nothing leaves the selector");
-            if (nodes[k].kind == MWUI_LABEL) {
-                labels++;
-                Test_Check(nodes[k].bank == UI_FONT_STYLE_THIN_WHITE, "the word is white");
-                Test_Check(nodes[k].cells.x >= left->cells.x + left->cells.w && nodes[k].cells.x + nodes[k].cells.w <= right->cells.x,
-                           "the word stands clear of the arrows");
-            }
-        }
-        Test_Check(labels == 1 - i, "one word or none");
-    }
-    const MwuiCells middle = SteelTile_SelectorMiddle(k_box);
-    Test_Check(inside(middle, k_box) && middle.w > 0.0f && middle.x >= left->cells.x + left->cells.w && middle.x + middle.w <= right->cells.x,
-               "the ends with the arrows leave a middle");
-    const SteelSelector name = {.cells = k_box, .word = "=JUGGERNAUT"};
-    const int count = SteelTile_BuildSelector(&name, nodes);
-    Test_Check(count == WORDED_NODES - 2 &&pictures_of(nodes, count, UI_ART_INK_ARROW_LEFT, &left) == 0 &&
-                   pictures_of(nodes, count, UI_ART_INK_ARROW_RIGHT, &right) == 0 && fills_of(nodes, count, FACE) == 1,
-               "a name stands on the same plate with no arrows");
-}
-
-/** Checks the numbered tiles of one selector: one per choice in order, the picked one lit in its frame. */
-static void check_numbered(MwuiCells box, int tiles, int picked) {
-    enum { ROW = 7, MARK = 0xAA8E34 };
-    static const char *const numbers[STEEL_SELECTOR_TILES] = {"=1", "=2", "=3"};
-    MwuiNode nodes[STEEL_SELECTOR_NODES];
-    const SteelSelector selector = {.cells = box, .row = ROW, .count = tiles, .picked = picked, .mark = MARK};
-    const int count = SteelTile_BuildSelector(&selector, nodes);
-    const MwuiNode *left = nullptr, *right = nullptr;
-    Test_Check(pictures_of(nodes, count, UI_ART_INK_ARROW_LEFT, &left) == 1 && pictures_of(nodes, count, UI_ART_INK_ARROW_RIGHT, &right) == 1,
-               "the tiles stand between two arrows");
-    const MwuiNode *label[STEEL_SELECTOR_TILES] = {0};
-    int labels = 0;
-    for (int i = 0; i < count; i++) {
-        Test_Check(inside(nodes[i].cells, box), "nothing leaves the selector");
-        if (nodes[i].kind == MWUI_LABEL) {
-            Test_Check(labels < tiles && strcmp(nodes[i].text_key, numbers[labels]) == 0, "each tile has its number, in order");
-            label[labels++] = &nodes[i];
-        }
-    }
-    Test_Check(labels == tiles, "one tile for each skin");
-    const MwuiNode *steel = nullptr;
-    Test_Check(pictures_of(nodes, count, UI_ART_CONSOLE_LEFT, &steel) == 0, "a numbered tile is a plain plate with no border");
-    for (int i = 0; i < tiles; i++) {
-        const MwuiCells at = label[i]->cells;
-        Test_Check(at.x >= left->cells.x + left->cells.w && at.x + at.w <= right->cells.x, "a tile stands clear of the arrows");
-        Test_Check(i == 0 || label[i - 1]->cells.x + label[i - 1]->cells.w < at.x, "the tiles stand apart from left to right");
-    }
-    Test_Check(fills_of(nodes, count, SteelTile_Paint(STEEL_FACE_LIT).face) == 1 &&
-                   fills_of(nodes, count, SteelTile_Paint(STEEL_FACE_IDLE).face) == tiles - 1,
-               "one tile is lit");
-    Test_Check(fills_of(nodes, count, MARK) == STEEL_FRAME_NODES, "with one frame in the colour of the player");
-    int framed = 0;
-    for (int i = 0; i < count; i++) {
-        framed += nodes[i].kind == MWUI_FILL && nodes[i].rgb == MARK && inside(nodes[i].cells, label[picked]->cells);
-    }
-    Test_Check(framed == STEEL_FRAME_NODES, "the frame lies on the picked tile");
-}
-
-/** A selector of skins shows a numbered tile for each, narrower in a narrow window, and refuses what it cannot show. */
-static void check_numbers(void) {
-    static constexpr MwuiCells wide = {50.0f, 20.0f, 68.0f, 13.0f}, slim = {50.0f, 20.0f, 33.0f, 13.0f};
-    for (int tiles = 1; tiles <= STEEL_SELECTOR_TILES; tiles++) {
-        for (int picked = 0; picked < tiles; picked++) {
-            check_numbered(wide, tiles, picked);
-            check_numbered(slim, tiles, picked);
-        }
-    }
-    MwuiNode nodes[STEEL_SELECTOR_NODES];
-    SteelSelector selector = {.cells = wide, .row = 1, .count = STEEL_SELECTOR_TILES};
-    Test_Check(SteelTile_BuildSelector(&selector, nodes) == STEEL_SELECTOR_NODES, "the most tiles fill the most nodes");
-    selector.picked = STEEL_SELECTOR_TILES;
-    Test_Check(SteelTile_BuildSelector(&selector, nodes) == 0, "a picked tile past the last is refused");
-    selector.picked = -1;
-    Test_Check(SteelTile_BuildSelector(&selector, nodes) == 0, "and one before the first");
-    selector.picked = 0;
-    selector.word = "=EASY";
-    Test_Check(SteelTile_BuildSelector(&selector, nodes) == 0, "and a word beside the tiles");
-    selector.word = nullptr;
-    selector.count = STEEL_SELECTOR_TILES + 1;
-    Test_Check(SteelTile_BuildSelector(&selector, nodes) == 0, "and more tiles than it holds");
+/** A name stands in white on a plate of black glass the portrait shows through, and a plate with no word has room for a picture. */
+static void check_name(void) {
+    enum { FACE = 0x08080A };
+    MwuiNode nodes[STEEL_NAME_NODES];
+    const int count = SteelTile_BuildName(k_box, "=JUGGERNAUT", nodes);
+    Test_Check(count == STEEL_NAME_NODES && fills_of(nodes, count, FACE) == 1 && nodes[0].alpha == 179, "a name has one plate");
+    Test_Check(nodes[1].kind == MWUI_LABEL && nodes[1].bank == UI_FONT_STYLE_THIN_WHITE && inside(nodes[1].cells, k_box), "and one word in white on it");
+    Test_Check(SteelTile_BuildName(k_box, nullptr, nodes) == 1 && fills_of(nodes, 1, FACE) == 1, "a plate for a picture has no word");
 }
 
 /** Gives the way of a colour around the wheel in degrees and how strong it is. */
@@ -271,8 +180,7 @@ int main(void) {
     check_border();
     check_tile();
     check_frame();
-    check_selector();
-    check_numbers();
+    check_name();
     check_colours();
     check_blink();
     return 0;

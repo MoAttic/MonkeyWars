@@ -201,23 +201,23 @@ static void check_places(void) {
                "one who has it alone has all of it");
 }
 
-/** Every fighter goes through the steps it has in one order, and back the same way. */
+/** Every fighter goes through the steps it has in one order: skin, team and level. */
 static void check_steps(void) {
     for (unsigned mask = 0; mask < 8u; mask++) {
-        const SelectNeeds needs = {.level = (mask & 1u) != 0, .skin = (mask & 2u) != 0, .team = (mask & 4u) != 0};
+        const SelectNeeds needs = {.skin = (mask & 1u) != 0, .team = (mask & 2u) != 0, .level = (mask & 4u) != 0};
         SelectStep way[SELECT_STEP_DONE + 1] = {SELECT_STEP_FIGHTER};
         int steps = 1;
-        for (int step = SELECT_STEP_LEVEL; step <= SELECT_STEP_DONE; step++) {
+        for (int step = SELECT_STEP_SKIN; step <= SELECT_STEP_DONE; step++) {
             if (step == SELECT_STEP_DONE || (mask & 1u << (unsigned)(step - 1)) != 0) {
                 way[steps++] = (SelectStep)step;
             }
         }
         for (int i = 0; i + 1 < steps; i++) {
             Test_Check(SelectStep_After(way[i], needs) == way[i + 1], "accept goes on past the steps it does not have");
-            Test_Check(SelectStep_Before(way[i + 1], needs) == way[i], "and back the same way");
         }
-        Test_Check(SelectStep_Before(SELECT_STEP_FIGHTER, needs) == SELECT_STEP_FIGHTER && SelectStep_After(SELECT_STEP_DONE, needs) == SELECT_STEP_DONE,
-                   "nothing comes before the fighter or after the end");
+        Test_Check(SelectStep_Last(needs) == way[steps - 2] && SelectStep_After(SELECT_STEP_DONE, needs) == SELECT_STEP_DONE,
+                   "one who is taken back stands on its last step, and nothing comes after the end");
+        Test_Check(!needs.level || SelectStep_Last(needs) == SELECT_STEP_LEVEL, "the level of a bot is the last one");
     }
 }
 

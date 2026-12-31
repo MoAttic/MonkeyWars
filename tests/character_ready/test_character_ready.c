@@ -483,7 +483,7 @@ static int selector(int seat) {
     return UI_SELECT_ID_CHARACTER_ROW + seat;
 }
 
-/** Accepts what the fighter of a seat stands on: its character, its level, its skin or its team. */
+/** Accepts what the fighter of a seat stands on: its character, its skin, its team or its level. */
 static int take_step(int seat) {
     const SelectionScreenPlayer *entry = &((const SelectionScreenState *)g_characterSelectionMenu)->players[Menu_FirstOnShow() + seat];
     const bool grid = Menu_FighterStep(Menu_FirstOnShow() + seat) == SELECT_STEP_FIGHTER;
@@ -846,9 +846,9 @@ static void check_match_bots(void) {
                "back returns to the character");
     s_turns = 0;
     Test_Check(act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK &&
-                   act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && stands_on(1, ROW_FIRST) &&
-                   act_as(1, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_EIGHTH, 0) == MOTECH_OK,
-               "a press on another portrait takes that one");
+                   act_as(1, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && stands_on(1, ROW_EIGHTH) &&
+                   Menu_FighterStep(1) == SELECT_STEP_LEVEL,
+               "a press on another portrait takes nothing while the panel is open");
     set_level(1, 1);
     s_choices = s_steps = 0;
     check_level_turns();
@@ -989,7 +989,7 @@ static void check_mode_alone(void) {
     Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_KILL_FRIEND, 1) == MOTECH_ERR_INVALID && options->bots == 1, "nobody has a friend");
 }
 
-/** Turns a fighter who is past its character to a team and accepts it. */
+/** Turns a fighter who is past its character to a team and accepts it, and then the level of a bot. */
 static void take_team(int fighter, int team) {
     while (Menu_FighterStep(fighter) != SELECT_STEP_TEAM) {
         Test_Check(take_step(fighter) == MOTECH_OK && entry_of(fighter)->selectionState == 1, "nobody is ready without a team");
@@ -1000,6 +1000,25 @@ static void take_team(int fighter, int team) {
     Test_Check(entry_of(fighter)->team == team && entry_of(fighter)->selectionState == 1 &&
                    act_as(fighter, MWUI_ACT_ACTIVATE, selector(fighter), 0) == MOTECH_OK,
                "the selector turns to a team and accept takes it");
+    if (entry_of(fighter)->leveled) {
+        Test_Check(Menu_FighterStep(fighter) == SELECT_STEP_LEVEL && entry_of(fighter)->selectionState == 1 && take_step(fighter) == MOTECH_OK,
+                   "the level of a bot comes after its team, as its last choice");
+    }
+}
+
+/** Back closes the panel of a bot from its team and from its level alike, and what was chosen stays for the next time. */
+static void check_back_from_every_row(int bot) {
+    const SelectStep rows[] = {SELECT_STEP_TEAM, SELECT_STEP_LEVEL};
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        while (Menu_FighterStep(bot) != rows[i]) {
+            Test_Check(take_step(bot) == MOTECH_OK && entry_of(bot)->selectionState == 1, "the bot goes on to the row");
+        }
+        Test_Check(act_as(bot, MWUI_ACT_ADJUST, selector(bot), 1) == MOTECH_OK, "the row turns");
+        const int team = entry_of(bot)->team, level = entry_of(bot)->level;
+        Test_Check(act_as(bot, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(bot) == SELECT_STEP_FIGHTER && entry_of(bot)->selectionState == 1,
+                   "back leads from every row to the characters");
+        Test_Check(entry_of(bot)->team == team && entry_of(bot)->level == level, "and keeps what was chosen");
+    }
 }
 
 /** Chooses the characters of two players and a bot and a team for each, which leads to the racks. */
@@ -1036,9 +1055,10 @@ static void check_mode_in_teams(void) {
                "back returns to the character");
 
     take_team(0, 0);
-    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[2].barred < 0, "with one of three ready every team is open");
+    Test_Check(Menu_BarredTeam(2) < 0, "with one of three ready every team is open");
     take_team(1, 0);
-    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[2].barred == 0 && entry_of(2)->team != 0, "the last one stands off the team of all others");
+    Test_Check(Menu_BarredTeam(2) == 0 && entry_of(2)->team != 0, "the last one stands off the team of all others");
+    check_back_from_every_row(2);
     while (Menu_FighterStep(2) != SELECT_STEP_TEAM) {
         Test_Check(take_step(2) == MOTECH_OK, "the bot goes on to its team");
     }

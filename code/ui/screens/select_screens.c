@@ -1044,6 +1044,9 @@ static MwuiNode build_panel(const UI_SelectState *state, int seat, RackFit fit) 
     static char words[UI_SELECT_SEATS][2][UI_SELECT_TEXT];
     const GlassPanel *panel = &s_panels[seat];
     const UI_SelectSeat *entry = &state->seat[seat];
+    if (panel->phase == GLASS_PANEL_SHUT) {
+        return (MwuiNode){.kind = MWUI_PAGE};
+    }
     const BayView bay = Rack_Bay(seat, fit), window = seat_window(seat, fit);
     const MwuiCells sign = GlassPanel_Sign(panel, &bay);
     const GlassPanelRow now = panel_row(entry, panel->row, sign, words[seat][0]), before = panel_row(entry, panel->before, sign, words[seat][1]);

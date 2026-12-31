@@ -333,9 +333,14 @@ static void check_level_selector(const UI_Assets *assets)
     s_game = (UI_SelectState){0};
     s_game.seat[0] = (UI_SelectSeat){.seated = true, .number = 1, .costumes = 1, .name = "ADON"};
     s_game.seat[2] = (UI_SelectSeat){.seated = true, .choosing = true, .step = SELECT_STEP_LEVEL, .number = 3, .leveled = true, .level = 1,
-                                     .barred = -1, .costumes = 1, .name = "BASTILLE"};
+                                     .costumes = 1, .name = "BASTILLE"};
     s_drives[0] = 2;
     open_screen(assets, UI_SELECT_OWNER_CHARACTER);
+    Test_Check(!spelled("NORMAL") && press(MWUI_IN_RIGHT, 0) == 0, "the panel opens once the page stands, and takes no press before");
+    for (int i = 0; i < 8; i++)
+        Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK, "the panel opens");
+    draw(assets, 640.0f, 480.0f, "the panel draws");
+    Test_Check(spelled("DIFFICULTY") && press(MWUI_IN_RIGHT, 0) == 1 && s_action.kind == MWUI_ACT_ADJUST, "it says what is chosen, and turns");
     Test_Check(!spelled("READY") && spelled("NORMAL") && !spelled("EASY") && !spelled("HARD"), "the level in force shows its word, and nobody else has one");
     Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_ROW + 2), "the level takes the cursor");
     Test_Check(press(MWUI_IN_OPTIONS, 0) == 1 && s_action.kind == MWUI_ACT_ACTIVATE && s_action.id == UI_SELECT_ID_CATEGORY,
@@ -581,7 +586,7 @@ static UI_Assets *fixture_assets(void)
         Test_Text(key, sizeof key, "%04d", i);
         Test_Check(UI_AssetsAddImage(assets, key, &one) == MOTECH_OK, "a picture joins the set");
     }
-    static const char *const inks[] = {UI_ART_INK_CURSOR, UI_ART_INK_ARROW_LEFT, UI_ART_INK_ARROW_RIGHT, UI_ART_INK_OK, "ink/ui/0000",
+    static const char *const inks[] = {UI_ART_INK_CURSOR, UI_ART_INK_OK, "ink/ui/0000",
                                        UI_ART_CONSOLE_PLAIN_LEFT, UI_ART_CONSOLE_PLAIN_RIGHT,
                                        "ink/ui/0095", "ink/ui/0096", "ink/ui/0097", "ink/ui/0098", "ink/ui/0099"};
     for (size_t i = 0; i < sizeof inks / sizeof inks[0]; i++)

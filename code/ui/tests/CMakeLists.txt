@@ -47,6 +47,8 @@ ui_unit(flicker test_ui_flicker.c "${UI_SRC}/mwui_flicker.c")
 ui_unit(glass test_ui_glass.c "${UI_SRC}/ui_glass.c" "${UI_SRC}/menu_transition.c" "${UI_SRC}/mwui_theme.c")
 ui_unit(mark test_ui_mark.c "${UI_SRC}/ui_mark.c")
 ui_unit(shade test_ui_shade.c "${UI_SRC}/ui_shade.c")
+ui_unit(glass_shade test_glass_shade.c "${UI_SRC}/glass_shade.c")
+ui_unit(glass_panel test_glass_panel.c "${UI_SRC}/screens/glass_panel.c" "${UI_SRC}/menu_transition.c")
 
 # The units that run on the slice libraries: the UI itself and the asset readers it calls.
 if(TARGET rw_ui)

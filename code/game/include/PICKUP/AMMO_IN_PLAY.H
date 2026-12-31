@@ -34,8 +34,13 @@ static inline bool Ammo_HeldFires(const SharedPlayer *player, s32 number, s32 st
     if (record == NULL) {
         return false;
     }
-    if (record->operations != NULL && record->operations->pool != NULL) {
-        return Ammo_PackDraws(record->operations->pool, PACK_AMMO_NONE, store);
+    if (record->operations != NULL) {
+        for (size_t mode = 0; mode < sizeof record->operations->pools / sizeof record->operations->pools[0]; mode++) {
+            const Pack_AmmoPool *pool = record->operations->pools[mode];
+            if (pool != NULL && Ammo_PackDraws(pool, PACK_AMMO_NONE, store)) {
+                return true;
+            }
+        }
     }
     /* Each class leads with the number of its store. */
     const void *const classes[] = {record->classes.weaponClass, record->classes.alternateClass, record->classes.thirdClass};
@@ -68,7 +73,12 @@ static inline bool Ammo_LyingFires(void *item, s32 store) {
         return row->ammoSlot == store;
     }
     const Pack_Weapon *weapon = Pack_ArsenalByNumber((int)number);
-    return weapon != NULL && Ammo_PackDraws(weapon->spec.ammo.pool, weapon->spec.ammo.store, store);
+    if (weapon == NULL) {
+        return false;
+    }
+    const Pack_AmmoPool *second = weapon->spec.modes[1].pool;
+    return Ammo_PackDraws(weapon->spec.ammo.pool, weapon->spec.ammo.store, store) ||
+           (second != NULL && Ammo_PackDraws(second, PACK_AMMO_NONE, store));
 }
 
 /** Tells whether a weapon that lies in the arena fires from a store: one placed in a sector or one that was spawned. */

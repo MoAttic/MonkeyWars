@@ -287,7 +287,7 @@ static void check_ammo_in_play(void)
 
     /* A pack weapon draws on the store its pool falls back to. */
     static Pack_AmmoPool cells = {.id = "cells", .max = 10, .fallback = PACK_AMMO_ENERGY};
-    static WeaponOperations pooled = {.pool = &cells};
+    static WeaponOperations pooled = {.pools = {&cells}};
     static WeaponRecord cell_gun = {.operations = &pooled};
     reset_match_player();
     player.packs[0] = (WeaponHeld){.record = &cell_gun, .number = WEAPON_COUNT + 42, .owned = 1};

@@ -33,7 +33,7 @@ is `move-` and four digits. A character that lacks a named move is refused with 
 
 `shoot` is the kick of a gun and adds to the upper body. `swing`, `stab` and `throw` are whole poses that take the upper body over for
 their length and give it back, while the legs go on. The weapon says which of the four an attack plays
-([Attacks](ModPackWeapons.md#attacks)). A hit falls as the attack starts, so let the blow land within the first fifth of a second.
+([Attacks](ModPackWeaponModes.md#attacks)). A hit falls as the attack starts, so let the blow land within the first fifth of a second.
 A fist holds a blade across the hand, so in `swing` the weapon leans 45 degrees from +z of `tag_weapon` toward its +y. In `stab` and
 `throw` it stays along +z.
 

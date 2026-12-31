@@ -20,7 +20,9 @@ extern "C" {
 enum { PACK_WEAPON_FIRST = 64, PACK_WEAPON_LAST = INT16_MAX };
 
 /** The pictures of a weapon that a page or the match can show. */
-typedef enum Pack_WeaponPicture { PACK_PICTURE_ICON, PACK_PICTURE_ALT_ICON, PACK_PICTURE_AMMO, PACK_PICTURE_CROSSHAIR, PACK_PICTURE_COUNT } Pack_WeaponPicture;
+typedef enum Pack_WeaponPicture {
+    PACK_PICTURE_ICON, PACK_PICTURE_ALT_ICON, PACK_PICTURE_AMMO, PACK_PICTURE_ALT_AMMO, PACK_PICTURE_CROSSHAIR, PACK_PICTURE_COUNT
+} Pack_WeaponPicture;
 
 /* A picture has a number too, beside the numbers of the game's own sprites: PACK_PICTURE_FIRST, then PACK_PICTURE_COUNT for
  * each weapon of the row, up to PACK_PICTURE_LAST. */

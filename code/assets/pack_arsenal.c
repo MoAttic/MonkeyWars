@@ -186,7 +186,7 @@ const char *Pack_ArsenalPicture(int picture) {
     if (!weapon)
         return nullptr;
     const char *const paths[PACK_PICTURE_COUNT] = {weapon->spec.icon, weapon->spec.alt_icon, weapon->spec.ammo_icon,
-                                                   weapon->spec.crosshair};
+                                                   weapon->spec.alt_ammo_icon, weapon->spec.crosshair};
     const char *path = paths[from % PACK_PICTURE_COUNT];
     return path[0] ? path : nullptr;
 }

@@ -38,8 +38,8 @@
 #include "renderer/r_smoke.h"
 #include "tests/test_check.h"
 
-enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN, TWIN, RAZOR };
-enum { WEAPONS = 5, TRACK_BYTES = 16 + 4 * 28, HELD_FIRE = 0x2000, TOGGLE = 0x4000 };
+enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN, TWIN, RAZOR, TEK };
+enum { WEAPONS = 6, TRACK_BYTES = 16 + 4 * 28, HELD_FIRE = 0x2000, TOGGLE = 0x4000 };
 
 /* ---- the globals of the game ---- */
 
@@ -66,7 +66,8 @@ EquipmentScreen *g_equipmentAndResultsScreen;
 
 /* ---- one pack with its weapons. Two of them stay hidden but for the tests that show them ---- */
 
-static const Pack_AmmoPool s_pools[] = {FX_ARMS_POOL};
+static const Pack_AmmoPool s_pools[] = {
+    FX_ARMS_POOL, {.id = "tek", .title = "Tek", .kind = PACK_POOL_POWER_PICKUP, .max = 5, .start = 2, .pickup_amount = 2}};
 static Pack_Weapon s_weapons[WEAPONS];
 static Pack_Additive s_pack = {.id = "zest", .weapons = s_weapons, .weapon_count = WEAPONS};
 
@@ -347,9 +348,15 @@ void Events_ApplyDamageEvent(LevelActor *victim, LevelActor *damager, s32 kind, 
 static const char s_document[] = "{" FX_ARMS_HEAD("zapper") FX_ARMS_USE("cells") FX_ARMS_VIEW("low", "models/zest/view_low.glb") FX_ARMS_FILES
     FX_ARMS_HIGH FX_ARMS_PLACES FX_ARMS_AMMO FX_ARMS_MODES FX_ARMS_BOT "}";
 
+/* A weapon whose second button turns to another ammunition, as the Tek arrows of a bow. */
+static const char s_swapper[] = "{" FX_ARMS_HEAD("zapper") FX_ARMS_USE("cells") FX_ARMS_FILES FX_ARMS_HIGH FX_ARMS_PLACES
+    "\"ammo\":{\"magazine\":0,\"reload_seconds\":0},"
+    "\"second_button\":\"ammo_swap\",\"alt_ammo_icon\":\"images/zest/icon.png\",\"modes\":[" FX_ARMS_MODE("hitscan", "single", "0", "")
+    "," FX_ARMS_MODE("hitscan", "single", "0", ",\"ammo_pool\":\"tek\"") "]," FX_ARMS_BOT "}";
+
 static void fill_pack(void) {
-    static const char *const ids[WEAPONS] = {"zapper", "bolt", "broken", "twin", "razor"};
-    static const Pack_WeaponSource source = {.has = named, .pools = s_pools, .pool_count = 1};
+    static const char *const ids[WEAPONS] = {"zapper", "bolt", "broken", "twin", "razor", "tek"};
+    static const Pack_WeaponSource source = {.has = named, .pools = s_pools, .pool_count = 2};
     const uint32_t words[3] = {1, 2, 6};
     static const uint8_t magic[4] = {'M', 'T', 'C', 'L'};
     memcpy(s_track, magic, sizeof magic);
@@ -361,7 +368,8 @@ static void fill_pack(void) {
     for (size_t i = 0; i < WEAPONS; i++) {
         char why[256];
         Pack_Weapon *weapon = &s_weapons[i];
-        Test_Check(Pack_WeaponParse(i == 0 ? s_document : FX_ARMS, strlen(i == 0 ? s_document : FX_ARMS), "zapper", &source, &weapon->spec, why, sizeof why) == MOTECH_OK, why);
+        const char *const document = i == 0 ? s_document : i == TEK - PACK_WEAPON_FIRST ? s_swapper : FX_ARMS;
+        Test_Check(Pack_WeaponParse(document, strlen(document), "zapper", &source, &weapon->spec, why, sizeof why) == MOTECH_OK, why);
         Com_Text(weapon->id, sizeof weapon->id, "%s", ids[i]);
         Com_Text(weapon->pack, sizeof weapon->pack, "zest");
         Com_Text(weapon->name, sizeof weapon->name, "zest:%s", ids[i]);
@@ -369,6 +377,11 @@ static void fill_pack(void) {
     }
     s_weapons[1].spec.keys = PACK_KEYS_POWER;
     s_weapons[1].spec.ammo = (Pack_WeaponAmmo){.store = PACK_AMMO_ENERGY, .start = 10, .pickup = 2};
+    for (size_t m = 0; m < PACK_WEAPON_MODES; m++) {
+        s_weapons[1].spec.modes[m].store = PACK_AMMO_ENERGY;
+        s_weapons[1].spec.modes[m].pool = NULL;
+    }
+    s_weapons[TEK - PACK_WEAPON_FIRST].spec.keys = PACK_KEYS_COUNT; /* no loadout, pickup or bot draws it */
     s_weapons[2].spec.keys = PACK_KEYS_EXPLOSIVES;
     s_weapons[3].spec.keys = PACK_KEYS_POWER; /* it shares the pool of the zapper */
     s_weapons[3].hidden = s_weapons[4].hidden = true;
@@ -378,6 +391,7 @@ static void fill_pack(void) {
     razor->keys = PACK_KEYS_ENERGY;
     razor->ammo = (Pack_WeaponAmmo){.store = PACK_AMMO_NONE};
     razor->mode_count = 1;
+    razor->second_button = PACK_SECOND_NONE;
     razor->modes[0] = (Pack_WeaponMode){.kind = PACK_FIRE_PROJECTILE, .damage = 12.0f, .head = 1.0f, .limb = 1.0f, .interval = 0.5f, .range = 80.0f, .pellets = 1,
                                         .projectile = {.model = "models/zest/shot.glb", .scale = 1.0f, .speed = 30.0f, .life = 1.0f, .turn_rate = 720.0f}};
     Com_Text(s_weapons[2].spec.model_world, sizeof s_weapons[2].spec.model_world, "models/zest/gone.glb");
@@ -434,7 +448,7 @@ static void ticks(SharedPlayer *player, int count, u32 held) {
 /** The rounds a player has for a weapon, as every page and counter asks for them. */
 static s32 rounds_of(const SharedPlayer *player, s32 number) {
     const WeaponRecord *record = Weapon_Info(player, number);
-    return record->operations->rounds(player, record);
+    return record->operations->rounds(player, record, 1);
 }
 
 static bool near_to(float a, float b) { return fabsf(a - b) < 0.05f; }
@@ -447,7 +461,7 @@ static void arms_a_seat(void) {
     const WeaponRecord *record = Weapon_Info(player, ZAPPER);
     Test_Check(record->fields.model == 1224 && record->states == g_packWeaponStates && strcmp(*(const char *const *)record->name, "zapper") == 0,
                "its record hides behind the carrier and has its own name and states");
-    Test_Check(record->operations->rounds(player, record) == 24 && record->operations->armed(player, record, 1) &&
+    Test_Check(record->operations->rounds(player, record, 2) == 24 && record->operations->armed(player, record, 1) &&
                    record->operations->armed(player, record, 2) && !record->operations->armed(player, record, 3),
                "it starts with its rounds");
     Test_Check(record->operations->icon == Pack_ArsenalPictureOf(ZAPPER, PACK_PICTURE_ICON) && record->operations->crosshair == -1, "its pictures");
@@ -799,6 +813,61 @@ static void bots_use_them(void) {
     Test_Check(armed > 40 && armed < 100, "a bot draws the weapon for key 1 or 2 now and then");
 }
 
+/** The second button held shoots a bow as the second mode: it looses as it is let go, and a stun drops the draw. */
+static void draws_a_bow(void) {
+    Pack_WeaponSpec *spec = &s_weapons[0].spec;
+    const Pack_WeaponSpec before = *spec;
+    spec->second_button = PACK_SECOND_FIRE;
+    spec->modes[1].trigger = PACK_TRIGGER_DRAW;
+    spec->modes[1].windup = 1.0f;
+    SharedPlayer *player = stand(500.0f);
+    s_wall = 520.0f;
+    ticks(player, 47, 0);
+    s_cues[0] = '\0';
+    ticks(player, 20, TOGGLE);
+    Test_Check(player->weapon.behavior.fireMode == 2 && !strstr(s_cues, "flight") && rounds_of(player, ZAPPER) == 24,
+               "the draw holds its arrow");
+    ticks(player, 1, 0);
+    Test_Check(strstr(s_cues, "flight") && rounds_of(player, ZAPPER) == 23, "and looses it as the button is let go");
+    ticks(player, 60, 0);
+    Test_Check(player->weapon.behavior.fireMode == 1, "the fire button has its mode back");
+    s_cues[0] = '\0';
+    ticks(player, 20, TOGGLE);
+    player->jumpCooldown = 1.0f;
+    ticks(player, 5, TOGGLE);
+    player->jumpCooldown = 0.0f;
+    ticks(player, 1, 0);
+    Test_Check(!strstr(s_cues, "flight") && rounds_of(player, ZAPPER) == 23, "a stunned player drops the draw");
+    *spec = before;
+}
+
+/** A press turns the weapon to its other ammunition, with a count and a picture of its own. */
+static void swaps_ammunition(void) {
+    SharedPlayer *player = stand(500.0f);
+    Test_Check(PackArms_Give(player, TEK, 2), "the weapon is held");
+    player->selectedWeapon = player->requestedWeapon = TEK;
+    const WeaponRecord *record = Weapon_Info(player, TEK);
+    const WeaponOperations *use = record->operations;
+    ticks(player, 20, 0);
+    Test_Check(use->rounds(player, record, 1) == 24 && use->rounds(player, record, 2) == 2, "it brings both");
+    Test_Check(use->store(record, 1) == -1 && use->store(record, 2) == -1 &&
+                   use->ammoIcons[1] == Pack_ArsenalPictureOf(TEK, PACK_PICTURE_ALT_AMMO),
+               "the counter has both");
+    player->weaponChanged = 0;
+    player->actionFlags = TOGGLE;
+    ticks(player, 1, 0);
+    Test_Check(player->weapon.behavior.fireMode == 2 && player->weaponChanged == 1, "a press turns and shows the counter");
+    ticks(player, 1, HELD_FIRE);
+    Test_Check(use->rounds(player, record, 2) == 1 && use->rounds(player, record, 1) == 24, "a shot spends the other ammunition");
+    ticks(player, 10, 0);
+    ticks(player, 1, HELD_FIRE);
+    ticks(player, 10, 0);
+    Test_Check(player->weapon.behavior.fireMode == 1 && use->rounds(player, record, 2) == 0, "and the last one turns back");
+    player->actionFlags = TOGGLE;
+    ticks(player, 1, 0);
+    Test_Check(player->weapon.behavior.fireMode == 1, "there is nothing to turn to");
+}
+
 int main(void) {
     for (size_t i = 0; i < WEAPON_COUNT; i++) {
         g_weaponInfoByType[i] = &s_carrier;
@@ -820,6 +889,8 @@ int main(void) {
     draws_in_low_detail();
     passes_a_check();
     bots_use_them();
+    draws_a_bow();
+    swaps_ammunition();
     PackArms_Shutdown();
     Test_Check(s_models.count == 0, "every model is released");
     for (size_t i = 0; i < WEAPONS; i++) {

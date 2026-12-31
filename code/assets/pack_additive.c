@@ -422,7 +422,10 @@ static int check_pool_users(const Pack_Additive *info, const char *path, char *w
     for (size_t p = 0; p < info->pool_count; ++p) {
         const size_t need = info->pools[p].kind == PACK_POOL_SHARED ? 2 : 1;
         size_t users = 0;
-        for (size_t i = 0; i < info->weapon_count; ++i) users += info->weapons[i].spec.ammo.pool == &info->pools[p];
+        for (size_t i = 0; i < info->weapon_count; ++i) {
+            const Pack_WeaponSpec *spec = &info->weapons[i].spec;
+            users += spec->ammo.pool == &info->pools[p] || spec->modes[1].pool == &info->pools[p];
+        }
         if (users + unread < need)
             return refuse(why, capacity, "%s: %u weapons use the ammo pool %s and it needs %u", path, (unsigned)users, info->pools[p].id,
                           (unsigned)need);

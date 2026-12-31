@@ -56,7 +56,17 @@ typedef enum Pack_FireKind {
     PACK_FIRE_COUNT
 } Pack_FireKind;
 
-typedef enum Pack_Trigger { PACK_TRIGGER_SINGLE, PACK_TRIGGER_AUTO, PACK_TRIGGER_SPIN, PACK_TRIGGER_CHARGE, PACK_TRIGGER_COUNT } Pack_Trigger;
+typedef enum Pack_Trigger {
+    PACK_TRIGGER_SINGLE, PACK_TRIGGER_AUTO, PACK_TRIGGER_SPIN, PACK_TRIGGER_CHARGE, PACK_TRIGGER_DRAW, PACK_TRIGGER_COUNT
+} Pack_Trigger;
+
+/** What the second button does with a weapon of two modes. PACK_SECOND_NONE is a weapon of one mode. */
+typedef enum Pack_SecondButton {
+    PACK_SECOND_NONE,
+    PACK_SECOND_MODE_SWAP, /* a press turns the fire button to the other mode */
+    PACK_SECOND_FIRE,      /* holding it fires the second mode, the fire button the first one */
+    PACK_SECOND_AMMO_SWAP  /* a press turns to the other ammunition, which the second mode names */
+} Pack_SecondButton;
 
 /** A place, a unit turn x y z w and a size, in the space of the pack. */
 typedef struct Pack_WeaponPose {
@@ -150,6 +160,8 @@ typedef struct Pack_WeaponMode {
     Pack_WeaponFx muzzle_fx, impact_fx;
     Pack_WeaponLight muzzle_light, impact_light;
     Pack_WeaponSmoke muzzle_smoke, impact_smoke;
+    Pack_AmmoStore store;      /* what its rounds come from: that of the weapon, but for the second mode of an ammo swap */
+    const Pack_AmmoPool *pool; /* with PACK_AMMO_POOL alone */
 } Pack_WeaponMode;
 
 typedef struct Pack_WeaponBot {
@@ -176,6 +188,7 @@ typedef struct Pack_WeaponSpec {
     char model_world[PACK_WEAPON_PATH_BYTES]; /* in the hand of a body and at a pickup */
     char menu_model[PACK_WEAPON_PATH_BYTES]; /* model_world when the document names none */
     char icon[PACK_WEAPON_PATH_BYTES], alt_icon[PACK_WEAPON_PATH_BYTES], ammo_icon[PACK_WEAPON_PATH_BYTES]; /* the last two are icon when it names none */
+    char alt_ammo_icon[PACK_WEAPON_PATH_BYTES]; /* of the second ammunition of an ammo swap, else ammo_icon */
     char crosshair[PACK_WEAPON_PATH_BYTES]; /* empty for the crosshair of the game */
     float muzzle_world[3];
     Pack_WeaponPose pickup;
@@ -183,6 +196,7 @@ typedef struct Pack_WeaponSpec {
     Pack_WeaponAmmo ammo;
     Pack_WeaponMode modes[PACK_WEAPON_MODES];
     uint32_t mode_count;
+    Pack_SecondButton second_button;
     Pack_WeaponBot bot;
 } Pack_WeaponSpec;
 

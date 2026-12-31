@@ -22,6 +22,11 @@ enum { AMMO_FIRST_ICON = 3050 };
 /** Weapons at or above this number show no ammo. */
 enum { AMMO_WEAPON_END = 18 };
 
+/** The mode of a pack weapon whose rounds the counters show, 1 or 2. */
+static s32 counted_mode(const SharedPlayer *player) {
+    return player->weapon.behavior.fireMode == 2 ? 2 : 1;
+}
+
 /**
  * Gives the rounds an ammo counter shows. A pack weapon on an ammunition pool shows it in the first counter.
  * @param player The player.
@@ -30,8 +35,9 @@ enum { AMMO_WEAPON_END = 18 };
  */
 static s32 ammo_rounds(const SharedPlayer *player, int slot) {
     const WeaponRecord *record = Weapon_Info(player, player->selectedWeapon);
-    const bool own = record != NULL && record->operations != NULL && record->classes.weaponClass == NULL;
-    return own && slot == 0 ? record->operations->rounds(player, record) : player->ammo[slot];
+    const s32 mode = counted_mode(player);
+    const bool own = record != NULL && record->operations != NULL && record->operations->store(record, mode) < 0;
+    return own && slot == 0 ? record->operations->rounds(player, record, mode) : player->ammo[slot];
 }
 
 /**
@@ -68,10 +74,12 @@ static void ammo_draw(const SharedPlayer *player, int slot, const HudCounterView
     }
     /* The counter a pack weapon draws on wears the picture of its rounds. */
     const WeaponRecord *const record = Weapon_Info(player, player->selectedWeapon);
-    const bool used = operations != NULL && slot == (record->classes.weaponClass == NULL ? 0 : *(const s16 *)record->classes.weaponClass);
+    const s32 mode = counted_mode(player);
+    const s32 store = operations == NULL ? -1 : operations->store(record, mode);
+    const bool used = operations != NULL && slot == (store < 0 ? 0 : store);
     const HudAmmoPlace place = Hud_AmmoPlace(view, metrics, player->hudMovers[slot].x, player->hudMovers[slot].y);
-    OnScreen_DrawSpriteResource(used ? operations->ammoIcon : AMMO_FIRST_ICON + slot, 0, place.iconX, place.iconY, place.scale, place.scale, 1,
-                                0xffffffffu);
+    OnScreen_DrawSpriteResource(used ? operations->ammoIcons[mode - 1] : AMMO_FIRST_ICON + slot, 0, place.iconX, place.iconY, place.scale,
+                                place.scale, 1, 0xffffffffu);
     OnScreen_DrawSpriteNumber(ammo_rounds(player, slot), place.numberX, place.numberY,
                               place.scale * g_playerAmmoNumberScaleAlternate, place.scale, 1, 0, 0, 0xffffffffu);
 }
@@ -93,7 +101,7 @@ void Playerai_DrawAmmoCounters(SharedPlayer *player, GameplayCamera *view) {
     ammo_restart(player, 2, &player->specialChanged, g_playerAmmoThirdMoverScriptAlternate);
     /* The icon lookup reads the weapon table by this index, so the range check comes first. */
     const WeaponRecord *const record = Weapon_Info(player, player->selectedWeapon);
-    const bool pack = record != NULL && record->operations != NULL && record->operations->rounds(player, record) >= 0;
+    const bool pack = record != NULL && record->operations != NULL && record->operations->rounds(player, record, counted_mode(player)) >= 0;
     const bool cartridge = (unsigned)player->selectedWeapon < AMMO_WEAPON_END && Playerai_GetSelectedAmmoIcon(player) != -1;
     if (pack || cartridge) {
         for (int slot = 0; slot < 3; slot++) {

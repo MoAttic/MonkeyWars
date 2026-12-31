@@ -209,17 +209,38 @@ static const Arm *arm_of(const WeaponRecord *record) {
 }
 
 /**
- * Counts the rounds a player has for a weapon.
+ * Finds a mode of a weapon.
+ * @param arm The weapon.
+ * @param mode 1 for the first mode, 2 for the second.
+ * @return The mode, the first one for a weapon without a second.
+ */
+static const Pack_WeaponMode *mode_of(const Arm *arm, s32 mode) {
+    return &arm->spec->modes[mode == 2 && arm->spec->mode_count == 2 ? 1 : 0];
+}
+
+/**
+ * Finds the store of the game that feeds a mode.
+ * @param record The record.
+ * @param mode 1 or 2.
+ * @return 0 to 2, or -1 for a pool and for none.
+ */
+static s32 store_of(const WeaponRecord *record, s32 mode) {
+    return shared_store(mode_of(arm_of(record), mode)->store);
+}
+
+/**
+ * Counts the rounds a player has for a mode of a weapon.
  * @param player The player.
  * @param record The record.
- * @return The rounds, -1 for a weapon that needs none.
+ * @param mode 1 or 2.
+ * @return The rounds, -1 for a mode that needs none.
  */
-static s32 rounds_of(const SharedPlayer *player, const WeaponRecord *record) {
-    const Arm *arm = arm_of(record);
-    const s32 store = shared_store(arm->spec->ammo.store);
+static s32 rounds_of(const SharedPlayer *player, const WeaponRecord *record, s32 mode) {
+    const Pack_WeaponMode *fed = mode_of(arm_of(record), mode);
+    const s32 store = shared_store(fed->store);
     if (store >= 0)
         return player->ammo[store];
-    const s32 place = arm->spec->ammo.pool == NULL ? -1 : Weapon_PoolPlace(player, arm->spec->ammo.pool);
+    const s32 place = fed->pool == NULL ? -1 : Weapon_PoolPlace(player, fed->pool);
     return place < 0 ? -1 : player->pools[place].rounds;
 }
 
@@ -234,7 +255,7 @@ static bool armed(const SharedPlayer *player, const WeaponRecord *record, s32 mo
     const Arm *arm = arm_of(record);
     const bool has = mode >= 1 && mode <= (s32)arm->spec->mode_count;
     return has && Weapon_PlaceOf(player, arm->number) >= 0 &&
-           Arms_Armed(&arm->spec->ammo, &arm->spec->modes[mode - 1], rounds_of(player, record));
+           Arms_Armed(&arm->spec->ammo, &arm->spec->modes[mode - 1], rounds_of(player, record, mode));
 }
 
 /**
@@ -243,9 +264,11 @@ static bool armed(const SharedPlayer *player, const WeaponRecord *record, s32 mo
  */
 static void make_record(Arm *arm) {
     const Pack_WeaponSpec *spec = arm->spec;
-    const s32 store = shared_store(spec->ammo.store);
     void *classes[PACK_WEAPON_MODES] = {NULL, NULL};
-    for (uint32_t m = 0; store >= 0 && m < spec->mode_count; ++m) {
+    for (uint32_t m = 0; m < spec->mode_count; ++m) {
+        const s32 store = shared_store(spec->modes[m].store);
+        if (store < 0)
+            continue;
         arm->shared[m].store = (s16)store;
         arm->shared[m].most = STORE_MOST;
         arm->shared[m].effect = -1;
@@ -255,18 +278,19 @@ static void make_record(Arm *arm) {
     arm->title = arm->weapon->title;
     arm->operations = (WeaponOperations){
         .rounds = rounds_of,
+        .store = store_of,
         .armed = armed,
         .drawView = Arms_DrawView,
         .drawHeld = Arms_DrawHeld,
         .icon = Pack_ArsenalPictureOf(arm->number, PACK_PICTURE_ICON),
         .altIcon = Pack_ArsenalPictureOf(arm->number, PACK_PICTURE_ALT_ICON),
-        .ammoIcon = Pack_ArsenalPictureOf(arm->number, PACK_PICTURE_AMMO),
+        .ammoIcons = {Pack_ArsenalPictureOf(arm->number, PACK_PICTURE_AMMO), Pack_ArsenalPictureOf(arm->number, PACK_PICTURE_ALT_AMMO)},
         .crosshair = spec->crosshair[0] != '\0' ? Pack_ArsenalPictureOf(arm->number, PACK_PICTURE_CROSSHAIR) : -1,
         .rangeMin = spec->bot.range_min * LEVEL_UNITS_PER_METRE,
         .rangeMax = spec->bot.range_max * LEVEL_UNITS_PER_METRE,
         .weight = spec->bot.weight,
         .lead = spec->bot.lead,
-        .pool = spec->ammo.pool,
+        .pools = {spec->modes[0].pool, spec->modes[1].pool},
     };
     const WeaponRecord *carrier = g_weaponInfoByType[PACK_ARMS_CARRIER];
     arm->record = (WeaponRecord){
@@ -367,12 +391,12 @@ static void join_pool(SharedPlayer *player, const Pack_AmmoPool *pool, bool used
     s32 place = Weapon_PoolPlace(player, pool);
     if (used && place >= 0)
         return;
-    for (s32 i = 0; place < 0 && i < WEAPON_PLACES; ++i) {
+    for (s32 i = 0; place < 0 && i < WEAPON_POOL_ROWS; ++i) {
         if (!Weapon_PoolUsed(player, player->pools[i].pool))
             place = i;
     }
     if (place < 0)
-        G_Fatal("Arms: no row for the ammo pool %s", pool->id); /* a wheel of 8 places uses 8 pools at most */
+        G_Fatal("Arms: no row for the ammo pool %s", pool->id); /* a wheel of 8 places uses 16 pools at most */
     player->pools[place] = (PoolHeld){.pool = pool, .rounds = (s16)pool->start};
 }
 
@@ -393,11 +417,13 @@ bool PackArms_Give(SharedPlayer *player, s32 number, s32 place) {
     Arm *arm = Arms_Of((int)number);
     if (arm == NULL)
         return false;
-    const Pack_AmmoPool *pool = arm->spec->ammo.pool;
-    const bool used = Weapon_PoolUsed(player, pool);
+    const Pack_AmmoPool *const pools[PACK_WEAPON_MODES] = {arm->spec->modes[0].pool, arm->spec->modes[1].pool};
+    const bool used[PACK_WEAPON_MODES] = {Weapon_PoolUsed(player, pools[0]), Weapon_PoolUsed(player, pools[1])};
     *held = (WeaponHeld){.record = &arm->record, .number = (s16)number, .loaded = 0, .owned = 1};
-    if (pool != NULL)
-        join_pool(player, pool, used);
+    for (size_t m = 0; m < PACK_WEAPON_MODES; ++m) {
+        if (pools[m] != NULL && (m == 0 || pools[m] != pools[0]))
+            join_pool(player, pools[m], used[m]);
+    }
     return true;
 }
 
@@ -452,13 +478,15 @@ void PackArms_Supply(SharedPlayer *player, s32 number) {
     if (held == NULL)
         return;
     const Arm *arm = arm_of(held->record);
-    const s32 store = shared_store(arm->spec->ammo.store);
-    const Pack_AmmoPool *pool = arm->spec->ammo.pool;
-    const s32 place = pool == NULL ? -1 : Weapon_PoolPlace(player, pool);
-    if (store >= 0)
-        player->ammo[store] = (s16)most_rounds(player, store);
-    else if (place >= 0)
-        player->pools[place].rounds = (s16)pool->max;
+    for (uint32_t m = 0; m < arm->spec->mode_count; ++m) {
+        const s32 store = shared_store(arm->spec->modes[m].store);
+        const Pack_AmmoPool *pool = arm->spec->modes[m].pool;
+        const s32 place = pool == NULL ? -1 : Weapon_PoolPlace(player, pool);
+        if (store >= 0)
+            player->ammo[store] = (s16)most_rounds(player, store);
+        else if (place >= 0)
+            player->pools[place].rounds = (s16)pool->max;
+    }
 }
 
 /**

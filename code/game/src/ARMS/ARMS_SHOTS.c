@@ -450,7 +450,8 @@ static void throw_shot(SharedPlayer *player, Arm *arm, uint32_t m, CVector3 eye,
     const bool near = motech_vec3_dot(toward, way) < 1.0f;
     Shot *shot = &s_shots[s_next_shot++ % SHOTS];
     *shot = (Shot){.live = true, .owner = player, .arm = arm, .mode = m, .power = power,
-                   .flight = Arms_Launch(&mode->projectile, from, near ? way : motech_vec3_normalize(toward))};
+                   .flight = Arms_Launch(&mode->projectile, from,
+                                         motech_vec3_scale(near ? way : motech_vec3_normalize(toward), Arms_LaunchShare(mode, power)))};
     shot->trail[0] = Arms_Units(from);
     shot->trail_count = 1;
     if (mode->kind == PACK_FIRE_HOMING)

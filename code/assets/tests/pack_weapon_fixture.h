@@ -47,7 +47,7 @@
     "\"trail\":{\"color\":[1,0.5,0,1],\"width\":0.1,\"seconds\":0.4},"                                                 \
     "\"light\":{\"color\":[1,0.5,0],\"intensity\":2,\"radius\":4}}"
 #define FX_ARMS_MODES                                                                                                  \
-    "\"modes\":[" FX_ARMS_MODE("hitscan", "auto", "0",                                                                 \
+    "\"second_button\":\"mode_swap\",\"modes\":[" FX_ARMS_MODE("hitscan", "auto", "0",                                \
                                ",\"beam\":{\"color\":[1,1,0,1],\"width\":0.02,\"seconds\":0.05},"                       \
                                "\"muzzle_light\":{\"color\":[1,1,0],\"intensity\":3,\"radius\":5,\"seconds\":0.1}")     \
     "," FX_ARMS_MODE("explosive", "single", "0", FX_ARMS_SHOT("0")) "],"

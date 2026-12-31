@@ -18,12 +18,27 @@
  * @return Its place in SharedPlayer.pools, -1 for a pool the player never had in this round.
  */
 static inline s32 Weapon_PoolPlace(const SharedPlayer *player, const Pack_AmmoPool *pool) {
-    for (s32 place = 0; place < WEAPON_PLACES; place++) {
+    for (s32 place = 0; place < WEAPON_POOL_ROWS; place++) {
         if (player->pools[place].pool != NULL && strcmp(player->pools[place].pool->id, pool->id) == 0) {
             return place;
         }
     }
     return -1;
+}
+
+/**
+ * Tells whether a mode of a weapon draws on a pool.
+ * @param use The operations of the weapon.
+ * @param pool The pool, NULL for none.
+ * @return True when one does.
+ */
+static inline bool Weapon_DrawsOn(const WeaponOperations *use, const Pack_AmmoPool *pool) {
+    for (size_t mode = 0; pool != NULL && mode < sizeof use->pools / sizeof use->pools[0]; mode++) {
+        if (use->pools[mode] != NULL && strcmp(use->pools[mode]->id, pool->id) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
@@ -35,8 +50,7 @@ static inline s32 Weapon_PoolPlace(const SharedPlayer *player, const Pack_AmmoPo
 static inline bool Weapon_PoolUsed(const SharedPlayer *player, const Pack_AmmoPool *pool) {
     for (size_t place = 0; pool != NULL && place < WEAPON_PLACES; place++) {
         const WeaponHeld *held = &player->packs[place];
-        const Pack_AmmoPool *own = held->record != NULL && held->owned != 0 ? held->record->operations->pool : NULL;
-        if (own != NULL && strcmp(own->id, pool->id) == 0) {
+        if (held->record != NULL && held->owned != 0 && Weapon_DrawsOn(held->record->operations, pool)) {
             return true;
         }
     }
@@ -64,7 +78,7 @@ static inline bool Weapon_PoolFedBy(const SharedPlayer *player, const PoolHeld *
  */
 static inline bool Weapon_PoolsWant(const SharedPlayer *player, s32 store) {
     bool wants = false;
-    for (size_t place = 0; place < WEAPON_PLACES; place++) {
+    for (size_t place = 0; place < WEAPON_POOL_ROWS; place++) {
         const PoolHeld *held = &player->pools[place];
         wants = wants || (Weapon_PoolFedBy(player, held, store) && held->rounds < (s32)held->pool->max);
     }
@@ -87,7 +101,7 @@ static inline void Weapon_PoolAdd(PoolHeld *held, u32 rounds) {
  * @param store The store.
  */
 static inline void Weapon_PoolsRefill(SharedPlayer *player, s32 store) {
-    for (size_t place = 0; place < WEAPON_PLACES; place++) {
+    for (size_t place = 0; place < WEAPON_POOL_ROWS; place++) {
         PoolHeld *held = &player->pools[place];
         if (Weapon_PoolFedBy(player, held, store)) {
             Weapon_PoolAdd(held, held->pool->pickup_amount);

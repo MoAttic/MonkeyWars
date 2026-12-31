@@ -17,6 +17,9 @@
 /* The places of the weapon wheel. */
 enum { WEAPON_PLACES = 8 };
 
+/* The rows of ammunition pools a player has: a pack weapon of the wheel draws on two at most, one for each mode. */
+enum { WEAPON_POOL_ROWS = 2 * WEAPON_PLACES };
+
 /* A pack weapon at one place of the wheel. */
 typedef struct WeaponHeld {
     struct WeaponRecord *record; /* NULL for a place that never held one in this round */
@@ -73,7 +76,7 @@ struct SharedPlayer {
     s16 ammo[AMMO_CLASS_COUNT]; /* one count per ammunition class */
     Shared_Slot slots[22];
     WeaponHeld packs[WEAPON_PLACES]; /* the pack weapons, by place of the wheel */
-    PoolHeld pools[WEAPON_PLACES];   /* the pools they draw on, one row for each at most */
+    PoolHeld pools[WEAPON_POOL_ROWS]; /* the pools they draw on, one row for each at most */
     s16 selectedWeapon;
     s16 queuedAction;
     s16 lastAction;

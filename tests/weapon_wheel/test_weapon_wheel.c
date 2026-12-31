@@ -533,9 +533,10 @@ static void test_move_reaches_the_player(void) {
     }
 }
 
-static s32 no_rounds(const SharedPlayer *player, const WeaponRecord *record) {
+static s32 no_rounds(const SharedPlayer *player, const WeaponRecord *record, s32 mode) {
     (void)player;
     (void)record;
+    (void)mode;
     return 7;
 }
 

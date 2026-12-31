@@ -271,6 +271,66 @@ static void refused(void) {
 }
 
 /**
+ * A weapon of two modes says what its second button does, and only an ammunition swap names a second pool and its picture.
+ */
+static void buttons(void) {
+    static const char swapped[] = "\"second_button\":\"ammo_swap\",\"alt_ammo_icon\":\"images/zest/icon.png\",";
+#define SHOT(rest) COSTS("hitscan", "1", rest)
+#define OTHER ",\"ammo_pool\":\"sun\""
+#define BOW "{\"kind\":\"projectile\",\"trigger\":\"draw\",\"damage\":30,\"head_multiplier\":2,\"limb_multiplier\":1,"            \
+    "\"interval\":0.5,\"windup\":1,\"pellets\":1,\"spread\":0,\"range\":40,\"cost\":1,"                                          \
+    "\"recoil\":{\"pitch\":0,\"yaw\":0,\"kick\":0}" FX_ARMS_SHOT("0") "}"
+    static const struct { const char *head, *ammo, *modes, *why; } rows[] = {
+        {"\"second_button\":\"fire\",", FREE, SHOT("") "," SHOT(""), nullptr},
+        {swapped, FREE, BOW "," SHOT(OTHER), nullptr},
+        {"", FREE, SHOT("") "," SHOT(""), "second_button stands with two modes"},
+        {"\"second_button\":\"fire\",", FREE, SHOT(""), "second_button stands with two modes"},
+        {"\"second_button\":\"reload\",", FREE, SHOT("") "," SHOT(""), "no ammo_swap"},
+        {"\"second_button\":\"ammo_swap\",", FREE, SHOT("") "," SHOT(OTHER), "alt_ammo_icon stands"},
+        {"\"second_button\":\"fire\",\"alt_ammo_icon\":\"images/zest/icon.png\",", FREE, SHOT("") "," SHOT(""), "alt_ammo_icon stands"},
+        {swapped, FX_ARMS_AMMO, SHOT("") "," SHOT(OTHER), "no magazine"},
+        {swapped, FREE, SHOT("") "," SHOT(""), "second mode of an ammo_swap"},
+        {swapped, FREE, SHOT(OTHER) "," SHOT(OTHER), "second mode of an ammo_swap"},
+        {swapped, FREE, SHOT("") "," SHOT(",\"ammo_pool\":\"cells\""), "no other pool"},
+        {swapped, FREE, SHOT("") "," COSTS("hitscan", "4", OTHER), "ammo_pool holds"},
+        {"", FREE, COSTS("hitscan", "1", "") , nullptr},
+    };
+    for (size_t i = 0; i < sizeof rows / sizeof *rows; ++i) {
+        Pack_WeaponSpec spec;
+        char use[256], why[256];
+        Test_Check(Com_Format(use, sizeof use, "%s%s", USE, rows[i].head), "the fields fit");
+        const int status = parse_use(use, rows[i].ammo, rows[i].modes, &spec, why);
+        if (rows[i].why == nullptr) {
+            Test_Check(status == MOTECH_OK, why);
+        } else {
+            Test_Check(status == MOTECH_ERR_FORMAT && strstr(why, rows[i].why) != nullptr, rows[i].why);
+        }
+        if (i == 1) {
+            Test_Check(spec.second_button == PACK_SECOND_AMMO_SWAP && spec.modes[0].trigger == PACK_TRIGGER_DRAW &&
+                           strcmp(spec.modes[0].pool->id, "cells") == 0 && strcmp(spec.modes[1].pool->id, "sun") == 0 &&
+                           spec.modes[1].store == PACK_AMMO_POOL && strcmp(spec.alt_ammo_icon, "images/zest/icon.png") == 0,
+                       "a bow with a second ammunition");
+        }
+        Pack_WeaponFree(&spec);
+    }
+    Pack_WeaponSpec spec;
+    char why[256];
+    Test_Check(parse_use(USE, FREE, COSTS("hitscan", "1", ""), &spec, why) == MOTECH_OK && spec.second_button == PACK_SECOND_NONE &&
+                   spec.modes[0].pool == spec.ammo.pool,
+               "one mode has no second button and draws on the pool of the weapon");
+    Pack_WeaponFree(&spec);
+    Test_Check(parse_use(USE, FREE,
+                         "{\"kind\":\"hitscan\",\"trigger\":\"draw\",\"damage\":1,\"head_multiplier\":1,\"limb_multiplier\":1,"
+                         "\"interval\":0.5,\"windup\":1,\"pellets\":1,\"spread\":0,\"range\":4,\"cost\":1,"
+                         "\"recoil\":{\"pitch\":0,\"yaw\":0,\"kick\":0}}",
+                         &spec, why) == MOTECH_ERR_FORMAT && strstr(why, "throws a projectile") != nullptr,
+               "a bow throws its arrow");
+#undef SHOT
+#undef OTHER
+#undef BOW
+}
+
+/**
  * A weapon may bring a view in low detail beside the high one, with the same clips.
  */
 static void low_detail(void) {
@@ -471,6 +531,7 @@ int main(void) {
     whole();
     uses();
     refused();
+    buttons();
     low_detail();
     fx_profiles();
     poses();

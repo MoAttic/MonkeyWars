@@ -82,7 +82,8 @@ static bool charge(ArmsHands *hands, const Pack_WeaponMode *mode, const ArmsInpu
     }
     if (input->held || hands->phase != ARMS_WINDING)
         return false;
-    answer->power = hands->wound / mode->windup;
+    const float share = hands->wound / mode->windup;
+    answer->power = mode->trigger == PACK_TRIGGER_DRAW ? ARMS_DRAW_LEAST + (1.0f - ARMS_DRAW_LEAST) * share : share;
     hands->wound = 0.0f;
     begin(hands, ARMS_READY);
     return true;
@@ -108,6 +109,7 @@ static bool pull(ArmsHands *hands, const Pack_WeaponMode *mode, const ArmsInput 
     case PACK_TRIGGER_SPIN:
         return spin(hands, mode, input, answer);
     case PACK_TRIGGER_CHARGE:
+    case PACK_TRIGGER_DRAW:
         return charge(hands, mode, input, answer);
     case PACK_TRIGGER_COUNT:
     default:
@@ -131,6 +133,65 @@ static void reload(ArmsHands *hands, const Pack_WeaponAmmo *ammo, const ArmsInpu
 }
 
 /**
+ * Chooses the mode of a step.
+ * @param hands The hands.
+ * @param second What the second button does.
+ * @param mode The mode in use.
+ * @param armed Whether each mode has the rounds of a shot.
+ * @param buttons The buttons.
+ * @return The mode, 0 or 1.
+ */
+static uint32_t choose(const ArmsHands *hands, Pack_SecondButton second, uint32_t mode, const bool armed[PACK_WEAPON_MODES],
+                       const ArmsButtons *buttons) {
+    if (second == PACK_SECOND_NONE)
+        return 0;
+    const bool fires = second == PACK_SECOND_FIRE;
+    if (fires && hands->phase != ARMS_READY)
+        return mode;
+    if (buttons->bot && !armed[0] && armed[1])
+        return 1; /* a bot has no second button to leave a dry mode with */
+    if (fires) {
+        if (buttons->primary)
+            return 0;
+        if (buttons->second)
+            return 1;
+        return hands->wait > 0.0f ? mode : 0; /* the last shot keeps its mode until the next one may follow */
+    }
+    const uint32_t next = buttons->pressed ? 1 - mode : mode;
+    return next == 1 && !armed[1] ? 0 : next;
+}
+
+/**
+ * Turns the buttons of a step into the mode and its trigger.
+ * @param hands The hands.
+ * @param second What the second button does.
+ * @param mode The mode in use.
+ * @param armed Whether each mode has the rounds of a shot.
+ * @param buttons The buttons.
+ * @return The mode and its trigger.
+ */
+ArmsUse Arms_Use(ArmsHands *hands, Pack_SecondButton second, uint32_t mode, const bool armed[PACK_WEAPON_MODES],
+                 const ArmsButtons *buttons) {
+    const bool fires = second == PACK_SECOND_FIRE;
+    ArmsUse use = {.mode = choose(hands, second, mode, armed, buttons)};
+    use.refused = !fires && buttons->pressed && use.mode == mode;
+    if (use.mode != mode) /* a button that fires is fresh, one that turns leaves the trigger as it was */
+        *hands = (ArmsHands){.wait = hands->wait, .held = !fires && hands->held};
+    use.held = fires && use.mode == 1 && !buttons->bot ? buttons->second : buttons->primary;
+    return use;
+}
+
+/**
+ * Gives the share of its speed that a projectile leaves with.
+ * @param mode The mode.
+ * @param power The share of the damage of the shot.
+ * @return The share.
+ */
+float Arms_LaunchShare(const Pack_WeaponMode *mode, float power) {
+    return mode->trigger == PACK_TRIGGER_DRAW ? power : 1.0f;
+}
+
+/**
  * Steps the hands.
  * @param hands The hands.
  * @param ammo The ammunition of the weapon.
@@ -142,6 +203,11 @@ ArmsAnswer Arms_Step(ArmsHands *hands, const Pack_WeaponAmmo *ammo, const Pack_W
     ArmsAnswer answer = {.power = 1.0f, .rounds = input->rounds, .loaded = input->loaded};
     const bool pressed = input->held && !hands->held;
     const int32_t cost = (int32_t)mode->cost;
+    if (input->barred) { /* what was wound up is dropped, so that no shot leaves as the trigger is taken away */
+        hands->wound = 0.0f;
+        if (hands->phase == ARMS_WINDING)
+            begin(hands, ARMS_READY);
+    }
     hands->since += input->seconds;
     hands->wait = fmaxf(hands->wait - input->seconds, -input->seconds); /* a late frame keeps the cadence */
     if (hands->phase == ARMS_RELOADING) {

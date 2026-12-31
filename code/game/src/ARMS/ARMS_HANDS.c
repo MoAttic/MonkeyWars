@@ -35,7 +35,7 @@ extern s32 Cinema_IsSequenceActive(void);
 
 enum {
     TRIGGER = 0x2000,      /* of the input flags: the fire button is held */
-    TOGGLE = 0x4000,       /* of the action flags: the mode button was pressed */
+    SECOND = 0x4000,       /* the second button: held in the input flags, pressed in the action flags */
     STATE_REQUEST = 1,     /* of a player action: the hands put the weapon away */
     KEY_POWER = 3, KEY_POWER_SECOND = 7
 };
@@ -103,18 +103,34 @@ ArmsSeat *Arms_SeatOf(SharedPlayer *player, Arm **arm) {
 }
 
 /**
- * Tells whether a player pulls the trigger and may.
+ * Tells whether a player may attack now.
  * @param player The player.
- * @return True for a held trigger.
+ * @return False for a monkey, a stunned, locked or dead player and where the mode of the match forbids it.
  */
-static bool pulls(SharedPlayer *player) {
+static bool may_attack(SharedPlayer *player) {
     const bool monkey = G_IsMonkey(player->record);
     const bool idle = player->jumpCooldown > 0.0f || player->locked != 0 || player->health <= 0;
-    if (monkey || idle || !G_GameModeMayAttack(player))
-        return false;
-    if (player->computerControlled == 0)
-        return ((u32)player->inputFlags & (u32)TRIGGER) != 0;
-    return player->aiController != NULL && player->aiController->fireRequested != 0;
+    return !monkey && !idle && G_GameModeMayAttack(player);
+}
+
+/**
+ * Reads the buttons of a player. A bot has the fire button alone.
+ * @param player The player.
+ * @param may Whether the player may attack.
+ * @return The buttons, none of them held for a player who may not attack.
+ */
+static ArmsButtons buttons_of(const SharedPlayer *player, bool may) {
+    ArmsButtons buttons = {.bot = player->computerControlled != 0};
+    if (!may)
+        return buttons;
+    if (buttons.bot) {
+        buttons.primary = player->aiController != NULL && player->aiController->fireRequested != 0;
+        return buttons;
+    }
+    buttons.primary = ((u32)player->inputFlags & (u32)TRIGGER) != 0;
+    buttons.second = ((u32)player->inputFlags & (u32)SECOND) != 0;
+    buttons.pressed = ((u32)player->actionFlags & (u32)SECOND) != 0;
+    return buttons;
 }
 
 /**
@@ -133,25 +149,25 @@ static void recoil(SharedPlayer *player, ArmsSeat *seat, const Pack_WeaponMode *
 }
 
 /**
- * Turns to the other mode when the player asks for it and to the first one when the second has no rounds.
+ * Takes the mode and the trigger that the buttons ask for. An ammunition swap shows the counter of the other rounds.
  * @param player The player.
  * @param arm The weapon.
  * @param seat The hands.
  * @param fireState The weapon state, whose fireMode is 1 or 2.
+ * @param may Whether the player may attack.
+ * @return The mode and its trigger.
  */
-static void choose_mode(SharedPlayer *player, const Arm *arm, ArmsSeat *seat, struct Dest *fireState) {
-    const bool second = arm->operations.armed(player, &arm->record, 2);
-    const bool asked = ((u32)player->actionFlags & (u32)TOGGLE) != 0 && player->computerControlled == 0;
-    s32 mode = fireState->fireMode == 2 ? 2 : 1;
-    if (asked && arm->spec->mode_count == 2)
-        mode = 3 - mode;
-    if (mode == 2 && !second)
-        mode = 1;
-    if (asked && mode == fireState->fireMode)
-        (void)Arms_Cue(arm, "empty", player->actor.position0); /* there is no other mode to turn to */
-    if (mode != fireState->fireMode)
-        seat->hands = (ArmsHands){.wait = seat->hands.wait, .held = seat->hands.held};
-    fireState->fireMode = mode;
+static ArmsUse use_weapon(SharedPlayer *player, const Arm *arm, ArmsSeat *seat, struct Dest *fireState, bool may) {
+    const bool armed[PACK_WEAPON_MODES] = {arm->operations.armed(player, &arm->record, 1), arm->operations.armed(player, &arm->record, 2)};
+    const ArmsButtons buttons = buttons_of(player, may);
+    const uint32_t mode = fireState->fireMode == 2 ? 1 : 0;
+    const ArmsUse use = Arms_Use(&seat->hands, arm->spec->second_button, mode, armed, &buttons);
+    if (use.refused)
+        (void)Arms_Cue(arm, "empty", player->actor.position0); /* there is nothing to turn to */
+    if (use.mode != mode && arm->spec->second_button == PACK_SECOND_AMMO_SWAP)
+        player->weaponChanged = player->secondaryChanged = player->specialChanged = 1;
+    fireState->fireMode = (s32)use.mode + 1;
+    return use;
 }
 
 /**
@@ -188,13 +204,12 @@ static void play(const SharedPlayer *player, const Arm *arm, ArmsSeat *seat, con
  */
 static void drop_spent(SharedPlayer *player, const Arm *arm) {
     static const s32 keys[] = {KEY_POWER, KEY_POWER_SECOND};
-    const Pack_AmmoPool *pool = arm->spec->ammo.pool;
     for (size_t i = 0; i < sizeof keys / sizeof keys[0]; ++i) {
         const WeaponHeld *held = &player->packs[keys[i]];
         if (held->record == NULL || held->owned == 0)
             continue;
         const WeaponOperations *use = held->record->operations;
-        const bool shares = pool != NULL && use->pool != NULL && strcmp(use->pool->id, pool->id) == 0;
+        const bool shares = Weapon_DrawsOn(use, arm->operations.pools[0]) || Weapon_DrawsOn(use, arm->operations.pools[1]);
         const bool fires = use->armed(player, held->record, 1) || use->armed(player, held->record, 2);
         const bool takes = shares || held->number == arm->number;
         if (!fires && takes)
@@ -209,16 +224,18 @@ static void drop_spent(SharedPlayer *player, const Arm *arm) {
  * @param held What the player holds.
  * @param before The rounds before the step.
  * @param answer The step.
+ * @param m The mode.
  */
-static void spend(SharedPlayer *player, const Arm *arm, WeaponHeld *held, s32 before, const ArmsAnswer *answer) {
+static void spend(SharedPlayer *player, const Arm *arm, WeaponHeld *held, s32 before, const ArmsAnswer *answer, uint32_t m) {
     held->loaded = (s16)answer->loaded;
     const s32 spent = before - answer->rounds;
     if (spent <= 0)
         return;
-    if (arm->spec->ammo.pool != NULL)
-        player->pools[Weapon_PoolPlace(player, arm->spec->ammo.pool)].rounds = (s16)answer->rounds;
+    const Pack_AmmoPool *pool = arm->spec->modes[m].pool;
+    if (pool != NULL)
+        player->pools[Weapon_PoolPlace(player, pool)].rounds = (s16)answer->rounds;
     else
-        player->ammo[arm->shared[0].store] = (s16)answer->rounds;
+        player->ammo[arm->shared[m].store] = (s16)answer->rounds;
     const s32 place = Weapon_PlaceOf(player, arm->number);
     if (place == KEY_POWER || place == KEY_POWER_SECOND)
         drop_spent(player, arm);
@@ -256,16 +273,19 @@ void PackArms_Tick(struct LevelActor *actor, struct Dest *fireState) {
         player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
         return;
     }
-    choose_mode(player, arm, seat, fireState);
-    const uint32_t m = fireState->fireMode == 2 ? 1 : 0;
+    const bool may = may_attack(player);
+    const ArmsUse use = use_weapon(player, arm, seat, fireState, may);
+    const uint32_t m = use.mode;
     const Pack_WeaponMode *mode = &arm->spec->modes[m];
-    const s32 rounds = arm->operations.rounds(player, &arm->record);
+    const s32 rounds = arm->operations.rounds(player, &arm->record, (s32)m + 1);
     ArmsInput input = {.seconds = Player_WeaponFrameStep(player, g_frameElapsedTime) / (float)GAME_TIME_UNITS_PER_SECOND,
-                       .held = pulls(player), .repeat = player->computerControlled != 0, .rounds = rounds, .loaded = held->loaded};
-    if (input.repeat && mode->trigger == PACK_TRIGGER_CHARGE && seat->hands.wound >= mode->windup)
-        input.held = false; /* a bot lets a full charge go */
+                       .held = use.held, .barred = !may, .repeat = player->computerControlled != 0, .rounds = rounds,
+                       .loaded = held->loaded};
+    const bool builds = mode->trigger == PACK_TRIGGER_CHARGE || mode->trigger == PACK_TRIGGER_DRAW;
+    if (input.repeat && builds && seat->hands.wound >= mode->windup)
+        input.held = false; /* a bot lets a full charge or draw go */
     const ArmsAnswer answer = Arms_Step(&seat->hands, &arm->spec->ammo, mode, &input);
-    spend(player, arm, held, rounds, &answer);
+    spend(player, arm, held, rounds, &answer, m);
     play(player, arm, seat, &answer, m == 1);
     if (answer.fired)
         discharge(player, arm, seat, m, answer.power);
@@ -287,24 +307,47 @@ static unsigned needs_of(const Pack_WeaponSpec *spec) {
     unsigned needs = fed && spec->modes[0].cost != 0 ? (unsigned)RUNNER_PRIMARY_AMMO : 0;
     if (spec->mode_count == 2)
         needs |= (unsigned)RUNNER_ALTERNATE | (unsigned)RUNNER_ALTERNATE_OPEN;
-    if (spec->mode_count == 2 && fed && spec->modes[1].cost != 0)
+    if (spec->mode_count == 2 && spec->modes[1].store != PACK_AMMO_NONE && spec->modes[1].cost != 0)
         needs |= (unsigned)RUNNER_ALTERNATE_AMMO;
     return needs;
 }
 
 /**
- * Leaves one round less than the alternate fire of a weapon costs, in its pool or its store.
+ * Leaves one round less than the alternate fire of a weapon costs, in the pool or the store that feeds it.
  * @param player The player.
  * @param arm The weapon.
- * @param pooled The pool of the weapon, NULL when a store feeds it.
  */
-static void leave_short(SharedPlayer *player, const Arm *arm, PoolHeld *pooled)
-{
-    const s16 left = (s16)(arm->spec->modes[1].cost - 1);
-    if (pooled != NULL)
-        pooled->rounds = left;
-    else if (arm->spec->ammo.store != PACK_AMMO_NONE)
-        player->ammo[arm->shared[0].store] = left;
+static void leave_short(SharedPlayer *player, const Arm *arm) {
+    const Pack_WeaponMode *mode = &arm->spec->modes[1];
+    const s16 left = (s16)(mode->cost - 1);
+    if (mode->pool != NULL)
+        player->pools[Weapon_PoolPlace(player, mode->pool)].rounds = left;
+    else if (mode->store != PACK_AMMO_NONE)
+        player->ammo[arm->shared[1].store] = left;
+}
+
+/**
+ * Takes the rounds of every pool that a weapon draws on. The stores of the game are emptied by the caller.
+ * @param player The player.
+ * @param arm The weapon.
+ */
+static void empty_pools(SharedPlayer *player, const Arm *arm) {
+    for (uint32_t m = 0; m < arm->spec->mode_count; ++m) {
+        const Pack_AmmoPool *pool = arm->spec->modes[m].pool;
+        const s32 row = pool == NULL ? -1 : Weapon_PoolPlace(player, pool);
+        if (row >= 0)
+            player->pools[row].rounds = 0;
+    }
+}
+
+/**
+ * Counts the rounds of both modes of a weapon, so that a shot of either one shows.
+ * @param player The player.
+ * @param arm The weapon.
+ * @return The sum.
+ */
+static s32 all_rounds(const SharedPlayer *player, const Arm *arm) {
+    return arm->operations.rounds(player, &arm->record, 1) + arm->operations.rounds(player, &arm->record, 2);
 }
 
 /**
@@ -325,13 +368,10 @@ void PackArms_Check(SharedPlayer *player, s32 number, int condition, int restart
         return;
     const s32 at = player->playerIndex;
     const int shots = g_playerCountedShots[at];
-    const Pack_AmmoPool *pool = arm->spec->ammo.pool;
-    const s32 row = pool == NULL ? -1 : Weapon_PoolPlace(player, pool);
-    PoolHeld *pooled = row < 0 ? NULL : &player->pools[row];
     seat->needs = needs_of(arm->spec);
     if (restart == 0) {
         seat->primary += shots != last[at].shots && player->weapon.behavior.fireMode != 2;
-        seat->spent += arm->operations.rounds(player, &arm->record) < last[at].rounds;
+        seat->spent += all_rounds(player, arm) < last[at].rounds;
     }
     for (int i = 0; i < 3; ++i)
         player->ammo[i] = 0;
@@ -339,12 +379,12 @@ void PackArms_Check(SharedPlayer *player, s32 number, int condition, int restart
         PackArms_Supply(player, number);
     else
         held->loaded = 0;
-    if (condition == RUNNER_ARMS_EMPTY && pooled != NULL)
-        pooled->rounds = 0;
+    if (condition == RUNNER_ARMS_EMPTY)
+        empty_pools(player, arm);
     if (condition == RUNNER_ARMS_SHORT && arm->spec->mode_count == 2 && arm->spec->modes[1].cost != 0)
-        leave_short(player, arm, pooled);
+        leave_short(player, arm);
     last[at].shots = shots;
-    last[at].rounds = arm->operations.rounds(player, &arm->record);
+    last[at].rounds = all_rounds(player, arm);
 }
 
 /* ---- bots ---- */
@@ -506,18 +546,23 @@ static s16 kept_rounds(const SharedPlayer *player, const Pack_AmmoPool *pool) {
 bool PackArms_Take(SharedPlayer *player, const void *pickup, s32 number) {
     const s32 place = Weapon_InPlace(player, KEY_POWER) < 0 ? KEY_POWER : KEY_POWER_SECOND;
     const Pack_Weapon *weapon = Pack_ArsenalByNumber(number);
-    const s16 kept = weapon == NULL ? 0 : kept_rounds(player, weapon->spec.ammo.pool);
+    s16 kept[PACK_WEAPON_MODES] = {0};
+    for (size_t m = 0; weapon != NULL && m < PACK_WEAPON_MODES; ++m)
+        kept[m] = kept_rounds(player, weapon->spec.modes[m].pool);
     if (!PackArms_MayTake(player, number) || !PackArms_Give(player, number, place))
         return false;
     const Arm *arm = Arms_Of((int)number);
     const Pack_WeaponAmmo *ammo = &arm->spec->ammo;
-    if (ammo->pool != NULL) {
-        PoolHeld *pooled = &player->pools[Weapon_PoolPlace(player, ammo->pool)];
-        pooled->rounds = kept;
-        Weapon_PoolAdd(pooled, ammo->pool->pickup_amount);
-    } else if (ammo->store != PACK_AMMO_NONE) {
-        (void)Player_AddAmmo(player, arm->shared[0].store, (int)ammo->pickup);
+    for (uint32_t m = 0; m < arm->spec->mode_count; ++m) {
+        const Pack_AmmoPool *pool = arm->spec->modes[m].pool;
+        if (pool == NULL || (m > 0 && pool == ammo->pool))
+            continue;
+        PoolHeld *pooled = &player->pools[Weapon_PoolPlace(player, pool)];
+        pooled->rounds = kept[m];
+        Weapon_PoolAdd(pooled, pool->pickup_amount);
     }
+    if (ammo->pool == NULL && ammo->store != PACK_AMMO_NONE)
+        (void)Player_AddAmmo(player, arm->shared[0].store, (int)ammo->pickup);
     struct Taken *row = taken_of(pickup);
     if (row == NULL) {
         if (s_taken_count == s_taken_room) {

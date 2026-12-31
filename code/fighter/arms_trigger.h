@@ -28,10 +28,50 @@ typedef struct ArmsHands {
     bool held;   /* the trigger at the step before */
 } ArmsHands;
 
+/** The share of its damage and its arrow speed that a bow keeps when it is let go at once. */
+static constexpr float ARMS_DRAW_LEAST = 0.25f;
+
+/** The buttons of one step, as the hands of a weapon read them. A player who may not attack holds none of them. */
+typedef struct ArmsButtons {
+    bool primary; /* the fire button is held */
+    bool second;  /* the second button is held */
+    bool pressed; /* the second button went down in this step */
+    bool bot;     /* a bot, which has the fire button alone */
+} ArmsButtons;
+
+/** What the buttons ask of the hands. */
+typedef struct ArmsUse {
+    uint32_t mode; /* the mode in use, 0 or 1 */
+    bool held;     /* the trigger of that mode */
+    bool refused;  /* the second button was pressed and there is nothing to turn to */
+} ArmsUse;
+
+/**
+ * Turns the buttons of a step into the mode and its trigger. A change of the mode starts the hands anew and keeps the cadence.
+ * With PACK_SECOND_FIRE the fire button goes first, and a weapon that winds up or reloads keeps its mode to the end.
+ * @param hands The hands.
+ * @param second What the second button does.
+ * @param mode The mode in use, 0 or 1.
+ * @param armed Whether each mode has the rounds of a shot, false for a mode that the weapon does not have.
+ * @param buttons The buttons.
+ * @return The mode and its trigger.
+ */
+ArmsUse Arms_Use(ArmsHands *hands, Pack_SecondButton second, uint32_t mode, const bool armed[PACK_WEAPON_MODES],
+                 const ArmsButtons *buttons);
+
+/**
+ * Gives the share of its speed that a projectile leaves with: that of the draw for a bow, else all of it.
+ * @param mode The mode.
+ * @param power The share of the damage of the shot.
+ * @return The share.
+ */
+float Arms_LaunchShare(const Pack_WeaponMode *mode, float power);
+
 /** One step of the hands. */
 typedef struct ArmsInput {
     float seconds;
     bool held;   /* the trigger now */
+    bool barred; /* the player may not attack: a wind up or a draw is dropped, not fired */
     bool repeat; /* a bot: a held trigger counts as pressed anew for each shot */
     int32_t rounds;  /* in the store of the weapon, those in the magazine among them. -1 for a weapon that needs none */
     int32_t loaded;  /* in the magazine */
@@ -41,7 +81,7 @@ typedef struct ArmsInput {
 typedef struct ArmsAnswer {
     uint32_t cues;
     bool fired;
-    float power;    /* the share of the damage, 1 but for a charge let go early */
+    float power;    /* the share of the damage, 1 but for a charge or a draw let go early */
     int32_t rounds, loaded; /* after the step */
 } ArmsAnswer;
 

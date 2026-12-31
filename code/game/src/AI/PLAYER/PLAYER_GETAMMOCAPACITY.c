@@ -357,7 +357,7 @@ s16 Playerai_GetWeaponAmmo(void *actor, s32 weaponId) {
         return -1;
     }
     if (weapon->operations != NULL) {
-        return (s16)weapon->operations->rounds(actor, weapon);
+        return (s16)weapon->operations->rounds(actor, weapon, ((SharedPlayer *)actor)->weapon.behavior.fireMode == 2 ? 2 : 1);
     }
     if (((SharedPlayer *)actor)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weapon->classes.weaponClass));
@@ -385,7 +385,7 @@ s32 Playerai_GetSelectedAmmoIcon(void *player) {
         return -1;
     }
     if (weapon->operations != NULL) {
-        return weapon->operations->ammoIcon;
+        return weapon->operations->ammoIcons[((SharedPlayer *)player)->weapon.behavior.fireMode == 2 ? 1 : 0];
     }
     if (((SharedPlayer *)player)->weapon.behavior.fireMode == 1) {
         selectedClassEntry = ((s16 *)(weapon->classes.weaponClass));

@@ -176,11 +176,106 @@ static void bots_and_blasts(void) {
     CHECK(Arms_Splash(&bullet, 0.0f) == 0.0f);
 }
 
+/** Both modes of a weapon have rounds. */
+static const bool BOTH[PACK_WEAPON_MODES] = {true, true};
+
+/**
+ * The fire button shoots the mode in use, and a weapon of one mode has no second button.
+ */
+static void primary_fire(void) {
+    ArmsHands hands = {0};
+    const ArmsButtons fire = {.primary = true}, press = {.pressed = true, .second = true};
+    ArmsUse use = Arms_Use(&hands, PACK_SECOND_NONE, 0, BOTH, &fire);
+    CHECK(use.mode == 0 && use.held && !use.refused);
+    use = Arms_Use(&hands, PACK_SECOND_NONE, 0, BOTH, &press);
+    CHECK(use.mode == 0 && !use.held && use.refused);
+}
+
+/**
+ * With a second trigger each button shoots its own mode, the fire button goes first and a wind up keeps its mode.
+ */
+static void secondary_fire(void) {
+    ArmsHands hands = {.wait = 0.0f, .held = true};
+    const ArmsButtons second = {.second = true}, both = {.primary = true, .second = true}, none = {0};
+    ArmsUse use = Arms_Use(&hands, PACK_SECOND_FIRE, 0, BOTH, &second);
+    CHECK(use.mode == 1 && use.held && !use.refused && !hands.held); /* a fresh press of its own */
+    hands.wait = 0.2f;
+    CHECK(Arms_Use(&hands, PACK_SECOND_FIRE, 1, BOTH, &none).mode == 1); /* until the next shot may follow */
+    hands.wait = 0.0f;
+    CHECK(Arms_Use(&hands, PACK_SECOND_FIRE, 1, BOTH, &none).mode == 0);
+    CHECK(Arms_Use(&hands, PACK_SECOND_FIRE, 1, BOTH, &both).mode == 0);
+    hands.phase = ARMS_WINDING;
+    use = Arms_Use(&hands, PACK_SECOND_FIRE, 1, BOTH, &both);
+    CHECK(use.mode == 1 && use.held && hands.phase == ARMS_WINDING);
+    hands.phase = ARMS_READY;
+    const bool dry[PACK_WEAPON_MODES] = {false, true};
+    const ArmsButtons bot = {.primary = true, .bot = true};
+    use = Arms_Use(&hands, PACK_SECOND_FIRE, 0, dry, &bot);
+    CHECK(use.mode == 1 && use.held);
+}
+
+/**
+ * A press turns to the other mode and back, and a mode without rounds is not turned to.
+ */
+static void mode_swap(void) {
+    ArmsHands hands = {.wait = 0.3f, .wound = 1.0f, .held = true};
+    const ArmsButtons press = {.pressed = true, .second = true}, held = {.second = true}, fire = {.primary = true};
+    ArmsUse use = Arms_Use(&hands, PACK_SECOND_MODE_SWAP, 0, BOTH, &press);
+    CHECK(use.mode == 1 && !use.held && !use.refused);
+    CHECK(hands.wait == 0.3f && hands.wound == 0.0f && hands.held); /* the cadence stays, the wind up does not */
+    CHECK(Arms_Use(&hands, PACK_SECOND_MODE_SWAP, 1, BOTH, &held).mode == 1); /* holding turns nothing */
+    use = Arms_Use(&hands, PACK_SECOND_MODE_SWAP, 1, BOTH, &fire);
+    CHECK(use.mode == 1 && use.held);
+    CHECK(Arms_Use(&hands, PACK_SECOND_MODE_SWAP, 1, BOTH, &press).mode == 0);
+    const bool first[PACK_WEAPON_MODES] = {true, false};
+    use = Arms_Use(&hands, PACK_SECOND_MODE_SWAP, 0, first, &press);
+    CHECK(use.mode == 0 && use.refused);
+}
+
+/**
+ * The other ammunition is turned to by a press, left when it runs out, and taken by a bot whose first one is dry.
+ */
+static void ammo_swap(void) {
+    ArmsHands hands = {0};
+    const ArmsButtons press = {.pressed = true, .second = true}, none = {0}, bot = {.primary = true, .bot = true};
+    CHECK(Arms_Use(&hands, PACK_SECOND_AMMO_SWAP, 0, BOTH, &press).mode == 1);
+    const bool spent[PACK_WEAPON_MODES] = {true, false}, other[PACK_WEAPON_MODES] = {false, true};
+    CHECK(Arms_Use(&hands, PACK_SECOND_AMMO_SWAP, 1, spent, &none).mode == 0);
+    CHECK(Arms_Use(&hands, PACK_SECOND_AMMO_SWAP, 0, other, &none).mode == 0); /* a player chooses */
+    CHECK(Arms_Use(&hands, PACK_SECOND_AMMO_SWAP, 0, other, &bot).mode == 1);
+}
+
+/**
+ * A bow looses as the button is let go, by the share of its draw. A player who may not attack drops the draw.
+ */
+static void draw_and_release(void) {
+    Bench b = bench(PACK_TRIGGER_DRAW, 0.1f, 1.0f);
+    CHECK(run(&b, 15, true, false) == 0 && (b.cues & ARMS_CUE_CHARGE) != 0 && b.hands.phase == ARMS_WINDING);
+    CHECK(run(&b, 1, false, false) == 1 && fabsf(b.power - 0.625f) < 0.01f && b.rounds == 99);
+    CHECK(run(&b, 6, false, false) == 0 && run(&b, 1, true, false) == 0 && run(&b, 1, false, false) == 1);
+    CHECK(b.power > ARMS_DRAW_LEAST && b.power < 0.3f); /* a tap still flies */
+    CHECK(run(&b, 90, true, false) == 0 && run(&b, 1, false, false) == 1 && b.power == 1.0f);
+    CHECK(Arms_LaunchShare(&b.mode, 0.5f) == 0.5f);
+
+    CHECK(run(&b, 30, true, false) == 0 && b.hands.phase == ARMS_WINDING);
+    const ArmsInput barred = {.seconds = STEP, .barred = true, .rounds = b.rounds};
+    const ArmsAnswer answer = Arms_Step(&b.hands, &b.ammo, &b.mode, &barred);
+    CHECK(!answer.fired && answer.rounds == b.rounds && b.hands.phase == ARMS_READY && b.hands.wound == 0.0f);
+    CHECK(run(&b, 30, false, false) == 0);
+    const Pack_WeaponMode charge = {.trigger = PACK_TRIGGER_CHARGE};
+    CHECK(Arms_LaunchShare(&charge, 0.5f) == 1.0f);
+}
+
 /**
  * Runs every check.
  * @return 0 when all hold.
  */
 int main(void) {
+    primary_fire();
+    secondary_fire();
+    mode_swap();
+    ammo_swap();
+    draw_and_release();
     triggers();
     stores();
     spreads();

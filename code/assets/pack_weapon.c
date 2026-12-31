@@ -24,7 +24,8 @@ static const char *const CLIPS[] = {"idle", "raise", "lower", "fire", "reload", 
 static const char *const TAGS[] = {"tag_muzzle", "tag_eject", nullptr};
 static const char *const STORES[] = {"none", "bullets", "energy", "explosives", nullptr};
 static const char *const KINDS[] = {"hitscan", "projectile", "beam", "melee", "homing", "explosive", nullptr};
-static const char *const TRIGGERS[] = {"single", "auto", "spin", "charge", nullptr};
+static const char *const TRIGGERS[] = {"single", "auto", "spin", "charge", "draw", nullptr};
+static const char *const SECONDS[] = {"mode_swap", "fire", "ammo_swap", nullptr}; /* from PACK_SECOND_MODE_SWAP on */
 static const char *const ATTACKS[] = {"swing", "stab", "throw", nullptr}; /* a mode without the field is a shot */
 static_assert(sizeof CLIPS / sizeof *CLIPS == PACK_VIEW_CLIPS + 1, "a word for each clip");
 static_assert(sizeof TAGS / sizeof *TAGS == PACK_VIEW_TAGS + 1, "a word for each tag");
@@ -531,7 +532,8 @@ static bool flashes(const Pack_WeaponMode *mode) {
 static bool mode_fits(const Reader *reader, const Pack_WeaponMode *mode, const Pack_WeaponSpec *spec) {
     const bool flies = throws(mode->kind);
     const bool turns = mode->kind == PACK_FIRE_HOMING || Pack_WeaponReturns(spec);
-    const bool waits = mode->trigger == PACK_TRIGGER_SPIN || mode->trigger == PACK_TRIGGER_CHARGE;
+    const bool draws = mode->trigger == PACK_TRIGGER_DRAW;
+    const bool waits = draws || mode->trigger == PACK_TRIGGER_SPIN || mode->trigger == PACK_TRIGGER_CHARGE;
     if (flies != (mode->projectile.model[0] != '\0'))
         return wrong(reader, "%s and projectile do not fit", KINDS[mode->kind]);
     if (mode->kind == PACK_FIRE_EXPLOSIVE && !(mode->splash_radius > 0.0f))
@@ -542,6 +544,8 @@ static bool mode_fits(const Reader *reader, const Pack_WeaponMode *mode, const P
         return wrong(reader, "turn_rate is over 0 for homing and for a boomerang alone");
     if (waits != (mode->windup > 0.0f))
         return wrong(reader, "windup does not fit the trigger %s", TRIGGERS[mode->trigger]);
+    if (draws && !flies)
+        return wrong(reader, "draw is for a mode that throws a projectile");
     if (spec->suppressed && flashes(mode))
         return wrong(reader, "a suppressed weapon has no muzzle_fx, no muzzle_light and no beam");
     return spec->ammo.store != PACK_AMMO_NONE || mode->cost == 0 || wrong(reader, "cost is over 0 without ammunition");
@@ -736,7 +740,7 @@ static bool read_looks(const Reader *reader, const Com_Json *item, Pack_WeaponMo
 static bool read_mode(const Reader *reader, const Com_Json *item, const Pack_WeaponSpec *spec, Pack_WeaponMode *out) {
     static const char *const keys[] = {"kind", "trigger", "damage", "head_multiplier", "limb_multiplier", "interval", "windup",
                                        "pellets", "spread", "range", "cost", "recoil", "splash", "projectile", "beam",
-                                       "muzzle_fx", "impact_fx", "muzzle_light", "impact_light", "fx", "attack", nullptr};
+                                       "muzzle_fx", "impact_fx", "muzzle_light", "impact_light", "fx", "attack", "ammo_pool", nullptr};
     static const char *const recoil_keys[] = {"pitch", "yaw", "kick", nullptr};
     if (!members(reader, item, "a mode", keys, 12))
         return false;
@@ -894,25 +898,81 @@ static bool read_use(const Reader *reader, const Com_Json *doc, Pack_WeaponSpec 
 }
 
 /**
+ * Reads what the second button does. A weapon of two modes says it and a weapon of one mode has no second button.
+ * @param reader The reader.
+ * @param doc The document.
+ * @param spec The weapon with its count of modes, its ammunition and its pictures. Receives the second button and its picture.
+ * @return True when the fields fit the count.
+ */
+static bool read_second(const Reader *reader, const Com_Json *doc, Pack_WeaponSpec *spec) {
+    const bool named = Com_JsonContains(doc, "second_button");
+    if (named != (spec->mode_count == 2))
+        return wrong(reader, "second_button stands with two modes and with two modes alone");
+    const int second = named ? word(SECONDS, Com_JsonMember(doc, "second_button")) : 0;
+    if (second < 0)
+        return wrong(reader, "second_button is no mode_swap, no fire and no ammo_swap");
+    spec->second_button = named ? (Pack_SecondButton)(PACK_SECOND_MODE_SWAP + second) : PACK_SECOND_NONE;
+    const bool swaps = spec->second_button == PACK_SECOND_AMMO_SWAP;
+    if (swaps != Com_JsonContains(doc, "alt_ammo_icon"))
+        return wrong(reader, "alt_ammo_icon stands with ammo_swap and with ammo_swap alone");
+    if (swaps && (spec->ammo.store == PACK_AMMO_NONE || spec->ammo.magazine > 0))
+        return wrong(reader, "ammo_swap needs ammunition and no magazine");
+    if (swaps)
+        return file(reader, doc, "alt_ammo_icon", MOTECH_ASSET_IMAGE, spec->alt_ammo_icon);
+    memcpy(spec->alt_ammo_icon, spec->ammo_icon, sizeof spec->alt_ammo_icon);
+    return true;
+}
+
+/**
+ * Says what feeds a mode: the ammunition of the weapon, or the pool that the second mode of an ammo swap names.
+ * @param reader The reader.
+ * @param item The mode as written.
+ * @param spec The weapon with its ammunition and its second button. Receives the feed of the mode.
+ * @param place The place of the mode.
+ * @return True when the mode names a pool where it has to and nowhere else.
+ */
+static bool read_feed(const Reader *reader, const Com_Json *item, Pack_WeaponSpec *spec, size_t place) {
+    Pack_WeaponMode *mode = &spec->modes[place];
+    const bool own = place == 1 && spec->second_button == PACK_SECOND_AMMO_SWAP;
+    if (own != Com_JsonContains(item, "ammo_pool"))
+        return wrong(reader, "ammo_pool stands in the second mode of an ammo_swap and there alone");
+    if (!own) {
+        mode->store = spec->ammo.store;
+        mode->pool = spec->ammo.pool;
+        return true;
+    }
+    mode->store = PACK_AMMO_POOL;
+    mode->pool = pool_of(reader->source, Com_JsonMember(item, "ammo_pool"));
+    if (mode->pool == nullptr || mode->pool == spec->ammo.pool)
+        return wrong(reader, "the ammo_pool of the second mode is no other pool of the pack");
+    return true;
+}
+
+/**
  * Reads the modes.
  * @param reader The reader.
- * @param list The list.
- * @param spec The weapon with its ammunition. Receives the modes.
+ * @param doc The document.
+ * @param spec The weapon with its ammunition and its pictures. Receives the modes and the second button.
  * @return True when one or two good modes stand there.
  */
-static bool read_modes(const Reader *reader, const Com_Json *list, Pack_WeaponSpec *spec) {
+static bool read_modes(const Reader *reader, const Com_Json *doc, Pack_WeaponSpec *spec) {
+    const Com_Json *list = Com_JsonMember(doc, "modes");
     const size_t count = Com_JsonIsArray(list) ? Com_JsonSize(list) : 0;
     if (count == 0 || count > PACK_WEAPON_MODES)
         return wrong(reader, "modes needs 1 or 2 modes");
+    spec->mode_count = (uint32_t)count;
+    if (!read_second(reader, doc, spec))
+        return false;
     for (size_t i = 0; i < count; ++i) {
-        if (!read_mode(reader, Com_JsonAt(list, i), spec, &spec->modes[i]))
+        const Com_Json *item = Com_JsonAt(list, i);
+        Pack_WeaponMode *mode = &spec->modes[i];
+        if (!read_mode(reader, item, spec, mode) || !read_feed(reader, item, spec, i))
             return false;
-        if (spec->ammo.magazine > 0 && spec->modes[i].cost > spec->ammo.magazine)
+        if (spec->ammo.magazine > 0 && mode->cost > spec->ammo.magazine)
             return wrong(reader, "the cost of a mode is over ammo.magazine");
-        if (spec->ammo.pool && spec->modes[i].cost > spec->ammo.pool->max)
+        if (mode->pool && mode->cost > mode->pool->max)
             return wrong(reader, "the cost of a mode is over what the ammo_pool holds");
     }
-    spec->mode_count = (uint32_t)count;
     return kinds_fit(reader, spec);
 }
 
@@ -973,7 +1033,7 @@ static bool read_placement(const Reader *reader, const Com_Json *doc, Pack_Weapo
 static int read_document(const Reader *reader, const Com_Json *doc, const char *id, Pack_WeaponSpec *spec) {
     static const char *const keys[] = {"schema", "id", "ammo_pool", "slot_group", "suppressed", "high", "model_world", "muzzle_world",
                                        "pickup_pose", "menu_preview", "icon", "ammo", "modes", "bot", "low", "menu_model", "alt_icon",
-                                       "ammo_icon", "crosshair", nullptr};
+                                       "ammo_icon", "crosshair", "second_button", "alt_ammo_icon", nullptr};
     if (!members(reader, doc, "the document", keys, 14))
         return MOTECH_ERR_FORMAT;
     if (!Pack_JsonIs(Com_JsonMember(doc, "schema"), "motech.weapon/1") || !Pack_JsonIs(Com_JsonMember(doc, "id"), id)) {
@@ -984,7 +1044,7 @@ static int read_document(const Reader *reader, const Com_Json *doc, const char *
     if (status != MOTECH_OK)
         return status;
     const bool shown = read_files(reader, doc, spec) && read_placement(reader, doc, spec);
-    const bool fires = shown && read_use(reader, doc, spec) && read_modes(reader, Com_JsonMember(doc, "modes"), spec);
+    const bool fires = shown && read_use(reader, doc, spec) && read_modes(reader, doc, spec);
     const bool good = fires && use_fits(reader, spec);
     return good ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }

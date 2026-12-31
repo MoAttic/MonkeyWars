@@ -42,17 +42,20 @@ typedef struct WeaponAttack {
 
 /* What a weapon answers for itself. A weapon of the cartridge has none of it and is told by its number. */
 typedef struct WeaponOperations {
-    /* The rounds the player has for the weapon, -1 for a weapon that needs none. */
-    s32 (*rounds)(const struct SharedPlayer *player, const struct WeaponRecord *record);
+    /* The rounds the player has for the first or the second mode, -1 for one that needs none. */
+    s32 (*rounds)(const struct SharedPlayer *player, const struct WeaponRecord *record, s32 mode);
+    /* The store of the game that feeds a mode, 0 to 2, or -1 for a pool and for none. */
+    s32 (*store)(const struct WeaponRecord *record, s32 mode);
     /* Whether the rounds are there for one shot of the first or the second mode. */
     bool (*armed)(const struct SharedPlayer *player, const struct WeaponRecord *record, s32 mode);
     /* Draws the weapon before the eye of the player. */
     void (*drawView)(struct SharedPlayer *player, const void *lights);
     /* Draws the weapon in the hand of the body, whose gun matrix is given. */
     void (*drawHeld)(struct SharedPlayer *player, const void *hand, const void *lights);
-    s32 icon, altIcon, ammoIcon, crosshair; /* picture numbers. crosshair is -1 for the one of the game */
+    s32 icon, altIcon, crosshair;           /* picture numbers. crosshair is -1 for the one of the game */
+    s32 ammoIcons[2];                       /* of the rounds of the first and the second mode */
     f32 rangeMin, rangeMax, weight, lead;   /* how a bot uses it. Ranges in world units */
-    const struct Pack_AmmoPool *pool;       /* the pool it draws on, NULL for a store of the game and for none */
+    const struct Pack_AmmoPool *pools[2];   /* the pool of each mode, NULL for a store of the game and for none */
 } WeaponOperations;
 
 /* One weapon: of the table g_weaponInfoByType points into, or of a pack. */

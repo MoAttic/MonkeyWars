@@ -23,8 +23,6 @@ else
     lto=OFF
     build=${CI_BUILD_DIR:-build/ci-x86_64}
 fi
-sh tools/ci/n64_gate.sh
-
 # CI_BASE overrides the base of the incremental clang-tidy decision when set; otherwise the oldest
 # commit under test names the base.
 if [ -n "${CI_BASE:-}" ]; then
@@ -57,8 +55,7 @@ esac
 cmake --preset linux-x86_64-release -B "$build" -DRAGE_THIN_LTO=$lto -DRAGE_REQUIRE_LLD=ON -DRAGE_INSTALL_TEST=ON -DRAGE_DEBUG_SWITCHES=OFF \
     -DRAGE_SMALL_DEBUG_INFO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON "$@"
 # The audits and gates of this script are C tools of this tree, built first.
-cmake --build "$build" --parallel "$JOBS" --target format_check layer_audit runtime_overlay_lint tidy_gate \
-    commit_msg unit_duration_gate requirements_check
+cmake --build "$build" --parallel "$JOBS" --target layer_audit tidy_gate commit_msg unit_duration_gate
 echo "ci: commit messages"
 tmp=$(mktemp)
 trap 'rm -f -- "$tmp"' EXIT
@@ -75,15 +72,10 @@ for sha in ${msg_commits:-$(git rev-parse HEAD)}; do
     "$build/commit_msg" "$tmp"
 done
 
-echo "ci: repository layout"
-"$build/requirements_check" .
-"$build/format_check" . --strict
-"$build/layer_audit" . compiler "$build"
-"$build/runtime_overlay_lint" .
-# The cheap checks come before the full build, so a change they refuse ends early: the MoTech guard, then clang-tidy.
-echo "ci: guard"
-cmake --build "$build" --parallel "$JOBS" --target motech_guard
-ctest --test-dir "$build" -R '^motech_guard$' --no-tests=error --output-on-failure
+# The cheap checks come before the full build, so a change they refuse ends early: the layout and guard checks of ci/lint,
+# then clang-tidy.
+echo "ci: lint"
+CI_BUILD_DIR="$build" sh ci/lint -
 # clang-tidy (.clang-tidy: bugprone, clang-analyzer, cert, portability, all errors) over the changed units of code and tests.
 # The change runs from the fork with main. On main itself, and under CI_BASE, it runs from the base above. A unit may
 # include a generated shader header, so those are built first.

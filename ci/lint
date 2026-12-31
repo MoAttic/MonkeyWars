@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The tearout, layout and guard checks of a checkout. It builds the audit tools and the MoTech guard and compiles no game unit.
+# tools/ci/ci.sh calls it, and Tree Send runs it in place of ci/build.
+# Its one argument lists the changed paths, or is - for all files; every check here reads the whole tree either way.
+#
+#   sh ci/lint -
+
+set -eu
+cd "$(dirname -- "$0")/.."
+sh tools/ci/n64_gate.sh
+. tools/ci/require-llvm.sh
+
+build=${CI_BUILD_DIR:-build/ci}
+jobs=${JOBS:-2}
+[ -f "$build/CMakeCache.txt" ] || cmake --preset linux-x86_64-release -B "$build" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build "$build" --parallel "$jobs" --target format_check layer_audit runtime_overlay_lint requirements_check motech_guard
+"$build/requirements_check" .
+"$build/format_check" . --strict
+"$build/layer_audit" . compiler "$build"
+"$build/runtime_overlay_lint" .
+ctest --test-dir "$build" -R '^motech_guard$' --no-tests=error --output-on-failure

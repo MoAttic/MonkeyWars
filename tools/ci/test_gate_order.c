@@ -6,17 +6,14 @@
 #include <string.h>
 
 enum { LINE_BYTES = 1024 };
-enum { STOP, LINT, GUARD, TIDY, BUILD, STEPS };
+enum { STOP, LINT, TIDY, BUILD, STEPS };
 
 /** The step a line of the script is, or STEPS when it is none of them. */
 static int step_of(const char *line) {
     if (strcmp(line, "set -eu") == 0)
         return STOP;
-    if (strcmp(line, "\"$build/format_check\" . --strict") == 0)
+    if (strcmp(line, "CI_BUILD_DIR=\"$build\" sh ci/lint -") == 0)
         return LINT;
-    if (strncmp(line, "ctest ", strlen("ctest ")) == 0 &&
-        strstr(line, "-R '^motech_guard$'") != nullptr)
-        return GUARD;
     if (strncmp(line, "\"$build/tidy_gate\" ", strlen("\"$build/tidy_gate\" ")) == 0)
         return TIDY;
     if (strcmp(line, "cmake --build \"$build\" --parallel \"$JOBS\"") == 0)
@@ -47,5 +44,5 @@ int main(int argc, char **argv) {
     /* The first failure ends the script, so the order of the steps is the order of refusal. */
     for (int step = STOP + 1; step < STEPS; step++)
         Test_Check(first[step - 1] > 0 && first[step] > first[step - 1],
-                   "ci.sh runs lint, guard and tidy first");
+                   "ci.sh runs lint and tidy first");
 }

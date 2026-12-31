@@ -196,6 +196,23 @@ static int count_of(const char *text, char wanted) {
     return count;
 }
 
+/** One L1 finding for each held pad line of a struct or union that is no wire record. */
+static void report_pads(const char *path, const List *lines, const char *name,
+                        const size_t *pending, size_t held) {
+    const char *owner = name[0] == '\0' ? "(anonymous)" : name;
+    for (size_t i = 0; i < held && !is_wire_name(owner); i++) {
+        const char *member = lines->items[pending[i]];
+        const size_t room = strlen(member) + NAME_ROOM + 16;
+        char *text = malloc(room);
+        if (text == nullptr)
+            abort();
+        Host_Require(Com_Format(text, room, "%s [struct %s]", member, owner),
+                     "the text fits its buffer");
+        hit("L1", path, pending[i] + 1, text);
+        free(text);
+    }
+}
+
 /** L1: names the top level struct or union that holds a pad like array member. */
 static void check_pads(const char *path, const List *lines) {
     int depth = 0;
@@ -227,18 +244,7 @@ static void check_pads(const char *path, const List *lines) {
         if (depth == 0 && (opens > 0 || closes > 0) && held > 0) {
             if (name[0] == '\0')
                 (void)capture(TAIL, line, 1, name);
-            const char *owner = name[0] == '\0' ? "(anonymous)" : name;
-            for (size_t i = 0; i < held && !is_wire_name(owner); i++) {
-                const char *member = lines->items[pending[i]];
-                const size_t room = strlen(member) + NAME_ROOM + 16;
-                char *text = malloc(room);
-                if (text == nullptr)
-                    abort();
-                Host_Require(Com_Format(text, room, "%s [struct %s]", member, owner),
-                             "the text fits its buffer");
-                hit("L1", path, pending[i] + 1, text);
-                free(text);
-            }
+            report_pads(path, lines, name, pending, held);
             held = 0;
         }
         if (depth == 0)

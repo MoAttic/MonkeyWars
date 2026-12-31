@@ -74,7 +74,7 @@ bool S_PackCueNamed(S_CueOwner kind, const char *name)
 
 bool S_PackCueVoice(S_CueOwner kind, const char *name)
 {
-    static const char *const voiced[] = {"pain", "death", "enemy_spot"};
+    static const char *const voiced[] = {"pain", "death", "enemy_spot", "quip", "attack", "select"};
     for (size_t i = 0; kind == S_OWNER_CHARACTER && name && i < NAMES(voiced); i++) {
         if (strcmp(voiced[i], name) == 0)
             return true;

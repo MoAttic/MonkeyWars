@@ -100,5 +100,9 @@ int main(void)
     CHECK(S_PackCueVoice(S_OWNER_CHARACTER, "pain") && S_PackCueVoice(S_OWNER_CHARACTER, "death"));
     CHECK(!S_PackCueVoice(S_OWNER_CHARACTER, "jump") && !S_PackCueVoice(S_OWNER_WEAPON, "pain"));
     CHECK(S_PackCueVoice(S_OWNER_CHARACTER, "enemy_spot") && !S_PackCueVoice(S_OWNER_CHARACTER, nullptr));
+    CHECK(S_PackCueVoice(S_OWNER_CHARACTER, "quip") && !S_PackCueVoice(S_OWNER_WEAPON, "quip"));
+    CHECK(S_PackCueVoice(S_OWNER_CHARACTER, "attack") && !S_PackCueVoice(S_OWNER_WEAPON, "attack"));
+    CHECK(S_PackCueVoice(S_OWNER_CHARACTER, "select") && !S_PackCueVoice(S_OWNER_WEAPON, "select"));
+    CHECK(!S_PackCueVoice(S_OWNER_CHARACTER, "gib") && !S_PackCueVoice(S_OWNER_CHARACTER, "footstep"));
     return 0;
 }

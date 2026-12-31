@@ -6,11 +6,11 @@
 #include <stdbool.h>
 
 /** What is chosen for a fighter, in this order, one at a time. */
-typedef enum SelectStep { SELECT_STEP_FIGHTER, SELECT_STEP_LEVEL, SELECT_STEP_SKIN, SELECT_STEP_TEAM, SELECT_STEP_DONE } SelectStep;
+typedef enum SelectStep { SELECT_STEP_FIGHTER, SELECT_STEP_SKIN, SELECT_STEP_TEAM, SELECT_STEP_LEVEL, SELECT_STEP_DONE } SelectStep;
 
-/** The steps past the first one a fighter has: a bot its level, one with more than one skin its skin, and in a team match its team. */
+/** The steps past the first one a fighter has: one with more than one skin its skin, in a team match its team, and a bot its level. */
 typedef struct SelectNeeds {
-    bool level, skin, team;
+    bool skin, team, level;
 } SelectNeeds;
 
 /** Tells whether a fighter has a step. Every fighter is chosen and gets done. */
@@ -38,13 +38,13 @@ static inline SelectStep SelectStep_After(SelectStep step, SelectNeeds needs) {
     return next < SELECT_STEP_DONE ? (SelectStep)next : SELECT_STEP_DONE;
 }
 
-/** Finds the step before one that a fighter has, SELECT_STEP_FIGHTER for the first. */
-static inline SelectStep SelectStep_Before(SelectStep step, SelectNeeds needs) {
-    int before = (int)step - 1;
-    while (before > SELECT_STEP_FIGHTER && !SelectStep_Has((SelectStep)before, needs)) {
-        before--;
+/** Finds the last step a fighter has before it is ready, SELECT_STEP_FIGHTER for one with no other. */
+static inline SelectStep SelectStep_Last(SelectNeeds needs) {
+    int last = SELECT_STEP_DONE - 1;
+    while (last > SELECT_STEP_FIGHTER && !SelectStep_Has((SelectStep)last, needs)) {
+        last--;
     }
-    return before > SELECT_STEP_FIGHTER ? (SelectStep)before : SELECT_STEP_FIGHTER;
+    return (SelectStep)last;
 }
 
 #endif

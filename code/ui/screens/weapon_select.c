@@ -26,8 +26,6 @@ static_assert(UI_SELECT_EQUIP_ROWS == RACK_ROWS, "every row has a slot of the ra
 
 /** The lights under the tiles of a rack, column by column: the melee weapon, bullets, energy and explosives, as 0xRRGGBB. */
 static const uint32_t k_ammunition[UI_SELECT_EQUIP_COLUMNS] = {STEEL_AMBER, 0x5C93D6, 0x5C93D6, 0x74B84E, 0x74B84E, 0xD0603C};
-/** The darkness over the bay of a player who waits for the turn. */
-enum { WAITING_DIM = 150 };
 /** A weapon tile is narrower than its slot and stands at the inner edge of the rack. Its icon stands in the middle of it. */
 static constexpr float TILE_WIDE = 30.0f, TILE_ICON_WIDE = 22.4f, TILE_ICON_HIGH = 8.6f;
 

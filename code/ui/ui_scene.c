@@ -51,6 +51,7 @@ typedef struct Frame {
     int marked;      /* the row the pointer marks, 0 for none */
     bool pointed;    /* the pointer gave the last input to its scene and stands at */
     float x, y;      /* this place on the target */
+    MwuiTarget on;   /* the row the pointer is on where it stands and the part of it, none while doors slide */
     MenuView view;
     bool shown;
     bool holding;
@@ -2303,6 +2304,33 @@ static int draw_fitted(const MoTechRendererApi *r, const MoTechImage *image, con
 }
 
 /**
+ * Tells whether a node is the light of a part of a selector, which stands still while it shows.
+ * @param node the node
+ * @return false for any other picture, the light of a whole row among them
+ */
+static bool lights_part(const MwuiNode *node)
+{
+    return node->lights == MWUI_LIGHTS_BACK || node->lights == MWUI_LIGHTS_MIDDLE || node->lights == MWUI_LIGHTS_ON;
+}
+
+/**
+ * Tells whether the pointer is on the part of a selector a node is the light of.
+ * @param on what the pointer is on
+ * @param node the light
+ * @return true while it shows
+ */
+static bool part_pointed(MwuiTarget on, const MwuiNode *node)
+{
+    if (on.id == 0 || on.id != node->id)
+        return false;
+    if (node->lights == MWUI_LIGHTS_BACK)
+        return on.part == MWUI_PART_BACK;
+    if (node->lights == MWUI_LIGHTS_ON)
+        return on.part == MWUI_PART_ON;
+    return on.part == MWUI_PART_PICK || on.part == MWUI_PART_STEP;
+}
+
+/**
  * Draws an image node: a keycap or a picture.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a key the assets do not hold
  * @param paint the paint
@@ -2313,7 +2341,8 @@ static int draw_fitted(const MoTechRendererApi *r, const MoTechImage *image, con
 static int draw_image(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, float in)
 {
     const char *key = box->node->text_key;
-    const bool lit = box->node->lights != MWUI_LIGHTS_NONE || in_focus(paint->scene, box->node);
+    const bool pulses = box->node->lights != MWUI_LIGHTS_NONE || in_focus(paint->scene, box->node);
+    const bool lit = pulses && !lights_part(box->node);
     const uint8_t alpha = lit ? paint->lit : node_alpha(box->node);
     MoTechColor tint = color_of(box->node->rgb ? box->node->rgb : 0xFFFFFFu);
     tint.a = (uint8_t)lroundf((float)alpha * in);
@@ -2332,7 +2361,24 @@ static int draw_image(const Paint *paint, const MoTechRendererApi *r, const Mwui
 }
 
 /**
- * Draws a fill node: a sweep, a pane of the rock or a rectangle.
+ * Draws a fill that is a pane of glass with cut corners.
+ * @return a MoTechStatus, MOTECH_ERR_CONTRACT for a pane with no cells
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved pane
+ */
+static int draw_cut_glass(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box)
+{
+    const MwuiCells cells = box->node->cells;
+    const MwuiRect at = box->rect;
+    if (!(cells.w > 0.0f) || !(cells.h > 0.0f))
+        return MOTECH_ERR_CONTRACT;
+    const float across = box->node->glass * (at.x1 - at.x0) / cells.w, down = box->node->glass * (at.y1 - at.y0) / cells.h;
+    return has_area(at) ? UI_GlassCut(r, &paint->scene->theme->glass, at, paint->scale, across, down) : MOTECH_OK;
+}
+
+/**
+ * Draws a fill node: a sweep, a pane of the rock, a pane of glass or a rectangle.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -2343,6 +2389,8 @@ static int draw_fill_node(const Paint *paint, const MoTechRendererApi *r, const 
 {
     if (box->node->sweep != 0)
         return draw_sweep(paint, r, box);
+    if (box->node->glass > 0.0f)
+        return draw_cut_glass(paint, r, box);
     MwuiNode node = *box->node;
     MwuiBox faded = *box;
     node.alpha = (int)lroundf((float)(node_alpha(&node)) * in);
@@ -2356,10 +2404,12 @@ static int draw_fill_node(const Paint *paint, const MoTechRendererApi *r, const 
  * Finds how much of a picture or a fill is in.
  * @param frame the scene with its lifecycle
  * @param node the node
- * @return the share, 1 for a node that waits for nothing and 0 for the light of a button the pointer or the cursor is not on
+ * @return the share, 1 for a node that waits for nothing and 0 for the light of a row the pointer or the cursor is not on
  */
 static float node_in(const Frame *frame, const MwuiNode *node)
 {
+    if (lights_part(node))
+        return part_pointed(frame->on, node) ? 1.0f : 0.0f;
     if (node->lights == MWUI_LIGHTS_POINTED && node->id != frame->marked)
         return 0.0f;
     if (node->lights == MWUI_LIGHTS_CHOSEN && !in_focus(&frame->scene, node))
@@ -3457,7 +3507,8 @@ static bool doors_slide(const Frame *frame)
 
 /**
  * Draws the outlines of the selector under the pointer: one around the whole control, and one more around the arrow a press there
- * turns it with. A row that shows no arrows has none, and no row has while doors slide, as it is not where it will stand.
+ * turns it with. A row that shows no arrows has none and neither has a quiet one, and no row has while doors slide, as it is not where it
+ * will stand.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -3466,12 +3517,11 @@ static bool doors_slide(const Frame *frame)
  */
 static int draw_pointed(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
-    const Frame *frame = paint->frame;
-    if (!frame->pointed || doors_slide(frame))
-        return MOTECH_OK;
-    const MwuiTarget on = mwui_target_at(boxes, n, paint->scene->theme, paint->scale, frame->x, frame->y);
+    const MwuiTarget on = paint->frame->on;
     const MwuiBox *row = mwui_selector_of(boxes, n, on.id);
     MwuiRect arrow[2];
+    if (row && row->node->quiet)
+        return MOTECH_OK;
     const int found = row ? find_arrows(paint, boxes, n, row, arrow) : 0;
     if (found <= 0)
         return found;
@@ -3603,23 +3653,24 @@ static int draw_skins(const Paint *paint, const MoTechRendererApi *r, const Mwui
     return MOTECH_OK;
 }
 
-/** The renderer the rows of a moving pane draw through: every draw scales about the middle of the picture. */
+/** The renderer the rows of a moving pane draw through: every draw scales about one place, the middle of the picture for a pane. */
 typedef struct FoldedPane {
     const MoTechRendererApi *r;
     float cx, cy, x, y;
+    float down, share; /* the pixels every draw stands lower, and the share of its alpha */
     MoTechRendererApi through; /* hands every draw to r where the fold puts it */
 } FoldedPane;
 
 /**
- * Scales a rectangle about the middle of the picture.
+ * Scales a rectangle about the place of a fold.
  * @return the rectangle in the fold
  * @param pane the pane
  * @param rect the rectangle at its full size
  */
 static MoTechRect folded_rect(const FoldedPane *pane, MoTechRect rect)
 {
-    return (MoTechRect){pane->cx + (rect.x - pane->cx) * pane->x, pane->cy + (rect.y - pane->cy) * pane->y, rect.w * pane->x,
-                        rect.h * pane->y};
+    return (MoTechRect){pane->cx + (rect.x - pane->cx) * pane->x, pane->cy + (rect.y - pane->cy) * pane->y + pane->down,
+                        rect.w * pane->x, rect.h * pane->y};
 }
 
 /**
@@ -3633,6 +3684,7 @@ static int draw_folded_quad(void *self, const MoTechQuad *quad)
     const FoldedPane *pane = self;
     MoTechQuad put = *quad;
     put.dst = folded_rect(pane, quad->dst);
+    put.color.a = (uint8_t)lroundf((float)quad->color.a * pane->share);
     return pane->r->draw_quad(pane->r->self, &put);
 }
 
@@ -3657,15 +3709,16 @@ static int draw_folded_slice(void *self, const MoTech9Slice *slice)
  * @param pane receives the fold, which the draws go through while it lives
  * @param r the renderer
  * @param rows the scale of the rows
- * @param whole the whole target
+ * @param about the box they scale about the middle of
  */
-static void fold_open(FoldedPane *pane, const MoTechRendererApi *r, MenuScale rows, MwuiRect whole)
+static void fold_open(FoldedPane *pane, const MoTechRendererApi *r, MenuScale rows, MwuiRect about)
 {
     *pane = (FoldedPane){.r = r,
-                         .cx = (whole.x0 + whole.x1) * 0.5f,
-                         .cy = (whole.y0 + whole.y1) * 0.5f,
+                         .cx = (about.x0 + about.x1) * 0.5f,
+                         .cy = (about.y0 + about.y1) * 0.5f,
                          .x = rows.x,
                          .y = rows.y,
+                         .share = 1.0f,
                          .through = *r};
     pane->through.self = pane;
     pane->through.draw_quad = draw_folded_quad;
@@ -3795,8 +3848,43 @@ static int draw_folding_page(const Paint *paint, const MoTechRendererApi *r, con
 }
 
 /**
+ * Draws a page that lies over the rest of its screen, as its lift has it now.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the renderer
+ * @param boxes the page and what it holds, at their full size
+ * @param n the box count
+ */
+static int draw_lifted(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
+{
+    const MwuiLift *lift = boxes[0].node->lift;
+    const bool sized = lift->x > 0.0f && lift->y > 0.0f;
+    if (n < 2 || !sized || !(lift->share > 0.0f))
+        return MOTECH_OK;
+    const MwuiRect about = boxes[1].rect;
+    FoldedPane moved, faded;
+    fold_open(&moved, r, (MenuScale){lift->x, lift->y}, about);
+    moved.down = lift->down * (about.y1 - about.y0);
+    moved.share = lift->share;
+    /* A pane of glass keeps the bands of the window, so its box folds and not what is drawn in it. The words fold as they are drawn. */
+    fold_open(&faded, r, (MenuScale){1.0f, 1.0f}, about);
+    faded.share = lift->share;
+    MwuiBox put[UI_SCENE_MAX_BOXES];
+    for (int i = 0; i < n; ++i) {
+        const MwuiRect rest = boxes[i].rect;
+        const MoTechRect at = folded_rect(&moved, (MoTechRect){rest.x0, rest.y0, rest.x1 - rest.x0, rest.y1 - rest.y0});
+        put[i] = boxes[i];
+        put[i].rect = (MwuiRect){at.x, at.y, at.x + at.w, at.y + at.h};
+    }
+    int status = draw_images(paint, &faded.through, put, n);
+    if (status == MOTECH_OK)
+        status = draw_caps(&moved.through, boxes, n, paint->scale);
+    return status == MOTECH_OK ? draw_words(paint, &moved.through, boxes, n) : status;
+}
+
+/**
  * Draws the parts of a scene whose words are up. The pictures of a cartridge page are its steel and its glass, so a page draws them
- * first and the skins and bars of its rows over them. The outlines under the pointer lie over all of it.
+ * first and the skins and bars of its rows over them.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the renderer
@@ -3817,6 +3905,32 @@ static int draw_standing(const Paint *paint, const MoTechRendererApi *r, const M
         status = draw_caps(r, boxes, n, paint->scale);
     if (status == MOTECH_OK)
         status = draw_words(paint, r, boxes, n);
+    return status;
+}
+
+/**
+ * Draws a scene that stands: what comes before each lifted page, then that page over it, and so on to the end of the tree. The outlines
+ * under the pointer lie over all of it.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the renderer
+ * @param boxes the boxes
+ * @param n the box count
+ */
+static int draw_layers(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
+{
+    int status = MOTECH_OK;
+    for (int from = 0, end; status == MOTECH_OK && from < n; from = end) {
+        if (boxes[from].node->lift) {
+            end = mwui_box_end(boxes, n, from);
+            status = draw_lifted(paint, r, &boxes[from], end - from);
+            continue;
+        }
+        end = from + 1;
+        while (end < n && !boxes[end].node->lift)
+            ++end;
+        status = draw_standing(paint, r, &boxes[from], end - from);
+    }
     return status == MOTECH_OK ? draw_pointed(paint, r, boxes, n) : status;
 }
 
@@ -3874,6 +3988,10 @@ static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world
     if (solve_scene(&drawn, paint.whole.x1, paint.whole.y1, boxes, &n, &paint.scale) < 0)
         return MOTECH_ERR_CONTRACT;
     drawn.focus_id = highlit_row(frame->marked, drawn.focus_id, boxes, n);
+    Frame pointed = *frame;
+    if (frame->pointed && !sliding)
+        pointed.on = mwui_target_at(boxes, n, drawn.theme, paint.scale, frame->x, frame->y);
+    paint.frame = &pointed;
     const bool folding = !steel && !pose_rests(&frame->view.pose);
     const bool whole_page = folding && page_folds(drawn.root);
     if (sliding)
@@ -3888,7 +4006,7 @@ static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world
         return status;
     if (whole_page)
         return draw_folding_page(&paint, r, boxes, n);
-    status = folding ? draw_folding(&paint, r, boxes, rest, n) : draw_standing(&paint, r, boxes, n);
+    status = folding ? draw_folding(&paint, r, boxes, rest, n) : draw_layers(&paint, r, boxes, n);
     return status == MOTECH_OK ? draw_overs(&paint, r, boxes, rest, n) : status;
 }
 

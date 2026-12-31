@@ -104,7 +104,9 @@ MwuiAction mwui_nav_input(MwuiNav *nav, const MwuiBox *boxes, int count, MwuiInp
  * and answers ADJUST by the sign of the wheel, a wheel over a button that takes wheels answers ADJUST too, and over any other
  * row it answers NONE, but for a page that scrolls upright, which answers PAGE. A secondary press on a choice or tab row focuses it
  * and answers ADJUST by minus one, save on its right arrow, where it answers NONE and changes nothing. On a button that names one in
- * turns_back it answers for that one, and off those rows it answers BACK. Every serial is consumed once.
+ * turns_back it answers for that one, and off those rows it answers BACK. A choice that is quiet turns back on its right arrow too. While a
+ * panel holds the pointer (MwuiNode.holds) a primary press off its rows answers BACK as well, its release then presses nothing, and a wheel
+ * off them scrolls nothing. Every serial is consumed once.
  *
  * theme and scale give the track of a slider: the right edge of its row less the padding, slider_w wide, all in the
  * target's pixels. The answer is written to *out, NONE when the event made no action.

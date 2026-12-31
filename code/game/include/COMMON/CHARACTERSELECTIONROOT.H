@@ -75,20 +75,14 @@ bool Menu_FighterIsIdle(s32 fighter);
 int Menu_AcceptStep(s32 fighter);
 
 /**
- * Goes back to the step before the one a fighter is in.
+ * Leaves the choices that follow the character of a fighter, whichever one it is at, and stands on the grid again. What was chosen stays.
  * @param fighter Fighter of the match.
- * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND on the first step and for a fighter who is ready.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for one who chooses its character and for one who is ready.
  */
-int Menu_StepBack(s32 fighter);
+int Menu_CloseChoices(s32 fighter);
 
 /** Finds the step of a fighter, SELECT_STEP_DONE for one who is ready. */
 SelectStep Menu_FighterStep(s32 fighter);
-
-/**
- * Takes a fighter back to the choice of its character, for a press on a portrait.
- * @param fighter Fighter of the match, not ready.
- */
-void Menu_ReturnToGrid(s32 fighter);
 
 /**
  * Finds the team a fighter may not join, because everyone else is ready in it and the match would have one side.

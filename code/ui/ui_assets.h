@@ -56,8 +56,9 @@ constexpr int UI_ASSETS_AWARDS = 512;
 /** The engraved weapons of the program. */
 constexpr int UI_ASSETS_WEAPONS = 24;
 /** The most images, beyond the skins and the font, one asset set holds: the 201 pictures of the menu archive, the port's, the
- * portraits, the plans, the badges, the engraved weapons, the totem and the shades of UI_ShadeCompose. */
-constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS + UI_ASSETS_AWARDS + UI_ASSETS_WEAPONS + 12;
+ * portraits, the plans, the badges, the engraved weapons, the totem and the shades of UI_ShadeCompose and
+ * GlassShade_Compose. */
+constexpr int UI_ASSETS_MAX_IMAGES = 256 + UI_ASSETS_PORTRAITS + UI_ASSETS_PLANS + UI_ASSETS_AWARDS + UI_ASSETS_WEAPONS + 20;
 
 /** The longest image key, with its NUL. */
 constexpr int UI_ASSETS_KEY_MAX = 64;

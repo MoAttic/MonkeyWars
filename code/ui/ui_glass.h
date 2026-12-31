@@ -38,6 +38,19 @@ int UI_GlassDraw(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box
 int UI_GlassOver(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box, float scale);
 
 /**
+ * Draws a pane whose four corners are cut at an angle. A line lies along its edge, so it does not clear there, and no words stand in it
+ * that its bands would be drawn over again.
+ * @param r The renderer.
+ * @param look The look.
+ * @param box The pane.
+ * @param scale The window pixels of one design unit.
+ * @param across How far a cut runs along the top and the foot, in pixels.
+ * @param down How far it runs along the sides.
+ * @return A MoTechStatus.
+ */
+[[nodiscard]] int UI_GlassCut(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box, float scale, float across, float down);
+
+/**
  * Draws the rising band of a pane (menu_transition.h) over its scanlines, clipped to the pane.
  * @param rest The pane at rest.
  * @param now The pane as it is drawn.

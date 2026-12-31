@@ -53,9 +53,18 @@ typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_FRAME, MWUI_MARK_BRACKETS, MWUI_MAR
  * activates it. KEEPS activates at the first press and leaves the focus on the row it is on. */
 typedef enum { MWUI_PRESS_FOCUSES = 0, MWUI_PRESS_PICKS, MWUI_PRESS_KEEPS } MwuiPress;
 
-/* When an image that is the light of a button shows: while the pointer is on the button of its id, while the cursor is, or always. It
- * pulses as the lit pictures of a focused row do. */
-typedef enum { MWUI_LIGHTS_NONE = 0, MWUI_LIGHTS_POINTED, MWUI_LIGHTS_CHOSEN, MWUI_LIGHTS_ALWAYS } MwuiLights;
+/* When an image that is the light of a row shows. While the pointer is on the button of its id, while the cursor is, or always: these
+ * pulse as the lit pictures of a focused row do. BACK, MIDDLE and ON are the lights of a selector and stand still: they show while the
+ * pointer is on the left arrow of the selector of its id, between its arrows or on its right arrow. */
+typedef enum {
+    MWUI_LIGHTS_NONE = 0,
+    MWUI_LIGHTS_POINTED,
+    MWUI_LIGHTS_CHOSEN,
+    MWUI_LIGHTS_ALWAYS,
+    MWUI_LIGHTS_BACK,
+    MWUI_LIGHTS_MIDDLE,
+    MWUI_LIGHTS_ON
+} MwuiLights;
 
 /* The way the grid of a page scrolls. SIDEWAYS is left and right without end and never up or down: the inputs of the previous and the
  * next page answer PAGE, and so does a wheel between the rows. UPRIGHT is up and down behind a pane: a wheel anywhere on the page
@@ -116,6 +125,15 @@ typedef struct {
     int right, left, up, down;
 } MwuiStep;
 
+/* How a page that lies over the rest of its screen stands now. Everything before it in the tree is drawn first, the words too, and then
+ * its pictures, its keycaps and its words in one go, so a panel opens, folds and gives way while the screen under it stands. It scales about
+ * the middle of its first child. Its rows are bare, and the pointer takes them where they stand at rest. */
+typedef struct {
+    float x, y;  /* its scale across and down, 1 at rest. Not above 0 for a page that is not drawn */
+    float down;  /* how far under its place it stands, as a share of the height of its first child */
+    float share; /* the share of its alpha, 0 to 1 */
+} MwuiLift;
+
 /* A pane of glass that clears at its two ends: top and bottom are its ends in cell rows of the page, and each end clears over
  * rows cell rows inward from it. Every layer of one pane names the same ends, so they clear together. No rows, no clearing. */
 typedef struct {
@@ -149,6 +167,8 @@ struct MwuiNode {
     const char *value_key; /* a choice or slider row: the key of the value it shows on the right, or NULL */
     const MwuiNode *children;
     const MwuiStep *step; /* a row whose neighbours the page names: the focus moves to them alone. NULL finds the nearest row */
+    const MwuiLift *lift; /* a page in a page of consoles: it lies over all before it in the tree and stands as this says. NULL draws it
+                             with the rest */
     const MwuiWiden *square; /* a page: keeps its cells square and widens as this says, and so do the pages in it. NULL
                                 stretches the grid over the page */
     MwuiKind kind;
@@ -202,6 +222,7 @@ struct MwuiNode {
                              on it, 0 for a row of every seat */
     int fade_down;        /* a fill: 1 fades it from its alpha at the top to clear at the bottom, a step for each row of cells,
                              and -1 from clear at the top to its alpha at the bottom */
+    float glass;          /* a fill: above 0 draws a pane of the glass of the menus whose four corners are cut at an angle by so many cells */
     int gold;             /* a fill: 1 draws it in the gold of the archive's lines and boxes, 0 in the fade color */
     uint32_t rgb;         /* a fill: its own colour as 0xRRGGBB in place of the two above, 0 for none. An image: the colour its
                              picture is drawn through, 0 for its own colours */
@@ -215,14 +236,18 @@ struct MwuiNode {
     int done;             /* a mark: 1 for a stage that is finished, whose center is solid */
     int fits;             /* a label: 1 lets its words shrink as far as its box asks, for words of any length */
     int anywhere;         /* a button: 1 makes a pointer anywhere, also in the bars beside the picture, count as on it */
-    int turns_back;       /* an image: the id of the choice whose left arrow it is, 0 for any other picture. A press on it or
+    int turns_back;       /* an image or a spacer: the id of the choice whose left arrow it is, 0 for any other picture. A press on it or
                              near it turns that choice back. A button: the id of the choice a secondary press on it turns back, or
                              of the button that press counts as in its place, 0 for one it goes back from */
-    int turns_on;         /* an image: the id of the choice whose right arrow it is, 0 for any other picture. A primary press on
-                             it or near it turns that choice on and a secondary one does nothing */
+    int turns_on;         /* an image or a spacer: the id of the choice whose right arrow it is, 0 for any other picture. A primary press on
+                             it or near it turns that choice on and a secondary one does nothing, save on a quiet choice */
     int picks;            /* a choice: 1 for one that is picked and then confirmed, as a mode is. A primary press on its words or
                              on its graphic accepts it. 0 for one that is stepped through, which such a press turns on */
-    int graphic_of;       /* a viewport or an image: the id of the choice that picks whose graphic it is, 0 for any other. The box
+    int quiet;            /* a choice: 1 for the one of a floating panel. The pointer brings its lights and no outline, and a secondary press
+                             turns it back on its right arrow too */
+    int holds;            /* a page in a page: 1 for a panel that holds the pointer. Only the rows in it take the pointer, and a press or a
+                             secondary press off all of them goes back. A seat with a cursor of its own steps over every row as before */
+    int graphic_of;       /* a viewport, a fill or an image: the id of the choice that picks whose graphic it is, 0 for any other. The box
                              is the bound of the graphic. The scene narrows it to the room a 3D model in it turns in
                              (UI_SceneModelBound) */
     MwuiHold hold;        /* a child of a square page: where its sides stay when the page is wide. A page in it: the hold its
@@ -230,7 +255,7 @@ struct MwuiNode {
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
     int cut;              /* a fill or a tiled or stretched image on a square page: 1 cuts the box and the picture in it at the
                              two edges, so a row of pictures runs on to them with a part of one at each end */
-    MwuiLights lights;    /* an image: it is the light of the button of its id, and when it shows */
+    MwuiLights lights;    /* an image: it is the light of the row of its id, and when it shows */
     float reach;          /* a spare box: the cells past its right side that must fit too, so the parts of one picture that
                              stands in several boxes come and go together */
     int sweep;            /* a fill: 1 past the MenuCover whose sweep to black it draws, 0 for none */
@@ -389,6 +414,12 @@ typedef struct {
  * and takes nothing, so a press on it never lands on its neighbor. No row for a null theme or a scale not above zero. */
 MwuiTarget mwui_target_at(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, float x, float y);
 
+/* The place of the panel that holds the pointer in the boxes, the last one of a tree with several, or -1 for none. */
+int mwui_pointer_holder(const MwuiBox *boxes, int count);
+
+/* The end of the boxes a box holds: the first one after it that is no deeper than it is. */
+int mwui_box_end(const MwuiBox *boxes, int count, int at);
+
 /* The place of an arrow of a tab selector: in the 4 by 10 shape of its picture, height tall in the middle of the row and one
  * pad off the edge of the row. It depends on the row alone, so the arrow stands still whatever the tab is called. */
 MwuiRect mwui_tab_arrow(const MwuiTheme *theme, float scale, MwuiRect row, float height, bool right);
@@ -400,7 +431,7 @@ bool mwui_arrow_box(const MwuiBox *boxes, int count, const MwuiTheme *theme, flo
 /* The focusable choice or tab selector a row is, or that a button over the middle of one names in turns_back. NULL for any other. */
 const MwuiBox *mwui_selector_of(const MwuiBox *boxes, int count, int id);
 
-/* The picture that is an arrow of a choice, or NULL for a row that shows none. The scene draws the arrows of a tab selector itself. */
+/* The picture or the room that is an arrow of a choice, or NULL for a row that shows none. The scene draws the arrows of a tab selector itself. */
 const MwuiBox *mwui_arrow_picture(const MwuiBox *boxes, int count, int id, bool right);
 
 /* The width of the line of an outline in whole pixels, one at least. */

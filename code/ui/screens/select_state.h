@@ -55,8 +55,8 @@ enum {
     UI_SELECT_ID_CHARACTER_CELL = 100,   /* + roster row: the portrait of a character that may be chosen */
     UI_SELECT_ID_CHARACTER_RANDOM = 120, /* the question mark */
     UI_SELECT_ID_CHARACTER_VIEW = 130,   /* + seat: the 3D preview box of that seat */
-    UI_SELECT_ID_CHARACTER_ROW = 140,    /* + seat: the selector of what is chosen for that seat now, which left and right turn */
-    UI_SELECT_ID_CHARACTER_TAKE = 150,   /* + seat: the middle of it, where the pointer takes the choice */
+    UI_SELECT_ID_CHARACTER_ROW = 140,    /* + seat: the glass panel of what is chosen for that seat now, which left and right turn */
+    UI_SELECT_ID_CHARACTER_TAKE = 150,   /* + seat: its fighter while that panel stands in the middle, where the pointer takes the choice too */
     UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * corner + row, see UI_SelectEquipRow */
     UI_SELECT_ID_EQUIP_DEFAULT = 228,    /* + side, 0 left and 1 right: the DEFAULT button on the strap of that console */
     UI_SELECT_ID_EQUIP_VIEW = 230,       /* + corner: the 3D preview box of the character there */
@@ -129,7 +129,6 @@ typedef struct UI_SelectSeat {
     int number;   /* its place in the match, from 1 */
     SelectStep step; /* what is chosen for it now */
     int team;     /* its team, or the one its cursor stands on, where the match plays in teams */
-    int barred;   /* the team it may not join, since everyone else is ready in it, -1 for none */
     bool leveled; /* a bot of a match, which plays on a level */
     int level;    /* that level, 0 to UI_SELECT_LEVELS - 1 */
     int cell;     /* roster row of the character, or UI_SELECT_ROSTER plus the place of a pack character in the cast */
@@ -248,7 +247,8 @@ static inline int UI_SelectRackPlayer(const UI_SelectState *state, int corner) {
 }
 
 /**
- * Moves the fighter bays by a time once the doors of their menu have shut, and builds the menu again while they move.
+ * Moves the fighter bays, the ring and the glass panels by a time once the doors of their menu have shut, and builds the menu again while
+ * they move.
  * @param seconds Length of the step.
  * @return MOTECH_OK, or the refusal of the refresh.
  */

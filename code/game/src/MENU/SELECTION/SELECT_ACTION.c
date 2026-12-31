@@ -107,7 +107,6 @@ static void snapshot_seat(UI_SelectState *state, int seat, int fighter, const Se
                                         .number = fighter + 1,
                                         .step = Menu_FighterStep(fighter),
                                         .team = slot->team,
-                                        .barred = Menu_BarredTeam(fighter),
                                         .leveled = slot->leveled,
                                         .level = slot->level,
                                         .cell = Fighter_Cell(slot->number),
@@ -367,13 +366,13 @@ static int lock_random(int seat) {
 }
 
 /**
- * Answers back on character select. It goes one step back, takes the last choice of the player back, a bot before the own fighter, and
- * leaves the page for a player who made nobody ready.
+ * Answers back on character select, and a press outside an open panel. It closes the panel from every row of it, takes the last choice of the
+ * player back, a bot before the own fighter, and leaves the page for a player who made nobody ready.
  * @param fighter The fighter the player chooses for or stands on.
  * @return MOTECH_OK or the status of the screen change.
  */
 static int leave_characters(int fighter) {
-    if (Menu_StepBack(fighter) == MOTECH_OK || Menu_TakeChoiceBack(fighter) == MOTECH_OK) {
+    if (Menu_CloseChoices(fighter) == MOTECH_OK || Menu_TakeChoiceBack(fighter) == MOTECH_OK) {
         return MOTECH_OK;
     }
     if (g_characterSelectionMenu) {
@@ -384,8 +383,8 @@ static int leave_characters(int fighter) {
 }
 
 /**
- * Answers an action on the selector of a window: left and right, the wheel or an arrow turn what is chosen for the fighter, and accept
- * or a press in its middle takes it. The pointer reaches those of every corner and moves the one of its own fighter alone.
+ * Answers an action on the glass panel of a fighter: left and right, the wheel or an arrow turn what is chosen for it, and accept or a press
+ * on the panel or on the fighter takes it. The pointer reaches those of every corner and moves the one of its own fighter alone.
  * @param seat The seat the player of the action chooses for, or SELECT_NOBODY.
  * @param action Solved menu action.
  * @param status Receives MOTECH_OK, or the refusal of the preview or the confirm.
@@ -463,8 +462,7 @@ static int ask_random(int seat, bool accept) {
 }
 
 /**
- * Answers an action on a square of the grid. Past the choice of the character the pointer passes over the grid, and a
- * press on a portrait goes back and chooses another fighter.
+ * Answers an action on a square of the grid, which does nothing while the panel of the fighter stands open.
  * @param seat The seat of the page, whose fighter is not ready.
  * @param id The id of the square.
  * @param accept True for a press.
@@ -477,10 +475,7 @@ static int press_square(int seat, int id, bool accept) {
     const bool pack = id >= UI_SELECT_ID_PACK_CELL && id <= UI_SELECT_ID_PACK_CELL + (PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST);
     const bool portrait = roster || pack;
     if (Menu_FighterStep(fighter) != SELECT_STEP_FIGHTER) {
-        if (!accept || !portrait) {
-            return MOTECH_OK;
-        }
-        Menu_ReturnToGrid(fighter);
+        return MOTECH_OK;
     }
     if (portrait) {
         return choose_character(seat, id, accept);
@@ -494,7 +489,7 @@ static int press_square(int seat, int id, bool accept) {
 /**
  * Handles one character select action on the seat its player chooses for. The cursor chooses the character it stands on and accept
  * goes on through its steps (select_step.h), after which the fighter is ready. On the question mark
- * the bay runs through every fighter and accept locks the one it shows. Back goes one step back, takes
+ * the bay runs through every fighter and accept locks the one it shows. Back closes the panel of the fighter, takes
  * the last choice of the player back, and leaves the page for a player who has none.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the screen has not, MOTECH_ERR_INVALID for no such seat, or the refusal

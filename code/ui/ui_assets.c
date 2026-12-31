@@ -5,6 +5,7 @@
  */
 #include "ui_assets.h"
 #include "menu_transition.h"
+#include "glass_shade.h"
 #include "ui_shade.h"
 #include "archive_art.h"
 #include "ui/screens/console_steel.h"
@@ -411,20 +412,25 @@ static int build_ink(UI_Assets *assets)
 }
 
 /**
- * Makes the shade pictures the wide pages draw and holds them under their keys, so they are there with the set.
- * @param assets the assets, which hold no image yet
+ * Makes the shade pictures the wide pages draw and those of the glass panel, and holds them under their keys, so they are there with the
+ * set.
+ * @param assets the assets, which hold their backdrops and no image yet
  * @return MOTECH_OK or a negative MoTechStatus
  */
 static int build_shades(UI_Assets *assets)
 {
-    static const char *const keys[] = UI_SHADE_KEYS;
-    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
+    static const char *const wide[] = UI_SHADE_KEYS;
+    static const char *const glass[] = GLASS_SHADE_KEYS;
+    enum { WIDE = sizeof wide / sizeof wide[0], ALL = WIDE + sizeof glass / sizeof glass[0] };
+    for (int i = 0; i < ALL; i++) {
+        const char *key = i < WIDE ? wide[i] : glass[i - WIDE];
         int status;
-        ImageSlot *slot = slot_take(assets, keys[i], &status);
+        ImageSlot *slot = slot_take(assets, key, &status);
         if (!slot)
             return status;
         uint32_t width = 0, height = 0;
-        status = UI_ShadeCompose(keys[i], &slot->composed, &width, &height);
+        status = i < WIDE ? UI_ShadeCompose(key, &slot->composed, &width, &height)
+                          : GlassShade_Compose(key, UI_AssetsRock(assets), &slot->composed, &width, &height);
         if (status != MOTECH_OK)
             return status;
         slot->image = (MoTechImage){width, height, slot->composed};

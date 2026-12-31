@@ -208,6 +208,10 @@ void Rack_Dark(Sheet *sheet, const BayView *bay);
  */
 void Rack_Free(Sheet *sheet, int seat, const BayView *bay);
 
+/** The alpha of the black over a bay that waits: that of a player whose turn has not come on weapon select, and that of a fighter who is ready
+ * while a panel stands open on character select. It lies over the window, whose fighter goes on breathing under it. */
+enum { WAITING_DIM = 150 };
+
 /** The colour of the plate of a badge and of the steel between two windows, as 0xRRGGBB. */
 enum { RACK_PLATE_RGB = 0x23272E };
 

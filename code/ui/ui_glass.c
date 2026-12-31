@@ -232,6 +232,29 @@ int UI_GlassDraw(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box
     return status == MOTECH_OK ? draw_sides(&pane, &rows) : status;
 }
 
+int UI_GlassCut(const MoTechRendererApi *r, const MwuiGlass *look, MwuiRect box, float scale, float across, float down)
+{
+    MwuiGlass own = *look;
+    own.over = 0.0f; /* its bands are not drawn again over any words */
+    const MwuiRect at = {floorf(box.x0 + 0.5f), floorf(box.y0 + 0.5f), floorf(box.x1 + 0.5f), floorf(box.y1 + 0.5f)};
+    const Pane pane = pane_of(r, &own, at, scale, 0.0f);
+    const float height = at.y1 - at.y0;
+    if (!(at.x1 - at.x0 > 2.0f) || !(height > 2.0f))
+        return flat(r, at.x0, at.y0, at.x1, at.y1, color_at(&pane, 0.5f, own.dark, 1.0f));
+    const int cut = (int)(fminf(ceilf(down), floorf(height * 0.5f)));
+    const Rows rows = {(int)at.y0, (int)at.y1, (int)at.y0 + cut, (int)at.y1 - cut, 0};
+    int status = MOTECH_OK;
+    for (int y = rows.y0, end; status == MOTECH_OK && y < rows.y1; y = end) {
+        end = run_end(&pane, &rows, y);
+        const float from_edge = (float)(y - rows.y0 < rows.y1 - 1 - y ? y - rows.y0 : rows.y1 - 1 - y) + 0.5f;
+        const bool sloped = y < rows.first || y >= rows.last;
+        const float inset = sloped ? floorf(across * fmaxf(1.0f - from_edge / down, 0.0f) + 0.5f) : 0.0f;
+        const float t = ((float)(y + end) * 0.5f - at.y0) / height;
+        status = flat(r, at.x0 + inset, (float)y, at.x1 - inset, (float)end, color_at(&pane, t, dark_of(&pane, (float)y), 1.0f));
+    }
+    return status;
+}
+
 /**
  * Draws the rising band of a pane, one row of pixels at a time, clipped to the pane as it now stands.
  * @param r The renderer.

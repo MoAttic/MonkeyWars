@@ -454,7 +454,7 @@ static bool takes_sides(MwuiKind kind)
 
 /**
  * Answers a secondary press: it turns the choice or tab selector under the pointer back, counts as the arrow back on a button that
- * names one, and goes back from anywhere else. On a right arrow, which points on, it does nothing.
+ * names one, and goes back from anywhere else. On a right arrow, which points on, it does nothing, save on the one of a quiet choice.
  * @param nav the navigation
  * @param boxes the solved boxes
  * @param count the box count
@@ -466,7 +466,7 @@ static MwuiAction secondary_on(MwuiNav *nav, const MwuiBox *boxes, int count, Mw
     const MwuiBox *row = find(boxes, count, on.id);
     if (!row)
         return act(MWUI_ACT_BACK, 0, 0);
-    if (on.part == MWUI_PART_ON)
+    if (on.part == MWUI_PART_ON && !row->node->quiet)
         return act(MWUI_ACT_NONE, 0, 0);
     if (row->node->kind == MWUI_BUTTON && row->node->turns_back != 0) {
         row = find(boxes, count, row->node->turns_back);
@@ -530,8 +530,22 @@ static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const 
 }
 
 /**
+ * Tells whether an event is a press that closes the panel that holds the pointer: a primary one off every row of it.
+ * @param boxes the solved boxes
+ * @param count the box count
+ * @param event the event
+ * @param id the row under the pointer, 0 for none
+ * @return true for one
+ */
+static bool leaves_panel(const MwuiBox *boxes, int count, const MoTechPointerEvent *event, int id)
+{
+    const bool presses = event->kind == MOTECH_POINTER_PRESS && event->button == MOTECH_POINTER_PRIMARY;
+    return presses && id == 0 && mwui_pointer_holder(boxes, count) >= 0;
+}
+
+/**
  * Tells whether an event is a wheel that scrolls the page: one between the rows of a page that scrolls sideways, and one anywhere on
- * an upright page but over a row that takes the wheel for itself.
+ * an upright page but over a row that takes the wheel for itself. Under a panel that holds the pointer no page scrolls.
  * @param boxes the solved boxes, the root of the page first
  * @param count the box count
  * @param event the event
@@ -542,6 +556,8 @@ static bool scrolls_page(const MwuiBox *boxes, int count, const MoTechPointerEve
 {
     const MwuiNode *page = boxes[0].node;
     if (event->kind != MOTECH_POINTER_WHEEL || event->wheel == 0)
+        return false;
+    if (mwui_pointer_holder(boxes, count) >= 0)
         return false;
     if (page->scrolls == MWUI_SCROLLS_UPRIGHT)
         return !takes_wheel(find(boxes, count, id));
@@ -573,6 +589,8 @@ int mwui_nav_pointer(MwuiNav *nav, const MwuiBox *boxes, int count, const MwuiTh
         return status;
     point_at(nav, boxes, count, event, on.id);
     answer_gesture(nav, boxes, count, theme, scale, solved, n, on, event, &gesture, out);
+    if (leaves_panel(boxes, count, event, on.id))
+        *out = act(MWUI_ACT_BACK, 0, 0);
     if (scrolls_page(boxes, count, event, (int)gesture.id))
         *out = act(MWUI_ACT_PAGE, nav->focus, event->wheel > 0 ? -1 : 1);
     *out = told(nav, boxes, count, *out);

@@ -1115,7 +1115,7 @@ int G_MenuContinueTrials(void) {
 /** Tells which steps a fighter has past the choice of its character. */
 static SelectNeeds needs_of(const SelectionScreenState *menu, s32 fighter) {
     const SelectionScreenPlayer *entry = &menu->players[fighter];
-    return (SelectNeeds){.level = entry->leveled, .skin = Menu_CountCostumes(fighter, entry->number) > 1, .team = menu->teams > 1};
+    return (SelectNeeds){.skin = Menu_CountCostumes(fighter, entry->number) > 1, .team = menu->teams > 1, .level = entry->leveled};
 }
 
 int Menu_ReopenPlayerCharacter(s32 player) {
@@ -1126,7 +1126,7 @@ int Menu_ReopenPlayerCharacter(s32 player) {
     }
     SelectionScreenPlayer *entry = &menu->players[player];
     entry->selectionState = SELECT_STATE_CHOOSING;
-    entry->step = SelectStep_Before(SELECT_STEP_DONE, needs_of(menu, player));
+    entry->step = SelectStep_Last(needs_of(menu, player));
     entry->blink = 0.0;
     return MOTECH_OK;
 }
@@ -1145,25 +1145,18 @@ int Menu_AcceptStep(s32 fighter) {
     return MOTECH_OK;
 }
 
-int Menu_StepBack(s32 fighter) {
+int Menu_CloseChoices(s32 fighter) {
     SelectionScreenPlayer *entry = choosing_entry(fighter);
     if (entry == nullptr || entry->step == SELECT_STEP_FIGHTER) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    entry->step = SelectStep_Before(entry->step, needs_of(g_characterSelectionMenu, fighter));
+    entry->step = SELECT_STEP_FIGHTER;
     return MOTECH_OK;
 }
 
 SelectStep Menu_FighterStep(s32 fighter) {
     const SelectionScreenPlayer *entry = choosing_entry(fighter);
     return entry != nullptr ? entry->step : SELECT_STEP_DONE;
-}
-
-void Menu_ReturnToGrid(s32 fighter) {
-    SelectionScreenPlayer *entry = choosing_entry(fighter);
-    if (entry != nullptr) {
-        entry->step = SELECT_STEP_FIGHTER;
-    }
 }
 
 /** Turns a bot to the next level its character plays on. */

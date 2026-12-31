@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The steel parts the select pages share: a plate, a tile with a shape cut into it inside the border of the 3D view and a
- * selector that turns through a few choices. Each part is built into nodes the page places, so a weapon, a skin and the level of a bot are picked on one kind of steel.
+ * @module The steel parts the select pages share: a plate, a tile with a shape cut into it inside the border of the 3D view and
+ * the black glass the name of a fighter stands on. Each part is built into nodes the page places.
  */
 #ifndef UI_SCREENS_STEEL_TILE_H
 #define UI_SCREENS_STEEL_TILE_H
@@ -15,14 +15,12 @@
 extern "C" {
 #endif
 
-/** The most nodes of each part, and the most numbered tiles a selector shows. */
-enum { STEEL_PLATE_NODES = 3, STEEL_FRAME_NODES = 4, STEEL_SELECTOR_TILES = 3 };
+/** The most nodes of each part. */
+enum { STEEL_PLATE_NODES = 3, STEEL_FRAME_NODES = 4, STEEL_NAME_NODES = 2 };
 /* the border of a tile: a lip, a foot, two sides and four corners. Its plate, its light and its shape lie under them */
 enum { STEEL_BORDER_NODES = 8, STEEL_TILE_NODES = STEEL_PLATE_NODES + 2 + STEEL_BORDER_NODES };
-/* its plate, a plate and a number for each tile, the frame of the picked one and two arrows */
-enum { STEEL_SELECTOR_NODES = 1 + STEEL_SELECTOR_TILES * (STEEL_PLATE_NODES + 1) + STEEL_FRAME_NODES + 2 };
 
-/** The amber of the arrows of a selector and of the light under a melee weapon, as 0xRRGGBB. */
+/** The amber of the light under a melee weapon, as 0xRRGGBB. */
 enum { STEEL_AMBER = 0xE09A1C };
 
 /** The faces a plate has. */
@@ -41,19 +39,6 @@ typedef struct SteelTile {
     uint32_t glow;         /* the colour of its light as 0xRRGGBB, 0 for a tile with no light */
     bool lit;              /* it is the one that is picked */
 } SteelTile;
-
-/**
- * A selector: what is chosen on a plate of black glass, between two arrows when they turn it. The choice is a word in white, or
- * one small steel tile with its number for each of a few choices, the picked one lit in a frame.
- */
-typedef struct SteelSelector {
-    MwuiCells cells;
-    const char *word; /* the text key of the choice, nullptr for one of numbered tiles or one the page draws as a picture */
-    int row;          /* the id of the choice its arrows turn, 0 for a plate with no arrows */
-    int count;        /* the numbered tiles, 1 to STEEL_SELECTOR_TILES, 0 for none */
-    int picked;       /* the tile that is picked, from 0 */
-    uint32_t mark;    /* the colour of the frame of the picked tile as 0xRRGGBB */
-} SteelSelector;
 
 /**
  * Gives the paint of a steel face.
@@ -88,19 +73,13 @@ int SteelTile_Build(const SteelTile *tile, MwuiNode out[STEEL_TILE_NODES]);
 void SteelTile_BuildFrame(MwuiCells cells, uint32_t rgb, MwuiNode out[STEEL_FRAME_NODES]);
 
 /**
- * Builds a selector.
- * @param selector The selector.
+ * Builds the plate at the foot of a fighter: black glass the portrait shows through, with a word in white.
+ * @param cells Its box.
+ * @param word The text key of the word, nullptr for a plate the page draws a picture on.
  * @param out Receives the nodes.
- * @return How many there are, 0 for a count of tiles or a picked tile out of range or a word beside tiles.
+ * @return How many there are.
  */
-int SteelTile_BuildSelector(const SteelSelector *selector, MwuiNode out[STEEL_SELECTOR_NODES]);
-
-/**
- * Finds the middle of a selector, between the ends where the pointer turns it.
- * @param cells The box of the selector.
- * @return The box.
- */
-MwuiCells SteelTile_SelectorMiddle(MwuiCells cells);
+int SteelTile_BuildName(MwuiCells cells, const char *word, MwuiNode out[STEEL_NAME_NODES]);
 
 #ifdef __cplusplus
 }

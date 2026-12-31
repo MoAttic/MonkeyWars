@@ -4,7 +4,8 @@
  *
  * The page stands on the steel square of the Warriors screen, which stays in its place between the two. Every picture is a record of the
  * menu archive of the cartridge and every word is in one of its two menu fonts. The middle holds the list of the player whose turn it is,
- * or the letters of the name. Under it stands a slot for each player, as on Warriors: lit with the name for one who is ready, dimmer for
+ * or the letters of the name. GUEST stays on the last row of a list too long to show at once, and arrows tell which way more rows
+ * follow. Under it stands a slot for each player, as on Warriors: lit with the name for one who is ready, dimmer for
  * the one who picks and dark for one who waits. Once everyone is ready the slots stand in the middle alone. The cursor shows in the light
  * of the words and in the highlight.
  */
@@ -46,6 +47,8 @@ enum { BOXED_WIDE = 30, BOXED_HIGH = 24 };
 #define LIST_Y 397.0f
 #define LIST_PITCH 71.0f
 #define LIST_HALF 370.0f
+/** The middle of the arrows of a list that scrolls, right of its longest words. */
+#define LIST_ARROWS_X (STEEL_MIDDLE + 320.0f)
 #define NAME_Y 410.0f
 #define NAME_PITCH 72.0f
 #define HINTS_Y 506.0f
@@ -242,8 +245,21 @@ static void add_actions(MwuiStep *above, int above_row)
 }
 
 /**
+ * Appends one of the two upright arrows, which are one picture.
+ * @param up True for the arrow that points up.
+ * @param x The middle across in pixels.
+ * @param y The middle down.
+ */
+static void add_upright(bool up, float x, float y)
+{
+    MwuiNode *arrow = add_icon(UI_ART_ARROWS_UPRIGHT, x, y, STEEL_ARROW_LONG, STEEL_ARROW_DEEP);
+    arrow->part = (MwuiCells){0, up ? 0.0f : (float)(STEEL_ARROW_LONG - STEEL_ARROW_DEEP), STEEL_ARROW_LONG, STEEL_ARROW_DEEP};
+}
+
+/**
  * Appends the list of the player whose turn it is: the players of the pak and what makes a new one, as many as show at once, over the two
- * actions. A row that is out of sight stands on the page with no size while the cursor can step to it, and the list then scrolls.
+ * actions. GUEST is pinned in the last place that shows, and the rows over it scroll, with an arrow for each way more of them follow.
+ * A row that is out of sight stands on the page with no size while the cursor can step to it, and the list then scrolls.
  */
 static void add_list(void)
 {
@@ -253,9 +269,11 @@ static void add_list(void)
     const int count = PlayerSelect_Rows(player, rows), shown = PlayerSelect_Shown();
     MwuiStep *above = nullptr;
     int above_row = PLAYER_ROW_NONE;
+    const int scrolled = count - 1, places = shown - 1; /* every row but GUEST, and the places they show in */
     for (int i = 0; i < count; ++i) {
-        const int at = i - who->top;
-        const bool seen = at >= 0 && at < shown;
+        const bool pinned = i == scrolled;
+        const int at = pinned ? (scrolled < places ? scrolled : places) : i - who->top;
+        const bool seen = pinned || (at >= 0 && at < places);
         const float y = LIST_Y + LIST_PITCH * (float)at, high = 0.5f * LIST_PITCH;
         if (seen)
             add_line(y, LIST_LETTERS, FACE_MENU, row_light(rows[i]), row_words(who, rows[i]));
@@ -271,6 +289,10 @@ static void add_list(void)
         above = step;
         above_row = rows[i];
     }
+    if (who->top > 0)
+        add_upright(true, LIST_ARROWS_X, LIST_Y);
+    if (who->top + places < scrolled)
+        add_upright(false, LIST_ARROWS_X, LIST_Y + LIST_PITCH * (float)(places - 1));
     add_actions(above, above_row);
 }
 
@@ -288,18 +310,6 @@ static void add_letter(const PlayerSelectPanel *who, int index, float x)
     const Light light = index == who->cursor ? LIGHT_CURSOR : LIGHT_IDLE;
     for (int part = 0; part < (letter == ' ' ? 1 : 2); ++part)
         (void)add_words(x, NAME_Y + drop[part], 48.0f, LIST_LETTERS, FACE_MENU, light, words[part]);
-}
-
-/**
- * Appends one of the two upright arrows, which are one picture.
- * @param up True for the arrow that points up.
- * @param x The middle across in pixels.
- * @param y The middle down.
- */
-static void add_upright(bool up, float x, float y)
-{
-    MwuiNode *arrow = add_icon(UI_ART_ARROWS_UPRIGHT, x, y, STEEL_ARROW_LONG, STEEL_ARROW_DEEP);
-    arrow->part = (MwuiCells){0, up ? 0.0f : (float)(STEEL_ARROW_LONG - STEEL_ARROW_DEEP), STEEL_ARROW_LONG, STEEL_ARROW_DEEP};
 }
 
 /** The text key of the keycap of the confirm input, which is read again at every draw. */
@@ -377,7 +387,7 @@ static float slot_middle(const SlotLook *look, int player)
 
 /**
  * Appends a slot for each player: lit with the name under it for one who is ready, dimmer for the one who picks and dark for one who
- * waits.
+ * waits. No name is taller than GUEST in its slot, so a short name does not tower over a long one.
  * @param look How they stand.
  */
 static void add_slots(const SlotLook *look)
@@ -397,8 +407,9 @@ static void add_slots(const SlotLook *look)
         for (int i = 0; i < count; ++i)
             (void)add(node[i]);
         if (who->phase == PLAYER_READY)
-            (void)add_words(x, look->names, half, look->letters, FACE_MENU, LIGHT_HEAD,
-                            row_words(who, who->pick == PLAYER_PICK_GUEST ? PLAYER_ROW_GUEST : who->pick));
+            add_words(x, look->names, half, look->letters, FACE_MENU, LIGHT_HEAD,
+                      row_words(who, who->pick == PLAYER_PICK_GUEST ? PLAYER_ROW_GUEST : who->pick))
+                ->tall_as = row_words(who, PLAYER_ROW_GUEST);
     }
 }
 

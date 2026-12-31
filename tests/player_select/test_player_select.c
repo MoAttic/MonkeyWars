@@ -239,6 +239,35 @@ static int slots_like(const SteelSlot *slot)
     return found;
 }
 
+/** Counts the arrows of a list that point up or down. */
+static int arrows(bool up)
+{
+    const int count = solve();
+    int found = 0;
+    for (int i = 0; i < count; ++i) {
+        const MwuiNode *node = boxes[i].node;
+        found += node->kind == MWUI_IMAGE && !strcmp(node->text_key, UI_ART_ARROWS_UPRIGHT) && (node->part.y == 0.0f) == up;
+    }
+    return found;
+}
+
+/** Finds the box of the one line in the list that reads these words. Names under slots are capped, the rows of a list are not. */
+static MwuiRect row_line(const char *words)
+{
+    const int count = solve();
+    MwuiRect found = {0};
+    int lines = 0;
+    for (int i = 0; i < count; ++i) {
+        const MwuiNode *node = boxes[i].node;
+        if (node->kind == MWUI_LABEL && node->text_key && !node->tall_as && !strcmp(node->text_key + 1, words)) {
+            found = boxes[i].rect;
+            ++lines;
+        }
+    }
+    TEST_CHECK(lines == 1);
+    return found;
+}
+
 /**
  * Sends one action of a controller to a row of the player whose turn it is.
  * @return The status of the game.
@@ -675,27 +704,82 @@ static void honors_lists_the_players_of_the_paks(void)
     TEST_CHECK(G_BadgesChoices(&shown) == MOTECH_OK && shown == 0);
 }
 
-/** A list longer than its room scrolls with the cursor and passes a player who is taken. */
+/** A list longer than its room scrolls with the cursor over GUEST, which stays on the last row, and passes a player who is taken.
+ * Arrows tell which way more rows follow. */
 static void long_list_scrolls(void)
 {
     static uint8_t blank[IN_CPAK_BYTES];
     int place = 0;
     IN_CpakFormat(blank);
     share("shared.mpk", blank);
-    for (int i = 0; i < 6; ++i) {
+    for (int i = 0; i < 2; ++i) {
+        const char name[2] = {(char)('A' + i), '\0'};
+        TEST_CHECK(Pak_PlayerCreate(0, name, &place) == MOTECH_OK);
+    }
+    /* Two names, CREATE PLAYER and GUEST fill the four rows over the slots exactly. */
+    open_page(0, 2, 0);
+    TEST_CHECK(shows("CREATE PLAYER") == 1 && shows("GUEST") == 1 && arrows(true) == 0 && arrows(false) == 0);
+    const float last = row_line("GUEST").y0;
+
+    /* From three names on the rows over GUEST scroll. */
+    TEST_CHECK(Pak_PlayerCreate(0, "C", &place) == MOTECH_OK);
+    open_page(0, 2, 0);
+    TEST_CHECK(shows("C") == 1 && shows("CREATE PLAYER") == 0 && near_px(row_line("GUEST").y0, last));
+    TEST_CHECK(arrows(true) == 0 && arrows(false) == 1);
+
+    for (int i = 3; i < 6; ++i) {
         const char name[2] = {(char)('A' + i), '\0'};
         TEST_CHECK(Pak_PlayerCreate(0, name, &place) == MOTECH_OK);
     }
     open_page(0, 2, 0);
-    TEST_CHECK(shows("A") == 1 && shows("D") == 1 && shows("E") == 0 && press(0, 3) == MOTECH_OK);
+    TEST_CHECK(shows("A") == 1 && shows("C") == 1 && shows("D") == 0 && near_px(row_line("GUEST").y0, last));
+    TEST_CHECK(arrows(true) == 0 && arrows(false) == 1 && press(0, 3) == MOTECH_OK);
     TEST_CHECK(step(1, MWUI_DIR_DOWN) == 1 && step(1, MWUI_DIR_DOWN) == 2 && step(1, MWUI_DIR_DOWN) == 4);
-    TEST_CHECK(PlayerSelect_State()->panel[1].top == 1 && shows("E") == 1 && shows("A") == 0);
+    TEST_CHECK(PlayerSelect_State()->panel[1].top == 2 && shows("E") == 1 && shows("A") == 0);
+    TEST_CHECK(arrows(true) == 1 && arrows(false) == 1 && near_px(row_line("GUEST").y0, last));
     TEST_CHECK(step(1, MWUI_DIR_DOWN) == 5 && step(1, MWUI_DIR_DOWN) == PLAYER_ROW_CREATE && step(1, MWUI_DIR_DOWN) == PLAYER_ROW_GUEST);
+    TEST_CHECK(arrows(true) == 1 && arrows(false) == 0 && shows("CREATE PLAYER") == 1 && near_px(row_line("GUEST").y0, last));
     TEST_CHECK(step(1, MWUI_DIR_DOWN) == PLAYER_ROW_BACK && step(1, MWUI_DIR_UP) == PLAYER_ROW_GUEST);
     TEST_CHECK(step(1, MWUI_DIR_UP) == PLAYER_ROW_CREATE);
     for (int i = 0; i < 5; ++i)
         (void)step(1, MWUI_DIR_UP);
     TEST_CHECK(row_of(1) == 0 && PlayerSelect_State()->panel[1].top == 0 && step(1, MWUI_DIR_UP) == 0);
+
+    /* One player alone has six rows: five scroll over GUEST. */
+    open_page(0, 1, 0);
+    TEST_CHECK(shows("E") == 1 && shows("F") == 0 && shows("GUEST") == 1 && arrows(true) == 0 && arrows(false) == 1);
+}
+
+/** With eight players no name under a slot is taller than GUEST, whether it is short or wide, under the list and once all are ready. */
+static void eight_names_are_capped_alike(void)
+{
+    static uint8_t blank[IN_CPAK_BYTES];
+    int place = 0;
+    IN_CpakFormat(blank);
+    share("shared.mpk", blank);
+    TEST_CHECK(Pak_PlayerCreate(0, "BA", &place) == MOTECH_OK && Pak_PlayerCreate(0, "WWWWWWW", &place) == MOTECH_OK);
+    open_page(0, PLAYER_SELECT_MOST, 0);
+    for (int player = 0; player < PLAYER_SELECT_MOST; ++player) {
+        TEST_CHECK(press(player, player < 2 ? player : PLAYER_ROW_GUEST) == MOTECH_OK);
+        const int count = solve();
+        const MwuiNode *first = nullptr;
+        float wide = 0.0f;
+        int capped = 0;
+        for (int i = 0; i < count; ++i) {
+            const MwuiNode *node = boxes[i].node;
+            if (!node->tall_as)
+                continue;
+            if (!first) {
+                first = node;
+                wide = boxes[i].rect.x1 - boxes[i].rect.x0;
+            }
+            TEST_CHECK(!strcmp(node->tall_as, "GUEST") && node->fits && node->letters == first->letters);
+            TEST_CHECK(near_px(boxes[i].rect.x1 - boxes[i].rect.x0, wide));
+            ++capped;
+        }
+        TEST_CHECK(capped == player + 1);
+    }
+    TEST_CHECK(PlayerSelect_AllReady() && shows("BA") == 1 && shows("WWWWWWW") == 1 && shows("GUEST") == 6);
 }
 
 /** The order of the name entry runs through all 59 characters and back. */
@@ -1111,6 +1195,7 @@ int main(void)
     every_count_takes_turns();
     honors_lists_the_players_of_the_paks();
     long_list_scrolls();
+    eight_names_are_capped_alike();
     name_order_has_59_letters();
     create_types_a_name();
     keyboard_types_for_the_turn();

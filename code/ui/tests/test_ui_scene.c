@@ -3778,6 +3778,28 @@ int main(void)
         UI_SceneClearAll();
     }
 
+    /* A line capped by other words is no taller than those in a box of the same size. A longer line still shrinks past them. */
+    static const struct {
+        const char *words, *tall_as;
+    } capped[] = {{"=GO", nullptr}, {"=GUEST", nullptr}, {"=GO", "GUEST"}, {"=GO BACK GO BACK", "GUEST"}};
+    float capped_h[4] = {0};
+    for (int c = 0; c < 4; ++c) {
+        const MwuiNode lines[] = {{.kind = MWUI_LABEL, .text_key = capped[c].words, .tall_as = capped[c].tall_as, .bare = 1,
+                                   .letters = 1.0f, .fits = 1, .cells = {100, 60, 40, 30}}};
+        const MwuiNode line_page = {.kind = MWUI_PAGE, MWUI_CHILDREN(lines)};
+        const UI_Scene line_scene = {.root = &line_page, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                     .design_h = theme->design_h, .text = words};
+        Test_Check(open_scene(UI_LAYER_MENU, &line_scene), "a scene of a capped line sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, &api, 640, 480) == MOTECH_OK, "the capped line draws");
+        for (int i = 0; i < rec.count; ++i)
+            capped_h[c] = gold_bank(assets, rec.log[i].pixels) ? fmaxf(capped_h[c], rec.log[i].dst.h) : capped_h[c];
+        UI_SceneClearAll();
+    }
+    Test_Check(capped_h[0] > capped_h[1] + 1.0f, "a short line alone is taller than a longer one");
+    Test_Check(near(capped_h[2], capped_h[1], 0.5f), "a capped short line is as tall as its cap");
+    Test_Check(capped_h[3] > 0.0f && capped_h[3] < capped_h[1] - 1.0f, "a longer line shrinks past its cap");
+
     const UI_Scene faded_plain_scene = {.root = &plain_root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                                         .design_h = theme->design_h, .focus_id = 5, .text = words, .level = half_alpha};
     Test_Check(open_scene(UI_LAYER_MENU, &faded_plain_scene), "a faded plain prompt scene sets");

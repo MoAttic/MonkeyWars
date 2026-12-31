@@ -2568,7 +2568,8 @@ static float fit_letters(const RowWords *words, float scale, float room)
  * @param paint the paint
  * @param box the solved row
  * @param words the words, whose font is set, which receive their size
- * @return how much smaller words that ask for larger ones have to be to fit their box, 1 for any other
+ * @return how much smaller words that ask for larger ones have to be to fit their box and to be no taller than the words they are
+ *         capped by, 1 for any other
  */
 static float size_words(const Paint *paint, const MwuiBox *box, RowWords *words)
 {
@@ -2582,7 +2583,13 @@ static float size_words(const Paint *paint, const MwuiBox *box, RowWords *words)
     if (!lettered || !node->bare)
         return 1.0f;
     const float pad = words->row ? theme->spacing.pad * scale : 0.0f;
-    return fit_letters(words, scale, box->rect.x1 - box->rect.x0 - 2.0f * pad - 1.0f);
+    const float room = box->rect.x1 - box->rect.x0 - 2.0f * pad - 1.0f;
+    const float share = fit_letters(words, scale, room);
+    if (!node->tall_as)
+        return share;
+    RowWords most = *words;
+    most.label = node->tall_as;
+    return fminf(share, fit_letters(&most, scale, room));
 }
 
 /**

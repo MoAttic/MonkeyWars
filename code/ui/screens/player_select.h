@@ -64,7 +64,7 @@ typedef struct PlayerSelectPanel {
     PlayerSelectPhase phase;
     int slot;      /* the controller whose pak is read */
     int row;       /* the row under the cursor */
-    int top;       /* the first row of the list that shows */
+    int top;       /* the first row of the list that shows over the pinned GUEST */
     int pick;      /* what a ready player took: a place of the pak or PLAYER_PICK_GUEST */
     int cursor;    /* the letter being typed */
     int turns;     /* counts the turned letters */
@@ -135,7 +135,7 @@ int PlayerSelect_Active(void);
 int PlayerSelect_Rows(int player, int rows[PLAYER_ROW_COUNT]);
 
 /**
- * Gives the rows of a list that show at once.
+ * Gives the rows of a list that show at once, the pinned GUEST among them.
  * @return Six for one player alone, and four over the slots that tell how far everyone is.
  */
 int PlayerSelect_Shown(void);

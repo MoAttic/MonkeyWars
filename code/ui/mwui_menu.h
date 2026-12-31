@@ -179,6 +179,8 @@ struct MwuiNode {
     MwuiBar bar;          /* a bare row: when it shows the highlight over its box */
     int even;             /* a bare label: 1 draws it with the other such labels of its page at one share of their letters, the
                              one the widest of them needs, so no line of them is smaller than its neighbors */
+    const char *tall_as;  /* a bare label: words whose size in its box its own never pass, nullptr for none. Shorter words are
+                             drawn no taller than these, and longer ones still shrink to fit */
     MwuiAlign align;      /* a label or button: where its words stand */
     int thin;             /* 1 draws the words in the thin font of the archive, its Font 1 */
     int bank;             /* the colour bank of the font the words are drawn from, 0 for its first */

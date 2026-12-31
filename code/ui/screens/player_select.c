@@ -141,14 +141,14 @@ int PlayerSelect_Rows(int player, int rows[PLAYER_ROW_COUNT])
 }
 
 /**
- * Puts the row of a player in sight.
+ * Puts the row of a player in sight. GUEST, the last row, is pinned in the last place that shows, so only the rows over it scroll.
  * @param player Zero based player.
  */
 static void scroll(int player)
 {
     int rows[PLAYER_ROW_COUNT];
     PlayerSelectPanel *panel = &state.panel[player];
-    const int count = PlayerSelect_Rows(player, rows), shown = PlayerSelect_Shown();
+    const int count = PlayerSelect_Rows(player, rows) - 1, shown = PlayerSelect_Shown() - 1; /* without GUEST and its place */
     for (int i = 0; i < count; ++i) {
         if (rows[i] != panel->row)
             continue;

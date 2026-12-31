@@ -246,7 +246,13 @@ static bool set_for_run(MoTechCvarRegistry *cvars, const char *name, const char 
         slot = &overrides[override_count++];
         *slot = fresh;
     }
-    Com_Text(slot->applied, sizeof slot->applied, "%s", motech_cvar_find(cvars, name)->string);
+    /* The registry may store another text than the one asked, so release compares with what it holds. */
+    const MoTechCvar *stored = motech_cvar_find(cvars, name);
+    if (!stored) {
+        Com_Text(error, capacity, "runline: unknown cvar: %s", name);
+        return false;
+    }
+    Com_Text(slot->applied, sizeof slot->applied, "%s", stored->string);
     return true;
 }
 

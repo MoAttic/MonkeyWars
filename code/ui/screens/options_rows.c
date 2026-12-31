@@ -126,7 +126,6 @@ static const OptPresetValue k_n64_preset[] = {
     {"g_flyoverRun", "1"},
     {"g_botRapidSwap", "1"},
     {"g_censoredModels", "0"},
-    {"g_rumbleNotice", "1"},
     {nullptr, nullptr},
 };
 /* The pictures a second the cartridge drew at most. The frame limit choices always hold it. */
@@ -254,7 +253,6 @@ static const OptRow k_game_rows[] = {
     SEC_TOGGLE(2, "FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"),
     SEC_TOGGLE(2, "CLASSIC BOT WEAPON SWAP:", "g_botRapidSwap"),
     SEC_TOGGLE(2, "CENSORED MODELS:", "g_censoredModels"),
-    SEC_TOGGLE(2, "RUMBLE PAK NOTICE:", "g_rumbleNotice"),
     FOOT_LINK(2, "RESET TO N64 EXPERIENCE", OPT_PAGE_N64_RESET),
     BACK,
 };

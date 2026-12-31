@@ -502,7 +502,7 @@ static void check_refusals(void) {
 /** Gives the match setup screens Blood Lust and its first arena. */
 static void set_arena(void) {
     /* As many arenas as the page shows at once: a walk over one tree does not scroll it. */
-    *Match_StateGet() = (MatchState){.count = {1, 3}, .mode = {.type = 2, .title = "mode_blood_lust", .goal = "mode_blood_lust"}, .mode_count = 7,
+    *Match_StateGet() = (MatchState){.count = {1, 3}, .arena = "PROVING GROUNDS", .mode = {.type = 2, .title = "mode_blood_lust", .goal = "mode_blood_lust"}, .mode_count = 7,
                                      .entry = MATCH_ENTRY_ARENA, .arenas = 12};
 }
 

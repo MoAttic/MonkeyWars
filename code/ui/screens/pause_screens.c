@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The pause slice screens as UI_Scene trees: the pause bay, the match menu
- * over the paused view, the cheats, the Rumble Pak notice of screen 25 and the two confirmations. A word is a
+ * over the paused view, the cheats, the match entry screen (25) and the two confirmations. A word is a
  * cartridge string that rom_text.c looks up by id, or a port word written in the word table.
  *
  * Every tree names ids and text keys and holds no position and no size: the solved MwuiBox places each row. A tree is
@@ -35,16 +35,13 @@ typedef struct PauseTree {
 
 static PauseTree s_root, s_match, s_rules, s_start, s_quit, s_skip;
 
-/** The lines of the Rumble Pak notice above its prompt. */
-enum { PAUSE_NOTICE_LINES = 5 };
-
-/** The box of the Rumble Pak notice in design units, measured on a native frame at 1920 by 1080, where its glass is 847
- * by 656 pixels: the width that holds the longest line at the menu's font scale (157 archive pixels, 176.9 units), the pad
- * beside it and the blank room above the prompt. */
+/** The box of the match entry screen in design units, measured on a native frame at 1920 by 1080, where its glass is 847
+ * by 656 pixels: the width of its lines (157 archive pixels at the menu's font scale, 176.9 units), the pad beside them and
+ * the blank room between the place and the prompt, which keeps the glass at that height. */
 #define PAUSE_NOTICE_ROW_W 177.7f
 #define PAUSE_NOTICE_PAD_X 5.25f
 #define PAUSE_NOTICE_PAD_Y 12.0f
-#define PAUSE_NOTICE_BLANK_H 22.05f
+#define PAUSE_NOTICE_BLANK_H 64.8f
 
 /**
  * One text key and the words it shows: the cartridge string id, or for a string rom_text.c does not number the words
@@ -63,7 +60,8 @@ static const PauseWord k_words[] = {
     {"pause.options", 0, "OPTIONS"},
     {"pause.skip", ROM_TEXT_SKIP_MAP, nullptr},
     {"pause.quit", 0, "QUIT"},
-    {"rumble.strap", ROM_TEXT_OPTIONS, nullptr},
+    {"entry.strap", ROM_TEXT_OPTIONS, nullptr},
+    {"entry.entering", 0, "ENTERING"},
     {"confirm.quit", ROM_TEXT_QUIT_GAME_ASK, nullptr},
     {"confirm.skip", ROM_TEXT_SKIP_MAP_ASK, nullptr},
     {"confirm.yes", ROM_TEXT_YES, nullptr},
@@ -80,11 +78,6 @@ static const PauseWord k_words[] = {
     {"rules.characters", ROM_TEXT_ALL_CHARACTERS, nullptr},
     {"rules.modes", ROM_TEXT_EXTRA_MODES, nullptr},
     {"rules.back", ROM_TEXT_GO_BACK, nullptr},
-    {"rumble.line0", ROM_TEXT_RUMBLE_THIS_GAME, nullptr},
-    {"rumble.line1", ROM_TEXT_RUMBLE_COMPATIBLE, nullptr},
-    {"rumble.line2", ROM_TEXT_RUMBLE_INSERT, nullptr},
-    {"rumble.line3", ROM_TEXT_RUMBLE_NOW_IF, nullptr},
-    {"rumble.line4", ROM_TEXT_RUMBLE_WISH, nullptr},
 };
 
 /**
@@ -324,17 +317,15 @@ static const MwuiNode *pause_build_rules(void *state, int *focus_id) {
     return pause_panel(tree, PAUSE_CHEAT_COUNT + 2);
 }
 
-/** The text keys of the five Rumble Pak lines, in the order the cartridge shows them. */
-static const char *const k_rumble_keys[PAUSE_NOTICE_LINES] = {"rumble.line0", "rumble.line1", "rumble.line2",
-                                                              "rumble.line3", "rumble.line4"};
+/** The text key of the place the match is entered at, which the snapshot names. */
+#define ENTRY_PLACE_KEY "entry.place"
 
-static const MwuiNode notice_left[] = {PAGE_SETUP_LEFT("rumble.strap")};
+static const MwuiNode notice_left[] = {PAGE_SETUP_LEFT("entry.strap")};
 static const MwuiNode notice_console[] = {PAGE_SETUP_CONSOLE(notice_left)};
 static const MwuiNode notice_arena[] = {SIDE_WINDOW_ARENA(PAUSE_VIEW_NOTICE_ARENA)};
 static const MwuiNode notice_gauntlet[] = {SIDE_WINDOW_SHUTTER(0)};
 static const MwuiNode notice_lines[] = {
-    NOTICE_LINE(0, "rumble.line0"), NOTICE_LINE(1, "rumble.line1"), NOTICE_LINE(2, "rumble.line2"),
-    NOTICE_LINE(3, "rumble.line3"), NOTICE_LINE(4, "rumble.line4"), NOTICE_PROMPT(PAUSE_ROW_NOTICE_START),
+    NOTICE_LINE(0, "entry.entering"), NOTICE_NAME(1, ENTRY_PLACE_KEY), NOTICE_PROMPT(PAUSE_ROW_NOTICE_START),
 };
 static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
                                               {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_arena)},
@@ -342,7 +333,7 @@ static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(
 static const MwuiNode notice_gauntlet_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
                                                  {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_gauntlet)},
                                                  {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
-static const MwuiNode notice_trial_strap[] = {PAGE_STRAP_WORDS("rumble.strap")};
+static const MwuiNode notice_trial_strap[] = {PAGE_STRAP_WORDS("entry.strap")};
 static const MwuiNode notice_arena_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_arena_pages));
 static const MwuiNode notice_gauntlet_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_gauntlet_pages));
 
@@ -379,10 +370,11 @@ static const MwuiNode notice_gone_room[] = {{.kind = MWUI_SPACER, .weight = 1.0f
 static const MwuiNode notice_gone_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(notice_gone_room)};
 
 /**
- * Builds the Rumble Pak notice, screen 25: the cartridge's five lines, a blank, then the prompt of every notice. The prompt is
- * the row that any button and a click anywhere on the screen land on, so the notice has no Back row, and it reads as a line of
- * the notice: no line of it wears a bar. A match set up by hand or a trial shows the lines of a notice page inside the steel
- * console of the setup pages. A box that leaves for its match gives way to the bare rock.
+ * Builds the match entry screen, screen 25: ENTERING, the lit name of the place, a blank, then the prompt of every notice. A
+ * match with no place to name is refused. The prompt is the row that any button and a click anywhere on the screen land on, so
+ * the notice has no Back row, and it reads as a line of the notice: no line of it wears a bar. A match set up by
+ * hand or a trial shows its lines inside the steel console of the setup pages. A box that leaves for its match gives
+ * way to the bare rock.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
  * @return The root.
@@ -397,6 +389,10 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
         *focus_id = 0;
         return &notice_gone_root;
     }
+    if (tree->view.place[0] == '\0') {
+        (void)fprintf(stderr, "pause: the match of notice %d has no place to name\n", tree->view.notice);
+        return nullptr;
+    }
     *focus_id = PAUSE_ROW_NOTICE_START;
     switch (tree->view.notice) {
     case PAUSE_NOTICE_ARENA:
@@ -408,10 +404,10 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     default:
         break;
     }
-    while (count < PAUSE_NOTICE_LINES) {
-        tree->rows[count] = pause_node(MWUI_LABEL, 0, k_rumble_keys[count], nullptr);
-        count++;
-    }
+    tree->rows[count++] = pause_node(MWUI_LABEL, 0, "entry.entering", nullptr);
+    tree->rows[count] = pause_node(MWUI_LABEL, 0, ENTRY_PLACE_KEY, nullptr);
+    tree->rows[count].lit = 1;
+    tree->rows[count++].fits = 1;
     tree->rows[count] = pause_spacer(0.0f);
     tree->rows[count++].min_h = PAUSE_NOTICE_BLANK_H;
     tree->rows[count] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, NOTICE_PRESS_KEY, nullptr);
@@ -486,6 +482,9 @@ static const char *pause_text(void *state, const char *key) {
     }
     if (strncmp(key, "value.", 6) == 0) {
         return pause_value(&tree->view, key + 6);
+    }
+    if (strcmp(key, ENTRY_PLACE_KEY) == 0) {
+        return tree->view.place;
     }
     for (size_t i = 0; i < sizeof k_words / sizeof k_words[0]; i++) {
         if (strcmp(k_words[i].key, key) == 0) {

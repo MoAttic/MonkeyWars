@@ -179,6 +179,7 @@ struct MwuiNode {
                              words go at once then, and its fills and pictures clear over MENU_ARENA_SECONDS */
     int caption;          /* a label or button: 1 draws a line of a notice, caption_h tall in the amber of an idle row at the
                              archive's one font scale, with no skin and no focus bar. A button keeps its focus and its press */
+    int lit;              /* a caption: 1 draws it in the light of a chosen row, held still, in place of that of an idle one */
     int lead;             /* a label: 1 draws its words flush left, 0 centres them */
     float pad_x;          /* a pane of glass or a container that wears a skin: its pad across in design units, 0 takes the
                              skin's or the theme's */

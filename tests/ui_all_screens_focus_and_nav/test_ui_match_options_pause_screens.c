@@ -55,6 +55,7 @@ void G_MenuClosed(int owner) {
 
 void G_PauseSnapshot(PauseView *view) {
     *view = g_pause;
+    (void)snprintf(view->place, sizeof view->place, "PROVING GROUNDS");
 }
 
 /** No level is loaded, so every arena has one name here. */

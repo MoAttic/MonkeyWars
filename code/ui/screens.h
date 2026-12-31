@@ -85,7 +85,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {23, "Team setup and bot config", BACKDROP_ROCK, PAUSE_PAGE, 0, MWUI_CN, 0},
         {24, "Press any button", BACKDROP_ORIGINAL, PAUSE_NONE,
          NEEDS_TITLE_PRESS | NEEDS_BORDER_CROP | NEEDS_ANY_BUTTON, MWUI_CN, 0},
-        {25, "Rumble Pak notice", BACKDROP_ROCK, PAUSE_NONE, NEEDS_ANY_BUTTON, MWUI_CN, 0},
+        {25, "Match entry", BACKDROP_ROCK, PAUSE_NONE, NEEDS_ANY_BUTTON, MWUI_CN, 0},
         {26, "Warriors", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {30, "Trial reset confirmation", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {31, "Confirmation", BACKDROP_ROCK, PAUSE_CONFIRM, 0, MWUI_CN, ZOOM},

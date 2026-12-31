@@ -2408,7 +2408,7 @@ static bool trial_boxed(void) { return s_trial_run || s_trial_fighters == 2; }
 /** The notice before a match, which in a trial has the fighters of its mission tree. */
 void G_PauseSnapshot(PauseView *view)
 {
-    *view = (PauseView){.notice = s_notice, .fighters = s_trial_fighters, .narrow = trial_boxed(),
+    *view = (PauseView){.notice = s_notice, .place = "PROVING GROUNDS", .fighters = s_trial_fighters, .narrow = trial_boxed(),
                         .loadout = {{.badge = {205, 206}, .badges = 2}, {.badge = {207}, .badges = 1}}};
 }
 int G_TrialsCatalog(TrialsCatalog *catalog)
@@ -2805,7 +2805,7 @@ static void check_views(const UI_Assets *assets, const MoTechRendererApi *api, i
 }
 
 /**
- * Checks the left console of a trial on the mission tree, on the options over it and on the Rumble Pak notice: one player has
+ * Checks the left console of a trial on the mission tree, on the options over it and on the match entry screen: one player has
  * the fighter above the arena, two players have a fighter and a rack in each bay.
  * @param assets the assets
  * @param api the renderer
@@ -2876,7 +2876,7 @@ static MwuiRect prompt_of(const UI_Assets *assets, const MoTechRendererApi *api,
 }
 
 /**
- * Checks that the Rumble Pak notice and the intro of The Netherscape end with one prompt in one place, in the middle of the glass
+ * Checks that the match entry screen and the intro of The Netherscape end with one prompt in one place, in the middle of the glass
  * of every window, and that the notice of a trial keeps it in the middle of the glass its wider bays leave.
  * @param assets the assets
  * @param api the renderer
@@ -2889,11 +2889,11 @@ static void check_notice_prompts(const UI_Assets *assets, const MoTechRendererAp
         const MwuiRect window = {0, 0, w, h};
         const MwuiRect intro = prompt_of(assets, api, TRIALS_OWNER_INTRO, TRIALS_ID_OK, w, h);
         s_notice = PAUSE_NOTICE_GAUNTLET;
-        const MwuiRect rumble = prompt_of(assets, api, PAUSE_SCREEN_START, PAUSE_ROW_NOTICE_START, w, h);
+        const MwuiRect entry = prompt_of(assets, api, PAUSE_SCREEN_START, PAUSE_ROW_NOTICE_START, w, h);
         s_notice = PAUSE_NOTICE_TRIAL;
         const MwuiRect trial = prompt_of(assets, api, PAUSE_SCREEN_START, PAUSE_ROW_NOTICE_START, w, h);
-        Test_Check(near(intro.x0, rumble.x0, 0.5f) && near(intro.y0, rumble.y0, 0.5f) && near(intro.x1, rumble.x1, 0.5f) &&
-                       near(intro.y1, rumble.y1, 0.5f),
+        Test_Check(near(intro.x0, entry.x0, 0.5f) && near(intro.y0, entry.y0, 0.5f) && near(intro.x1, entry.x1, 0.5f) &&
+                       near(intro.y1, entry.y1, 0.5f),
                    "both notices have their prompt in one place");
         const float extra = (float)bay_extra_columns(w, h, &k_console_widen, k_console_widen.consoles, k_console_widen.extra);
         const MwuiRect glass = mwui_square_box(window, &k_console_widen, (MwuiCells){90, 18, 187, 184}, MWUI_HOLD_SPAN);

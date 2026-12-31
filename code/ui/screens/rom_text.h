@@ -72,11 +72,6 @@ enum {
     ROM_TEXT_QUIT_GAME = 784,
     ROM_TEXT_HOW_MANY_PLAYERS = 820,
     ROM_TEXT_NO_CONTROLLER = 823,
-    ROM_TEXT_RUMBLE_THIS_GAME = 827,
-    ROM_TEXT_RUMBLE_WISH = 830,
-    ROM_TEXT_RUMBLE_COMPATIBLE = 831,
-    ROM_TEXT_RUMBLE_NOW_IF = 832,
-    ROM_TEXT_RUMBLE_INSERT = 833,
     ROM_TEXT_FRAGS = 796,
     /* The archive ends the first two in an equals sign and the button it names. The strap shows the word alone. */
     ROM_TEXT_DEFAULT = 91,

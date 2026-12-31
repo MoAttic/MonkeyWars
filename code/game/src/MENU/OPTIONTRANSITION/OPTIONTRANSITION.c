@@ -1,5 +1,5 @@
 /**
- * @module The match start notice, screen 25, the Quickmatch origin of a match, and the menu sweeps inside a match session.
+ * @module The match entry screen, screen 25, the Quickmatch origin of a match, and the menu sweeps inside a match session.
  *
  * Every sweep holds its solid black for MENU_SWEEP_HOLD_SECONDS before the screen under it changes.
  *
@@ -9,9 +9,8 @@
  * Options change with no sweep. The menu music starts with the whoosh to Options. It fades out with the whoosh back, and the
  * track of the match returns behind the black (PORT/PAUSE_STATE.H). A confirmed quit and a confirmed skip sweep to black, whatever started the match.
  *
- * With g_rumbleNotice 0 no match shows the notice: the page that chose the match stays up under the same whoosh and wipe, and
- * the match starts at their end. A Quickmatch that follows another starts under the black that left the results. With 1 every
- * entry to the notice (Quickmatch, Trials and Create Match) shows the same lines. Create Match and Trials show them in
+ * Every match a menu starts (Quickmatch, Create Match, a Gauntlet and Trials) waits at this notice, which names the place it is
+ * entered at. A Quickmatch that follows another opens it behind the black that left the results. Create Match and Trials show it in
  * the steel console of the setup pages, with the arena of the match in the lower bay. A trial keeps its fighter in the upper one. Accepting the notice sounds the
  * menu whoosh and wipes the notice and all below it to black with the cartridge's options image transition, which darkens
  * as long as the original's (menu_transition.h). The box of a Quickmatch folds away under the wipe. The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
@@ -28,7 +27,6 @@
 #include "TYPES.H"
 #include "COMMON/GAME_SESSION.H"
 #include "PORT/GAME_FAIL.H"
-#include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SOUND.H"
 #include "PORT/PAUSE_STATE.H"
 #include "MENU/MENU_MODELS.H"
@@ -168,11 +166,16 @@ int G_PauseSweepBack(int page) {
 }
 
 /**
- * Starts the configured match, which closes every screen that stands.
- * @return MOTECH_OK.
+ * Starts the configured match from the notice. The notice closes first, while the screens it stands on are whole, and the match
+ * start closes those.
+ * @return MOTECH_OK or the status of UI_ScreenClose.
  */
 static int start_match(void) {
     G_PauseHoldBlack(); /* before any screen under the solid last frame closes */
+    const int closed = UI_ScreenClose(PAUSE_SCREEN_START);
+    if (closed != MOTECH_OK) {
+        return closed;
+    }
     if (!s_quickmatch_start) {
         CL_QuickMatch_ClearIntroOverlay();
         Menu_CloseArenaView();
@@ -186,43 +189,13 @@ static int start_match(void) {
     return MOTECH_OK;
 }
 
-/**
- * Starts the configured match from the notice. The notice closes first, while the screens it stands on are whole.
- * @return MOTECH_OK or the status of UI_ScreenClose.
- */
-static int leave_notice(void) {
-    G_PauseHoldBlack(); /* the notice closes under it */
-    const int closed = UI_ScreenClose(PAUSE_SCREEN_START);
-    return closed != MOTECH_OK ? closed : start_match();
-}
-
-/**
- * Sweeps to a match. The start is that of a trial while a trial mode stands, as its arena view reads it.
- * @param arrival Starts the match behind the black.
- * @return MOTECH_OK or the refusal of the whoosh.
- */
-static int sweep_to_match(PauseArrival *arrival) {
-    const bool trial = !s_quickmatch_start && g_gameSettings.controllerMode != 0;
-    return G_PauseSweep(trial ? MENU_SWEEP_TRIALS : MENU_SWEEP_MATCH, arrival);
-}
-
-bool G_PauseShowsNotice(void) {
-    return G_OptionToggle("g_rumbleNotice");
-}
-
 int G_PauseOpenMatchStart(void) {
     s_notice_leaves = false;
-    if (G_PauseShowsNotice()) {
-        return UI_ScreenOpen(PAUSE_SCREEN_START);
-    }
-    if (menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_OVER) {
-        return start_match(); /* the sweep that left the results already stands black */
-    }
-    const int swept = sweep_to_match(start_match);
-    if (swept != MOTECH_OK) {
+    const int opened = UI_ScreenOpen(PAUSE_SCREEN_START);
+    if (opened != MOTECH_OK) {
         s_quickmatch_start = 0;
     }
-    return swept;
+    return opened;
 }
 
 bool G_PauseStartBlack(void) {
@@ -283,7 +256,9 @@ int G_PauseStartAction(const MwuiAction *action) {
         return MOTECH_OK;
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_NOTICE_START) {
-        const int swept = sweep_to_match(leave_notice);
+        /* A notice's start is a trial's while a trial mode stands, as its arena view reads it. */
+        const bool trial = !s_quickmatch_start && g_gameSettings.controllerMode != 0;
+        const int swept = G_PauseSweep(trial ? MENU_SWEEP_TRIALS : MENU_SWEEP_MATCH, start_match);
         if (swept != MOTECH_OK || !s_quickmatch_start) {
             return swept;
         }

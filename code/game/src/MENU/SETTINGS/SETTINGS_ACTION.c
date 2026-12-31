@@ -4,6 +4,7 @@
  * Each action reads the id of a row from a solved MwuiAction, changes the game settings at once and refreshes the screen,
  * so the screen never holds a value of its own. G_PauseSnapshot copies the settings the trees show.
  */
+#include <ctype.h>
 #include <string.h>
 
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -21,16 +22,23 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/WORLD.H"
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/CHEATS.H"
 #include "modes/modes.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_seat.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 extern void Join_ResetJoinRequestEntries(void);
+extern void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity);
+
+static_assert(PAUSE_PLACE_BYTES >= (int)MATCH_ARENA_NAME_CAPACITY, "the match entry screen holds the name of every arena");
 
 /** The match menu's own values: the player count and the seating order, valid from the first read until the menu closes. */
 static int s_match_valid;
@@ -138,6 +146,35 @@ static void pause_trial_loadouts(PauseView *view) {
 }
 
 /**
+ * Names the place the match of a notice is entered at. A Quickmatch has its level drawn by then. A match on a random arena keeps
+ * its arena to itself.
+ * @param notice PAUSE_NOTICE_*.
+ * @param place Receives the name in capitals.
+ */
+static void pause_name_place(int notice, char place[PAUSE_PLACE_BYTES]) {
+    const MatchState *match = Match_StateGet();
+    switch (notice) {
+    case PAUSE_NOTICE_BOX:
+        /* The copy fills its whole limit, so the limit leaves the last byte as the end. */
+        memset(place, 0, PAUSE_PLACE_BYTES);
+        Scene_CopyLevelName(&g_world, g_selectedLevelId, place, PAUSE_PLACE_BYTES - 1);
+        break;
+    case PAUSE_NOTICE_GAUNTLET:
+        Com_Text(place, PAUSE_PLACE_BYTES, "%s", match->entry == MATCH_ENTRY_RANDOM ? "RANDOM ARENA" : "THE GAUNTLET");
+        break;
+    case PAUSE_NOTICE_TRIAL:
+        Com_Text(place, PAUSE_PLACE_BYTES, "%s", G_TrialsName());
+        break;
+    default:
+        Com_Text(place, PAUSE_PLACE_BYTES, "%s", match->arena);
+        break;
+    }
+    for (char *at = place; *at != '\0'; at++) {
+        *at = (char)toupper((unsigned char)*at);
+    }
+}
+
+/**
  * Copies the game state the pause trees show.
  * @param view Receives the snapshot.
  */
@@ -159,6 +196,7 @@ void G_PauseSnapshot(PauseView *view) {
         view->cheat_need[i] = Cheat_Need(i);
     }
     view->notice = G_PauseNoticeKind();
+    pause_name_place(view->notice, view->place);
     view->notice_leaves = G_PauseNoticeLeaves();
     view->fighters = 0;
     view->narrow = false;

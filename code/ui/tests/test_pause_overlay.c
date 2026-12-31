@@ -2,7 +2,7 @@
 /**
  * @file test_pause_overlay.c
  * @brief The pause screens over a live match: a confirmation draws alone over the pause bay and closing it shows the bay
- *        again, and the Options pages dim the live match and never draw the rock wallpaper. The Rumble Pak notice stands on
+ *        again, and the Options pages dim the live match and never draw the rock wallpaper. The match entry screen stands on
  *        the rock in place of the menu that opened it: one box, amber lines and the keycap of the confirm key. The notice and
  *        the Controller Pak menu open and close on the measured curve, also between two menu ticks.
  */
@@ -42,6 +42,7 @@ enum { CELL_W = 24, CELL_H = 24, INK_W = 9, ROCK_SIDE = 100, INSET_SIDE = 90, SE
 typedef struct Seen {
     int glyphs;
     int amber_glyphs;        /* glyphs of the normal bank in the tint of an idle row */
+    int lit_glyphs;          /* and in the tint of a chosen row, with no swing of the focus pulse */
     float glyph_h_min, glyph_h_max;
     int panel_quads;
     float panel_x0, panel_y0, panel_x1, panel_y1; /* the box every panel quad lies in */
@@ -124,6 +125,14 @@ static void see_neighbors(Seen *s)
     }
 }
 
+/** Tells whether a glyph of the normal bank is drawn in exactly a colour of the theme. */
+static bool in_tint(const MoTechQuad *q, int tint)
+{
+    const uint32_t color = mwui_theme_shared()->color[tint];
+    return q->image->rgba != g_white_px && q->color.r == (uint8_t)(color >> 16u) && q->color.g == (uint8_t)(color >> 8u) &&
+           q->color.b == (uint8_t)color && q->color.a == (uint8_t)(color >> 24u);
+}
+
 /**
  * Keeps what a quad leaves to be seen. An opaque rock over the whole target covers all that was drawn before it.
  * @param r the recorder
@@ -148,15 +157,13 @@ static void see_quad(Recorder *r, const MoTechQuad *q)
             *s = (Seen){0};
     } else if (q->src.w == (float)INK_W && ui_test_cell_height(q->dst.h, q->src.h, CELL_H) >= 0.0f) {
         const float height = ui_test_cell_height(q->dst.h, q->src.h, CELL_H);
-        const uint32_t row = mwui_theme_shared()->color[MWUI_COLOR_ROW];
         s->glyph_h_min = s->glyphs == 0 ? height : fminf(s->glyph_h_min, height);
         s->glyph_h_max = fmaxf(s->glyph_h_max, height);
         if (s->glyphs < SEEN_GLYPHS)
             s->at[s->glyphs] = q->dst;
         ++s->glyphs;
-        s->amber_glyphs += q->image->rgba != g_white_px && q->color.r == (uint8_t)(row >> 16u) &&
-                           q->color.g == (uint8_t)(row >> 8u) && q->color.b == (uint8_t)row &&
-                           q->color.a == (uint8_t)(row >> 24u);
+        s->amber_glyphs += in_tint(q, MWUI_COLOR_ROW);
+        s->lit_glyphs += in_tint(q, MWUI_COLOR_ROW_FOCUS);
     } else if (row_skin(q->image)) {
         ++s->row_skins;
     } else {
@@ -253,6 +260,7 @@ void G_MenuClosed(int owner)
 
 static int s_skip_row = PAUSE_SKIP_HIDDEN;
 static int s_notice = PAUSE_NOTICE_BOX;
+static const char *s_place = "WATER TEMPLE";
 static bool s_notice_leaves;
 
 void G_PauseSnapshot(PauseView *view)
@@ -260,6 +268,7 @@ void G_PauseSnapshot(PauseView *view)
     memset(view, 0, sizeof *view);
     view->skip_row = s_skip_row;
     view->notice = s_notice;
+    (void)snprintf(view->place, sizeof view->place, "%s", s_place);
     view->fighters = 1;
     view->notice_leaves = s_notice_leaves;
 }
@@ -444,7 +453,7 @@ static int notice_go(NoticeWay way)
 }
 
 /**
- * The box of the Rumble Pak notice springs in and folds out on the measured curve. Every render stands on it at its own time, so no render repeats the one before it while the box moves, whatever the rate of the screen.
+ * The box of the match entry screen springs in and folds out on the measured curve. Every render stands on it at its own time, so no render repeats the one before it while the box moves, whatever the rate of the screen.
  */
 static void check_notice_tween(void)
 {
@@ -474,15 +483,31 @@ static void check_notice_tween(void)
     s_notice_leaves = false;
 }
 
+/** The longest name a place may have shrinks into the box, whole and in the middle of its line. */
+static void check_long_place(void)
+{
+    enum { LONGEST = PAUSE_PLACE_BYTES - 1 };
+    static char name[PAUSE_PLACE_BYTES];
+    memset(name, 'W', LONGEST);
+    const char *const before = s_place;
+    s_place = name;
+    (void)draw_alone(PAUSE_SCREEN_START);
+    s_place = before;
+    Test_Check(rec.seen.lit_glyphs == LONGEST && rec.seen.glyph_h_min < rec.seen.glyph_h_max, "every letter shows, smaller than the prompt");
+    for (int i = 0; i < rec.seen.glyphs; ++i)
+        Test_Check(rec.seen.at[i].x >= rec.seen.panel_x0 && rec.seen.at[i].x + rec.seen.at[i].w <= rec.seen.panel_x1,
+                   "no letter leaves the box");
+}
+
 /**
- * The Rumble Pak notice, screen 25, after an open menu at every size of the matrix: the menu gives way to it, one box holds
- * seven amber lines of one size, no line wears a bar, and the prompt names no key.
+ * The match entry screen, screen 25, after an open menu at every size of the matrix: the menu gives way to it, one box holds
+ * four lines of one size with the place alone lit, no line wears a bar, and the prompt names no key.
  * @param theme the theme
  */
-static void check_rumble_notice(const MwuiTheme *theme)
+static void check_match_entry(const MwuiTheme *theme)
 {
-    /* the glyphs of the notice, blanks left out: its five lines, PRESS ANY BUTTON and TO CONTINUE */
-    enum { NOTICE_GLYPHS = 16 + 14 + 16 + 14 + 20 + 14 + 10 };
+    /* the glyphs of the notice, blanks left out: ENTERING, PRESS ANY BUTTON and TO CONTINUE, and the lit WATER TEMPLE */
+    enum { IDLE_GLYPHS = 8 + 14 + 10, LIT_GLYPHS = 11, NOTICE_GLYPHS = IDLE_GLYPHS + LIT_GLYPHS };
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
         const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
         const float scale = fminf(w / theme->design_w, h / theme->design_h);
@@ -499,7 +524,8 @@ static void check_rumble_notice(const MwuiTheme *theme)
             Test_Check(rec.glyphs == NOTICE_GLYPHS && seen->glyphs == NOTICE_GLYPHS,
                        "no word of the menu is left and every word of the notice shows");
             Test_Check(rec.tint_quads == 0 && rec.backing_slices == 0, "the notice wears no pause tint and no pause backing");
-            Test_Check(seen->amber_glyphs == seen->glyphs, "every word is amber: the normal bank at the idle row's alpha");
+            Test_Check(seen->amber_glyphs == IDLE_GLYPHS && seen->lit_glyphs == LIT_GLYPHS,
+                       "ENTERING and the prompt have the light of an idle row and the place that of a chosen one");
             Test_Check(seen->glyph_h_max - seen->glyph_h_min <= 1.0f, "every line has one size");
             Test_Check(seen->row_skins == 0 && rec.focus_quads == 0, "no line wears a bar or a button");
             const float tol = 2e-5f * fmaxf(w, h) + 0.05f;
@@ -519,6 +545,7 @@ static void check_rumble_notice(const MwuiTheme *theme)
     Test_Check(fabsf(rec.seen.panel_x0 - 534.0f) <= 5.0f && fabsf(rec.seen.panel_x1 - 1381.0f) <= 5.0f &&
                    fabsf(rec.seen.panel_y0 - 209.0f) <= 5.0f && fabsf(rec.seen.panel_y1 - 865.0f) <= 5.0f,
                "the notice box has the native place and size");
+    check_long_place();
 
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -907,12 +934,12 @@ int main(void)
     check_split_combos();
     check_match_wipe();
 
-    /* (e) the Rumble Pak notice over an open menu, and the keycap a line of any scene may hold. */
+    /* (e) the match entry screen over an open menu, and the keycap a line of any scene may hold. */
     ui_test_pack_load();
     Test_Check(InTest_Engine() != nullptr, "the test engine builds before the plugin that reads it");
     const MoTechPluginInfo input = IN_Plugin();
     Test_Check(motech_engine_register_plugin(InTest_Engine(), &input) == MOTECH_OK, "the input plugin registers");
-    check_rumble_notice(theme);
+    check_match_entry(theme);
     check_notice_tween();
     check_cap_marks(theme);
     check_snapshot_bounds();

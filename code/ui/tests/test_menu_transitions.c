@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_menu_transitions.c
- * @brief The rules of a menu change on the real registry, scene, screens and notice sweep: the Rumble Pak notice is a
+ * @brief The rules of a menu change on the real registry, scene, screens and notice sweep: the match entry screen is a
  *        screen change of the menu that opens it, two screens of one console frame change in place while the basic panel of
  *        the Main Menu closes and opens, and Options opens from the pause bay and leaves for it behind the menu
  *        whoosh. CONTINUE leaves the match results behind the same whoosh as a quit. A change within one frame sounds nothing
@@ -19,11 +19,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/PAUSE_STATE.H"
 #include "audio/s_events.h"
-#include "motech/cvar.h"
-#include "motech/engine.h"
 #include "motech/status.h"
-#include "sys/sys_cvars.h"
-#include "sys/sys_engine.h"
 #include "../screens/console_page.h"
 #include "../screens/headcount.h"
 #include "../screens/match_ids.h"
@@ -85,6 +81,7 @@ static bool music_turned(int options, int fades, int matches) {
 void G_PauseSnapshot(PauseView *view) {
     memset(view, 0, sizeof *view);
     view->notice = s_notice;
+    memcpy(view->place, "WATER TEMPLE", sizeof "WATER TEMPLE");
     view->fighters = 1;
     view->notice_leaves = G_PauseNoticeLeaves();
     view->skip_row = PAUSE_SKIP_HIDDEN;
@@ -249,7 +246,7 @@ static bool panel_change(Change change) {
            change.opens == 1;
 }
 
-static void check_rumble_notice_change(void) {
+static void check_match_entry_change(void) {
     /* Quickmatch: the players and bots close back to the Multiplayer menu and the notice opens in the same tick. */
     s_notice = PAUSE_NOTICE_BOX;
     stand(MATCH_SCREEN_MULTIPLAYER);
@@ -262,7 +259,7 @@ static void check_rumble_notice_change(void) {
                "the notice is a change of the menu and waits for the panel to close");
     const Change quickmatch = run_change();
     Test_Check(quickmatch.ticks >= STEPS_DOORS_OUT + STEPS_BARE + STEPS_IN,
-               "the menu panel closes, holds and the Rumble Pak panel opens");
+               "the menu panel closes, holds and the match entry panel opens");
 
     /* Create Match: the notice stands in the console of the match options and takes the page's place in it. */
     static const int consoles[] = {PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET, PAUSE_NOTICE_TRIAL};
@@ -334,7 +331,6 @@ static int cue_count(const uint32_t *cues, int most) {
 
 /** The notice arrives as its frame does, and Back leaves it with the whoosh before the page beneath comes. */
 static void check_notice_entries(void) {
-    Test_Check(motech_cvar_set(motech_engine_cvars(Sys_Engine()), "g_rumbleNotice", "1") == MOTECH_OK, "the notice is on");
     static const Entry entries[] = {
         {"Quickmatch player panel", MATCH_SCREEN_MULTIPLAYER, HEADCOUNT_SCREEN, true, PAUSE_NOTICE_BOX,
          {3704, 3703}, {3715, 3703}},
@@ -371,26 +367,6 @@ static void check_notice_entries(void) {
         const MwuiAction back = {.kind = MWUI_ACT_BACK};
         listen();
         Test_Check(G_PauseStartAction(&back) == MOTECH_OK && heard(entry->out, cue_count(entry->out, 4)), entry->name);
-    }
-}
-
-/** With the notice off the page that chose the match stands under the one whoosh until the sweep is black, from every way in. */
-static void check_start_without_notice(void) {
-    static const int pages[] = {HEADCOUNT_SCREEN, MATCH_SCREEN_OPTIONS, TRIALS_OWNER_CATALOG, TITLE_OWNER_MAIN};
-    Test_Check(motech_cvar_set(motech_engine_cvars(Sys_Engine()), "g_rumbleNotice", "0") == MOTECH_OK, "the notice is off");
-    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
-        stand_quiet(pages[i]);
-        Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && UI_SceneTopLayer() == UI_LAYER_COVER, "the sweep starts at once");
-        for (int tick = 0; menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS; tick++) {
-            Test_Check(tick < 4 * MOST_TICKS && UI_ScreenTop(UI_LAYER_MENU) == pages[i] && UI_SceneSettled(UI_LAYER_MENU),
-                       "the page stands under it");
-            G_PauseStartTick(MENU_STEP);
-            Test_Check(UI_ScreenStep(MENU_STEP, play_cue) == MOTECH_OK, "the menus tick");
-        }
-        Test_Check(s_heard.count == 1 && s_heard.cue[0] == MENU_SOUND_WHOOSH && G_PauseStartBlack(), "one whoosh leads to the match");
-        g_gameSession.mode = 1; /* the match runs on: the held black is let go */
-        G_PauseStartTick(MENU_STEP);
-        g_gameSession.mode = 0;
     }
 }
 
@@ -783,9 +759,6 @@ static void check_silent_pause(void) {
 }
 
 int main(void) {
-    MoTechEngine *engine = motech_engine_create(nullptr);
-    Test_Check(engine != nullptr && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the options the start reads");
-    Sys_EngineBind(engine);
     UI_ScreensPause();
     UI_ScreensTitle();
     UI_ScreensCovers();
@@ -810,9 +783,8 @@ int main(void) {
     results.type = &UI_SCREEN_RESULTS;
     Test_Check(UI_ScreenRegister(&results) == MOTECH_OK, "the results register");
     register_frame_pages();
-    check_rumble_notice_change();
+    check_match_entry_change();
     check_notice_entries();
-    check_start_without_notice();
     check_notice_start_whoosh();
     check_frame_table();
     check_steel_lands();

@@ -12,6 +12,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "PORT/ARENA_ROTATION.H"
 #include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "PORT/CHEATS.H"
@@ -26,8 +27,10 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 #include "../test_check.h"
@@ -141,6 +144,26 @@ bool G_PauseNoticeLeaves(void) {
 
 int G_PauseNoticeKind(void) {
     return s_notice_kind;
+}
+
+s32 g_selectedLevelId;
+static MatchState s_match;
+
+MatchState *Match_StateGet(void) {
+    return &s_match;
+}
+
+const char *G_TrialsName(void) {
+    return "PROVING GROUNDS";
+}
+
+/** The pack names a level in small letters and fills the whole room it is given. */
+void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity);
+void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity) {
+    static const char longest[] = "a level with a name that is as long as the room for one, or longer";
+    Test_Check(world == &g_world && capacity < PAUSE_PLACE_BYTES && (size_t)capacity < sizeof longest, "the name keeps its end");
+    memset(name, 0, (size_t)capacity);
+    memcpy(name, level == 7 ? "Water Temple" : longest, level == 7 ? sizeof "Water Temple" : (size_t)capacity);
 }
 
 static int s_seated_player;
@@ -636,6 +659,35 @@ static void the_trial_notice_holds_the_loadout(void) {
     s_seated_player = 0;
 }
 
+/** Every kind of match names the place it is entered at in capitals. */
+static void the_notice_names_the_place(void) {
+    static const struct {
+        int notice, entry;
+        const char *place;
+    } kinds[] = {{PAUSE_NOTICE_BOX, MATCH_ENTRY_ARENA, "WATER TEMPLE"},
+                 {PAUSE_NOTICE_ARENA, MATCH_ENTRY_ARENA + 3, "BOTTLENECK"},
+                 {PAUSE_NOTICE_GAUNTLET, MATCH_ENTRY_GAUNTLET, "THE GAUNTLET"},
+                 {PAUSE_NOTICE_GAUNTLET, MATCH_ENTRY_RANDOM, "RANDOM ARENA"},
+                 {PAUSE_NOTICE_TRIAL, MATCH_ENTRY_ARENA + 3, "PROVING GROUNDS"}};
+    PauseView view;
+    g_selectedLevelId = 7;
+    Test_Text(s_match.arena, sizeof s_match.arena, "BOTTLENECK");
+    for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
+        s_notice_kind = kinds[i].notice;
+        s_match.entry = kinds[i].entry;
+        memset(&view, 0x5A, sizeof view);
+        G_PauseSnapshot(&view);
+        Test_Check(strcmp(view.place, kinds[i].place) == 0, kinds[i].place);
+    }
+    s_notice_kind = PAUSE_NOTICE_BOX;
+    g_selectedLevelId = 8;
+    memset(&view, 0x5A, sizeof view);
+    G_PauseSnapshot(&view);
+    Test_Check(strlen(view.place) == PAUSE_PLACE_BYTES - 1 && strncmp(view.place, "A LEVEL WITH", 12) == 0, "a long name is kept to its room");
+    g_selectedLevelId = 0;
+    s_match = (MatchState){0};
+}
+
 /** What the session shows of the pause. */
 static bool shows(int frozen, int bay, int motors_held) {
     return g_gameSession.simFrozen == frozen && g_gameSession.matchPaused == bay && g_gameSession.rumbleHeld == motors_held;
@@ -781,6 +833,7 @@ int main(void) {
     every_reason_must_clear();
     the_world_hold_is_no_pause();
     the_trial_notice_holds_the_loadout();
+    the_notice_names_the_place();
     strangers_are_refused();
     options_keeps_the_clock_stopped();
     the_console_stands_with_the_pause();

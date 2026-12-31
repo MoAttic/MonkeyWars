@@ -2373,6 +2373,7 @@ static int s_notice;
 void G_PauseSnapshot(PauseView *view) {
     memset(view, 0, sizeof *view);
     view->notice = s_notice;
+    memcpy(view->place, "PROVING GROUNDS", sizeof "PROVING GROUNDS");
     view->fighters = 1;
 }
 

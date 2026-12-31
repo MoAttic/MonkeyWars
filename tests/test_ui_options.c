@@ -606,7 +606,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                 {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"}, {"g_blood", "1"},
                 {"g_twoPlayerLayout", "0"}, {"g_threePlayerLayout", "1"}, {"g_allyBotSplit", "0"}, {"g_ragdoll", "0"}, {"g_gibs", "1"},
                 {"g_corpsefade", "0"}, {"g_fragTagBug", "1"}, {"g_flyoverRun", "1"}, {"g_botRapidSwap", "1"},
-                {"g_censoredModels", "0"}, {"g_rumbleNotice", "1"}};
+                {"g_censoredModels", "0"}};
     int id = 0, focus = 0;
     Test_Check(!row_named(20001, "RESET TO N64 EXPERIENCE", &id), "the root has no reset");
     row_named(20005, "RESET TO N64 EXPERIENCE", &id);
@@ -954,8 +954,7 @@ static void check_game_tabs(void) {
     } rows[] = {{0, "BLOOD COLOR:"}, {0, "BLOOD:"}, {0, "RAGDOLLS:"}, {0, "GIBS:"}, {0, "CORPSE DURATION:"}, {0, "SKIP INTRO:"},
                 {1, "2P SPLIT SCREEN:"}, {1, "3P SPLIT POSITION:"}, {1, "ALLY BOT SPLIT SCREEN:"},
                 {2, "ORIGINAL FRAG TAG BUG:"}, {2, "FLYOVER RUN IN PLACE BUG:"},
-                {2, "CLASSIC BOT WEAPON SWAP:"}, {2, "CENSORED MODELS:"}, {2, "RUMBLE PAK NOTICE:"},
-                {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
+                {2, "CLASSIC BOT WEAPON SWAP:"}, {2, "CENSORED MODELS:"}, {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
     static const char *const tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
     enum { ROWS = sizeof rows / sizeof rows[0], TABS = sizeof tabs / sizeof tabs[0] };
     const OptPage *game = Options_PageFind(20005);
@@ -1273,8 +1272,7 @@ static void check_menus(bool threaded) {
     static const struct {
         const char *caption, *cvar;
     } quirks[] = {{"ORIGINAL FRAG TAG BUG:", "g_fragTagBug"}, {"FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"},
-                  {"CLASSIC BOT WEAPON SWAP:", "g_botRapidSwap"}, {"CENSORED MODELS:", "g_censoredModels"},
-                  {"RUMBLE PAK NOTICE:", "g_rumbleNotice"}};
+                  {"CLASSIC BOT WEAPON SWAP:", "g_botRapidSwap"}, {"CENSORED MODELS:", "g_censoredModels"}};
     for (size_t i = 0; i < sizeof quirks / sizeof quirks[0]; ++i) {
         const OptRow *quirk = row_named(20005, quirks[i].caption, &id);
         Test_Check(quirk && !strcmp(quirk->cvar, quirks[i].cvar) && Options_RowFind(quirks[i].cvar) == quirk,

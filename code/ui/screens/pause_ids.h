@@ -21,7 +21,7 @@ enum {
     PAUSE_SCREEN_ROOT = 1,     /* the pause bay root */
     PAUSE_SCREEN_MATCH = 14,   /* the match menu over the paused view */
     PAUSE_SCREEN_RULES = 23,   /* the rule toggles */
-    PAUSE_SCREEN_START = 25,   /* the match start notice */
+    PAUSE_SCREEN_START = 25,   /* the match entry screen, the notice before a match */
     PAUSE_SCREEN_QUIT = 31,    /* the quit confirmation */
     PAUSE_SCREEN_SKIP = 32     /* the skip map confirmation */
 };
@@ -94,6 +94,9 @@ static inline bool PauseShowsHud(int top) {
 /** The cheats the rule page lists. */
 enum { PAUSE_CHEAT_COUNT = 4 };
 
+/** The bytes of the name of the place a match is entered at, with its end. */
+enum { PAUSE_PLACE_BYTES = 64 };
+
 /** The game state the trees show, copied by G_PauseSnapshot. */
 typedef struct PauseView {
     int skip_row;                        /* PAUSE_SKIP_* */
@@ -105,6 +108,7 @@ typedef struct PauseView {
     int cheat_need[PAUSE_CHEAT_COUNT];
     int cheat_total;
     int notice;                          /* PAUSE_NOTICE_* */
+    char place[PAUSE_PLACE_BYTES];       /* where the match of the notice is entered: its arena, trial or Gauntlet, in capitals */
     bool notice_leaves;                  /* the match starts: the box of the notice folds away and leaves the rock */
     int fighters;                        /* of a trial's notice: 1 with the arena below, 2 with a fighter in each bay */
     bool narrow;                         /* of a trial's notice: its bays keep the width of those of the map it stands over */
@@ -128,15 +132,8 @@ struct Shared_PlayerSettingsRecord;
 int G_PauseOpen(const struct Shared_PlayerSettingsRecord *record);
 
 /**
- * Tells whether a match shows the Rumble Pak notice before it starts, which g_rumbleNotice asks for.
- * @return True when it does.
- */
-bool G_PauseShowsNotice(void);
-
-/**
- * Starts the configured match: from the Rumble Pak notice, screen 25, when G_PauseShowsNotice tells so, else at once with the
- * sweep that leaves the notice, over the page that stands. Every match a menu starts goes through here.
- * @return MOTECH_OK, the status of UI_ScreenOpen, or the refusal of the whoosh, which leaves the page as it was.
+ * Opens the match entry screen, screen 25, whose accept starts the configured match. Every match a menu starts goes through here.
+ * @return MOTECH_OK or the status of UI_ScreenOpen, which leaves the page as it was.
  */
 int G_PauseOpenMatchStart(void);
 

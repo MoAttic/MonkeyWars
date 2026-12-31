@@ -2975,7 +2975,7 @@ static UI_TextBox value_box(const RowWords *words, float scale)
 /**
  * Finds the colour a row shows its state by. The gold of the menu text is in the normal glyph bank: a row draws that gold at an
  * alpha of its own, and a caption that is no row is opaque. Every line of a notice is an idle row, the one that takes the press
- * too. A bare label with the id of a row is a part of that row and lights up with it.
+ * too. A bare label with the id of a row is a part of that row and lights up with it. A lit caption has a colour of its own.
  * @param scene the scene, its focus already set
  * @param box the solved row
  * @param glass whether its words stand in glass
@@ -3132,6 +3132,8 @@ static MoTechColor words_color(const Paint *paint, const MwuiBox *box, bool glas
     const uint32_t *theme = scene->theme->color;
     *style = (UI_FontStyle)node->bank;
     MoTechColor color = state_tint(paint, state_color(scene, box, glass));
+    if (node->lit)
+        color = color_of(theme[MWUI_COLOR_ROW_FOCUS]);
     if (node->plain)
         color = plain_color(scene, node);
     if (node->refusal)

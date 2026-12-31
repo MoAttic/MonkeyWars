@@ -24,6 +24,7 @@ enum { MAX_DEFS = 16, MAX_IDS = 32 };
 static UI_ScreenDef s_defs[MAX_DEFS];
 static int s_def_count;
 static PauseView s_view;
+static const char *s_place = "WATER TEMPLE"; /* the arena of every match */
 
 /**
  * Captures a registration instead of keeping a registry.
@@ -49,6 +50,7 @@ int UI_ScreenRegister(const UI_ScreenDef *def) {
  */
 void G_PauseSnapshot(PauseView *view) {
     *view = s_view;
+    Com_Text(view->place, sizeof view->place, "%s", s_place);
 }
 
 /**
@@ -377,40 +379,82 @@ static void rules_locked(void) {
                "the cheats page holds the four cheats and back apart from them, no code entry row");
 }
 
-/** Screen 25 is the cartridge's Rumble Pak notice in one menu panel: its five lines, a blank, the prompt of every notice and
- * no Back row. */
-static void rumble_notice(void) {
-    static const char *const lines[] = {"THIS GAME IS RUMBLE", "PAK COMPATIBLE.", "PLEASE INSERT YOUR",
-                                        "RUMBLE PAK NOW IF", "YOU WISH TO PLAY WITH IT."};
+/**
+ * Finds the line of a tree that shows a text key.
+ * @param node The subtree.
+ * @param key The key.
+ * @return The line, or nullptr.
+ */
+static const MwuiNode *line_of(const MwuiNode *node, const char *key) {
+    if (node->text_key && strcmp(node->text_key, key) == 0) {
+        return node;
+    }
+    for (int i = 0; i < node->child_count; i++) {
+        const MwuiNode *hit = line_of(&node->children[i], key);
+        if (hit) {
+            return hit;
+        }
+    }
+    return nullptr;
+}
+
+/**
+ * Counts the lines of the notice in a tree.
+ * @param node The subtree.
+ * @return How many captions it holds.
+ */
+static int captions(const MwuiNode *node) {
+    int count = node->caption != 0;
+    for (int i = 0; i < node->child_count; i++) {
+        count += captions(&node->children[i]);
+    }
+    return count;
+}
+
+/** Screen 25 names the place a match is entered at in one pane of glass: ENTERING, the lit name, a blank and the prompt of every
+ * notice, with no Back row. */
+static void match_entry(void) {
     int focus = 0;
     registered();
     memset(&s_view, 0, sizeof s_view);
     const MwuiNode *root = build(25, &focus);
     const UI_ScreenDef *def = def_of(25);
     Test_Check(mwui_node_is_glass(root), "the notice is one pane of glass");
-    Test_Check(root->child_count == 8 && root->children[5].kind == MWUI_SPACER,
-               "five lines, a blank, the prompt and the continue line");
+    Test_Check(root->child_count == 5 && root->children[2].kind == MWUI_SPACER,
+               "ENTERING, the place, a blank, the prompt and the continue line");
     for (int i = 0; i < root->child_count; i++) {
-        Test_Check(root->children[i].caption == (i != 5) && mwui_node_skin(&root->children[i]) == MWUI_SKIN_NONE,
+        Test_Check(root->children[i].caption == (i != 2) && mwui_node_skin(&root->children[i]) == MWUI_SKIN_NONE,
                    "every line is a caption of the notice, with no skin");
+        Test_Check(root->children[i].lit == (i == 1), "the place alone is lit");
     }
-    /* YOU WISH TO PLAY WITH IT. is 157 pixels of the archive's font: a narrower row would shrink that line alone. */
-    Test_Check(root->children[4].min_w >= 157.0f * mwui_theme_shared()->spacing.font_px,
-               "the longest line fits its row at the menu's font scale");
-    for (int i = 0; i < 5; i++) {
-        Test_Check(root->children[i].kind == MWUI_LABEL && strcmp(def->text(def->state, root->children[i].text_key), lines[i]) == 0,
-                   "a Rumble Pak line is the cartridge's own text");
-    }
-    Test_Check(focus == PAUSE_ROW_NOTICE_START && root->children[6].id == PAUSE_ROW_NOTICE_START &&
-                   root->children[6].kind == MWUI_BUTTON && root->children[6].anywhere &&
-                   strcmp(root->children[6].text_key, "=PRESS ANY BUTTON") == 0,
+    Test_Check(root->children[0].kind == MWUI_LABEL && strcmp(def->text(def->state, root->children[0].text_key), "ENTERING") == 0,
+               "the first line reads ENTERING");
+    Test_Check(root->children[1].kind == MWUI_LABEL && root->children[1].fits &&
+                   strcmp(def->text(def->state, root->children[1].text_key), "WATER TEMPLE") == 0,
+               "the second names the place, whatever its length");
+    Test_Check(focus == PAUSE_ROW_NOTICE_START && root->children[3].id == PAUSE_ROW_NOTICE_START &&
+                   root->children[3].kind == MWUI_BUTTON && root->children[3].anywhere &&
+                   strcmp(root->children[3].text_key, "=PRESS ANY BUTTON") == 0,
                "the prompt asks for any button and takes the focus");
-    Test_Check(root->children[7].kind == MWUI_LABEL && strcmp(root->children[7].text_key, "=TO CONTINUE") == 0,
+    Test_Check(root->children[4].kind == MWUI_LABEL && strcmp(root->children[4].text_key, "=TO CONTINUE") == 0,
                "the prompt reads on to TO CONTINUE");
-    Test_Check(def->text(def->state, "rumble.press") == nullptr && def->text(def->state, "rumble.continue") == nullptr,
-               "no key of the prompt that named a button is left");
-    Test_Check(def->text(def->state, "start.line0") == nullptr && def->text(def->state, "start.start") == nullptr,
-               "the invented start notice words are gone");
+
+    /* The steel console of a match set up by hand, of a Gauntlet and of a trial holds the same lines. */
+    s_view.fighters = 1;
+    for (s_view.notice = PAUSE_NOTICE_ARENA; s_view.notice <= PAUSE_NOTICE_TRIAL; s_view.notice++) {
+        const MwuiNode *console = build(25, &focus);
+        const MwuiNode *entering = line_of(console, root->children[0].text_key), *place = line_of(console, root->children[1].text_key);
+        const MwuiNode *prompt = find(console, PAUSE_ROW_NOTICE_START);
+        Test_Check(captions(console) == 4 && entering && place && prompt, "a console holds the four lines and no other");
+        Test_Check(!entering->lit && place->lit && place->fits && !prompt->lit, "and lights the place alone");
+        Test_Check(entering->cells.y == 65.0f && place->cells.y == 78.0f && prompt->cells.y == 156.0f, "each on its own row of cells");
+    }
+
+    s_place = "";
+    for (s_view.notice = PAUSE_NOTICE_BOX; s_view.notice <= PAUSE_NOTICE_TRIAL; s_view.notice++) {
+        Test_Check(def->build(def->state, &focus) == nullptr, "a match with no place to name is refused");
+    }
+    s_place = "WATER TEMPLE";
 }
 
 /** No word of the pause slice is invented: the old placeholder keys are missing words, every other word is upper case. */
@@ -552,7 +596,7 @@ int main(int argc, char **argv) {
         {"registry", registry},       {"panel_rows", panel_rows}, {"no_header", no_header},{"root_skip", root_skip},     {"confirm_focus", confirm_focus},
         {"match_rows", match_rows},
         {"rules_locked", rules_locked}, {"words_and_ids", words_and_ids}, {"layout_fits", layout_fits},
-        {"rumble_notice", rumble_notice}, {"cartridge_words", cartridge_words},
+        {"match_entry", match_entry}, {"cartridge_words", cartridge_words},
         {"rom_ids_audit", rom_ids_audit}, {"panel_centred", panel_centred}, {"pause_theme", pause_theme},
     };
     if (argc != 2) {

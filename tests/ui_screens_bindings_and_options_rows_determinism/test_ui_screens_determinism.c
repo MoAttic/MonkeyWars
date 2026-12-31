@@ -45,7 +45,7 @@ enum { PAGE_OPTIONS = 20001, PAGE_VIDEO = 20002, PAGE_CHEATS = 20032, PAGE_SOUND
 
 static UI_ScreenDef s_defs[DEFS_MAX];
 static int s_def_count;
-static PauseView s_view;
+static PauseView s_view = {.place = "PROVING GROUNDS"};
 static int s_cheats[4];
 static int s_locked_cheats;
 static OptOutputs s_machine;

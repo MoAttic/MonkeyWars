@@ -136,7 +136,6 @@ s32 Graphu64_NextRandom(void) {
 
 /* No engine runs. A match may seat as many warriors as the test says, and every other option the pages read is off. */
 static int s_most = COM_SEAT_MAX;
-static int s_notice; /* g_rumbleNotice */
 MoTechEngine *Sys_Engine(void) {
     return nullptr;
 }
@@ -146,7 +145,7 @@ MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
 }
 int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value) {
     (void)registry;
-    *value = strcmp(name, HEADCOUNT_MOST_CVAR) == 0 ? s_most : strcmp(name, "g_rumbleNotice") == 0 ? s_notice : 0;
+    *value = strcmp(name, HEADCOUNT_MOST_CVAR) == 0 ? s_most : 0;
     return MOTECH_OK;
 }
 
@@ -269,20 +268,14 @@ static void take_map(void) {
 static void quickmatch(void) {
     static const Headcount counts[] = {{0, 2}, {1, 1}, {2, 0}, {1, 3}, {2, 6}, {4, 0}, {4, 12}, {5, 3}, {8, 0}, {8, 8}, {0, 16}};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; i++) {
-        s_notice = i % 2 == 0;
         enter(PLAYER_FLOW_QUICKMATCH);
         choose(counts[i].humans, counts[i].bots);
-        press(i % 4 < 2 ? HEADCOUNT_ID_CONTINUE : HEADCOUNT_ID_BOTS);
+        press(i % 2 ? HEADCOUNT_ID_CONTINUE : HEADCOUNT_ID_BOTS);
         Test_Check(s_starts == 1 && s_humans == counts[i].humans && s_bots == counts[i].bots, "CONTINUE or the bots start the match");
-        if (!s_notice) {
-            Test_Check(top() == HEADCOUNT_SCREEN && s_depth == 3, "the count stands under the sweep to the match");
-            continue;
-        }
         Test_Check(top() == MATCH_SCREEN_MULTIPLAYER && s_depth == 2, "straight from the bots, with no profile page");
         press(MATCH_ROW_QUICKMATCH);
         Test_Check(Headcount_Choice()->count.humans == 1 && s_focus == HEADCOUNT_ID_HUMANS, "the next one starts over");
     }
-    s_notice = 0;
     enter(PLAYER_FLOW_QUICKMATCH);
     choose(5, 3);
     fold(5, 3);

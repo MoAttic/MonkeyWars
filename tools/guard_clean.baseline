@@ -3,7 +3,6 @@ clean.boolean-chain cmake/tools/glow_icon.c 2
 clean.boolean-chain cmake/tools/host_run.c 2
 clean.boolean-chain cmake/tools/pointer_truncation.c 1
 clean.boolean-chain code/assets/builtin_art.c 1
-clean.boolean-chain code/assets/model_events.c 3
 clean.boolean-chain code/assets/pack_level.c 2
 clean.boolean-chain code/assets/pack_manifest.c 2
 clean.boolean-chain code/assets/pack_overlay.c 7
@@ -303,7 +302,6 @@ clean.duplicate-code code/game/src/MENU/TRACK/TRACK_GETTRACKTARGETPOSITION.c 250
 clean.duplicate-code code/game/src/MENU/TRACK/TRACK_LOADTRACKSEQUENCE.c 128
 clean.duplicate-code code/game/src/MENU/TRACK/TRACK_UPDATETRACKCAMERA.c 128
 clean.function-complexity cmake/tools/deb_record.c 1
-clean.function-complexity code/assets/model_events.c 9
 clean.function-complexity code/assets/pack_arena.c 2
 clean.function-complexity code/assets/pack_level.c 10
 clean.function-complexity code/assets/pack_overlay.c 10
@@ -479,7 +477,6 @@ clean.function-complexity tools/gen_prompt_marks.c 8
 clean.no-void-error-discard code/assets/pack_arena.c 1
 clean.no-void-error-discard code/assets/pack_overlay.c 2
 clean.no-void-error-discard code/assets/tests/pack_fixture.h 6
-clean.no-void-error-discard code/assets/tests/test_model_events_rom.c 1
 clean.no-void-error-discard code/assets/tests/test_pack_fighter.c 3
 clean.no-void-error-discard code/assets/tests/test_pack_model.c 2
 clean.no-void-error-discard code/assets/tests/test_pack_texture.c 3
@@ -643,7 +640,7 @@ safety.unchecked-allocation packaging/native/tests/test_world.c 3
 safety.unchecked-allocation tests/arena_lighting/test_arena_textures.c 1
 safety.unchecked-allocation tests/assets_parsers_and_renderer_queues/test_renderer_queues_and_interp_edges.c 1
 safety.unchecked-allocation tests/audio_music_mixer_and_cues_stress/test_midi_stress.c 1
-safety.unchecked-allocation tests/client_sys_and_assets_determinism/test_assets_determinism.c 2
+safety.unchecked-allocation tests/client_sys_and_assets_determinism/test_assets_determinism.c 1
 safety.unchecked-allocation tests/engine_visdata_lighting_and_simppool_deep/test_lighting.c 2
 safety.unchecked-allocation tests/frontend_options_controls_and_profiles_stress/test_game.c 1
 safety.unchecked-allocation tests/game_menu_track_and_pak_fixes/test_game_menu_track_and_pak_fixes.c 2

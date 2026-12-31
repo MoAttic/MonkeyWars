@@ -139,9 +139,10 @@ static void check_passes(void) {
     passes[4] = passes[1];
     Test_Check(Sys_GpuSceneEnd(passes, 0, 5) == 2 && Sys_GpuSceneEnd(passes, 3, 5) == 5, "each depth clear starts a scene");
     const R_CommandList list = {.passes = passes, .pass_count = 5};
-    Test_Check(Sys_GpuSceneFrom(&list, 0, 5, true) == 2 && Sys_GpuSceneFrom(&list, 0, 5, false) == 0 &&
-                   Sys_GpuSceneFrom(&list, 0, 1, true) == 0 && Sys_GpuSceneFrom(&list, 3, 3, true) == 5,
-               "a scene ends with its target and starts at a depth clear alone");
+    Test_Check(Sys_GpuSceneFrom(&list, 0, 5, true) == 2 && Sys_GpuSceneFrom(&list, 0, 5, false) == 0,
+               "a scene starts at a depth clear alone");
+    Test_Check(Sys_GpuSceneFrom(&list, 0, 1, true) == 0 && Sys_GpuSceneFrom(&list, 3, 3, true) == 5,
+               "a scene ends with its target");
     Test_Check(Sys_GpuBatchSolid(&wall) && !Sys_GpuBatchSolid(&clear[1]), "smoke is no surface of the scene");
     passes[2].held = true;
     Test_Check(Sys_GpuPassInScene(&passes[0]) && !Sys_GpuPassInScene(&passes[2]), "the weapon in the hand is no wall");

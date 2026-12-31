@@ -3405,7 +3405,8 @@ static bool soft_ok(const R_ModelState *state) {
     if (state->soft == 0.0f)
         return true;
     const bool by_alpha = state->blend == R_BLEND_ALPHA || state->blend == R_BLEND_ADDITIVE;
-    return isfinite(state->soft) && state->soft > 0.0f && state->zbuffer && by_alpha;
+    const bool length = isfinite(state->soft) && state->soft > 0.0f;
+    return length && state->zbuffer && by_alpha;
 }
 
 /**

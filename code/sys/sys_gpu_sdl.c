@@ -1667,8 +1667,10 @@ static bool prepare_pipelines(const R_Pass *passes, size_t pass_count, const Sys
  * @return True when they are.
  */
 static bool same_viewport(const SDL_GPUViewport *a, const SDL_GPUViewport *b) {
-    const bool placed = a->x == b->x && a->y == b->y && a->w == b->w && a->h == b->h;
-    return placed && a->min_depth == b->min_depth && a->max_depth == b->max_depth;
+    const bool placed = a->x == b->x && a->y == b->y;
+    const bool sized = a->w == b->w && a->h == b->h;
+    const bool ranged = a->min_depth == b->min_depth && a->max_depth == b->max_depth;
+    return placed && sized && ranged;
 }
 
 /**

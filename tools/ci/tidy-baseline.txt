@@ -1,7 +1,6 @@
 code/game/include/COMMON/ITEMRECAT20V1.H 1
 code/game/include/COMMON/LEVEL_ACTOR.H 1
 code/game/include/COMMON/VECTOR4F.H 1
-code/game/include/COMMON/WEAPON_RECORD.H 1
 code/game/include/COMMON/WORLD.H 1
 code/game/src/AI/PLAYER/PLAYERAI_FINDTRANSIENTPLAYER.c 1
 code/game/src/AI/PLAYER/PLAYER_MODEL_AND_HELD_WEAPON_RENDERING.c 1

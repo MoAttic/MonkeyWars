@@ -400,6 +400,13 @@ void Cinema_ResetViewport(void) {
     s_lower_bay = false;
 }
 
+/** Tells whether the arena covers a share of the width of the window, and less than a unit of the reference screen more on each side. */
+static bool covers(float share) {
+    const float past = (float)s_view_width - share * (float)g_hudReferenceViewportWidth;
+    const float pixel = (float)g_hudReferenceViewportWidth / (float)s_width; /* a bay is whole pixels, so a share is one off at most */
+    return past > -pixel && past < 2.0f + pixel;
+}
+
 s32 Cinema_IsSequenceActive(void);
 s32 Cinema_IsSequenceActive(void) {
     return s_plays;
@@ -683,7 +690,7 @@ static void check_arena(void) {
         s_height = windows[i].h;
         const MwuiRect page = page_of_window();
         const float share = (page.x1 - page.x0) / (float)s_width * (float)windows[i].cells / (float)MWUI_PAGE_COLUMNS;
-        Test_Check(arenas_in(1) == 0 && fabsf((float)s_view_width - share * (float)g_hudReferenceViewportWidth) <= 1.0f,
+        Test_Check(arenas_in(1) == 0 && covers(share),
                    "the arena fills its bay in the frame after a change of the window");
     }
     s_resets = 0;
@@ -726,7 +733,7 @@ static void check_arena(void) {
             s_height = shapes[s][1];
             const MwuiRect page = page_of_window();
             const float share = (page.x1 - page.x0) / (float)s_width * 86.0f / (float)MWUI_PAGE_COLUMNS;
-            Test_Check(arenas_in(1) == 0 && fabsf((float)s_view_width - share * (float)g_hudReferenceViewportWidth) <= 1.0f,
+            Test_Check(arenas_in(1) == 0 && covers(share),
                        "the arena fills the window of the bar, which is as wide at every shape");
         }
         Test_Check(s_upper.model != nullptr && s_lower.model != nullptr && s_upper.model != s_lower.model,
@@ -818,7 +825,7 @@ static void check_trial_box(void) {
 static bool cells_wide(float cells) {
     const MwuiRect page = page_of_window();
     const float share = (page.x1 - page.x0) / (float)s_width * cells / (float)MWUI_PAGE_COLUMNS;
-    return fabsf((float)s_view_width - share * (float)g_hudReferenceViewportWidth) <= 1.0f;
+    return covers(share);
 }
 
 /** The arena of the four maps of the Trials: in the lower bay on the mission tree of one, and in the box over the other three, whose bays
@@ -980,7 +987,7 @@ static void check_flight(void) {
         Menu_StepArenaView();
         const MwuiRect page = page_of_window();
         const float share = (page.x1 - page.x0) / (float)s_width * 66.0f / (float)MWUI_PAGE_COLUMNS;
-        Test_Check(fabsf((float)s_view_width - share * (float)g_hudReferenceViewportWidth) <= 1.0f, "the flight is as wide as the narrow bay in every window");
+        Test_Check(covers(share), "the flight is as wide as the narrow bay in every window");
     }
     Test_Check(s_context.targetD8 == -1 && s_context.pendingTrackId == 0 && s_context.resourceDC == 5,
                "the track loads, and neither a scene nor a reset of the players with it");

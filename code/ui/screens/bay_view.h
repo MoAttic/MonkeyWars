@@ -10,6 +10,7 @@
 #ifndef UI_SCREENS_BAY_VIEW_H
 #define UI_SCREENS_BAY_VIEW_H
 
+#include <math.h>
 #include <stdbool.h>
 
 #include "ui/mwui_menu.h"
@@ -42,6 +43,11 @@ typedef struct BayView {
 typedef struct BayScale {
     float x, y;
 } BayScale;
+
+/** A box in whole units of that screen. */
+typedef struct BayUnits {
+    int left, top, width, height;
+} BayUnits;
 
 /**
  * Finds the pixels of a view.
@@ -93,6 +99,22 @@ typedef struct BayScale {
  */
 static inline BayScale BayView_Scale(float target_w, float target_h, int screen_w, int screen_h) {
     return (BayScale){(float)screen_w / target_w, (float)screen_h / target_h};
+}
+
+/**
+ * Finds the whole units that cover a box. A unit is several pixels wide, so a box rounded to the nearest one can end short of its hole in
+ * the steel and leave a line there with nothing behind it. What this one is larger lies under the steel, which is drawn over it.
+ * @param box The box in target pixels.
+ * @param to The factor of each side.
+ * @return The units.
+ */
+static inline BayUnits BayView_Cover(MwuiRect box, BayScale to) {
+    static constexpr float SLACK = 1e-3f; /* an edge that is on a unit but for the last bits of a float stays there */
+    const int left = (int)floorf(box.x0 * to.x + SLACK), top = (int)floorf(box.y0 * to.y + SLACK);
+    return (BayUnits){.left = left,
+                      .top = top,
+                      .width = (int)ceilf(box.x1 * to.x - SLACK) - left,
+                      .height = (int)ceilf(box.y1 * to.y - SLACK) - top};
 }
 
 #ifdef __cplusplus

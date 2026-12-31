@@ -551,8 +551,8 @@ static void place_view(void) {
         G_Fatal("the arena view has no bay in a %ux%u target: %s", (unsigned)target_w, (unsigned)target_h, motech_status_name(status));
     }
     const BayScale to = BayView_Scale((float)target_w, (float)target_h, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
-    Cinema_SetViewport((int)((bay.x1 - bay.x0) * to.x + 0.5f), (int)((bay.y1 - bay.y0) * to.y + 0.5f),
-                       (int)(bay.x0 * to.x + 0.5f), (int)(bay.y0 * to.y + 0.5f));
+    const BayUnits units = BayView_Cover(bay, to);
+    Cinema_SetViewport(units.width, units.height, units.left, units.top);
 }
 
 /** Follows a window that got another size and a page with the arena in another square: the arena view goes over its square, and in a new

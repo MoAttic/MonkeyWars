@@ -124,6 +124,22 @@ static void check_scale(void) {
     Test_Check(fabsf(1920.0f * to.x - 320.0f) < 1e-3f && fabsf(1080.0f * to.y - 240.0f) < 1e-3f, "the whole target is the whole screen");
 }
 
+/** The units of the arena reach every pixel of its hole and less than one unit past it, on every page in every shape of window. */
+static void check_cover(void) {
+    for (int i = 0; i < SQUARES * WINDOWS * 2; i++) {
+        const float *window = k_windows[i / SQUARES % WINDOWS];
+        const BayScale to = BayView_Scale(window[0], window[1], 320, 240);
+        MwuiRect hole;
+        Test_Check(UI_ArenaViewportRect(k_squares[i % SQUARES].id, i >= SQUARES * WINDOWS, window[0], window[1], &hole) == MOTECH_OK, "a page has its square");
+        const BayUnits at = BayView_Cover(hole, to);
+        const float past[] = {hole.x0 - (float)at.left / to.x, hole.y0 - (float)at.top / to.y, (float)(at.left + at.width) / to.x - hole.x1,
+                              (float)(at.top + at.height) / to.y - hole.y1};
+        for (int edge = 0; edge < 4; edge++) {
+            Test_Check(past[edge] > -0.05f && past[edge] < 1.0f / (edge % 2 ? to.y : to.x) + 0.05f, "no line of the hole is left with nothing in it");
+        }
+    }
+}
+
 /** A target with no size and an id of no square are refused and write nothing. */
 static void check_refusals(void) {
     static const float bad[] = {0.0f, -1.0f, NAN, INFINITY};
@@ -179,6 +195,7 @@ int main(void) {
     check_page_parity();
     check_resize();
     check_scale();
+    check_cover();
     check_refusals();
     check_bay_edges();
     return 0;

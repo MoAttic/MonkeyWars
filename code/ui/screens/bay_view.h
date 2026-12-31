@@ -75,6 +75,15 @@ typedef struct BayScale {
 [[nodiscard]] int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_h, MwuiRect *out);
 
 /**
+ * Answers where the columns of the box of a trial for two lie on its page, from the top of the page to its foot.
+ * @param target_w Width of the render target in pixels.
+ * @param target_h Height of the render target in pixels.
+ * @param out Receives the columns in target pixels.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID as BayView_Box.
+ */
+[[nodiscard]] int UI_TrialMapRect(float target_w, float target_h, MwuiRect *out);
+
+/**
  * Finds how the pixels of a target become units of the reference screen of the game.
  * @param target_w Width of the target, above 0.
  * @param target_h Height of the target, above 0.

@@ -555,15 +555,12 @@ static void follow_window(void) {
  * the top of the page to its foot.
  */
 static void aim_box(void) {
-    static const MwuiCells box = CONSOLE_BAR;
     uint32_t target_w = 0, target_h = 0;
     float x = 0.0f, y = 0.0f, row = 0.0f;
 
     Hud_TargetSize(&target_w, &target_h);
-    BayView map = BayView_Console((MwuiCells){box.x, 0.0f, box.w, (float)MWUI_PAGE_ROWS}, true, false);
-    map.hold = MWUI_HOLD_SPAN;
     MwuiRect columns;
-    if (!UI_SceneSelector(UI_LAYER_MENU, &x, &y) || BayView_Box(&map, (float)target_w, (float)target_h, &columns) != MOTECH_OK) {
+    if (!UI_SceneSelector(UI_LAYER_MENU, &x, &y) || UI_TrialMapRect((float)target_w, (float)target_h, &columns) != MOTECH_OK) {
         return; /* a page on its way, or a minimized window */
     }
     if (TrialBox_Row(columns, x * (float)target_w, y * (float)target_h, &row)) {

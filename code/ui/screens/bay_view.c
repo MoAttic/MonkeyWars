@@ -53,3 +53,10 @@ int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_
     }
     return MOTECH_ERR_NOT_FOUND;
 }
+
+int UI_TrialMapRect(float target_w, float target_h, MwuiRect *out) {
+    static const MwuiCells box = CONSOLE_BAR;
+    BayView map = BayView_Console((MwuiCells){box.x, 0.0f, box.w, (float)MWUI_PAGE_ROWS}, true, false);
+    map.hold = MWUI_HOLD_SPAN; /* the box widens with the window */
+    return BayView_Box(&map, target_w, target_h, out);
+}

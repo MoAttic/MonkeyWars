@@ -59,6 +59,18 @@ static void check_squares(void) {
     }
 }
 
+/** The columns the selector of a trial for two is read on are those of its box, over the whole height of the page. */
+static void check_map(void) {
+    for (int i = 0; i < WINDOWS; i++) {
+        const float w = k_windows[i][0], h = k_windows[i][1], cell = fminf(w / 284.0f, h / 222.0f);
+        MwuiRect map, view;
+        Test_Check(UI_TrialMapRect(w, h, &map) == MOTECH_OK && UI_ArenaViewportRect(TRIALS_ID_VIEW_BAR, true, w, h, &view) == MOTECH_OK,
+                   "the map has its columns");
+        Test_Check(fabsf(view.x0 - map.x0 - 6.0f * cell) <= 1.0f && view.x1 < map.x1, "the window of the box is on them");
+        Test_Check(fabsf(map.y1 - map.y0 - 222.0f * cell) <= 1.0f, "from the first row to the last");
+    }
+}
+
 /** The hole in the page and the box of the game are one box, to the pixel. */
 static void check_page_parity(void) {
     static const MwuiNode setup[] = {PAGE_ARENA_BAY(MATCH_VIEW_ARENA)}, parts[] = {PAGE_ARENA_BAY(TRIALS_ID_VIEW_LOWER)};
@@ -134,6 +146,7 @@ static void check_refusals(void) {
  */
 int main(void) {
     check_squares();
+    check_map();
     check_page_parity();
     check_resize();
     check_scale();

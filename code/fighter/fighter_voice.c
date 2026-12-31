@@ -37,7 +37,8 @@ static uint32_t spot(FighterVoice *voice, const FighterMoves *moves, const Fight
     bool fresh = false, begins = true;
     for (uint32_t foe = 0; foe < FIGHTER_FOES; ++foe) {
         const bool seen = moves->seen >> foe & 1u, known = voice->known[foe] > 0.0f;
-        fresh = fresh || (seen && !known);
+        const bool arrives = seen && !known;
+        fresh = fresh || arrives;
         begins = begins && !known;
         voice->known[foe] = seen ? FIGHTER_SIGHT_GAP : run_down(voice->known[foe], moves->seconds);
     }

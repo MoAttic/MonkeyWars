@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Mods & Expansions tab of Content Options rebuilds after REFRESH with the rows of the packs that were
- * added. The cursor stays on REFRESH though the list above it grows, and it never lands on a pack row. A
- * focus of 0 or of a row the page does not have starts on the selector of the tabs. */
+ * added. The cursor stays on REFRESH though the list above it grows, and on a pack that is turned. It passes a
+ * greyed pack. A focus of 0 or of a row the page does not have starts on the selector of the tabs. */
 #include <stdio.h>
 #include <string.h>
 
@@ -16,11 +16,13 @@
 #include "ui/ui_screen.h"
 
 /* The row ids of the page. */
-enum { ROW_REFRESH = 1, ROW_BACK = 2, ROW_TAB = 3 };
+enum { ROW_REFRESH = 1, ROW_BACK = 2, ROW_TAB = 3, ROW_PACK = EXPANSIONS_ROW_PACK };
 
 /** The fake pack list, which every refresh grows by one. */
 static int g_packs;
 static int g_refreshes;
+static unsigned g_off;   /* one bit for each pack that is off */
+static bool g_fixed;     /* a match plays */
 static uint64_t g_serial;
 
 /**
@@ -50,9 +52,16 @@ void G_MenuClosed(int owner) {
     (void)owner;
 }
 
-static const char *active(void *ctx, size_t index) {
+static bool entry(void *ctx, size_t index, ExpansionsEntry *out) {
     (void)ctx;
-    return index < (size_t)g_packs ? "Pack" : nullptr;
+    *out = (ExpansionsEntry){.title = "Pack", .on = (g_off >> index & 1u) == 0, .fixed = g_fixed};
+    return index < (size_t)g_packs;
+}
+
+static void turn(void *ctx, size_t index, bool on) {
+    (void)ctx;
+    Test_Check(on == ((g_off >> index & 1u) != 0), "a row turns to the other state");
+    g_off ^= 1u << index;
 }
 
 static void refresh(void *ctx) {
@@ -91,15 +100,42 @@ static void check_refresh_keeps_focus(void) {
                "a rebuild keeps BACK");
 }
 
-static void check_pack_rows_take_no_focus(void) {
+static void check_pack_rows_turn(void) {
     open_page(3);
     press(MWUI_IN_DOWN);
-    Test_Check(focus() == ROW_REFRESH, "down passes every pack row");
+    Test_Check(focus() == ROW_PACK, "down reaches the first pack");
+    press(MWUI_IN_DOWN);
+    press(MWUI_IN_ACCEPT);
+    Test_Check(focus() == ROW_PACK + 1 && g_off == 2u, "accept turns the second pack off and stays on it");
+    press(MWUI_IN_RIGHT);
+    Test_Check(focus() == ROW_PACK + 1 && g_off == 0u, "a turn to the side turns it on");
+    press(MWUI_IN_LEFT);
+    Test_Check(g_off == 2u, "and one to the other side off again");
+    press(MWUI_IN_DOWN);
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == ROW_REFRESH && g_refreshes == 0, "REFRESH follows the last pack");
+    g_off = 0;
+}
+
+static void check_fixed_rows_take_no_focus(void) {
+    open_page(3);
+    press(MWUI_IN_DOWN);
+    g_fixed = true;
+    press(MWUI_IN_ACCEPT);
+    Test_Check(g_off == 0u, "a pack that is fixed since the page was built does not turn");
+    Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_TAB, "the cursor leaves a greyed pack");
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == ROW_REFRESH, "down passes every greyed pack");
     press(MWUI_IN_UP);
     Test_Check(focus() == ROW_TAB, "and so does up");
+    g_fixed = false;
+}
+
+static void check_no_hooks(void) {
+    open_page(3);
     Expansions_Bind(nullptr);
     Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK, "a page with no hooks builds");
-    Expansions_Bind(&(ExpansionsHooks){.active = active, .refresh = refresh});
+    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .turn = turn, .refresh = refresh});
 }
 
 static const char *no_words(void *user, const char *key) {
@@ -145,8 +181,8 @@ static void check_clicks(const TestMatrixSize *size) {
     open_page(5);
     for (int i = 1; i <= 6; ++i) {
         /* The row is read again each time: each new pack row moves it. */
-        UI_SceneRow rows[8];
-        const int count = UI_SceneRows(UI_LAYER_MENU, rows, 8);
+        UI_SceneRow rows[16];
+        const int count = UI_SceneRows(UI_LAYER_MENU, rows, 16);
         int at = 0;
         while (at < count && rows[at].id != ROW_REFRESH)
             ++at;
@@ -160,11 +196,13 @@ static void check_clicks(const TestMatrixSize *size) {
 }
 
 int main(void) {
-    Expansions_Bind(&(ExpansionsHooks){.active = active, .refresh = refresh});
+    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .turn = turn, .refresh = refresh});
     UI_ScreensContent();
 
     check_refresh_keeps_focus();
-    check_pack_rows_take_no_focus();
+    check_pack_rows_turn();
+    check_fixed_rows_take_no_focus();
+    check_no_hooks();
     check_fallback();
     int weird = 0;
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {

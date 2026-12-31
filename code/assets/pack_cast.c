@@ -56,7 +56,7 @@ int Pack_CastFind(const char *name)
     for (size_t p = 0; p < Pack_AdditiveCount(); ++p) {
         const Pack_Additive *pack = Pack_AdditiveAt(p);
         for (size_t i = 0; i < pack->character_count && number <= PACK_CHARACTER_LAST; ++i, ++number)
-            if (!strcmp(pack->characters[i].name, name)) return number;
+            if (!pack->off && !strcmp(pack->characters[i].name, name)) return number;
     }
     return -1;
 }

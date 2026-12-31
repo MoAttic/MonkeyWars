@@ -21,7 +21,7 @@ static Pack_Opened opened[] = {{PACK_LIST_CHARACTERS, "brute"}, {PACK_LIST_WEAPO
 static const Pack_Unlock steps[] = {{.id = "first", .count = 1, .opens = opened, .open_count = 3}};
 
 /* a-b and a_b differ in the one byte that no cvar name takes. */
-static const Pack_Additive packs[PACKS] = {
+static Pack_Additive packs[PACKS] = {
     {.id = "a-b", .title = "Both", .characters = people, .character_count = 2, .weapons = arms, .weapon_count = 2,
      .unlocks = steps, .unlock_count = 1},
     {.id = "a_b", .title = "Part", .characters = people, .character_count = 2, .weapons = arms, .weapon_count = 2,
@@ -158,6 +158,9 @@ int main(void)
     check_categories();
     check_turns(cvars);
     check_refusals(cvars);
+    packs[0].off = true;
+    Test_Check(Pack_CheatsCount() == SHOWN - 1 && !strcmp(Pack_CheatsTitle(0), "Part"), "a pack that is off has no tab");
+    packs[0].off = false;
     Test_Check(Pack_CheatsBind(nullptr) == MOTECH_OK && weapon_open(0), "with no settings every switch is on");
     motech_cvar_registry_destroy(cvars);
     return 0;

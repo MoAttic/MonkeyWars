@@ -17,6 +17,7 @@
 #include <unistd.h>
 
 #include "assets/pack_plugin.h"
+#include "assets/pack_shelf.h"
 #include "audio/s_plugin.h"
 #include "client/cl_runner_match.h"
 #include "game/g_public.h"
@@ -428,6 +429,7 @@ static bool settings_start(const SysOptions *options) {
 static bool content_start(void) {
     const char *mod = Sys_CvarText(motech_engine_cvars(engine), SYS_CVAR_FS_GAME);
     vfs = motech_vfs_create();
+    Pack_ShelfBind(motech_engine_cvars(engine), nullptr, nullptr); /* a pack the player turned off stays off */
     int status =
         vfs && mod ? Sv_ContentMount(vfs, user_dir, inst_game.game_id, mod) : MOTECH_ERR_NOMEM;
     if (status != MOTECH_OK)

@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "assets/pack_arsenal.h"
+#include "assets/pack_cast.h"
 #include "assets/pack_pk3.h"
 #include "assets/pack_unlock.h"
 #include "motech/fs.h"
@@ -527,6 +528,102 @@ static void check_modes(void)
     Pack_AdditiveClose();
 }
 
+/* The packs that are off, by their ids. */
+static char off_packs[64];
+
+static bool is_on(void *user, const char *id, const Pack_Additive *held)
+{
+    Test_Check(user == off_packs && (!held || !strcmp(held->id, id)), "the switch gets the pack it is asked about");
+    return !strstr(off_packs, id);
+}
+
+/** Reloads the packs of a user folder with some of them off. */
+static void open_without(const char *user, const char *off)
+{
+    put(off_packs, sizeof off_packs, "%s", off);
+    Test_Check(Pack_AdditiveOpen(user, nullptr, 0) == MOTECH_OK, "the packs reload");
+}
+
+/** The numbers that the packs beside alpha keep, whatever alpha does. */
+static void check_neighbour(void)
+{
+    Test_Check(Pack_ArenaFind("beta:yard") == PACK_LEVEL_FIRST + 2 && Pack_CastFind("beta:scout") == PACK_CHARACTER_FIRST + 1 &&
+                   Pack_CastOpen(1) && !Pack_ArenaByLevel(PACK_LEVEL_FIRST + 2)->hidden,
+               "the other pack keeps its numbers and plays on");
+}
+
+/** A pack that is off has no arena and no character for anyone, keeps its place and comes back whole with no restart. */
+static void check_switch(void)
+{
+    char user[600], path[700];
+    put(user, sizeof user, "%s/switch", root);
+    pack(user, "packs/alpha/alpha.rompack", "alpha", 2, nullptr);
+    pack(user, "packs/beta/beta.rompack", "beta", 1, nullptr);
+    Pack_UnlockSources(nullptr, nullptr, nullptr);
+    Pack_AdditiveSetSwitch(is_on, off_packs);
+    open_without(user, "");
+    const Pack_Additive *const alpha = Pack_AdditiveAt(0);
+    Test_Check(!alpha->off && Pack_ArenaFind("alpha:yard1") == PACK_LEVEL_FIRST + 1 && Pack_CastOpen(0), "both packs are on");
+    check_neighbour();
+
+    open_without(user, "alpha");
+    Test_Check(Pack_AdditiveCount() == 2 && Pack_AdditiveAt(0) == alpha && alpha->off, "a pack that is off is held");
+    Test_Check(Pack_ArenaFind("alpha:yard") == -1 && Pack_ArenaFind("alpha:yard1") == -1 &&
+                   Pack_ArenaByLevel(PACK_LEVEL_FIRST)->hidden,
+               "its arenas are out");
+    Test_Check(Pack_CastFind("alpha:scout") == -1 && !Pack_CastOpen(0) && !Pack_CharacterOffered(Pack_CastAt(0)),
+               "its characters are out");
+    check_neighbour();
+    put(path, sizeof path, "%s/packs/alpha/alpha.rompack", user);
+    Test_Check(motech_fs_host()->kind(motech_fs_host()->self, path) == MOTECH_FS_FILE, "its archive stays on the disk");
+
+    Pack_EntryHide("alpha", PACK_LIST_ARENAS, "yard", "the test says so"); /* an entry that fails while the pack is off */
+    open_without(user, "");
+    Test_Check(!alpha->off && Pack_ArenaFind("alpha:yard1") == PACK_LEVEL_FIRST + 1 && Pack_CastOpen(0) &&
+                   Pack_CastFind("alpha:scout") == PACK_CHARACTER_FIRST,
+               "the pack is back under its numbers");
+    Test_Check(Pack_ArenaFind("alpha:yard") == -1, "an entry that failed stays hidden");
+
+    Pack_AdditiveClose();
+    open_without(user, "alpha");
+    Test_Check(Pack_AdditiveAt(0)->off && Pack_ArenaFind("alpha:yard") == -1 && !Pack_CastOpen(0),
+               "a pack may be off from the start");
+    check_neighbour();
+    Pack_AdditiveClose();
+}
+
+/** The weapons of a pack that is off are out, and it makes room for a pack that says something else of its ammunition. */
+static void check_switched_arms(void)
+{
+    static const char other_cells[] =
+        "\"ammo_pools\":[{\"id\":\"cells\",\"title\":\"Cells\",\"max\":50,\"start\":24,\"pickup_amount\":12,"
+        "\"kind\":\"shared\",\"fallback_pool\":\"bullets\"}]";
+    char user[600];
+    put(user, sizeof user, "%s/switch_arms", root);
+    armed_pack(user, "guns", FX_ARMS_POOLS, zapper, bolt, nullptr);
+    armed_pack(user, "rival", other_cells, zapper, bolt, nullptr);
+    open_without(user, "");
+    Test_Check(Pack_AdditiveCount() == 1 && Pack_ArsenalFind("guns:zapper") == PACK_WEAPON_FIRST,
+               "the rival cannot stand beside it");
+
+    open_without(user, "guns");
+    Test_Check(Pack_AdditiveCount() == 2 && Pack_ArsenalFind("guns:zapper") == -1 &&
+                   Pack_ArsenalFind("rival:zapper") == PACK_WEAPON_FIRST + 2,
+               "the rival comes in after it");
+    Test_Check(Pack_ArsenalOpenCount(PACK_KEYS_BULLETS) == 1 && Pack_ArsenalOpen(PACK_KEYS_BULLETS, 0) == PACK_WEAPON_FIRST + 2 &&
+                   Pack_ArsenalOpenCount(PACK_KEYS_POWER) == 1,
+               "the menus and the draws get the weapons of the rival alone");
+
+    open_without(user, "");
+    Test_Check(Pack_AdditiveAt(0)->off && !Pack_AdditiveAt(1)->off, "a pack that clashes with one that is on stays off");
+    open_without(user, "rival");
+    Test_Check(!Pack_AdditiveAt(0)->off && Pack_AdditiveAt(1)->off && Pack_ArsenalFind("guns:bolt") == PACK_WEAPON_FIRST + 1 &&
+                   Pack_ArsenalFind("rival:zapper") == -1,
+               "the two change places in one reload");
+    Pack_AdditiveClose();
+    Pack_AdditiveSetSwitch(nullptr, nullptr);
+}
+
 int main(void)
 {
     put(root, sizeof root, "%s/pack_additive_XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
@@ -610,6 +707,8 @@ int main(void)
     check_earned_only();
     check_pools();
     check_arms();
+    check_switch();
+    check_switched_arms();
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, root) == MOTECH_OK, "clean");
     return 0;
 }

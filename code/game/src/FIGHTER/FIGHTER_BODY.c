@@ -328,16 +328,6 @@ void Fighter_Shutdown(void) {
     s_animation = NULL;
 }
 
-/* The look of a number when it is loaded, else NULL. A live reload releases the models, and then the look is read again. */
-static Look *loaded_look(int number) {
-    if (number < PACK_CHARACTER_FIRST || number > PACK_CHARACTER_LAST)
-        G_Fatal("Fighter: %d is no pack character", number);
-    const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
-    Look *look = slot < s_look_slots ? s_looks[slot] : NULL;
-    const bool loaded = look != NULL && look->rig != NULL && Geometry_ModelHeld(GEOMETRY_PACK_KEY + (uint32_t)number);
-    return loaded ? look : NULL;
-}
-
 static bool hidden(int number) {
     const Pack_Character *character = Pack_CastByNumber(number);
     if (character == NULL)
@@ -345,7 +335,18 @@ static bool hidden(int number) {
     return character->hidden;
 }
 
-/* The loaded look of a number, NULL for one that does not load, which is hidden then. It waits for a look that is not there. */
+/* The look of a number when it is loaded and not hidden, else NULL. A live reload releases the models, and then the look is read
+ * again. A pack that is turned off hides looks that are loaded. */
+static Look *loaded_look(int number) {
+    if (number < PACK_CHARACTER_FIRST || number > PACK_CHARACTER_LAST)
+        G_Fatal("Fighter: %d is no pack character", number);
+    const size_t slot = (size_t)(number - PACK_CHARACTER_FIRST);
+    Look *look = slot < s_look_slots ? s_looks[slot] : NULL;
+    const bool loaded = look != NULL && look->rig != NULL && Geometry_ModelHeld(GEOMETRY_PACK_KEY + (uint32_t)number);
+    return loaded && !hidden(number) ? look : NULL;
+}
+
+/* The loaded look of a number, NULL for a hidden one: it does not load, or its pack is off. It waits for a look that is not there. */
 static const Look *look_of(int number) {
     Look *look = loaded_look(number);
     while (look == NULL && !hidden(number)) {

@@ -41,7 +41,8 @@ target_include_directories(assets_test_pk3_vfs_inbox PRIVATE "${PROJECT_SOURCE_D
 target_link_libraries(assets_test_pk3_vfs_inbox PRIVATE rage_pk3 rage_install motech_pack Threads::Threads)
 
 # The catalog of the additive packs, on packs written by the test.
-assets_test(assets_test_pack_additive test_pack_additive.c ../pack_additive.c ../pack_weapon.c ../pack_arsenal.c ../pack_unlock.c ../../qcommon/com_json.c)
+assets_test(assets_test_pack_additive test_pack_additive.c ../pack_additive.c ../pack_weapon.c ../pack_arsenal.c ../pack_cast.c
+    ../pack_unlock.c ../../qcommon/com_json.c)
 target_include_directories(assets_test_pack_additive PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pack_additive PRIVATE rage_pk3 rage_install motech_pack)
 
@@ -71,6 +72,12 @@ target_link_libraries(assets_test_pack_cast PRIVATE motech_pack)
 assets_test(assets_test_pack_cheats test_pack_cheats.c ../pack_cheats.c ../pack_unlock.c ../pack_cast.c)
 target_include_directories(assets_test_pack_cheats PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pack_cheats PRIVATE motech_core motech_pack)
+
+# The switches of the installed packs and mods over real packs, the real cvars and their file.
+assets_test(assets_test_pack_shelf test_pack_shelf.c ../pack_shelf.c ../pack_shelf_switch.c ../pack_additive.c ../pack_weapon.c
+    ../../qcommon/com_json.c)
+target_include_directories(assets_test_pack_shelf PRIVATE "${PROJECT_SOURCE_DIR}")
+target_link_libraries(assets_test_pack_shelf PRIVATE rage_pk3 rage_install motech_pack motech_core)
 
 # The registry of the pickups, over a pack that the test fakes.
 assets_test(assets_test_pack_pickup test_pack_pickup.c ../pack_pickup.c ../pack_pickup_base.c ../../qcommon/com_json.c)

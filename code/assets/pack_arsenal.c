@@ -61,13 +61,14 @@ const Pack_Weapon *Pack_ArsenalByNumber(int number) {
 /**
  * Finds the number of a weapon name.
  * @param name "<pack>:<id>".
- * @return The number, -1 for none.
+ * @return The number, -1 for none and for a weapon of a pack that is off.
  */
 int Pack_ArsenalFind(const char *name) {
     const size_t count = name ? Pack_ArsenalCount() : 0;
     for (size_t i = 0; i < count; ++i) {
-        const Pack_Weapon *weapon = Pack_ArsenalAt(i);
-        if (weapon && strcmp(weapon->name, name) == 0)
+        size_t place = i;
+        const Pack_Additive *pack = pack_of(&place);
+        if (pack && !pack->off && strcmp(pack->weapons[place].name, name) == 0)
             return PACK_WEAPON_FIRST + (int)i;
     }
     return -1;

@@ -84,10 +84,11 @@ static int fake_plugged(void)
 }
 
 /** Names the one pack of the Mods & Expansions tab. */
-static const char *one_pack(void *ctx, size_t index)
+static bool one_pack(void *ctx, size_t index, ExpansionsEntry *out)
 {
     (void)ctx;
-    return index == 0 ? "Arcade" : nullptr;
+    *out = (ExpansionsEntry){.title = "Arcade", .on = true};
+    return index == 0;
 }
 
 /** Gives the row under the cursor. */
@@ -282,7 +283,7 @@ int main(void)
     TEST_CHECK(InTest_Engine() != nullptr);
     TEST_CHECK(IN_Plugin().kind == MOTECH_PLUGIN_INPUT);
     UI_ScreensContent();
-    Expansions_Bind(&(ExpansionsHooks){.active = one_pack});
+    Expansions_Bind(&(ExpansionsHooks){.entry = one_pack});
     Content_PakHostSet(
         &(ContentPakHost){.pick = fake_pick, .clashes = fake_clashes, .copy = fake_copy, .plugged = fake_plugged});
     selector_turns_the_tabs();

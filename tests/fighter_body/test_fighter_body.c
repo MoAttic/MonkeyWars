@@ -646,6 +646,12 @@ int main(void) {
     Fighter_LeavePortrait(0);
     Test_Check(Fighter_PortraitReady(far, 0), "a bay with no pose may be left, and the look stays loaded");
 
+    /* A pack that is turned off hides a look that is loaded, and it comes back with no load. */
+    s_cast[2].hidden = true;
+    Test_Check(!Fighter_Ready(far) && !Fighter_PortraitReady(far, 0) && !Fighter_WheelReady(far), "a hidden look is not ready");
+    s_cast[2].hidden = false;
+    Test_Check(Fighter_Ready(far) && s_jobs.started == 1, "it is ready again at once");
+
     /* A character that does not load is hidden once, and its player keeps the base body. */
     s_broken = 5;
     Test_Check(!Fighter_Ready(PACK_CHARACTER_FIRST + s_broken) && s_cast[s_broken].hidden, "a broken look is not ready");

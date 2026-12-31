@@ -52,7 +52,7 @@ const Pack_Weapon *Pack_ArsenalByNumber(int number);
 /**
  * Finds the number of a weapon name.
  * @param name "<pack>:<id>".
- * @return The number, -1 for none.
+ * @return The number, -1 for none and for a weapon of a pack that is off.
  */
 int Pack_ArsenalFind(const char *name);
 

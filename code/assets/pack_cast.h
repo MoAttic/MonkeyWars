@@ -20,7 +20,7 @@ enum { PACK_CHARACTER_FIRST = 64, PACK_CHARACTER_LAST = PACK_CHARACTER_FIRST + U
 size_t Pack_CastCount(void);
 const Pack_Character *Pack_CastAt(size_t index);
 const Pack_Character *Pack_CastByNumber(int number); /* null for a cartridge number */
-int Pack_CastFind(const char *name);                 /* the number of "<pack>:<id>", -1 for none */
+int Pack_CastFind(const char *name);                 /* the number of "<pack>:<id>", -1 for none and in a pack that is off */
 const char *Pack_CastName(int number);               /* null for none */
 /* Tells whether a menu may offer the character of a place: it loads, it is no body for bosses alone, and Pack_EntryOpen lets it
  * be chosen. */

@@ -350,6 +350,20 @@ static int add_pack(Com_ContentManifest *out, size_t *index, char *why, size_t c
 }
 
 /**
+ * Tells whether a layer is an additive pack that the player turned off, which no match plays with.
+ * @param index The layer.
+ * @return true for such a layer.
+ */
+static bool turned_off(size_t index)
+{
+    Pack_MountedLayer layer;
+    if (!Pack_MountedLayerAt(index, &layer) || layer.role != PACK_ROLE_ADDITIVE) return false;
+    for (size_t i = 0; i < Pack_AdditiveCount(); ++i)
+        if (!strcmp(Pack_AdditiveAt(i)->id, layer.id)) return Pack_AdditiveAt(i)->off;
+    return false;
+}
+
+/**
  * Builds the content header of this program and what it has mounted.
  * @param out Receives the header, which Com_ContentFree releases.
  * @param why Receives the reason of a failure.
@@ -370,7 +384,12 @@ int Pack_ContentManifest(Com_ContentManifest *out, char *why, size_t capacity)
         (void)Com_Format(why, capacity, "no memory for the packs");
         status = MOTECH_ERR_NOMEM;
     }
-    for (size_t index = 0; status == MOTECH_OK && index < layers;) status = add_pack(out, &index, why, capacity);
+    for (size_t index = 0; status == MOTECH_OK && index < layers;) {
+        if (turned_off(index))
+            ++index;
+        else
+            status = add_pack(out, &index, why, capacity);
+    }
     if (status == MOTECH_OK &&
         (!Com_Format(out->engine_version, sizeof out->engine_version, "%s", com_engine_version) ||
          !Com_Format(out->sim_abi, sizeof out->sim_abi, "%s", com_sim_abi) || !Com_ContentValid(out, why, capacity)))

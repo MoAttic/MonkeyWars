@@ -58,6 +58,10 @@ int main(void)
     Test_Check(Pack_CastFind("spare:hand0") == 65 && Pack_CastFind("fixture:scout") == 64 &&
                    Pack_CastFind("fixture:hand0") == -1 && Pack_CastFind("scout") == -1 && Pack_CastFind(nullptr) == -1,
                "found by name");
+    packs[0].off = true;
+    Test_Check(Pack_CastFind("fixture:scout") == -1 && Pack_CastFind("spare:hand0") == 65,
+               "no name finds a character of a pack that is off, and the others keep their numbers");
+    packs[0].off = false;
     static Pack_Opened opened[] = {{PACK_LIST_CHARACTERS, "hand1"}};
     static const Pack_Unlock steps[] = {{.id = "first", .count = 1, .opens = opened, .open_count = 1}};
     packs[1].unlocks = steps;

@@ -342,10 +342,14 @@ static void check_level_plates(const UI_Assets *assets)
 
 /* ---- the expansions page ----------------------------------------------------------------------------------------- */
 
-static const char *exp_active(void *ctx, size_t index)
+/* The first name is on and every other one is off. A row that cannot turn is greyed. */
+static bool s_fixed;
+
+static bool exp_entry(void *ctx, size_t index, ExpansionsEntry *out)
 {
     (void)ctx;
-    return s_names[index];
+    *out = (ExpansionsEntry){.title = s_names[index], .on = index == 0, .fixed = s_fixed};
+    return s_names[index] != nullptr;
 }
 
 static void exp_refresh(void *ctx)
@@ -362,7 +366,7 @@ static void check_expansions_lists(const UI_Assets *assets)
 
     static const char *const none[] = {nullptr};
     static const char *const two[] = {"Dino Mod", "arcade", nullptr};
-    const ExpansionsHooks hooks = {.active = exp_active};
+    const ExpansionsHooks hooks = {.entry = exp_entry};
     Expansions_Bind(&hooks);
     s_names = none;
     open_screen(assets, CONTENT_SCREEN_OWNER);
@@ -370,8 +374,9 @@ static void check_expansions_lists(const UI_Assets *assets)
 
     s_names = two;
     open_screen(assets, CONTENT_SCREEN_OWNER);
-    Test_Check(spelled("DINOMOD:") && spelled("ARCADE:") && spelled("ON"), "each name shows in capitals as on");
-    Test_Check(!spelled("INSTALL") && !spelled("RESCAN") && !spelled("ACTIVEMOD"), "nothing installs or switches");
+    Test_Check(spelled("DINOMOD:") && spelled("ARCADE:") && spelled("ON") && spelled("OFF"),
+               "each name shows in capitals with its state");
+    Test_Check(!spelled("INSTALL") && !spelled("RESCAN") && !spelled("ACTIVEMOD"), "nothing installs");
 }
 
 static void check_expansions_actions(const UI_Assets *assets)
@@ -383,13 +388,14 @@ static void check_expansions_actions(const UI_Assets *assets)
     Test_Check(Content_Action(&go) == MOTECH_OK, "a refresh with no hook is harmless");
 
     static const char *const one[] = {"arcade", nullptr};
-    const ExpansionsHooks hooks = {.active = exp_active, .refresh = exp_refresh};
+    const ExpansionsHooks hooks = {.entry = exp_entry, .refresh = exp_refresh};
+    s_fixed = true;
     s_names = one;
     Expansions_Bind(&hooks);
     s_refreshes = 0;
     open_screen(assets, CONTENT_SCREEN_OWNER);
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == EXP_TAB, "the cursor starts on the selector");
-    Test_Check(press(MWUI_IN_DOWN, 0) == 1 && s_action.id == EXP_REFRESH, "down passes the listed name");
+    Test_Check(press(MWUI_IN_DOWN, 0) == 1 && s_action.id == EXP_REFRESH, "down passes a greyed name");
     Test_Check(press(MWUI_IN_UP, 0) == 1 && press(MWUI_IN_UP, 0) == 0, "and up from the selector does not wrap");
     Test_Check(press(MWUI_IN_DOWN, 0) == 1 && press(MWUI_IN_ACCEPT, 0) == 1 && s_action.id == EXP_REFRESH && s_refreshes == 1,
                "accept refreshes");

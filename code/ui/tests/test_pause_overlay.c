@@ -644,13 +644,14 @@ static void check_rows_at_every_size(int owner, int rows_wanted)
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the screen opens");
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
         const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
-        UI_SceneRow first[16], again[16];
+        enum { ROOM = 32 };
+        UI_SceneRow first[ROOM], again[ROOM];
         draw_frame_at(w, h);
         const Recorder drawn = rec;
-        Test_Check(UI_SceneRows(UI_LAYER_MENU, first, 16) == rows_wanted, "the screen lists its rows");
+        Test_Check(UI_SceneRows(UI_LAYER_MENU, first, ROOM) == rows_wanted, "the screen lists its rows");
         draw_frame_at(w, h);
         Test_Check(rec.glyphs == drawn.glyphs && rec.slices == drawn.slices, "a second draw is the same");
-        Test_Check(UI_SceneRows(UI_LAYER_MENU, again, 16) == rows_wanted, "the rows stay");
+        Test_Check(UI_SceneRows(UI_LAYER_MENU, again, ROOM) == rows_wanted, "the rows stay");
         for (int r = 0; r < rows_wanted; ++r) {
             Test_Check(first[r].id == again[r].id && first[r].x0 == again[r].x0 && first[r].y0 == again[r].y0 &&
                            first[r].x1 == again[r].x1 && first[r].y1 == again[r].y1,
@@ -678,17 +679,28 @@ static void check_main_cover(void)
                "and gives it back");
 }
 
-/** The names the Mods & Expansions tab lists, and how often it asked for a refresh. */
+/** The packs the Mods & Expansions tab lists, how often it asked for a refresh and the last turn it asked for. */
 static struct {
     size_t count;
-    int refreshes;
+    int refreshes, turns;
+    size_t turned;
+    bool off;
     char name[200];
 } s_expansions;
 
-static const char *expansions_active(void *ctx, size_t index)
+static bool expansions_entry(void *ctx, size_t index, ExpansionsEntry *out)
 {
     (void)ctx;
-    return index < s_expansions.count ? s_expansions.name : nullptr;
+    *out = (ExpansionsEntry){.title = s_expansions.name, .on = !s_expansions.off};
+    return index < s_expansions.count;
+}
+
+static void expansions_turn(void *ctx, size_t index, bool on)
+{
+    (void)ctx;
+    ++s_expansions.turns;
+    s_expansions.turned = index;
+    s_expansions.off = !on;
 }
 
 static void expansions_refresh(void *ctx)
@@ -698,13 +710,13 @@ static void expansions_refresh(void *ctx)
 }
 
 /**
- * The expansions page lists any number of long names with REFRESH and BACK still in the frame at every size, and only
- * REFRESH reaches a hook.
+ * The expansions page lists any number of long names with REFRESH and BACK still in the frame at every size. A pack turns and
+ * REFRESH reloads.
  */
 static void check_expansions(void)
 {
     enum { REFRESH = 1, BACK, ROWS };
-    const ExpansionsHooks hooks = {.active = expansions_active, .refresh = expansions_refresh};
+    const ExpansionsHooks hooks = {.entry = expansions_entry, .turn = expansions_turn, .refresh = expansions_refresh};
     /* The arrows beside a selector are pictures of the archive. */
     static uint8_t arrow_px[4 * 10 * 4];
     static const MoTechImage arrow = {4, 10, arrow_px};
@@ -720,7 +732,7 @@ static void check_expansions(void)
     static const size_t counts[] = {0, 3, 8, 9, 24};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
         s_expansions.count = counts[i];
-        check_rows_at_every_size(CONTENT_SCREEN_OWNER, ROWS);
+        check_rows_at_every_size(CONTENT_SCREEN_OWNER, ROWS + (int)counts[i]);
     }
 
     Test_Check(Content_Action(nullptr) == MOTECH_ERR_INVALID, "no action is refused");
@@ -728,6 +740,11 @@ static void check_expansions(void)
     const MwuiAction again = {.kind = MWUI_ACT_ACTIVATE, .id = REFRESH};
     const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = INT_MAX};
     const MwuiAction back = {.kind = MWUI_ACT_ACTIVATE, .id = BACK};
+    const MwuiAction last = {.kind = MWUI_ACT_ACTIVATE, .id = EXPANSIONS_ROW_PACK + 23};
+    const MwuiAction past = {.kind = MWUI_ACT_ACTIVATE, .id = EXPANSIONS_ROW_PACK + 24};
+    Test_Check(Content_Action(&last) == MOTECH_OK && s_expansions.turns == 1 && s_expansions.turned == 23 && s_expansions.off,
+               "the last pack turns off");
+    Test_Check(Content_Action(&past) == MOTECH_OK && s_expansions.turns == 1, "a row past it turns nothing");
     Test_Check(Content_Action(&turn) == MOTECH_OK && s_expansions.refreshes == 0, "a turn refreshes nothing");
     Test_Check(Content_Action(&again) == MOTECH_OK && s_expansions.refreshes == 1, "REFRESH calls the reload");
     Test_Check(Content_Action(&stranger) == MOTECH_OK && s_expansions.refreshes == 1, "a stranger row calls nothing");

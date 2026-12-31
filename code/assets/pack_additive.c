@@ -50,6 +50,8 @@ static Loaded *judged; /* the pack that the second look has in hand */
 static size_t pack_count, arena_total;
 static Pack_AdditiveCheckFn second_look;
 static void *second_user;
+static Pack_AdditiveSwitchFn pack_switch;
+static void *switch_user;
 
 /** Writes the reason of a refusal and returns the status of one. */
 [[gnu::format(printf, 3, 4)]] static int refuse(char *why, size_t capacity, const char *format, ...)
@@ -375,16 +377,24 @@ static const char *read_pool(const Com_Json *item, Pack_AmmoPool *out)
     return falls && out->fallback == PACK_AMMO_NONE ? "its fallback_pool is not bullets, energy or explosives" : nullptr;
 }
 
-/** Why the pool at a place cannot stand beside those before it and those of the accepted packs, nullptr when it can. */
+/** True when a pack that is on says something else of a pool. */
+static bool pool_disputed(const Pack_AmmoPool *pool)
+{
+    for (size_t i = 0; i < pack_count; ++i) {
+        const Pack_Additive *info = &packs[i]->info;
+        const Pack_AmmoPool *other = info->off ? nullptr : pool_named(info->pools, info->pool_count, pool->id);
+        if (other && !pools_agree(pool, other)) return true;
+    }
+    return false;
+}
+
+/** Why the pool at a place cannot stand beside those before it and those of the packs that are on, nullptr when it can. A pack
+ * that is off is asked about the others when it goes on. */
 static const char *pool_clash(const Pack_Additive *info, size_t place)
 {
     const Pack_AmmoPool *pool = &info->pools[place];
     if (pool_named(info->pools, place, pool->id)) return "it stands twice";
-    for (size_t i = 0; i < pack_count; ++i) {
-        const Pack_AmmoPool *other = pool_named(packs[i]->info.pools, packs[i]->info.pool_count, pool->id);
-        if (other && !pools_agree(pool, other)) return "another pack says something else of it";
-    }
-    return nullptr;
+    return !info->off && pool_disputed(pool) ? "another pack says something else of it" : nullptr;
 }
 
 /** Reads the pools, which the weapons name. A wrong one refuses the pack. */
@@ -456,6 +466,12 @@ static bool *hidden_at(Loaded *pack, Pack_List list, size_t i)
     return list == PACK_LIST_ARENAS ? &pack->arenas[i].hidden : &pack->weapons[i].hidden;
 }
 
+static bool *failed_at(Loaded *pack, Pack_List list, size_t i)
+{
+    if (list == PACK_LIST_CHARACTERS) return &pack->characters[i].failed;
+    return list == PACK_LIST_ARENAS ? &pack->arenas[i].failed : &pack->weapons[i].failed;
+}
+
 /** True when a list of the pack holds an entry of this id. */
 static bool listed(const Pack_Additive *info, Pack_List list, const char *id)
 {
@@ -485,9 +501,10 @@ void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char
     for (size_t i = 0; !found && i < pack_count; ++i)
         if (!strcmp(packs[i]->info.id, pack)) found = packs[i];
     for (size_t i = 0; found && i < entry_count(&found->info, list); ++i) {
-        bool *hidden = hidden_at(found, list, i);
-        if (*hidden || strcmp(entry_at(&found->info, list, i), id) != 0) continue;
-        *hidden = true;
+        bool *failed = failed_at(found, list, i);
+        if (*failed || strcmp(entry_at(&found->info, list, i), id) != 0) continue;
+        *failed = true;
+        *hidden_at(found, list, i) = true;
         if (found == judged)
             leave_out(found, list, id, why);
         else
@@ -516,6 +533,48 @@ static void drop_hidden(Loaded *pack)
             pack->weapons[kept++] = pack->weapons[i];
     }
     info->weapon_count = kept;
+}
+
+/* ---- the switch of a pack ---- */
+
+/** Turns a pack on or off. An entry that did not load stays hidden either way. */
+static void turn(Loaded *pack, bool on)
+{
+    pack->info.off = !on;
+    for (size_t l = 0; l < PACK_LIST_COUNT; ++l) {
+        const Pack_List list = (Pack_List)l;
+        for (size_t i = 0; i < entry_count(&pack->info, list); ++i)
+            *hidden_at(pack, list, i) = !on || *failed_at(pack, list, i);
+    }
+}
+
+/** Asks whether a pack is on. held is the pack as it stands, nullptr for one that is read now. */
+static bool wanted(const char *id, const Pack_Additive *held)
+{
+    return !pack_switch || pack_switch(switch_user, id, held);
+}
+
+/** True when every pool of a pack agrees with those of the packs that are on. */
+static bool pools_fit(const Pack_Additive *info)
+{
+    for (size_t i = 0; i < info->pool_count; ++i) {
+        if (!pool_disputed(&info->pools[i])) continue;
+        (void)fprintf(stderr, "pack: %s cannot go on: another pack says something else of the ammo pool %s\n", info->id,
+                      info->pools[i].id);
+        return false;
+    }
+    return true;
+}
+
+/** Turns the held packs as the switch says. Those that go off make room for those that go on. */
+static void follow_switch(void)
+{
+    for (size_t i = 0; i < pack_count; ++i)
+        if (!packs[i]->info.off && !wanted(packs[i]->info.id, &packs[i]->info)) turn(packs[i], false);
+    for (size_t i = 0; i < pack_count; ++i) {
+        const Pack_Additive *info = &packs[i]->info;
+        if (info->off && wanted(info->id, info) && pools_fit(info)) turn(packs[i], true);
+    }
 }
 
 /* ---- the unlock steps ---- */
@@ -1054,6 +1113,7 @@ static int load(const char *directory, const char *id, const Pack_Pk3 *const *ed
     }
     memcpy(pack->info.id, id, strlen(id) + 1);
     pack->info.rompack = !strcmp(kind, "rompack");
+    pack->info.off = !wanted(id, nullptr);
     char error[WHY_BYTES] = "";
     pack->pk3 = Pack_Pk3Open(path, error, sizeof error);
     status = pack->pk3 ? check_paths(pack, why, capacity) : refuse(why, capacity, "%s: %s", path, error);
@@ -1066,6 +1126,7 @@ static int load(const char *directory, const char *id, const Pack_Pk3 *const *ed
     }
     drop_hidden(pack);
     settle_unlocks(pack);
+    turn(pack, !pack->info.off);
     for (size_t i = 0; i < pack->info.arena_count; ++i)
         pack->arenas[i].level = (uint32_t)(PACK_LEVEL_FIRST + arena_total + i);
     packs[pack_count++] = pack;
@@ -1116,6 +1177,7 @@ int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, siz
     if (!user_dir || !*user_dir || unbacked) return MOTECH_ERR_INVALID;
     char folder[PATH_BYTES];
     if (snprintf(folder, sizeof folder, "%s/" PACK_ADDITIVE_DIR, user_dir) >= PATH_BYTES) return MOTECH_ERR_INVALID;
+    follow_switch();
     const size_t before = pack_count;
     char **names = nullptr;
     size_t count = 0;
@@ -1158,6 +1220,12 @@ void Pack_AdditiveSetCheck(Pack_AdditiveCheckFn check, void *user)
 {
     second_look = check;
     second_user = user;
+}
+
+void Pack_AdditiveSetSwitch(Pack_AdditiveSwitchFn on, void *user)
+{
+    pack_switch = on;
+    switch_user = user;
 }
 
 size_t Pack_AdditiveCount(void)

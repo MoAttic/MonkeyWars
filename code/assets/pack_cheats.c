@@ -166,11 +166,12 @@ int Pack_CheatsBind(MoTechCvarRegistry *cvars)
 /**
  * Tells whether a pack has a tab on the Cheats page.
  * @param pack The pack.
- * @return True for a pack with a row.
+ * @return True for a pack with a row that is on.
  */
 static bool has_tab(const Pack_Additive *pack)
 {
-    return has_row(pack, PACK_LIST_CHARACTERS) || has_row(pack, PACK_LIST_WEAPONS);
+    const bool rows = has_row(pack, PACK_LIST_CHARACTERS) || has_row(pack, PACK_LIST_WEAPONS);
+    return rows && !pack->off;
 }
 
 /**

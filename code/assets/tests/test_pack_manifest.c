@@ -174,6 +174,34 @@ static void whole_header(void)
     Com_ContentFree(&header);
 }
 
+/** Turns the pack yard off, as a Pack_AdditiveSwitchFn. */
+static bool without_yard(void *user, const char *id, const Pack_Additive *held)
+{
+    (void)user;
+    (void)held;
+    return strcmp(id, "yard") != 0;
+}
+
+/** A pack that is off is in no header, so a match that needs it says that it is missing. */
+static void turned_off_pack(void)
+{
+    Com_ContentManifest whole = content(nullptr);
+    Pack_AdditiveSetSwitch(without_yard, nullptr);
+    Com_ContentManifest less = content(nullptr);
+    Com_ContentAnswer answer;
+    Test_Check(less.pack_count == 2 && !find(&less, COM_CONTENT_MODPAK, "yard") && find(&less, COM_CONTENT_ROMPACK, "cart"),
+               "the header leaves the pack out");
+    Test_Check(Com_ContentCompare(&whole, &less, &answer) == COM_CONTENT_MISSING_MODPAK && !strcmp(answer.id, "yard"),
+               "a match with the pack names it");
+    Test_Check(Com_ContentCompare(&less, &whole, &answer) == COM_CONTENT_MATCH, "a match without it is open to all");
+    Pack_AdditiveSetSwitch(nullptr, nullptr);
+    Com_ContentManifest back = content(nullptr);
+    Test_Check(Com_ContentCompare(&whole, &back, &answer) == COM_CONTENT_MATCH && back.pack_count == 3, "and it comes back whole");
+    Com_ContentFree(&back);
+    Com_ContentFree(&less);
+    Com_ContentFree(&whole);
+}
+
 /** A file changes the part it belongs to, and a file that another layer hides changes nothing. */
 static void editions(void)
 {
@@ -269,6 +297,7 @@ int main(void)
     vfs = motech_vfs_create();
     Test_Check(vfs != nullptr, "vfs");
     whole_header();
+    turned_off_pack();
     editions();
     overrides();
     mod();

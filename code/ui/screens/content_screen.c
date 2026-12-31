@@ -21,7 +21,8 @@
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
-static_assert((int)EXPANSIONS_ROW_END <= (int)CONTENT_ROW_BACK, "the rows of the mods have ids of their own");
+static_assert((int)EXPANSIONS_ROW_END <= (int)CONTENT_ROW_BACK && (int)CONTENT_ROW_END <= (int)EXPANSIONS_ROW_PACK,
+              "the rows of the mods have ids of their own");
 
 /** The tabs of the page. */
 typedef enum ContentTab { TAB_MODS = 0, TAB_PAK, TAB_COUNT } ContentTab;
@@ -119,7 +120,7 @@ static int pak_rows(MwuiNode out[PAGE_NODES])
 }
 
 /**
- * Tells whether the cursor can stand on a row of a page.
+ * Tells whether the cursor can stand on a row of a page, the packs in their list among them.
  * @param nodes The rows.
  * @param count How many.
  * @param id The row.
@@ -130,7 +131,7 @@ static bool has_row(const MwuiNode *nodes, int count, int id)
     for (int i = 0; i < count; ++i)
         if (id != 0 && nodes[i].id == id && !nodes[i].disabled)
             return true;
-    return false;
+    return s_tab == TAB_MODS && Expansions_Holds(id);
 }
 
 const MwuiNode *Content_Build(void *state, int *focus_id)

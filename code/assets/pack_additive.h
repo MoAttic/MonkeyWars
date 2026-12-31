@@ -50,7 +50,8 @@ typedef struct Pack_Arena {
     char portrait[160];             /* empty when the pack brings none */
     uint32_t modes;                 /* the modes it lists, bit 1 << Pack_Mode each */
     uint16_t order;                 /* the place in the menu */
-    bool hidden;                    /* it did not load. No menu offers it, and it keeps its number */
+    bool hidden;                    /* it failed or its pack is off. No menu offers it, and it keeps its number */
+    bool failed;                    /* it did not load */
 } Pack_Arena;
 
 /**
@@ -86,6 +87,7 @@ typedef struct Pack_Character {
     Pack_Preview preview;
     uint16_t order;             /* the place in the menu */
     bool hidden;                /* as for an arena */
+    bool failed;
     bool boss;                  /* a body for bosses alone, which no menu offers and no draw picks */
 } Pack_Character;
 
@@ -100,8 +102,8 @@ typedef struct Pack_Weapon {
     Pack_WeaponSpec spec; /* first: it has the widest alignment, so an array of weapons has no hole */
     char pack[PACK_ID_BYTES], id[PACK_ID_BYTES], title[40];
     char name[PACK_NAME_BYTES]; /* "<pack>:<id>" */
-    uint16_t order; /* the place in the menu */
-    bool hidden;    /* as for an arena */
+    uint16_t order;      /* the place in the menu */
+    bool hidden, failed; /* as for an arena */
 } Pack_Weapon;
 
 /** The lists of a pack that an unlock step may name. */
@@ -136,6 +138,7 @@ typedef struct Pack_Hidden {
 typedef struct Pack_Additive {
     char id[PACK_ID_BYTES], title[72];
     bool rompack; /* made from a cartridge of the player, so no server may send it. false for a modpak */
+    bool off;     /* the player turned the pack off, so all its entries are hidden. They keep their numbers */
     bool earned_only[PACK_LIST_COUNT]; /* the pack allows no Unlock All for the list: only its steps open the entries */
     const Pack_Arena *arenas;
     size_t arena_count;
@@ -163,6 +166,22 @@ typedef bool (*Pack_AdditiveCheckFn)(void *user, const MoTechVfs *vfs, const Pac
  * @param user Handed to check.
  */
 void Pack_AdditiveSetCheck(Pack_AdditiveCheckFn check, void *user); /* before Pack_MountGame */
+
+/**
+ * Answers whether a pack is on.
+ * @param user The user of Pack_AdditiveSetSwitch.
+ * @param id The id of the pack.
+ * @param held The pack as it stands, nullptr for one that is read now.
+ * @return true for a pack that is on.
+ */
+typedef bool (*Pack_AdditiveSwitchFn)(void *user, const char *id, const Pack_Additive *held);
+
+/**
+ * Sets who says which packs are on, nullptr for all of them.
+ * @param on Asked for each pack at every Pack_AdditiveOpen.
+ * @param user Handed to on.
+ */
+void Pack_AdditiveSetSwitch(Pack_AdditiveSwitchFn on, void *user); /* before Pack_MountGame */
 
 /**
  * Hides one entry and writes the reason to stderr. During the second look the entry leaves its list. In an accepted pack it
@@ -221,8 +240,10 @@ typedef struct Pack_Pk3 Pack_Pk3;
 bool Pack_AdditiveFolder(const char *directory, const char *id);
 
 /**
- * Reads the additive packs below <user>/packs that are not held yet, in order of id, and puts them after those held. A
- * held pack is not read again, so its pointers, level numbers and place stay. A bad pack is reported on stderr and left out.
+ * Turns the held packs on and off as the switch says, then reads the additive packs below <user>/packs that are not held
+ * yet, in order of id, and puts them after those held. A held pack is not read again, so its pointers, level numbers and
+ * place stay, also while it is off. A bad pack is reported on stderr and left out. A pack whose ammunition pools say
+ * something else than those of a pack that is on stays off.
  * @param user_dir The user directory.
  * @param editions The game edition archives, whose paths no pack may hold.
  * @param edition_count Their count.
@@ -244,7 +265,7 @@ Pack_Pk3 *Pack_AdditiveArchive(size_t index);
 void Pack_AdditiveDrop(size_t keep);
 
 /**
- * Drops every pack. The check stays set.
+ * Drops every pack. The check and the switch stay set.
  */
 void Pack_AdditiveClose(void);
 

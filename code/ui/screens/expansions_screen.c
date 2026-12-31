@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Mods & Expansions tab: one row for each active mod or pack, then REFRESH. */
+/* The Mods & Expansions tab: one row for each installed pack or mod with its ON or OFF, then REFRESH. */
 #include "ui/screens/expansions_screen.h"
 
 #include <ctype.h>
@@ -21,7 +21,7 @@ typedef struct ExpansionsCaption {
 static ExpansionsHooks s_hooks;
 static ExpansionsCaption *s_captions;
 static MwuiNode *s_rows;
-static size_t s_room;
+static size_t s_room, s_count; /* the rows there is room for, and those of the last build */
 
 /* Grows the row storage, which the tab keeps for its next build. */
 static void reserve(size_t count) {
@@ -45,15 +45,18 @@ static size_t column_count(size_t rows) {
     return (rows + EXP_COLUMN_ROWS - 1) / EXP_COLUMN_ROWS;
 }
 
-/* Reads the names into the rows and gives their count. A name too long for its row is cut, and a character that the
+/* Reads the pack or mod at a place. False past the last one and with no hook. */
+static bool read_entry(size_t index, ExpansionsEntry *out) {
+    *out = (ExpansionsEntry){0};
+    return s_hooks.entry && s_hooks.entry(s_hooks.ctx, index, out);
+}
+
+/* Reads the packs into the rows and gives their count. A name too long for its row is cut, and a character that the
  * font does not hold reads as '?'. */
 static size_t read_rows(void) {
-    const char *(*const active)(void *, size_t) = s_hooks.active;
-    void *const ctx = s_hooks.ctx;
-    if (!active)
-        return 0;
+    ExpansionsEntry entry;
     size_t count = 0;
-    while (active(ctx, count))
+    while (read_entry(count, &entry))
         ++count;
     reserve(count);
     size_t chars = count ? EXP_LINE_CHARS / column_count(count) : EXP_LINE_CHARS;
@@ -61,14 +64,16 @@ static size_t read_rows(void) {
         chars = EXP_NAME_CHARS_MIN;
     for (size_t i = 0; i < count; ++i) {
         char *key = s_captions[i].key;
-        if (!Com_Format(key, EXP_CAPTION_BYTES, "=%.*s:", (int)chars, active(ctx, i)))
+        if (!read_entry(i, &entry))
+            return i;
+        if (!Com_Format(key, EXP_CAPTION_BYTES, "=%.*s:", (int)chars, entry.title))
             key[EXP_CAPTION_BYTES - 1] = '\0';
         for (char *at = key; *at; ++at) {
             const unsigned char c = (unsigned char)*at;
             *at = (char)(c >= ' ' && c <= '~' ? toupper(c) : '?');
         }
-        s_rows[i] = (MwuiNode){.kind = MWUI_CHOICE, .text_key = key, .value_key = "exp.on", .disabled = 1,
-                               .undimmed = 1};
+        s_rows[i] = (MwuiNode){.kind = MWUI_CHOICE, .id = EXPANSIONS_ROW_PACK + (int)i, .text_key = key,
+                               .value_key = entry.on ? "exp.on" : "exp.off", .disabled = entry.fixed};
     }
     return count;
 }
@@ -78,7 +83,7 @@ void Expansions_Bind(const ExpansionsHooks *hooks) {
 }
 
 int Expansions_Rows(MwuiNode *out, int *lines) {
-    const size_t count = read_rows();
+    const size_t count = s_count = read_rows();
     const size_t columns = column_count(count);
     int nodes = 0;
     *lines = 1;
@@ -95,14 +100,38 @@ int Expansions_Rows(MwuiNode *out, int *lines) {
     return nodes;
 }
 
+bool Expansions_Holds(int id) {
+    if (id < EXPANSIONS_ROW_PACK || (size_t)(id - EXPANSIONS_ROW_PACK) >= s_count)
+        return false;
+    return !s_rows[id - EXPANSIONS_ROW_PACK].disabled;
+}
+
 const char *Expansions_Words(const char *key) {
-    /* The cartridge has no strings for these two, so they stay literal. */
+    /* The cartridge has no strings for these, so they stay literal. */
     if (strcmp(key, "exp.on") == 0)
         return "ON";
+    if (strcmp(key, "exp.off") == 0)
+        return "OFF";
     return strcmp(key, "exp.refresh") == 0 ? "REFRESH" : nullptr;
 }
 
+/* Turns the pack of a row to the other state. A greyed row and one that is gone take nothing. */
+static bool turn_row(int id) {
+    ExpansionsEntry entry;
+    if (!Expansions_Holds(id))
+        return false;
+    const size_t place = (size_t)(id - EXPANSIONS_ROW_PACK);
+    if (!read_entry(place, &entry) || entry.fixed)
+        return false;
+    if (s_hooks.turn)
+        s_hooks.turn(s_hooks.ctx, place, !entry.on);
+    return true;
+}
+
 bool Expansions_Act(const MwuiAction *action) {
+    const bool turns = action->kind == MWUI_ACT_ACTIVATE || action->kind == MWUI_ACT_ADJUST;
+    if (turns && turn_row(action->id))
+        return true;
     if (action->kind != MWUI_ACT_ACTIVATE || action->id != EXPANSIONS_ROW_REFRESH)
         return false;
     if (s_hooks.refresh)

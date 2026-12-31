@@ -32,6 +32,7 @@
 #include "assets/pack_pickup.h"
 #include "assets/pack_plugin.h"
 #include "assets/pack_png.h"
+#include "assets/pack_shelf.h"
 #include "assets/pack_texture.h"
 #include "audio/s_cues.h"
 #include "audio/s_events.h"
@@ -1264,8 +1265,21 @@ static void drop_reads(void) {
 
 static int register_pack_cues(void);
 
+/** Takes a turn of the Mods & Expansions tab or of the console: the next frame reloads the packs. */
+static void packs_turned(void *user) {
+    (void)user;
+    SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
+}
+
+/** Puts the switches of the packs back to what stands after a reload, and saves them when one went back. */
+static void keep_switches(void) {
+    if (Pack_ShelfFollow() && motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE) != MOTECH_OK)
+        (void)fprintf(stderr, "vfs: the switches of the packs are not saved\n");
+}
+
 /**
- * Remounts the packs and the mod, then refreshes the UI, the audio cues and cache, the models and the mods list in place.
+ * Remounts the packs and the mod and takes the packs the player turned on or off, then refreshes the UI, the audio cues and
+ * cache, the models and the mods list in place.
  *
  * @param fs_game The mod id, empty or null for none.
  * @return MOTECH_OK or the status of the refused remount or cache flush.
@@ -1274,11 +1288,13 @@ static int hot_reload_vfs(const char *fs_game) {
     const char *mod = (fs_game && fs_game[0]) ? fs_game : nullptr;
     drop_reads();
     R_LevelLightForget();
+    Pack_ShelfLock(Runner_MatchInPlay() != 0);
     int status = Pack_Reload(vfs, user_dir, inst_game.game_id, mod);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "vfs: live hot-reload refused: %s\n", motech_status_name(status));
         return status;
     }
+    keep_switches();
     Com_Text(active_fs_game, sizeof active_fs_game, "%s", mod ? mod : "");
     /* Refresh UI skins/font/rock/steel, audio cue table, model cache, and mods list immediately in place. */
     (void)UI_Reload(vfs);
@@ -1662,16 +1678,24 @@ static void import_pending_roms(void) {
     UI_ProgressOverlaySet(false, 0.0f, nullptr);
 }
 
-/** Names a row of the Mods & Expansions tab: the additive packs, then the active fs_game mod. */
-static const char *expansions_active(void *ctx, size_t index) {
+/** Reads a row of the Mods & Expansions tab. A match keeps its packs, so no row turns while one plays. */
+static bool expansions_entry(void *ctx, size_t index, ExpansionsEntry *out) {
     (void)ctx;
-    const size_t packs = Pack_AdditiveCount();
-    if (index < packs)
-        return Pack_AdditiveAt(index)->title;
-    if (index > packs || !active_fs_game[0])
-        return nullptr;
-    const char *name = Mods_Name(Mods_Current());
-    return name && name[0] ? name : active_fs_game;
+    Pack_ShelfEntry entry;
+    if (!Pack_ShelfAt(index, &entry))
+        return false;
+    *out = (ExpansionsEntry){.title = entry.title, .on = entry.on, .fixed = Runner_MatchInPlay() != 0};
+    return true;
+}
+
+/** Turns a pack or mod and saves the choice. The settings it writes make the next frame reload the packs. */
+static void expansions_turn(void *ctx, size_t index, bool on) {
+    (void)ctx;
+    int status = Pack_ShelfTurn(index, on);
+    if (status == MOTECH_OK)
+        status = motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "mods screen: the choice is not kept: %s\n", motech_status_name(status));
 }
 
 static void expansions_refresh(void *ctx) {
@@ -1982,7 +2006,8 @@ static int bind_assets(void) {
     (void)Mods_Open(user_dir, active_fs_game, nullptr);
     Awards_SetMod(Mods_Id(Mods_Current()), Mods_Name(Mods_Current()));
     const ExpansionsHooks exp_hooks = {
-        .active = expansions_active,
+        .entry = expansions_entry,
+        .turn = expansions_turn,
         .refresh = expansions_refresh,
         .ctx = nullptr,
     };
@@ -2002,6 +2027,7 @@ static void release_assets(void) {
     PackArms_Shutdown();
     PackPicture_Shutdown();
     (void)Pack_CheatsBind(nullptr); /* to let go is never refused */
+    Pack_ShelfBind(nullptr, nullptr, nullptr);
     Fighter_Shutdown();
     UI_Shutdown();
     Scene_LevelsUnbind();
@@ -2095,6 +2121,7 @@ static int register_plugins(const char *fs_game) {
         return MOTECH_ERR_NOMEM;
     Com_Text(active_fs_game, sizeof active_fs_game, "%s", fs_game ? fs_game : "");
     Pack_AdditiveSetCheck(Pack_EntriesCheck, nullptr);
+    Pack_ShelfBind(motech_engine_cvars(engine), packs_turned, nullptr);
     Com_MatchArenasSet(Pack_ArenaFind, Pack_ArenaName);
     Com_MatchCharactersSet(Pack_CastFind, Pack_CastName);
     Com_MatchWeaponsSet(Pack_ArsenalFind, Pack_ArsenalName);

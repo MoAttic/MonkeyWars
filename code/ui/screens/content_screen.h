@@ -20,7 +20,7 @@ extern "C" {
 /** Screen owner id registered in screens.h and linked from Options (20001). */
 #define CONTENT_SCREEN_OWNER 20035
 
-/** The rows of the page. The rows of the mods, EXPANSIONS_ROW_REFRESH and on, come before them. */
+/** The rows of the page. EXPANSIONS_ROW_REFRESH comes before them and the packs, EXPANSIONS_ROW_PACK and on, after them. */
 enum {
     CONTENT_ROW_BACK = 2,
     CONTENT_ROW_TAB,

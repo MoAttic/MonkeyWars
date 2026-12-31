@@ -6,9 +6,14 @@ program in a portable setup). A mod id holds only `a-z`, `0-9`, `_` and `-`.
 ## Choosing a mod
 
 The mod is the saved `fs_game` setting, and an empty one turns mods off. `+set fs_game <mod-id>` picks a mod for one
-run. **Options -> Mods** lists the additive packs and the active mod. It installs and switches nothing. **Refresh**
-builds the packs of new ROMs in `roms/`, takes the packs added to `packs/` and reads the mod files again, with no
-restart. A pack that was removed stays loaded until the game restarts.
+run.
+
+**Options -> Content Options -> Mods & Expansions** lists the installed additive packs and mods, each with **ON** or
+**OFF**, and nothing that the game has built in. A turn takes effect at once, with no restart, and no file on the disk
+changes. One mod is on at a time, any number of packs is. While a match plays the rows are greyed.
+
+**Refresh** builds the packs of new ROMs in `roms/`, takes the packs added to `packs/` and reads the mod files again, with
+no restart. A pack that was removed stays loaded until the game restarts.
 
 ## Progress
 
@@ -94,14 +99,16 @@ goes to a Controller Pak. New awards show on the results screen, and all of them
 ## Additive packs
 
 An additive pack is `packs/<pack>/<pack>.rompack` or `.modpak` in your user folder. It adds arenas and characters,
-needs no selection and is listed under **Mods**. A `.rompack` is made from a cartridge of your own and must not be
+is on until you turn it off under **Mods & Expansions**. A `.rompack` is made from a cartridge of your own and must not be
 passed on. A `.modpak` holds original work and may be shared. No other folder is read for them, and a pack in `mods/`
 is refused. The archive is a stored (uncompressed) ZIP, alone in its folder. Folder, file name, `id` in
 `data/<pack>/pack.json` and the second part of every archive path are the same word, as in
 `levels/fixture/yard/level.json`.
 
 Packs are read at start, in order of their id, and mounted over the game editions. **Refresh** reads those added
-since and puts them after the ones already held. A pack is refused, with its
+since and puts them after the ones already held. A pack that is off is read too and keeps its numbers, and no menu, random
+draw or console name reaches its arenas, characters and weapons. The choice is the saved setting `pack.<pack>`, 1 or 0,
+with a dot for each `-` of the id. A pack is refused, with its
 name, the file and the reason on stderr, when it holds a path that the game or another pack holds, or when `pack.json`
 (`motech.pack/1`) or `data/<pack>/cues.json` is missing or wrong as a whole. One entry that does not fit is hidden
 alone, with its reason on stderr: it is malformed, misses a file, shares its id or order with an earlier one, is not

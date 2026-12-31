@@ -77,8 +77,9 @@ static void add_slope(WirePen *pen, MwuiCells cells, bool rises) {
     }
     const float slant = cells.h / cells.w;
     const Slope *slope = rises ? slope_like(k_rising, RISING, slant) : slope_like(k_falling, FALLING, slant);
-    const float lean = slope->h / slope->w;
-    const float part_w = fminf(slope->w, sqrtf(cells.w * cells.h / lean) * k_looks[pen->look].wide / pen->line), part_h = part_w * lean;
+    /* Both sides take one share of the picture, so neither passes it by the last bit of a float, which the renderer refuses. */
+    const float share = fminf(1.0f, sqrtf(cells.w * cells.h / (slope->w * slope->h)) * k_looks[pen->look].wide / pen->line);
+    const float part_w = slope->w * share, part_h = slope->h * share;
     MwuiNode node = WirePen_Picture(pen, slope->key, cells, pen->alpha);
     /* A wire that rises runs through the lower left corner of its picture, one that falls through the upper left. */
     node.part = (MwuiCells){0.0f, rises ? slope->h - part_h : 0.0f, part_w, part_h};

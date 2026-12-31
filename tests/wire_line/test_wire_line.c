@@ -9,6 +9,7 @@
 #include "test_check.h"
 #include "ui/archive_art.h"
 #include "ui/screens/wire_line.h"
+#include "wire_art.h"
 
 enum { ROOM = 8 };
 static MwuiNode s_nodes[ROOM];
@@ -43,6 +44,7 @@ static void check_kinds(void) {
         Test_Check(pen.count == 1 && strcmp(s_nodes[0].text_key, lines[i / 2].key) == 0, "a line is the picture of its slope");
         Test_Check(s_nodes[0].alpha == 200 && s_nodes[0].hold == MWUI_HOLD_PAGE, "with the light and the hold of its pen");
         Test_Check(s_nodes[0].cells.w > 0.0f && s_nodes[0].cells.h > 0.0f, "and a size");
+        Test_Check(WireArt_Draws(&s_nodes[0]), "and no more than the picture");
     }
 }
 
@@ -121,6 +123,7 @@ static void check_leads(void) {
                        near(down ? slope.y + slope.h : slope.y, down ? DOT_Y + 0.5f * WIDE : DOT_Y - 0.5f * WIDE),
                    "with no step, and the slope is as wide as the level piece at both ends");
         Test_Check(slope.h > 0.0f && end->part.w > 0.0f && end->part.h > 0.0f, "whatever its slope is");
+        Test_Check(WireArt_Draws(end), "and the renderer draws it");
     }
 }
 

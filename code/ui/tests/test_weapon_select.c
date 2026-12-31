@@ -24,6 +24,7 @@
 #include "motech/status.h"
 #include "test_check.h"
 #include "test_text.h"
+#include "wire_art.h"
 
 enum { BOXES = 512 };
 static const float k_windows[][2] = {{640, 480},   {1440, 1080}, {1280, 1024}, {1920, 1080}, {2520, 1080},
@@ -327,6 +328,32 @@ static void check_focus(void) {
                "a fixed kit shows its weapon and offers OK alone");
 }
 
+/** OK of the first player of a Trial hands the turn to the second one, a person or a bot, who starts on the first slot, and in turn to
+ * any slot of any corner. The renderer draws every wire of it, or the page would lose its words. */
+static void check_turn_passes(void) {
+    static const float window[2] = {1920, 1080};
+    const MwuiBox *pieces[WIRE_LEAD_NODES];
+    for (int bot = 0; bot < 2; bot++) {
+        seat_players(2, 0, 0);
+        s_game.second_is_bot = bot != 0;
+        solve(window);
+        Test_Check(box_of(UI_SELECT_ID_EQUIP_ITEM_VIEW) && wire_of(pieces) > 0, "the first player has the turn");
+        s_game.loadout[0].choosing = false;
+        solve(window);
+        Test_Check(box_of(UI_SELECT_ID_EQUIP_ITEM_VIEW + UI_SELECT_SECOND) && wire_of(pieces) > 0, "OK hands it to the second one");
+        for (int i = 0; i < s_count; i++) {
+            Test_Check(WireArt_Draws(s_boxes[i].node), "the renderer draws the page after OK");
+        }
+    }
+    for (int i = 0; i < SELECT_CORNERS * UI_SELECT_EQUIP_COLUMNS; i++) {
+        seat_players(SELECT_CORNERS, i / UI_SELECT_EQUIP_COLUMNS, i % UI_SELECT_EQUIP_COLUMNS);
+        solve(window);
+        for (int box = 0; box < s_count; box++) {
+            Test_Check(WireArt_Draws(s_boxes[box].node), "the renderer draws the wire of every slot");
+        }
+    }
+}
+
 /** The words of the page, and the ids of its 3D boxes. */
 static void check_words_and_ids(void) {
     seat_players(2, 0, 1);
@@ -362,6 +389,7 @@ int main(void) {
     check_icons();
     check_any_slots();
     check_focus();
+    check_turn_passes();
     check_words_and_ids();
     return 0;
 }

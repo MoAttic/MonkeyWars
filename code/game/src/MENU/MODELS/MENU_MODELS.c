@@ -51,8 +51,8 @@
 #include "qcommon/com_threads.h"
 #include "renderer/r_model.h"
 #include "sys/sys_jobs.h"
+#include "ui/screens/bay_view.h"
 #include "ui/screens/console_frame.h"
-#include "ui/screens/console_page.h"
 #include "ui/screens/honors_screens.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
@@ -102,8 +102,6 @@ static constexpr s32 HEAD_MODEL = 3750;
 static constexpr f32 HEAD_DEPTH = -50.0f;
 static constexpr f32 HEAD_SCALE = 0.018f;
 static constexpr f32 HEAD_Y = 13.0f;
-/** The lower bay in cells of the menu grid, where the arena shows, and the window in the bar of a trial for two. */
-static const MwuiCells k_arena_bay = CONSOLE_BAY_ARENA, k_arena_bar = CONSOLE_BAR_ARENA;
 /** The camera lens of the arena view, in degrees. */
 static constexpr float ARENA_LENS = 45.0f;
 /** The camera track an empty view waits on, and the track of arena 0. */
@@ -497,8 +495,16 @@ void Menu_DrawModels(void) {
 /** The target the arena view was last placed on. */
 static uint32_t s_placed_w, s_placed_h;
 
-/** Puts the arena view over the bar of a trial for two or over the lower bay, which widens with the window on the mission tree, its
- * notice and the options over it, and stays narrow under the options over a match. The camera takes its box on the reference screen the target stretches. */
+/** Names the square the arena shows in: the one in the bar of a trial for two, the lower bay beside the rack of the mission tree, its
+ * notice and the options over it and over a match, or the bay of the match setup, which has no rack. */
+static int arena_square(void) {
+    if (s_view_trial && Menu_TrialPair()) {
+        return TRIALS_ID_VIEW_BAR;
+    }
+    return s_view_trial || s_flight.camera != nullptr ? TRIALS_ID_VIEW_LOWER : MATCH_VIEW_ARENA;
+}
+
+/** Puts the arena view over its square. The camera takes its box on the reference screen the target stretches. */
 static void place_view(void) {
     uint32_t target_w = 0, target_h = 0;
 
@@ -508,19 +514,14 @@ static void place_view(void) {
     if (target_w == 0 || target_h == 0) {
         return; /* a minimized window has no bay */
     }
-    const MwuiRect target = {0.0f, 0.0f, (float)target_w, (float)target_h};
-    const bool racked = s_view_trial || s_flight.camera != nullptr;
-    const bool barred = s_view_trial && Menu_TrialPair();
-    const MwuiWiden *widen = PageConsoleWiden(barred || ConsoleFrame_Get()->narrow);
-    MwuiCells cells = barred ? k_arena_bar : k_arena_bay;
-    if (racked) {
-        cells = bay_extra_cells(target, widen, cells, (MwuiGrow)PAGE_BAY_GROWS);
+    MwuiRect bay;
+    const int status = UI_ArenaViewportRect(arena_square(), ConsoleFrame_Get()->narrow, (float)target_w, (float)target_h, &bay);
+    if (status != MOTECH_OK) {
+        G_Fatal("the arena view has no bay in a %ux%u target: %s", (unsigned)target_w, (unsigned)target_h, motech_status_name(status));
     }
-    const MwuiRect bay = mwui_square_box(target, widen, cells, MWUI_HOLD_LEFT);
-    const float to_x = (float)g_hudReferenceViewportWidth / (float)target_w;
-    const float to_y = (float)g_hudReferenceViewportHeight / (float)target_h;
-    Cinema_SetViewport((int)((bay.x1 - bay.x0) * to_x + 0.5f), (int)((bay.y1 - bay.y0) * to_y + 0.5f),
-                       (int)(bay.x0 * to_x + 0.5f), (int)(bay.y0 * to_y + 0.5f));
+    const BayScale to = BayView_Scale((float)target_w, (float)target_h, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
+    Cinema_SetViewport((int)((bay.x1 - bay.x0) * to.x + 0.5f), (int)((bay.y1 - bay.y0) * to.y + 0.5f),
+                       (int)(bay.x0 * to.x + 0.5f), (int)(bay.y0 * to.y + 0.5f));
 }
 
 /** Follows a window that got another size: the arena view goes back over its bay, and the map page spreads its arenas over the glass. */

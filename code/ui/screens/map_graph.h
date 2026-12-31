@@ -3,8 +3,7 @@
  * @module A map of places and the ways between them, for every page that has one: the mission tree and the climb of the Trials, and the
  * arenas of Create Match. A page lists its places and links as data, wherever it wants them, and gets the nodes of its picture.
  *
- * Everything is drawn from the pictures of the menu archive the mission tree of the cartridge has: its rings, bars, uprights and bends,
- * the caps where a way ends at a portrait, and the sloped wires for a long slope. A line starts and ends at the edge of its places and
+ * Everything is drawn from the pictures of the menu archive the mission tree of the cartridge has. Its ways are lines of wire_line.h. A line starts and ends at the edge of its places and
  * its corners meet, whatever the places are. A map holds no state: a page that scrolls moves its places itself, by a MapGlide.
  */
 #ifndef UI_SCREENS_MAP_GRAPH_H
@@ -14,15 +13,14 @@
 #include <stdint.h>
 
 #include "ui/mwui_menu.h"
+#include "ui/screens/wire_line.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** A point of the page in cells of the menu grid. */
-typedef struct MapPoint {
-    float x, y;
-} MapPoint;
+/** A point of the map, which is where its lines run. */
+typedef WirePoint MapPoint;
 
 /** What a place looks like. */
 typedef enum MapLook {
@@ -72,7 +70,7 @@ typedef struct MapGraph {
 enum { MAP_PAGE_LINKS, MAP_PAGE_PLACES, MAP_PAGE_ROWS, MAP_PAGE_MARKS, MAP_PAGES };
 
 /** The most nodes a place and a link take. */
-enum { MAP_PLACE_NODES = 7, MAP_LINK_NODES = MAP_CORNERS + 1 + 2 };
+enum { MAP_PLACE_NODES = 7, MAP_LINK_NODES = WIRE_WAY_NODES(MAP_CORNERS + 2) };
 
 /**
  * Builds a map. What lies behind an end of the pane is left out, but its rows stay with no area, so the cursor can go there.

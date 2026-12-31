@@ -33,6 +33,10 @@ Loadout. This is its canonical name in code, comments and docs.
 
 - `code/ui/screens/console_page.h` holds the parts every console page shares, as cells of the grid.
 - `code/ui/screens/console_frame.c` puts the console around an options page opened over a match or the Trials tree.
-- `code/ui/screens/select_screens.c`, `trials_screens.c` and `match_screens.c` place the consoles of their pages.
+- `code/ui/screens/select_rack.c` holds the two consoles, the bays and the racks of character select, weapon select and the items
+  of a Trials run. `select_screens.c` and `weapon_select.c` fill them.
+- `code/ui/screens/trials_screens.c` and `match_screens.c` place the consoles of their pages.
+- `code/ui/screens/bay_view.c` turns the box of a bay into pixels, for the page and for the 3D the game draws in it.
+- `code/ui/screens/wire_line.c` draws the lines of a map and the wire from a weapon icon to its model.
 - `code/ui/mwui_menu.c` maps cells to pixels.
 - `code/ui/tests/test_create_match.c` checks the consoles on wide, odd and tall windows up to 20000x10984.

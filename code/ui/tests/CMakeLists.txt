@@ -23,6 +23,12 @@ ui_unit(select_slots test_select_slots.c)
 ui_unit(select_corners test_select_corners.c)
 ui_unit(steel_tile test_steel_tile.c "${UI_SRC}/screens/steel_tile.c")
 ui_unit(badge_grid test_badge_grid.c "${UI_SRC}/screens/badge_grid.c")
+ui_unit(bay_view test_bay_view.c "${UI_SRC}/screens/bay_view.c" "${UI_SRC}/screens/console_frame.c" "${UI_SRC}/mwui_menu.c"
+    "${UI_SRC}/mwui_theme.c")
+# Weapon select runs whole with the shared steel, its wires and the layout. The registry, the words and the game are faked.
+ui_unit(weapon_select test_weapon_select.c "${UI_SRC}/screens/weapon_select.c" "${UI_SRC}/screens/select_rack.c"
+    "${UI_SRC}/screens/wire_line.c" "${UI_SRC}/screens/bay_view.c" "${UI_SRC}/screens/steel_tile.c" "${UI_SRC}/mwui_menu.c"
+    "${UI_SRC}/mwui_theme.c")
 foreach(name IN ITEMS preview_bay preview_shape)
     ui_unit(${name} test_${name}.c "${UI_SRC}/preview_bay.c" "${UI_SRC}/preview_shape.c")
     target_link_libraries(ui_test_${name} PRIVATE motech_viewport)

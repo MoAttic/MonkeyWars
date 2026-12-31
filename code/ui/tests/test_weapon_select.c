@@ -1,0 +1,275 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @file test_weapon_select.c
+ * @brief Weapon select on its own: the cursor and whose rack an input turns, the slots and the wire of every icon in every shape of
+ *        window, wires from racks of any number of slots, the words, and 3D boxes that are the holes of the page.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "../archive_art.h"
+#include "../mwui_theme.h"
+#include "../prompt_line.h"
+#include "../screens/console_page.h"
+#include "../screens/rom_text.h"
+#include "../screens/select_rack.h"
+#include "../screens/select_state.h"
+#include "../screens/weapon_select.h"
+#include "../ui_scene.h"
+#include "../ui_screen.h"
+#include "motech/status.h"
+#include "test_check.h"
+#include "test_text.h"
+
+enum { BOXES = 512 };
+static const float k_windows[][2] = {{640, 480},   {1440, 1080}, {1280, 1024}, {1920, 1080}, {2520, 1080},
+                                     {3840, 1080}, {1080, 1920}, {419, 1999},  {1337, 777}};
+enum { WINDOWS = sizeof k_windows / sizeof k_windows[0] };
+
+static UI_SelectState s_state, s_game;
+static UI_ScreenDef s_page;
+static MwuiBox s_boxes[BOXES];
+static int s_count, s_focus;
+
+/* ---- the registry, the words and the game, faked ---------------------------------------------------------------- */
+
+const UI_ScreenType UI_SCREEN_RACKS = {.name = "racks"};
+
+UI_SelectState *UI_SelectStateGet(void) {
+    return &s_state;
+}
+
+void G_SelectSnapshot(int owner, UI_SelectState *state) {
+    Test_Check(owner == UI_SELECT_OWNER_EQUIPMENT, "the page asks for its own values");
+    *state = s_game;
+}
+
+int UI_ScreenCheck(const UI_ScreenDef *def, char *why, size_t capacity) {
+    (void)def, (void)why, (void)capacity;
+    return MOTECH_OK;
+}
+
+int UI_ScreenRegister(const UI_ScreenDef *def) {
+    s_page = *def;
+    return MOTECH_OK;
+}
+
+int UI_ScreenRefresh(int owner) {
+    (void)owner;
+    return MOTECH_OK;
+}
+
+int UI_ScreenTop(int layer) {
+    (void)layer;
+    return UI_SELECT_OWNER_EQUIPMENT;
+}
+
+bool UI_SceneSettled(int layer) {
+    (void)layer;
+    return true;
+}
+
+const char *RomText(int id) {
+    return id == ROM_TEXT_DEFAULT ? "DEFAULT" : "FREE";
+}
+
+int prompt_strap(const char *words, char *out, size_t capacity) {
+    Test_Text(out, capacity, "%s[A]", words);
+    return MOTECH_OK;
+}
+
+/* ---- the page ---------------------------------------------------------------------------------------------------- */
+
+/** Seats players with five items each. The ones before the turn are done. */
+static void seat_players(int players, int turn, int column) {
+    s_game = (UI_SelectState){0};
+    for (int i = 0; i < players; i++) {
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = i >= turn, .column = column, .badge = {169, 171, 179, 154, 152}, .item = "SHOTGUN"};
+    }
+}
+
+/** Builds the page and solves it in a window. */
+static void solve(const float window[2]) {
+    const MwuiNode *root = s_page.build(s_page.state, &s_focus);
+    s_count = mwui_layout(root, mwui_theme_shared(), (MwuiRect){0.0f, 0.0f, window[0], window[1]}, 1.0f, s_boxes, BOXES);
+    Test_Check(s_count > 0, "the page solves");
+}
+
+/** Finds the box of an id, or nullptr. */
+static const MwuiBox *box_of(int id) {
+    for (int i = 0; i < s_count; i++) {
+        if (s_boxes[i].node->id == id) {
+            return &s_boxes[i];
+        }
+    }
+    return nullptr;
+}
+
+/** The pieces of the wire on the page, from the rack on. */
+static int wire_of(const MwuiBox *pieces[WIRE_LEAD_NODES]) {
+    int count = 0;
+    for (int i = 0; i < s_count; i++) {
+        const MwuiNode *node = s_boxes[i].node;
+        const bool across = node->hold == MWUI_HOLD_LEFT_CENTRE || node->hold == MWUI_HOLD_CENTRE_RIGHT;
+        if (node->kind == MWUI_IMAGE && (across || strcmp(node->text_key, UI_ART_WIRE) == 0)) {
+            Test_Check(count < WIRE_LEAD_NODES, "a page has one wire");
+            pieces[count++] = &s_boxes[i];
+        }
+    }
+    return count;
+}
+
+/** Tells whether two lengths are the same to so many pixels. */
+static bool near(float a, float b, float slack) {
+    return fabsf(a - b) <= slack;
+}
+
+/** The wire of the slot under the cursor, in one window: from the icon on the rack to the dot, with no gap. */
+static void check_wire(int corner, int column, const float window[2]) {
+    const float cell = fminf(window[0] / 284.0f, window[1] / 222.0f);
+    const bool right = corner % 2 != 0;
+    const MwuiBox *row = box_of(UI_SelectEquipRow(corner, column)), *pieces[WIRE_LEAD_NODES] = {0};
+    const int count = wire_of(pieces);
+    Test_Check(row && count > 0, "the slot under the cursor has a wire");
+    const MwuiBox *dot = nullptr;
+    for (int i = 0, dots = 0; i < s_count; i++) {
+        if (s_boxes[i].node->kind == MWUI_IMAGE && strcmp(s_boxes[i].node->text_key, UI_ART_DOT) == 0 && dots++ == corner) {
+            dot = &s_boxes[i];
+        }
+    }
+    Test_Check(dot != nullptr, "every corner has its dot");
+    const MwuiRect start = pieces[0]->rect, end = pieces[count - 1]->rect;
+    Test_Check(near(right ? start.x1 : start.x0, right ? row->rect.x0 : row->rect.x1, 1.0f), "the wire leaves the rack at its edge");
+    Test_Check(near(0.5f * (start.y0 + start.y1), 0.5f * (row->rect.y0 + row->rect.y1), 1.0f * cell + 1.0f), "at the height of the icon");
+    Test_Check(near(right ? end.x0 : end.x1, 0.5f * (dot->rect.x0 + dot->rect.x1), 1.0f), "and ends in the middle of the dot");
+    Test_Check(count == 1 || near(right ? start.x0 : start.x1, right ? end.x1 : end.x0, 1.0f), "its pieces meet");
+    if (count > 1) {
+        const bool down = start.y0 < end.y0 + 1.0f && end.y1 > start.y1 + 1.0f;
+        Test_Check(near(down ? end.y0 : end.y1, down ? start.y0 : start.y1, 1.0f), "with no step at the elbow");
+        Test_Check(near(down ? end.y1 : end.y0, 0.5f * (dot->rect.y0 + dot->rect.y1) + (down ? 2.0f : -2.0f) * cell, 1.5f),
+                   "and at the height of the dot");
+    } else {
+        Test_Check(start.y1 > dot->rect.y0 && start.y0 < dot->rect.y1, "a level wire touches the dot");
+    }
+}
+
+/** Every corner and column in every window: the wire, the slots on the rack and the 3D boxes as the holes of the page. */
+static void check_layout(void) {
+    for (int i = 0; i < SELECT_CORNERS * UI_SELECT_EQUIP_COLUMNS * WINDOWS; i++) {
+        const float *window = k_windows[i % WINDOWS];
+        const int column = i / WINDOWS % UI_SELECT_EQUIP_COLUMNS, corner = i / WINDOWS / UI_SELECT_EQUIP_COLUMNS;
+        seat_players(SELECT_CORNERS, corner, column);
+        solve(window);
+        check_wire(corner, column, window);
+        for (int view = 0; view < SELECT_CORNERS + 1; view++) {
+            const int id = view < SELECT_CORNERS ? UI_SELECT_ID_EQUIP_VIEW + view : UI_SELECT_ID_EQUIP_ITEM_VIEW + corner;
+            const MwuiBox *hole = box_of(id);
+            BayView at;
+            MwuiRect box;
+            Test_Check(hole && WeaponSelect_View(id, &at) && BayView_Box(&at, window[0], window[1], &box) == MOTECH_OK, "every fighter and the item have a box");
+            Test_Check(hole->rect.x0 == box.x0 && hole->rect.y0 == box.y0 && hole->rect.x1 == box.x1 && hole->rect.y1 == box.y1,
+                       "and it is the hole in the page");
+        }
+        const float cell = fminf(window[0] / 284.0f, window[1] / 222.0f);
+        for (int slot = 1; slot < UI_SELECT_EQUIP_ROWS; slot++) {
+            const MwuiBox *over = box_of(UI_SelectEquipRow(corner, slot - 1)), *under = box_of(UI_SelectEquipRow(corner, slot));
+            Test_Check(over && under && over->rect.y1 == under->rect.y0 && over->rect.x0 == under->rect.x0, "the slots stand under each other");
+            Test_Check(near(under->rect.x1 - under->rect.x0, 33.0f * cell, 1.0f), "as wide as the rack");
+        }
+    }
+}
+
+/** Racks of one to twelve slots on either side: every icon has a wire that starts at it, whose pieces meet and that ends at one point. */
+static void check_any_slots(void) {
+    for (int corner = 0; corner < SELECT_CORNERS; corner++) {
+        const MwuiCells top = Rack_Slot(corner, 0), foot = Rack_Slot(corner, RACK_ROWS - 1);
+        const bool right = corner % 2 != 0;
+        float end_x = NAN;
+        for (int slots = 1; slots <= 12; slots++) {
+            const float high = (foot.y + foot.h - top.y) / (float)slots;
+            for (int slot = 0; slot < slots; slot++) {
+                MwuiNode out[WIRE_LEAD_NODES];
+                const MwuiCells icon = {top.x, top.y + (float)slot * high, top.w, high};
+                const int count = WeaponSelect_Wire(corner, icon, 1.0f, out);
+                Test_Check(count >= 1 && count <= WIRE_LEAD_NODES, "a wire is one piece or two");
+                const MwuiCells start = out[0].cells, end = out[count - 1].cells;
+                Test_Check(near(start.y + 0.5f * start.h, icon.y + 0.5f * icon.h, 1e-3f), "it starts at the middle of its icon");
+                Test_Check(near(right ? start.x + start.w : start.x, right ? top.x : top.x + top.w, 1e-3f), "on the edge of the rack");
+                Test_Check(count == 1 || near(right ? start.x : start.x + start.w, right ? end.x + end.w : end.x, 1e-3f), "its pieces meet");
+                const float at = right ? end.x : end.x + end.w;
+                Test_Check(isnan(end_x) || near(at, end_x, 1e-3f), "and every icon of a corner leads to one dot");
+                end_x = at;
+            }
+        }
+    }
+}
+
+/** Where the cursors stand and whose rack each input turns. */
+static void check_focus(void) {
+    static const float window[2] = {1920, 1080};
+    seat_players(3, 1, 2);
+    solve(window);
+    Test_Check(s_focus == UI_SelectEquipRow(0, 2) && s_page.seat_focus(s_page.state, 0) == s_focus, "a player who is done keeps the cursor");
+    Test_Check(s_page.seat_focus(s_page.state, 1) == UI_SelectEquipRow(1, 2), "the one whose turn it is has one");
+    Test_Check(s_page.seat_focus(s_page.state, 2) == UI_SELECT_ID_NONE && s_page.seat_focus(s_page.state, 3) == UI_SELECT_ID_NONE &&
+                   s_page.seat_focus(s_page.state, -1) == UI_SELECT_ID_NONE,
+               "one who waits, a free seat and no seat have none");
+    Test_Check(s_page.seat_driven(s_page.state, 2) == 2, "each turns the own rack");
+    Test_Check(box_of(UI_SelectEquipRow(1, 0)) && !box_of(UI_SelectEquipRow(0, 0)) && !box_of(UI_SelectEquipRow(2, 0)), "and only the rack of the turn has rows");
+    Test_Check(box_of(UI_SELECT_ID_EQUIP_DEFAULT) && box_of(UI_SELECT_ID_EQUIP_DEFAULT + 1), "both straps have their DEFAULT");
+
+    seat_players(1, 0, UI_SELECT_EQUIP_COLUMNS);
+    solve(window);
+    const MwuiBox *pieces[WIRE_LEAD_NODES];
+    Test_Check(s_focus == UI_SelectEquipRow(0, UI_SELECT_EQUIP_COLUMNS) && wire_of(pieces) == 0 && !box_of(UI_SELECT_ID_EQUIP_ITEM_VIEW), "OK has no item and no wire");
+    Test_Check(s_page.seat_driven(s_page.state, 3) == 0, "every pad is that of the one person");
+
+    seat_players(2, 1, 0);
+    s_game.second_is_bot = true;
+    solve(window);
+    Test_Check(s_page.seat_driven(s_page.state, 0) == UI_SELECT_SECOND && s_focus == UI_SelectEquipRow(1, 0), "the first player chooses for a bot next");
+
+    seat_players(1, 0, 0);
+    s_game.loadout[0].fixed = true;
+    solve(window);
+    Test_Check(s_focus == UI_SelectEquipRow(0, UI_SELECT_EQUIP_COLUMNS) && !box_of(UI_SelectEquipRow(0, 0)) && wire_of(pieces) == 0 &&
+                   box_of(UI_SELECT_ID_EQUIP_ITEM_VIEW) && !box_of(UI_SELECT_ID_EQUIP_ITEM_TURN),
+               "a fixed kit shows its weapon and offers OK alone");
+}
+
+/** The words of the page, and the ids of its 3D boxes. */
+static void check_words_and_ids(void) {
+    seat_players(2, 0, 1);
+    s_state = s_game;
+    Test_Check(strcmp(s_page.text(s_page.state, "select.default"), "DEFAULT") == 0 && strcmp(s_page.text(s_page.state, "select.item.1"), "SHOTGUN") == 0 &&
+                   strcmp(s_page.text(s_page.state, "select.free"), "FREE") == 0 && strcmp(s_page.text(s_page.state, PAGE_STRAP_CAP_KEY), "[A]") == 0,
+               "every node has its words");
+    static const char *const strangers[] = {"select.item.", "select.item.4", "select.item.11", "select.named", ""};
+    for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
+        Test_Check(s_page.text(s_page.state, strangers[i]) == nullptr, "a key of no node has none");
+    }
+    memset(s_state.loadout[0].item, 'A', sizeof s_state.loadout[0].item);
+    Test_Check(s_page.text(s_page.state, "select.item.0") == nullptr && s_page.text(s_page.state, nullptr) == nullptr, "nor has a name with no end");
+    BayView view;
+    Test_Check(!WeaponSelect_View(UI_SELECT_ID_EQUIP_VIEW - 1, &view) && !WeaponSelect_View(UI_SELECT_ID_EQUIP_VIEW + SELECT_CORNERS, &view) &&
+                   !WeaponSelect_View(UI_SELECT_ID_EQUIP_ITEM_VIEW + SELECT_CORNERS, &view),
+               "an id beside the boxes is none of them");
+    MwuiRect picture;
+    Test_Check(UI_SelectItemPicture(1920.0f, 1080.0f, &picture) == MOTECH_OK && near(picture.x1 - picture.x0, 1440.0f, 1.0f) &&
+                   near(picture.y1 - picture.y0, 1080.0f, 1.0f) && near(picture.x0 + picture.x1, 1920.0f, 1.0f),
+               "the camera of the items has a 4:3 picture in the middle");
+}
+
+/**
+ * Runs the checks.
+ * @return 0 when every check passed
+ */
+int main(void) {
+    WeaponSelect_Register();
+    Test_Check(s_page.owner == UI_SELECT_OWNER_EQUIPMENT && s_page.build && s_page.state == &s_state, "the page registers itself");
+    check_layout();
+    check_any_slots();
+    check_focus();
+    check_words_and_ids();
+    return 0;
+}

@@ -8,6 +8,7 @@
 #include "ui/binding_menu.h"
 #include "ui/mwui_menu.h"
 #include "ui/preview_bay.h"
+#include "ui/screens/bay_view.h"
 #include "ui/screens/honors_screens.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/screens/console_frame.h"
@@ -45,20 +46,22 @@ const char *UI_BindingError(void) {
 }
 
 /**
- * Places a square box of a page, which has no place.
+ * Refuses the place of the square with the arena.
  *
- * @param page Not read.
- * @param widen Not read.
- * @param cells Not read.
- * @param hold Not read.
- * @return An empty box.
+ * @param node_id Not read.
+ * @param narrow Not read.
+ * @param target_w Not read.
+ * @param target_h Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
  */
-MwuiRect mwui_square_box(MwuiRect page, const MwuiWiden *widen, MwuiCells cells, MwuiHold hold) {
-    (void)page;
-    (void)widen;
-    (void)cells;
-    (void)hold;
-    return (MwuiRect){0};
+int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_h, MwuiRect *out) {
+    (void)node_id;
+    (void)narrow;
+    (void)target_w;
+    (void)target_h;
+    (void)out;
+    return MOTECH_ERR_UNSUPPORTED;
 }
 
 /**

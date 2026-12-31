@@ -78,7 +78,7 @@ static const MwuiNode bay_random[] = {
 /* The lower bay of a pack arena once its plan is drawn. Until then it is empty glass. */
 static const MwuiNode bay_plan[] = {
     PAGE_BAY_GLASS(18, 128, 66, 79),
-    {.kind = MWUI_IMAGE, .text_key = match_state.plan, .fit = MWUI_FIT_CONTAIN, .cells = {18, 128, 66, 79}},
+    {.kind = MWUI_IMAGE, .text_key = match_state.plan, .fit = MWUI_FIT_CONTAIN, .cells = CONSOLE_BAY_ARENA},
 };
 
 /** One count of the lower bay of the mode page: its label at the left and its number at the right, which shrinks when it is long. */

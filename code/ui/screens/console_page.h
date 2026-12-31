@@ -11,6 +11,7 @@
 #include "ui/bay_extra.h"
 #include "ui/mwui_menu.h"
 #include "ui/prompt_line.h"
+#include "ui/screens/bay_view.h"
 #include "ui/ui_text.h"
 
 /** The alpha of the dark glass behind the scanlines. */
@@ -191,17 +192,17 @@ static inline const char *PageStrapCap(void) {
 
 /** The glass of an empty lower bay with its four dots. The wait is 1 for a bay that shows it only until its arena stands. */
 #define PAGE_EMPTY_BAY(wait)                                                                                            \
-    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .waits = (wait), .cells = {18, 128, 66, 79}},                        \
+    {.kind = MWUI_FILL, .alpha = PAGE_GLASS_ALPHA, .waits = (wait), .cells = CONSOLE_BAY_ARENA},                        \
         {.kind = MWUI_IMAGE, .text_key = UI_ART_SCANLINE, .fit = MWUI_FIT_TILE_DOWN, .alpha = PAGE_SCAN_ALPHA,          \
-         .waits = (wait), .cells = {18, 128, 66, 79}},                                                                  \
+         .waits = (wait), .cells = CONSOLE_BAY_ARENA},                                                                  \
         {.kind = MWUI_LABEL, .text_key = "=. . . .", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_GOLD,             \
          .align = MWUI_ALIGN_CENTRE, .waits = (wait), .cells = {18, 158, 66, 12}}
 
-/** The lower bay of the left console, a window on the arena the game draws under the page. The cartridge shows the empty bay
+/** The lower bay of the left console, a window on the arena the game draws under the page where UI_ArenaViewportRect puts it. The cartridge shows the empty bay
  * there until the arena has loaded, and the arena then comes through its glass. The black under the glass clears with it. */
 #define PAGE_ARENA_BAY(view)                                                                                            \
-    {.kind = MWUI_VIEWPORT, .id = (view), .window = MWUI_WINDOW_ARENA, .cells = {18, 128, 66, 79}},                     \
-        {.kind = MWUI_FILL, .waits = 1, .cells = {18, 128, 66, 79}}, PAGE_EMPTY_BAY(1)
+    {.kind = MWUI_VIEWPORT, .id = (view), .window = MWUI_WINDOW_ARENA, .cells = CONSOLE_BAY_ARENA},                     \
+        {.kind = MWUI_FILL, .waits = 1, .cells = CONSOLE_BAY_ARENA}, PAGE_EMPTY_BAY(1)
 /** The nodes of PAGE_ARENA_BAY. */
 enum { PAGE_ARENA_BAY_NODES = 5 };
 /** The lower bay for a Gauntlet, which has no one arena. */

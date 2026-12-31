@@ -12,6 +12,7 @@ set(units
     "${PROJECT_SOURCE_DIR}/code/game/src/DATA/NATIVE/frontend.c"
     "${PROJECT_SOURCE_DIR}/code/ui/preview_bay.c"
     "${PROJECT_SOURCE_DIR}/code/ui/preview_shape.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/bay_view.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 add_executable(test_menu_models test_menu_models.c ${units})

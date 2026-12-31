@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module State shared by the character and equipment screens (owners 7 and 8) and the game side action router.
+ * @module State shared by character select (select_screens.c, owner 7), weapon select (weapon_select.c, owner 8) and the game side
+ * action router.
  */
 #ifndef UI_SELECT_STATE_H
 #define UI_SELECT_STATE_H
@@ -9,7 +10,6 @@
 #include <stddef.h>
 
 #include "trials/trials_campaign.h"
-#include "ui/bay_motion.h"
 #include "ui/screens/headcount.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/select_corners.h"
@@ -75,6 +75,17 @@ enum {
  */
 static inline int UI_SelectEquipRow(int corner, int row) {
     return UI_SELECT_ID_EQUIP_ROW + UI_SELECT_EQUIP_ROWS * corner + row;
+}
+
+/**
+ * Finds the place of an id in a row of ids.
+ * @param id The id.
+ * @param first The first id of the row.
+ * @param count How many there are.
+ * @return The place from 0, or -1 for an id of another row.
+ */
+static inline int UI_SelectIdPlace(int id, int first, int count) {
+    return id >= first && id < first + count ? id - first : -1;
 }
 
 /** The Trial chosen from the list. All zeros is the campaign of the cartridge, and a count nobody chose yet stands for one player. */
@@ -225,12 +236,6 @@ static inline int UI_SelectRackPlayer(const UI_SelectState *state, int corner) {
 }
 
 /**
- * Hands the fighter bays to a menu, which sets their width and how they get there. Every build of a menu with bays calls it.
- * @param owner UI_SELECT_OWNER_CHARACTER or UI_SELECT_OWNER_EQUIPMENT.
- */
-void UI_SelectBaysTake(int owner);
-
-/**
  * Moves the fighter bays by a time once the doors of their menu have shut, and builds the menu again while they move.
  * @param seconds Length of the step.
  * @return MOTECH_OK, or the refusal of the refresh.
@@ -246,9 +251,9 @@ int UI_SelectStep(double seconds);
 void G_SelectSnapshot(int owner, UI_SelectState *state);
 
 /**
- * Answers where a 3D box of a select screen lies.
+ * Answers where a 3D box of a select screen lies, by the view the page takes the box from (bay_view.h).
  * @param node_id UI_SELECT_ID_CHARACTER_VIEW, UI_SELECT_ID_EQUIP_VIEW, UI_SELECT_ID_EQUIP_ITEM_VIEW or
- *        UI_SELECT_ID_TREE_VIEW or UI_SELECT_ID_CAREER_VIEW plus a player, and for the first one plus a seat.
+ *        UI_SELECT_ID_TREE_VIEW, UI_SELECT_ID_CAREER_VIEW or UI_SELECT_ID_PACK_VIEW plus a corner, and for the first one plus a seat.
  * @param target_w Width of the render target in pixels.
  * @param target_h Height of the render target in pixels.
  * @param out Receives the node rectangle in target pixels.

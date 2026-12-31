@@ -9,6 +9,7 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(units
     "${game}/MENU/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c"
     "${game}/MENU/MODELS/MENU_MODELS.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/bay_view.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${game}/FIGHTER/FIGHTER_ROSTER.c"
     "${game}/FRONTEND/MODEL/MODEL.c"

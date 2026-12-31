@@ -13,6 +13,7 @@ extern s32 Graphu64_NextRandom(void);
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SELECTIONSCREENSTATE.H"
 #include "renderer/r_model.h"
+#include "ui/screens/bay_view.h"
 #include "ui/screens/select_state.h"
 #include "ui/ui_screen.h"
 #include "motech/status.h"
@@ -438,8 +439,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
     if (target_w == 0 || target_h == 0) {
         return; /* a minimized window has no bay */
     }
-    const float to_grid_x = (float)g_hudReferenceViewportWidth / (float)target_w;
-    const float to_grid_y = (float)g_hudReferenceViewportHeight / (float)target_h;
+    const BayScale to = BayView_Scale((float)target_w, (float)target_h, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight);
     const int seats = view == UI_SELECT_ID_CHARACTER_VIEW ? UI_SELECT_SEATS : SELECT_CORNERS;
     /* The window of CAREER STATS slides in from the left edge, so the black lies all the way under it. */
     const bool slides = view == UI_SELECT_ID_CAREER_VIEW;
@@ -450,8 +450,7 @@ void Menu_DrawCharacterPreviews(bool fighters) {
                     (unsigned)target_h, status);
         }
         if (portraits[i].model != NULL) {
-            Hud_Fill(slides ? 0.0f : bays[i].x0 * to_grid_x, bays[i].y0 * to_grid_y, bays[i].x1 * to_grid_x,
-                     bays[i].y1 * to_grid_y, 0, 0, 0, 255);
+            Hud_Fill(slides ? 0.0f : bays[i].x0 * to.x, bays[i].y0 * to.y, bays[i].x1 * to.x, bays[i].y1 * to.y, 0, 0, 0, 255);
         }
     }
     for (int i = 0; fighters && i < seats; i++) {

@@ -46,7 +46,7 @@ static const Rule rules[] = {
     {{"code/ui/screens/title_*", "code/ui/ui_boot.*", "code/debug/*"}, "boot"},
     {{"code/ui/screens/options_*", "code/ui/screens/expansions_*", "code/ui/binding_menu.*"},
      OPTIONS},
-    {{"code/ui/screens/select_*"}, SELECT},
+    {{"code/ui/screens/select_*", "code/ui/screens/weapon_select.*"}, SELECT},
     {{"code/ui/screens/players_*", "code/ui/name_entry.*"}, "opt_player pm_player create"},
     {{"code/ui/screens/pak_*", "code/input/in_pak*", "code/input/in_cpak.*", "code/input/in_pfs.*"},
      "trials_pak trials_create stats"},

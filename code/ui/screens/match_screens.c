@@ -324,7 +324,7 @@ enum { GRID_PAST = 2, GRID_BUILT_ROWS = GRID_ROWS + 2 * GRID_PAST, GRID_BUILT = 
 enum { GRID_PAIRS = GRID_COLUMNS / 2 };
 /** The name of an arena under its ring: its lines, the row of the first one, the way to the next and how large it is at most. */
 enum { NAME_ROWS = 2, NAME_BYTES = MATCH_ARENA_NAME_CAPACITY + 1 };
-static constexpr float NAME_UNDER = 10.0f, NAME_H = 9.0f, NAME_LETTERS = 1.2f;
+static constexpr float NAME_UNDER = 10.0f, NAME_H = 9.0f, GRID_NAME_LETTERS = 1.2f;
 /** The widest line of a name of the cartridge. No name is drawn larger than this one fits its room, so all are one size. */
 static const char NAME_WIDEST[] = "AMPHITHEATER";
 /** GAUNTLET at the lower right corner of the glass and how large it is at most. */
@@ -610,7 +610,7 @@ static MwuiNode grid_names(void) {
             if (name_light(y) > 0) {
                 nodes[count++] = on_glass((MwuiNode){.kind = MWUI_LABEL, .text_key = words[i][line], .bare = 1, .thin = 1, .fits = 1,
                                                      .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
-                                                     .letters = NAME_LETTERS, .tall_as = NAME_WIDEST, .alpha = name_light(y),
+                                                     .letters = GRID_NAME_LETTERS, .tall_as = NAME_WIDEST, .alpha = name_light(y),
                                                      .cells = {at.x - 0.5f * view.pitch + 1.0f, y, view.pitch - 2.0f, NAME_H}}, MWUI_HOLD_LEFT);
             }
         }

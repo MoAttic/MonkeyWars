@@ -19,6 +19,9 @@
  * with it, and a pin at its edge stands for each seat past it. The question mark stands in the middle of the grid at every turn, and
  * what slides under it on one side comes out on the other.
  *
+ * The strap of both consoles turns the category of the portraits on show (select_category.h), as DEFAULT stands on those of weapon
+ * select. A fighter who is ready or past the choice of its character stays who it is when its portrait goes.
+ *
  * The bays of the fighters have a width of their own on every menu. They stand twice as wide on
  * character select and cover the rack beside them. The change from one menu to the next is a motion of bay_motion.h, and the
  * steel, the rack, the badge of the player and the 3D box all follow the one width it holds. On character select the bay of a bot
@@ -59,7 +62,7 @@ static CornerSplit s_splits[SELECT_CORNERS];
 static int s_sides;
 /** The cells between the steel and the first whole portrait it was built for. */
 static float s_tab_room;
-/** Where the pack characters of the page that is built stand. */
+/** Where the characters of the page that is built stand. */
 static SelectSlots s_slots;
 static_assert(PACK_CHARACTER_LAST - PACK_CHARACTER_FIRST < SELECT_SLOTS_CAST, "every pack character has a place");
 
@@ -371,11 +374,12 @@ static int cell_id(int cell) {
 /**
  * Finds the cell of a button id.
  * @param id The id.
- * @return The cell, or -1 for an id that is no square of the ring, as that of a hidden pack character.
+ * @return The cell, or -1 for an id that is no square of the ring, as that of a character who is not on show.
  */
 static int id_cell(int id) {
     if (id >= UI_SELECT_ID_CHARACTER_CELL && id < UI_SELECT_ID_CHARACTER_CELL + UI_SELECT_ROSTER) {
-        return id - UI_SELECT_ID_CHARACTER_CELL;
+        const int row = id - UI_SELECT_ID_CHARACTER_CELL;
+        return s_slots.own[row].column >= 0 ? row : -1;
     }
     if (id == UI_SELECT_ID_CHARACTER_RANDOM) {
         return CELL_RANDOM;
@@ -391,7 +395,7 @@ static int id_cell(int id) {
  */
 static SelectSquare cell_square(int cell) {
     if (cell < UI_SELECT_ROSTER) {
-        return SelectSlots_Own(cell);
+        return s_slots.own[cell];
     }
     SelectSquare at = k_random;
     if (cell >= CELL_PACK) {
@@ -420,7 +424,7 @@ static int cell_at(const UI_SelectState *state, SelectSquare at) {
     if (SelectSlots_Same(at, k_random)) {
         return CELL_RANDOM;
     }
-    const int owner = SelectSlots_Owner(at);
+    const int owner = SelectSlots_RosterAt(&s_slots, at);
     if (owner >= 0 && state->open[owner]) {
         return owner;
     }
@@ -504,7 +508,7 @@ static int seat_character(const UI_SelectState *state, int seat) {
 
 /**
  * Finds the row the cursor of a seat stands on: a square of the grid, or past the choice of the fighter the selector of its window. A
- * fighter who is ready keeps a cursor, which only takes that back.
+ * fighter who is ready keeps a cursor, which only takes that back. It waits on the question mark while the category hides its square.
  * @param state The select state.
  * @param seat The seat.
  * @return The row, or 0 for a free seat.
@@ -518,7 +522,8 @@ static int character_focus(void *state, int seat) {
     if (entry->choosing && entry->step != SELECT_STEP_FIGHTER) {
         return UI_SELECT_ID_CHARACTER_ROW + seat;
     }
-    return select->cursor[seat] != UI_SELECT_ID_NONE ? select->cursor[seat] : seat_character(select, seat);
+    const int id = select->cursor[seat] != UI_SELECT_ID_NONE ? select->cursor[seat] : seat_character(select, seat);
+    return id != UI_SELECT_ID_NONE && id_cell(id) < 0 ? UI_SELECT_ID_CHARACTER_RANDOM : id;
 }
 
 /** Finds whose cursor the input of a player moves on character select. */
@@ -562,16 +567,18 @@ static float window_tab_room(int sides) {
 /** The way of the ring to the columns it shows, and the ring it was last built for. */
 static GridShift s_ring_shift = {.at = GRID_SHIFT_SECONDS};
 static int s_ring_turn, s_ring_columns;
+static SelectCategory s_ring_category;
 /** The page stands open. The step notes it, since a build may not ask the registry that runs it. */
 static bool s_ring_stands;
 
 /**
  * Shifts the ring from the columns it showed to those it shows now, by the shorter way, and lets it be heard. A ring that opens
- * or that gained characters stands at once.
+ * or that shows other characters stands at once.
  * @param window The window.
+ * @param category The category of its characters.
  */
-static void shift_ring(SelectWindow window) {
-    if (!s_ring_stands || window.columns != s_ring_columns) {
+static void shift_ring(SelectWindow window, SelectCategory category) {
+    if (!s_ring_stands || window.columns != s_ring_columns || category != s_ring_category) {
         s_ring_shift = grid_shift_rest();
     } else {
         const int ahead = SelectRing_Wrap(window.turn - s_ring_turn, window.columns);
@@ -582,6 +589,7 @@ static void shift_ring(SelectWindow window) {
     }
     s_ring_turn = window.turn;
     s_ring_columns = window.columns;
+    s_ring_category = category;
 }
 
 /** How far right of its place the ring stands now, in columns. */
@@ -734,7 +742,7 @@ static SelectWindow follow_cursors(UI_SelectState *state, int sides) {
         state->ring.column[seat] = column;
     }
     state->ring.turn = window.turn;
-    shift_ring(window);
+    shift_ring(window, state->category);
     return window;
 }
 
@@ -1062,17 +1070,36 @@ static MwuiNode build_seats(const UI_SelectState *state, bool snaps) {
 }
 
 /**
+ * Builds the button of a strap that turns the category. It is everybody's, as the ring is.
+ * @param side 0 for the left console, 1 for the right one.
+ * @return The page.
+ */
+static MwuiNode build_category(int side) {
+    static MwuiNode nodes[2][RACK_STRAP_NODES];
+    return Rack_Strap(&(const RackStrap){.words = "select.category", .id = UI_SELECT_ID_CATEGORY}, side, nodes[side]);
+}
+
+/** Gives every character on show its square: the one of the cartridge, or one close to the others in a category of a few. */
+static void place_characters(const UI_SelectState *state) {
+    if (SelectCategory_Gathers(state->category)) {
+        SelectSlots_Gather(&s_slots, state->open, state->packs, state->pack_hidden);
+    } else {
+        SelectSlots_Fill(&s_slots, state->open, state->packs, state->pack_hidden);
+    }
+}
+
+/**
  * Builds character select. The pointer shares the cursor of the first player.
  * @param state The select state.
  * @param focus_id Receives the row under the cursor of the first player.
  * @return The root.
  */
 static const MwuiNode *select_build_character(void *state, int *focus_id) {
-    static MwuiNode pages[8];
+    static MwuiNode pages[10];
     static MwuiNode root;
     UI_SelectState *select = state;
     G_SelectSnapshot(UI_SELECT_OWNER_CHARACTER, select);
-    SelectSlots_Fill(&s_slots, select->open, select->packs, select->pack_hidden);
+    place_characters(select);
     Rack_Take(UI_SELECT_OWNER_CHARACTER, BAY_WIDTH_WIDE);
     *focus_id = character_focus(select, character_driven(select, 0));
     /* The game forgets where the cursors stood for a new visit and for the next set of fighters. */
@@ -1089,7 +1116,9 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     pages[3] = build_tabs(window);
     Rack_Consoles(Rack_Fit(), &pages[4]);
     pages[6] = build_seats(select, fresh);
-    pages[7] = build_pins(select, window);
+    pages[7] = build_category(0);
+    pages[8] = build_category(1);
+    pages[9] = build_pins(select, window);
     root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_rack_page, .chrome = PAGE_CHROME_RACKS, .sideways = 1,
                       MWUI_CHILDREN(pages)};
     return &root;
@@ -1236,6 +1265,12 @@ static const char *select_text(void *user, const char *key) {
         if (strcmp(key, k_words[i].key) == 0) {
             return k_words[i].rom_id ? RomText(k_words[i].rom_id) : k_words[i].text;
         }
+    }
+    if (strcmp(key, "select.category") == 0) {
+        return SelectCategory_Label(state->category);
+    }
+    if (strcmp(key, PAGE_STRAP_CAP_KEY) == 0) {
+        return PageStrapCap();
     }
     if (strcmp(key, "select.bag.go") == 0) {
         static char go[PROMPT_LINE_BYTES];

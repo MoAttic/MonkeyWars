@@ -120,6 +120,43 @@ static void check_hidden(void) {
     memset(s_hidden, false, sizeof s_hidden);
 }
 
+/** Places a category of some characters of the cartridge and a cast close together. */
+static void gather(unsigned shown, int packs) {
+    bool open[UI_SELECT_ROSTER];
+    for (int i = 0; i < UI_SELECT_ROSTER; i++)
+        open[i] = (shown & bit(i)) != 0;
+    SelectSlots_Gather(&s_slots, open, packs, packs > 0 ? hidden_at : nullptr);
+}
+
+/** The square a character of the cartridge has, asked both ways. */
+static bool roster_stands(int character, int column, int row) {
+    const SelectSquare at = {column, row};
+    return SelectSlots_Same(s_slots.own[character], at) && SelectSlots_RosterAt(&s_slots, at) == character;
+}
+
+/** One or two of a category stand beside the question mark, and more fill the grid from its first square and then the columns after it. */
+static void check_gathered(void) {
+    enum { RAPTOR = 15, MITES = 16 };
+    gather(bit(RAPTOR) | bit(MITES), 0);
+    Test_Check(roster_stands(RAPTOR, 0, 2) && roster_stands(MITES, 2, 2), "two stand on both sides of the question mark");
+    Test_Check(s_slots.own[0].column == -1 && SelectSlots_RosterAt(&s_slots, (SelectSquare){-1, -1}) == -1, "the others have no square");
+    Test_Check(SelectSlots_Columns(s_slots.spare, s_slots.shown) == SELECT_RING_HOME, "and the grid does not turn");
+    gather(0, 1);
+    Test_Check(stands(0, 0, 2), "one stands beside it too");
+    gather(bit(RAPTOR), 1);
+    Test_Check(roster_stands(RAPTOR, 0, 2) && stands(0, 2, 2), "the cast comes after the cartridge");
+    gather(bit(RAPTOR) | bit(MITES), 1);
+    Test_Check(roster_stands(RAPTOR, 0, 0) && roster_stands(MITES, 1, 0) && stands(0, 2, 0), "three start in the first row");
+    gather(0, 18);
+    Test_Check(stands(0, 0, 0) && stands(6, 0, 2) && stands(7, 2, 2) && stands(16, 2, 5) && stands(17, 3, 0) &&
+                   SelectSlots_Columns(s_slots.spare, s_slots.shown) == 4,
+               "a large cast fills the grid around the question mark and goes on after it");
+    gather(EVERYONE, 1);
+    Test_Check(s_slots.spare == 0 && stands(0, 3, 0), "a whole roster leaves it a column");
+    fill(EVERYONE & ~bit(RAPTOR), 0);
+    Test_Check(SelectSlots_Same(s_slots.own[RAPTOR], SelectSlots_Own(RAPTOR)), "without a category each has its own square again, also a locked one");
+}
+
 /** A place outside the cast has no square, and the largest cast fits. */
 static void check_bounds(void) {
     static const int strangers[] = {-1, SELECT_SLOTS_CAST, INT_MAX, INT_MIN};
@@ -172,6 +209,7 @@ int main(void) {
     check_unlock();
     check_every_unlock();
     check_hidden();
+    check_gathered();
     check_bounds();
     return 0;
 }

@@ -51,9 +51,17 @@ static void keep_named(UI_SelectState *state) {
     state->named = -1;
 }
 
-/** Tells whether the square of the pack character at a place of the cast stays empty. */
+/**
+ * Tells whether the pack character at a place of the cast has no square. A category has squares for those of its own who may be chosen,
+ * and the page of everybody for the faded ones too.
+ */
 static bool pack_hidden(int place) {
-    return Menu_PackShow(place) == TRIALS_SHOW_HIDDEN;
+    const SelectCategory category = UI_SelectStateGet()->category;
+    const TrialsShow show = Menu_PackShow(place);
+    if (category == SELECT_CATEGORY_ALL) {
+        return show == TRIALS_SHOW_HIDDEN;
+    }
+    return show != TRIALS_SHOW_OPEN || !Menu_InCategory(category, PACK_CHARACTER_FIRST + place);
 }
 
 /** Tells whether the pack character at a place of the cast is faded and may not be chosen. */
@@ -113,8 +121,8 @@ static void snapshot_seat(UI_SelectState *state, int seat, int fighter, const Se
 }
 
 /**
- * Copies the seats of the character page, the characters that may be chosen and the title of the pack character named. A player
- * whose pack character got hidden or locked is moved off it first.
+ * Copies the seats of the character page, the characters of the category that may be chosen and the title of the pack character named.
+ * A player whose pack character got hidden or locked, or whose character the category does not have, is moved off it first.
  * @param state Receives them.
  */
 static void snapshot_characters(UI_SelectState *state) {
@@ -127,7 +135,12 @@ static void snapshot_characters(UI_SelectState *state) {
     }
     state->teams = menu ? menu->teams : 0;
     Menu_LeaveHiddenCharacters();
+    Menu_KeepToCategory();
+    state->category = UI_SelectStateGet()->category;
     Menu_OpenCharacters(state->open);
+    for (int row = 0; row < UI_SELECT_ROSTER; row++) {
+        state->open[row] = state->open[row] && Menu_InCategory(state->category, Fighter_OfCell(row));
+    }
     state->packs = Menu_OfferedPacks();
     state->pack_hidden = pack_hidden;
     state->pack_shut = pack_shut;
@@ -254,6 +267,22 @@ static bool turn_ring(UI_SelectState *state, const MwuiAction *action) {
     }
     if (action->kind == MWUI_ACT_ACTIVATE) {
         state->ring.turn = SelectRing_Wrap(state->ring.turn + (id == UI_SELECT_ID_RING_NEXT ? 1 : -1), columns);
+    }
+    return true;
+}
+
+/**
+ * Answers the strap of a console, which turns the category of the page. It chooses nobody, so a player who confirmed may press it too.
+ * @param action Solved menu action.
+ * @return True for an action of a strap.
+ */
+static bool turn_category(const MwuiAction *action) {
+    /* Compared before any subtraction: an id far below the straps would overflow it. */
+    if (action->id < UI_SELECT_ID_CATEGORY || action->id > UI_SELECT_ID_CATEGORY + 1) {
+        return false;
+    }
+    if (action->kind == MWUI_ACT_ACTIVATE) {
+        Menu_TurnCategory();
     }
     return true;
 }
@@ -449,7 +478,7 @@ static int select_character_action(const MwuiAction *action) {
     if (act_on_selector(seat, action, &status)) {
         return status;
     }
-    if (turn_ring(UI_SelectStateGet(), action)) {
+    if (turn_category(action) || turn_ring(UI_SelectStateGet(), action)) {
         return MOTECH_OK;
     }
     if (seat == SELECT_NOBODY || !Menu_PlayerIsChoosing(fighter)) {

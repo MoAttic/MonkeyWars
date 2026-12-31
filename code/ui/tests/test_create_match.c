@@ -81,6 +81,7 @@ static struct {
     int squares;
     MoTechViewport viewport; /* what the renderer clips to, empty for the whole target */
     MwuiRect words;          /* the box around every letter whose middle lies in s_words_in */
+    int letters;             /* how many they are */
     int banked;              /* how many of them come from another bank than the first */
 } s_drawn;
 static MwuiRect s_words_in;
@@ -197,6 +198,7 @@ static void keep_letter(const MoTechQuad *quad) {
     const bool across = x >= s_words_in.x0 && x < s_words_in.x1, down = y >= s_words_in.y0 && y < s_words_in.y1;
     if (across && down) {
         cover(&s_drawn.words, quad);
+        s_drawn.letters++;
         s_drawn.banked += quad->image != s_menu_font->banks[0];
     }
 }
@@ -1082,7 +1084,9 @@ static void check_characters(const UI_Assets *assets) {
                    s_action.id == UI_SELECT_ID_CHARACTER_RANDOM && s_action.seat == 0,
                "down from the first character is the question mark");
     s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
-    Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_NONE, "no strap takes the options input");
+    Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE &&
+                   s_action.id == UI_SELECT_ID_CATEGORY && s_action.seat == 0,
+               "the options input presses the strap");
     s_game.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM; /* as the game keeps it */
     Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK &&
                    UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_CHARACTER_RANDOM,
@@ -1719,6 +1723,134 @@ static MwuiRect box_of(int id) {
     UI_SceneRow row;
     Test_Check(row_of(id, &row), "the character has a square");
     return (MwuiRect){row.x0 * 1920.0f, row.y0 * 1080.0f, row.x1 * 1920.0f, row.y1 * 1080.0f};
+}
+
+/** Sets the game to a category as its snapshot has it: whom the category has not is shut out, and four seats stand on one it has. */
+static void category_game(SelectCategory category, int packs) {
+    enum { RAPTOR = 15, MITES = 16 };
+    const bool cast = category == SELECT_CATEGORY_ALL || category == SELECT_CATEGORY_MODS;
+    cast_game(packs);
+    s_game.category = category;
+    for (int i = 0; i < UI_SELECT_ROSTER; i++)
+        s_game.open[i] = category == SELECT_CATEGORY_MELEE_ONLY ? i == RAPTOR || i == MITES : category != SELECT_CATEGORY_MODS;
+    for (int i = 0; i < packs; i++)
+        s_hidden[i] = !cast;
+    for (int i = 0; i < SELECT_CORNERS; i++)
+        s_game.seat[i].cell = category == SELECT_CATEGORY_MODS ? UI_SELECT_ROSTER : RAPTOR;
+}
+
+/** Walks seat 0 from a square in all four directions until it finds no more, and counts the squares it stood on. */
+static int reach_from(int start) {
+    static const MwuiInput ways[] = {MWUI_IN_LEFT, MWUI_IN_RIGHT, MWUI_IN_UP, MWUI_IN_DOWN};
+    int queue[MAX_IDS] = {start}, length = 1;
+    for (int at = 0; at < length; at++) {
+        for (size_t way = 0; way < sizeof ways / sizeof ways[0]; way++) {
+            take(queue[at]);
+            Test_Check(on_screen(queue[at]), "the square under the cursor is on the screen");
+            s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+            Test_Check(UI_ScreenInput(ways[way], 0, 0.0f, 0.0f) == MOTECH_OK, "the page takes a direction");
+            bool known = s_action.kind != MWUI_ACT_FOCUS;
+            for (int i = 0; i < length; i++)
+                known = known || queue[i] == s_action.id;
+            if (!known)
+                queue[length++] = s_action.id;
+        }
+    }
+    return length;
+}
+
+/** The words of the category stand whole on both straps in every shape of window: no letter is cut, and none runs into the socket. */
+static void check_strap_words(const UI_Assets *assets, int letters) {
+    static const float sizes[][2] = {{640, 480}, {1440, 1080}, {1680, 1050}, {3440, 1440}, {1080, 1920}, {1920, 1080}};
+    static const MwuiCells rooms[2] = {{16, 104, 44, 16}, {224, 104, 44, 16}};
+    static const MwuiCells looks[2] = {{0, 100, 64, 22}, {220, 100, 64, 22}};
+    for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+        const float w = sizes[s][0], h = sizes[s][1], cell = fminf(w / 284.0f, h / 222.0f);
+        for (int side = 0; side < 2; side++) {
+            const Side at = side == 0 ? SIDE_LEFT : SIDE_RIGHT;
+            const MwuiRect room = square_of(rooms[side], at, w, h);
+            s_words_in = square_of(looks[side], at, w, h);
+            show_at(assets, w, h);
+            const MwuiRect words = s_drawn.words;
+            Test_Check(s_drawn.letters == letters, "every letter of the category is drawn");
+            Test_Check(words.x0 >= room.x0 - 1.5f && words.x1 <= room.x1 + 1.5f && words.y0 >= room.y0 - 1.5f && words.y1 <= room.y1 + 1.5f,
+                       "and stands on the strap, clear of the socket");
+            Test_Check(side == 0 ? words.x1 >= room.x1 - 1.5f * cell : words.x0 <= room.x0 + 1.5f * cell, "beside the keycap");
+        }
+    }
+    s_words_in = (MwuiRect){0};
+}
+
+/** Any seat presses the strap by the options input and the pointer by a click on either side, and no cursor moves. */
+static void check_strap_presses(void) {
+    const int focus = UI_SceneFocus(UI_LAYER_MENU);
+    for (int seat = 0; seat < SELECT_CORNERS; seat++) {
+        s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+        Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, seat, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ACTIVATE &&
+                       s_action.id == UI_SELECT_ID_CATEGORY && s_action.seat == seat,
+                   "the options input of every seat turns the category");
+    }
+    for (int side = 0; side < 2; side++) {
+        const MwuiRect strap = box_of(UI_SELECT_ID_CATEGORY + side);
+        Test_Check(click_at(0.5f * (strap.x0 + strap.x1), 0.5f * (strap.y0 + strap.y1), 1920.0f, 1080.0f) == UI_SELECT_ID_CATEGORY + side &&
+                       s_action.kind == MWUI_ACT_ACTIVATE,
+                   "a click on the strap turns it too");
+    }
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == focus, "and the cursor stays on its fighter");
+}
+
+/** The straps of character select and of weapon select have their button in the same place. */
+static void check_strap_place(void) {
+    MwuiRect strap[2];
+    category_game(SELECT_CATEGORY_ALL, 1);
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    for (int side = 0; side < 2; side++)
+        strap[side] = box_of(UI_SELECT_ID_CATEGORY + side);
+    memset(&s_game, 0, sizeof s_game);
+    s_game.loadout[0] = (UI_SelectLoadout){.seated = true, .choosing = true, .item = "ITEM"};
+    open_page(UI_SELECT_OWNER_EQUIPMENT);
+    for (int side = 0; side < 2; side++)
+        Test_Check(same_box(strap[side], box_of(UI_SELECT_ID_EQUIP_DEFAULT + side), 0.5f), "where DEFAULT stands");
+}
+
+/**
+ * The strap names the category on show and turns it, the grid holds the fighters of the category alone, and every one of them and the
+ * question mark can be reached by the directions. A fighter who is ready and whose portrait is gone still goes back.
+ * @param assets The assets.
+ */
+static void check_categories(const UI_Assets *assets) {
+    static const struct {
+        SelectCategory category;
+        int packs, letters, squares;
+    } pages[] = {{SELECT_CATEGORY_ALL, 13, 3, 31},       {SELECT_CATEGORY_RAGE_WARS, 13, 8, 18}, {SELECT_CATEGORY_MELEE_ONLY, 13, 9, 3},
+                 {SELECT_CATEGORY_MODS, 1, 4, 2},        {SELECT_CATEGORY_MODS, 2, 4, 3},        {SELECT_CATEGORY_MODS, 3, 4, 4},
+                 {SELECT_CATEGORY_MODS, 13, 4, 14},      {SELECT_CATEGORY_MODS, CAST, 4, CAST + 1}};
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
+        category_game(pages[i].category, pages[i].packs);
+        open_page(UI_SELECT_OWNER_CHARACTER);
+        draw_everywhere(assets, SelectCategory_Label(pages[i].category));
+        check_strap_words(assets, pages[i].letters);
+        check_strap_presses();
+        const int start = pages[i].category == SELECT_CATEGORY_MODS ? UI_SELECT_ID_PACK_CELL : UI_SELECT_ID_CHARACTER_CELL + 15;
+        Test_Check(reach_from(start) == pages[i].squares, "the directions reach each fighter of the category and the question mark");
+        take(UI_SELECT_ID_CHARACTER_RANDOM);
+        Test_Check(on_screen(UI_SELECT_ID_CHARACTER_RANDOM), "which every category has");
+    }
+    check_strap_place();
+
+    category_game(SELECT_CATEGORY_MODS, 13);
+    s_game.seat[0] = (UI_SelectSeat){.seated = true, .cell = 0, .costumes = 1};
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1920.0f, 1080.0f);
+    UI_SceneRow row;
+    Test_Check(!row_of(UI_SELECT_ID_CHARACTER_CELL, &row) && s_drawn.picture[picture_of(k_cursor)] == SELECT_CORNERS - 1,
+               "a fighter who is ready has no portrait and no cursor in a category without it");
+    s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SELECT_ID_CHARACTER_RANDOM && UI_ScreenInput(MWUI_IN_BACK, 0, 0.0f, 0.0f) == MOTECH_OK &&
+                   s_action.kind == MWUI_ACT_BACK && s_action.seat == 0,
+               "and its player still goes back");
+    memset(&s_game, 0, sizeof s_game);
+    memset(s_hidden, 0, sizeof s_hidden);
 }
 
 /**
@@ -2632,6 +2764,7 @@ int main(int argc, char **argv) {
     if (cast || loadout) {
         if (cast) {
             check_cast(assets);
+            check_categories(assets);
             check_shift_sound(assets);
             check_grid_slides(assets);
             check_ring_chrome(assets);

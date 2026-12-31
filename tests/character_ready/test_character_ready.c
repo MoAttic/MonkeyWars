@@ -59,7 +59,7 @@
 
 enum { STACK_DEPTH = 8, WEAPON_BASE = 1219, CHARACTERS = 20, PROFILE_COSTUMES = 0x57, HEAP_POISON = 0xA5 };
 /** Roster rows of the characters the tests name, and their keys. */
-enum { ROW_FIRST = 0, ROW_SECOND = 1, ROW_SIXTH = 5, ROW_EIGHTH = 7, ROW_FIXED = 14 };
+enum { ROW_FIRST = 0, ROW_SECOND = 1, ROW_SIXTH = 5, ROW_EIGHTH = 7, ROW_FIXED = 14, ROW_RAPTOR = 15, ROW_MITES = 16 };
 
 void *g_characterSelectionMenu;
 EquipmentScreen *g_equipmentAndResultsScreen;
@@ -100,6 +100,8 @@ static bool s_world_empty;
 /** The one weapon every character of the world holds beside the war hammer, or -1 for the usual set. */
 static int s_one_weapon = -1;
 static bool s_look_broken; /* no pack character loads */
+/** The Raptor and the Mites hold their claws and their teeth alone, as in the cartridge. */
+static bool s_beasts;
 
 _Noreturn void G_Fatal(const char *format, ...) {
     va_list args;
@@ -207,7 +209,6 @@ void *Scene_FindActorDefinition(void *world, s32 kind, s32 character);
 void *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
     static struct Model model;
     (void)world;
-    (void)character;
     /* The war hammer, two items of the first column, one of the last column and two weapons. */
     static const s32 slots[8] = {WEAPON_BASE,      WEAPON_BASE + 5, WEAPON_BASE + 3,  0,
                                  WEAPON_BASE + 10, WEAPON_BASE + 1, WEAPON_BASE + 13, 0};
@@ -217,6 +218,10 @@ void *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
         memset(model.slots, 0, sizeof model.slots);
         model.slots[0] = WEAPON_BASE;
         model.slots[1] = WEAPON_BASE + s_one_weapon;
+    }
+    if (s_beasts && character >= Fighter_OfCell(ROW_RAPTOR)) {
+        memset(model.slots, 0, sizeof model.slots);
+        model.slots[0] = WEAPON_BASE + (character == Fighter_OfCell(ROW_RAPTOR) ? WEAPON_MELEE_RAPTOR_CLAW : WEAPON_MELEE_MITE_BITE);
     }
     return s_world_empty ? nullptr : &model;
 }
@@ -1940,6 +1945,137 @@ static void check_ring_turns(void) {
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 }
 
+/** Presses the strap of a side and gives the category the page shows then. */
+static SelectCategory press_strap(int seat, int side) {
+    Test_Check(act_as(seat, MWUI_ACT_ACTIVATE, UI_SELECT_ID_CATEGORY + side, 0) == MOTECH_OK, "the strap takes a press");
+    return shown(UI_SELECT_OWNER_CHARACTER)->category;
+}
+
+/** Counts the characters of the cartridge the page shows. */
+static int roster_shown(void) {
+    int count = 0;
+    for (int row = 0; row < UI_SELECT_ROSTER; row++) {
+        count += s_select.open[row];
+    }
+    return count;
+}
+
+/** Opens the page for two people and two bots who may be everybody. */
+static void open_everybody(void) {
+    open_characters(2);
+    memset(s_unlocked, true, sizeof s_unlocked);
+    s_beasts = true;
+}
+
+/** Each press of a strap shows the next category with its own fighters alone and takes the cursors along that would have no square. */
+static void check_category_turns(void) {
+    open_everybody();
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->category == SELECT_CATEGORY_ALL && roster_shown() == UI_SELECT_ROSTER && !s_select.pack_hidden(0),
+               "the page opens on everybody");
+    const s32 people[2] = {entry_of(0)->number, entry_of(1)->number}, bots[2] = {entry_of(2)->number, entry_of(3)->number};
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CATEGORY, 0) == MOTECH_OK && act(MWUI_ACT_ADJUST, UI_SELECT_ID_CATEGORY, 1) == MOTECH_OK &&
+                   shown(UI_SELECT_OWNER_CHARACTER)->category == SELECT_CATEGORY_ALL && s_select.ring.turn == 0,
+               "a pointer or a wheel over the strap turns nothing");
+
+    Test_Check(press_strap(0, 0) == SELECT_CATEGORY_RAGE_WARS && roster_shown() == UI_SELECT_ROSTER && s_select.pack_hidden(0),
+               "RAGE WARS has the seventeen of the cartridge alone");
+    Test_Check(entry_of(0)->number == people[0] && entry_of(1)->number == people[1], "and a cursor on one of them stays");
+
+    Test_Check(press_strap(1, 1) == SELECT_CATEGORY_MELEE_ONLY && roster_shown() == 2 && s_select.open[ROW_RAPTOR] && s_select.open[ROW_MITES] &&
+                   s_select.pack_hidden(0),
+               "MELEE ONLY has the Raptor and the Mites, and no pack character, whose base body has guns");
+    Test_Check(stands_on(0, ROW_RAPTOR) && stands_on(1, ROW_RAPTOR) && s_select.seat[0].cell == ROW_RAPTOR, "every cursor stands on one of them");
+    Test_Check(entry_of(2)->number == bots[0] && entry_of(3)->number == bots[1], "a bot nobody chooses for yet stays who it is");
+
+    Test_Check(press_strap(0, 0) == SELECT_CATEGORY_MODS && roster_shown() == 0 && !s_select.pack_hidden(0), "MODS has the pack characters alone");
+    Test_Check(entry_of(0)->number == PACK_CHARACTER_FIRST && entry_of(1)->number == PACK_CHARACTER_FIRST && s_select.named == 0,
+               "and names the one the cursors went to");
+
+    Test_Check(press_strap(0, 0) == SELECT_CATEGORY_ALL && roster_shown() == UI_SELECT_ROSTER && entry_of(0)->number == PACK_CHARACTER_FIRST,
+               "after the last one comes everybody, and a cursor keeps its fighter");
+    (void)press_strap(0, 0);
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
+    open_characters(1);
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->category == SELECT_CATEGORY_ALL, "a new visit starts on everybody again");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
+    s_beasts = false;
+}
+
+/** A category nobody may be chosen in is passed over, and one that loses its last fighter gives way to everybody. */
+static void check_category_skips(void) {
+    Pack_Character *const mod = (Pack_Character *)Pack_CastAt(0); /* the cast is a stand in that may change */
+    open_everybody();
+    mod->boss = true;
+    Test_Check(press_strap(0, 0) == SELECT_CATEGORY_RAGE_WARS && press_strap(0, 0) == SELECT_CATEGORY_MELEE_ONLY &&
+                   press_strap(0, 0) == SELECT_CATEGORY_ALL,
+               "without a pack character there is no MODS");
+    mod->boss = false;
+    s_unlocked[Fighter_OfCell(ROW_RAPTOR)] = false;
+    (void)press_strap(0, 0);
+    Test_Check(press_strap(0, 0) == SELECT_CATEGORY_MELEE_ONLY && roster_shown() == 1 && stands_on(0, ROW_MITES), "a locked fighter is in no category");
+    (void)press_strap(0, 0);
+    (void)press_strap(0, 0);
+    s_beasts = false;
+    Test_Check(press_strap(0, 0) == SELECT_CATEGORY_RAGE_WARS && press_strap(0, 0) == SELECT_CATEGORY_MODS, "with a gun for everybody there is no MELEE ONLY");
+    mod->boss = true;
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->category == SELECT_CATEGORY_ALL && stands_on(0, ROW_SECOND) && roster_shown() == UI_SELECT_ROSTER - 1,
+               "MODS whose last fighter goes gives way to everybody");
+    mod->boss = false;
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
+
+    /* A one player trial of The Arena fades the pack characters, which nobody may choose there. */
+    open_everybody();
+    g_gameSettings.controllerMode = 1;
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->pack_shut(0) && !s_select.pack_hidden(0), "everybody has the faded ones too");
+    Test_Check(press_strap(0, 0) == SELECT_CATEGORY_RAGE_WARS && press_strap(0, 0) == SELECT_CATEGORY_MELEE_ONLY &&
+                   press_strap(0, 0) == SELECT_CATEGORY_ALL,
+               "but they fill no category");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
+    s_beasts = false;
+}
+
+/** The question mark draws from the category on show, also when the strap turns under it. */
+static void check_category_random(void) {
+    bool drawn[2] = {false, false};
+    open_everybody();
+    (void)press_strap(0, 0);
+    (void)press_strap(0, 0);
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK, "the cursor goes to the question mark");
+    for (int i = 0; i < 2 * UI_SELECT_ROSTER; i++) {
+        Menu_RandomizeCharacterPreview(0);
+        Test_Check(stands_on(0, ROW_RAPTOR) || stands_on(0, ROW_MITES), "which draws a melee fighter");
+        drawn[stands_on(0, ROW_MITES)] = true;
+    }
+    Test_Check(drawn[0] && drawn[1], "each of them in turn");
+    Test_Check(press_strap(0, 0) == SELECT_CATEGORY_MODS && entry_of(0)->number == PACK_CHARACTER_FIRST &&
+                   s_select.cursor[0] == UI_SELECT_ID_CHARACTER_RANDOM && strcmp(s_select.seat[0].name, "RANDOM") == 0,
+               "the cursor stays there and the draw goes on in the next category");
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_RANDOM, 0) == MOTECH_OK && entry_of(0)->selectionState == 3 &&
+                   entry_of(0)->number == PACK_CHARACTER_FIRST,
+               "and a press locks one of it");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "back leaves the page");
+    s_beasts = false;
+}
+
+/** A fighter who is ready or past the choice of its character stays when the category has it not, and moves once its cursor is back on
+ * the grid. */
+static void check_category_keeps(void) {
+    open_everybody();
+    ProfileStorage()[PROFILE_COSTUMES] = 2; /* so the first character asks for a skin */
+    Test_Check(act(MWUI_ACT_ACTIVATE, UI_SELECT_ID_CHARACTER_CELL + ROW_FIRST, 0) == MOTECH_OK && Menu_FighterStep(0) == SELECT_STEP_SKIN, "the skin comes next");
+    (void)press_strap(0, 0);
+    Test_Check(press_strap(0, 0) == SELECT_CATEGORY_MELEE_ONLY && stands_on(0, ROW_FIRST) && Menu_FighterStep(0) == SELECT_STEP_SKIN,
+               "a fighter who chooses its skin stays");
+    Test_Check(act(MWUI_ACT_ACTIVATE, selector(0), 0) == MOTECH_OK && entry_of(0)->selectionState == 3, "and gets ready");
+    Test_Check(press_strap(0, 0) == SELECT_CATEGORY_MODS && stands_on(0, ROW_FIRST) && entry_of(0)->selectionState == 3 &&
+                   shown(UI_SELECT_OWNER_CHARACTER)->seat[0].cell == ROW_FIRST,
+               "its player may still press the strap, and it stays ready");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && Menu_FighterStep(0) == SELECT_STEP_FIGHTER, "back leads to the grid");
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->seat[0].cell == UI_SELECT_ROSTER, "where the cursor stands on a fighter of the category");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
+    s_beasts = false;
+}
+
 /** An action from a seat the page has not, or on an id it has not, is refused and turns nothing. */
 static void check_hostile_actions(void) {
     static const int seats[] = {-2, UI_SELECT_SEATS, INT32_MAX, INT32_MIN};
@@ -2122,6 +2258,10 @@ int main(void) {
     check_medals();
     check_pack_character();
     check_ring_turns();
+    check_category_turns();
+    check_category_skips();
+    check_category_random();
+    check_category_keeps();
     check_seat_names();
     check_hostile_actions();
     check_broken_character();

@@ -8,11 +8,13 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/LABEL.H"
 #include "trials/trials_roster.h"
+#include "ui/screens/select_category.h"
 #include "ui/screens/select_step.h"
 
 /**
  * Gives a choosing player the next fighter of the question mark in one of its costumes. It walks through every fighter that may be
- * played, those of the roster and those of the packs, in an order drawn at random, and shows none twice before the lap is over.
+ * played, those of the roster and those of the packs, in an order drawn at random, and shows none twice before the lap is over. A
+ * category of the page leaves only its own fighters in that walk.
  * Menu_DrawCharacterPreviews calls it again in every authored frame while the cursor of the fighter stands on the question mark, as
  * often as the cartridge does at any frame rate.
  * @param player Fighter of the match. One who is ready keeps the character.
@@ -147,6 +149,24 @@ bool Menu_BayShows(int seat);
  * open.
  */
 void Menu_LeaveHiddenCharacters(void);
+
+/**
+ * Tells whether a fighter belongs to a category of the page, whether it may be chosen or not.
+ * @param category The category.
+ * @param number The number of a character of the cartridge or of a pack.
+ * @return True for one of the category.
+ */
+bool Menu_InCategory(SelectCategory category, s32 number);
+
+/** Turns the page to the next category that has a fighter who may be chosen, everybody after the last one. */
+void Menu_TurnCategory(void);
+
+/**
+ * Moves each fighter somebody chooses the character of off one the category in force does not have, to a fighter of the question mark or
+ * else to the first one of the category. A fighter who is ready or past that step stays. A category that lost its last fighter gives way
+ * to everybody.
+ */
+void Menu_KeepToCategory(void);
 
 /**
  * Counts the pack characters the page shows, those that are shut among them.

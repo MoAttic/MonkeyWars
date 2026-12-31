@@ -15,6 +15,8 @@
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_MELEE.H"
+#include "PORT/FIGHTER_ROSTER.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
@@ -257,6 +259,16 @@ void Fighter_DrawPortrait(int number, int seat, float turn) {
     s_looks.seat = seat;
     s_looks.state = g_selectPreviewState;
     s_looks.fit = g_selectPreviewBay.fit;
+}
+
+/** The world, which holds the weapons of every character: the last two of the roster have melee weapons alone. */
+Shared_World g_world;
+struct Model *Scene_FindActorDefinition(Shared_World *world, s32 kind, s32 character) {
+    static struct Model model;
+    Test_Check(world == &g_world && kind == 11, "the weapons of a playable character are asked for");
+    const bool beast = Fighter_Cell(character) >= UI_SELECT_ROSTER - 2;
+    model.slots[0] = WEAPON_MODEL_ID_BASE + (beast ? WEAPON_MELEE_RAPTOR_CLAW : 5);
+    return &model;
 }
 
 /* The random numbers the question mark draws its walk from, and the fighters the first profile unlocked. */
@@ -656,6 +668,23 @@ static void check_random(void) {
     s_resting = 0;
     memset(shown, 0, sizeof shown);
     Test_Check(watch(&menu, FIGHTERS, shown) == FIGHTERS && shown[UI_SELECT_ROSTER] == 1, "once it is there it has its turn");
+
+    static const struct {
+        SelectCategory category;
+        int first, last; /* the cells of its fighters */
+    } categories[] = {{SELECT_CATEGORY_RAGE_WARS, 0, UI_SELECT_ROSTER - 1},
+                      {SELECT_CATEGORY_MELEE_ONLY, UI_SELECT_ROSTER - 2, UI_SELECT_ROSTER - 1},
+                      {SELECT_CATEGORY_MODS, UI_SELECT_ROSTER, UI_SELECT_ROSTER}};
+    for (size_t c = 0; c < sizeof categories / sizeof categories[0]; c++) {
+        s_select.category = categories[c].category;
+        memset(shown, 0, sizeof shown);
+        (void)watch(&menu, 2 * FIGHTERS, shown);
+        for (int i = 0; i < FIGHTERS; i++) {
+            const bool in = i >= categories[c].first && i <= categories[c].last;
+            Test_Check((shown[i] > 0) == in, "the wheel shows every fighter of the category on the page and nobody else");
+        }
+    }
+    s_select.category = SELECT_CATEGORY_ALL;
 
     s_open = 1u << 0U | 1u << 5U; /* and the second row, which is always open */
     memset(shown, 0, sizeof shown);

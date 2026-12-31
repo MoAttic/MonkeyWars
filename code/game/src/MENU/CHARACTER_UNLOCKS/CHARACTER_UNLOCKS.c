@@ -36,6 +36,7 @@ PreviewBay g_selectPreviewBay;
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_MELEE.H"
 #include "PORT/FIGHTER_ROSTER.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/FIGHTER_SOUND.H"
@@ -746,6 +747,102 @@ void Menu_LeaveHiddenCharacters(void) {
     }
 }
 
+bool Menu_InCategory(SelectCategory category, s32 number) {
+    switch (category) {
+    case SELECT_CATEGORY_RAGE_WARS:
+        return number < PACK_CHARACTER_FIRST;
+    case SELECT_CATEGORY_MELEE_ONLY:
+        return Fighter_IsMeleeOnly(number) != 0;
+    case SELECT_CATEGORY_MODS:
+        return number >= PACK_CHARACTER_FIRST;
+    case SELECT_CATEGORY_ALL:
+        break;
+    }
+    return true;
+}
+
+/** Tells whether a character of a category may be chosen. */
+static bool offered_in(SelectCategory category, s32 number) {
+    return Menu_InCategory(category, number) && offered(number);
+}
+
+/** No fighter: a category that has nobody to choose. */
+static constexpr s32 SELECT_NO_FIGHTER = -1;
+
+/** Finds the first fighter of a category that may be chosen, the roster before the cast, or SELECT_NO_FIGHTER. */
+static s32 first_of(SelectCategory category) {
+    for (s32 cell = 0; cell < UI_SELECT_ROSTER + Menu_OfferedPacks(); cell++) {
+        const s32 number = Fighter_OfCell(cell);
+        if (offered_in(category, number)) {
+            return number;
+        }
+    }
+    return SELECT_NO_FIGHTER;
+}
+
+/** Tells whether a category has a fighter who may be chosen. */
+static bool has_fighters(SelectCategory category) {
+    return first_of(category) != SELECT_NO_FIGHTER;
+}
+
+/** Shows a category from the start of its ring, which turns to the cursors again since every character may have another square. */
+static void show_category(UI_SelectState *state, SelectCategory category) {
+    state->category = category;
+    state->ring.turn = 0;
+    for (int seat = 0; seat < UI_SELECT_SEATS; seat++) {
+        state->ring.column[seat] = -1;
+    }
+}
+
+void Menu_TurnCategory(void) {
+    UI_SelectState *state = UI_SelectStateGet();
+    show_category(state, SelectCategory_Next(state->category, has_fighters));
+}
+
+/**
+ * Moves the fighter of a seat into the category in force while somebody chooses its character.
+ * @param state The select state.
+ * @param seat The seat of the page.
+ * @param first The first fighter of the category.
+ */
+static void keep_seat(UI_SelectState *state, s32 seat, s32 first) {
+    const s32 fighter = Menu_FirstOnShow() + seat;
+    SelectionScreenPlayer *entry = choosing_entry(fighter);
+    const bool chosen = entry != nullptr && entry->step == SELECT_STEP_FIGHTER && !Menu_FighterIsIdle(fighter);
+    if (!chosen || offered_in(state->category, entry->number)) {
+        return;
+    }
+    const bool asks = state->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM;
+    if (asks) {
+        Menu_RandomizeCharacterPreview(fighter);
+    }
+    if (offered_in(state->category, entry->number)) {
+        return;
+    }
+    const int status = stand_on(entry, fighter, first);
+    if (status != MOTECH_OK) {
+        G_Fatal("no preview model for the character of player %d: status %d", (int)fighter, status);
+    }
+    if (!asks) {
+        state->named = first >= PACK_CHARACTER_FIRST ? first - PACK_CHARACTER_FIRST : -1;
+    }
+}
+
+void Menu_KeepToCategory(void) {
+    UI_SelectState *state = UI_SelectStateGet();
+    if (state->category == SELECT_CATEGORY_ALL) {
+        return;
+    }
+    const s32 first = first_of(state->category);
+    if (first == SELECT_NO_FIGHTER) {
+        show_category(state, SELECT_CATEGORY_ALL);
+        return;
+    }
+    for (s32 seat = 0; seat < UI_SELECT_SEATS; seat++) {
+        keep_seat(state, seat, first);
+    }
+}
+
 s32 Menu_CountCostumes(s32 player, s32 number) {
     if (!Fighter_OnRoster(number)) {
         return 1; /* a pack character has one look, and a profile counts costumes for the roster alone */
@@ -1137,13 +1234,16 @@ static RandomWheel draw_wheel(u32 rows) {
 }
 
 /**
- * Tells whether the question mark may show a fighter in this frame: one that is open, and of the pack characters one whose look is
- * loaded. A worker reads the others meanwhile.
+ * Tells whether the question mark may show a fighter in this frame: one of the category in force that is open, and of the pack
+ * characters one whose look is loaded. A worker reads the others meanwhile.
  * @param row The row of the roster, or UI_SELECT_ROSTER plus the place of a pack character in the cast.
  * @param unlocked One bit for each row of the roster.
  * @return True for a fighter that Menu_ConfirmPlayerCharacter takes.
  */
 static bool showable(s32 row, u8 unlocked[4]) {
+    if (!Menu_InCategory(UI_SelectStateGet()->category, Fighter_OfCell(row))) {
+        return false;
+    }
     if (row < UI_SELECT_ROSTER) {
         return Defs_TestBit(unlocked, row) != 0;
     }

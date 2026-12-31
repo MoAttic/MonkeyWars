@@ -12,6 +12,7 @@
 #include "trials/trials_campaign.h"
 #include "ui/screens/headcount.h"
 #include "ui/mwui_menu.h"
+#include "ui/screens/select_category.h"
 #include "ui/screens/select_corners.h"
 #include "ui/screens/select_ring.h"
 #include "ui/screens/select_slots.h"
@@ -66,6 +67,7 @@ enum {
     UI_SELECT_ID_PACK_VIEW = 360,        /* + corner: the upper bay of the mod pack showcase, which has one */
     UI_SELECT_ID_RING_PREV = 390,        /* the tab that turns the ring one column back */
     UI_SELECT_ID_RING_NEXT = 391,        /* the tab that turns it one column on */
+    UI_SELECT_ID_CATEGORY = 392,         /* + side, 0 left and 1 right: the strap of that console, which turns the category */
     UI_SELECT_ID_PACK_CELL = 400         /* + place in the cast: the portrait of a pack character */
 };
 
@@ -158,7 +160,8 @@ typedef struct UI_SelectRing {
  * @invariant Every string is NUL terminated. An empty string is a real answer, an unknown key is not.
  */
 typedef struct UI_SelectState {
-    bool open[UI_SELECT_ROSTER]; /* the characters the profiles unlocked */
+    SelectCategory category;     /* whose portraits the character screen shows. The game side keeps it */
+    bool open[UI_SELECT_ROSTER]; /* the characters the profiles unlocked, of the category */
     UI_SelectSeat seat[UI_SELECT_SEATS];
     int drives[UI_SELECT_PLAYERS]; /* the seat of the character screen the input of each player moves, SELECT_NOBODY for none */
     /* Where the cursor of each seat stands on the character screen when it is not on the character of that seat:

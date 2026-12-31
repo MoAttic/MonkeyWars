@@ -3,6 +3,9 @@
  * @module Who stands in which square of character select. An unlocked character of the cartridge always has its own square of the
  * grid. The pack characters on show fill the squares of the locked ones, left to right and top to bottom, and after them the
  * columns of the ring behind the grid, top to bottom. The answer follows from the unlocks and the cast alone.
+ *
+ * The few fighters of a category (select_category.h) stand close together instead, since those left in their own squares would have no
+ * neighbour to step to. One or two stand beside the question mark, and more fill the grid from its first square.
  */
 #ifndef UI_SELECT_SLOTS_H
 #define UI_SELECT_SLOTS_H
@@ -29,16 +32,17 @@ typedef struct SelectSquare {
 constexpr int SELECT_RANDOM_COLUMN = 1;
 constexpr int SELECT_RANDOM_ROW = 2;
 
-/** The squares the pack characters stand in. */
+/** The squares the characters stand in. */
 typedef struct SelectSlots {
-    int spare;                             /* the squares of the grid no unlocked character has */
+    SelectSquare own[UI_SELECT_ROSTER];    /* the square of each character of the cartridge, the column -1 for one with none */
+    int spare;                             /* the squares of the grid no character of the cartridge has */
     SelectSquare square[UI_SELECT_ROSTER]; /* those squares, in the order they fill */
     int shown;                             /* the pack characters on show */
     uint16_t place[SELECT_SLOTS_CAST];     /* their places in the cast, rising */
 } SelectSlots;
 
 /**
- * Finds the own square of a character of the cartridge.
+ * Finds the square a character of the cartridge has in the grid of the cartridge.
  * @param character The roster row, 0 to UI_SELECT_ROSTER - 1.
  * @return Its square of the grid.
  */
@@ -54,7 +58,7 @@ static inline bool SelectSlots_Same(SelectSquare one, SelectSquare other) {
 }
 
 /**
- * Finds the character of the cartridge whose own square one is.
+ * Finds the character of the cartridge that has a square in the grid of the cartridge.
  * @param at The square.
  * @return The roster row, or -1 for the question mark and for a square past the grid.
  */
@@ -78,7 +82,22 @@ static inline int SelectSlots_Columns(int spare, int shown) {
 }
 
 /**
- * Places the cast.
+ * Lists the pack characters on show.
+ * @param slots Receives them.
+ * @param packs The pack characters of the cast, 0 to SELECT_SLOTS_CAST.
+ * @param hidden Tells whether the pack character at a place is not on show, which gives it no square. Not called without a cast.
+ */
+static inline void SelectSlots_List(SelectSlots *slots, int packs, bool (*hidden)(int place)) {
+    slots->shown = 0;
+    for (int place = 0; place < packs; place++) {
+        if (!hidden(place)) {
+            slots->place[slots->shown++] = (uint16_t)place;
+        }
+    }
+}
+
+/**
+ * Places the cast around the characters of the cartridge, each of whom keeps its square.
  * @param slots Receives the squares.
  * @param open Which characters of the cartridge are unlocked, by roster row.
  * @param packs The pack characters of the cast, 0 to SELECT_SLOTS_CAST.
@@ -86,7 +105,9 @@ static inline int SelectSlots_Columns(int spare, int shown) {
  */
 static inline void SelectSlots_Fill(SelectSlots *slots, const bool open[UI_SELECT_ROSTER], int packs, bool (*hidden)(int place)) {
     slots->spare = 0;
-    slots->shown = 0;
+    for (int i = 0; i < UI_SELECT_ROSTER; i++) {
+        slots->own[i] = SelectSlots_Own(i);
+    }
     for (int i = 0; i < SELECT_SLOTS_GRID; i++) {
         const SelectSquare at = {i % SELECT_RING_HOME, i / SELECT_RING_HOME};
         const int owner = SelectSlots_Owner(at);
@@ -94,11 +115,55 @@ static inline void SelectSlots_Fill(SelectSlots *slots, const bool open[UI_SELEC
             slots->square[slots->spare++] = at;
         }
     }
-    for (int place = 0; place < packs; place++) {
-        if (!hidden(place)) {
-            slots->place[slots->shown++] = (uint16_t)place;
+    SelectSlots_List(slots, packs, hidden);
+}
+
+/**
+ * Places the fighters of a category close together: the characters of the cartridge first, then the cast.
+ * @param slots Receives the squares.
+ * @param open Which characters of the cartridge are on show, by roster row. The others get no square.
+ * @param packs The pack characters of the cast, 0 to SELECT_SLOTS_CAST.
+ * @param hidden Tells whether the pack character at a place is not on show, which gives it no square. Not called without a cast.
+ */
+static inline void SelectSlots_Gather(SelectSlots *slots, const bool open[UI_SELECT_ROSTER], int packs, bool (*hidden)(int place)) {
+    static constexpr int BESIDE = SELECT_RING_HOME - 1; /* the squares beside the question mark in its row */
+    int row[UI_SELECT_ROSTER], rows = 0, turn = 0;
+    for (int i = 0; i < UI_SELECT_ROSTER; i++) {
+        slots->own[i] = (SelectSquare){-1, -1};
+        if (open[i]) {
+            row[rows++] = i;
         }
     }
+    SelectSlots_List(slots, packs, hidden);
+    slots->spare = 0;
+    const int first = rows + slots->shown <= BESIDE ? SELECT_RANDOM_ROW * SELECT_RING_HOME : 0;
+    for (int i = 0; i < SELECT_SLOTS_GRID; i++) {
+        const int place = (first + i) % SELECT_SLOTS_GRID;
+        const SelectSquare at = {place % SELECT_RING_HOME, place / SELECT_RING_HOME};
+        if (SelectSlots_Same(at, (SelectSquare){SELECT_RANDOM_COLUMN, SELECT_RANDOM_ROW})) {
+            continue;
+        }
+        if (turn < rows) {
+            slots->own[row[turn++]] = at;
+        } else {
+            slots->square[slots->spare++] = at;
+        }
+    }
+}
+
+/**
+ * Finds the character of the cartridge a square belongs to, locked or not.
+ * @param slots The squares.
+ * @param at The square.
+ * @return The roster row, or -1 for a square of none of them.
+ */
+static inline int SelectSlots_RosterAt(const SelectSlots *slots, SelectSquare at) {
+    for (int i = 0; at.column >= 0 && i < UI_SELECT_ROSTER; i++) {
+        if (SelectSlots_Same(slots->own[i], at)) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 /**

@@ -589,6 +589,21 @@ static void check_ribbon(void)
                "a ribbon with no texture after a textured one shows its vertex colours alone");
 }
 
+/** The cache may put another frame where one lay before. The texture follows the bytes and not their address. */
+static void check_frame_moved(void)
+{
+    TexturePack *t = &textures[COLOURED];
+    struct CMemEntry *entry = &texture_entries[COLOURED];
+    const uint32_t first = Textload_FrameTexture(entry, 0), second = Textload_FrameTexture(entry, 1);
+    Test_Check(first != second && Textload_FrameTexture(entry, 0) == first, "each frame has a texture and keeps it");
+    u8 held[sizeof t->texels[0]];
+    memcpy(held, t->texels[0], sizeof held);
+    memcpy(t->texels[0], t->texels[1], sizeof held);
+    Test_Check(Textload_FrameTexture(entry, 0) == second, "other bytes at the address are another frame");
+    memcpy(t->texels[0], held, sizeof held);
+    Test_Check(Textload_FrameTexture(entry, 0) == first, "and the first ones are the first frame again");
+}
+
 int main(void)
 {
     char root[64];
@@ -629,6 +644,7 @@ int main(void)
     check_weapon();
     check_blade_fade();
     check_level_weld();
+    check_frame_moved();
     check_flicker();
     check_sprite();
     check_sprite_fade();

@@ -6,6 +6,9 @@
 #include "TEXTURE/TEXTURE_KEY.H"
 #include "PORT/GAME_FAIL.H"
 
+#include <stdlib.h>
+#include <string.h>
+
 extern void Cache_MarkResourceInUse(s32 heap, void **resource);
 void *GetSizedPackSection(void *packAddress, s32 sectionIndex, s32 *sectionSizeOut);
 
@@ -33,6 +36,41 @@ typedef struct FrameKeys {
     uint64_t frame, palette;
 } FrameKeys;
 
+/** A frame whose key was computed, with a copy of what the key covers. */
+typedef struct FrameNote {
+    const uint8_t *at; /* where the frame lay, NULL for an empty note */
+    size_t size;
+    uint8_t info[4];
+    uint8_t *bytes;
+    uint64_t key;
+} FrameNote;
+
+/**
+ * Gives the key of a frame. An effect asks for the same frames in every view of every tick, and the key is folded byte by byte. So
+ * the last key of each address is kept with its bytes, which are compared, since the cache puts other textures there.
+ * @param info The four info bytes of the texture.
+ * @param frame The frame's bytes.
+ * @param size Readable bytes at frame, or the open size.
+ * @return What Texture_FrameKey gives.
+ */
+static uint64_t frame_key(const uint8_t *info, const uint8_t *frame, size_t size) {
+    enum { NOTES = 512 };
+    static FrameNote notes[NOTES];
+    const size_t whole = Texture_FrameBytes(info), read = size < whole ? size : whole;
+    const uintptr_t place = (uintptr_t)frame >> 3u;
+    FrameNote *note = &notes[(place ^ place >> 9u) % NOTES];
+    const bool same = note->at == frame && note->size == read && memcmp(note->info, info, sizeof note->info) == 0;
+    if (same && memcmp(note->bytes, frame, read) == 0)
+        return note->key;
+    uint8_t *bytes = realloc(note->bytes, read > 0 ? read : 1u);
+    if (bytes == NULL)
+        G_Fatal("Textload: out of memory for %zu bytes of a texture frame", read);
+    memcpy(bytes, frame, read);
+    *note = (FrameNote){.at = frame, .size = read, .bytes = bytes, .key = Texture_FrameKey(info, frame, size)};
+    memcpy(note->info, info, sizeof note->info);
+    return note->key;
+}
+
 /**
  * Computes the keys of one frame in one palette of a texture resource.
  * @param pack The texture resource.
@@ -47,7 +85,7 @@ static FrameKeys frame_keys(void *pack, u32 frame, u32 palette) {
         G_Fatal("Textload: texture info is %zu bytes", info_size);
     void *frames = section_bytes(pack, 1, &frames_size);
     const uint8_t *frame_data = section_bytes(frames, (s32)frame, &frame_size);
-    FrameKeys keys = {.frame = Texture_FrameKey(info, frame_data, frame_size)};
+    FrameKeys keys = {.frame = frame_key(info, frame_data, frame_size)};
     if (Texture_FormatPaletted(info[0])) {
         size_t palettes_size = 0, palette_size = 0;
         void *palettes = section_bytes(pack, 2, &palettes_size);

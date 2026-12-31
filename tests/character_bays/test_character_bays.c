@@ -721,6 +721,8 @@ static void check_load(void) {
             Test_Check(s_load.scale.x == s_load.scale.y && s_load.scale.x == s_load.scale.z && s_load.scale.x > 0.0f && s_load.pitch == 0 &&
                            (s_load.position.x > 0.0f) == (player % 2 == 0) && s_load.position.y < 0.0f && s_load.angle == row->rotationY[player],
                        "it keeps its shape, stands level on the side of its panel and turns as the table says");
+            Test_Check(row->characterIndex < 17 || s_load.position.y > -40.0f,
+                       "the lower non-bipedal fighters stay inside the camera view");
             Test_Check(s_worn == entry.choice, "and it wears the skin of its entry");
             entry.choice = (entry.choice + 1) % 3;
         }

@@ -2436,8 +2436,8 @@ static void check_choice(const UI_Assets *assets, int bot, MwuiRect bay) {
                    "along the foot of the window");
         memset(&s_drawn, 0, sizeof s_drawn);
         s_words_in = (MwuiRect){row.x0 * 1920.0f, row.y0 * 1080.0f, row.x1 * 1920.0f, row.y1 * 1080.0f};
-        const MwuiRect around = {s_words_in.x0 - 1.0f, s_words_in.y0 - 1.0f, s_words_in.x1 + 1.0f, s_words_in.y1 + 1.0f};
         Test_Check(UI_SceneEmit(assets, &k_api, 1920.0f, 1080.0f) == MOTECH_OK && fills_in(bay, CHOICE_PLATE, &plate) == 1, "one selector draws");
+        const MwuiRect around = {plate.x0 - 1.0f, plate.y0 - 1.0f, plate.x1 + 1.0f, plate.y1 + 1.0f};
         Test_Check((s_drawn.words.x1 > s_drawn.words.x0) == (steps[i] != SELECT_STEP_TEAM), "with a word, or the signs of the teams");
         for (int way = 0; way < 2; way++) {
             Test_Check(UI_ScreenInput(way == 0 ? MWUI_IN_LEFT : MWUI_IN_RIGHT, 0, 0.0f, 0.0f) == MOTECH_OK && s_action.kind == MWUI_ACT_ADJUST &&

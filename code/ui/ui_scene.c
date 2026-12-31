@@ -3350,8 +3350,21 @@ static int find_arrows(const Paint *paint, const MwuiBox *boxes, int n, const Mw
 }
 
 /**
+ * Tells whether the steel doors of a page slide. Doors that have gone stay out in the picture that ends their slide, before the step
+ * that closes the page.
+ * @return true while they do
+ * @param frame the frame
+ */
+static bool doors_slide(const Frame *frame)
+{
+    const bool parted = frame->view.pose.doors < 1.0f || frame->holding;
+    const bool apart = frame->view.moving || parted;
+    return frame->moves == MENU_FRAME_STEEL && apart;
+}
+
+/**
  * Draws the outlines of the selector under the pointer: one around the whole control, and one more around the arrow a press there
- * turns it with. A row that shows no arrows has none.
+ * turns it with. A row that shows no arrows has none, and no row has while doors slide, as it is not where it will stand.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -3361,7 +3374,7 @@ static int find_arrows(const Paint *paint, const MwuiBox *boxes, int n, const Mw
 static int draw_pointed(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
     const Frame *frame = paint->frame;
-    if (!frame->pointed)
+    if (!frame->pointed || doors_slide(frame))
         return MOTECH_OK;
     const int id = mwui_reach(boxes, n, paint->scale, frame->x, frame->y);
     const MwuiBox *row = mwui_selector_of(boxes, n, id);
@@ -3371,7 +3384,8 @@ static int draw_pointed(const Paint *paint, const MoTechRendererApi *r, const Mw
         return found;
     const int status = draw_outline(paint, r, row->rect);
     const MwuiPart part = mwui_part_at(boxes, n, paint->scene->theme, paint->scale, id, frame->x, frame->y);
-    if (status != MOTECH_OK || (part != MWUI_PART_BACK && part != MWUI_PART_ON))
+    const bool on_arrow = part == MWUI_PART_BACK || part == MWUI_PART_ON;
+    if (status != MOTECH_OK || !on_arrow)
         return status;
     return draw_outline(paint, r, mwui_arrow_outline(row->rect, arrow[part == MWUI_PART_ON], paint->scale));
 }
@@ -3690,7 +3704,7 @@ static int draw_folding_page(const Paint *paint, const MoTechRendererApi *r, con
 
 /**
  * Draws the parts of a scene whose words are up. The pictures of a cartridge page are its steel and its glass, so a page draws them
- * first and the skins and bars of its rows over them.
+ * first and the skins and bars of its rows over them. The outlines under the pointer lie over all of it.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the renderer
@@ -3711,7 +3725,7 @@ static int draw_standing(const Paint *paint, const MoTechRendererApi *r, const M
         status = draw_caps(r, boxes, n, paint->scale);
     if (status == MOTECH_OK)
         status = draw_words(paint, r, boxes, n);
-    return status;
+    return status == MOTECH_OK ? draw_pointed(paint, r, boxes, n) : status;
 }
 
 /**
@@ -3729,19 +3743,6 @@ static int draw_folding(const Paint *paint, const MoTechRendererApi *r, const Mw
     const int status = draw_skins(paint, r, boxes, n);
     const bool rows = has_glass(paint->scene->root) && paint->frame->view.pose.rows.x > 0.0f;
     return status == MOTECH_OK && rows ? draw_rows(paint, r, rest, n) : status;
-}
-
-/**
- * Tells whether the steel doors of a page slide. Doors that have gone stay out in the picture that ends their slide, before the step
- * that closes the page.
- * @return true while they do
- * @param frame the frame
- */
-static bool doors_slide(const Frame *frame)
-{
-    const bool parted = frame->view.pose.doors < 1.0f || frame->holding;
-    const bool apart = frame->view.moving || parted;
-    return frame->moves == MENU_FRAME_STEEL && apart;
 }
 
 /**
@@ -3778,9 +3779,6 @@ static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world
     if (whole_page)
         return draw_folding_page(&paint, r, boxes, n);
     status = folding ? draw_folding(&paint, r, boxes, rest, n) : draw_standing(&paint, r, boxes, n);
-    /* The pointer turns nothing of a page on its way, whose rows are not where they will stand. */
-    if (status == MOTECH_OK && !folding && !sliding)
-        status = draw_pointed(&paint, r, boxes, n);
     return status == MOTECH_OK ? draw_overs(&paint, r, boxes, rest, n) : status;
 }
 

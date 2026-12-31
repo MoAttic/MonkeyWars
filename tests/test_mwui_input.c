@@ -502,7 +502,7 @@ static void graphic_grace(void)
     nav.focus = ZONE_PICK;
     const MwuiRect graphic = b[ZONE_GRAPHIC].rect, words = b[ZONE_WORDS].rect;
     const float x = 0.5f * (graphic.x0 + graphic.x1), y = 0.5f * (graphic.y0 + graphic.y1);
-    const float in = MWUI_GRAPHIC_GRACE - 0.5f, out = MWUI_GRAPHIC_GRACE + 0.5f;
+    const float in = MWUI_POINTER_REACH - 0.5f, out = MWUI_POINTER_REACH + 0.5f;
     const struct {
         float x, y;
         MwuiPart part;

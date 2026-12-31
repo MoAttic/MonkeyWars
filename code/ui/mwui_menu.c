@@ -796,7 +796,7 @@ static bool on_pick(const MwuiBox *boxes, int count, float scale, int id, float 
         const bool words = node->kind == MWUI_LABEL && node->id == id;
         if (!words && node->graphic_of != id)
             continue;
-        if (has_area(boxes[i].rect) && holds(grown(boxes[i].rect, words ? 0.0f : MWUI_GRAPHIC_GRACE * scale), x, y))
+        if (has_area(boxes[i].rect) && holds(grown(boxes[i].rect, words ? 0.0f : MWUI_POINTER_REACH * scale), x, y))
             return true;
     }
     return false;

@@ -342,14 +342,12 @@ int mwui_pointer_boxes(const MwuiBox *boxes, int count, const MwuiTheme *theme, 
 /* The id of the focusable box under a point, deepest first, or 0 when none is. It reads motech_pointer_hit. */
 int mwui_hit(const MwuiBox *boxes, int count, float x, float y);
 
-/* How far past the edge of a row the pointer still takes it, in design units: a little more than a third of a row. */
+/* How far past the edge of a row the pointer still takes it, and past the bound of the graphic of a choice that picks a press still
+ * accepts it, in design units: a little more than a third of a row. */
 static constexpr float MWUI_POINTER_REACH = 6.0f;
 
 /* How far on each side of an arrow a press still counts as on it, in design units. */
 static constexpr float MWUI_ARROW_REACH = 8.0f;
-
-/* How far past the bound of the graphic of a choice that picks a press still accepts it, in design units. */
-static constexpr float MWUI_GRAPHIC_GRACE = 6.0f;
 
 /* The outlines of a selector under the pointer, in design units: the width of their line, and the room an arrow has inside its own. */
 static constexpr float MWUI_OUTLINE_LINE = 0.5f, MWUI_OUTLINE_ROOM = 2.0f;

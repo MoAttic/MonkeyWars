@@ -519,12 +519,37 @@ static int act_on_slot(int player, int column, const MwuiAction *action) {
 }
 
 /**
- * Tells whether a player still waits for the turn: one who chooses after another one.
+ * Tells whether the input of a player does nothing: the player chooses after another one, or shares a corner whose first player
+ * chooses again.
  * @param player The player.
- * @return True for such a player, whose input does nothing.
+ * @return True for such a player.
  */
 static bool waits_for_turn(int player) {
-    return Equip_PlayerIsChoosing(player) && Equip_TurnPlayer(g_equipmentAndResultsScreen) != player;
+    const int corner = player % SELECT_CORNERS;
+    const bool later = Equip_PlayerIsChoosing(player) && Equip_TurnPlayer(g_equipmentAndResultsScreen) != player;
+    const bool covered = player != corner && Equip_PlayerIsChoosing(corner);
+    return later || covered;
+}
+
+/**
+ * Answers an action on a DEFAULT button: a press gives the player who chooses the first weapons back. A player who confirmed keeps
+ * the rack as it stands.
+ * @param player The player.
+ * @param action Solved menu action.
+ * @param status Receives MOTECH_OK, or the refusal of the reset.
+ * @return True for an action of a DEFAULT button.
+ */
+static bool press_default(int player, const MwuiAction *action, int *status) {
+    const int side = action->id - UI_SELECT_ID_EQUIP_DEFAULT;
+    *status = MOTECH_OK;
+    if (side < 0 || side > 1) {
+        return false;
+    }
+    const bool pressed = action->kind == MWUI_ACT_ACTIVATE && Equip_PlayerIsChoosing(player);
+    if (pressed) {
+        *status = Equip_ResetSelection(player);
+    }
+    return true;
 }
 
 /**
@@ -540,8 +565,8 @@ static int select_equipment_action(const MwuiAction *action) {
         return MOTECH_ERR_INVALID;
     }
     const int corner = player % SELECT_CORNERS;
-    if (waits_for_turn(player) || (player != corner && Equip_PlayerIsChoosing(corner))) {
-        return MOTECH_OK; /* the turn is another player's, or the corner still belongs to the first player there */
+    if (waits_for_turn(player)) {
+        return MOTECH_OK;
     }
     if (action->kind == MWUI_ACT_BACK) {
         return leave_racks(player);
@@ -549,12 +574,9 @@ static int select_equipment_action(const MwuiAction *action) {
     if (g_equipmentAndResultsScreen == nullptr) {
         return MOTECH_ERR_INVALID;
     }
-    if (action->id == UI_SELECT_ID_EQUIP_DEFAULT || action->id == UI_SELECT_ID_EQUIP_DEFAULT + 1) {
-        /* A player who confirmed keeps the rack as it stands. */
-        if (action->kind == MWUI_ACT_ACTIVATE && Equip_PlayerIsChoosing(player)) {
-            return Equip_ResetSelection(player);
-        }
-        return MOTECH_OK;
+    int status = MOTECH_OK;
+    if (press_default(player, action, &status)) {
+        return status;
     }
     if (turn_item(player, action)) {
         return MOTECH_OK;

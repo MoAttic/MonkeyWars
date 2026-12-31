@@ -370,8 +370,9 @@ static void draw_loadout_items(void) {
     for (s32 i = 0; g_equipmentAndResultsScreen != nullptr && i < SELECT_CORNERS; i++) {
         const s32 player = Equip_CornerPlayer(g_equipmentAndResultsScreen, i);
         const EquipmentPanel *panel = &g_equipmentAndResultsScreen->panels[player];
-        if (player == Equip_TurnPlayer(g_equipmentAndResultsScreen) &&
-            (panel->mode == EQUIP_MODE_FIXED || panel->selection < UI_SELECT_EQUIP_COLUMNS)) {
+        const bool turn = player == Equip_TurnPlayer(g_equipmentAndResultsScreen);
+        const bool item = panel->mode == EQUIP_MODE_FIXED || panel->selection < UI_SELECT_EQUIP_COLUMNS;
+        if (turn && item) {
             const s32 weapon = Equip_PackWeaponShown(player);
             if (weapon >= 0) {
                 draw_arms(&s_arms[i], weapon, ARMS_SIDE, ARMS_ROW, (CVector3){0.0f, k_item_y[i], ITEM_DEPTH},

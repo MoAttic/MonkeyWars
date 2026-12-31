@@ -1690,9 +1690,9 @@ typedef struct RackSlot {
 static RackSlot read_slot(const UI_SelectLoadout *loadout, int corner, int slot, bool active) {
     const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
     const bool item = !ok && !loadout->fixed && loadout->badge[slot] >= 0, holds = ok || item;
-    const bool under = active && slot == loadout->column;
+    const bool under = active && slot == loadout->column, done = loadout->seated && !loadout->choosing;
     return (RackSlot){.corner = corner, .slot = slot, .ok = ok, .empty = !loadout->seated || !holds,
-                      .lit = under || (loadout->seated && !loadout->choosing), .cursor = under};
+                      .lit = under || done, .cursor = under};
 }
 
 /**

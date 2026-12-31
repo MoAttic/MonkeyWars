@@ -218,7 +218,8 @@ static inline int UI_SelectTurn(const UI_SelectState *state) {
  */
 static inline int UI_SelectRackPlayer(const UI_SelectState *state, int corner) {
     const UI_SelectLoadout *second = &state->loadout[corner + SELECT_CORNERS];
-    const bool shown = second->seated && (!second->choosing || UI_SelectTurn(state) == corner + SELECT_CORNERS);
+    const bool due = !second->choosing || UI_SelectTurn(state) == corner + SELECT_CORNERS;
+    const bool shown = second->seated && due;
     return SelectCorner_Rack(corner, state->loadout[corner].choosing, shown);
 }
 

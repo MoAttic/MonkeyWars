@@ -35,6 +35,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
+#include "PORT/QUICKMATCH.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"

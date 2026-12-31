@@ -28,6 +28,7 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/FIXED_STEP.H"
 #include "particle/PARTICLE_UPDATETYPEDMOTION.H"
+#include "particle/PARTICLE_SHOOTER.H"
 
 /* Particle_UpdateMatrix_ParticleSpawninterpolatedtrail.CPP */
 
@@ -96,7 +97,20 @@ void Particle_PlayAttachedSound(void *soundParticle, s32 soundId) {
         return;
     }
     Particle_StopSound(p);
-    p->sound = G_SoundAt((uint32_t)soundId, p->inst.pos, -1);
+    p->sound = G_SoundShot((uint32_t)soundId, p->inst.pos, -1, Particle_ShotShooter(p));
+}
+
+void Particle_PlaySpawnSound(Shared_Particle *particle, s32 cue) {
+    switch (particle->inst.type) {
+    case 34:
+    case 95:
+    case 96:
+        Particle_PlayAttachedSound(particle, cue);
+        break;
+    default:
+        G_SoundShot((uint32_t)cue, particle->inst.pos, -1, Particle_ShotShooter(particle));
+        break;
+    }
 }
 
 void Particle_StopSound(void *a) {

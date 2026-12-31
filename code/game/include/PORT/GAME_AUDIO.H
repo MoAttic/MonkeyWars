@@ -47,11 +47,23 @@ uint32_t G_SoundAtGain(uint32_t cue, CVector3 position, intptr_t owner, float ga
  * @param cue Cue id.
  * @param position World position of the source.
  * @param owner Owner key for G_SoundStopOwner, -1 for none.
- * @param shooter The player whose sound it is, as the camera of its seat names it. A maker no seat listens from, such
- * as a prop or a particle, is heard at its place.
+ * @param shooter The player whose sound it is, as the camera of its seat names it. It is never a particle, which
+ * Particle_ShotShooter gives the player of. A sound of the world, with null here, and that of a player no seat listens
+ * from are heard at their place.
  * @return The voice handle, 0 when the cue did not start.
  */
 uint32_t G_SoundShot(uint32_t cue, CVector3 position, intptr_t owner, const void *shooter);
+
+/**
+ * Plays a cue of a player's own weapon, as G_SoundShot does, with a gain.
+ * @param cue Cue id.
+ * @param position World position of the source.
+ * @param owner Owner key for G_SoundStopOwner, -1 for none.
+ * @param shooter The player whose weapon it is, null for a sound of the world.
+ * @param gain Linear gain.
+ * @return The voice handle, 0 when the cue did not start.
+ */
+uint32_t G_SoundShotGain(uint32_t cue, CVector3 position, intptr_t owner, const void *shooter, float gain);
 
 /**
  * Moves one placed voice to where its owner is now. The next placing of the tick pans it.

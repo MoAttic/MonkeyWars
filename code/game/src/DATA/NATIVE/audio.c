@@ -82,16 +82,16 @@ uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
 }
 
 uint32_t G_SoundAtGain(uint32_t cue, CVector3 position, intptr_t owner, float gain) {
-    const S_EventSource source = {
-        .position = {position.x, position.y, position.z}, .gain = gain, .pitch = 1.0f, .player = -1, .spatial = true,
-        .emitter = owner == -1 ? 0 : owner};
-
-    return play(cue, &source, owner);
+    return G_SoundShotGain(cue, position, owner, nullptr, gain);
 }
 
 uint32_t G_SoundShot(uint32_t cue, CVector3 position, intptr_t owner, const void *shooter) {
+    return G_SoundShotGain(cue, position, owner, shooter, 1.0f);
+}
+
+uint32_t G_SoundShotGain(uint32_t cue, CVector3 position, intptr_t owner, const void *shooter, float gain) {
     const S_EventSource source = {
-        .position = {position.x, position.y, position.z}, .gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = true,
+        .position = {position.x, position.y, position.z}, .gain = gain, .pitch = 1.0f, .player = -1, .spatial = true,
         .emitter = owner == -1 ? 0 : owner, .body = (intptr_t)shooter};
 
     return play(cue, &source, owner);

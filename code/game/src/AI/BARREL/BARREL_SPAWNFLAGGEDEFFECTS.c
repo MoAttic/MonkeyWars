@@ -11,6 +11,7 @@
 #include "particle/INSTHDR.H"
 #include "WEAPONS/BARREL_SPAWNFLAGGEDEFFECTS.H"
 #include "WEAPONS/BARREL_FILLWORDPAIR.H"
+#include "WEAPONS/WEAPON_HOLDER.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/OBJRECAT4V6.H"
 #include "COMMON/OBJECTRECAT28.H"
@@ -154,7 +155,8 @@ void Barrel_SetLoopingSound(void *actor, void *stateController, s32 sixth) {
 #line 148
     }
 
-    ((Dest *)stateController)->sound = G_SoundAt((uint32_t)sixth, ((LevelActor *)actor)->position0, fallback);
+    ((Dest *)stateController)->sound =
+        G_SoundShot((uint32_t)sixth, ((LevelActor *)actor)->position0, fallback, Weapon_Holder(actor));
 #line 153
 }
 

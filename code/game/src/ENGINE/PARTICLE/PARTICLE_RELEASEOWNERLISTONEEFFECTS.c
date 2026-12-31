@@ -23,6 +23,7 @@
 #include "SYSTEM/LIST.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
+#include "particle/PARTICLE_SHOOTER.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/MATH_HELPERS.H"
 #include "particle/CAMERA_SCALE.H"
@@ -42,9 +43,6 @@ extern void Particle_Release(void *a, void *b);
 
  /* extern */
 void *Gdynlight_AllocateWorldLight(void *, s32);
-
- /* extern */
-void Particle_PlayAttachedSound(void *, s32);
 
  /* extern */
 void Fx_AttachActorRibbon(void *, void *, int);
@@ -182,12 +180,7 @@ void Particle_InitializeAttachmentsAndSound(Shared_Particle *actor, EffectEntry 
     actor->handle = lightType == -1 ? NULL : Gdynlight_AllocateWorldLight(&g_world.resources.dynamicLightPool, lightType);
     soundId = BITS_HAS(actor->flags, 0x200000U) ? 0 : parameters->sound;
     if (soundId != 0) {
-        switch(actor->inst.type) {
-        case 34: case 95: case 96:
-            Particle_PlayAttachedSound(actor,soundId); break;
-        default:
-            G_SoundAt((uint32_t)soundId, actor->inst.pos, -1); break;
-        }
+        Particle_PlaySpawnSound(actor, soundId);
     }
 }
 
@@ -246,8 +239,8 @@ s32 Particle_MapEventTenToZero(s32 eventId) {
 }
 
 /* Runs the effect, the child and the sound a particle has in an event slot, at the particle. One with the surface flag
- * takes the slot two further. */
-static void run_particle_events(Shared_Particle *particle, s32 slot, intptr_t soundOwner) {
+ * takes the slot two further. The shooter is null for a sound of the place and not of the shot. */
+static void run_particle_events(Shared_Particle *particle, s32 slot, intptr_t soundOwner, const SharedPlayer *shooter) {
     if (Particle_HasSurfaceFlag(particle) != 0) {
         slot += 2;
     }
@@ -264,20 +257,20 @@ static void run_particle_events(Shared_Particle *particle, s32 slot, intptr_t so
         Particle_SpawnChildEffect(particle, model, particle->space, 1);
     }
     if (soundId != 0xFFFF) {
-        G_SoundAt((uint32_t)(s16)soundId, particle->inst.pos, soundOwner);
+        G_SoundShot((uint32_t)(s16)soundId, particle->inst.pos, soundOwner, shooter);
     }
 }
 
 void Particle_DispatchActorContactEvents(void *actor) {
-    run_particle_events(actor, 10, -1);
+    run_particle_events(actor, 10, -1, NULL);
 }
 
 void Particle_DispatchSpatialContactEvents(void *particle) {
-    run_particle_events(particle, 11, (intptr_t)particle);
+    run_particle_events(particle, 11, (intptr_t)particle, Particle_ShotShooter(particle));
 }
 
 void Particle_DispatchParticleContactEvents(void *particle) {
-    run_particle_events(particle, 10, -1);
+    run_particle_events(particle, 10, -1, NULL);
 }
 
 int Particle_HasSurfaceFlag(void *particle) {

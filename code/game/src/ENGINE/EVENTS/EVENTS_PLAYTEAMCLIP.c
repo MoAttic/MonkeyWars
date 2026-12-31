@@ -21,6 +21,7 @@
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "COMMON/TARGET.H"
 #include "ENGINE/EVENTS/EVENTS_PLAYTEAMCLIP.H"
+#include "WEAPONS/WEAPON_HOLDER.H"
 extern f32 k_eventEmitterAndClipScaleConstants[2];
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 extern void Events_ApplyDamageEvent(void *, void *, s32, CVector3, Shared_DamageParameters, s32, s32, s32);
@@ -116,7 +117,7 @@ void Events_PlayTeamClip(void *sourceActorArg, void *targetActorArg, s32 unusedE
         break;
     }
 
-    G_SoundAtGain((uint32_t)clipParams.value, soundPosition, selected, scale);
+    G_SoundShotGain((uint32_t)clipParams.value, soundPosition, selected, Weapon_Holder(targetActorArg), scale);
 }
 
 void Events_SpawnFilteredActorEffect(void *actor, void *filterArg, s32 unusedEventKind, CVector3 position, ContactEffectStyle effectParamsBits) {

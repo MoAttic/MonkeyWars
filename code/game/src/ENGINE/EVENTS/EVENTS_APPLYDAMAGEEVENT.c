@@ -20,6 +20,7 @@
 #include "PORT/FIGHTER_FALLEN.H"
 #include "ENGINE/EVENTS/EVENTS_APPLYDAMAGEEVENT.H"
 #include "SYSTEM/EVENTS_COMPUTEDAMAGESCALE.H"
+#include "WEAPONS/WEAPON_HOLDER.H"
 
 typedef struct DamageDefinition { s32 kind; } DamageDefinition;
 
@@ -527,7 +528,7 @@ void Events_PlayClipEvent(void *unusedSource, void *targetActorArg, s32 unusedEv
         }
     }
 
-    G_SoundAtGain((uint32_t)clipParams.frames, soundPosition, selected, scale);
+    G_SoundShotGain((uint32_t)clipParams.frames, soundPosition, selected, Weapon_Holder(targetActorArg), scale);
 }
 
 void Events_StopClipEvent(void *unused0, void *unused1, s32 unused2, CVector3 unusedPosition, ContactEffectStyle paramsBits) {

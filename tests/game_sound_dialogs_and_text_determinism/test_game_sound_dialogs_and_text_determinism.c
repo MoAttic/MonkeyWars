@@ -133,7 +133,8 @@ uint32_t G_SoundFlat(uint32_t cue) {
     mix_int(cue);
     return 1;
 }
-uint32_t G_SoundAtGain(uint32_t cue, CVector3 position, intptr_t owner, float gain) {
+uint32_t G_SoundShotGain(uint32_t cue, CVector3 position, intptr_t owner, const void *shooter, float gain) {
+    (void)shooter;
     last_cue = cue;
     last_gain = gain;
     cue_count++;

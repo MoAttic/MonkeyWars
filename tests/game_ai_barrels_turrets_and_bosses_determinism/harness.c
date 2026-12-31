@@ -191,8 +191,9 @@ uint32_t G_SoundFlat(uint32_t cue) {
     return cue + 1;
 }
 
-uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
+uint32_t G_SoundShot(uint32_t cue, CVector3 position, intptr_t owner, const void *shooter) {
     (void)owner;
+    (void)shooter;
     record(CALL_SOUND, nullptr, cue);
     g_outside.lastCue = cue;
     Digest_Bytes(&position, sizeof position);

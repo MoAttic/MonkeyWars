@@ -1,4 +1,3 @@
-#include "PORT/GAME_AUDIO.H"
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/TRIPLE.H"
@@ -17,6 +16,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
 #include "particle/PARTICLE_BUILDMATRIX.H"
+#include "particle/PARTICLE_SHOOTER.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -55,7 +55,6 @@ extern f32 Rumble_SamplePackedFloatRange(s32);
 extern void Playerai_StartTransitionState(void *, int);
 extern void Fx_AttachActorRibbon(void *, Shared_Particle *, s32);
 extern void *Gdynlight_AllocateWorldLight(void *, s32);
-extern void Particle_PlayAttachedSound(Shared_Particle *, s32);
 extern void Particle_StopSound(void *);
 extern void Gregion_ShiftColorHue(s8, u8, u8, u8, u8 *, u8 *, u8 *);
 
@@ -648,18 +647,8 @@ static void spawn_attach(const EffectSpawn *spawn, Shared_Particle *effect) {
     if (entry->lightId != -1) {
         effect->handle = Gdynlight_AllocateWorldLight(&g_world.resources.dynamicLightPool, entry->lightId);
     }
-    if (EFFECT_HAS(effect->flags, 0x200000U) || sound == 0) {
-        return;
-    }
-    switch (effect->inst.type) {
-        case 34:
-        case 95:
-        case 96:
-            Particle_PlayAttachedSound(effect, sound);
-            break;
-        default:
-            G_SoundShot((uint32_t)sound, effect->inst.pos, -1, spawn->source);
-            break;
+    if (!EFFECT_HAS(effect->flags, 0x200000U) && sound != 0) {
+        Particle_PlaySpawnSound(effect, sound);
     }
 }
 

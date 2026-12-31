@@ -38,6 +38,7 @@
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "PORT/CENSORED_EFFECTS.H"
 #include "ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.H"
+#include "WEAPONS/WEAPON_HOLDER.H"
 
 _Static_assert(sizeof(Extra) == sizeof(ContactEffectStyle), "Events_SpawnAttachedEffect payload has the size of the handler payload");
 void Events_SpawnAttachedEffect(void *sourceArg, void *hostArg, s32 unused, CVector3 position, ContactEffectStyle spawnParamsBits) {
@@ -149,7 +150,7 @@ void Events_PlayTeamEffect(void *actorArg, void *sourceArg, s32 unused,
     default:
         break;
     }
-    G_SoundAtGain((uint32_t)params.value, position, owner, gain);
+    G_SoundShotGain((uint32_t)params.value, position, owner, Weapon_Holder(actorArg), gain);
 }
 #if defined(__has_include)
 #endif

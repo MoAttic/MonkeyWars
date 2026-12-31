@@ -41,6 +41,7 @@ static s32 touch(Det *det, SharedPlayer *player, void *target, s32 id) {
 /** Gives a player at half health with no ammunition and an empty wheel. */
 static SharedPlayer *wounded(void) {
     SharedPlayer *player = &g_fixPlayers[0];
+    g_gameSettings.controllerMode = 2; /* a Trial of the cartridge takes all ammunition */
     player->health = FIX_MAX_HEALTH / 2;
     memset(player->ammo, 0, sizeof player->ammo);
     for (int i = 0; i < 22; i++) {

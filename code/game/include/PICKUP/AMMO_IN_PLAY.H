@@ -45,9 +45,9 @@ static inline bool Ammo_HeldFires(const SharedPlayer *player, s32 number, s32 st
     return fires;
 }
 
-/** Tells whether a weapon in the rack of a fighter fires from a store. */
+/** Tells whether a weapon in hand or in the rack of a fighter fires from a store. */
 static inline bool Ammo_RackFires(const SharedPlayer *player, s32 store) {
-    bool fires = false;
+    bool fires = Ammo_HeldFires(player, player->selectedWeapon, store);
     for (s32 number = 0; number < WEAPON_COUNT; number++)
         fires = fires || (player->slots[number].category >= 0 && Ammo_HeldFires(player, number, store));
     for (size_t place = 0; place < WEAPON_PLACES; place++) {
@@ -88,13 +88,18 @@ static inline bool Ammo_ArenaFires(s32 store) {
     return fires;
 }
 
+/** Tells whether the match is a Trial of the cartridge. */
+static inline bool Ammo_CartridgeTrial(void) {
+    return g_gameSettings.controllerMode == AMMO_MODE_TRIAL || g_gameSettings.controllerMode == AMMO_MODE_TRIAL_PAIR;
+}
+
 /**
  * Tells whether any weapon of this match can fire from a store.
  * @param store 0 for bullets, 1 for energy and 2 for explosives.
  * @return True when a fighter holds such a weapon or one lies in the arena, and always in a Trial of the cartridge.
  */
 static inline bool Ammo_InPlay(s32 store) {
-    if (g_gameSettings.controllerMode == AMMO_MODE_TRIAL || g_gameSettings.controllerMode == AMMO_MODE_TRIAL_PAIR) {
+    if (Ammo_CartridgeTrial()) {
         return true;
     }
     if (store < 0 || store >= AMMO_STORES) {
@@ -107,9 +112,9 @@ static inline bool Ammo_InPlay(s32 store) {
     return fires || Ammo_ArenaFires(store);
 }
 
-/** Tells whether any weapon of this match can fire from one of the stores a pack of ammunition fills. */
+/** Tells whether a pack of ammunition is taken: a store it fills is in play. A cartridge Trial takes any pack. */
 static inline bool Ammo_BundleInPlay(const PickupBundleRow *row) {
-    bool wanted = false;
+    bool wanted = Ammo_CartridgeTrial();
     for (s32 store = 0; store < AMMO_STORES; store++)
         wanted = wanted || (row->ammo[store] > 0 && Ammo_InPlay(store));
     return wanted;

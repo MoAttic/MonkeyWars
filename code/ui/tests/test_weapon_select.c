@@ -357,20 +357,20 @@ static void check_packed_rack(int corner, unsigned owned, unsigned spare) {
     int columns[UI_SELECT_EQUIP_COLUMNS], count = 0;
     read_slots(corner, window, slots);
     for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
-        if ((owned >> column & 1U) != 0) {
+        if ((owned >> (unsigned)column & 1U) != 0) {
             columns[count++] = column;
         }
     }
     for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
-        if (((spare & ~owned) >> column & 1U) != 0) {
+        if (((spare & ~owned) >> (unsigned)column & 1U) != 0) {
             columns[count++] = column;
         }
     }
     UI_SelectLoadout *loadout = &s_game.loadout[corner];
     loadout->packed = true;
     for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
-        loadout->badge[column] = (owned >> column & 1U) != 0 ? loadout->badge[column] : -1;
-        loadout->spare[column] = (spare >> column & 1U) != 0;
+        loadout->badge[column] = (owned >> (unsigned)column & 1U) != 0 ? loadout->badge[column] : -1;
+        loadout->spare[column] = (spare >> (unsigned)column & 1U) != 0;
     }
     for (int place = 0; place < count; place++) {
         loadout->column = columns[place];
@@ -395,10 +395,11 @@ static void check_packed_rack(int corner, unsigned owned, unsigned spare) {
 
 /** A packed rack of every set of weapons in every corner, with no spare column, with one and with all of them. */
 static void check_packed(void) {
+    static constexpr unsigned COLUMNS = UI_SELECT_EQUIP_COLUMNS;
     static const float window[2] = {1920, 1080};
     for (int corner = 0; corner < SELECT_CORNERS; corner++) {
-        for (unsigned owned = 0; owned < 1U << UI_SELECT_EQUIP_COLUMNS; owned++) {
-            const unsigned spares[] = {0, 1U << owned % UI_SELECT_EQUIP_COLUMNS, (1U << UI_SELECT_EQUIP_COLUMNS) - 1U};
+        for (unsigned owned = 0; owned < 1U << COLUMNS; owned++) {
+            const unsigned spares[] = {0, 1U << owned % COLUMNS, (1U << COLUMNS) - 1U};
             check_packed_rack(corner, owned, spares[owned % 3]);
         }
     }

@@ -804,7 +804,8 @@ static bool same_draw(const Joined *slot, size_t a, size_t b) {
     const R_Material *one = &slot->materials[a], *other = &slot->materials[b];
     const bool sampled = one->wrap_u == other->wrap_u && one->wrap_v == other->wrap_v && one->filter == other->filter;
     const bool cut = one->alpha_mode == other->alpha_mode && one->alpha_cutoff == other->alpha_cutoff;
-    return sampled && cut && same_images(one, other) && R_DrawStateEqual(&slot->states[a], &slot->states[b]);
+    const bool shown = sampled && cut && same_images(one, other);
+    return shown && R_DrawStateEqual(&slot->states[a], &slot->states[b]);
 }
 
 /* Moves the batch at place from, with its material and state, down to place to. It then holds count indices from first. */

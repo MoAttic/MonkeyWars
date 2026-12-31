@@ -91,6 +91,8 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     foreach(target run_scenarios test_run_scenarios)
         target_sources(${target} PRIVATE code/qcommon/com_sha256.c)
         target_include_directories(${target} PRIVATE code)
+        # The extraction script names a screen of the runner catalog, whose headers reach MoTech's.
+        target_link_libraries(${target} PRIVATE ${RAGE_MOTECH_CORE_LIBS})
     endforeach()
     target_sources(test_run_scenarios PRIVATE code/qcommon/com_json.c)
     target_link_libraries(test_run_scenarios PRIVATE m)

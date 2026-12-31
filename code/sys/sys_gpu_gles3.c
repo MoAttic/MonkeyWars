@@ -31,6 +31,7 @@ enum {
     UNIT_NORMAL_MAP,
     UNIT_NEXT,        /* the image that the one of the surface fades into */
     UNIT_NEXT_NORMAL, /* and its normal map */
+    UNIT_SCENE_DEPTH, /* what a soft draw fades near */
     UNIT_COUNT
 };
 /* The uniform block bindings of the two programs. */
@@ -45,6 +46,7 @@ enum { SAMPLERS = 18 };     /* 3 wraps across by 3 wraps down by 2 filters */
 typedef struct GlTargets {
     GLuint fbo, color, depth;
     GLuint msaa_fbo, msaa_color, msaa_depth;
+    GLuint scene_fbo, scene_depth; /* what soft draws fade near (sys_gpu_depth.h), made by the first frame that has one */
     int width, height, samples;
 } GlTargets;
 
@@ -110,9 +112,9 @@ static GLuint sampler_of(uint32_t wrap_u, uint32_t wrap_v, uint32_t filter) { re
  * @param set The targets.
  */
 static void drop_target_images(GlTargets *set) {
-    glDeleteTextures(1, &set->color);
+    glDeleteTextures(2, (const GLuint[2]){set->color, set->scene_depth});
     glDeleteRenderbuffers(3, (const GLuint[3]){set->depth, set->msaa_color, set->msaa_depth});
-    set->color = set->depth = set->msaa_color = set->msaa_depth = 0;
+    set->color = set->scene_depth = set->depth = set->msaa_color = set->msaa_depth = 0;
 }
 
 /**
@@ -122,7 +124,7 @@ static void drop_target_images(GlTargets *set) {
  */
 static void drop_targets(GlTargets *set) {
     drop_target_images(set);
-    glDeleteFramebuffers(2, (const GLuint[2]){set->fbo, set->msaa_fbo});
+    glDeleteFramebuffers(3, (const GLuint[3]){set->fbo, set->msaa_fbo, set->scene_fbo});
     *set = (GlTargets){0};
 }
 
@@ -158,6 +160,7 @@ static bool make_targets(GlTargets *set, uint32_t width, uint32_t height, uint32
     if (!set->fbo) {
         glGenFramebuffers(1, &set->fbo);
         glGenFramebuffers(1, &set->msaa_fbo);
+        glGenFramebuffers(1, &set->scene_fbo);
     }
     set->width = (int)width;
     set->height = (int)height;
@@ -256,7 +259,7 @@ static bool es3_open(void) {
         [UNIT_TILES] = "tile_data",       [UNIT_ATLAS] = "shadow_atlas",
         [UNIT_BAKE_LIGHT] = "bake_light", [UNIT_BAKE_VISIBILITY] = "bake_visibility",
         [UNIT_NORMAL_MAP] = "normal_map", [UNIT_NEXT] = "next_texture",
-        [UNIT_NEXT_NORMAL] = "next_normal"};
+        [UNIT_NEXT_NORMAL] = "next_normal", [UNIT_SCENE_DEPTH] = "scene_depth"};
     GLint texture_edge = 0, buffer_edge = 0, samples = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &texture_edge);
     glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &buffer_edge);
@@ -429,6 +432,27 @@ static void turn_composite(const R_CommandList *commands, size_t at) {
 }
 
 /**
+ * Draws the depth of one batch, but for the texels that its surface leaves out. The attributes point at its pass.
+ *
+ * @param body The pass that holds the batch.
+ * @param batch The batch.
+ * @param offsets Where the arrays of the pass start.
+ * @param textures The texture set.
+ * @param clock_passed Of the list, by which animated images move.
+ */
+static void draw_batch_depth(const R_Pass *body, const R_Batch *batch, const PassOffsets *offsets, SysGlTextures *textures,
+                             float clock_passed) {
+    const R_DrawState state = Sys_GpuBatchState(body, batch);
+    const float cut[4] = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s),
+                          Sys_GpuTileScale(state.tile_shift_t)};
+    fill_block(BLOCK_CUT, cut, sizeof cut);
+    const uint32_t image = R_MaterialCaster(&body->mesh.materials[batch->material_index], clock_passed);
+    glBindTexture(GL_TEXTURE_2D, Sys_GlTextureOf(textures, image)->name);
+    glBindSampler(UNIT_COLOR, sampler_of(state.sampler.wrap_u, state.sampler.wrap_v, R_FILTER_NEAREST));
+    draw_triangles(offsets, batch);
+}
+
+/**
  * Draws one body into its tile of the shadow atlas.
  *
  * @param body The pass of the body.
@@ -443,17 +467,28 @@ static void draw_caster(const R_Pass *body, const PassOffsets *offsets, const Mo
     R_MatrixMultiply(to_clip, tile->world_to_clip, body->model);
     fill_block(BLOCK_TILE, to_clip, sizeof to_clip);
     point_at(offsets);
-    for (size_t i = 0; i < body->mesh.batch_count; ++i) {
-        const R_Batch *batch = &body->mesh.batches[i];
-        const R_DrawState state = Sys_GpuBatchState(body, batch);
-        const float cut[4] = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s),
-                              Sys_GpuTileScale(state.tile_shift_t)};
-        fill_block(BLOCK_CUT, cut, sizeof cut);
-        const uint32_t image = R_MaterialCaster(&body->mesh.materials[batch->material_index], clock_passed);
-        glBindTexture(GL_TEXTURE_2D, Sys_GlTextureOf(textures, image)->name);
-        glBindSampler(UNIT_COLOR, sampler_of(state.sampler.wrap_u, state.sampler.wrap_v, R_FILTER_NEAREST));
-        draw_triangles(offsets, batch);
-    }
+    for (size_t i = 0; i < body->mesh.batch_count; ++i)
+        draw_batch_depth(body, &body->mesh.batches[i], offsets, textures, clock_passed);
+}
+
+/**
+ * Makes a depth texture that a shader can read, as all that the bound framebuffer holds.
+ *
+ * @param width Its width in pixels.
+ * @param height Its height in pixels.
+ * @return The texture, 0 when the driver refused it.
+ */
+static GLuint make_readable_depth(GLsizei width, GLsizei height) {
+    const GLuint texture = make_plain_texture();
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, texture, 0);
+    const GLenum none = GL_NONE;
+    glDrawBuffers(1, &none);
+    glReadBuffer(GL_NONE);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE)
+        return texture;
+    glDeleteTextures(1, &texture);
+    return 0;
 }
 
 /**
@@ -464,15 +499,63 @@ static void draw_caster(const R_Pass *body, const PassOffsets *offsets, const Mo
  */
 static bool make_atlas(uint32_t side) {
     glDeleteTextures(1, &gl.shadow_atlas);
-    gl.shadow_atlas = make_plain_texture();
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, (GLsizei)side, (GLsizei)side, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, gl.shadow_atlas, 0);
-    const GLenum none = GL_NONE;
-    glDrawBuffers(1, &none);
-    glReadBuffer(GL_NONE);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-        return Sys_VideoFail("make the shadow atlas");
-    gl.shadow_side = side;
+    gl.shadow_atlas = make_readable_depth((GLsizei)side, (GLsizei)side);
+    gl.shadow_side = gl.shadow_atlas ? side : 0;
+    return gl.shadow_atlas || Sys_VideoFail("make the shadow atlas");
+}
+
+/** Clears the whole of the bound depth texture and sets the state in which a depth picture starts. */
+static void begin_depth_picture(void) {
+    uint32_t in_force = SYS_GL_STATE_NONE;
+    glActiveTexture(GL_TEXTURE0 + UNIT_COLOR);
+    glUseProgram(gl.shadow_program);
+    glDisable(GL_SCISSOR_TEST);
+    /* Both sides of a face cast, so a thin or open part leaves no hole. The scene depth culls batch by batch. */
+    Sys_GlBatchState(&(R_DrawState){.depth_test = true, .depth_write = true, .cull_mode = R_CULL_NONE}, &in_force);
+    glDepthRangef(0.0f, 1.0f);
+    glClearDepthf(1.0f);
+    glClear(GL_DEPTH_BUFFER_BIT);
+}
+
+/**
+ * Draws the solid surfaces of the scene, depth alone, into the texture that the soft draws of the same passes read.
+ *
+ * @param commands The frame, whose arrays are uploaded.
+ * @param from The pass that clears the depth.
+ * @param end The end of the passes to draw (Sys_GpuSceneEnd), past from.
+ * @param set The targets of the passes.
+ * @param textures The texture set.
+ * @return True when drawn.
+ */
+static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t end, GlTargets *set, SysGlTextures *textures) {
+    glActiveTexture(GL_TEXTURE0 + UNIT_COLOR);
+    glBindFramebuffer(GL_FRAMEBUFFER, set->scene_fbo);
+    if (!set->scene_depth)
+        set->scene_depth = make_readable_depth(set->width, set->height);
+    if (!set->scene_depth)
+        return Sys_VideoFail("make the scene depth");
+    begin_depth_picture();
+    uint32_t in_force = SYS_GL_STATE_NONE;
+    for (size_t p = from; p < end; ++p) {
+        const R_Pass *body = &commands->passes[p];
+        if (!Sys_GpuPassInScene(body))
+            continue;
+        R_PassTarget plan;
+        float to_clip[16];
+        R_ResolvePassTarget(body, p, (uint32_t)set->width, (uint32_t)set->height, &plan);
+        Sys_GlPlace(&plan, set->height);
+        Sys_GlSceneClip(to_clip, body);
+        fill_block(BLOCK_TILE, to_clip, sizeof to_clip);
+        point_at(&gl.offsets[p]);
+        for (size_t i = 0; i < body->mesh.batch_count; ++i) {
+            const R_DrawState state = Sys_GpuBatchState(body, &body->mesh.batches[i]);
+            if (!Sys_GpuBatchSolid(&state))
+                continue;
+            Sys_GlBatchState(&(R_DrawState){.depth_test = true, .depth_write = true, .cull_mode = state.cull_mode}, &in_force);
+            draw_batch_depth(body, &body->mesh.batches[i], &gl.offsets[p], textures, commands->clock_passed);
+        }
+    }
+    glUseProgram(gl.program);
     return true;
 }
 
@@ -489,14 +572,7 @@ static bool draw_shadows(const R_CommandList *commands, const R_LightSet *set, S
     glBindFramebuffer(GL_FRAMEBUFFER, gl.shadow_fbo);
     if (gl.shadow_side != set->atlas_side && !make_atlas(set->atlas_side))
         return false;
-    glUseProgram(gl.shadow_program);
-    glDisable(GL_SCISSOR_TEST);
-    uint32_t in_force = SYS_GL_STATE_NONE;
-    /* Both sides of a face cast, so a thin or open part leaves no hole. */
-    Sys_GlBatchState(&(R_DrawState){.depth_test = true, .depth_write = true, .cull_mode = R_CULL_NONE}, &in_force);
-    glDepthRangef(0.0f, 1.0f);
-    glClearDepthf(1.0f);
-    glClear(GL_DEPTH_BUFFER_BIT);
+    begin_depth_picture();
     const float side = (float)set->atlas_side;
     for (size_t t = 0; t < set->tile_count; ++t) {
         const MoTechShadowTile *tile = &set->tiles[t];
@@ -586,10 +662,12 @@ static void keep_image(Bound *bound, GLuint unit, GLuint texture, GLuint sampler
  *
  * @param pass The pass.
  * @param plan Plan of the batch.
+ * @param scene_depth What a soft draw fades near.
  * @param textures The texture set.
  * @param bound What is in force, updated.
  */
-static void bind_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan, SysGlTextures *textures, Bound *bound) {
+static void bind_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan, GLuint scene_depth, SysGlTextures *textures,
+                        Bound *bound) {
     const R_MaterialImages *images = &plan->images;
     const R_SamplerState *wrap = &plan->state.sampler;
     const GLuint white = textures->white.name;
@@ -602,6 +680,8 @@ static void bind_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan, SysGlT
     keep_image(bound, UNIT_NEXT, fades ? Sys_GlTextureOf(textures, images->next_texture)->name : white, sampler);
     keep_image(bound, UNIT_NORMAL_MAP, mapped ? textures->set[images->normal_map - 1u].name : white, relief);
     keep_image(bound, UNIT_NEXT_NORMAL, mapped && fades ? textures->set[images->next_normal - 1u].name : white, relief);
+    keep_image(bound, UNIT_SCENE_DEPTH, plan->state.soft > 0.0f ? scene_depth : white,
+               sampler_of(R_WRAP_CLAMP, R_WRAP_CLAMP, R_FILTER_NEAREST));
 }
 
 /**
@@ -610,11 +690,12 @@ static void bind_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan, SysGlT
  * @param pass The pass.
  * @param batch The batch.
  * @param picture The picture.
+ * @param scene_depth What a soft draw fades near.
  * @param textures The texture set.
  * @param bound What is in force, updated.
  */
-static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPicture *picture, SysGlTextures *textures,
-                       Bound *bound) {
+static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPicture *picture, GLuint scene_depth,
+                       SysGlTextures *textures, Bound *bound) {
     const R_Material *material = &pass->mesh.materials[batch->material_index];
     const R_LightSet *set = pass->lit ? pass->lights : NULL;
     const Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(pass, batch, picture);
@@ -629,7 +710,7 @@ static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPi
         memcpy(bound->material, words, sizeof words);
         bound->have_material = true;
     }
-    bind_images(pass, &plan, textures, bound);
+    bind_images(pass, &plan, scene_depth, textures, bound);
 }
 
 /**
@@ -638,11 +719,12 @@ static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPi
  * @param pass The pass, whose viewport and scissor are set.
  * @param offsets Where its arrays start.
  * @param picture The picture.
+ * @param scene_depth What a soft draw fades near.
  * @param textures The texture set.
  * @param bound What is in force, updated.
  */
-static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_GpuPicture *picture, SysGlTextures *textures,
-                      Bound *bound) {
+static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_GpuPicture *picture, GLuint scene_depth,
+                      SysGlTextures *textures, Bound *bound) {
     const R_LightSet *set = pass->lit ? pass->lights : NULL;
     point_at(offsets);
     if (set) {
@@ -657,7 +739,7 @@ static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_
     Sys_GpuCameraUniforms(camera, pass, set);
     fill_block(BLOCK_CAMERA, camera, sizeof camera);
     for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
-        bind_batch(pass, &pass->mesh.batches[i], picture, textures, bound);
+        bind_batch(pass, &pass->mesh.batches[i], picture, scene_depth, textures, bound);
         draw_triangles(offsets, &pass->mesh.batches[i]);
     }
 }
@@ -712,7 +794,7 @@ static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
     if (!prepare_lights(commands, set, textures))
         return false;
     bind_frame(set, textures);
-    const GlTargets *target = commands->world_width ? &gl.world : &gl.full;
+    GlTargets *target = commands->world_width ? &gl.world : &gl.full;
     draw_into(target);
     Bound bound = {.state = SYS_GL_STATE_NONE};
     for (size_t p = 0; p < commands->pass_count; ++p) {
@@ -725,10 +807,18 @@ static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
         }
         R_PassTarget plan;
         R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);
+        const size_t set_end = p < composite_at ? composite_at : commands->pass_count;
+        const size_t scene_end = plan.clear_depth ? Sys_GpuSceneEnd(commands->passes, p, set_end) : p;
+        if (scene_end > p) {
+            if (!draw_scene_depth(commands, p, scene_end, target, textures))
+                return false;
+            bound = (Bound){.state = SYS_GL_STATE_NONE};
+            draw_into(target);
+        }
         if (Sys_GlPassState(pass, &plan, target->height, picture->brightness))
             bound.state = SYS_GL_STATE_NONE;
         if (pass->has_mesh)
-            draw_mesh(pass, &gl.offsets[p], picture, textures, &bound);
+            draw_mesh(pass, &gl.offsets[p], picture, target->scene_depth, textures, &bound);
     }
     resolve(target);
     return true;

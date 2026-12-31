@@ -234,11 +234,23 @@ bool Sys_GlCompositeAt(const R_CommandList *commands, size_t *at) {
     return Sys_VideoFail("a world size without a composite pass");
 }
 
-bool Sys_GlPassState(const R_Pass *pass, const R_PassTarget *plan, int height, float brightness) {
+void Sys_GlPlace(const R_PassTarget *plan, int height) {
     /* GL's origin is the bottom left and the passes state theirs at the top left. */
     glViewport((GLint)plan->viewport_x, (GLint)((float)height - plan->viewport_y - plan->viewport_h),
                (GLsizei)plan->viewport_w, (GLsizei)plan->viewport_h);
     glDepthRangef(plan->min_depth, plan->max_depth);
+    glEnable(GL_SCISSOR_TEST);
+    glScissor((GLint)plan->scissor_x, (GLint)((int64_t)height - plan->scissor_y - (int64_t)plan->scissor_h),
+              (GLsizei)plan->scissor_w, (GLsizei)plan->scissor_h);
+}
+
+void Sys_GlSceneClip(float to_clip[16], const R_Pass *pass) {
+    memcpy(to_clip, pass->projection.matrix, sizeof pass->projection.matrix);
+    for (size_t k = 1; k < 16; k += 4)
+        to_clip[k] = -to_clip[k];
+}
+
+bool Sys_GlPassState(const R_Pass *pass, const R_PassTarget *plan, int height, float brightness) {
     const bool clears = plan->clear_color || plan->clear_depth;
     if (clears) {
         glDisable(GL_SCISSOR_TEST);
@@ -249,9 +261,7 @@ bool Sys_GlPassState(const R_Pass *pass, const R_PassTarget *plan, int height, f
         const GLbitfield depth = plan->clear_depth ? GL_DEPTH_BUFFER_BIT : 0u;
         glClear(color | depth);
     }
-    glEnable(GL_SCISSOR_TEST);
-    glScissor((GLint)plan->scissor_x, (GLint)((int64_t)height - plan->scissor_y - (int64_t)plan->scissor_h),
-              (GLsizei)plan->scissor_w, (GLsizei)plan->scissor_h);
+    Sys_GlPlace(plan, height);
     return clears;
 }
 

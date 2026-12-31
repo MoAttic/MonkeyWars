@@ -32,6 +32,7 @@
 #define RW_STATE_TINT material.tint.a
 #define RW_STATE_SHIFT material.extra.zw
 #define RW_STATE_FADE material.fade.x
+#define RW_STATE_SOFT material.soft.x
 #define RW_STATE_COLOR_1 material.comb[0]
 #define RW_STATE_ALPHA_1 material.comb[1]
 #define RW_STATE_COLOR_2 material.comb[2]
@@ -46,6 +47,16 @@ RW_VARYING_IN(5) vec3 vertex_normal;
 RW_SAMPLER(2, 0) sampler2D color_texture;
 /* The image that the one of the surface fades into (fade.x). */
 RW_SAMPLER(2, 5) sampler2D next_texture;
+#if RW_HAS_SURFACE
+/* The depth of the solid surfaces of the scene, of the size of the target, for a draw that fades near them (soft). */
+RW_SAMPLER(2, 7) sampler2D scene_depth;
+#if RW_SHADER_ES2
+uniform vec2 scene_texel; /* one over the size of that image, which no shader function gives */
+float scene_depth_here() { return texture2D(scene_depth, gl_FragCoord.xy * scene_texel).r; }
+#else
+float scene_depth_here() { return texelFetch(scene_depth, ivec2(gl_FragCoord.xy), 0).r; }
+#endif
+#endif
 #if RW_SHADER_LIT
 RW_SAMPLER(2, 1) sampler2D shadow_atlas;
 /* The baked light of the level and the share of each of its lights that the walls let through. */
@@ -57,10 +68,10 @@ RW_SAMPLER(2, 4) sampler2D normal_map;
 RW_SAMPLER(2, 6) sampler2D next_normal;
 /* The frame's lights, four vec4 each, and their shadow tiles, seven vec4 each (motech/shadow.h). Neither has a fixed count. */
 #if RW_SHADER_SPIRV
-layout(set = 2, binding = 7, std430) readonly buffer Lights {
+layout(set = 2, binding = 8, std430) readonly buffer Lights {
     vec4 data[];
 } lights;
-layout(set = 2, binding = 8, std430) readonly buffer Tiles {
+layout(set = 2, binding = 9, std430) readonly buffer Tiles {
     vec4 data[];
 } tiles;
 vec4 motech_light_at(int row) { return lights.data[row]; }
@@ -107,6 +118,8 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 fade;          /* x how much of the next image of an animation shows, 0 to 1, y the first light row of the outline of
                            a preview with a light behind it, z and w the size of that image on OpenGL ES 2.0 */
     vec4 own_behind;    /* xyz the way to the light behind a preview, w its grey, or 0 for none */
+    vec4 soft;          /* x one over the range in which the draw fades near the scene, or 0 for none, y and z what turns a stored
+                           depth into a view distance (soft_depth.glsl) */
 } material;
 #if RW_SHADER_LIT
 /* The lights that a level has of its own: those that shine on its walls, and the lamps that its bake holds. */
@@ -680,6 +693,7 @@ vec4 combine_modes(vec4 tex, vec4 shade) {
 }
 #endif
 #if RW_HAS_SURFACE
+/* RW_SOFT_DEPTH */
 /* A per pixel noise in 0..1 for the legacy noise alpha compare. The console redrew it every video frame, so it is by
  * pixel and by the frame seed light_info.y, which the host steps at 30 hertz of the wall clock: the static crawls at the
  * same speed at any render rate and every pass of one frame holds the same noise. */
@@ -796,6 +810,8 @@ void main() {
         else
             shaded.rgb = mix(shaded.rgb, material.fog_color.rgb, factor);
     }
+    if (RW_STATE_SOFT > 0.0)
+        shaded.a *= soft_share(soft_distance(scene_depth_here(), material.soft.y, material.soft.z), vertex_clip.y, RW_STATE_SOFT);
     RW_WRITE(vec4(shaded.rgb * material.combiner.w, shaded.a)); /* combiner.w is the brightness */
 }
 #endif

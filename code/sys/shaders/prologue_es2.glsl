@@ -20,6 +20,7 @@ precision highp sampler2D;
 #define RW_UNIFORM_BLOCK(set_index, bind_index) uniform struct
 #define RW_SAMPLER(set_index, bind_index) uniform
 #define RW_CLIP(clip) vec4((clip).xy, 2.0 * (clip).z - (clip).w, (clip).w)
+#define RW_CLIP_TILE(clip) vec4((clip).x, -(clip).y, 2.0 * (clip).z - (clip).w, (clip).w)
 #define RW_FRAG_OUT
 #define RW_WRITE(color) gl_FragColor = (color)
 #define RW_SAMPLE(image, at) texture2D(image, at)

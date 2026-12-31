@@ -64,7 +64,7 @@ static void states(void) {
         const char *what;
     } shown[] = {{1, 1, "the alpha compare"}, {7, 1, "the fog"},   {9, 1, "the three point filter"}, {55, 0.25f, "a tint"},
                  {26, 0.5f, "a tile shift"},  {27, 2, "a shift"}, {8, R_COMBINER_DECAL, "the combiner"},
-                 {SYS_MATERIAL_FADE, 0.25f, "a fade"}};
+                 {SYS_MATERIAL_FADE, 0.25f, "a fade"}, {SYS_MATERIAL_SOFT, 0.02f, "a soft end"}};
     for (size_t i = 0; i < sizeof shown / sizeof *shown; ++i) {
         plain_block(b);
         b[shown[i].at] = shown[i].value;
@@ -99,14 +99,14 @@ static void lines(void) {
     Test_Check(Sys_Gles2StateText(text, sizeof text, &state), "the lines are written");
     Test_Check(strncmp(text, "#version 100\n", 13) == 0, "the version line stands first");
     Test_Check(strstr(text, "RW_STATE_TINT 0.0\n") && strstr(text, "RW_STATE_SHIFT vec2(1.0)\n") &&
-                   strstr(text, "RW_STATE_FADE 0.0\n"),
-               "a draw without a tint, a shift and a fade reads none");
-    state = (SysGles2State){.tint = 1, .shift = 1, .fade = 1};
+                   strstr(text, "RW_STATE_FADE 0.0\n") && strstr(text, "RW_STATE_SOFT 0.0\n"),
+               "a draw without a tint, a shift, a fade and a soft end reads none");
+    state = (SysGles2State){.tint = 1, .shift = 1, .fade = 1, .soft = 1};
     memset(&state.combine, UINT8_MAX, sizeof state.combine);
     state.body = state.combiner = state.compare = state.hard = state.fog = state.fog_mix = state.two_cycle = UINT8_MAX;
     Test_Check(Sys_Gles2StateText(text, sizeof text, &state), "the longest lines fit the buffer");
     Test_Check(strstr(text, "RW_STATE_TINT material.tint.a\n") && strstr(text, "RW_STATE_SHIFT material.extra.zw\n") &&
-                   strstr(text, "RW_STATE_FADE material.fade.x\n") &&
+                   strstr(text, "RW_STATE_FADE material.fade.x\n") && strstr(text, "RW_STATE_SOFT material.soft.x\n") &&
                    strstr(text, "RW_STATE_ALPHA_2 vec4(255.0, 255.0, 255.0, 255.0)\n"),
                "every line is there");
     Test_Check(!Sys_Gles2StateText(text, 40, &state), "a short buffer is refused");

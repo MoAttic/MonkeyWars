@@ -174,6 +174,9 @@ typedef struct {
      * to 1 and zero leaves the colour. It has no depth or resolution term, and the alpha is untouched. */
     float tint_color[3];
     float tint_amount;
+    /* How far before the solid surfaces of the scene the alpha of the draw starts to fall, in world units: it is whole there and
+     * zero where the draw touches them. 0 fades nothing, and so does a projection without a perspective. */
+    float soft;
 } R_DrawState;
 typedef struct {
     uint32_t first_index;

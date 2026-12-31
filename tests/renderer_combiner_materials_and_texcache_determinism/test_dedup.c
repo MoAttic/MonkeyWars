@@ -6,7 +6,7 @@
 #include <math.h>
 #include <string.h>
 
-enum { FIELDS = 24, REPEATS = 600 };
+enum { FIELDS = 25, REPEATS = 600 };
 
 static void mutate(R_MaterialSpec *def, int field, R_TextureHandle texture) {
     R_DrawState *s = &def->state;
@@ -80,6 +80,9 @@ static void mutate(R_MaterialSpec *def, int field, R_TextureHandle texture) {
     case 22:
         s->tint_color[2] = 1.0f;
         break;
+    case 23:
+        s->soft = 1e-45f;
+        break;
     default:
         s->tint_amount = 1e-45f;
         break;
@@ -130,6 +133,7 @@ static void test_every_field_is_in_the_key(void) {
         s->two_cycle = from->two_cycle;
         memcpy(s->tint_color, from->tint_color, sizeof s->tint_color);
         s->tint_amount = from->tint_amount;
+        s->soft = from->soft;
     }
     Test_Check(R_RegisterMaterial(&a) == first && R_RegisterMaterial(&b) == first,
                "padding bytes are not part of the key");

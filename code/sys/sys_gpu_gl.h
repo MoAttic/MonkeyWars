@@ -118,6 +118,21 @@ static inline SysGlTexture *Sys_GlTextureOf(SysGlTextures *textures, uint32_t in
 [[nodiscard]] bool Sys_GlCompositeAt(const R_CommandList *commands, size_t *at);
 
 /**
+ * Sets the viewport, the depth range and the scissor of a pass. Leaves the scissor test on.
+ * @param plan Where it draws.
+ * @param height Height of the target.
+ */
+void Sys_GlPlace(const R_PassTarget *plan, int height);
+
+/**
+ * Gives the matrix that draws the scene depth with the text of a shadow tile, whose rows run from the top. The turned picture
+ * has its rows and its winding as the target has them.
+ * @param to_clip Receives the matrix.
+ * @param pass The pass.
+ */
+void Sys_GlSceneClip(float to_clip[16], const R_Pass *pass);
+
+/**
  * Sets the viewport, the depth range and the scissor of a pass and clears what it clears. Leaves the scissor test on. A clear
  * turns the depth write on, so the state of the last batch is then no longer in force.
  * @param pass The pass.

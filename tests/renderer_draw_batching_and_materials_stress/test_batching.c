@@ -187,6 +187,9 @@ static void change_tint_color(R_DrawState *s) {
 static void change_tint_amount(R_DrawState *s) {
     s->tint_amount = 1.0f;
 }
+static void change_soft(R_DrawState *s) {
+    s->soft = 25.0f;
+}
 
 static void test_states(void) {
     static const Change changes[] = {
@@ -195,7 +198,7 @@ static void test_states(void) {
         change_cutoff,      change_combiner,    change_shadow,       change_wrap_u,
         change_wrap_v,      change_filter,      change_shift_s,      change_shift_t,
         change_two_cycle,   change_prim,        change_env,          change_combine,
-        change_tint_color,  change_tint_amount};
+        change_tint_color,  change_tint_amount, change_soft};
     R_RegistryClear();
     const R_MaterialHandle base = textured_material(3);
     R_MaterialSpec base_def;

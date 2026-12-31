@@ -26,6 +26,7 @@ typedef struct SysGles2State {
     uint8_t tint;  /* the draw mixes its tint in */
     uint8_t shift; /* the draw scales its texture coordinates */
     uint8_t fade;  /* the image fades into the next one */
+    uint8_t soft;  /* the draw fades near the scene */
     uint8_t combine[R_COMBINE_SLOTS];
 } SysGles2State;
 
@@ -52,6 +53,7 @@ static inline SysGles2State Sys_Gles2StateOf(const float *block) {
     state.tint = block[55] > 0.0f;
     state.shift = fabsf(block[26] - 1.0f) + fabsf(block[27] - 1.0f) > 0.0f;
     state.fade = block[SYS_MATERIAL_FADE] > 0.0f;
+    state.soft = block[SYS_MATERIAL_SOFT] > 0.0f;
     if (state.combiner == R_COMBINER_UNTEXTURED)
         state.hard = state.shift = state.fade = 0;
     if (state.body != SYS_GLES2_PROGRAM)
@@ -126,16 +128,17 @@ static inline bool Sys_Gles2StateText(char *text, size_t size, const SysGles2Sta
     const char *tint = state->tint ? "material.tint.a" : "0.0";
     const char *shift = state->shift ? "material.extra.zw" : "vec2(1.0)";
     const char *fade = state->fade ? "material.fade.x" : "0.0";
+    const char *soft = state->soft ? "material.soft.x" : "0.0";
     const int written = snprintf(
         text, size,
         "#version 100\n#define RW_VARIANT %d\n#define RW_STATE_COMBINER %d.0\n#define RW_STATE_COMPARE %d.0\n"
         "#define RW_STATE_HARD %d.0\n#define RW_STATE_FOG %d.0\n#define RW_STATE_FOG_MIX %d.0\n"
         "#define RW_STATE_TWO_CYCLE %d.0\n#define RW_STATE_TINT %s\n#define RW_STATE_SHIFT %s\n"
-        "#define RW_STATE_FADE %s\n"
+        "#define RW_STATE_FADE %s\n#define RW_STATE_SOFT %s\n"
         "#define RW_STATE_COLOR_1 vec4(%d.0, %d.0, %d.0, %d.0)\n#define RW_STATE_ALPHA_1 vec4(%d.0, %d.0, %d.0, %d.0)\n"
         "#define RW_STATE_COLOR_2 vec4(%d.0, %d.0, %d.0, %d.0)\n#define RW_STATE_ALPHA_2 vec4(%d.0, %d.0, %d.0, %d.0)\n",
         state->body, state->combiner, state->compare, state->hard, state->fog, state->fog_mix, state->two_cycle,
-        tint, shift, fade, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12], c[13], c[14], c[15]);
+        tint, shift, fade, soft, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8], c[9], c[10], c[11], c[12], c[13], c[14], c[15]);
     return written > 0 && (size_t)written < size;
 }
 

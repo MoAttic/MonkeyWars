@@ -2079,9 +2079,21 @@ static void test_sky_and_ribbon(void) {
     Test_Check(R_RibbonDraw(fan, UINT32_MAX, ribbon, &s) == MOTECH_ERR_INVALID &&
                    R_SkyDraw(fan, UINT32_MAX / 3u + 3u, sky, &s) == MOTECH_ERR_INVALID,
                "a strip past the index range is refused");
+    R_ModelState soft = s;
+    soft.soft = 30.0f;
+    Test_Check(R_RibbonDraw(fan, 4, ribbon, &soft) == MOTECH_ERR_INVALID, "a soft draw that covers all behind it is refused");
+    soft.blend = R_BLEND_MULTIPLY;
+    Test_Check(R_RibbonDraw(fan, 4, ribbon, &soft) == MOTECH_ERR_INVALID, "a soft draw whose alpha hides nothing is refused");
+    soft.blend = R_BLEND_ALPHA;
+    soft.zbuffer = false;
+    Test_Check(R_RibbonDraw(fan, 4, ribbon, &soft) == MOTECH_ERR_INVALID, "a soft draw over everything is refused");
+    soft.zbuffer = true;
+    soft.soft = -1.0f;
+    Test_Check(R_RibbonDraw(fan, 4, ribbon, &soft) == MOTECH_ERR_INVALID, "a fade that is no length is refused");
     R_FramePacket packet = {0};
     frame_close(&packet);
     Test_Check(packet.list.pass_count == 2, "a sky and a ribbon are two passes");
+    Test_Check(packet.list.passes[1].draw_states[0].soft == 0.0f, "a ribbon ends hard unless it asks");
     ribbon_plays(fan, sky);
     const R_Pass *dome = &packet.list.passes[0], *strip = &packet.list.passes[1];
     Test_Check(dome->mesh.index_count == 6 && !dome->draw_states[0].depth_write && !dome->draw_states[0].depth_test,

@@ -3315,6 +3315,7 @@ static uint32_t blend_of(const R_ModelState *s, uint32_t material) {
  */
 static void surface_set(const R_ModelState *s, uint32_t material, bool textured, R_DrawState *ds) {
     ds->blend_mode = blend_of(s, material);
+    ds->soft = s->soft;
     const bool asks = s->blend != R_BLEND_NONE;
     const bool blends = asks || material != R_BLEND_NONE;
     const bool closed = ds->blend_mode == R_BLEND_NONE && blends;
@@ -3395,6 +3396,19 @@ static int submit(const DrawArgs *args) {
 }
 
 /**
+ * Checks that a draw can fade near the scene when it asks to.
+ *
+ * @param state Draw state.
+ * @return True for a hard draw, and for a soft one that tests depth and whose alpha says how much of it shows.
+ */
+static bool soft_ok(const R_ModelState *state) {
+    if (state->soft == 0.0f)
+        return true;
+    const bool by_alpha = state->blend == R_BLEND_ALPHA || state->blend == R_BLEND_ADDITIVE;
+    return isfinite(state->soft) && state->soft > 0.0f && state->zbuffer && by_alpha;
+}
+
+/**
  * Checks the draw state every draw needs.
  *
  * @param state Draw state, or nullptr.
@@ -3407,7 +3421,7 @@ static bool state_ok(const R_ModelState *state) {
                        (uint32_t)state->fill < R_FILL_COUNT;
     if (!known)
         return false;
-    if (state->fill != R_FILL_NONE && !mix_takes_fill(state->mix))
+    if (!soft_ok(state) || (state->fill != R_FILL_NONE && !mix_takes_fill(state->mix)))
         return false;
     const bool framed = R_ValidateViewport(&state->view) && R_ValidateScissor(&state->scissor);
     return framed && R_ValidateFog(&state->fog) && R_ValidateLight(&state->lights);

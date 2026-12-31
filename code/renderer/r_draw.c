@@ -293,6 +293,7 @@ static uint64_t material_hash(const R_MaterialSpec *def) {
     for (size_t i = 0; i < 3; ++i)
         hash = fnv_float(hash, s->tint_color[i]);
     hash = fnv_float(hash, s->tint_amount);
+    hash = fnv_float(hash, s->soft);
     return hash;
 }
 
@@ -328,6 +329,8 @@ bool R_DrawStateEqual(const R_DrawState *a, const R_DrawState *b) {
     if (a->alpha_cutoff != b->alpha_cutoff || a->glyph_shadow_strength != b->glyph_shadow_strength)
         return false;
     if (a->tint_amount != b->tint_amount || !same_bits(a->tint_color, b->tint_color, 3))
+        return false;
+    if (a->soft != b->soft)
         return false;
     return same_bits(a->prim_color, b->prim_color, 4) && same_bits(a->env_color, b->env_color, 4) &&
            !memcmp(a->combine, b->combine, sizeof(a->combine));

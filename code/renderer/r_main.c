@@ -273,6 +273,8 @@ bool R_ValidateDrawState(const R_DrawState *state) {
             return false;
     if (!state_colors_ok(state) || !state_modes_ok(state))
         return false;
+    if (!isfinite(state->soft) || state->soft < 0.0f)
+        return false;
     return in_unit(state->alpha_cutoff) && in_unit(state->glyph_shadow_strength);
 }
 

@@ -18,6 +18,8 @@
 #include "sys_gpu_gl.h"
 #include "sys_gpu_index.h"
 #include "sys_local.h"
+#include "depth_es2_frag.h"
+#include "depth_es2_vert.h"
 #include "triangle_es2_frag.h"
 #include "triangle_es2_vert.h"
 #include <GLES2/gl2.h>
@@ -25,20 +27,20 @@
 #include <string.h>
 
 /* The members of the material block that a body without lights reads: where each starts in it. All are one vec4. */
-enum { MEMBERS = 10 };
+enum { MEMBERS = 11 };
 static const struct {
     const char *name;
     size_t at;
 } members[MEMBERS] = {{"material.parameters", 0}, {"material.fog_color", 4}, {"material.combiner", 8},
                       {"material.light_info", 12}, {"material.extra", 24},    {"material.prim_color", 28},
                       {"material.env_color", 32},  {"material.tint", 52},     {"material.room", 180},
-                      {"material.fade", SYS_MATERIAL_FADE}};
+                      {"material.fade", SYS_MATERIAL_FADE},   {"material.soft", SYS_MATERIAL_SOFT}};
 
 /* One program and the uniforms it holds. */
 typedef struct Program {
     SysGles2State state;
     GLuint name;
-    GLint view_projection, model, fog_params, texels_a_pixel;
+    GLint view_projection, model, fog_params, texels_a_pixel, scene_texel;
     GLint places[MEMBERS];
     uint32_t given[MEMBERS][4]; /* as words, so no float is compared through memory */
     uint64_t pass;              /* the pass whose camera it holds */
@@ -48,8 +50,16 @@ typedef struct Program {
 typedef struct Target {
     GLuint fbo, depth;
     SysGlTexture color;
+    GLuint scene_fbo;
+    SysGlTexture scene_depth; /* what soft draws fade near (sys_gpu_depth.h), made by the first frame that has one */
     int width, height;
 } Target;
+
+/* The program that draws depth alone, for the scene depth. */
+typedef struct DepthProgram {
+    GLuint name;
+    GLint to_clip, cut;
+} DepthProgram;
 
 /* One draw call: where its indices start in the index buffer, in indices, and its run. */
 typedef struct Draw {
@@ -65,6 +75,7 @@ typedef struct Grown {
 
 static struct {
     Grown programs; /* of Program */
+    DepthProgram depth;
     size_t used;    /* the program in use, SIZE_MAX for none */
     uint64_t pass;  /* counts every pass drawn since the opening */
     GLuint vertices, indices;
@@ -116,8 +127,9 @@ static void *grow(Grown *array, size_t more, size_t size) {
  */
 static void drop_images(Target *target) {
     glDeleteTextures(1, &target->color.name);
+    glDeleteTextures(1, &target->scene_depth.name);
     glDeleteRenderbuffers(1, &target->depth);
-    target->color = (SysGlTexture){0};
+    target->color = target->scene_depth = (SysGlTexture){0};
     target->depth = 0;
 }
 
@@ -131,8 +143,10 @@ static void drop_images(Target *target) {
  */
 static bool make_target(Target *target, uint32_t width, uint32_t height) {
     drop_images(target);
-    if (!target->fbo)
+    if (!target->fbo) {
         glGenFramebuffers(1, &target->fbo);
+        glGenFramebuffers(1, &target->scene_fbo);
+    }
     target->width = (int)width;
     target->height = (int)height;
     glActiveTexture(GL_TEXTURE0);
@@ -167,12 +181,29 @@ static bool es2_target(uint32_t width, uint32_t height, uint32_t samples) {
 }
 
 /**
+ * Makes the program of the scene depth.
+ *
+ * @return True when made.
+ */
+static bool make_depth_program(void) {
+    static const char *const attributes[] = {"position", "color", "uv", NULL};
+    const GLuint name = Sys_GlProgram(&(SysGlStage){"#version 100\n", depth_es2_vert, sizeof depth_es2_vert},
+                                      &(SysGlStage){"#version 100\n", depth_es2_frag, sizeof depth_es2_frag}, attributes);
+    gl.depth = (DepthProgram){.name = name};
+    if (!name)
+        return Sys_VideoFail("compile and link the program of the scene depth");
+    gl.depth.to_clip = glGetUniformLocation(name, "tile.to_clip");
+    gl.depth.cut = glGetUniformLocation(name, "material.cut");
+    return true;
+}
+
+/**
  * Makes the buffers and checks what the context must have.
  *
  * @return True when the context can draw.
  */
 static bool es2_open(void) {
-    static const char *const needed[] = {"GL_OES_depth24", "GL_OES_texture_npot", "GL_EXT_discard_framebuffer"};
+    static const char *const needed[] = {"GL_OES_depth24", "GL_OES_depth_texture", "GL_OES_texture_npot", "GL_EXT_discard_framebuffer"};
     for (size_t i = 0; i < sizeof needed / sizeof *needed; ++i)
         if (!SDL_GL_ExtensionSupported(needed[i])) {
             Sys_Log(needed[i]);
@@ -190,7 +221,7 @@ static bool es2_open(void) {
     glGenBuffers(1, &gl.indices);
     for (GLuint place = 0; place < 3; ++place)
         glEnableVertexAttribArray(place);
-    return true;
+    return make_depth_program();
 }
 
 /**
@@ -220,12 +251,15 @@ static bool make_program(const SysGles2State *state) {
                       .view_projection = glGetUniformLocation(name, "camera.view_projection"),
                       .model = glGetUniformLocation(name, "camera.model"),
                       .fog_params = glGetUniformLocation(name, "camera.fog_params"),
-                      .texels_a_pixel = glGetUniformLocation(name, "texels_a_pixel")};
+                      .texels_a_pixel = glGetUniformLocation(name, "texels_a_pixel"),
+                      .scene_texel = glGetUniformLocation(name, "scene_texel")};
     for (size_t m = 0; m < MEMBERS; ++m)
         made->places[m] = glGetUniformLocation(name, members[m].name);
-    /* A new program holds zero in every uniform, as given does, and reads its image from unit 0 and the next one from unit 1. */
+    /* A new program holds zero in every uniform, as given does, and reads its image from unit 0, the next one from unit 1 and
+     * the depth of the scene from unit 2. */
     glUseProgram(name);
     glUniform1i(glGetUniformLocation(name, "next_texture"), 1);
+    glUniform1i(glGetUniformLocation(name, "scene_depth"), 2);
     gl.used = SIZE_MAX;
     return true;
 }
@@ -347,6 +381,19 @@ static void bind_batch(const R_Pass *pass, const Sys_GpuBatchPlan *plan, SysGlTe
 }
 
 /**
+ * Gives the program of a soft draw the depth of the scene.
+ *
+ * @param program The program in use.
+ * @param target The target it draws into.
+ */
+static void give_scene(const Program *program, Target *target) {
+    glActiveTexture(GL_TEXTURE2);
+    bind_image(&target->scene_depth, &(R_SamplerState){.wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP}, false, false);
+    glActiveTexture(GL_TEXTURE0);
+    glUniform2f(program->scene_texel, 1.0f / (float)target->width, 1.0f / (float)target->height);
+}
+
+/**
  * Points the vertex attributes at a vertex of the buffer.
  *
  * @param at Where it starts, in bytes.
@@ -445,9 +492,107 @@ static void turn_composite(const R_CommandList *commands, size_t at) {
 }
 
 /**
+ * Draws the runs of a batch.
+ *
+ * @param batch The batch.
+ * @param from Where the vertices of its pass start in the buffer.
+ * @param draw The first draw of the batch, moved past its last.
+ */
+static void draw_runs(const R_Batch *batch, size_t from, const Draw **draw) {
+    for (size_t left = batch->index_count; left; left -= (*draw)++->run.count) {
+        point_at(from + (size_t)(*draw)->run.base * sizeof(R_Vertex));
+        glDrawElements(GL_TRIANGLES, (GLsizei)(*draw)->run.count, GL_UNSIGNED_SHORT,
+                       (const void *)((*draw)->first * sizeof(uint16_t)));
+    }
+}
+
+/**
+ * Makes the texture of the scene depth in its bound framebuffer.
+ *
+ * @param target The target.
+ * @return True when made.
+ */
+static bool make_scene_depth(Target *target) {
+    glGenTextures(1, &target->scene_depth.name);
+    bind_image(&target->scene_depth, &(R_SamplerState){.wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP}, false, false);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, target->width, target->height, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, target->scene_depth.name, 0);
+    return glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE || Sys_GlFail("make the scene depth");
+}
+
+/**
+ * Draws the depth of the solid batches of a pass, but for the texels that a surface leaves out.
+ *
+ * @param pass The pass, whose viewport and scissor are set.
+ * @param from Where its vertices start in the buffer.
+ * @param textures The texture set.
+ * @param clock_passed Of the list, by which animated images move.
+ * @param draw The first draw of the pass, moved past its last.
+ * @param in_force The state in force, updated.
+ */
+static void draw_pass_depth(const R_Pass *pass, size_t from, SysGlTextures *textures, float clock_passed, const Draw **draw,
+                            uint32_t *in_force) {
+    float to_clip[16];
+    Sys_GlSceneClip(to_clip, pass);
+    glUniformMatrix4fv(gl.depth.to_clip, 1, GL_FALSE, to_clip);
+    for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
+        const R_Batch *batch = &pass->mesh.batches[i];
+        const R_DrawState state = Sys_GpuBatchState(pass, batch);
+        if (!Sys_GpuPassInScene(pass) || !Sys_GpuBatchSolid(&state)) {
+            for (size_t left = batch->index_count; left; left -= (*draw)++->run.count) {
+            }
+            continue;
+        }
+        const uint32_t image = R_MaterialCaster(&pass->mesh.materials[batch->material_index], clock_passed);
+        glUniform4f(gl.depth.cut, Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s),
+                    Sys_GpuTileScale(state.tile_shift_t));
+        bind_image(Sys_GlTextureOf(textures, image), &state.sampler, false, false);
+        Sys_GlBatchState(&(R_DrawState){.depth_test = true, .depth_write = true, .cull_mode = state.cull_mode}, in_force);
+        draw_runs(batch, from, draw);
+    }
+}
+
+/**
+ * Draws the solid surfaces of the scene, depth alone, into the texture that the soft draws of the same passes read.
+ *
+ * @param commands The frame, whose arrays are uploaded.
+ * @param from The pass that clears the depth.
+ * @param end The end of the passes to draw (Sys_GpuSceneEnd), past from.
+ * @param target The target of the passes.
+ * @param textures The texture set.
+ * @param draw The first draw of the pass that clears.
+ * @return True when drawn.
+ */
+static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t end, Target *target, SysGlTextures *textures,
+                             const Draw *draw) {
+    uint32_t in_force = SYS_GL_STATE_NONE;
+    glBindFramebuffer(GL_FRAMEBUFFER, target->scene_fbo);
+    if (!target->scene_depth.name && !make_scene_depth(target))
+        return false;
+    glUseProgram(gl.depth.name);
+    gl.used = SIZE_MAX;
+    glDisable(GL_SCISSOR_TEST);
+    glDepthMask(GL_TRUE);
+    glClearDepthf(1.0f);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    for (size_t p = from; p < end; ++p) {
+        const R_Pass *pass = &commands->passes[p];
+        R_PassTarget plan;
+        if (!pass->has_mesh)
+            continue;
+        R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);
+        Sys_GlPlace(&plan, target->height);
+        draw_pass_depth(pass, ((const size_t *)gl.offsets.items)[p], textures, commands->clock_passed, &draw, &in_force);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, target->fbo);
+    return true;
+}
+
+/**
  * Draws the mesh of a pass.
  *
  * @param pass The pass.
+ * @param into The target it draws into.
  * @param target Where it draws, which is set.
  * @param from Where its vertices start in the buffer.
  * @param picture The picture.
@@ -456,8 +601,8 @@ static void turn_composite(const R_CommandList *commands, size_t at) {
  * @param in_force The state in force, updated.
  * @return True when drawn.
  */
-static bool draw_mesh(const R_Pass *pass, const R_PassTarget *target, size_t from, const Sys_GpuPicture *picture,
-                      SysGlTextures *textures, const Draw **draw, uint32_t *in_force) {
+static bool draw_mesh(const R_Pass *pass, Target *into, const R_PassTarget *target, size_t from,
+                      const Sys_GpuPicture *picture, SysGlTextures *textures, const Draw **draw, uint32_t *in_force) {
     float camera[SYS_CAMERA_FLOATS], block[SYS_MATERIAL_FLOATS];
     if (pass->lit)
         return Sys_VideoFail("the OpenGL ES 2.0 device draws no dynamic lights, r_levelDynamicLighting must be 0");
@@ -482,11 +627,9 @@ static bool draw_mesh(const R_Pass *pass, const R_PassTarget *target, size_t fro
         Sys_GlBatchState(&plan.state, in_force);
         const bool levels = state.body != SYS_GLES2_GLYPH && !pass->composite;
         bind_batch(pass, &plan, textures, levels);
-        for (size_t left = batch->index_count; left; left -= (*draw)++->run.count) {
-            point_at(from + (size_t)(*draw)->run.base * sizeof(R_Vertex));
-            glDrawElements(GL_TRIANGLES, (GLsizei)(*draw)->run.count, GL_UNSIGNED_SHORT,
-                           (const void *)((*draw)->first * sizeof(uint16_t)));
-        }
+        if (state.soft)
+            give_scene(program, into);
+        draw_runs(batch, from, draw);
     }
     return true;
 }
@@ -513,7 +656,7 @@ static bool es2_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
         return false;
     turn_composite(commands, composite_at);
     glActiveTexture(GL_TEXTURE0);
-    const Target *target = commands->world_width ? &gl.world : &gl.full;
+    Target *target = commands->world_width ? &gl.world : &gl.full;
     glBindFramebuffer(GL_FRAMEBUFFER, target->fbo);
     const size_t *offsets = gl.offsets.items;
     const Draw *draw = gl.draws.items;
@@ -528,9 +671,13 @@ static bool es2_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
         }
         R_PassTarget plan;
         R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);
+        const size_t set_end = p < composite_at ? composite_at : commands->pass_count;
+        const size_t scene_end = plan.clear_depth ? Sys_GpuSceneEnd(commands->passes, p, set_end) : p;
+        if (scene_end > p && !draw_scene_depth(commands, p, scene_end, target, textures, draw))
+            return false;
         if (Sys_GlPassState(pass, &plan, target->height, picture->brightness))
             in_force = SYS_GL_STATE_NONE;
-        if (pass->has_mesh && !draw_mesh(pass, &plan, offsets[p], picture, textures, &draw, &in_force))
+        if (pass->has_mesh && !draw_mesh(pass, target, &plan, offsets[p], picture, textures, &draw, &in_force))
             return false;
     }
     discard_depth();
@@ -606,10 +753,12 @@ static void es2_close(void) {
     const Program *programs = gl.programs.items;
     for (size_t i = 0; i < gl.programs.count; ++i)
         glDeleteProgram(programs[i].name);
+    glDeleteProgram(gl.depth.name);
     Target *const targets[2] = {&gl.full, &gl.world};
     for (size_t i = 0; i < 2; ++i) {
         drop_images(targets[i]);
         glDeleteFramebuffers(1, &targets[i]->fbo);
+        glDeleteFramebuffers(1, &targets[i]->scene_fbo);
     }
     glDeleteBuffers(1, &gl.vertices);
     glDeleteBuffers(1, &gl.indices);
@@ -637,9 +786,9 @@ static uint32_t es2_samples_most(void) { return 1; }
 /**
  * Counts the programs made since the opening.
  *
- * @return The count.
+ * @return The count, the program of the scene depth among them.
  */
-static uint64_t es2_programs_made(void) { return gl.programs.count; }
+static uint64_t es2_programs_made(void) { return gl.programs.count + 1; }
 
 const SysGlVersion sys_gl_version = {.name = "OpenGL ES 2.0",
                                      .major = 2,

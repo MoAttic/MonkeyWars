@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "sys_gpu_depth.h"
 #include "sys_gpu_light.h"
 #include "sys_video_policy.h"
 
@@ -115,6 +116,7 @@ static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const
     memcpy(out + 52, state->tint_color, sizeof state->tint_color);
     out[55] = state->tint_amount;
     out[SYS_MATERIAL_FADE] = plan->images.share;
+    Sys_GpuSoftUniforms(out + SYS_MATERIAL_SOFT, pass, state->soft);
     if (!set)
         return;
     Sys_GpuRigUniforms(out, set, pass);

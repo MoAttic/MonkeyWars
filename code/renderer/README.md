@@ -89,6 +89,10 @@ In a level with a light profile, shots lift the light of the room on the weapon 
 - Fog depth in linear mode is clip depth times one half plus one half, divided by clip w at each fragment and never at a
   vertex, where the quotient is wrong behind the eye (`code/sys/shaders/fog_depth.glsl`). Vertex factor mode takes the
   vertex alpha.
+- A draw with `state.soft` fades over that many world units before the solid surfaces of the scene, so no wall cuts a flat
+  puff of smoke in a hard line. The device draws the solid surfaces of the scene once more into a depth texture of one sample,
+  in a picture with such a draw alone (`code/sys/sys_gpu_depth.h`, `code/sys/shaders/soft_depth.glsl`). The ranges are in
+  `r_soft.h`.
 - The fog level (`r_fog`, Volumetric by default) reaches the renderer through `R_FogSetLevel` before the first
   frame of the game. Until then it is Off. Every pass takes its fog from `R_FogResolve`. Off draws no
   fog, Original draws linear fog, and Volumetric draws exponential fog in view distance that thins with height. Volumetric is

@@ -78,6 +78,9 @@ typedef struct {
  * prewarm, and released when the sample count changes. A state that tests no depth never writes it, so it shares the
  * pipeline of the same state with the write off. */
 static PipelineSlot pipelines[FRAG_VARIANTS][2][2][SYS_PIPELINE_CULL_MODES][SYS_PIPELINE_BLEND_MODES];
+/* What SDL calls each R_CULL value. */
+static const SDL_GPUCullMode cull_modes[SYS_PIPELINE_CULL_MODES] = {SDL_GPU_CULLMODE_NONE, SDL_GPU_CULLMODE_FRONT,
+                                                                    SDL_GPU_CULLMODE_BACK};
 /* Zeros the first run of a pipeline binds as its vertices and storage. */
 enum { RUN_ONCE_BYTES = 256 };
 _Static_assert(RUN_ONCE_BYTES >= 3 * sizeof(R_Vertex), "the first run draws one triangle");
@@ -85,6 +88,7 @@ static SDL_GPUBuffer *run_once_buffer;
 /* One set of render targets. With MSAA the passes draw into msaa and depth and resolve into color. */
 typedef struct GpuTargets {
     SDL_GPUTexture *color, *depth, *msaa;
+    SDL_GPUTexture *scene_depth; /* what soft draws fade near (sys_gpu_depth.h), made by the first frame that has one */
     uint32_t width, height, samples;
 } GpuTargets;
 /* No pass cycles a target or the shadow atlas (SDL's cycle flag). The frames run in order on one queue, so a frame draws
@@ -115,8 +119,8 @@ static SysTextureUploads texture_uploads;
 static _Atomic uint64_t frames_drawn, textures_created, pipelines_created, texture_bytes_held;
 static SDL_GPUTexture *default_white;
 /* The images a mesh fragment body reads: the image, the shadow atlas, the baked light, its visibility, the normal map, then
- * the image and the normal map that those of the surface fade into. */
-enum { MESH_IMAGES = 7 };
+ * the image and the normal map that those of the surface fade into, and the depth of the scene. */
+enum { MESH_IMAGES = 8 };
 static SDL_GPUTextureFormat depth_format;
 /* SDL's flags, each read here once. SDL writes them as (1u << 0), whose int shift count bugprone-signed-bitwise
  * reads as a signed operand, so the check is off for these lines alone. */
@@ -138,9 +142,11 @@ static uint32_t vertex_capacity;
 static uint32_t index_capacity;
 /* The shadow atlas: the bodies of the frame as its lights see them, one square a light and body (motech/shadow.h). */
 static SDL_GPUTexture *shadow_atlas;
-static SDL_GPUTextureFormat shadow_format;
 static uint32_t shadow_side;
-static SDL_GPUGraphicsPipeline *shadow_pipeline;
+/* What draws depth alone into a texture that a shader can read, by cull mode: the shadow atlas, which culls nothing, and the
+ * depth of the scene. */
+static SDL_GPUTextureFormat readable_depth_format;
+static SDL_GPUGraphicsPipeline *depth_pipelines[SYS_PIPELINE_CULL_MODES];
 /* The lit passes' normals, and the frame's lights and shadow tiles, as storage buffers. They always exist, a few bytes
  * when nothing is lit, so every pass has something bound. None has a fixed count. */
 static SDL_GPUBuffer *normal_buffer;
@@ -293,6 +299,8 @@ static void release_targets(GpuTargets *set) {
         SDL_ReleaseGPUTexture(device, set->depth);
     if (set->msaa)
         SDL_ReleaseGPUTexture(device, set->msaa);
+    if (set->scene_depth)
+        SDL_ReleaseGPUTexture(device, set->scene_depth);
     *set = (GpuTargets){0};
 }
 
@@ -708,7 +716,7 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
             SDL_GPUBuffer *const storage[2] = {run_once_buffer, run_once_buffer};
             SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, 2);
             const SDL_GPUTextureSamplerBinding white = {.texture = default_white, .sampler = sampler};
-            const SDL_GPUTextureSamplerBinding image[MESH_IMAGES] = {white, white, white, white, white, white, white};
+            const SDL_GPUTextureSamplerBinding image[MESH_IMAGES] = {white, white, white, white, white, white, white, white};
             SDL_BindGPUFragmentSamplers(pass, 0, image, MESH_IMAGES);
             SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
             SDL_EndGPURenderPass(pass);
@@ -756,7 +764,6 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
                                                    .buffer_slot = 0,
                                                    .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
                                                    .offset = offsetof(R_Vertex, uv)}};
-    static const SDL_GPUCullMode cull_map[3] = {SDL_GPU_CULLMODE_NONE, SDL_GPU_CULLMODE_FRONT, SDL_GPU_CULLMODE_BACK};
     SDL_GPUColorTargetDescription target = {.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                             .blend_state = blend_state_of(blend_mode)};
     const SDL_GPUGraphicsPipelineCreateInfo info = {
@@ -768,7 +775,7 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
                                .num_vertex_attributes = 3},
         .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
         .rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL,
-                             .cull_mode = cull_map[cull_mode],
+                             .cull_mode = cull_modes[cull_mode],
                              .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE},
         .depth_stencil_state = {.compare_op = Sys_IfaceFault("video") ? SDL_GPU_COMPAREOP_GREATER
                                                                       : SDL_GPU_COMPAREOP_LESS,
@@ -914,22 +921,23 @@ static bool create_fixed_resources(void) {
 }
 
 /**
- * Makes the pipeline that draws a body into the shadow atlas, depth only.
+ * Makes the pipelines that draw depth alone, one for each cull mode.
  *
- * @return True when it is ready.
+ * @return True when they are ready.
  */
-static bool create_shadow_pipeline(void) {
+static bool create_depth_pipelines(void) {
     static const SDL_GPUTextureFormat formats[] = {SDL_GPU_TEXTUREFORMAT_D32_FLOAT, SDL_GPU_TEXTUREFORMAT_D24_UNORM,
                                                    SDL_GPU_TEXTUREFORMAT_D16_UNORM};
-    shadow_format = SDL_GPU_TEXTUREFORMAT_INVALID;
-    for (size_t i = 0; i < SDL_arraysize(formats) && shadow_format == SDL_GPU_TEXTUREFORMAT_INVALID; ++i)
+    readable_depth_format = SDL_GPU_TEXTUREFORMAT_INVALID;
+    for (size_t i = 0; i < SDL_arraysize(formats) && readable_depth_format == SDL_GPU_TEXTUREFORMAT_INVALID; ++i)
         if (SDL_GPUTextureSupportsFormat(device, formats[i], SDL_GPU_TEXTURETYPE_2D, depth_usage | sampled_usage))
-            shadow_format = formats[i];
-    if (shadow_format == SDL_GPU_TEXTUREFORMAT_INVALID)
+            readable_depth_format = formats[i];
+    if (readable_depth_format == SDL_GPU_TEXTUREFORMAT_INVALID)
         return Sys_VideoFail("find a depth format a shader can read");
     SDL_GPUShader *vert = create_shader(shadow_vert, sizeof(shadow_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 0);
     SDL_GPUShader *frag = create_shader(shadow_frag, sizeof(shadow_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 0);
-    if (vert && frag) {
+    bool ready = vert && frag;
+    if (ready) {
         const SDL_GPUVertexBufferDescription buffer_description = {
             .slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
         const SDL_GPUVertexAttribute attributes[2] = {{.location = 0,
@@ -940,8 +948,7 @@ static bool create_shadow_pipeline(void) {
                                                        .buffer_slot = 0,
                                                        .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
                                                        .offset = offsetof(R_Vertex, uv)}};
-        /* Both sides of a face cast, so a thin or open part leaves no hole. */
-        const SDL_GPUGraphicsPipelineCreateInfo info = {
+        SDL_GPUGraphicsPipelineCreateInfo info = {
             .vertex_shader = vert,
             .fragment_shader = frag,
             .vertex_input_state = {.vertex_buffer_descriptions = &buffer_description,
@@ -949,18 +956,22 @@ static bool create_shadow_pipeline(void) {
                                    .vertex_attributes = attributes,
                                    .num_vertex_attributes = 2},
             .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
-            .rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL, .cull_mode = SDL_GPU_CULLMODE_NONE},
+            .rasterizer_state = {.fill_mode = SDL_GPU_FILLMODE_FILL, .front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE},
             .depth_stencil_state = {.compare_op = SDL_GPU_COMPAREOP_LESS,
                                     .enable_depth_test = true,
                                     .enable_depth_write = true},
-            .target_info = {.depth_stencil_format = shadow_format, .has_depth_stencil_target = true}};
-        shadow_pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
+            .target_info = {.depth_stencil_format = readable_depth_format, .has_depth_stencil_target = true}};
+        for (uint32_t cull = 0; cull < SYS_PIPELINE_CULL_MODES; ++cull) {
+            info.rasterizer_state.cull_mode = cull_modes[cull];
+            depth_pipelines[cull] = SDL_CreateGPUGraphicsPipeline(device, &info);
+            ready = ready && depth_pipelines[cull];
+        }
     }
     if (vert)
         SDL_ReleaseGPUShader(device, vert);
     if (frag)
         SDL_ReleaseGPUShader(device, frag);
-    return shadow_pipeline || Sys_VideoFail("create the shadow pipeline");
+    return ready || Sys_VideoFail("create the depth pipelines");
 }
 
 /**
@@ -1094,7 +1105,7 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
             }
         return false;
     }
-    if (!create_fixed_resources() || !create_shadow_pipeline())
+    if (!create_fixed_resources() || !create_depth_pipelines())
         return false;
     const SDL_GPUSamplerAddressMode address[3] = {SDL_GPU_SAMPLERADDRESSMODE_REPEAT,
                                                   SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE,
@@ -1306,20 +1317,23 @@ static SDL_GPUTexture *texture_of(uint32_t index) {
 /* The images a batch binds, their samplers and the light set whose images stand beside them. All pointers, so two are equal
  * when their memory is. */
 typedef struct BatchImages {
-    SDL_GPUTexture *texture, *next, *normal, *next_normal;
+    SDL_GPUTexture *texture, *next, *normal, *next_normal, *scene_depth;
     SDL_GPUSampler *sampler, *relief;
     const R_LightSet *lights;
 } BatchImages;
 
 /**
- * Finds the images of a batch. A surface without a normal map or a fade gets the white image, which its shader never reads.
+ * Finds the images of a batch. A surface without a normal map, a fade or a soft end gets the white image, which its shader never
+ * reads.
  *
  * @param pass The pass.
  * @param plan Plan of the batch.
  * @param set Light set of the pass, or NULL when it is not lit.
+ * @param target The targets it draws into.
  * @return The images.
  */
-static BatchImages batch_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan, const R_LightSet *set) {
+static BatchImages batch_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan, const R_LightSet *set,
+                                const GpuTargets *target) {
     const R_MaterialImages *shown = &plan->images;
     const R_SamplerState *wrap = &plan->state.sampler;
     const bool fades = shown->share > 0.0f;
@@ -1328,6 +1342,7 @@ static BatchImages batch_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan
                           .next = default_white,
                           .normal = default_white,
                           .next_normal = default_white,
+                          .scene_depth = plan->state.soft > 0.0f ? target->scene_depth : default_white,
                           .sampler = samplers[wrap->wrap_u][wrap->wrap_v][plan->shown_filter],
                           /* Smooth under every texture filter, or the light would jump at the edge of a texel. */
                           .relief = samplers[wrap->wrap_u][wrap->wrap_v][R_FILTER_LINEAR],
@@ -1355,23 +1370,25 @@ static void bind_images(SDL_GPURenderPass *pass, const BatchImages *images) {
     SDL_GPUTexture *bake_light = baked ? texture_of(set->bake_light) : default_white;
     SDL_GPUTexture *bake_visibility = baked ? texture_of(set->bake_visibility) : default_white;
     SDL_GPUSampler *smooth = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_LINEAR];
+    SDL_GPUSampler *exact = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_NEAREST];
     const SDL_GPUTextureSamplerBinding bindings[MESH_IMAGES] = {
         {.texture = images->texture, .sampler = images->sampler},
-        {.texture = shadow, .sampler = samplers[R_WRAP_CLAMP][R_WRAP_CLAMP][R_FILTER_NEAREST]},
+        {.texture = shadow, .sampler = exact},
         {.texture = bake_light, .sampler = smooth},
         {.texture = bake_visibility, .sampler = smooth},
         {.texture = images->normal, .sampler = images->relief},
         {.texture = images->next, .sampler = images->sampler},
-        {.texture = images->next_normal, .sampler = images->relief}};
+        {.texture = images->next_normal, .sampler = images->relief},
+        {.texture = images->scene_depth, .sampler = exact}};
     SDL_BindGPUFragmentSamplers(pass, 0, bindings, MESH_IMAGES);
 }
 
-/* What the shadow pass has bound: a batch that repeats it pushes and binds nothing. */
-typedef struct ShadowBound {
+/* What a depth pass has bound: a batch that repeats it pushes and binds nothing. */
+typedef struct DepthBound {
     float cut[4]; /* the block of shadow.frag: the least alpha that casts, nothing, then the scale of the image */
     SDL_GPUTexture *texture; /* NULL before the first batch */
     SDL_GPUSampler *sampler;
-} ShadowBound;
+} DepthBound;
 
 /* Where the arrays of each pass start in the buffers of the frame, in bytes. */
 typedef struct PassPlaces {
@@ -1379,19 +1396,19 @@ typedef struct PassPlaces {
 } PassPlaces;
 
 /**
- * Pushes the cutoff and binds the image of a casting batch where they differ from those of the batch before.
+ * Pushes the cutoff and binds the image of a batch in a depth pass where they differ from those of the batch before.
  *
  * @param buffer The command buffer of the pass.
- * @param pass The shadow pass.
- * @param body The pass that casts.
+ * @param pass The render pass.
+ * @param body The pass that holds the batch.
  * @param batch A batch of its mesh.
  * @param clock_passed Of the list, by which animated images move.
  * @param bound What is bound. Receives what is bound after it.
  */
-static void bind_caster(SDL_GPUCommandBuffer *buffer, SDL_GPURenderPass *pass, const R_Pass *body, const R_Batch *batch,
-                        float clock_passed, ShadowBound *bound) {
+static void bind_cut(SDL_GPUCommandBuffer *buffer, SDL_GPURenderPass *pass, const R_Pass *body, const R_Batch *batch,
+                        float clock_passed, DepthBound *bound) {
     const R_DrawState state = Sys_GpuBatchState(body, batch);
-    const ShadowBound wanted = {
+    const DepthBound wanted = {
         .cut = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s), Sys_GpuTileScale(state.tile_shift_t)},
         .texture = texture_of(R_MaterialCaster(&body->mesh.materials[batch->material_index], clock_passed)),
         .sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_NEAREST]};
@@ -1407,6 +1424,56 @@ static void bind_caster(SDL_GPUCommandBuffer *buffer, SDL_GPURenderPass *pass, c
 }
 
 /**
+ * Makes a depth texture that a shader can read.
+ *
+ * @param width Its width in pixels.
+ * @param height Its height in pixels.
+ * @return The texture, or NULL when the device refused it.
+ */
+static SDL_GPUTexture *make_readable_depth(uint32_t width, uint32_t height) {
+    const SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
+                                           .format = readable_depth_format,
+                                           .usage = depth_usage | sampled_usage,
+                                           .width = width,
+                                           .height = height,
+                                           .layer_count_or_depth = 1,
+                                           .num_levels = 1,
+                                           .sample_count = SDL_GPU_SAMPLECOUNT_1};
+    return SDL_CreateGPUTexture(device, &info);
+}
+
+/**
+ * Begins a pass that clears a depth texture and draws depth alone into it.
+ *
+ * @param buffer The command buffer the pass joins.
+ * @param texture The texture.
+ * @return The pass, or NULL.
+ */
+static SDL_GPURenderPass *begin_depth_pass(SDL_GPUCommandBuffer *buffer, SDL_GPUTexture *texture) {
+    const SDL_GPUDepthStencilTargetInfo depth = {.texture = texture,
+                                                 .clear_depth = 1.0f,
+                                                 .load_op = SDL_GPU_LOADOP_CLEAR,
+                                                 .store_op = SDL_GPU_STOREOP_STORE,
+                                                 .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
+                                                 .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
+    return SDL_BeginGPURenderPass(buffer, NULL, 0, &depth);
+}
+
+/**
+ * Binds the vertices and indices of a pass.
+ *
+ * @param pass The render pass.
+ * @param vertex_offset Byte offset of the vertices in the vertex buffer.
+ * @param index_offset Byte offset of the indices in the index buffer.
+ */
+static void bind_mesh(SDL_GPURenderPass *pass, uint32_t vertex_offset, uint32_t index_offset) {
+    const SDL_GPUBufferBinding vertices = {.buffer = vertex_buffer, .offset = vertex_offset};
+    const SDL_GPUBufferBinding indices = {.buffer = index_buffer, .offset = index_offset};
+    SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
+    SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+}
+
+/**
  * Makes the shadow atlas of a size, unless it has that size already.
  *
  * @param side Its edge in pixels.
@@ -1415,21 +1482,84 @@ static void bind_caster(SDL_GPUCommandBuffer *buffer, SDL_GPURenderPass *pass, c
 static bool make_atlas(uint32_t side) {
     if (shadow_side == side)
         return true;
-    const SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
-                                           .format = shadow_format,
-                                           .usage = depth_usage | sampled_usage,
-                                           .width = side,
-                                           .height = side,
-                                           .layer_count_or_depth = 1,
-                                           .num_levels = 1,
-                                           .sample_count = SDL_GPU_SAMPLECOUNT_1};
-    SDL_GPUTexture *made = SDL_CreateGPUTexture(device, &info);
+    SDL_GPUTexture *made = make_readable_depth(side, side);
     if (!made)
         return Sys_VideoFail("create the shadow atlas");
     if (shadow_atlas)
         SDL_ReleaseGPUTexture(device, shadow_atlas);
     shadow_atlas = made;
     shadow_side = side;
+    return true;
+}
+
+/**
+ * Draws the depth of one batch, but for the texels that its surface leaves out. The buffers of the frame are bound at their
+ * start, and the pipeline is bound.
+ *
+ * @param buffer The command buffer of the pass.
+ * @param pass The render pass.
+ * @param passes The passes.
+ * @param at The one that holds the batch.
+ * @param batch The batch.
+ * @param places Where the arrays of each pass start.
+ * @param clock_passed Of the list, by which animated images move.
+ * @param bound What is bound, updated.
+ */
+static void draw_batch_depth(SDL_GPUCommandBuffer *buffer, SDL_GPURenderPass *pass, const R_Pass *passes, size_t at,
+                             const R_Batch *batch, PassPlaces places, float clock_passed, DepthBound *bound) {
+    const uint32_t first_index = places.indices[at] / (uint32_t)sizeof(uint32_t);
+    const int32_t first_vertex = (int32_t)(places.vertices[at] / (uint32_t)sizeof(R_Vertex));
+    bind_cut(buffer, pass, &passes[at], batch, clock_passed, bound);
+    SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, first_index + batch->first_index, first_vertex, 0);
+}
+
+/**
+ * Draws the solid surfaces of the scene, depth alone, into the texture that the soft draws of the same passes read.
+ *
+ * @param buffer The command buffer the pass joins.
+ * @param passes The passes, whose vertices and indices are uploaded.
+ * @param from The pass that clears the depth.
+ * @param end The end of the passes to draw (Sys_GpuSceneEnd).
+ * @param set The targets of the passes.
+ * @param places Where the arrays of each pass start.
+ * @param clock_passed Of the list, by which animated images move.
+ * @return True when drawn, or when no pass draws soft.
+ */
+static bool draw_scene_depth(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t from, size_t end, GpuTargets *set,
+                             PassPlaces places, float clock_passed) {
+    if (end == from)
+        return true;
+    if (!set->scene_depth)
+        set->scene_depth = make_readable_depth(set->width, set->height);
+    if (!set->scene_depth)
+        return Sys_VideoFail("create the scene depth");
+    SDL_GPURenderPass *pass = begin_depth_pass(buffer, set->scene_depth);
+    if (!pass)
+        return Sys_VideoFail("begin the scene depth pass");
+    bind_mesh(pass, 0, 0);
+    DepthBound bound = {0};
+    for (size_t p = from; p < end; ++p) {
+        const R_Pass *body = &passes[p];
+        if (!Sys_GpuPassInScene(body))
+            continue;
+        R_PassTarget plan;
+        R_ResolvePassTarget(body, p, set->width, set->height, &plan);
+        const SDL_GPUViewport viewport = {.x = plan.viewport_x, .y = plan.viewport_y, .w = plan.viewport_w, .h = plan.viewport_h,
+                                          .min_depth = plan.min_depth, .max_depth = plan.max_depth};
+        const SDL_Rect scissor = {.x = plan.scissor_x, .y = plan.scissor_y, .w = (int)plan.scissor_w, .h = (int)plan.scissor_h};
+        SDL_SetGPUViewport(pass, &viewport);
+        SDL_SetGPUScissor(pass, &scissor);
+        SDL_PushGPUVertexUniformData(buffer, 0, body->projection.matrix, sizeof(body->projection.matrix));
+        for (size_t i = 0; i < body->mesh.batch_count; ++i) {
+            const R_Batch *batch = &body->mesh.batches[i];
+            const R_DrawState state = Sys_GpuBatchState(body, batch);
+            if (!Sys_GpuBatchSolid(&state))
+                continue;
+            SDL_BindGPUGraphicsPipeline(pass, depth_pipelines[state.cull_mode]);
+            draw_batch_depth(buffer, pass, passes, p, batch, places, clock_passed, &bound);
+        }
+    }
+    SDL_EndGPURenderPass(pass);
     return true;
 }
 
@@ -1451,22 +1581,15 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
         return true;
     if (!make_atlas(set->atlas_side))
         return false;
-    const SDL_GPUDepthStencilTargetInfo depth = {.texture = shadow_atlas,
-                                                 .clear_depth = 1.0f,
-                                                 .load_op = SDL_GPU_LOADOP_CLEAR,
-                                                 .store_op = SDL_GPU_STOREOP_STORE,
-                                                 .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
-                                                 .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
-    SDL_GPURenderPass *pass = SDL_BeginGPURenderPass(buffer, NULL, 0, &depth);
+    SDL_GPURenderPass *pass = begin_depth_pass(buffer, shadow_atlas);
     if (!pass)
         return Sys_VideoFail("begin the shadow pass");
-    SDL_BindGPUGraphicsPipeline(pass, shadow_pipeline);
+    /* Both sides of a face cast, so a thin or open part leaves no hole. */
+    SDL_BindGPUGraphicsPipeline(pass, depth_pipelines[R_CULL_NONE]);
     /* Every body lies in the same two buffers, so they are bound once and each draw names its place in them. */
-    const SDL_GPUBufferBinding vertices = {.buffer = vertex_buffer}, indices = {.buffer = index_buffer};
-    SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
-    SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+    bind_mesh(pass, 0, 0);
     const size_t caster_count = Sys_GpuCasters(passes, pass_count, casters);
-    ShadowBound bound = {0};
+    DepthBound bound = {0};
     for (size_t t = 0; t < set->tile_count; ++t) {
         const MoTechShadowTile *tile = &set->tiles[t];
         const float side = (float)set->atlas_side;
@@ -1487,13 +1610,8 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
             float to_clip[16];
             R_MatrixMultiply(to_clip, tile->world_to_clip, body->model);
             SDL_PushGPUVertexUniformData(buffer, 0, to_clip, sizeof(to_clip));
-            const uint32_t first_index = places.indices[p] / (uint32_t)sizeof(uint32_t);
-            const int32_t first_vertex = (int32_t)(places.vertices[p] / (uint32_t)sizeof(R_Vertex));
-            for (size_t i = 0; i < body->mesh.batch_count; ++i) {
-                const R_Batch *batch = &body->mesh.batches[i];
-                bind_caster(buffer, pass, body, batch, clock_passed, &bound);
-                SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, first_index + batch->first_index, first_vertex, 0);
-            }
+            for (size_t i = 0; i < body->mesh.batch_count; ++i)
+                draw_batch_depth(buffer, pass, passes, p, &body->mesh.batches[i], places, clock_passed, &bound);
         }
     }
     SDL_EndGPURenderPass(pass);
@@ -1649,7 +1767,7 @@ static bool gpu_draw(const R_CommandList *commands) {
     for (size_t p = 0; p < pass_count; ++p) {
         const R_Pass *p_desc = &passes[p];
         const bool in_world = commands->world_width && p < composite_at;
-        const GpuTargets *set = in_world ? &world : &full;
+        GpuTargets *set = in_world ? &world : &full;
         /* The passes of one set of targets: the world's end at the composite pass. */
         const size_t set_end = in_world ? composite_at : pass_count;
         R_PassTarget plan;
@@ -1668,6 +1786,10 @@ static bool gpu_draw(const R_CommandList *commands) {
             bound_images = (BatchImages){0};
             have_uniforms = false;
             have_viewport = have_scissor = have_storage = false;
+            if (clear_depth && !draw_scene_depth(buffer, passes, p, Sys_GpuSceneEnd(passes, p, set_end), set, places,
+                                                 commands->clock_passed))
+                return submit_after_acquire_failed(buffer, "draw the scene depth");
+            have_camera = false; /* the scene depth has a vertex block of its own */
             /* With MSAA the passes draw into the multisampled texture and resolve into full.color. A later pass loads
              * the multisampled samples back, so every pass but the last stores them as well as resolving. */
             const bool multisampled = set->msaa != NULL;
@@ -1747,10 +1869,7 @@ static bool gpu_draw(const R_CommandList *commands) {
             frame_counts.batches += (uint32_t)mesh->batch_count;
             frame_counts.upload_bytes +=
                 (uint64_t)mesh->vertex_count * sizeof(R_Vertex) + (uint64_t)mesh->index_count * sizeof(uint32_t);
-            const SDL_GPUBufferBinding vertices = {.buffer = vertex_buffer, .offset = vertex_offsets[p]};
-            const SDL_GPUBufferBinding indices = {.buffer = index_buffer, .offset = index_offsets[p]};
-            SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
-            SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+            bind_mesh(pass, vertex_offsets[p], index_offsets[p]);
             for (size_t i = 0; i < mesh->batch_count; ++i) {
                 const R_Batch *batch = &mesh->batches[i];
                 const R_Material *material = &mesh->materials[batch->material_index];
@@ -1776,7 +1895,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                     ++frame_counts.pipeline_binds;
                     bound_pipeline = pipeline;
                 }
-                const BatchImages wanted_images = batch_images(p_desc, &plan_of_batch, light_set);
+                const BatchImages wanted_images = batch_images(p_desc, &plan_of_batch, light_set, set);
                 if (pipeline_changed || memcmp(&wanted_images, &bound_images, sizeof wanted_images) != 0) {
                     bind_images(pass, &wanted_images);
                     ++frame_counts.sampler_binds;
@@ -2244,8 +2363,9 @@ static void gpu_close(void) {
         if (default_white)
             SDL_ReleaseGPUTexture(device, default_white);
         release_pipelines();
-        if (shadow_pipeline)
-            SDL_ReleaseGPUGraphicsPipeline(device, shadow_pipeline);
+        for (size_t cull = 0; cull < SYS_PIPELINE_CULL_MODES; ++cull)
+            if (depth_pipelines[cull])
+                SDL_ReleaseGPUGraphicsPipeline(device, depth_pipelines[cull]);
         if (shadow_atlas)
             SDL_ReleaseGPUTexture(device, shadow_atlas);
         if (run_once_buffer)
@@ -2272,7 +2392,7 @@ static void gpu_close(void) {
     memset((void *)fragment_shaders, 0, sizeof(fragment_shaders));
     default_white = NULL;
     run_once_buffer = NULL;
-    shadow_pipeline = NULL;
+    memset((void *)depth_pipelines, 0, sizeof(depth_pipelines));
     shadow_atlas = NULL;
     shadow_side = 0;
     memset(samplers, 0, sizeof(samplers));

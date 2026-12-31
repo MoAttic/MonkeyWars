@@ -3,7 +3,7 @@
  * @module The pictures of two GPU devices side by side, on real devices and with no cartridge. The program is built once for
  * each device. The scenes hold every combiner, blend, alpha compare, wrap, filter and fog that a draw without dynamic lights
  * can have, both sides of a face, the composite of a smaller world with and without the edge smoothing, a mesh with more
- * vertices than 16 bits count, and animated images that fade into one of another size under both filters. The noise alpha compare is left out: OpenGL ES 2.0 has a noise of its own. No scene draws an image smaller than it
+ * vertices than 16 bits count, animated images that fade into one of another size under both filters, and smoke that a slanted wall cuts, in two views. The noise alpha compare is left out: OpenGL ES 2.0 has a noise of its own. No scene draws an image smaller than it
  * is, since the desktop device then filters with anisotropy and the OpenGL ES devices do not.
  *
  *   draw <file>           draws every scene and writes the pictures
@@ -22,9 +22,9 @@ enum { STEP = 2, OFF_MOST = WIDTH * HEIGHT / 500 }; /* the rounding of a channel
 enum { OFF_SMOOTHED = OFF_MOST * 2 }; /* the edge smoothing divides by small differences, so it widens the rounding */
 enum { QUADS = 17500, MANY = QUADS * 4 };            /* the large mesh, with more vertices than 16 bits count */
 
-typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SCENES } Scene;
+typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SOFT, SCENES } Scene;
 static const char *const names[SCENES] = {"draw states", "three point filter", "depth fog", "volumetric fog", "world composite",
-                                          "smoothed composite", "large mesh", "fade", "three point fade"};
+                                          "smoothed composite", "large mesh", "fade", "three point fade", "soft smoke"};
 
 static int larger(int a, int b) { return a > b ? a : b; }
 
@@ -154,12 +154,18 @@ static R_Pass cells_pass(Scene scene) {
     return pass;
 }
 
-/** Draws a list and writes its picture. */
-static void take(const R_CommandList *list, FILE *out) {
+/** Draws a list and gives its picture, freed with Sys_FreeCapture. */
+static unsigned char *shoot(const R_CommandList *list) {
     unsigned char *rgb = nullptr;
     uint32_t width = 0, height = 0;
     Test_Check(Sys_Render(list) && Sys_Present(), "the frame is drawn and shown");
     Test_Check(Sys_CaptureFrameToMemory(&rgb, &width, &height) && width == WIDTH && height == HEIGHT, "the frame reads back");
+    return rgb;
+}
+
+/** Draws a list and writes its picture. */
+static void take(const R_CommandList *list, FILE *out) {
+    unsigned char *rgb = shoot(list);
     Test_Check(fwrite(rgb, 1, BYTES, out) == BYTES, "the picture is written");
     Sys_FreeCapture(rgb);
 }
@@ -244,6 +250,84 @@ static void draw_fade(Scene scene, FILE *out) {
     R_Free(&list);
 }
 
+/** The largest step of the red channel between two neighbours of a row, inside one view. */
+static int largest_step(const unsigned char *rgb, int row, int from, int to) {
+    int most = 0;
+    for (int x = from + 1; x < to; ++x) {
+        const unsigned char *at = rgb + ((size_t)row * WIDTH + (size_t)x) * 3u;
+        most = larger(most, abs(at[0] - at[-3]));
+    }
+    return most;
+}
+
+/**
+ * White smoke that faces the eye and a dark wall that slants through it, in two views of another size and another depth range,
+ * the second one low on the target. The smoke stands 100 units away and the wall runs from 60 on the left to 140 on the right,
+ * so it cuts the smoke in the middle of the view.
+ */
+static R_CommandList smoke_list(float soft) {
+    static const R_Vertex corners[8] = {{.position = {-90, 60, 60}, .color = {0.1f, 0.1f, 0.1f, 1}},
+                                        {.position = {90, 60, 140}, .color = {0.1f, 0.1f, 0.1f, 1}},
+                                        {.position = {90, -60, 140}, .color = {0.1f, 0.1f, 0.1f, 1}},
+                                        {.position = {-90, -60, 60}, .color = {0.1f, 0.1f, 0.1f, 1}},
+                                        {.position = {-60, 40, 100}, .color = {1, 1, 1, 0.8f}},
+                                        {.position = {60, 40, 100}, .color = {1, 1, 1, 0.8f}},
+                                        {.position = {60, -40, 100}, .color = {1, 1, 1, 0.8f}},
+                                        {.position = {-60, -40, 100}, .color = {1, 1, 1, 0.8f}}};
+    static const uint32_t order[12] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
+    static const R_Material flat = {.texture_index = R_TEXTURE_NONE};
+    static const R_Batch parts[2] = {{.index_count = 6}, {.first_index = 6, .index_count = 6, .draw_state_index = 1}};
+    static const R_Viewport views[2] = {{.width = WIDTH / 2, .height = HEIGHT, .max_depth = 1, .enabled = true},
+                                        {.x = WIDTH / 2, .y = HEIGHT / 2, .width = WIDTH / 2, .height = HEIGHT / 2,
+                                         .min_depth = 0.25f, .max_depth = 0.75f, .enabled = true}};
+    static const float bend = 1000.0f / 990.0f, black[4] = {0, 0, 0, 1};
+    static R_DrawState kinds[2];
+    R_CommandList list = {0};
+    kinds[0] = kinds[1] = R_DrawStateFromMaterial(&flat);
+    kinds[1].depth_write = false;
+    kinds[1].blend_mode = R_BLEND_ALPHA;
+    kinds[1].soft = soft;
+    R_Begin(&list, black);
+    for (int view = 0; view < 2; ++view) {
+        R_Pass pass;
+        R_PassInit(&pass);
+        pass.clear_flags = view == 0 ? R_CLEAR_ALL : R_CLEAR_NONE;
+        pass.viewport = views[view];
+        /* The eye looks along +z: near 10, far 1000, and half of 90 degrees to each side. */
+        memcpy(pass.projection.matrix, (const float[16]){1, 0, 0, 0, 0, 1, 0, 0, 0, 0, bend, 1, 0, 0, -10.0f * bend, 0},
+               sizeof pass.projection.matrix);
+        pass.mesh = (R_Mesh){.vertices = corners, .vertex_count = 8, .indices = order, .index_count = 12, .textures = table,
+                             .texture_count = 3, .materials = &flat, .material_count = 1, .batches = parts, .batch_count = 2};
+        pass.has_mesh = true;
+        pass.draw_states = kinds;
+        pass.draw_state_count = 2;
+        Test_Check(R_SubmitPass(&list, &pass), "the pass of the smoke is valid");
+    }
+    return list;
+}
+
+/** The hard smoke ends in a line at the wall and the soft one does not. Away from the wall both are the same. */
+static void draw_soft(FILE *out) {
+    enum { UPPER = HEIGHT / 2, LOWER = HEIGHT * 3 / 4 };
+    R_CommandList hard = smoke_list(0.0f), soft = smoke_list(25.0f);
+    unsigned char *cut = shoot(&hard), *faded = shoot(&soft);
+    const int rows[2] = {UPPER, LOWER};
+    for (int view = 0; view < 2; ++view) {
+        /* The edges of the smoke itself lie outside of these columns, and at three quarters the wall is 25 units behind it. */
+        const int from = view * WIDTH / 2 + WIDTH * 3 / 16, to = view * WIDTH / 2 + WIDTH * 6 / 16;
+        const int line = largest_step(cut, rows[view], from, to), left = largest_step(faded, rows[view], from, to);
+        const size_t clear_at = ((size_t)rows[view] * WIDTH + (size_t)to) * 3u;
+        (void)printf("view %d: the wall cuts hard smoke by %d levels a pixel and soft smoke by %d\n", view, line, left);
+        Test_Check(line > 150 && left < 20, "no line where the wall cuts soft smoke");
+        Test_Check(abs(cut[clear_at] - faded[clear_at]) <= STEP, "smoke away from the wall shows whole");
+    }
+    Test_Check(fwrite(faded, 1, BYTES, out) == BYTES, "the picture is written");
+    Sys_FreeCapture(cut);
+    Sys_FreeCapture(faded);
+    R_Free(&hard);
+    R_Free(&soft);
+}
+
 static void draw(const char *path) {
     const Sys_Config config = {.application_id = "rage-device-pictures-test", .window_title = "device pictures",
                                .width = WIDTH, .height = HEIGHT, .offscreen = true};
@@ -268,6 +352,7 @@ static void draw(const char *path) {
     draw_large(out);
     draw_fade(FADE, out);
     draw_fade(FADE_THREE_POINT, out);
+    draw_soft(out);
     Sys_Shutdown();
     Test_Check(fclose(out) == 0, "the pictures are stored");
 }

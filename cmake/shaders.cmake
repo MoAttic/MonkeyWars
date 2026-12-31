@@ -64,6 +64,10 @@ file(READ "${shader_fog}" shader_fog_text)
 set(shader_flash "${shader_dir}/weapon_flash.glsl")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_flash}")
 file(READ "${shader_flash}" shader_flash_text)
+# The fade of a clear surface near the scene, which the unit test renderer_soft_depth builds as C.
+set(shader_soft "${shader_dir}/soft_depth.glsl")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${shader_soft}")
+file(READ "${shader_soft}" shader_soft_text)
 file(MAKE_DIRECTORY "${shader_gen}")
 
 # rage_shader_join(<joined file> <prologue text> <body file> <define lines>): writes one whole shader text.
@@ -73,6 +77,7 @@ function(rage_shader_join joined prologue_text body defines)
     string(REPLACE "/* MOTECH_LIGHT_SURFACE */" "${shader_light_text}" body_text "${body_text}")
     string(REPLACE "/* RW_FOG_DEPTH */" "${shader_fog_text}" body_text "${body_text}")
     string(REPLACE "/* RW_WEAPON_FLASH */" "${shader_flash_text}" body_text "${body_text}")
+    string(REPLACE "/* RW_SOFT_DEPTH */" "${shader_soft_text}" body_text "${body_text}")
     # Written only when the text changes: a newer file would compile the shaders and relink every user of the renderer.
     set(joined_text "${prologue_text}\n${defines}${body_text}")
     set(written_text "")
@@ -117,7 +122,8 @@ endfunction()
 set(shader_prologue_gles3 prologue_es3.glsl)
 set(shader_texts_gles3 triangle_vert:triangle.vert triangle_frag:triangle.frag shadow_vert:shadow.vert shadow_frag:shadow.frag)
 set(shader_prologue_gles2 prologue_es2.glsl)
-set(shader_texts_gles2 triangle_es2_vert:triangle.vert triangle_es2_frag:triangle.frag)
+set(shader_texts_gles2 triangle_es2_vert:triangle.vert triangle_es2_frag:triangle.frag depth_es2_vert:shadow.vert
+    depth_es2_frag:shadow.frag)
 function(rage_shaders_es version folder headers)
     file(MAKE_DIRECTORY "${folder}")
     set(prologue "${shader_dir}/${shader_prologue_${version}}")

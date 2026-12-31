@@ -108,6 +108,9 @@ typedef struct R_ModelState {
     R_ImagePlay play;
     R_FogState fog;
     R_BlendMode blend;
+    /* How far before the solid surfaces of the scene the draw starts to fade, in world units (r_soft.h), or 0 for none. Only a
+     * draw that tests depth and blends by alpha or adds its light may set it. */
+    float soft;
     bool zbuffer;
     bool preview; /* a menu portrait or model: it takes its own lights and none of the level behind it */
     bool slides;  /* stands in the left steel door of a menu page and moves with it (R_FrameSlideSet) */

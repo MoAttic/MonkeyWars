@@ -150,7 +150,7 @@ static int register_switch(const char *pack, Pack_List list)
 int Pack_CheatsBind(MoTechCvarRegistry *cvars)
 {
     switches = cvars;
-    Pack_UnlockSources(cvars ? is_on : nullptr, nullptr, nullptr);
+    Pack_UnlockSwitches(cvars ? is_on : nullptr, nullptr);
     for (size_t p = 0; cvars && p < Pack_AdditiveCount(); ++p) {
         const Pack_Additive *pack = Pack_AdditiveAt(p);
         for (size_t l = 0; l < PACK_LIST_COUNT; ++l) {

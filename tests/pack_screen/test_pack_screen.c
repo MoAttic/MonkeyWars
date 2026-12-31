@@ -179,7 +179,7 @@ static void check_locked(void) {
     make(0, 3, 0);
     s_pack.unlocks = steps;
     s_pack.unlock_count = 1;
-    Pack_UnlockSources(nothing_open, nullptr, nullptr);
+    Pack_UnlockSwitches(nothing_open, nullptr);
     Test_Check(!Pack_EntryOpen(&s_pack, PACK_LIST_WEAPONS, "w1") &&
                    Pack_EntryOpen(&s_pack, PACK_LIST_WEAPONS, "w0"),
                "one weapon is locked");
@@ -188,7 +188,7 @@ static void check_locked(void) {
                "the cursor stands on the locked one");
     UI_SceneRow rows[64];
     Test_Check(UI_SceneRows(UI_LAYER_MENU, rows, 64) > 0, "the page has rows");
-    Pack_UnlockSources(nullptr, nullptr, nullptr);
+    Pack_UnlockSwitches(nullptr, nullptr);
 }
 
 /* A part with more entries than its rows hold scrolls by one row, and the other parts stay. */

@@ -112,13 +112,13 @@ static bool step_done(void *user, const char *pack, const char *step) {
  */
 int TrialsFlow_Boot(const char *folder, const MoTechFs *fs) {
     PlayerStore_Open(folder, fs);
-    /* Every entry of a pack stays open until its owner gives the players a switch. */
-    Pack_UnlockSources(nullptr, step_done, nullptr);
+    Pack_UnlockProgress(step_done, nullptr);
     return Trials_AuthoredOpen();
 }
 
 /** Lets go of the maps and the saves. */
 void TrialsFlow_Shutdown(void) {
+    Pack_UnlockProgress(nullptr, nullptr);
     PlayerStore_Close();
     s_run.phase = TRIALS_PHASE_NONE;
     Trials_AuthoredClose();

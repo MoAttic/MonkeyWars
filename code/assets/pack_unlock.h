@@ -19,12 +19,18 @@ typedef bool (*Pack_UnlockAllFn)(void *user, const char *pack, Pack_List list, c
 typedef bool (*Pack_StepDoneFn)(void *user, const char *pack, const char *step);
 
 /**
- * Sets where the answers come from.
- * @param all The Unlock All switch, nullptr for on everywhere.
- * @param done The progress of the steps, nullptr for none done.
- * @param user Handed to both.
+ * Sets who answers for the Unlock All switches. The progress of the steps stays as it is.
+ * @param all The switch, nullptr for on everywhere.
+ * @param user Handed to it.
  */
-void Pack_UnlockSources(Pack_UnlockAllFn all, Pack_StepDoneFn done, void *user);
+void Pack_UnlockSwitches(Pack_UnlockAllFn all, void *user);
+
+/**
+ * Sets who answers for the progress of the steps. The Unlock All switches stay as they are.
+ * @param done The progress, nullptr for none done.
+ * @param user Handed to it.
+ */
+void Pack_UnlockProgress(Pack_StepDoneFn done, void *user);
 
 /**
  * The one question a menu or a draw asks.

@@ -414,22 +414,24 @@ static void unlock_question(void)
     static const Pack_Unlock steps[] = {{.id = "first", .count = 1, .opens = opened, .open_count = 1}};
     const Pack_Additive info = {.id = "fixture", .unlocks = steps, .unlock_count = 1};
     Test_Check(Pack_EntryOpen(&info, PACK_LIST_CHARACTERS, "brute"), "Unlock All is on until a source says otherwise");
-    Pack_UnlockSources(all_off, nullptr, nullptr);
+    Pack_UnlockSwitches(all_off, nullptr);
     Test_Check(!Pack_EntryOpen(&info, PACK_LIST_CHARACTERS, "brute") &&
                    Pack_EntryOpen(&info, PACK_LIST_CHARACTERS, "scout") &&
                    Pack_EntryOpen(&info, PACK_LIST_ARENAS, "brute"),
                "only the entry that a step names is closed");
     static char first[] = "first";
-    Pack_UnlockSources(all_off, done, first);
+    Pack_UnlockProgress(done, first);
     Test_Check(Pack_EntryOpen(&info, PACK_LIST_CHARACTERS, "brute"), "a done step opens it");
-    Pack_UnlockSources(nullptr, nullptr, nullptr);
+    Pack_UnlockSwitches(nullptr, nullptr);
+    Pack_UnlockProgress(nullptr, nullptr);
     Pack_Additive earned = info;
     earned.earned_only[PACK_LIST_CHARACTERS] = true;
     Test_Check(!Pack_EntryOpen(&earned, PACK_LIST_CHARACTERS, "brute") && Pack_EntryOpen(&earned, PACK_LIST_CHARACTERS, "scout"),
                "Unlock All opens no entry of a list that its pack keeps to its steps");
-    Pack_UnlockSources(nullptr, done, first);
+    Pack_UnlockProgress(done, first);
     Test_Check(Pack_EntryOpen(&earned, PACK_LIST_CHARACTERS, "brute"), "a done step does");
-    Pack_UnlockSources(nullptr, nullptr, nullptr);
+    Pack_UnlockSwitches(nullptr, nullptr);
+    Pack_UnlockProgress(nullptr, nullptr);
 }
 
 /* A pack with no entry whose pack.json has the given earned_only. */
@@ -559,7 +561,8 @@ static void check_switch(void)
     put(user, sizeof user, "%s/switch", root);
     pack(user, "packs/alpha/alpha.rompack", "alpha", 2, nullptr);
     pack(user, "packs/beta/beta.rompack", "beta", 1, nullptr);
-    Pack_UnlockSources(nullptr, nullptr, nullptr);
+    Pack_UnlockSwitches(nullptr, nullptr);
+    Pack_UnlockProgress(nullptr, nullptr);
     Pack_AdditiveSetSwitch(is_on, off_packs);
     open_without(user, "");
     const Pack_Additive *const alpha = Pack_AdditiveAt(0);

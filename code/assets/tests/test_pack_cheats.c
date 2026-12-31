@@ -137,6 +137,44 @@ static void check_refusals(const MoTechCvarRegistry *cvars)
 }
 
 /**
+ * Answers as the save of a player who did every step, or none.
+ * @param user Whether they are done.
+ * @param pack Unused.
+ * @param step Unused.
+ * @return True when they are.
+ */
+static bool saved_steps(void *user, const char *pack, const char *step)
+{
+    (void)pack;
+    (void)step;
+    return *(const bool *)user;
+}
+
+/**
+ * Binds the save after the switches, as the start of the game does, then the switches again after the save. Neither takes the
+ * place of the other.
+ * @param cvars The registry of the switches.
+ */
+static void check_save(MoTechCvarRegistry *cvars)
+{
+    static bool done;
+    Pack_UnlockProgress(saved_steps, &done);
+    for (int round = 0; round < 2; ++round) {
+        done = false;
+        Test_Check(Pack_CheatsSet(BOTH, PACK_LIST_CHARACTERS, false) == MOTECH_OK && !Pack_CastOpen(CLOSED_BOTH),
+                   "a switch that is off closes the character whose step is not done");
+        Test_Check(!weapon_open(1), "and a list that its pack keeps to its steps is closed");
+        done = true;
+        Test_Check(Pack_CastOpen(CLOSED_BOTH) && weapon_open(1), "the saved step opens both");
+        done = false;
+        Test_Check(Pack_CheatsSet(BOTH, PACK_LIST_CHARACTERS, true) == MOTECH_OK && Pack_CastOpen(CLOSED_BOTH) && !weapon_open(1),
+                   "Unlock All opens the character alone");
+        Test_Check(Pack_CheatsBind(cvars) == MOTECH_OK, "the switches bind again");
+    }
+    Pack_UnlockProgress(nullptr, nullptr);
+}
+
+/**
  * Binds the switches with no pack, over saved settings and with no settings.
  * @return 0, a failed check exits.
  */
@@ -158,6 +196,7 @@ int main(void)
     check_categories();
     check_turns(cvars);
     check_refusals(cvars);
+    check_save(cvars);
     packs[0].off = true;
     Test_Check(Pack_CheatsCount() == SHOWN - 1 && !strcmp(Pack_CheatsTitle(0), "Part"), "a pack that is off has no tab");
     packs[0].off = false;

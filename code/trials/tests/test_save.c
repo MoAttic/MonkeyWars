@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "assets/pack_unlock.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 #include "test_check.h"
@@ -281,6 +282,57 @@ static void steps_finish(void) {
 }
 
 /**
+ * Answers for an unlock step from a save.
+ * @param user The save.
+ * @param pack The id of the pack.
+ * @param step The id of the step.
+ * @return True when it is done.
+ */
+static bool step_of_save(void *user, const char *pack, const char *step) {
+    return PlayerSave_StepDone(user, pack, step);
+}
+
+/**
+ * Answers that no Unlock All switch is on.
+ * @param user Unused.
+ * @param pack Unused.
+ * @param list Unused.
+ * @param id Unused.
+ * @return False.
+ */
+static bool switches_off(void *user, const char *pack, Pack_List list, const char *id) {
+    (void)user;
+    (void)pack;
+    (void)list;
+    (void)id;
+    return false;
+}
+
+/** A fighter that a step of its pack opens stays open once the file is read again, and is open in the save that earned it alone. */
+static void unlocks_persist(void) {
+    static Pack_Opened opened[] = {{PACK_LIST_CHARACTERS, "brute"}};
+    static const Pack_Unlock steps[] = {{.id = "first", .of = PACK_NEED_WINS, .count = 1, .opens = opened, .open_count = 1}};
+    static const Pack_Additive pack = {.id = "fixture", .unlocks = steps, .unlock_count = 1};
+    s_size = 0;
+    PlayerSave *save = open_save(), *other = nullptr;
+    Pack_UnlockSwitches(switches_off, nullptr);
+    Pack_UnlockProgress(step_of_save, save);
+    Test_Check(!Pack_EntryOpen(&pack, PACK_LIST_CHARACTERS, "brute"), "the fighter starts locked");
+    Test_Check(PlayerSave_CountMatch(save, &pack, 0, true) == MOTECH_OK && Pack_EntryOpen(&pack, PACK_LIST_CHARACTERS, "brute"),
+               "a win unlocks it");
+    save = again(save);
+    Pack_UnlockProgress(step_of_save, save);
+    Test_Check(Pack_EntryOpen(&pack, PACK_LIST_CHARACTERS, "brute"), "it is unlocked after the file is read again");
+    Test_Check(PlayerSave_Open(&k_fs, nullptr, &other) == MOTECH_OK, "another player has a save of its own");
+    Pack_UnlockProgress(step_of_save, other);
+    Test_Check(!Pack_EntryOpen(&pack, PACK_LIST_CHARACTERS, "brute"), "where the fighter is still locked");
+    Pack_UnlockProgress(nullptr, nullptr);
+    Pack_UnlockSwitches(nullptr, nullptr);
+    PlayerSave_Close(other);
+    PlayerSave_Close(save);
+}
+
+/**
  * Tells whether the written file holds a text.
  * @param text The text.
  * @return True when it does.
@@ -348,6 +400,7 @@ int main(void) {
     files_are_kept();
     scores_rank();
     steps_finish();
+    unlocks_persist();
     modes_count();
     mods_keep_a_record();
     return 0;

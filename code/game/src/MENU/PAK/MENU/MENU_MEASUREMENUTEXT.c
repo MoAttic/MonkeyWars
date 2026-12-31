@@ -64,11 +64,11 @@ static u8 *item_text(MenuBuildEntry *text) {
 
 /* The width of a text in a font: by its glyphs, or a fixed width each. */
 static f32 text_width(MenuBuildEntry *text, const TextBoundsFont *font) {
-    const u8 *string = item_text(text);
+    u8 *string = item_text(text);
 
     if (font->kind == 0) {
         const f32 size = font->width;
-        return Menu_MeasureLine((u8 *)string, size, size);
+        return Menu_MeasureLine(string, size, size);
     }
     s32 count = 0;
     while (string != 0 && *string != 0 && *string != '\n') {

@@ -136,6 +136,12 @@ static s32 script_operand(COverlay *m) {
     return *((s32 *)ptr_postinc(&(m->script), (long)sizeof(s32)));
 }
 
+/* The next word of the script as a coordinate or a rate. */
+static f32 script_number(COverlay *m) {
+    const s32 value = script_operand(m);
+    return (f32)value;
+}
+
 static void end_script(COverlay *m, s32 state) {
     m->state = state;
     m->script = (void *)(0);
@@ -145,8 +151,8 @@ static void end_script(COverlay *m, s32 state) {
 static void start_glide(COverlay *m) {
     m->active = 1;
     m->state = 4;
-    m->targetX = (f32)script_operand(m);
-    m->targetY = (f32)script_operand(m);
+    m->targetX = script_number(m);
+    m->targetY = script_number(m);
     const s32 frames = script_operand(m);
     m->rate = frames > 0 ? 1.0f / (f32)frames : 1.0f;
 }
@@ -162,8 +168,8 @@ static bool run_script_command(COverlay *m) {
         end_script(m, 0);
         return false;
     case 1:
-        m->x = (f32)script_operand(m);
-        m->y = (f32)script_operand(m);
+        m->x = script_number(m);
+        m->y = script_number(m);
         return true;
     case 2:
         m->state = 3;
@@ -176,13 +182,13 @@ static bool run_script_command(COverlay *m) {
         m->active = 1;
         m->state = 5;
         m->velY = 0.0f;
-        m->accelY = (f32)script_operand(m) * (1.0f / 65536.0f);
+        m->accelY = script_number(m) * (1.0f / 65536.0f);
         return false;
     case 5:
         m->active = 1;
         m->state = 6;
         m->velX = 0.0f;
-        m->accelX = (f32)script_operand(m) * (1.0f / 65536.0f);
+        m->accelX = script_number(m) * (1.0f / 65536.0f);
         return false;
     default:
         end_script(m, 1);

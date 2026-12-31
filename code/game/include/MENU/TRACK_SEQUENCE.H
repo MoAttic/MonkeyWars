@@ -6,8 +6,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "TYPES.H"
 #include "RENDER/GETPACKSECTION.H"
-
-extern CVector3 Track_EvaluateCameraSpline(SplineNode *keys, s32 count, f32 t);
+#include "MENU/TRACK_LOADTRACKSEQUENCE.H"
 
 /* Samples the current record's clip sequence at time t: walks clip list 0 accumulating each clip's end time (the time of
    its last 0x24-byte key) until the clip spanning t is found or the ends are passed, then evaluates that clip's keys of

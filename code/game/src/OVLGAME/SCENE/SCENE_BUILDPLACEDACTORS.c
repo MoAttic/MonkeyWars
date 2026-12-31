@@ -162,7 +162,7 @@ static void check_actor_section(const LevelNode *node, s32 packSize) {
 }
 
 /* Finds the start places of the level, choosing the selection by the first record when none is chosen yet. */
-static s32 find_spawns(Shared_World *world, const LevelNode *node, Shared_Placed *spawns) {
+static s32 find_spawns(Shared_World *world, LevelNode *node, Shared_Placed *spawns) {
     if (world->selectionFlags == 0 && node->count > 0) {
         world->selectionValues[0] =
             Scene_FindNearestPlacedObject(world, node->records[0].vec4, world->level, &world->selectionSpawn);

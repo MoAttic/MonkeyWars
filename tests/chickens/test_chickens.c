@@ -2,6 +2,7 @@
 /* The wandering chickens over a faked world: how many a match starts with, where they walk, what a ledge does to them, who is
  * counted for a kill and when a dead one comes back. */
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "TYPES.H"
@@ -18,7 +19,7 @@
 #include "ENGINE/SCENE_DRAWTRANSITIONCOLOROVERLAY.H"
 #include "PORT/CHICKEN.H"
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/NET_SEAM.H"
+#include "PORT/GAME_OPTIONS.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "test_check.h"
 
@@ -37,7 +38,7 @@ static int s_floor, s_random, s_listed, s_splashes, s_cries, s_cvar;
 static f32 s_far_floor; /* the height of the floor past x = 0 is this, so a ledge can stand in the way */
 static s32 s_animation;
 
-int Sys_CvarInt(MoTechCvarRegistry *registry, const char *name, int *value) {
+int Sys_CvarInt(const MoTechCvarRegistry *registry,const char *name, int *value) {
     (void)registry;
     Test_Check(strcmp(name, "g_chickens") == 0, "the only setting read is g_chickens");
     *value = s_cvar;

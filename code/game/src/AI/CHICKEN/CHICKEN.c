@@ -178,8 +178,10 @@ void Chickens_Clear(void) {
 void Chickens_MatchStart(Shared_World *world) {
     Chickens_Clear();
     const int wanted = G_OptionInt("g_chickens");
+    const bool unwanted = g_netSeam != nullptr || wanted <= 0;
     /* The menus load a level behind them too, with nobody in play. That is no match. */
-    if (g_netSeam != nullptr || wanted <= 0 || g_gameSettings.local == 0 || g_gameSession.menu->m_ActiveList.count == 0) {
+    const bool backdrop = g_gameSettings.local == 0 || g_gameSession.menu->m_ActiveList.count == 0;
+    if (unwanted || backdrop) {
         return;
     }
     find_spots(world);

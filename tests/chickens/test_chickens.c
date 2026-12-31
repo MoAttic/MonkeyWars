@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The wandering chickens over a faked world: which level loads are a match, how many it starts with, where they walk, what a ledge does to them, who is
- * counted for a kill and when a dead one comes back. */
+/* The wandering chickens over a faked world: which level loads are a match, how many chickens it starts with, where they
+ * walk, what a ledge does to them, who is counted for a kill and when a dead one comes back. */
 #include <math.h>
 #include <setjmp.h>
 #include <stdlib.h>

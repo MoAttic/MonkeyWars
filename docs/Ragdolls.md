@@ -73,7 +73,12 @@ A dead body has no balance. One that still stands once the hold is gone is tippe
 in four seconds, until its highest limb is down. One that kneels or sits is tipped too. Without that the physics puts a body that hardly moves to sleep on its feet.
 
 A shove slides a body along in its animation, and it brakes. A hit that lifts it faster than one metre in a second, a wall or a
-ceiling that its trunk runs into and an edge it slides over let go of it before its release. A limb may graze a wall.
+ceiling that its hips run into and an edge it slides over let go of it before its release. A limb may graze a wall.
+
+A clip carries the hips up to 0.9 m from where the fighter stood. The trunk stops at a wall on that way while the clip plays on. The box
+of the hips may be long, as that of the raptor, which also holds its tail. A fighter that dies with its back to a wall has such a box in it,
+and the body leaves the wall at 3 metres a second. The joint of the hips tells on which side of a wall a body is, and never the
+middle of a box.
 
 Each fall names its clip and the release marks of the game (`FighterFall.clip` and `FighterFall.marks`), and the
 `motech_death_stage` of MoTech says in each frame whether the animation still holds the body whole. Each death of a base

@@ -88,6 +88,7 @@ static const RagdollHandoffConfig HANDOFF = {.follow_rate = 15.0f, /* a gap is g
 constexpr float GROUND_BELOW = 0.4f; /* metres under its feet where a held body still finds ground */
 constexpr float STANDING_LEAST = 1.0f; /* metres, for one that died low */
 constexpr float FLOOR_LEAST = 0.7f; /* the height of the normal of a floor. A steeper face is a wall */
+constexpr float CLEAR_SPEED = 3.0f; /* metres in a second that a body leaves a wall it died in at */
 constexpr float SLID_LEAST = 0.01f; /* metres. A body that slid less still is where its animation has it */
 constexpr float STANDS_WITHIN = 0.1f; /* metres over the ground of its animation where a limb still stands on it */
 
@@ -102,7 +103,8 @@ typedef struct Held {
     bool on;
     uint32_t frames;       /* built frames it played */
     MoTechVec3 slide;      /* the level speed that pushes gave it */
-    MoTechVec3 slid;       /* how far that took it from the animation */
+    MoTechVec3 slid;       /* how far that and the walls took it from the animation */
+    float sunk;            /* metres that its trunk may still be in a wall. It died in it that deep */
     MoTechVec3 given[MOTECH_RAGDOLL_MAX_JOINTS]; /* the speed each bone was placed with */
     MoTechPose before[MOTECH_SKELETON_MAX_JOINTS], now[MOTECH_SKELETON_MAX_JOINTS]; /* the joints in the world */
 } Held;
@@ -128,7 +130,9 @@ struct FighterDoll {
     MoTechVec3 led; /* where the last animation had the root */
     float standing; /* how far the highest limb was over the ground in the first one */
     MoTechVec3 died; /* where the root was then */
-    MoTechVec3 outside; /* where the root was last, on the open side of the level */
+    /* A place of the body on the open side of the level. While the animation holds it that is the joint of its hips, which stays
+     * with the fighter that no wall lets in. The middle of the box of the hips may lie far behind it, with a tail or a cloak in it. */
+    MoTechVec3 outside;
     bool driven;    /* there was one */
     bool freed;     /* the animation holds its root no more */
     bool rests;
@@ -565,10 +569,15 @@ static int enter_world(FighterDoll *doll, const MoTechRagdollJoint *joints) {
     return dolls->api->ragdoll_contacts(dolls->world, doll->ragdoll, touches, doll->source->bone_count);
 }
 
+/* The joint of the hips. */
+static MoTechVec3 hips_of(const FighterDoll *doll, const MoTechPose *joints) {
+    return joints[doll->source->bones[0].joint].position;
+}
+
 /* Starts the ragdoll, lays the level under it and notes the speed of each bone, so a push stands out. */
 static int make_doll(FighterDoll *doll, const FighterFall *fall, const MoTechRagdollJoint *joints) {
     FighterDolls *dolls = doll->dolls;
-    doll->outside = joints[0].body.position;
+    doll->outside = hips_of(doll, fall->current);
     int status = start_blend(doll, fall);
     if (status == MOTECH_OK) {
         status = enter_world(doll, joints);
@@ -826,7 +835,7 @@ static int place_bodies(FighterDoll *doll) {
             return status;
         }
     }
-    doll->outside = compose(held->now[doll->source->bones[0].joint], doll->source->bones[0].box).position;
+    doll->outside = hips_of(doll, held->now);
     return MOTECH_OK;
 }
 
@@ -888,9 +897,8 @@ static MoTechVec3 weight_of(const FighterDoll *doll, const MoTechPose *joints) {
 /* 1 when the trunk goes into no wall or ceiling on its way to the next places. A limb may graze one, as that of a living
  * fighter does. The floor stops nobody: the animation lies on it. */
 static int way_is_free(const FighterDoll *doll, const MoTechPose *next) {
-    const Pack_DollBone *hips = &doll->source->bones[0];
-    const MoTechVec3 from[] = {compose(doll->held.now[hips->joint], hips->box).position, weight_of(doll, doll->held.now)};
-    const MoTechVec3 to[] = {compose(next[hips->joint], hips->box).position, weight_of(doll, next)};
+    const MoTechVec3 from[] = {hips_of(doll, doll->held.now), weight_of(doll, doll->held.now)};
+    const MoTechVec3 to[] = {hips_of(doll, next), weight_of(doll, next)};
     for (size_t i = 0; i < sizeof(from) / sizeof(from[0]); i++) {
         MoTechRayHit face;
         const int found = way_in(doll->dolls, from[i], to[i], &face);
@@ -904,13 +912,97 @@ static int way_is_free(const FighterDoll *doll, const MoTechPose *next) {
     return 1;
 }
 
+/* Moves every joint of a pose. */
+static void shift(const FighterDoll *doll, MoTechPose *joints, MoTechVec3 way) {
+    for (uint32_t j = 0; j < doll->source->joint_count; j++) {
+        joints[j].position = motech_vec3_add(joints[j].position, way);
+    }
+}
+
+/* How far one corner of a box is in a wall, seen from an open place, as the level way out of it. A floor and a ceiling are no walls. */
+static int corner_in_wall(const FighterDoll *doll, MoTechVec3 open, MoTechVec3 corner, MoTechVec3 *out) {
+    MoTechRayHit face;
+    *out = motech_vec3(0.0f, 0.0f, 0.0f);
+    const int found = way_in(doll->dolls, open, corner, &face);
+    if (found != 1) {
+        return found;
+    }
+    const float level = hypotf(face.normal.x, face.normal.z);
+    if (fabsf(face.normal.y) >= FLOOR_LEAST || level <= 0.0f) {
+        return MOTECH_OK;
+    }
+    const float deep = motech_vec3_dot(motech_vec3_sub(face.point, corner), face.normal) / level;
+    *out = motech_vec3_scale(motech_vec3(face.normal.x / level, 0.0f, face.normal.z / level), fmaxf(deep, 0.0f));
+    return MOTECH_OK;
+}
+
+/* The level way that takes the deepest corner of the trunk out of a wall, seen from an open place. Zero when none is in one. */
+static int trunk_in_wall(const FighterDoll *doll, MoTechVec3 open, const MoTechPose *joints, MoTechVec3 *out) {
+    *out = motech_vec3(0.0f, 0.0f, 0.0f);
+    for (uint32_t i = 0; i < doll->source->bone_count; i++) {
+        const Pack_DollBone *bone = &doll->source->bones[i];
+        if (bone->parent >= 0 && bone->anatomy != MOTECH_ANATOMY_SPINE) {
+            continue;
+        }
+        const MoTechPose box = compose(joints[bone->joint], bone->box);
+        for (unsigned c = 0; c < 8; c++) {
+            const MoTechVec3 own = {(c & 1u) != 0 ? bone->half.x : -bone->half.x, (c & 2u) != 0 ? bone->half.y : -bone->half.y,
+                                    (c & 4u) != 0 ? bone->half.z : -bone->half.z};
+            MoTechVec3 way;
+            const int status = corner_in_wall(doll, open, compose(box, (MoTechPose){own, motech_quat_identity()}).position, &way);
+            if (status < 0) {
+                return status;
+            }
+            if (motech_vec3_length(way) > motech_vec3_length(*out)) {
+                *out = way;
+            }
+        }
+    }
+    return MOTECH_OK;
+}
+
+/* Keeps the trunk of the next places out of the walls. A clip carries the hips far from where the fighter stood, so the body stops
+ * at the wall while the clip plays on. A body that died with its back in a wall leaves it at an even speed. */
+static int clear_walls(FighterDoll *doll, MoTechPose *next, MoTechVec3 *slid) {
+    enum { WALLS = 2 }; /* that meet in a corner */
+    Held *held = &doll->held;
+    held->sunk = fmaxf(held->sunk - CLEAR_SPEED * doll->frame, 0.0f);
+    for (int wall = 0; wall < WALLS; wall++) {
+        MoTechVec3 way;
+        const int status = trunk_in_wall(doll, doll->outside, next, &way);
+        const float deep = motech_vec3_length(way);
+        if (status != MOTECH_OK || deep <= held->sunk) {
+            return status;
+        }
+        way = motech_vec3_scale(way, (deep - held->sunk) / deep);
+        shift(doll, next, way);
+        *slid = motech_vec3_add(*slid, way);
+    }
+    return MOTECH_OK;
+}
+
+/* Takes the last two places of the animation out of a wall that the trunk is still in. True when they moved. */
+static int leave_wall(FighterDoll *doll, bool *moved) {
+    MoTechVec3 way;
+    const int status = trunk_in_wall(doll, doll->outside, doll->held.now, &way);
+    *moved = status == MOTECH_OK && motech_vec3_length(way) > 0.0f;
+    if (*moved) {
+        shift(doll, doll->held.now, way);
+        shift(doll, doll->held.before, way);
+    }
+    return status;
+}
+
 /* Makes the ragdoll anew from the last two places of the animation, so it starts in that pose and with that speed. What
  * pushed the body in this frame goes on top. */
 static int let_go(FighterDoll *doll, const MoTechVec3 *shoves) {
     Held *held = &doll->held;
     held->on = false;
-    if (held->frames == 0) {
-        return MOTECH_OK; /* it still is the ragdoll it began as */
+    bool moved;
+    const int left = leave_wall(doll, &moved);
+    const bool as_begun = held->frames == 0 && !moved;
+    if (left != MOTECH_OK || as_begun) {
+        return left; /* it still is the ragdoll it began as */
     }
     const FighterFall fall = {
         .source = doll->source, .previous = held->before, .current = held->now, .rate = doll->rate};
@@ -934,7 +1026,7 @@ static int let_go(FighterDoll *doll, const MoTechVec3 *shoves) {
         }
     }
     seat_riders(doll, &fall);
-    doll->outside = joints[0].body.position;
+    doll->outside = hips_of(doll, held->now);
     doll->handoff.given = joints[0].body.velocity;
     return status;
 }
@@ -968,7 +1060,8 @@ static int follow(FighterDoll *doll, const MoTechPose *animation, MoTechVec3 fee
         next[j] = (MoTechPose){motech_vec3_add(motech_vec3_add(animation[j].position, feet), slid), animation[j].rotation};
     }
     if (free == 1) {
-        free = way_is_free(doll, next);
+        status = clear_walls(doll, next, &slid);
+        free = status == MOTECH_OK ? way_is_free(doll, next) : status;
     }
     if (free != 1) {
         return free < 0 ? free : let_go(doll, shoves);
@@ -991,8 +1084,13 @@ static int begin(FighterDoll *doll, const MoTechPose *animation, MoTechVec3 feet
     doll->held.on = true; /* a mark of 0 lets go in the first frame */
     for (uint32_t j = 0; j < doll->source->joint_count; j++) {
         doll->held.now[j] = (MoTechPose){motech_vec3_add(animation[j].position, feet), animation[j].rotation};
+        doll->held.before[j] = doll->held.now[j];
     }
-    return FighterDoll_Middle(doll, &doll->died);
+    doll->outside = hips_of(doll, doll->held.now);
+    MoTechVec3 way;
+    const int status = trunk_in_wall(doll, doll->outside, doll->held.now, &way);
+    doll->held.sunk = motech_vec3_length(way);
+    return status != MOTECH_OK ? status : FighterDoll_Middle(doll, &doll->died);
 }
 
 /* The drive strength of each bone from its share of the blend. Legs that stay stiff would hold the body up on their own,

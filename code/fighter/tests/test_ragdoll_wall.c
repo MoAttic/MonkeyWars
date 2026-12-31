@@ -2,8 +2,8 @@
 /**
  * @file test_ragdoll_wall.c
  * @brief Whole bodies over the real physics that die beside a wall or a pillar while their death animation pulls the hips into
- * it, with the hips of a person and with those of a raptor, whose box also holds the tail. Each comes to lie on the floor, and
- * no part of it stays in the solid.
+ * it, with the hips of a person, with broad ones and with those of a raptor, whose box also holds the tail. Each comes to lie on
+ * the floor, and no part of it stays in the solid. While the clip plays, its trunk goes no deeper into it than where it died.
  */
 #include <math.h>
 #include <stdio.h>
@@ -25,7 +25,7 @@ static constexpr float TALL = 12.0f;       /* metres of the solid over the floor
 static constexpr float PULLED = 0.25f;     /* seconds in which the clip carries the hips away */
 static constexpr float IN_SOLID = 0.05f;   /* metres of a corner that count as in the solid */
 static constexpr float LIES_BELOW = 0.6f;  /* metres over the floor of the hips of a body that lies */
-enum { DRIVEN_TICKS = 90, SETTLE_TICKS = 480, HEADINGS = 4, GAPS = 2, CORNERS = 20, INDICES = 30 };
+enum { HELD_TICKS = 20, TRUNK = 2, DRIVEN_TICKS = 90, SETTLE_TICKS = 480, HEADINGS = 4, GAPS = 2, CORNERS = 20, INDICES = 30 };
 
 /* A block that stands on the floor behind the figure. Its front lies across z. */
 typedef struct Solid {
@@ -40,7 +40,7 @@ typedef struct Kind {
     float behind, half; /* metres that the middle of the hips box lies behind its joint, and half its length */
     float pull;
 } Kind;
-static const Kind KINDS[] = {{"person", 0.0f, 0.12f, 0.38f}, {"raptor", 0.6f, 0.7f, 0.87f}};
+static const Kind KINDS[] = {{"person", 0.0f, 0.12f, 0.38f}, {"broad one", 0.35f, 0.45f, 0.38f}, {"raptor", 0.6f, 0.7f, 0.87f}};
 
 static Solid s_solid;
 static float s_front; /* z of the front */
@@ -114,18 +114,19 @@ static void make_runner(Runner *runner, const Kind *kind, float heading) {
                                      .bone_count = FIGURE_BONES};
 }
 
-/* How a body ends: its deepest corner in the solid, the height of its hips and whether it sleeps. */
+/* How a body ends: its deepest corner in the solid, the height of its hips and whether it sleeps. pulled is how much deeper than at
+ * its death the clip took the trunk. */
 typedef struct End {
-    float deepest, hips;
+    float deepest, hips, pulled;
     uint32_t bone;
     bool rests;
 } End;
 
-static End end_of(const Runner *runner, const FighterDoll *doll) {
+static End end_of(const Runner *runner, const FighterDoll *doll, uint32_t bones) {
     MoTechPose joints[FIGURE_BONES];
     End end = {.rests = FighterDoll_Rests(doll)};
     Test_Check(FighterDoll_Joints(doll, joints, FIGURE_BONES) == MOTECH_OK, "the joints of a body");
-    for (uint32_t b = 0; b < FIGURE_BONES; ++b) {
+    for (uint32_t b = 0; b < bones; ++b) {
         const Pack_DollBone *bone = &runner->bones[b];
         for (unsigned c = 0; c < 8; ++c) {
             const MoTechVec3 corner = {(c & 1u) != 0 ? bone->half.x : -bone->half.x, (c & 2u) != 0 ? bone->half.y : -bone->half.y,
@@ -158,14 +159,20 @@ static End dies(const MoTechPhysicsApi *api, const Runner *runner, const Kind *k
     Test_Check(FighterDolls_Create(api, ground_in, &dolls) == MOTECH_OK, "a world");
     const FighterFall fall = {&runner->fighter, runner->bind, runner->bind, RATE, nullptr, &UNMARKED, 0};
     Test_Check(FighterDoll_Start(dolls, &fall, &doll) == MOTECH_OK, "a body");
+    const float died = end_of(runner, doll, TRUNK).deepest;
+    float pulled = 0.0f;
     for (int t = 0; t < SETTLE_TICKS && !FighterDoll_Rests(doll); ++t) {
         clip_at(runner, kind, heading, (float)t * TICK, animation);
         if (t < DRIVEN_TICKS) {
             Test_Check(FighterDoll_Drive(doll, animation, motech_vec3(0.0f, 0.0f, 0.0f), FIGURE_BONES) == MOTECH_OK, "a drive");
         }
         Test_Check(FighterDolls_Step(dolls, TICK) == MOTECH_OK, "a step");
+        if (t < HELD_TICKS) {
+            pulled = fmaxf(pulled, end_of(runner, doll, TRUNK).deepest - died);
+        }
     }
-    const End end = end_of(runner, doll);
+    End end = end_of(runner, doll, FIGURE_BONES);
+    end.pulled = pulled;
     FighterDolls_Destroy(dolls);
     return end;
 }
@@ -176,7 +183,7 @@ int main(void) {
     MoTechJolt *jolt = nullptr;
     Test_Check(motech_jolt_create(&jolt) == MOTECH_OK, "the physics plugin");
     const MoTechPhysicsApi *api = motech_jolt_api(jolt);
-    int in_solid = 0, hangs = 0, falls = 0;
+    int in_solid = 0, hangs = 0, sunk = 0, falls = 0;
     for (size_t s = 0; s < sizeof SOLIDS / sizeof SOLIDS[0]; ++s) {
         s_solid = SOLIDS[s];
         for (int i = 0; i < (int)(sizeof KINDS / sizeof KINDS[0]) * GAPS * HEADINGS; ++i) {
@@ -185,19 +192,21 @@ int main(void) {
             s_front = -gap;
             make_runner(&runner, kind, heading);
             const End end = dies(api, &runner, kind, heading);
-            const bool stuck = end.deepest > IN_SOLID, hung = end.hips > LIES_BELOW;
+            const bool stuck = end.deepest > IN_SOLID, hung = end.hips > LIES_BELOW, pulled = end.pulled > IN_SOLID;
             ++falls;
             in_solid += stuck;
             hangs += hung;
-            if (stuck || hung) {
-                (void)printf("a %s %.2f m before a %s at %.1f rad: bone %u lies %.2f m in it, the hips are %.2f m up, %s\n", kind->name,
-                             (double)gap, s_solid.name, (double)heading, end.bone, (double)end.deepest, (double)end.hips,
+            sunk += pulled;
+            if (stuck || hung || pulled) {
+                (void)printf("a %s %.2f m before a %s at %.1f rad: bone %u lies %.2f m in it, the clip took the trunk %.2f m deeper, the hips are %.2f m up, %s\n", kind->name,
+                             (double)gap, s_solid.name, (double)heading, end.bone, (double)end.deepest, (double)end.pulled, (double)end.hips,
                              end.rests ? "at rest" : "still moving");
             }
         }
     }
     motech_jolt_destroy(jolt);
-    (void)printf("%d of %d bodies stay in the solid, %d hang over the floor\n", in_solid, falls, hangs);
+    (void)printf("%d of %d bodies stay in the solid, %d hang over the floor, %d were pulled into it\n", in_solid, falls, hangs, sunk);
+    Test_Check(sunk == 0, "no clip pulls a trunk deeper into a wall or a pillar");
     Test_Check(in_solid == 0, "no part of a body stays in a wall or a pillar");
     Test_Check(hangs == 0, "every body comes down to the floor");
     return 0;

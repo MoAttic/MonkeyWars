@@ -2298,13 +2298,14 @@ static bool runner_last(RunnerRenderFrame *out) {
 }
 
 /**
- * Tells the clock of the engine when the picture just made loaded something: a level, a model, or a texture or a pipeline
- * that the GPU got for the first time, as when a bay of a menu first shows a fighter.
+ * The one place that tells the clock of the engine when the picture just made loaded something: a level, a model, the rig of
+ * a pack fighter, or a texture or a pipeline that the GPU got for the first time, as when a bay first shows a fighter. A new
+ * kind of 3D load adds its count here.
  */
 static void note_loads(void) {
     static uint64_t seen;
     R_RenderStats stats = {0};
-    uint64_t loads = Scene_LevelLoads() + R_ModelsMade();
+    uint64_t loads = Scene_LevelLoads() + R_ModelsMade() + Fighter_LooksMade();
     if (Sys_GetRenderStats(&stats))
         loads += stats.textures_made + stats.pipelines_made;
     if (loads != seen)

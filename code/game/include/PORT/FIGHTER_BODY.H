@@ -66,4 +66,10 @@ bool Fighter_Shoots(const struct SharedPlayer *player);
 /* The solid triangles whose box meets a box, in metres, counter clockwise from outside. The arrays live until the next call. */
 bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out);
 
+/**
+ * Counts the pack fighters made ready with their rigs since the program started, those let go of since then too.
+ * @return The count.
+ */
+uint64_t Fighter_LooksMade(void);
+
 #endif

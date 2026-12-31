@@ -819,7 +819,7 @@ static int folders_step(void *context) {
     return 0;
 }
 
-static uint64_t stub_level_loads, stub_models_made;
+static uint64_t stub_level_loads, stub_models_made, stub_looks_made;
 static R_RenderStats stub_stats;
 static int stub_loads_noted;
 EDGE_STUB(uint64_t, Scene_LevelLoads, void) {
@@ -827,6 +827,9 @@ EDGE_STUB(uint64_t, Scene_LevelLoads, void) {
 }
 EDGE_STUB(uint64_t, R_ModelsMade, void) {
     return stub_models_made;
+}
+EDGE_STUB(uint64_t, Fighter_LooksMade, void) {
+    return stub_looks_made;
 }
 EDGE_STUB(bool, Sys_GetRenderStats, R_RenderStats *stats) {
     *stats = stub_stats;
@@ -861,6 +864,10 @@ static int loads_step(void *context) {
     stub_stats.frames_drawn = 9;
     frame_picture(0);
     Test_Check(stub_loads_noted == 4, "a picture that made a pipeline, and not one that only drew");
+    stub_looks_made = 1;
+    frame_picture(0);
+    frame_picture(0);
+    Test_Check(stub_loads_noted == 5, "a picture that made a pack fighter ready");
     return 0;
 }
 

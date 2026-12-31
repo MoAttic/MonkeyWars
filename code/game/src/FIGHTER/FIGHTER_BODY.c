@@ -113,6 +113,7 @@ static Seat s_seats[SEATS], s_bays[BAYS];
 /* The looks held loaded: one for every wearer and a few more, so a player who steps back does not wait for a load. */
 enum { LOOKS_KEPT = SEATS + BAYS + 4 };
 static size_t s_looks_loaded;
+static uint64_t s_looks_made; /* since the program started, dropped ones too */
 static uint32_t s_look_turn;
 /* The built frames a bay rests on a character before its look is loaded: a third of a second. */
 enum { PORTRAIT_REST_FRAMES = 10 };
@@ -322,6 +323,11 @@ static void take_look(void) {
     look->top = s_reading.top;
     look->used = ++s_look_turn;
     s_looks_loaded++;
+    s_looks_made++;
+}
+
+uint64_t Fighter_LooksMade(void) {
+    return s_looks_made;
 }
 
 void Fighter_DropReading(void) {

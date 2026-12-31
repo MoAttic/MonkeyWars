@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "TYPES.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/RESIDENTSTATE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
@@ -20,6 +21,7 @@ ResidentState g_artsendTextureSelection;
 s32 g_artsendNextTextureHoldCount;
 s32 g_artsendPreviousPageHoldCount;
 void *g_cinemaSequenceState;
+GameSession g_gameSession; /* no sequence runs here, so no camera of it is moved */
 
 static Shared_MenuContext s_context;
 static jmp_buf s_stopped;

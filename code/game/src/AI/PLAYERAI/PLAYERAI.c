@@ -71,6 +71,7 @@
 #include "PORT/PLAYER_BODY.H"
 #include "PORT/PLAYER_EYE.H"
 #include "AI/PLAYERAI/PLAYERAI.H"
+#include "../PLAYER/PLAYERAI_SHARED.H"
 
 /* 802192C0.CPP */
 /* Steps an animation cursor one frame: looks up the clip in g_world_AchieveUpdateresultsscreen, keeps the previous frame,
@@ -235,30 +236,45 @@ static inline char *killMessage(SharedPlayer *player) {
     return (char *)player->effectPayload + (ptrdiff_t)player->messageNext * PLAYER_KILL_MESSAGE_SIZE;
 }
 
+static void showKillMessage(SharedPlayer *player) {
+    if (((uintptr_t)(player->view))) {
+        Gsky_PostScaledScreenMessage(g_gameSession.players, ((void *)(player->view)), killMessage(player), 1.5f);
+    }
+}
+
+/* Shows one line that names the other player of the fall. */
+static void showKillLineAbout(SharedPlayer *player, void *text, const SharedPlayer *other) {
+    Player_ComposeKillLine(killMessage(player), PLAYER_KILL_MESSAGE_SIZE, reactionText(text, &g_gameSettings),
+                           Fighter_Label(other->record));
+    showKillMessage(player);
+}
+
+static void showKillFollowup(SharedPlayer *player, void *text) {
+    CopyString(killMessage(player), reactionText(text, &g_gameSettings));
+    showKillMessage(player);
+}
+
+static void showCaptureFlagKill(SharedPlayer *a, SharedPlayer *b) {
+    showKillLineAbout(a, (void *)&g_captureFlagKillerMessage, b);
+    nextMessage(&a->messageNext);
+    showKillFollowup(a, (void *)&g_captureFlagKillerFollowupMessage);
+    nextMessage(&a->messageNext);
+    showKillLineAbout(b, (void *)&g_tagVictimMessage, a);
+    nextMessage(&b->messageNext);
+    showKillFollowup(b, (void *)&g_captureFlagVictimFollowupMessage);
+}
+
 void Player_PostKillMessages(SharedPlayer *a,SharedPlayer *b,Shared_ReactionInteraction *unused) {
     (void)unused;
-    Shared_Game *settings = &g_gameSettings;
-    if (!settings->local) return;
+    if (!g_gameSettings.local) return;
     if (a!=b) {
         if (!G_IsHunted(a->record)) return;
         if (G_FragTagRuns()) {
-            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagKillerMessage, settings), Fighter_Label(b->record));
-            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
+            showKillLineAbout(a, (void *)&g_tagKillerMessage, b);
             nextMessage(&a->messageNext);
-            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagVictimMessage, settings), Fighter_Label(a->record));
-            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
+            showKillLineAbout(b, (void *)&g_tagVictimMessage, a);
         } else {
-            Player_ComposeKillLine(killMessage(a), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_captureFlagKillerMessage, settings), Fighter_Label(b->record));
-            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
-            nextMessage(&a->messageNext);
-            CopyString(killMessage(a), reactionText((void *)&g_captureFlagKillerFollowupMessage, settings));
-            if (((uintptr_t)(a->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(a->view)),killMessage(a),1.5f);
-            nextMessage(&a->messageNext);
-            Player_ComposeKillLine(killMessage(b), PLAYER_KILL_MESSAGE_SIZE, reactionText((void *)&g_tagVictimMessage, settings), Fighter_Label(a->record));
-            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
-            nextMessage(&b->messageNext);
-            CopyString(killMessage(b), reactionText((void *)&g_captureFlagVictimFollowupMessage, settings));
-            if (((uintptr_t)(b->view))) Gsky_PostScaledScreenMessage(g_gameSession.players,((void *)(b->view)),killMessage(b),1.5f);
+            showCaptureFlagKill(a, b);
         }
     }
     nextMessage(&b->messageNext);
@@ -278,317 +294,282 @@ int Playerai_IsPlayerInactive(void *);
 void Particle_ReleaseOwnerListOneEffects(void *, void *);
 
 
+static void Playerai_SlowDown(SharedPlayer *player) {
+    const f32 slowed = player->timeScale + g_playerDamageStunIncrement[0];
+    player->timeScale = slowed < g_playerMinimumAccumulatedStun ? g_playerMinimumAccumulatedStun : slowed;
+}
+
+/* A player who takes these hits as health gains them up to the maximum instead of losing them. */
+static void Playerai_AbsorbAsHealth(SharedPlayer *player, struct Shared_ReactionInteraction *packet) {
+    if (!((u32)player->fxFlags & 0x1000u)) {
+        return;
+    }
+    if (player->health > 0) {
+        const s32 healed = player->health + packet->damage;
+        s32 most = Player_GetMaxHealth(player);
+        if (healed < most) {
+            most = healed;
+        }
+        player->health = most;
+    }
+    packet->damage = 0;
+}
+
+/* Whether a projectile of this model only stuns. */
+static bool Playerai_OnlyStuns(s32 model) {
+    static const s16 stunners[] = {1051, 1052, 1053, 1245, 1246, 1247};
+    for (size_t i = 0; i < sizeof stunners / sizeof stunners[0]; i++) {
+        if (stunners[i] == model) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* What the kind of a projectile does before its damage counts. Returns false for one that only stuns. */
+static bool Playerai_ApplyProjectileKind(SharedPlayer *player, struct Shared_ReactionInteraction *packet) {
+    const LevelActor *object = packet->sourceObject;
+
+    if (object == 0 || object->kind != 2) {
+        return true;
+    }
+    if (Playerai_OnlyStuns((s32)object->modelIndex)) {
+        if (player->health > 0) {
+            Playerai_ApplyStun(player, 2.5f);
+        }
+        return false;
+    }
+    switch ((s32)object->modelIndex) {
+    case 1029:
+    case 1242:
+        if (player->health > 0) {
+            Playerai_SlowDown(player);
+        }
+        packet->damage = 256;
+        break;
+    case 1026:
+    case 1028:
+    case 1084:
+        Playerai_AbsorbAsHealth(player, packet);
+        break;
+    case 1074:
+    case 1251:
+        packet->damage = 0;
+        break;
+    default:
+        break;
+    }
+    return true;
+}
+
+/* The kind of hit that the ground or the state of a player forces, or -1. */
+static s32 Playerai_ForcedDamageKind(const SharedPlayer *player) {
+    s32 kind = -1;
+    u16 *sourceHandle = ((u16 *)(player->actor.model));
+
+    if (sourceHandle != 0) {
+        const Shared_Surface *sourceFlags = Scene_GetModelRecordByIndexPointer(&g_world, sourceHandle);
+        if (sourceFlags != 0 && ((u32)sourceFlags->flags52 & 0x40u)) {
+            kind = 23;
+        }
+    }
+    if (player->actionState == 32) {
+        kind = 32;
+    }
+    return kind;
+}
+
+/* The player or device owner that a projectile credits, counted for the reward of an explosive. */
+static SharedPlayer *Playerai_ProjectileOwnerPlayer(const LevelActor *projectile) {
+    SharedPlayer *owner = ((const Shared_Particle *)projectile)->owner;
+
+    if (owner->actor.kind != 1) {
+        return 0;
+    }
+    if ((u32)owner->actor.flags & 0x300000u) {
+        return owner;
+    }
+    if (owner->actor.type == 1036) {
+        return ((SharedPlayer *)(owner->actor.behavior.animation));
+    }
+    return 0;
+}
+
+/* Credits a projectile's owner and turns the hit player by the side the projectile came from. */
+static SharedPlayer *Playerai_CreditProjectile(const SharedPlayer *attacker, SharedPlayer *damaged,
+                                               const LevelActor *projectile, bool wasAlive) {
+    if (((const Shared_Particle *)projectile)->owner == 0) {
+        return 0;
+    }
+    SharedPlayer *credited = Playerai_ProjectileOwnerPlayer(projectile);
+    const u16 type = (u16)projectile->modelIndex;
+    const bool explosive = type == 1003 || type == 1046;
+    /* An owner that is no player, such as a device, has no statistics to credit. */
+    if (credited != 0 && explosive && wasAlive) {
+        if (Playerai_IsPlayerInactive(damaged) != 0) {
+            Shared_PlayerSettingsRecord *statistics = ((void *)(credited->record));
+            statistics->rewardStatistic = (s16) (statistics->rewardStatistic + 1);
+        }
+    }
+    const f32 facingSine = sinf(attacker->actor.yaw);
+    const f32 forward = ((damaged->actor.position0.x - projectile->position0.x) * -facingSine) +
+                        ((damaged->actor.position0.z - projectile->position0.z) * -cosf(attacker->actor.yaw));
+    if (forward < g_playerDamageRearProjectionThreshold) {
+        damaged->specialState = 1;
+    } else if (forward > g_playerDamageFrontProjectionThreshold) {
+        damaged->specialState = 2;
+    } else {
+        damaged->specialState = 0;
+    }
+    return credited;
+}
+
+/* The player that a hit is credited to: with no source, the hit player. */
+static SharedPlayer *Playerai_FindCredit(const SharedPlayer *attacker, SharedPlayer *damaged,
+                                         const LevelActor *source, bool wasAlive) {
+    if (source == 0) {
+        return damaged;
+    }
+    if (source->kind == 1) {
+        damaged->specialState = 0;
+        return (u32)source->flags & 0x300000u ? ((SharedPlayer *)(source->behavior.animation)) : 0;
+    }
+    if (source->kind == 2) {
+        return Playerai_CreditProjectile(attacker, damaged, source, wasAlive);
+    }
+    return 0;
+}
+
+/* Counts the hits each player lands, for the sources that count. */
+static void Playerai_CountHit(const SharedPlayer *credited, const struct Shared_ReactionInteraction *packet) {
+    const LevelActor *source = packet->sourceObject;
+    s32 index;
+
+    if (source == 0) {
+        return;
+    }
+    if (source->kind == 2) {
+        switch ((s32)source->modelIndex) {
+        case 1026:
+        case 1028:
+        case 1039:
+        case 1063:
+            return;
+        default:
+            index = credited->playerIndex;
+            break;
+        }
+    } else if (source->kind == 1 && ((u32)source->flags & 0x300000u)) {
+        index = ((const SharedPlayer *)(source->behavior.animation))->playerIndex;
+    } else {
+        return;
+    }
+    if (!((u32)packet->damageFlags & 0x100000u)) {
+        ++g_playerHitCounts[index];
+    }
+}
+
+static void Playerai_RememberVictim(SharedPlayer *credited, SharedPlayer *damaged) {
+    const s32 slot = (credited->killHistoryIndex + 1) % 8;
+
+    credited->killHistoryIndex = slot;
+    if (credited->killHistory[slot] != NULL && credited->killHistoryTail == slot) {
+        credited->killHistoryTail = Player_KillHistoryNext(slot);
+    }
+    ((credited->killHistory[slot]) = (damaged));
+    credited->killHistoryTimers[credited->killHistoryIndex] = 0xFF;
+}
+
+/* A fall to another player: the counts of the players, of their nodes and of the match rules. */
+static void Playerai_CountDefeat(SharedPlayer *damaged, SharedPlayer *credited) {
+    Shared_PlayerSettingsRecord *statistics = ((void *)(damaged->record));
+    statistics->unknown02 = (s16) (statistics->unknown02 + 1);
+    /* A level with no navigation graph has no node to count at. */
+    NavigationSearchNode *node = Portal_FindSearchNode(&g_navigationGraph, damaged->aiController->current);
+    if (node != 0) {
+        node->ticks = (s32) (node->ticks + 1);
+    }
+    node = Portal_FindSearchNode(&g_navigationGraph, credited->aiController->current);
+    if (node != 0) {
+        node->delay = (s32) (node->delay + 1);
+    }
+    if (G_IsMonkey(damaged->record)) {
+        credited->lastCountRuleVictim = damaged;
+    } else if (G_HasFlag(damaged->record)) {
+        credited->lastSquadVictim = damaged;
+    }
+}
+
+/* The statistics, messages and match rules of one player's fall, counted once. */
+static void Playerai_CountFall(SharedPlayer *damaged, SharedPlayer *credited,
+                               struct Shared_ReactionInteraction *packet) {
+    Shared_PlayerSettingsRecord *record = ((void *)(damaged->record));
+
+    if (record->counted != 0) {
+        return;
+    }
+    record->counted = 1U;
+    const s32 killer = Player_GetPlayerIndex(&g_gameSession.menu[0], credited);
+    if (G_IsMonkey(damaged->record)) {
+        record->killsSpecial[killer]++;
+    } else {
+        record->killsNormal[killer]++;
+    }
+    const s32 victim = Player_GetPlayerIndex(&g_gameSession.menu[0], damaged);
+    if (G_IsMonkey(damaged->record)) {
+        ((Shared_PlayerSettingsRecord *)(credited->record))->deathsSpecial[victim]++;
+    } else {
+        ((Shared_PlayerSettingsRecord *)(credited->record))->deathsNormal[victim]++;
+    }
+    Player_PostKillMessages(damaged, credited, packet);
+    Playerai_RememberVictim(credited, damaged);
+    ((damaged->lastKiller) = (credited));
+    damaged->deathReactionVariant = (s32) (Graphu64_NextEventRandom() % 7);
+    if (killer == victim) {
+        record->total = (s16) (record->total + 1);
+    } else {
+        Playerai_CountDefeat(damaged, credited);
+    }
+    Career_CountFall(credited->record, damaged->record, G_IsMonkey(damaged->record));
+    G_MatchFall(damaged->record, credited->record);
+    Particle_RetireOwnedActors(&g_world.batchSlotPool, damaged);
+    Particle_ReleaseOwnerListOneEffects(&g_world.batchSlotPool, damaged);
+}
+
 void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
                                 struct Dest *damageState,
                                 struct CDamageInfo_t *damageInfo) {
     (void)damageState;
     SharedPlayer *attacker = (SharedPlayer *)levelActor;
     struct Shared_ReactionInteraction *packet = (struct Shared_ReactionInteraction *)damageInfo;
-    f32 facingSine;
-    f32 sourceForwardProjection;
-    f32 accumulatedStun;
-    s32 healedHealth;
-    s32 victimPlayerIndex;
-    s32 killerPlayerIndex;
-    s32 wasAlive;
-    s32 statisticsValue; /* Integer result reused after each score value is stored. */
-    s32 previousHealth;
-    s32 kind;
-    s32 clampedHealth;
-    LevelActor *damageSource;
-    SharedPlayer *damagedPlayer;
-    SharedPlayer *creditedPlayer;
-    u16 *sourceHandle;
-    s32 interactionType;
-    u16 projectileType;
-    s32 hitCounterIndex;
-    u8 sourceKind;
-    LevelActor *interactionObject;
-    SharedPlayer *projectileOwner;
-    LevelActor *reaction_source;
-    LevelActor *attributionSource;
-    SharedPlayer *attributed_actor;
-    s32 projectile_present;
-    Shared_PlayerSettingsRecord *victimKillStatistics;
-    const Shared_Surface *sourceFlags;
-    NavigationSearchNode *actorStatisticsNode;
 
-    Shared_PlayerSettingsRecord *suicideStatistics;
-    Shared_PlayerSettingsRecord *victimDeathStatistics;
-    Shared_PlayerSettingsRecord *specialHitStatistics;
-    Shared_PlayerSettingsRecord *countedDeathStatistics;
+    if (packet == 0 || Cinema_IsSequenceInWindow() != 0) {
+        return;
+    }
+    if (Cinema_IsSequenceActive() != 0 || ((u32)g_gameSettings.flags & 1u)) {
+        return;
+    }
+    SharedPlayer *damaged = ((SharedPlayer *)(attacker->actor.behavior.animation));
+    const bool wasAlive = damaged->health > 0;
+    const s32 kind = Playerai_ForcedDamageKind(damaged);
 
-    creditedPlayer = 0;
-    kind = -1;
-    if (packet != 0 && (Cinema_IsSequenceInWindow() == 0) && (Cinema_IsSequenceActive() == 0) &&
-        !((u32)g_gameSettings.flags & 1u)) {
-        damagedPlayer = ((SharedPlayer *)(attacker->actor.behavior.animation));
-#line 321
-        sourceHandle = ((u16 *)(damagedPlayer->actor.model));
-#line 322
-        wasAlive = damagedPlayer->health > 0;
-        if (sourceHandle != 0) {
-            sourceFlags = Scene_GetModelRecordByIndexPointer(&g_world, sourceHandle);
-            if (sourceFlags != 0 && ((u32)sourceFlags->flags52 & 0x40u)) {
-                kind = 23;
-            }
-        }
-        if (damagedPlayer->actionState == 32) {
-            kind = 32;
-        }
-        if (packet != 0) {
-            interactionObject = packet->sourceObject;
-#line 351
-            if ((interactionObject != 0) && (interactionObject->kind == 2)) {
-                interactionType = interactionObject->modelIndex;
-                if (interactionType == 1074) {
-                    goto block_45;
-                }
-                if (interactionType < 1075) {
-                    if (interactionType == 1029) {
-                        goto block_33;
-                    }
-                    if (interactionType < 1030) {
-                        if ((interactionType == 1026) || (interactionType == 1028)) {
-                            goto block_38;
-                        }
-                        goto block_47;
-                    }
-                    if (interactionType < 1054) {
-                        if (interactionType < 1051) {
-                            goto block_47;
-                        }
-                        goto block_early_return;
-                    }
-                    goto block_46;
-                }
-                if (interactionType < 1248) {
-                    if (interactionType >= 1245) {
-                        goto block_early_return;
-                    }
-                    if (interactionType == 1084) {
-                        goto block_38;
-                    }
-                    if (interactionType == 1242) {
-                        goto block_33;
-                    }
-                    goto block_47;
-                }
-                if (interactionType == 1251) {
-                    goto block_45;
-                }
-                goto block_47;
-block_early_return:
-                if (damagedPlayer->health > 0) {
-                    Playerai_ApplyStun(damagedPlayer, 2.5f);
-                }
-                return;
-block_33:
-                if (damagedPlayer->health > 0) {
-                    accumulatedStun = damagedPlayer->timeScale + g_playerDamageStunIncrement[0];
-                    damagedPlayer->timeScale = accumulatedStun < g_playerMinimumAccumulatedStun ? g_playerMinimumAccumulatedStun : accumulatedStun;
+    if (!Playerai_ApplyProjectileKind(damaged, packet)) {
+        return;
+    }
+    Playerai_CreditDamageSource(damaged, packet);
+    Player_ApplyPlayerDamage(damaged, attacker, packet->damage, packet->damageFlags, kind);
 
-                }
-                packet->damage = 256;
-                goto block_46;
-block_38:
-                if ((u32)damagedPlayer->fxFlags & 0x1000u) {
-                    previousHealth = damagedPlayer->health;
-                    if (previousHealth <= 0) {
-                        packet->damage = 0;
-                    } else {
-                        healedHealth = previousHealth + packet->damage;
-                        clampedHealth = Player_GetMaxHealth(damagedPlayer);
-                        if (healedHealth < clampedHealth) {
-                            clampedHealth = healedHealth;
-                        }
-                        damagedPlayer->health = clampedHealth;
-                        goto block_45;
-                    }
-                }
-                goto block_47;
-block_45:
-                packet->damage = 0;
-                goto block_46;
-            } else {
-block_46:
-                goto block_47;
-            }
-        } else {
-block_47:
-            Playerai_CreditDamageSource(damagedPlayer, packet);
-            Player_ApplyPlayerDamage(damagedPlayer, attacker, packet->damage, packet->damageFlags, kind);
-
-            damageSource = packet->sourceObject;
-#line 432
-            if (damageSource != 0) {
-                sourceKind = damageSource->kind;
-                if (sourceKind != 1) {
-                    if (sourceKind == 2) {
-                        projectileOwner = ((Shared_Particle *)damageSource)->owner;
-#line 437
-                        reaction_source = damageSource;
-                        if (projectileOwner != 0) {
-                            if (projectileOwner->actor.kind == 1) {
-                                if ((u32)projectileOwner->actor.flags & 0x300000u) {
-                                    creditedPlayer = projectileOwner;
-                                } else if (projectileOwner->actor.type == 1036) {
-                                    creditedPlayer = ((SharedPlayer *)(projectileOwner->actor.behavior.animation));
-#line 444
-                                }
-                            }
-                            projectileType = (u16)reaction_source->modelIndex;
-                            /* An owner that is no player, such as a device, has no statistics to credit. */
-                            if (creditedPlayer != 0 && ((projectileType == 1003) || (projectileType == 1046)) && (wasAlive != 0) && (Playerai_IsPlayerInactive(damagedPlayer) != 0)) {
-                                specialHitStatistics = ((void *)(creditedPlayer->record));
-#line 449
-                                specialHitStatistics->rewardStatistic = (s16) (specialHitStatistics->rewardStatistic + 1);
-                            }
-                            facingSine = sinf(attacker->actor.yaw);
-                            sourceForwardProjection = ((damagedPlayer->actor.position0.x - reaction_source->position0.x) * -facingSine) + ((damagedPlayer->actor.position0.z - reaction_source->position0.z) * -cosf(attacker->actor.yaw));
-                            if (sourceForwardProjection < g_playerDamageRearProjectionThreshold) {
-
-                                damagedPlayer->specialState = 1;
-                            } else if (sourceForwardProjection > g_playerDamageFrontProjectionThreshold) {
-
-                                damagedPlayer->specialState = 2;
-                            } else {
-                                goto block_69;
-                            }
-                        }
-                    }
-                } else {
-                    if ((u32)damageSource->flags & 0x300000u) {
-                        creditedPlayer = ((SharedPlayer *)(damageSource->behavior.animation));
-#line 467
-                    }
-block_69:
-                    damagedPlayer->specialState = 0;
-                }
-            } else {
-                creditedPlayer = damagedPlayer;
-            }
-            if (creditedPlayer != 0) {
-                if (packet != 0) {
-                    attributionSource = packet->sourceObject;
-#line 477
-                    projectile_present = attributionSource != 0;
-                    do {
-                      if (!projectile_present) { break; }
-                      if (attributionSource->kind == 2) {
-                        hitCounterIndex = attributionSource->modelIndex;
-                        switch (hitCounterIndex) {
-                            case 1028:
-                            case 1039:
-                                goto block_88;
-                            case 1026:
-                            case 1063:
-                                goto block_87;
-                            default:
-                                if (!((u32)packet->damageFlags & 0x100000u)) {
-                                    hitCounterIndex = creditedPlayer->playerIndex;
-                                    goto block_86;
-                                }
-                                goto block_87;
-                        }
-                    }
-                    } while (0);
-                    if ((attributionSource != 0) && (attributionSource->kind == 1) && ((u32)attributionSource->flags & 0x300000u)) {
-                        attributed_actor = ((SharedPlayer *)(attributionSource->behavior.animation));
-#line 500
-                        if (!((u32)packet->damageFlags & 0x100000u)) {
-                            hitCounterIndex = attributed_actor->playerIndex;
-block_86:
-                            ++g_playerHitCounts[hitCounterIndex];
-
-                        }
-                    }
-                    goto block_87;
-                }
-block_87:
-                if (creditedPlayer != 0) {
-block_88:
-                    if ((creditedPlayer != damagedPlayer) && (damagedPlayer->computerControlled != 0)) {
-                        damagedPlayer->aiController->lastAttacker = creditedPlayer;
-#line 514
-                        damagedPlayer->aiController->attackedTimer = 500;
-#line 515
-                    }
-                    if ((creditedPlayer != 0) && (damagedPlayer->health == 0)) {
-                        countedDeathStatistics = ((void *)(damagedPlayer->record));
-#line 518
-                        if (countedDeathStatistics->counted == 0) {
-                            countedDeathStatistics->counted = 1U;
-                            killerPlayerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], creditedPlayer);
-                            victimKillStatistics = ((void *)(damagedPlayer->record));
-#line 522
-                            if (G_IsMonkey(damagedPlayer->record)) {
-                                victimKillStatistics->killsSpecial[killerPlayerIndex]++;
-                            } else {
-                                ((Shared_PlayerSettingsRecord *)(damagedPlayer->record))->killsNormal[killerPlayerIndex]++;
-#line 526
-                            }
-                            victimPlayerIndex = Player_GetPlayerIndex(&g_gameSession.menu[0], damagedPlayer);
-                            if (G_IsMonkey(damagedPlayer->record)) {
-#line 529
-                                ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->deathsSpecial[victimPlayerIndex]++;
-#line 530
-                            } else {
-                                ((Shared_PlayerSettingsRecord *)(creditedPlayer->record))->deathsNormal[victimPlayerIndex]++;
-#line 532
-                            }
-                            Player_PostKillMessages(damagedPlayer, creditedPlayer, packet);
-                            if (creditedPlayer != 0) {
-                                statisticsValue = (creditedPlayer->killHistoryIndex + 1) % 8;
-                                creditedPlayer->killHistoryIndex = statisticsValue;
-                                if (creditedPlayer->killHistory[statisticsValue] != NULL &&
-                                    creditedPlayer->killHistoryTail == statisticsValue) {
-                                    creditedPlayer->killHistoryTail = Player_KillHistoryNext(statisticsValue);
-                                }
-                                ((creditedPlayer->killHistory[statisticsValue]) = (damagedPlayer));
-#line 544
-                                creditedPlayer->killHistoryTimers[creditedPlayer->killHistoryIndex] = 0xFF;
-                            }
-                            if (damagedPlayer != 0) {
-                                ((damagedPlayer->lastKiller) = (creditedPlayer));
-#line 548
-                                damagedPlayer->deathReactionVariant = (s32) (Graphu64_NextEventRandom() % 7);
-                            }
-                            if (killerPlayerIndex == victimPlayerIndex) {
-                                suicideStatistics = ((void *)(damagedPlayer->record));
-#line 552
-                                suicideStatistics->total = (s16) (suicideStatistics->total + 1);
-                            } else {
-                                victimDeathStatistics = ((void *)(damagedPlayer->record));
-#line 576
-                                victimDeathStatistics->unknown02 = (s16) (victimDeathStatistics->unknown02 + 1);
-                                /* A level with no navigation graph has no node to count at. */
-                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, damagedPlayer->aiController->current);
-#line 578
-                                if (actorStatisticsNode != 0) {
-                                    actorStatisticsNode->ticks = (s32) (actorStatisticsNode->ticks + 1);
-                                }
-                                actorStatisticsNode = Portal_FindSearchNode(&g_navigationGraph, creditedPlayer->aiController->current);
-#line 580
-                                if (actorStatisticsNode != 0) {
-                                    actorStatisticsNode->delay = (s32) (actorStatisticsNode->delay + 1);
-                                }
-                                if (G_IsMonkey(damagedPlayer->record)) {
-                                    creditedPlayer->lastCountRuleVictim = damagedPlayer;
-                                } else if (G_HasFlag(damagedPlayer->record)) {
-                                    creditedPlayer->lastSquadVictim = damagedPlayer;
-                                }
-                            }
-                            Career_CountFall(creditedPlayer->record, damagedPlayer->record, G_IsMonkey(damagedPlayer->record));
-                            G_MatchFall(damagedPlayer->record, creditedPlayer->record);
-                            Particle_RetireOwnedActors(&g_world.batchSlotPool, damagedPlayer);
-                            Particle_ReleaseOwnerListOneEffects(&g_world.batchSlotPool, damagedPlayer);
-#line 649
-                        }
-                    }
-                }
-            }
-        }
+    SharedPlayer *credited = Playerai_FindCredit(attacker, damaged, packet->sourceObject, wasAlive);
+    if (credited == 0) {
+        return;
+    }
+    Playerai_CountHit(credited, packet);
+    if ((credited != damaged) && (damaged->computerControlled != 0)) {
+        damaged->aiController->lastAttacker = credited;
+        damaged->aiController->attackedTimer = 500;
+    }
+    if (damaged->health == 0) {
+        Playerai_CountFall(damaged, credited, packet);
     }
 }
 
@@ -601,91 +582,117 @@ static bool draw_pack_weapon(SharedPlayer *player, const FighterBody *look) {
     if (operations == NULL) return false;
     const LevelActor *const body = &player->actor;
     const u8 *const bones = body->animationMatrices;
-    const void *const gun = look != NULL ? (const void *)look->gun : bones + BODY_GUN_BONE * 64;
+    const void *const gun = look != NULL ? (const void *)look->gun : bones + (ptrdiff_t)BODY_GUN_BONE * 64;
     operations->drawHeld(player, gun, &body->lighting[g_lightingBufferIndex]);
     return true;
 }
 
 extern void **Gobjinst_RequestAnimatedModelVariant(LevelActor *, s32);
 extern void Cache_UnlockResource(void *, void *);
+static void draw_parts(LevelActor *actor, SharedPlayer *player, const Lookup *context) {
+    actor->team = Player_BodyPart(player);
+    Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
+                                 &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
+}
+
+/* A stunned body flashes in one colour. */
+static void draw_stunned_body(LevelActor *actor, SharedPlayer *player, const Lookup *context) {
+    const bool temporary = !((u32)player->fxFlags & 0x8000u);
+    const bool green = ((u32)player->fxFlags & 0x4000u) != 0;
+
+    player->fxFlags = ((u32)player->fxFlags | 0x8000u);
+    g_menuModelFillColor[0] = 0.0f;
+    g_menuModelFillEnabled = 3;
+    g_menuModelFillColor[1] = green ? 150.0f : 0.0f;
+    g_menuModelFillColor[2] = green ? 0.0f : 150.0f;
+    if (!Player_IsHumanSeat(player) || player->view == NULL) {
+        g_menuModelFillColor[3] = 70.0f;
+    } else {
+        g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->view))->fadeState;
+    }
+    g_menuModelFillColor[4] = 128.0f;
+    draw_parts(actor, player, context);
+    g_menuModelFillEnabled = 0;
+    if (temporary) {
+        player->fxFlags = ((u32)player->fxFlags & ~0x8000u);
+    }
+}
+
+/* Whether a fallen body of a local match is gone from the floor. */
+static bool is_body_gone(const SharedPlayer *player) {
+    if (!g_gameSettings.local || player->health != 0) {
+        return false;
+    }
+    if (G_IsMonkey(player->record)) {
+        return true;
+    }
+    return player->roundResetWordB || player->actor.type == g_playerSpecialModelIds[1];
+}
+
+static void draw_live_body(LevelActor *actor, struct Dest *animationContext, SharedPlayer *player, Lookup *context) {
+    if ((u32)player->fxFlags & 0x20u) {
+        Player_DrawTintedPlayer(actor, animationContext, context);
+        return;
+    }
+    draw_parts(actor, player, context);
+    if (0.0f < player->fxLevel) {
+        Geometry_DrawTintedModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
+            &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass, player->fxColor[0],
+            player->fxColor[1], player->fxColor[2], (u8)(s32)((u32)(s32)player->fxLevel & 255u));
+    }
+}
+
+static bool holds_weapon(const SharedPlayer *player) {
+    if ((u32)(player->slot - 17) < 2 || player->slot == 15) {
+        return false;
+    }
+    if (G_IsMonkey(player->record)) {
+        return false;
+    }
+    if (player->health == 0 || player->actor.type == g_fragTagModelId) {
+        return false;
+    }
+    return !((u32)player->fxFlags & 0x20u);
+}
+
+static void draw_cartridge_weapon(LevelActor *actor, SharedPlayer *player, const FighterBody *look) {
+    s32 model = Weapon_Info(player, player->selectedWeapon)->fields.model;
+
+    model -= 1203;
+    if (player->selectedWeapon >= 16) {
+        model -= 2;
+    }
+    if (model < 0) {
+        return;
+    }
+    void **resource = Gobjinst_RequestAnimatedModelVariant(actor, model);
+    if (resource) {
+        Geometry_DrawModelResource(resource, look ? look->gun : ((void *)(actor->animationMatrices)), 1,
+                                   &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
+        Cache_UnlockResource(0, (void *)resource);
+    }
+}
+
 /* Draws the body the lookup names and the held weapon. A pack character brings its own records for the weapon. */
 static void draw_body_and_weapon(LevelActor *actor,
                                  struct Dest *animationContext,
                                  struct ActorRenderSettings *settings, const FighterBody *look)
 {
     Lookup *context = (Lookup *)settings;
-    SharedPlayer *player;
-    void **resource;
-    s32 temporaryFlag, model;
+    SharedPlayer *player = ((SharedPlayer *)(actor->behavior.animation));
 
-    player = ((SharedPlayer *)(actor->behavior.animation));
-#line 666
     if (0.0f < player->jumpCooldown) {
-        temporaryFlag = 1;
-        if ((u32)player->fxFlags & 0x8000u) temporaryFlag = 0;
-        else player->fxFlags = ((u32)player->fxFlags | 0x8000u);
-        g_menuModelFillColor[0] = 0.0f;
-        g_menuModelFillEnabled = 3;
-        if ((u32)player->fxFlags & 0x4000u) {
-            g_menuModelFillColor[2] = 0.0f;
-            g_menuModelFillColor[1] = 150.0f;
-        } else {
-            g_menuModelFillColor[1] = 0.0f;
-            g_menuModelFillColor[2] = 150.0f;
-        }
-        if (!Player_IsHumanSeat(player) || player->view == NULL) g_menuModelFillColor[3] = 70.0f;
-        else g_menuModelFillColor[3] = (u8)((struct GameplayCamera *)(player->view))->fadeState;
-#line 681
-        g_menuModelFillColor[4] = 128.0f;
-        actor->team = Player_BodyPart(player);
-#line 684
-        Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
-#line 685
-                       &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
-        g_menuModelFillEnabled = 0;
-        if (temporaryFlag) player->fxFlags = ((u32)player->fxFlags & ~0x8000u);
+        draw_stunned_body(actor, player, context);
     } else {
-        if (g_gameSettings.local) {
-            if (G_IsMonkey(player->record) && player->health == 0) return;
-#line 701
-            if (g_gameSettings.local && (player->roundResetWordB || player->actor.type == g_playerSpecialModelIds[1]) &&
-                player->health == 0) return;
+        if (is_body_gone(player)) {
+            return;
         }
-        if ((u32)player->fxFlags & 0x20u) Player_DrawTintedPlayer(actor, animationContext, context);
-        else {
-            actor->team = Player_BodyPart(player);
-#line 708
-            Geometry_DrawActorModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
-#line 709
-                           &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
-            if (0.0f < player->fxLevel) {
-                Geometry_DrawTintedModelParts(((void **)(context->value)), player, ((void *)(actor->animationMatrices)), 1,
-#line 712
-                    &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass, player->fxColor[0],
-                    player->fxColor[1], player->fxColor[2], (u8)(s32)((u32)(s32)player->fxLevel & 255u));
-            }
-        }
+        draw_live_body(actor, animationContext, player, context);
     }
-    if ((u32)(player->slot - 17) < 2) return;
-    if (player->slot == 15) return;
-    if (G_IsMonkey(player->record)) return;
-#line 720
-    if (player->health == 0) return;
-    if (player->actor.type == g_fragTagModelId) return;
-    if ((u32)player->fxFlags & 0x20u) return;
-    if (draw_pack_weapon(player, look)) return;
-    model = Weapon_Info(player, player->selectedWeapon)->fields.model;
-    model -= 1203;
-    if (player->selectedWeapon >= 16) model -= 2;
-    if (model >= 0) {
-        resource = Gobjinst_RequestAnimatedModelVariant(actor, model);
-        if (resource) {
-            Geometry_DrawModelResource(resource, look ? look->gun : ((void *)(actor->animationMatrices)), 1,
-#line 731
-                            &actor->lighting[g_lightingBufferIndex], 0, actor->renderPass);
-            Cache_UnlockResource(0, (void *)resource);
-        }
+    if (!holds_weapon(player) || draw_pack_weapon(player, look)) {
+        return;
     }
+    draw_cartridge_weapon(actor, player, look);
 }
 
 /* The base parts that show a carried flag. A pack model has none. */
@@ -733,54 +740,10 @@ void Player_DrawPlayerBodyAndWeapon(LevelActor *actor,
 /* 802192C0_3.CPP */
 void Playerai_InitializeMovementAndAim(void *playerObject) {
     SharedPlayer *player = playerObject;
-    void *attributes;
-    void *state = player->tuning;
     f32 zero;
-    f32 default_value;
     f32 tail_value;
     s32 type;
-    if (player->computerControlled != 0 || player->playerIndex < 0 || player->playerIndex >= IN_PLAYERS) {
-        attributes = g_botControllerProfile;
-    } else {
-        s32 index = player->playerIndex;
-        attributes = &g_controllerProfiles[index];
-    }
-    ContPad_InitControllerInput(state, attributes);
-#line 760
-    player->movementSpeed = 0;
-    player->sideSpeed = 0;
-    player->verticalSpeed = 0;
-    player->lastVerticalSpeed = 0;
-    player->onGround = 1;
-    player->forwardBoostSpeed = 0;
-    player->boostStrength = 0;
-    player->boostCooldown = 0;
-    player->jumpDelay = 0;
-    player->bobStrength = 0;
-    player->bobSpeed = 0;
-    player->locked = 0;
-    player->frozen = 0;
-    player->viewPitch = 0;
-    player->state70C = 0;
-    player->state710 = 0;
-    player->state714 = 0;
-    player->pitch = 0;
-    player->kickPitch = 0;
-    player->strideRoll = 0;
-    player->sway[0] = 0;
-    player->sway[1] = 0;
-    player->sway[2] = 0;
-    player->weaponOffset.x = 0;
-    player->weaponOffset.y = Playerai_GetObjectOwnerHeight(player);
-    default_value = g_playerInitialMotionScale;
-    player->weaponOffset.z = 0;
-    player->velocity.x = player->velocity.y = player->velocity.z = 0;
-    player->velocityScale = default_value;
-    player->cameraHeightOffset = 0;
-    Player_EyeReset(player);
-    player->movementRate = default_value;
-    player->movementPosition = player->actor.position0;
-    player->previousTargetPosition = player->actor.position0;
+    Playerai_ResetMotionState(player, g_playerInitialMotionScale);
     player->movementTimeScale = 0;
     if (((uintptr_t)(player->actor.definition))!= 0) {
 #line 797
@@ -837,24 +800,6 @@ void *Playerai_GetWeaponFireMode(SharedPlayer *aimPlayer, s32 weaponId);
 void Player_GetPlayerViewTranslation(void *player, f32 *origin);
 s32 Particle_SpawnEffectGroup(EffectSystem *sys, LevelActor *source, LevelActor *owner, s32 *refCount, void *followTarget, s32 kind, CVector3 inheritedVelocity, CQuatern rotation, CVector3 pos, CVector3 *aim, s32 requestedMode, s32 spawnFlags);
 
-/* Reads the three classes a player of this kind fires, up to the first missing one. */
-static __inline__ s32 containsFire(const WeaponRecordClasses *classes, bool ownClasses, s32 effect) {
-    const void *entries[3];
-    for (s32 i = 0; i < 3; i++) {
-        entries[i] = classes->computerClasses[i];
-    }
-    if (ownClasses) {
-        entries[0] = classes->weaponClass;
-        entries[1] = classes->alternateClass;
-        entries[2] = classes->thirdClass;
-    }
-    for (s32 i = 0; i < 3 && entries[i] != 0; i++) {
-        if (((const s16 *)entries[i])[2] == effect) {
-            return 1;
-        }
-    }
-    return 0;
-}
 /* Whether an effect of a weapon's animation belongs to its second mode. */
 static bool effect_of_second_mode(s32 effect) {
     static const s16 effects[] = {1081, 1220, 1074, 1251, 1049, 1235, 1061, 1226};
@@ -866,113 +811,186 @@ static bool effect_of_second_mode(s32 effect) {
     return false;
 }
 #line 864
-void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
-
-    GameplayCamera *weapon;
-    s16 *mode;
-    CVector3 direction;
-    CVector3 position;
-    CQuatern aim;
-     void *extra; f32 timer;
-    f32 amount;
-    s16 *ammo;
-    weapon = ((GameplayCamera *)(aimPlayer->view));
-#line 870
-    if (aimPlayer->actionState < 2 || (s16)aimPlayer->actionState == 16 || (s16)aimPlayer->actionState == 17) return;
-    /* The animations of the carrier name effects of its own weapon. */
-    if (Weapon_Operations(aimPlayer, aimPlayer->selectedWeapon) != NULL) return;
-    aim = Gobjinst_BuildActorAimQuaternion(aimPlayer);
-    const bool second = effect_of_second_mode(effect);
-    if (second) aimPlayer->weapon.behavior.fireMode = 2;
-    mode = (s16 *)Playerai_GetWeaponFireMode(aimPlayer, aimPlayer->selectedWeapon);
-    if (second) aimPlayer->weapon.behavior.fireMode = 1;
+/* Whether pressing fire has the effect of a shot: an effect of the weapon's own fire classes, or a melee weapon. */
+static bool Playerai_EffectFires(SharedPlayer *aimPlayer, const s16 *mode, s32 effect) {
     if (mode) {
         WeaponRecord *table = Weapon_Info(aimPlayer, aimPlayer->selectedWeapon);
         const bool ownClasses =
             use_hd_actor_weapon_models(!Player_IsHumanSeat(aimPlayer),g_gameSession.players->active.count) != 0;
-        if (containsFire(&table->classes, ownClasses, effect)) goto fire;
-#line 882
-    }
-    if (aimPlayer->selectedWeapon != 0 && aimPlayer->selectedWeapon != 16) goto spawn;
-fire:
-    Fighter_Fired(aimPlayer, 1 + (int)second);
-    if (weapon) aim = aimPlayer->aimRotation;
-    if (aimPlayer->selectedWeapon != 0 && aimPlayer->selectedWeapon != 16) {
-        ammo = &aimPlayer->ammo[mode[0]];
-        *ammo = (s16)(*ammo - (u16)mode[3]);
-        if (*ammo < 0) *ammo = 0;
-        if (*ammo == 0) {
-            if (aimPlayer->slots[aimPlayer->selectedWeapon].category == 3 || aimPlayer->slots[aimPlayer->selectedWeapon].category == 7) {
-                aimPlayer->slots[aimPlayer->selectedWeapon].kind = 0;
-                aimPlayer->slots[aimPlayer->selectedWeapon].category = -1;
-            }
+        if (Playerai_ClassesContain(&table->classes, ownClasses, effect)) {
+            return true;
         }
     }
-    if (aimPlayer->slot == 17) {
-        if (aimPlayer->animationId == 4100) {timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire1004Duration;}
-        else if (aimPlayer->animationId == 4000) {timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFireFA0Duration;}
-        else {
-            if (aimPlayer->weapon.behavior.state == 8) aimPlayer->animationId = 4100;
-            else aimPlayer->animationId = 4000;
-            goto clear;
+    return aimPlayer->selectedWeapon == 0 || aimPlayer->selectedWeapon == 16;
+}
+
+/* Takes the rounds of one shot. A weapon of a temporary category is dropped with its last round. */
+static void Playerai_SpendRounds(SharedPlayer *aimPlayer, const s16 *mode) {
+    s16 *ammo = &aimPlayer->ammo[mode[0]];
+
+    *ammo = (s16)(*ammo - (u16)mode[3]);
+    if (*ammo < 0) {
+        *ammo = 0;
+    }
+    if (*ammo != 0) {
+        return;
+    }
+    const s32 weapon = aimPlayer->selectedWeapon;
+    if (aimPlayer->slots[weapon].category == 3 || aimPlayer->slots[weapon].category == 7) {
+        aimPlayer->slots[weapon].kind = 0;
+        aimPlayer->slots[weapon].category = -1;
+    }
+}
+
+/* The turns of the two-hand combination animations. Returns how long the running one plays, or null. */
+static const f32 *Playerai_StepComboAnimation(SharedPlayer *aimPlayer) {
+    static const s32 turns[][2] = {{24100, 24150}, {24101, 24150}, {24102, 24150}, {24105, 24153},
+                                   {24106, 24154}, {24107, 24155}, {24108, 24156}, {24109, 24157}};
+
+    for (size_t i = 0; i < sizeof turns / sizeof turns[0]; i++) {
+        if (aimPlayer->animationId == turns[i][0]) {
+            aimPlayer->animationId = turns[i][1];
+            return nullptr;
         }
-        goto consume;
     }
     switch (aimPlayer->animationId) {
-    case 1: aimPlayer->animationId = 4400; goto clear;
-    case 4400: timer = aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire1130Duration; goto consume;
-    case 2600: aimPlayer->animationId = 4405; goto clear;
-    case 4405: timer = aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire1135Duration; goto consume;
-    case 20: aimPlayer->animationId = 4420; goto clear;
-    case 4420: timer = aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire1144Duration; goto consume;
-    default: break;
-    }
-    if (aimPlayer->selectedWeapon == 0 && aimPlayer->weapon.behavior.state == 8) {
-        aimPlayer->animationId = 24158;
-        goto clear;
-    }
-    switch (aimPlayer->animationId) {
-    case 24158: timer = aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire5E5EDuration; goto consume;
-    case 24100:
-    case 24101:
-    case 24102: aimPlayer->animationId = 24150; goto clear;
-    case 24105: aimPlayer->animationId = 24153; goto clear;
-    case 24106: aimPlayer->animationId = 24154; goto clear;
-    case 24154: timer = aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFire5E5ADuration; goto consume;
-    case 24107: aimPlayer->animationId = 24155; goto clear;
-    case 24108: aimPlayer->animationId = 24156; goto clear;
-    case 24109: aimPlayer->animationId = 24157; goto clear;
+    case 24158:
+        return &g_playerWeaponFire5E5EDuration;
+    case 24154:
+        return &g_playerWeaponFire5E5ADuration;
     case 24150:
     case 24153:
     case 24155:
     case 24156:
-    case 24157: goto ordinary;
-    default: aimPlayer->actor.currentTrack.blending = 0; goto spawn;
+    case 24157:
+        return &g_playerWeaponFireDefaultDuration;
+    default:
+        return nullptr;
     }
-ordinary:
-    timer=aimPlayer->actor.currentTrack.time; amount = g_playerWeaponFireDefaultDuration;
-consume:
-    if (!(amount <= timer)) { aimPlayer->actor.currentTrack.blending = 0; goto spawn; }
-    aimPlayer->actor.currentTrack.time = timer-amount;
-clear:
-    aimPlayer->actor.currentTrack.blending = 0;
-spawn:
-    if (weapon && weapon->bobSuppressed != 1) direction = weapon->position;
-    else Player_GetPlayerViewTranslation(aimPlayer, &direction.x);
-    position = aimPlayer->actor.position1;
-    extra = 0;
-    if (aimPlayer->icons == 2) extra = ((void *)(aimPlayer->controllerOwner));
-#line 946
+}
+
+/* Moves the firing animation on. Returns how long the running one plays, or null when none is to be cut short. */
+static const f32 *Playerai_StepFireAnimation(SharedPlayer *aimPlayer) {
+    if (aimPlayer->slot == 17) {
+        if (aimPlayer->animationId == 4100) {
+            return &g_playerWeaponFire1004Duration;
+        }
+        if (aimPlayer->animationId == 4000) {
+            return &g_playerWeaponFireFA0Duration;
+        }
+        aimPlayer->animationId = aimPlayer->weapon.behavior.state == 8 ? 4100 : 4000;
+        return nullptr;
+    }
+    switch (aimPlayer->animationId) {
+    case 1:
+        aimPlayer->animationId = 4400;
+        return nullptr;
+    case 4400:
+        return &g_playerWeaponFire1130Duration;
+    case 2600:
+        aimPlayer->animationId = 4405;
+        return nullptr;
+    case 4405:
+        return &g_playerWeaponFire1135Duration;
+    case 20:
+        aimPlayer->animationId = 4420;
+        return nullptr;
+    case 4420:
+        return &g_playerWeaponFire1144Duration;
+    default:
+        break;
+    }
+    if (aimPlayer->selectedWeapon == 0 && aimPlayer->weapon.behavior.state == 8) {
+        aimPlayer->animationId = 24158;
+        return nullptr;
+    }
+    return Playerai_StepComboAnimation(aimPlayer);
+}
+
+static void Playerai_SpawnFireParticles(SharedPlayer *aimPlayer, GameplayCamera *weapon, CQuatern aim, s32 effect) {
+    CVector3 direction;
+
+    if (weapon && weapon->bobSuppressed != 1) {
+        direction = weapon->position;
+    } else {
+        Player_GetPlayerViewTranslation(aimPlayer, &direction.x);
+    }
+    const CVector3 position = aimPlayer->actor.position1;
+    void *extra = 0;
+    if (aimPlayer->icons == 2) {
+        extra = ((void *)(aimPlayer->controllerOwner));
+    }
     Particle_SpawnEffectGroup(&g_world.batchSlotPool, (LevelActor *)aimPlayer, (LevelActor *)aimPlayer, 0, extra, effect, position, aim,
-#line 947
                      direction, &aimPlayer->aimPoint, -1, ((u32)aimPlayer->actor.motionState & 0x1000u) ? 5 : 1);
-    if (effect == 1044 || effect == 1069) {
-        s32 shots = aimPlayer->weapon.behavior.fireEnabled - 1;
-        if (shots < 0) shots = 0;
-        aimPlayer->weapon.behavior.fireEnabled = shots;
+}
+
+/* Spends the rounds of a shot and keeps the fire animation of the player running. */
+static void Playerai_TakeShot(SharedPlayer *aimPlayer, const s16 *mode) {
+    if (aimPlayer->selectedWeapon != 0 && aimPlayer->selectedWeapon != 16) {
+        Playerai_SpendRounds(aimPlayer, mode);
     }
-    if (aimPlayer->selectedWeapon != 9 && aimPlayer->selectedWeapon != 21 && aimPlayer->selectedWeapon != 20)
+    const f32 *duration = Playerai_StepFireAnimation(aimPlayer);
+    if (duration != nullptr && *duration <= aimPlayer->actor.currentTrack.time) {
+        aimPlayer->actor.currentTrack.time -= *duration;
+    }
+    aimPlayer->actor.currentTrack.blending = 0;
+}
+
+/* Takes one of the enabled shots of the held weapon, down to none. */
+static void Playerai_UseEnabledShot(SharedPlayer *aimPlayer) {
+    s32 shots = aimPlayer->weapon.behavior.fireEnabled - 1;
+    if (shots < 0) {
+        shots = 0;
+    }
+    aimPlayer->weapon.behavior.fireEnabled = shots;
+}
+
+/* Whether the shots of a weapon count in the record of a player. */
+static bool Playerai_ShotCounts(s32 weaponId) {
+    switch (weaponId) {
+    case 9:
+    case 20:
+    case 21:
+        return false;
+    default:
+        return true;
+    }
+}
+
+void Playerai_DispatchWeaponFireEffect(SharedPlayer *aimPlayer, s32 effect) {
+    GameplayCamera *weapon = ((GameplayCamera *)(aimPlayer->view));
+    const s16 action = (s16)aimPlayer->actionState;
+
+    if (aimPlayer->actionState < 2 || action == 16 || action == 17) {
+        return;
+    }
+    /* The animations of the carrier name effects of its own weapon. */
+    if (Weapon_Operations(aimPlayer, aimPlayer->selectedWeapon) != NULL) {
+        return;
+    }
+    CQuatern aim = Gobjinst_BuildActorAimQuaternion(aimPlayer);
+    const bool second = effect_of_second_mode(effect);
+    if (second) {
+        aimPlayer->weapon.behavior.fireMode = 2;
+    }
+    const s16 *mode = (const s16 *)Playerai_GetWeaponFireMode(aimPlayer, aimPlayer->selectedWeapon);
+    if (second) {
+        aimPlayer->weapon.behavior.fireMode = 1;
+    }
+    if (Playerai_EffectFires(aimPlayer, mode, effect)) {
+        Fighter_Fired(aimPlayer, 1 + (int)second);
+        if (weapon) {
+            aim = aimPlayer->aimRotation;
+        }
+        Playerai_TakeShot(aimPlayer, mode);
+    }
+    Playerai_SpawnFireParticles(aimPlayer, weapon, aim, effect);
+    if (effect == 1044 || effect == 1069) {
+        Playerai_UseEnabledShot(aimPlayer);
+    }
+    if (Playerai_ShotCounts(aimPlayer->selectedWeapon)) {
         g_playerCountedShots[aimPlayer->playerIndex]++;
+    }
 }
 
 /* The rounds one weapon pickup of an ammunition class grants. */
@@ -1039,7 +1057,8 @@ static s32 weapon_in_hand(const SharedPlayer *actor) {
 /* A player of a run fires the weapon in hand at once: each ammunition class it draws on holds one weapon pickup at least. */
 static void supply_run_weapon(SharedPlayer *actor, s32 weapon) {
     enum { LAST_CARRIED = 15 };
-    if (!plays_run(actor) || actor->actor.definition == nullptr || weapon <= 0 || weapon > LAST_CARRIED) {
+    const bool carried = weapon > 0 && weapon <= LAST_CARRIED;
+    if (!plays_run(actor) || actor->actor.definition == nullptr || !carried) {
         return;
     }
     const WeaponRecord *info = Weapon_Info(actor, weapon);
@@ -1065,106 +1084,99 @@ extern int Weapon_HoldPinned(void *player);
 extern void Achieve_ApplyPlayerOptionOverrides(SharedPlayer *);
 extern void Achieve_EnableLevelWeapons(SharedPlayer *);
 
-void Player_ResetPlayerWeapons(SharedPlayer *player) {
-    SharedPlayer *actor = player;
-    Shared_Game *game;
-    s32 i;
-    s32 j;
-    s32 k;
-    AiCharacterDefinition *definition;
-    for (i = 6; i >= 0; i--) {
-        actor->ammo[i] = 0;
-    }
-    for (i = 21; i >= 0; i--) {
-        actor->slots[i].kind = 0;
-    }
-    game = &g_gameSettings;
-    if (game->local == 1 && ((uintptr_t)(actor->actor.definition))!= 0) {
-#line 980
-        if (!G_IsMonkey(actor->record)) {
-#line 981
-            for (j = 1; j < 22; j++) {
-                actor->slots[j].kind = 0;
-                actor->slots[j].category = -1;
-            }
-        }
-        switch (g_gameSettings.controllerMode) {
-        case 1:
-            Achieve_ApplyProfileWeaponUnlocks(player);
-            break;
-        case 4:
-            Achieve_EnableLevelWeapons(actor);
-            break;
-        default:
-            Achieve_ApplyPlayerOptionOverrides(actor);
-            break;
+/* A local match arms a player with a definition from its own lists alone. */
+static void reset_match_slots(SharedPlayer *actor) {
+    if (!G_IsMonkey(actor->record)) {
+        for (s32 slot = 1; slot < 22; slot++) {
+            actor->slots[slot].kind = 0;
+            actor->slots[slot].category = -1;
         }
     }
-    if (((uintptr_t)(actor->actor.definition))== 0) {
-#line 999
+    switch (g_gameSettings.controllerMode) {
+    case 1:
+        Achieve_ApplyProfileWeaponUnlocks(actor);
+        break;
+    case 4:
+        Achieve_EnableLevelWeapons(actor);
+        break;
+    default:
+        Achieve_ApplyPlayerOptionOverrides(actor);
+        break;
+    }
+}
+
+static void supply_start_ammo(SharedPlayer *actor) {
+    if (((uintptr_t)(actor->actor.definition)) == 0) {
         actor->ammo[0] = 100;
         actor->ammo[1] = 100;
         actor->ammo[2] = 50;
-    } else {
-        actor->ammo[0] = 50;
-        actor->ammo[1] = 0;
-        actor->ammo[2] = 0;
-        actor->ammo[3] = 0;
-        supply_drawn_rack(actor);
+        return;
     }
-    PackArms_Arm(actor);
+    actor->ammo[0] = 50;
+    actor->ammo[1] = 0;
+    actor->ammo[2] = 0;
+    actor->ammo[3] = 0;
+    supply_drawn_rack(actor);
+}
+
+/* The level data names a computer player's weapon. A name outside the weapon table starts with the first one. */
+static s32 level_weapon(const SharedPlayer *actor) {
+    const AiCharacterDefinition *definition = ((const AiCharacterDefinition *)(actor->actor.definition));
+    if (definition == 0) {
+        return 0;
+    }
+    const s32 named = (s32)(u16)definition->loadout[1] - 1219;
+    if (named < 0 || named >= (s32)(sizeof actor->slots / sizeof actor->slots[0])) {
+        return 0;
+    }
+    return named;
+}
+
+/* The weapon a round starts with. */
+static s32 starting_weapon(SharedPlayer *actor) {
     if (actor->slot == 17) {
-        actor->requestedWeapon = 16;
-        actor->selectedWeapon = 16;
-        actor->queuedAction = 16;
-        actor->lastAction = 16;
-    } else if (actor->slot == 18) {
-        actor->requestedWeapon = 17;
-        actor->selectedWeapon = 17;
-        actor->queuedAction = 17;
-        actor->lastAction = 17;
-    } else if (G_IsMonkey(actor->record)) {
-#line 1019
-        actor->selectedWeapon = 0;
-        actor->requestedWeapon = 0;
-        actor->queuedAction = 0;
-        actor->lastAction = actor->selectedWeapon;
-    } else {
-        if (!Player_IsTrialSide(actor)) {
-            definition = ((AiCharacterDefinition *)(actor->actor.definition));
-#line 1026
-            if (definition != 0) {
-                /* The level data names the weapon. A name outside the weapon table starts with the first one. */
-                s32 loadoutWeapon = (s32)(u16)definition->loadout[1] - 1219;
-                if (loadoutWeapon < 0 || loadoutWeapon >= (s32)(sizeof actor->slots / sizeof actor->slots[0])) {
-                    loadoutWeapon = 0;
-                }
-                actor->requestedWeapon = (s16)loadoutWeapon;
-                actor->selectedWeapon = actor->requestedWeapon;
-            } else {
-                actor->requestedWeapon = 0;
-                actor->selectedWeapon = 0;
-            }
-        } else {
-            k = weapon_in_hand(actor);
-            supply_run_weapon(actor, k);
-            if (k >= 0) {
-                actor->requestedWeapon = (s16)k;
-                actor->selectedWeapon = (s16)k;
-            } else {
-                actor->requestedWeapon = 0;
-                actor->selectedWeapon = 0;
-            }
-        }
-        actor->queuedAction = actor->selectedWeapon;
-        actor->lastAction = actor->selectedWeapon;
+        return 16;
     }
+    if (actor->slot == 18) {
+        return 17;
+    }
+    if (G_IsMonkey(actor->record)) {
+        return 0;
+    }
+    if (!Player_IsTrialSide(actor)) {
+        return level_weapon(actor);
+    }
+    const s32 carried = weapon_in_hand(actor);
+    supply_run_weapon(actor, carried);
+    return carried >= 0 ? carried : 0;
+}
+
+static void take_weapon(SharedPlayer *actor, s32 weapon) {
+    actor->requestedWeapon = (s16)weapon;
+    actor->selectedWeapon = (s16)weapon;
+    actor->queuedAction = (s16)weapon;
+    actor->lastAction = (s16)weapon;
+}
+
+void Player_ResetPlayerWeapons(SharedPlayer *player) {
+    SharedPlayer *actor = player;
+    Shared_Game *game = &g_gameSettings;
+
+    for (s32 i = 6; i >= 0; i--) {
+        actor->ammo[i] = 0;
+    }
+    for (s32 i = 21; i >= 0; i--) {
+        actor->slots[i].kind = 0;
+    }
+    if (game->local == 1 && ((uintptr_t)(actor->actor.definition))!= 0) {
+        reset_match_slots(actor);
+    }
+    supply_start_ammo(actor);
+    PackArms_Arm(actor);
+    take_weapon(actor, starting_weapon(actor));
     if (Weapon_HoldPinned(player)) {
         /* A runner match pinned this seat: it starts the round with that weapon in hand. */
-        actor->requestedWeapon = ((SharedPlayer *)player)->requestedWeapon;
-        actor->selectedWeapon = actor->requestedWeapon;
-        actor->queuedAction = actor->requestedWeapon;
-        actor->lastAction = actor->requestedWeapon;
+        take_weapon(actor, actor->requestedWeapon);
     }
     if (game->local != 0) {
         Weapon_Bind(actor, &actor->weapon.behavior);
@@ -1211,67 +1223,72 @@ static void return_to_crowd(SharedPlayer *player, const Shared_Placed *points, s
     stand_player(player, &place.at, points[place.start].heading, Scene_FindFloorPolygon(&g_world, &place.at));
 }
 
+/* The spawn point farthest from its nearest player, the last of a tie. The cartridge looks at the first 32. */
+static s32 farthest_spawn(const Shared_Placed *points, s32 count) {
+    s32 best = -1;
+    f32 bestDistance = 0.0f;
+
+    for (s32 i = 0; i < count && i < 32; i++) {
+        f32 distance = k_spawnNearestPlayerInitialDistance;
+        CVector3 at = points[i].pos;
+        for (SharedPlayer *other = ((SharedPlayer *)(g_transientPlayerList)); other;
+             other = ((SharedPlayer *)(other->next))) {
+            const f32 d = Graphu64_GetPointDistance((void *)&at, &other->actor.position0);
+            if (d < distance) {
+                distance = d;
+            }
+        }
+        if (bestDistance <= distance) {
+            bestDistance = distance;
+            best = i;
+        }
+    }
+    return best;
+}
+
+/* Places a player of a multiplayer match. Returns false when the level has no point for it. */
+static bool place_in_match(SharedPlayer *player, s32 model) {
+    Shared_Placed points[SPAWN_STARTS_MOST];
+    const s32 count = Scene_FindPlacedObjectsByKey(&g_world, -1, model, points, SPAWN_STARTS_MOST);
+
+    if (count <= 0) {
+        return false;
+    }
+    if (G_SpawnCrowded(count)) {
+        return_to_crowd(player, points, count);
+        return true;
+    }
+    const s32 best = farthest_spawn(points, count);
+    if (best == -1) {
+        return false;
+    }
+    stand_player(player, &points[best].pos, points[best].heading, Scene_FindFloorPolygon(&g_world, &points[best].pos));
+    return true;
+}
+
+/* Places the single player at the level's point. Returns false when the level of the point is not loaded. */
+static bool place_alone(SharedPlayer *player, s32 model) {
+    Shared_Placed single;
+
+    if (Scene_FindPlacedObjectsByKey(&g_world, -1, model, &single, 1) == 0 || single.kind != g_world.level) {
+        return false;
+    }
+    stand_player(player, &single.pos, single.heading, Scene_GetModelSectionTwoRecord(&g_world, single.pad12));
+    return true;
+}
+
 /* Places the player at the matching level spawn. A crowded match takes a free place (PORT/SPAWN_CROWD.H). Any other
  * multiplayer match chooses the last point tied for the greatest distance to its nearest player. Fall back when no
- * point is available, then update the controller's current cell. The single-player arm opens with a dead
- * conditional store: its join label ends cse's path, so the mismatch call keeps passing world (s1) instead
- * of being cross-jumped into the fallback's &g_world_AchieveUpdateresultsscreen call; flow and jump2 remove it. */
+ * point is available, then update the controller's current cell. */
 void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, s32 reset) {
-    Shared_World *world;
-    Shared_Placed single;
-    Shared_Placed points[SPAWN_STARTS_MOST];
-    s32 count;
-    s32 best;
-    s32 i;
-    f32 bestDistance;
-    f32 distance;
-    SharedPlayer *other;
+    (void)reset;
     Player_ReleaseObjectHandles(player);
     Control_SetProfileMode(((void *)(((SharedPlayer *)player)->controller)), 0);
-#line 1084
-    world = &g_world;
-    if (reset) {
+    const bool placed = g_gameSettings.local ? place_in_match(player, model) : place_alone(player, model);
+    if (!placed) {
+        Scene_SetSelection(&g_world, model, scale);
     }
-    if (g_gameSettings.local) {
-        count = Scene_FindPlacedObjectsByKey(world, -1, model, points, SPAWN_STARTS_MOST);
-        if (count <= 0) goto fallback;
-        if (G_SpawnCrowded(count)) {
-            return_to_crowd(player, points, count);
-            goto done;
-        }
-        best = -1;
-        bestDistance = 0.0f;
-        /* The cartridge looks at the first 32 points. */
-        for (i = 0; i < count && i < 32; i++) {
-            distance = k_spawnNearestPlayerInitialDistance;
-            for (other = ((SharedPlayer *)(g_transientPlayerList)); other; other = ((SharedPlayer *)(other->next))) {
-#line 1096
-                f32 d = Graphu64_GetPointDistance(&points[i].pos, &other->actor.position0);
-                if (d < distance) distance = d;
-            }
-            if (bestDistance <= distance) {
-                bestDistance = distance;
-                best = i;
-            }
-        }
-        if (best == -1) goto fallback;
-        stand_player(player, &points[best].pos, points[best].heading, Scene_FindFloorPolygon(&g_world, &points[best].pos));
-    } else {
-        if (Scene_FindPlacedObjectsByKey(world, -1, model, &single, 1) == 0) {
-            goto fallback;
-        }
-        if (single.kind != g_world.level) {
-            Scene_SetSelection(world, model, scale);
-            goto done;
-        }
-        stand_player(player, &single.pos, single.heading, Scene_GetModelSectionTwoRecord(world, single.pad12));
-    }
-    goto done;
-fallback:
-    Scene_SetSelection(&g_world, model, scale);
-done:
     placed_player(player);
-#line 1134
 }
 
 /* 800C73E8.CPP */

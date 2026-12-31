@@ -20,6 +20,7 @@
 #include "PORT/PLAYER_EYE.H"
 #include "WEAPONS/WEAPON_RACK.H"
 #include "AI/PLAYER/PLAYERAI_PROBECOLLISIONADJUSTEDPOSITION.H"
+#include "PLAYERAI_SHARED.H"
 extern f32 g_playerMotionResetAndProbeScales[2];
 
 
@@ -44,59 +45,11 @@ void Playerai_ApplyLinkedProjectileStatus(struct LevelActor *actor,
 }
 
 void Playerai_ResetControllerMotion(void *player) {
-    SharedPlayer *object = player;
-    void *attributes;
-    void *state = object->tuning;
-    f32 zero;
-
-    if (object->computerControlled != 0 || object->playerIndex < 0 || object->playerIndex >= IN_PLAYERS) {
-        attributes = g_botControllerProfile;
-    } else {
-        s32 index = object->playerIndex;
-        attributes = &g_controllerProfiles[index];
-    }
-    ContPad_InitControllerInput(state, attributes);
-#line 54
-
-    object->movementSpeed = 0;
-    object->sideSpeed = 0;
-    object->verticalSpeed = 0;
-    object->lastVerticalSpeed = 0;
-    object->onGround = 1;
-    object->forwardBoostSpeed = 0;
-    object->boostStrength = 0;
-    object->boostCooldown = 0;
-    object->jumpDelay = 0;
-    object->bobStrength = 0;
-    object->bobSpeed = 0;
-    object->locked = 0;
-    object->frozen = 0;
-    object->viewPitch = 0;
-    object->state70C = 0;
-    object->state710 = 0;
-    object->state714 = 0;
-    object->pitch = 0;
-    object->kickPitch = 0;
-    object->strideRoll = 0;
-    object->sway[0] = 0;
-    object->sway[1] = 0;
-    object->sway[2] = 0;
-    object->weaponOffset.x = 0;
-    object->weaponOffset.y = Playerai_GetObjectOwnerHeight(object);
-    object->weaponOffset.z = 0;
-    zero = object->weaponOffset.z;
-    (&object->velocity)->x = (&object->velocity)->y = (&object->velocity)->z = zero;
-    object->velocityScale = g_playerMotionResetAndProbeScales[0];
-    object->cameraHeightOffset = zero;
-    Player_EyeReset(object);
-    object->movementRate = g_playerMotionResetAndProbeScales[0];
-    object->movementPosition = object->actor.position0;
-    object->previousTargetPosition = object->actor.position0;
+    Playerai_ResetMotionState(player, g_playerMotionResetAndProbeScales[0]);
 }
 
 s32 Playerai_HasWeaponClassType(SharedPlayer *player, s32 weaponId, s32 classType) {
     const WeaponRecordClasses *classes = &Weapon_Info(player, weaponId)->classes;
-    const void *entries[3];
     bool ownClasses;
 
     if (!Player_IsHumanSeat(player)) {
@@ -104,20 +57,7 @@ s32 Playerai_HasWeaponClassType(SharedPlayer *player, s32 weaponId, s32 classTyp
     } else {
         ownClasses = g_gameSession.players->active.count == 1;
     }
-    for (s32 i = 0; i < 3; i++) {
-        entries[i] = classes->computerClasses[i];
-    }
-    if (ownClasses) {
-        entries[0] = classes->weaponClass;
-        entries[1] = classes->alternateClass;
-        entries[2] = classes->thirdClass;
-    }
-    for (s32 i = 0; i < 3 && entries[i] != 0; i++) {
-        if (((const s16 *)entries[i])[2] == classType) {
-            return 1;
-        }
-    }
-    return 0;
+    return Playerai_ClassesContain(classes, ownClasses, classType);
 #line 129
 }
 

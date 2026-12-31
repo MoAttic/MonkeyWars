@@ -120,92 +120,83 @@ void Portal_LinkNavigationObjects(CNavData *graph) {
 
 extern PlatformRoute *Scene_GetPlatformRoute(void *, s32);
 extern CVector3 *Scene_GetPlatformRoutePoint(void *, s32, s32);
-/* Give every platform-flagged (0x200) search node the nearest moving platform (object 0x642) and the
- * nearest point on it: a route platform (mode 4) offers each of its route points, any other platform
- * its base and its top (base + height, pushed out by radius along heading when radial). A node with
- * no platform loses its 0x200 flag. */
-void Portal_AssignPlatformEndpoints(CNavData *graph) {
-    LevelActor *platforms[30];
-    CVector3 chosenPosition, start, end;
-    NavigationSearchNode *node;
-    NavigationPoint *point;
-    LevelActor **slot;
-    LevelActor *candidate, *actor, *chosen;
-    Dest *motion;
-    ActorMotionDefinition *definition;
-    PlatformRoute *route;
-    CVector3 *position;
-    f32 distance, best;
-    s32 count, i, j, k, n;
+/* The nearest platform point found so far for a search node. A distance of -1 means none yet. */
+typedef struct PlatformChoice {
+    LevelActor *platform;
+    f32 distance;
+    CVector3 position;
+} PlatformChoice;
 
-    for (k = 29; k >= 0; k--) {
-        platforms[k] = 0;
+static void Portal_OfferEndpoint(PlatformChoice *choice, NavigationPoint *point, LevelActor *platform,
+                                 CVector3 *position) {
+    const f32 distance = Graphu64_GetPointDistance(point, position);
+
+    if (distance < choice->distance || choice->distance == -1.0f) {
+        choice->platform = platform;
+        choice->distance = distance;
+        choice->position = *position;
     }
-    count = 0;
-    for (n = 0; n < g_world.actorCount && count < 30; n++) {
-        candidate = &((struct LevelActor *)(g_world.actors))[n];
+}
+
+/* A route platform offers each of its route points, any other its base and its top. */
+static void Portal_OfferPlatform(PlatformChoice *choice, NavigationPoint *point, LevelActor *platform) {
+    const Dest *motion = (const Dest *)&platform->behavior;
+    const ActorMotionDefinition *definition = &((ActorMotionResource *)(platform->definition))->motion;
+
+    if (motion->state == 4) {
+        const PlatformRoute *route = Scene_GetPlatformRoute(&g_world, motion->routeCursor.clip);
+        for (s32 i = 0; route != 0 && i < route->count; i++) {
+            Portal_OfferEndpoint(choice, point, platform,
+                                 Scene_GetPlatformRoutePoint(&g_world, motion->routeCursor.clip, i));
+        }
+        return;
+    }
+    CVector3 start = motion->positionA0;
+    CVector3 end = motion->positionA0;
+    end.y += definition->height;
+    if (definition->radial != 0) {
+        end.x += definition->radius * sinf(definition->heading);
+        end.z += definition->radius * cosf(definition->heading);
+    }
+    Portal_OfferEndpoint(choice, point, platform, &start);
+    Portal_OfferEndpoint(choice, point, platform, &end);
+}
+
+static s32 Portal_GatherPlatforms(LevelActor *platforms[static 30]) {
+    s32 count = 0;
+
+    for (s32 n = 0; n < g_world.actorCount && count < 30; n++) {
+        LevelActor *candidate = &((struct LevelActor *)(g_world.actors))[n];
         if (candidate->type == 1602) {
-            slot = &platforms[count];
-            *slot = candidate;
-            count++;
+            platforms[count++] = candidate;
         }
     }
-    for (node = ((NavigationSearchNode *)(graph->nodes)); node != 0; node = ((NavigationSearchNode *)(node->next))) {
-#line 216
-        point = navigationRecord(((NavigationBuffer *)(graph->points)), node->key);
-#line 217
-        if (((u32)navigation_point_flags(point) & 0x200U) != 0U) {
-            chosen = 0;
-            best = -1.0f;
-            for (i = 0; i < count; i++) {
-                actor = platforms[i];
-                motion = (Dest *)&actor->behavior;
-                definition = &((ActorMotionResource *)(actor->definition))->motion;
-#line 224
-                if (motion->state == 4) {
-                    route = Scene_GetPlatformRoute(&g_world, motion->routeCursor.clip);
-                    if (route != 0) {
-                        for (j = 0; j < route->count; j++) {
-                            position = Scene_GetPlatformRoutePoint(&g_world, motion->routeCursor.clip, j);
-                            distance = Graphu64_GetPointDistance(point, position);
-                            if (distance < best || best == -1.0f) {
-                                chosen = platforms[i];
-                                best = distance;
-                                chosenPosition = *position;
-                            }
-                        }
-                    }
-                } else {
-                    start = motion->positionA0;
-                    end = motion->positionA0;
-                    end.y += definition->height;
-                    if (definition->radial != 0) {
-                        end.x += definition->radius * sinf(definition->heading);
-                        end.z += definition->radius * cosf(definition->heading);
-                    }
-                    distance = Graphu64_GetPointDistance(point, &start);
-                    if (distance < best || best == -1.0f) {
-                        chosen = platforms[i];
-                        best = distance;
-                        chosenPosition = start;
-                    }
-                    distance = Graphu64_GetPointDistance(point, &end);
-                    if (distance < best || best == -1.0f) {
-                        chosen = platforms[i];
-                        best = distance;
-                        chosenPosition = end;
-                    }
-                }
-            }
-            if (chosen != 0) {
-                ((node->platform) = (chosen));
-#line 261
-                node->endpoint = chosenPosition;
-            } else {
-                ((node->platform) = (void *)(0));
-#line 264
-                navigation_point_clear_flags(point, 0x200);
-            }
+    return count;
+}
+
+/* Give every platform-flagged (0x200) search node the nearest moving platform (object 0x642) and the
+ * nearest point on it (the top is the base + height, pushed out by radius along heading when radial). A node with
+ * no platform loses its 0x200 flag. */
+void Portal_AssignPlatformEndpoints(CNavData *graph) {
+    LevelActor *platforms[30] = {0};
+    const s32 count = Portal_GatherPlatforms(platforms);
+
+    for (NavigationSearchNode *node = ((NavigationSearchNode *)(graph->nodes)); node != 0;
+         node = ((NavigationSearchNode *)(node->next))) {
+        NavigationPoint *point = navigationRecord(((NavigationBuffer *)(graph->points)), node->key);
+        if (((u32)navigation_point_flags(point) & 0x200U) == 0U) {
+            continue;
+        }
+        PlatformChoice choice = {.platform = 0, .distance = -1.0f};
+        for (s32 i = 0; i < count; i++) {
+            Portal_OfferPlatform(&choice, point, platforms[i]);
+        }
+        if (choice.platform != 0) {
+            ((node->platform) = (choice.platform));
+            node->endpoint = choice.position;
+        } else {
+            ((node->platform) = (void *)(0));
+            navigation_point_clear_flags(point, 0x200);
         }
     }
 }
@@ -265,129 +256,134 @@ static __inline__ s32 navigationNeighbours(CNavData *graph, s32 current, s32 *ta
     }
     return count;
 }
+/* The nearest neighbour found so far and what the actor's movement allows. */
+typedef struct NeighbourSearch {
+    s32 best;
+    f32 distance;
+    f32 height;
+    bool found;
+    bool climbing;
+    bool swimming;
+} NeighbourSearch;
+
+/* The squared distance of an offset, over the ground alone unless the height counts. */
+static f32 Portal_OffsetSquared(const CVector3 *delta, bool full) {
+    if (full) {
+        return delta->x * delta->x + delta->y * delta->y + delta->z * delta->z;
+    }
+    return delta->x * delta->x + delta->z * delta->z;
+}
+
+/* Special portals and drop points are taken first while within the starting height. */
+static bool Portal_IsPreferred(const NavigationPortal *portal, const NavigationPoint *point, bool swimming) {
+    switch (portal->kind) {
+    case 3:
+    case 5:
+    case 10:
+        return true;
+    default:
+        return !swimming && ((u32)navigation_point_flags(point) & 0x20U) != 0U;
+    }
+}
+
+static void Portal_WeighNeighbour(NeighbourSearch *search, CNavData *graph, SharedPlayer *actor, s32 target,
+                                  s32 portalId, f32 frameStep) {
+    NavigationPoint *point = navigationRecord(((NavigationBuffer *)(graph->points)), target);
+    const NavigationPortal *portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), portalId);
+    const bool full = search->climbing || search->swimming;
+    CVector3 delta;
+
+    if ((navigation_attributes(point) & 0x300000U) != 0U && !full) {
+        return;
+    }
+    Graphu64_SubtractVectors(&delta, &point->position, &actor->actor.position0);
+    const f32 distance = Portal_OffsetSquared(&delta, full);
+    if (Portal_IsPreferred(portal, point, search->swimming)) {
+        if (!(fabsf(delta.y) < search->height)) {
+            return;
+        }
+        if (!search->found) {
+            search->distance = -1.0f;
+            search->found = true;
+        }
+        if (!(distance < search->distance || search->distance == -1.0f)) {
+            return;
+        }
+    } else if (!(distance < search->distance)) {
+        return;
+    }
+    if (!navigationBlocked(actor, graph, target, frameStep)) {
+        search->distance = distance;
+        search->best = target;
+    }
+}
+
+/* A busy, hanging or climbing bot keeps to its queued point. Returns true when that settles this update. */
+static bool Portal_FollowQueuedPoint(CNavData *graph, SharedPlayer *actor, const NeighbourSearch *search) {
+    struct AiController *controller = actor->aiController;
+    CVector3 delta;
+
+    if (actor->computerControlled == 0 || controller->queue[0] == -1) {
+        return false;
+    }
+    const s32 busy = InstHdr_GetActorMotionState(actor);
+    const bool hanging = actor->actionState == 15;
+    const bool release = busy && !actor->onGround;
+    if (!busy && !hanging && !search->climbing) {
+        return false;
+    }
+    if (release) {
+        controller->queue[0] = -1;
+        return false;
+    }
+    const s32 target = controller->queue[0];
+    NavigationPoint *point = navigationRecord(((NavigationBuffer *)(graph->points)), target);
+    Graphu64_SubtractVectors(&delta, &point->position, &actor->actor.position0);
+    const bool full = search->climbing || search->swimming || ((u32)navigation_point_flags(point) & 0x200U) != 0U;
+    /* within five steps (5 x 61.44) up or down */
+    if (Portal_OffsetSquared(&delta, full) < search->distance && fabsf(delta.y) < 5 * 61.44f) {
+        controller->previous = controller->current;
+        controller->current = target;
+    }
+    return true;
+}
+
 /* Picks the controller's next point: follows a queued point when the actor may take it, otherwise the nearest reachable neighbour
  * (special portals and drops first while within the starting height). */
 void Portal_UpdateActorCurrentNode(CNavData *graph, SharedPlayer *actor, f32 frameStep) {
     s32 targets[64];
     s32 portalIds[64];
     CVector3 delta;
-    NavigationPoint *point;
-    NavigationPortal *portal;
-    s32 climbing, swimming;
-    s32 best, target;
-    s32 count, found;
-    s32 busy, hanging, release;
-    s32 i;
-    f32 dist, bestDist, height, dy;
+    struct AiController *controller = actor->aiController;
+    NeighbourSearch search = {
+        .climbing = ((u32)actor->actor.motionState & 0x2000U) != 0U,
+        .swimming = ((u32)actor->actor.motionState & 0x1000U) != 0U,
+    };
 
-    for (i = 0; i < 64; i++) {
+    for (s32 i = 0; i < 64; i++) {
         targets[i] = -1;
         portalIds[i] = -1;
     }
-    found = 0;
-    climbing = (s32)((u32)actor->actor.motionState & 0x2000U);
-    swimming = (s32)((u32)actor->actor.motionState & 0x1000U);
     /* A bot that has no node yet has no links to walk from. */
-    if (((struct AiController *)(((SharedPlayer *)actor)->aiController))->current < 0) {
+    if (controller->current < 0) {
         return;
     }
-    Graphu64_SubtractVectors(&delta, navigationRecord(((NavigationBuffer *)(graph->points)), ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current), &actor->actor.position0);
-#line 347
-    if (climbing || swimming) {
-        dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
-    } else {
-        dist = delta.x * delta.x + delta.z * delta.z;
+    Graphu64_SubtractVectors(&delta, navigationRecord(((NavigationBuffer *)(graph->points)), controller->current),
+                             &actor->actor.position0);
+    search.distance = Portal_OffsetSquared(&delta, search.climbing || search.swimming);
+    search.height = fabsf(delta.y);
+    search.best = controller->current;
+    if (Portal_FollowQueuedPoint(graph, actor, &search)) {
+        return;
     }
-    height = delta.y;
-    bestDist = dist;
-    if (height < 0.0f) {
-        height = -height;
+    const s32 count = navigationNeighbours(graph, controller->current, targets, portalIds);
+    for (s32 i = 0; i < count; i++) {
+        Portal_WeighNeighbour(&search, graph, actor, targets[i], portalIds[i], frameStep);
     }
-    best = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current;
-#line 358
-    if (((SharedPlayer *)actor)->computerControlled != 0 && ((struct AiController *)(((SharedPlayer *)actor)->aiController))->queue[0] != -1) {
-#line 359
-        busy = InstHdr_GetActorMotionState(actor);
-        hanging = actor->actionState == 15;
-        release = busy && !actor->onGround;
-        if (busy || hanging || climbing) {
-            if (!release) {
-                target = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->queue[0];
-#line 365
-                if (target == -1) {
-                    target = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->mode;
-#line 367
-                }
-                point = navigationRecord(((NavigationBuffer *)(graph->points)), target);
-#line 369
-                Graphu64_SubtractVectors(&delta, &point->position, &actor->actor.position0);
-                if (climbing || swimming || ((u32)navigation_point_flags(point) & 0x200U) != 0U) {
-                    dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
-                } else {
-                    dist = delta.x * delta.x + delta.z * delta.z;
-                }
-                if (dist < bestDist) {
-                    /* within five steps (5 x 61.44) up or down */
-                    if (delta.y < 0.0f ? -delta.y < 5 * 61.44f : delta.y < 5 * 61.44f) {
-                        ((struct AiController *)(((SharedPlayer *)actor)->aiController))->previous = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current;
-#line 379
-                        ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current = target;
-#line 380
-                    }
-                }
-                return;
-            }
-            ((struct AiController *)(((SharedPlayer *)actor)->aiController))->queue[0] = -1;
-#line 385
-        }
+    if (controller->current != search.best) {
+        controller->previous = controller->current;
     }
-    count = navigationNeighbours(graph, ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current, targets, portalIds);
-#line 388
-    for (i = 0; i < count; i++) {
-        target = targets[i];
-        point = navigationRecord(((NavigationBuffer *)(graph->points)), target);
-#line 391
-        portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), portalIds[i]);
-#line 392
-        if ((navigation_attributes(point) & 0x300000U) == 0U || swimming || climbing) {
-            Graphu64_SubtractVectors(&delta, &point->position, &actor->actor.position0);
-            if (climbing || swimming) {
-                dist = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
-            } else {
-                dist = delta.x * delta.x + delta.z * delta.z;
-            }
-            dy = delta.y;
-            if (dy < 0.0f) {
-                dy = -dy;
-            }
-            if (portal->kind == 3 || portal->kind == 10 || portal->kind == 5 || (!swimming && ((u32)navigation_point_flags(point) & 0x20U) != 0U)) {
-                if (dy < height) {
-                    if (!found) {
-                        bestDist = -1.0f;
-                        found = 1;
-                    }
-                    if (dist < bestDist || bestDist == -1.0f) {
-                        if (!navigationBlocked(actor, graph, target, frameStep)) {
-                            bestDist = dist;
-                            best = target;
-                        }
-                    }
-                }
-            } else if (dist < bestDist) {
-                if (!navigationBlocked(actor, graph, target, frameStep)) {
-                    bestDist = dist;
-                    best = target;
-                }
-            }
-        }
-    }
-    if (((struct AiController *)(((SharedPlayer *)actor)->aiController))->current != best) {
-#line 425
-        ((struct AiController *)(((SharedPlayer *)actor)->aiController))->previous = ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current;
-#line 426
-    }
-    ((struct AiController *)(((SharedPlayer *)actor)->aiController))->current = best;
-#line 428
+    controller->current = search.best;
 }
 #if defined(__has_include)
 #endif

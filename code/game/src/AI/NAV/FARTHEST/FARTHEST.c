@@ -57,7 +57,8 @@ static void Nav_SelectFarthestReachableNeighbor(AiController *object)
     best = -1;
     for (i = 0; i < count; i++) {
         link = Portal_GetStridedTableEntry(graph, links[i]);
-        if ((link->type >= 1 && link->type <= 2) || link->type == 7) {
+        const bool walked = link->type >= 1 && link->type <= 2;
+        if (walked || link->type == 7) {
             point = Portal_GetGraphPoint(graph, neighbors[i]);
             if (Route_GetRouteRelation(graph, actor_node, neighbors[i])) {
                 distance = Graphu64_GetSquaredDistance(&position.x, point);

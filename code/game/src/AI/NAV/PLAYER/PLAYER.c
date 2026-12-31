@@ -306,186 +306,188 @@ static s32 navigationRouteLink(CNavData *graph, const AiController *controller) 
     const s32 from = arrived ? controller->previous : controller->current;
     return Portal_FindLinkIndex(graph, from, controller->queue[0]);
 }
+/* Asks for the action of the link the bot stands at: a jump or a step on or off a lift. */
+static void navigationPressAction(AiController *controller) {
+    SharedPlayer *player = controller->player;
+    player->actionFlags = (s32)((u32)player->actionFlags | 0x10U);
+}
+
+/* The run up to a jump: to the take off point, then turned to the landing point. Returns true while it lasts. */
+static bool navigationAimJump(CNavData *graph, AiController *controller, CVector3 *pos,
+                              const NavigationPoint *goal) {
+    CVector3 delta;
+
+    if (controller->linkTraversalPhase == 0) {
+        NavigationPoint *start = Portal_GetGraphPoint(graph, controller->current);
+        Graphu64_SubtractVectors(&delta, pos, &start->position);
+        if (!(sqrtf(delta.x * delta.x + delta.z * delta.z) < g_jumpLinkStartDistance)) {
+            controller->destination = start->position;
+            return true;
+        }
+        controller->linkTraversalPhase = 1;
+    }
+    if (controller->linkTraversalPhase == 1) {
+        controller->destination = goal->position;
+        const f32 offset = Nav_SteerTowardPoint(controller, &controller->destination, 2.0f, 0.0f);
+        if (offset < 0.0f ? g_jumpLinkNegativeAimTolerance < -offset : g_jumpLinkPositiveAimTolerance < offset) {
+            controller->holdMovement = 1;
+            return true;
+        }
+        controller->linkTraversalPhase = 2;
+    }
+    return false;
+}
+
+/* Takes a jump link one step a decision. Returns true when the route waits on it. */
+static bool navigationJumpLink(CNavData *graph, AiController *controller, CVector3 *pos, s32 link) {
+    const NavigationPoint *goal = Portal_GetGraphPoint(graph, controller->queue[0]);
+
+    controller->jumpLinkActive = 1;
+    if (link != controller->previousPortalLink) {
+        controller->linkTraversalPhase = 0;
+        controller->previousPortalLink = link;
+    }
+    if (navigationAimJump(graph, controller, pos, goal)) {
+        return true;
+    }
+    switch (controller->linkTraversalPhase) {
+    case 2:
+    case 3:
+    case 4:
+        controller->destination = goal->position;
+        controller->linkTraversalPhase++;
+        return true;
+    case 5:
+        controller->destination = goal->position;
+        navigationPressAction(controller);
+        controller->linkTraversalPhase = 6;
+        return true;
+    case 6:
+        if (((u32)((LevelActor *)controller->player)->motionState & 0x3000U) != 0U) {
+            controller->linkTraversalPhase = 2;
+        }
+        controller->destination = goal->position;
+        return false;
+    default:
+        return false;
+    }
+}
+
+static bool navigationRidesLift(const AiController *controller) {
+    const LevelActor *ground = InstHdr_GetEnabledItemValue(((SharedPlayer *)(controller->player)));
+
+    return ground != 0 && ((const ActorMotionResource *)(ground->definition))->kind == 2;
+}
+
+static CVector3 *navigationPlatformPosition(CNavData *graph, const AiController *controller) {
+    return &((LevelActor *)(Portal_FindSearchNode(graph, controller->current)->platform))->position0;
+}
+
+/* The walk to a lift and onto it. Returns true while the route waits on that. */
+static bool navigationBoardLift(CNavData *graph, AiController *controller, CVector3 *pos) {
+    CVector3 delta;
+
+    if (controller->linkTraversalPhase == 0) {
+        NavigationPoint *entry = Portal_GetGraphPoint(graph, controller->current);
+        if (!(Graphu64_GetPointDistance(pos, entry) < g_platformLinkStartDistance)) {
+            controller->destination = entry->position;
+            return true;
+        }
+        controller->linkTraversalPhase = 1;
+    }
+    if (controller->linkTraversalPhase == 1) {
+        NavigationSearchNode *node = Portal_FindSearchNode(graph, controller->current);
+        if (Graphu64_GetPointDistance(&((LevelActor *)(node->platform))->position0, &node->endpoint) < g_platformBoardingDistance) {
+            controller->destination = ((LevelActor *)(node->platform))->position0;
+            navigationPressAction(controller);
+            controller->linkTraversalPhase = 2;
+            return true;
+        }
+        navigationWaitForLift(controller, node);
+    }
+    if (controller->linkTraversalPhase == 2) {
+        const bool riding = navigationRidesLift(controller);
+        Graphu64_SubtractVectors(&delta, pos, navigationPlatformPosition(graph, controller));
+        if (!riding || !(sqrtf(delta.x * delta.x + delta.z * delta.z) < g_platformRiderHorizontalTolerance)) {
+            controller->destination = *navigationPlatformPosition(graph, controller);
+            return true;
+        }
+        controller->linkTraversalPhase = 3;
+    }
+    return false;
+}
+
+/* Takes a lift link: boards, rides and steps off where the platform stops. Returns true when the route waits on it. */
+static bool navigationLiftLink(CNavData *graph, AiController *controller, CVector3 *pos) {
+    if (navigationBoardLift(graph, controller, pos)) {
+        return true;
+    }
+    if (controller->linkTraversalPhase != 3) {
+        return false;
+    }
+    if (!navigationRidesLift(controller)) {
+        controller->linkTraversalPhase = 0;
+    }
+    const NavigationPoint *point = Portal_GetGraphPoint(graph, controller->queue[0]);
+    NavigationSearchNode *node = Portal_FindSearchNode(graph, controller->queue[0]);
+    controller->destination = point->position;
+    if (Graphu64_GetPointDistance(&((LevelActor *)(node->platform))->position0, &node->endpoint) < g_platformExitEndpointDistance) {
+        navigationPressAction(controller);
+        return false;
+    }
+    controller->holdMovement = 1;
+    return true;
+}
+
+/* Works the link the bot is on. Returns true when the route waits on it. */
+static bool navigationCrossLink(CNavData *graph, AiController *controller, CVector3 *pos, s32 link) {
+    const NavigationPortal *portal = Portal_GetStridedTableEntry(graph, link);
+
+    switch (portal->kind) {
+    case 4:
+        controller->kindFourLinkActive = 1;
+        break;
+    case 8:
+        return navigationJumpLink(graph, controller, pos, link);
+    case 5:
+        return navigationLiftLink(graph, controller, pos);
+    default:
+        break;
+    }
+    controller->linkTraversalPhase = 0;
+    return false;
+}
+
 /* Sets where the bot walks to next on its route, link by link. */
 static void navigationFollowRoute(AiController *controller) {
     CNavData *graph = &g_navigationGraph;
-    CVector3 delta;
-    SharedPlayer *player;
     NavigationPoint *point;
-    NavigationPoint *goal;
-    NavigationPoint *start;
-    NavigationPoint *entry;
-    NavigationPortal *portal;
-    NavigationSearchNode *node;
-    LevelActor *ground;
-    CVector3 *pos;
-    f32 distance;
-    f32 offset;
-    f32 reach;
-    f32 gap;
-    s32 link;
-    s32 riding;
-    s32 moving;
 
-    player = ((SharedPlayer *)(controller->player));
-#line 221
-    if (controller->mode != -1) {
-        controller->routeComplete = 0;
-        controller->holdMovement = 0;
-        controller->airPitchNode = 0;
-        controller->jumpLinkActive = 0;
-        controller->kindFourLinkActive = 0;
-        if (controller->queue[0] != -1) {
-                point = Portal_GetGraphPoint(graph, controller->queue[0]);
-                pos = &((SharedPlayer *)(controller->player))->actor.position0;
-#line 230
-                distance = Graphu64_GetPointDistance(pos, point);
-                controller->airPitchNode = (navigation_attributes(point) & 0x300000U) != 0;
-                link = navigationRouteLink(graph, controller);
-                if (link != -1) {
-                    portal = Portal_GetStridedTableEntry(graph, link);
-                    if (portal->kind == 4) {
-                        controller->kindFourLinkActive = 1;
-                    }
-                    if (portal->kind == 8) {
-                        Graphu64_GetPointDistance(pos, Portal_GetGraphPoint(graph, controller->current));
-                        goal = Portal_GetGraphPoint(graph, controller->queue[0]);
-                        controller->jumpLinkActive = 1;
-                        if (link != controller->previousPortalLink) {
-                            controller->linkTraversalPhase = 0;
-                            controller->previousPortalLink = link;
-                        }
-                        if (controller->linkTraversalPhase == 0) {
-                            start = Portal_GetGraphPoint(graph, controller->current);
-                            Graphu64_SubtractVectors(&delta, pos, &start->position);
-                            if (!(sqrtf(delta.x * delta.x + delta.z * delta.z) < g_jumpLinkStartDistance)) {
-                                controller->destination = start->position;
-                                return;
-                            }
-                            controller->linkTraversalPhase = 1;
-                        }
-                        if (controller->linkTraversalPhase == 1) {
-                            controller->destination = goal->position;
-                            offset = Nav_SteerTowardPoint(controller, &controller->destination, 2.0f, 0.0f);
-                            if (offset < 0.0f ? g_jumpLinkNegativeAimTolerance < -offset : g_jumpLinkPositiveAimTolerance < offset) {
-                                controller->holdMovement = 1;
-                                return;
-                            }
-                            controller->linkTraversalPhase = 2;
-                        }
-                        if (controller->linkTraversalPhase == 2) {
-                            controller->destination = goal->position;
-                            controller->linkTraversalPhase = 3;
-                            return;
-                        }
-                        if (controller->linkTraversalPhase == 3) {
-                            controller->destination = goal->position;
-                            controller->linkTraversalPhase = 4;
-                            return;
-                        }
-                        if (controller->linkTraversalPhase == 4) {
-                            controller->destination = goal->position;
-                            controller->linkTraversalPhase = 5;
-                            return;
-                        }
-                        if (controller->linkTraversalPhase == 5) {
-                            controller->destination = goal->position;
-                            ((SharedPlayer *)player)->actionFlags = (s32)((u32)((SharedPlayer *)player)->actionFlags | 0x10U);
-                            controller->linkTraversalPhase = 6;
-                            return;
-                        }
-                        if (controller->linkTraversalPhase == 6) {
-                            {
-                            s32 jumping, falling;
-                            moving = ((LevelActor *)controller->player)->motionState;
-#line 293
-                            jumping = (s32)((u32)moving & 0x2000U);
-                            falling = (s32)((u32)moving & 0x1000U);
-                            if (jumping || falling) {
-                                controller->linkTraversalPhase = 2;
-                            }
-                            }
-                            controller->destination = goal->position;
-                        }
-                    } else if (portal->kind == 5) {
-                        if (controller->linkTraversalPhase == 0) {
-                            entry = Portal_GetGraphPoint(graph, controller->current);
-                            if (!(Graphu64_GetPointDistance(pos, entry) < g_platformLinkStartDistance)) {
-                                controller->destination = entry->position;
-                                return;
-                            }
-                            controller->linkTraversalPhase = 1;
-                        }
-                        if (controller->linkTraversalPhase == 1) {
-                            node = Portal_FindSearchNode(graph, controller->current);
-                            if (Graphu64_GetPointDistance(&((LevelActor *)(node->platform))->position0, &node->endpoint) < g_platformBoardingDistance) {
-#line 313
-                                controller->destination = ((LevelActor *)(node->platform))->position0;
-#line 314
-                                ((SharedPlayer *)player)->actionFlags = (s32)((u32)((SharedPlayer *)player)->actionFlags | 0x10U);
-                                controller->linkTraversalPhase = 2;
-                                return;
-                            }
-                            navigationWaitForLift(controller, node);
-                        }
-                        if (controller->linkTraversalPhase == 2) {
-                            riding = 0;
-                            ground = InstHdr_GetEnabledItemValue(((SharedPlayer *)(controller->player)));
-#line 324
-                            if (ground != 0) {
-                                riding = ((ActorMotionResource *)(ground->definition))->kind == 2;
-                            }
-                            Graphu64_SubtractVectors(&delta, pos, &((LevelActor *)(Portal_FindSearchNode(graph, controller->current)->platform))->position0);
-#line 328
-                            gap = sqrtf(delta.x * delta.x + delta.z * delta.z);
-                            if (riding != 0 && gap < g_platformRiderHorizontalTolerance) {
-                                controller->linkTraversalPhase = 3;
-                            } else {
-                                controller->destination = ((LevelActor *)(Portal_FindSearchNode(graph, controller->current)->platform))->position0;
-#line 333
-                                return;
-                            }
-                        }
-                        if (controller->linkTraversalPhase == 3) {
-                            riding = 0;
-                            ground = InstHdr_GetEnabledItemValue(((SharedPlayer *)(controller->player)));
-#line 339
-                            if (ground != 0) {
-                                riding = ((ActorMotionResource *)(ground->definition))->kind == 2;
-                            }
-                            if (riding == 0) {
-                                controller->linkTraversalPhase = 0;
-                            }
-                            point = Portal_GetGraphPoint(graph, controller->queue[0]);
-                            node = Portal_FindSearchNode(graph, controller->queue[0]);
-                            if (Graphu64_GetPointDistance(&((LevelActor *)(node->platform))->position0, &node->endpoint) < g_platformExitEndpointDistance) {
-#line 348
-                                controller->destination = point->position;
-                                ((SharedPlayer *)player)->actionFlags = (s32)((u32)((SharedPlayer *)player)->actionFlags | 0x10U);
-                            } else {
-                                controller->destination = point->position;
-                                controller->holdMovement = 1;
-                                return;
-                            }
-                        }
-                    } else {
-                        controller->linkTraversalPhase = 0;
-                    }
-                } else {
-                    controller->linkTraversalPhase = 0;
-                }
-                reach = navigationReachOf(controller, point);
-                if (distance < reach && controller->current == controller->queue[0]) {
-                    if (Scaled_AdvanceNodeQueue(controller) == 0) {
-                        return;
-                    }
-                }
-        } else {
-            controller->routeComplete = 1;
-            return;
-        }
-    } else {
+    if (controller->mode == -1) {
         controller->routeComplete = 1;
+        return;
+    }
+    controller->routeComplete = 0;
+    controller->holdMovement = 0;
+    controller->airPitchNode = 0;
+    controller->jumpLinkActive = 0;
+    controller->kindFourLinkActive = 0;
+    if (controller->queue[0] == -1) {
+        controller->routeComplete = 1;
+        return;
+    }
+    point = Portal_GetGraphPoint(graph, controller->queue[0]);
+    CVector3 *pos = &((SharedPlayer *)(controller->player))->actor.position0;
+    const f32 distance = Graphu64_GetPointDistance(pos, point);
+    controller->airPitchNode = (navigation_attributes(point) & 0x300000U) != 0;
+    const s32 link = navigationRouteLink(graph, controller);
+    if (link == -1) {
+        controller->linkTraversalPhase = 0;
+    } else if (navigationCrossLink(graph, controller, pos, link)) {
+        return;
+    }
+    const f32 reach = navigationReachOf(controller, point);
+    if (distance < reach && controller->current == controller->queue[0] && Scaled_AdvanceNodeQueue(controller) == 0) {
         return;
     }
     if (controller->queue[0] != -1) {
@@ -544,89 +546,115 @@ static CVector3 navigationWayStart(CNavData *graph, const AiController *controll
     return Portal_GetGraphPoint(graph, controller->current)->position;
 }
 
-void Nav_UpdatePlayerSteering(AiController *controller) {
-    CNavData *graph;
-    CVector3 delta;
-    CVector3 desired;
-    CVector3 facing;
-    CVector3 tangent;
-    CVector3 *destination;
-    CVector3 *position;
-    SharedPlayer *player;
-    f32 value;
-    f32 angle;
-    f32 distance;
-    f32 projection;
-    s32 jumping;
-    s32 falling;
+/* The forward inputs and angles one kind of steering uses. */
+typedef struct NavigationPace {
+    f32 fallDistance;
+    f32 negativeFallAngle;
+    f32 positiveFallAngle;
+    f32 fallForward;
+    f32 firstAirForward;
+    f32 airForward;
+    f32 descendingForward;
+    f32 ascendingForward;
+} NavigationPace;
 
-    if (controller->routeComplete == 0) {
-        destination = &controller->destination;
-        jumping = (s32)((u32)((LevelActor *)controller->player)->motionState & 0x2000U);
-#line 434
-        player = ((SharedPlayer *)(controller->player));
-#line 435
-        position = &player->actor.position0;
-        falling = (s32)((u32)((LevelActor *)player)->motionState & 0x1000U);
-        Graphu64_SubtractVectors(&delta, destination, position);
-        distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
-        graph = &g_navigationGraph;
-        if (falling) {
-            if (g_playerSteeringFallDistance < distance) {
-                angle = Nav_SteerTowardPoint(controller, destination, 2.0f, 0.0f);
-                if (angle < 0.0f ? -angle < g_playerSteeringNegativeFallAngle : angle < g_playerSteeringPositiveFallAngle) {
-                    ((SharedPlayer *)player)->liftInput = g_playerSteeringFallForward;
-                }
-                if ((jumping || falling) && controller->airPitchNode) {
-                    value = delta.y;
-                    Scaled_SetPitchFromAngle(controller, atan2f(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
-                    ((SharedPlayer *)player)->liftInput = g_playerSteeringFirstAirForward;
-                }
-            }
+/* Sets the inputs of a bot that walks. */
+typedef void NavigationWalk(AiController *controller, SharedPlayer *player);
+
+/* The part of a wanted heading that leads back onto the way from its start to the destination. */
+static CVector3 navigationCrossTrack(const AiController *controller, const CVector3 *desired) {
+    CVector3 tangent = navigationWayStart(&g_navigationGraph, controller);
+
+    tangent.x -= controller->destination.x;
+    tangent.z -= controller->destination.z;
+    navigationTurnLeft(&tangent);
+    const f32 heading = atan2f(tangent.z, tangent.x);
+    tangent.x = cosf(heading);
+    tangent.z = sinf(heading);
+    const f32 projection = desired->x * tangent.x + desired->y * tangent.y + desired->z * tangent.z;
+    tangent.x *= projection;
+    tangent.z *= projection;
+    return tangent;
+}
+
+/* In the air a bot bound for a node in the water or on a climb pitches to it. */
+static void navigationPitchInAir(AiController *controller, SharedPlayer *player, const CVector3 *delta, f32 forward) {
+    const bool airborne = ((u32)player->actor.motionState & 0x3000U) != 0U;
+
+    if (airborne && controller->airPitchNode) {
+        Scaled_SetPitchFromAngle(controller, atan2f(delta->y, sqrtf(delta->x * delta->x + delta->z * delta->z)));
+        player->liftInput = forward;
+    }
+}
+
+static void navigationSteerFalling(AiController *controller, SharedPlayer *player, const CVector3 *delta,
+                                   const NavigationPace *pace) {
+    const f32 angle = Nav_SteerTowardPoint(controller, &controller->destination, 2.0f, 0.0f);
+
+    if (angle < 0.0f ? -angle < pace->negativeFallAngle : angle < pace->positiveFallAngle) {
+        player->liftInput = pace->fallForward;
+    }
+    navigationPitchInAir(controller, player, delta, pace->firstAirForward);
+}
+
+static void navigationDrive(AiController *controller, const NavigationPace *pace, NavigationWalk *walk) {
+    CVector3 delta;
+
+    if (controller->routeComplete != 0) {
+        return;
+    }
+    SharedPlayer *player = controller->player;
+    CVector3 *position = &player->actor.position0;
+    const bool falling = ((u32)player->actor.motionState & 0x1000U) != 0U;
+    Graphu64_SubtractVectors(&delta, &controller->destination, position);
+    if (!falling) {
+        walk(controller, player);
+    } else if (pace->fallDistance < sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z)) {
+        navigationSteerFalling(controller, player, &delta, pace);
+    }
+    navigationPitchInAir(controller, player, &delta, pace->airForward);
+    if (player->actionState == 15) {
+        if (position->y > controller->destination.y) {
+            player->liftInput = pace->descendingForward;
         } else {
-            Nav_SteerTowardPoint(controller, destination, 2.0f, 0.0f);
-            angle = ((LevelActor *)controller->player)->yaw + g_playerSteeringHeadingOffset;
-#line 455
-            facing.x = sinf(angle);
-            facing.y = 0.0f;
-            facing.z = cosf(angle);
-            angle = atan2f(controller->destination.z - position->z, controller->destination.x - position->x);
-            desired.x = cosf(angle);
-            desired.y = 0.0f;
-            desired.z = sinf(angle);
-            ((SharedPlayer *)player)->liftInput = desired.x * facing.x + desired.y * facing.y + desired.z * facing.z;
-            tangent = navigationWayStart(graph, controller);
-            tangent.x -= controller->destination.x;
-            tangent.z -= controller->destination.z;
-            navigationTurnLeft(&tangent);
-            value = atan2f(tangent.z, tangent.x);
-            tangent.x = cosf(value);
-            tangent.z = sinf(value);
-            projection = desired.x * tangent.x + desired.y * tangent.y + desired.z * tangent.z;
-            tangent.x *= projection;
-            tangent.z *= projection;
-            navigationTurnRight(&facing);
-            tangent.z = tangent.x * facing.x + tangent.z * facing.z;
-            ((SharedPlayer *)player)->strafe = tangent.z;
-        }
-        if ((jumping || falling) && controller->airPitchNode) {
-            value = delta.y;
-            Scaled_SetPitchFromAngle(controller, atan2f(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
-            ((SharedPlayer *)player)->liftInput = g_playerSteeringAirForward;
-        }
-        if (((SharedPlayer *)controller->player)->actionState == 15) {
-#line 486
-            if (position->y > controller->destination.y) {
-                ((SharedPlayer *)player)->liftInput = g_playerSteeringDescendingPoseForward;
-            } else {
-                ((SharedPlayer *)player)->liftInput = g_playerSteeringAscendingPoseForward;
-            }
-        }
-        if (controller->holdMovement) {
-            ((SharedPlayer *)player)->strafe = 0.0f;
-            ((SharedPlayer *)player)->liftInput = 0.0f;
+            player->liftInput = pace->ascendingForward;
         }
     }
+    if (controller->holdMovement) {
+        player->strafe = 0.0f;
+        player->liftInput = 0.0f;
+    }
+}
+
+static void navigationWalkRoute(AiController *controller, SharedPlayer *player) {
+    const CVector3 *position = &player->actor.position0;
+    CVector3 facing;
+    CVector3 desired;
+
+    Nav_SteerTowardPoint(controller, &controller->destination, 2.0f, 0.0f);
+    f32 angle = player->actor.yaw + g_playerSteeringHeadingOffset;
+    facing.x = sinf(angle);
+    facing.y = 0.0f;
+    facing.z = cosf(angle);
+    angle = atan2f(controller->destination.z - position->z, controller->destination.x - position->x);
+    desired.x = cosf(angle);
+    desired.y = 0.0f;
+    desired.z = sinf(angle);
+    player->liftInput = desired.x * facing.x + desired.y * facing.y + desired.z * facing.z;
+    const CVector3 back = navigationCrossTrack(controller, &desired);
+    navigationTurnRight(&facing);
+    player->strafe = back.x * facing.x + back.z * facing.z;
+}
+
+void Nav_UpdatePlayerSteering(AiController *controller) {
+    const NavigationPace pace = {
+        g_playerSteeringFallDistance,       g_playerSteeringNegativeFallAngle,
+        g_playerSteeringPositiveFallAngle,  g_playerSteeringFallForward,
+        g_playerSteeringFirstAirForward,    g_playerSteeringAirForward,
+        g_playerSteeringDescendingPoseForward, g_playerSteeringAscendingPoseForward,
+    };
+
+    navigationDrive(controller, &pace, navigationWalkRoute);
 }
 
 f32 Nav_SteerTowardPoint(AiController *, CVector3 *, f32, f32);
@@ -646,7 +674,9 @@ extern f32 g_targetSteeringAscendingPoseForward;
 static void navigationAimOnTheWay(AiController *controller) {
     static const f32 turnRate = 2.0f;
     LevelActor *target = controller->target;
-    if (target == 0 || controller->jumpLinkActive != 0 || controller->kindFourLinkActive != 0 || controller->linkTraversalPhase != 0) {
+    const bool crossing = controller->jumpLinkActive != 0 || controller->kindFourLinkActive != 0 ||
+                          controller->linkTraversalPhase != 0;
+    if (target == 0 || crossing) {
         Nav_SteerTowardPoint(controller, &controller->destination, turnRate, 0.0f);
         return;
     }
@@ -656,92 +686,40 @@ static void navigationAimOnTheWay(AiController *controller) {
     }
 }
 
-void Nav_UpdateTargetSteering(AiController *controller) {
-    CNavData *graph;
-    CVector3 delta;
-    CVector3 desired;
+/* Walks to the destination whatever way the bot faces: it may look at its target meanwhile. */
+static void navigationWalkFacing(AiController *controller, SharedPlayer *player) {
+    const CVector3 *position = &player->actor.position0;
     CVector3 facing;
-    CVector3 tangent;
+    CVector3 desired;
     CVector3 steer;
-    CVector3 *destination;
-    CVector3 *position;
-    SharedPlayer *player;
-    f32 value;
-    f32 angle;
-    f32 distance;
-    f32 projection;
-    s32 jumping;
-    s32 falling;
+
+    const f32 angle = player->actor.yaw + g_targetSteeringHeadingOffset;
+    facing.x = sinf(angle);
+    facing.y = 0.0f;
+    facing.z = cosf(angle);
+    desired.x = controller->destination.x - position->x;
+    desired.z = controller->destination.z - position->z;
+    desired.y = 0.0f;
+    const CVector3 back = navigationCrossTrack(controller, &desired);
+    steer.x = desired.x + back.x;
+    steer.y = 0.0f;
+    steer.z = desired.z + back.z;
+    Graphu64_NormalizeVec3(&steer.x);
+    player->liftInput = steer.x * facing.x + steer.y * facing.y + steer.z * facing.z;
+    navigationTurnRight(&facing);
+    player->strafe = steer.x * facing.x + steer.z * facing.z;
+}
+
+void Nav_UpdateTargetSteering(AiController *controller) {
+    const NavigationPace pace = {
+        g_targetSteeringFallDistance,       g_targetSteeringNegativeFallAngle,
+        g_targetSteeringPositiveFallAngle,  g_targetSteeringFallForward,
+        g_targetSteeringFirstAirForward,    g_targetSteeringAirForward,
+        g_targetSteeringDescendingPoseForward, g_targetSteeringAscendingPoseForward,
+    };
 
     navigationAimOnTheWay(controller);
-    if (controller->routeComplete == 0) {
-        destination = &controller->destination;
-        jumping = (s32)((u32)((LevelActor *)controller->player)->motionState & 0x2000U);
-#line 539
-        player = ((SharedPlayer *)(controller->player));
-#line 540
-        position = &player->actor.position0;
-        falling = (s32)((u32)((LevelActor *)player)->motionState & 0x1000U);
-        Graphu64_SubtractVectors(&delta, destination, position);
-        distance = sqrtf(delta.x * delta.x + delta.y * delta.y + delta.z * delta.z);
-        graph = &g_navigationGraph;
-        if (falling) {
-            if (g_targetSteeringFallDistance < distance) {
-                angle = Nav_SteerTowardPoint(controller, destination, 2.0f, 0.0f);
-                if (angle < 0.0f ? -angle < g_targetSteeringNegativeFallAngle : angle < g_targetSteeringPositiveFallAngle) {
-                    ((SharedPlayer *)player)->liftInput = g_targetSteeringFallForward;
-                }
-                if ((jumping || falling) && controller->airPitchNode) {
-                    value = delta.y;
-                    Scaled_SetPitchFromAngle(controller, atan2f(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
-                    ((SharedPlayer *)player)->liftInput = g_targetSteeringFirstAirForward;
-                }
-            }
-        } else {
-            angle = ((LevelActor *)controller->player)->yaw + g_targetSteeringHeadingOffset;
-#line 559
-            facing.x = sinf(angle);
-            facing.y = 0.0f;
-            facing.z = cosf(angle);
-            desired.x = controller->destination.x - position->x;
-            desired.z = controller->destination.z - position->z;
-            desired.y = 0.0f;
-            tangent = navigationWayStart(graph, controller);
-            tangent.x -= controller->destination.x;
-            tangent.z -= controller->destination.z;
-            navigationTurnLeft(&tangent);
-            value = atan2f(tangent.z, tangent.x);
-            tangent.x = cosf(value);
-            tangent.z = sinf(value);
-            projection = desired.x * tangent.x + desired.y * tangent.y + desired.z * tangent.z;
-            tangent.x *= projection;
-            tangent.z *= projection;
-            steer.x = desired.x + tangent.x;
-            steer.y = 0.0f;
-            steer.z = desired.z + tangent.z;
-            Graphu64_NormalizeVec3(&steer.x);
-            ((SharedPlayer *)player)->liftInput = steer.x * facing.x + steer.y * facing.y + steer.z * facing.z;
-            navigationTurnRight(&facing);
-            ((SharedPlayer *)player)->strafe = steer.x * facing.x + steer.z * facing.z;
-        }
-        if ((jumping || falling) && controller->airPitchNode) {
-            value = delta.y;
-            Scaled_SetPitchFromAngle(controller, atan2f(value, sqrtf(delta.x * delta.x + delta.z * delta.z)));
-            ((SharedPlayer *)player)->liftInput = g_targetSteeringAirForward;
-        }
-        if (((SharedPlayer *)controller->player)->actionState == 15) {
-#line 592
-            if (position->y > controller->destination.y) {
-                ((SharedPlayer *)player)->liftInput = g_targetSteeringDescendingPoseForward;
-            } else {
-                ((SharedPlayer *)player)->liftInput = g_targetSteeringAscendingPoseForward;
-            }
-        }
-        if (controller->holdMovement) {
-            ((SharedPlayer *)player)->strafe = 0.0f;
-            ((SharedPlayer *)player)->liftInput = 0.0f;
-        }
-    }
+    navigationDrive(controller, &pace, navigationWalkFacing);
 }
 
 /* 80208000_3.CPP */

@@ -266,7 +266,8 @@ s32 Nav_SteerStallEscape(AiController *controller) {
 /* Whether standing still is right: the bot is at its goal, waits for a platform, is stunned or is dead. A wait ends after a
  * while, for a platform that never comes would hold the bot for the whole match. */
 static s32 stallMayStand(AiController *controller, const SharedPlayer *player) {
-    if (controller->routeComplete != 0 && (controller->mode == -1 || controller->mode == controller->current)) {
+    const bool atGoal = controller->mode == -1 || controller->mode == controller->current;
+    if (controller->routeComplete != 0 && atGoal) {
         return 1;
     }
     if (controller->holdMovement != 0 && controller->jumpLinkActive == 0 && ++controller->stallWaitFrames < WAIT_FRAMES) {

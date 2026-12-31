@@ -35,51 +35,66 @@ static __inline__ s32 navigationAppend(s32 *list, s32 count, s32 value) {
     return count;
 }
 
+/* The nodes whose links lead to nodeKey. A preferred point flagged 2 is also offered back along its own link. */
+static s32 navigationAddReverse(const NavigationPortal *portal, s32 nodeKey, s32 preferredNodeKey,
+                                const NavigationPoint *preferred, s32 *out, s32 count) {
+    if (portal->second == nodeKey) {
+        count = navigationAppend(out, count, portal->first);
+    }
+    if (portal->first == nodeKey && navigationTwoWay(portal->kind)) {
+        count = navigationAppend(out, count, portal->second);
+    }
+    const bool returns = portal->first == nodeKey && portal->second == preferredNodeKey;
+    if (returns && preferred != NULL && ((u32)navigation_point_flags(preferred) & 2U) != 0U) {
+        count = navigationAppend(out, count, preferredNodeKey);
+    }
+    return count;
+}
+
+/* The nodes a link of nodeKey leads to. A link of kind 6 is not left forward. */
+static s32 navigationAddForward(const NavigationPortal *portal, s32 nodeKey, s32 *out, s32 count) {
+    if (portal->first == nodeKey && portal->kind != 6) {
+        count = navigationAppend(out, count, portal->second);
+    }
+    if (portal->second == nodeKey && navigationTwoWay(portal->kind)) {
+        count = navigationAppend(out, count, portal->first);
+    }
+    return count;
+}
+
+static void navigationSortByDistance(CNavData *graph, NavigationPoint *point, s32 *nodes, s32 count) {
+    NavigationBuffer *table = (NavigationBuffer *)graph->points;
+
+    for (s32 j = 0; j < count - 1; j++) {
+        for (s32 i = j + 1; i < count; i++) {
+            const f32 distance = Graphu64_GetSquaredDistance(&point->position.x, navigationRecord(table, nodes[j]));
+            if (Graphu64_GetSquaredDistance(&point->position.x, navigationRecord(table, nodes[i])) < distance) {
+                const s32 saved = nodes[j];
+                nodes[j] = nodes[i];
+                nodes[i] = saved;
+            }
+        }
+    }
+}
+
 s32 Portal_CollectDirectedNeighbors(CNavData *graph, s32 nodeKey, s32 preferredNodeKey, s32 *neighborsOut, s32 reverseDirection) {
     NavigationPoint *point = NULL;
     s32 neighborCount = 0;
-    s32 i;
-    s32 j;
-    s32 k;
 
     if (preferredNodeKey != -1) {
         point = navigationRecord((NavigationBuffer *)graph->points, preferredNodeKey);
     }
-    for (k = 0; k < graph->m_nNavLinks; k++) {
-        NavigationPortal *portal = navigationRecord((NavigationBuffer *)graph->m_pusNavLinks, k);
+    for (s32 k = 0; k < graph->m_nNavLinks; k++) {
+        const NavigationPortal *portal = navigationRecord((NavigationBuffer *)graph->m_pusNavLinks, k);
 
         if (reverseDirection != 0) {
-            if (portal->second == nodeKey) {
-                neighborCount = navigationAppend(neighborsOut, neighborCount, portal->first);
-            }
-            if (portal->first == nodeKey && navigationTwoWay(portal->kind)) {
-                neighborCount = navigationAppend(neighborsOut, neighborCount, portal->second);
-            }
-            if (point != NULL && portal->first == nodeKey && portal->second == preferredNodeKey &&
-                ((u32)navigation_point_flags(point) & 2U) != 0U) {
-                neighborCount = navigationAppend(neighborsOut, neighborCount, preferredNodeKey);
-            }
+            neighborCount = navigationAddReverse(portal, nodeKey, preferredNodeKey, point, neighborsOut, neighborCount);
         } else {
-            if (portal->first == nodeKey && portal->kind != 6) {
-                neighborCount = navigationAppend(neighborsOut, neighborCount, portal->second);
-            }
-            if (portal->second == nodeKey && navigationTwoWay(portal->kind)) {
-                neighborCount = navigationAppend(neighborsOut, neighborCount, portal->first);
-            }
+            neighborCount = navigationAddForward(portal, nodeKey, neighborsOut, neighborCount);
         }
     }
     if (point != NULL) {
-        for (j = 0; j < neighborCount - 1; j++) {
-            for (i = j + 1; i < neighborCount; i++) {
-                NavigationBuffer *table = (NavigationBuffer *)graph->points;
-                f32 distance = Graphu64_GetSquaredDistance(&point->position.x, navigationRecord(table, neighborsOut[j]));
-                if (Graphu64_GetSquaredDistance(&point->position.x, navigationRecord(table, neighborsOut[i])) < distance) {
-                    s32 saved = neighborsOut[j];
-                    neighborsOut[j] = neighborsOut[i];
-                    neighborsOut[i] = saved;
-                }
-            }
-        }
+        navigationSortByDistance(graph, point, neighborsOut, neighborCount);
     }
     return neighborCount;
 }
@@ -312,14 +327,78 @@ static inline NavigationSearchNode *navFindNode(CNavData *graph, s32 key) {
     }
     return 0;
 }
+enum { NAV_NODE_OPEN = 1, NAV_NODE_CLOSED = 2 };
+
+static NavigationSearchNode *navLowestOpenNode(CNavData *graph) {
+    NavigationSearchNode *lowest = 0;
+    f32 minimum = g_portalSearchInitialMinimum;
+
+    for (NavigationSearchNode *node = (NavigationSearchNode *)graph->nodes; node != 0;
+         node = (NavigationSearchNode *)node->next) {
+        if (node->open != NAV_NODE_OPEN) {
+            continue;
+        }
+        if (node->total < minimum || minimum == g_portalSearchEmptyTotal) {
+            lowest = node;
+            minimum = node->total;
+        }
+    }
+    return lowest;
+}
+
+/* The cost of walking one link: its length, none through a portal of kind 9, with the penalties of the nodes. */
+static f32 navEdgeCost(const NavigationSearchNode *current, const NavigationSearchNode *next,
+                       const NavigationPortal *portal, NavigationPoint *destination, NavigationPoint *origin) {
+    f32 cost = portal->kind == 9 ? 0.0f : Graphu64_GetPointDistance(&destination->position.x, &origin->position.x);
+
+    cost += next->extra;
+    if (current->avoidCost > 0.0f && current->avoidKey == next->key) {
+        cost += current->avoidCost;
+    }
+    if (((u32)navigation_point_flags(destination) & 0x400U) != 0U) {
+        cost += g_portalFlaggedNodeCost;
+    }
+    return cost < 0.0f ? 0.0f : cost;
+}
+
+/* Opens a linked node, or reopens it, when the way through current is cheaper. */
+static void navRelaxLink(CNavData *graph, NavigationSearchNode *current, s32 neighbor, s32 portalId) {
+    NavigationSearchNode *next = navFindNode(graph, neighbor);
+    const NavigationPortal *portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), portalId);
+
+    /* A link to a node the level lacks has nothing to relax, and a link from a node to itself would make the
+     * node its own parent, which the route walk never leaves. */
+    if (next == 0 || next == current) {
+        return;
+    }
+    if (!navigationTwoWay(portal->kind) && portal->first != current->key) {
+        return;
+    }
+    if (portal->kind == 10 || portal->kind == 11) {
+        return;
+    }
+    const f32 cost = current->cost + navEdgeCost(current, next, portal,
+                                                 navigationRecord(((NavigationBuffer *)(graph->points)), neighbor),
+                                                 navigationRecord(((NavigationBuffer *)(graph->points)), current->key));
+    /* A cost that is no number never compares as worse, so it would reopen closed nodes for ever. */
+    const bool seen = next->open == NAV_NODE_CLOSED || next->open == NAV_NODE_OPEN;
+    const bool dearer = seen && next->cost <= cost;
+    if (!isfinite(cost) || dearer) {
+        return;
+    }
+    next->parent = current;
+    next->cost = cost;
+    next->estimate = Portal_EstimateGoalDistance(graph, next);
+    next->total = next->cost + next->estimate;
+    next->open = NAV_NODE_OPEN;
+}
+
 /* A* search from start over the link graph: repeatedly closes the open node with the lowest total, stores its
  * key in graph->result once it is a goal, otherwise relaxes the cost of every node it links to. The result is -1 when
  * there is no start node or no goal can be reached from it. */
 void Portal_SearchPath(CNavData *graph, NavigationSearchNode *start) {
     s32 neighbors[NAV_NEIGHBOR_CAPACITY];
     s32 portals[NAV_NEIGHBOR_CAPACITY];
-    const s32 open = 1;
-    const s32 closed = 2;
 
     graph->result = -1;
     if (start == 0) {
@@ -328,66 +407,22 @@ void Portal_SearchPath(CNavData *graph, NavigationSearchNode *start) {
     start->cost = 0.0f;
     start->estimate = Portal_EstimateGoalDistance(graph, start);
     start->parent = 0;
-    start->open = open;
+    start->open = NAV_NODE_OPEN;
     start->total = start->cost + start->estimate;
-    while (navHasOpenNode(graph, open)) {
-        NavigationSearchNode *current = 0;
-        NavigationSearchNode *node;
-        NavigationPoint *origin;
-        f32 minimum = g_portalSearchInitialMinimum;
-        s32 count;
-        s32 index;
-
-        for (node = (NavigationSearchNode *)graph->nodes; node != 0; node = (NavigationSearchNode *)node->next) {
-            if (node->open == open && (node->total < minimum || minimum == g_portalSearchEmptyTotal)) {
-                current = node;
-                minimum = node->total;
-            }
-        }
+    while (navHasOpenNode(graph, NAV_NODE_OPEN)) {
+        NavigationSearchNode *current = navLowestOpenNode(graph);
         if (current == 0) {
             return;
         }
         current->open = 0;
-        origin = navigationRecord(((NavigationBuffer *)(graph->points)), current->key);
         if (current->goal != 0) {
             graph->result = current->key;
             return;
         }
-        count = navigationNeighbors(graph, current->key, neighbors, portals);
-        for (index = 0; index < count; index++) {
-            NavigationSearchNode *next = navFindNode(graph, neighbors[index]);
-            NavigationPortal *portal = navigationRecord(((NavigationBuffer *)(graph->m_pusNavLinks)), portals[index]);
-            NavigationPoint *destination;
-            f32 edgeCost;
-            f32 cost;
-
-            /* A link to a node the level lacks has nothing to relax, and a link from a node to itself would make the
-             * node its own parent, which the route walk never leaves. */
-            if (next == 0 || next == current) continue;
-            if (!navigationTwoWay(portal->kind) && portal->first != current->key) continue;
-            if (portal->kind == 10 || portal->kind == 11) continue;
-            destination = navigationRecord(((NavigationBuffer *)(graph->points)), neighbors[index]);
-            edgeCost = portal->kind == 9 ? 0.0f : Graphu64_GetPointDistance(&destination->position.x, &origin->position.x);
-            edgeCost += next->extra;
-            if (current->avoidCost > 0.0f && current->avoidKey == next->key) {
-                edgeCost += current->avoidCost;
-            }
-            if (((u32)navigation_point_flags(destination) & 0x400U) != 0U) {
-                edgeCost += g_portalFlaggedNodeCost;
-            }
-            if (edgeCost < 0.0f) {
-                edgeCost = 0.0f;
-            }
-            cost = current->cost + edgeCost;
-            /* A cost that is no number never compares as worse, so it would reopen closed nodes for ever. */
-            if (!isfinite(cost)) continue;
-            if ((next->open == closed || next->open == open) && next->cost <= cost) continue;
-            next->parent = current;
-            next->cost = cost;
-            next->estimate = Portal_EstimateGoalDistance(graph, next);
-            next->total = next->cost + next->estimate;
-            next->open = open;
+        const s32 count = navigationNeighbors(graph, current->key, neighbors, portals);
+        for (s32 index = 0; index < count; index++) {
+            navRelaxLink(graph, current, neighbors[index], portals[index]);
         }
-        current->open = closed;
+        current->open = NAV_NODE_CLOSED;
     }
 }

@@ -15,78 +15,85 @@ extern int Defs_IsAddressInCodeRanges(uintptr_t);
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);
 
 
+/* The animation kind an entry names: a number, a function that picks one or a list of choices. */
+static s32 Actor_EntryAnimationKind(LevelActor *src, Dest *dst, const StateEntry *entry) {
+    const uintptr_t animation = (uintptr_t)entry->callback;
+
+    if (animation <= UINT16_MAX || animation == UINTPTR_MAX) {
+        return (s16)animation;
+    }
+    if (Defs_IsAddressInCodeRanges(animation)) {
+        return ((ActorAnimationCallback *)entry->callback)(src, dst);
+    }
+    if (Defs_IsAddressInStaticRanges(animation)) {
+        return Gobjinst_ChooseAvailableAnimationKind(src, entry->callback, dst->state_result);
+    }
+    __builtin_trap();
+}
+
+static void Actor_EnterEntry(LevelActor *src, Dest *dst, const StateEntry *entry) {
+    if (entry->scale >= 0.0f) {
+        dst->entry_scale = entry->scale;
+    }
+    dst->old_entry_flags = dst->entry_flags;
+    dst->entry_flags = entry->flags;
+    src->currentTrack.blending = 0;
+    const s32 kind = entry->callback ? Actor_EntryAnimationKind(src, dst, entry) : 0;
+    if (kind != 0) {
+        if (kind != -1) {
+            dst->state_result = (s8)Gobjinst_ChooseAnimationVariant(src, kind, dst->state_result);
+            dst->result = (s16)kind;
+            if (src->currentTrack.current == dst->state_result) {
+                src->currentTrack.time = 0.0f;
+            }
+        }
+        dst->busy = 0;
+        dst->flags &= ~1U;
+    }
+    dst->old_state = dst->state;
+}
+
+/* Counts the loops of the running animation: at the entry's mark before the end, and at each restart. */
+static void Actor_WatchAnimationEnd(LevelActor *src, Dest *dst, const StateEntry *entry) {
+    if (!(dst->flags & 1U)) {
+        const s32 difference = (s16)src->currentTrack.frames - entry->threshold;
+        double converted = difference;
+        if (difference < 0) {
+            converted += g_actorAnimationUnsignedConversionBias;
+        }
+        if ((f32)converted <= src->currentTrack.time) {
+            dst->busy++;
+            dst->flags |= 1U;
+        }
+    }
+    if (src->currentTrack.blending != 0) {
+        src->currentTrack.blending = 0;
+        if (!(dst->flags & 1U)) {
+            dst->busy++;
+        }
+        dst->flags &= ~1U;
+    }
+}
+
 /** Advances the state of an actor and returns the frame step at the pace of that state, for the animation to take. */
 f32 Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst, f32 frameStep) {
-    StateEntry *entry;
+    const StateEntry *entry = ((const StateEntry *)(dst->entry));
 
-    f32 factor;
-
-
-    entry = ((StateEntry *)(dst->entry));
-#line 22
     if (entry != 0) {
         if (dst->old_state != dst->state) {
-            if (entry->scale >= 0.0f) {
-                dst->entry_scale = entry->scale;
-            }
-            dst->old_entry_flags = dst->entry_flags;
-            dst->entry_flags = entry->flags;
-            src->currentTrack.blending = 0;
-            uintptr_t animation = (uintptr_t)entry->callback;
-            if (animation) {
-                s32 kind;
-                if (animation <= UINT16_MAX || animation == UINTPTR_MAX)
-                    kind = (s16)animation;
-                else if (Defs_IsAddressInCodeRanges(animation))
-                    kind = ((ActorAnimationCallback *)entry->callback)(src, dst);
-                else if (Defs_IsAddressInStaticRanges(animation))
-                    kind = Gobjinst_ChooseAvailableAnimationKind(src, entry->callback, dst->state_result);
-                else
-                    __builtin_trap();
-                if (kind != 0) {
-                    if (kind != -1) {
-                        dst->state_result = (s8)Gobjinst_ChooseAnimationVariant(src, kind, dst->state_result);
-                        dst->result = (s16)kind;
-#line 41
-                        if (src->currentTrack.current == dst->state_result) {
-                            src->currentTrack.time = 0.0f;
-                        }
-                    }
-                    dst->busy = 0;
-                    dst->flags &= ~1U;
-                }
-            }
-            dst->old_state = dst->state;
+            Actor_EnterEntry(src, dst, entry);
         } else if ((dst->state_result == -1) || (dst->result == -1)) {
             dst->busy++;
             dst->flags |= 1U;
         } else if (src->currentTrack.current == dst->state_result) {
-            if (!(dst->flags & 1U)) {
-                s32 difference = (s16)src->currentTrack.frames - entry->threshold;
-                double converted = difference;
-                if (difference < 0) {
-                    converted += g_actorAnimationUnsignedConversionBias;
-                }
-                if ((f32)converted <= src->currentTrack.time) {
-                    dst->busy++;
-                    dst->flags |= 1U;
-                }
-            }
-            if (src->currentTrack.blending != 0) {
-                src->currentTrack.blending = 0;
-                if (!(dst->flags & 1U)) {
-                    dst->busy++;
-                }
-                dst->flags &= ~1U;
-            }
+            Actor_WatchAnimationEnd(src, dst, entry);
         }
 
         if (dst->entry_flags & 0x10U) {
-            factor = dst->entry_scale;
+            frameStep *= dst->entry_scale;
         } else {
-            factor = dst->scale * dst->entry_scale;
+            frameStep *= dst->scale * dst->entry_scale;
         }
-        frameStep *= factor;
         Gobjinst_RequestAnimationIndex(src, dst->state_result, (s32)((dst->entry_flags >> 5U) & 1U));
         if ((dst->state_result != -1) && (src->currentTrack.next != dst->state_result)) {
             dst->busy = 0;

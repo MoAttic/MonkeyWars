@@ -115,7 +115,8 @@ void Nav_SetPickupGoalWeights(void *arg) {
             case 1054:
                 link = ((u8 *)(((Shared_Particle *)(void *)node)->owner));
 #line 101
-                if (link == 0 || *link != 1 || !((u32)((LevelActor *)(void *)link)->flags & 0x300000U) || link == ((u8 *)(*(void **)arg))) {
+                const bool player = link != 0 && *link == 1 && ((u32)((LevelActor *)(void *)link)->flags & 0x300000U) != 0U;
+                if (!player || link == ((u8 *)(*(void **)arg))) {
                     break;
                 }
                 [[fallthrough]];

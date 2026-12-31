@@ -49,48 +49,56 @@ const float k_PlayerDrawtintedplayerEncodedWordsBlock1[4] = {
 extern s32 g_lightingBufferIndex;
 extern void Gobjinst_DrawActorPartsWithViewEffects(LevelActor *, SharedPlayer *, void *, Lookup *);
 
+static f32 tintLevel(f32 level) {
+    return level < 0.0f ? 0.0f : level;
+}
+
+/* Starts a yellow fill that fades with the tint time, from the given alpha. */
+static CQuatern *startYellowFill(const SharedPlayer *player, f32 alpha) {
+    CQuatern *colour = (CQuatern *)g_menuModelFillColor;
+
+    g_menuModelFillEnabled = 1;
+    colour->x = tintLevel(255.0f - player->fxTime * 17.0f);
+    colour->y = tintLevel(255.0f - player->fxTime * 17.0f);
+    colour->z = 0.0f;
+    colour->w = tintLevel(alpha - player->fxTime * 8.533334f);
+    return colour;
+}
+
+static void drawOwnerPass(LevelActor *actor, SharedPlayer *player, const Lookup *draw) {
+    Geometry_DrawOwnerFilteredPass(((void **)(draw->value)), player, ((void *)(actor->animationMatrices)), 1,
+                                   &actor->lighting[g_lightingBufferIndex], 0, -1);
+}
+
 void Player_DrawTintedPlayer(LevelActor *actor, void *animationContext, Lookup *draw) {
-    SharedPlayer *player;
-
-    if (actor != 0) {
-        player = ((SharedPlayer *)(actor->behavior.animation));
-#line 56
-        if (player != 0) {
-            actor->team = Player_BodyPart(player);
-            if (player->fxStage == 0) {
-                CQuatern *colour;
-
-                g_menuModelFillEnabled = 1;
-                colour = (CQuatern *)g_menuModelFillColor;
-                colour->x = ((255.0f - player->fxTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 17.0f));
-                colour->y = ((255.0f - player->fxTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 17.0f));
-                colour->z = 0.0f;
-                colour->w = ((255.0f - player->fxTime * 8.533334f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 8.533334f));
-                Gobjinst_DrawActorPartsWithViewEffects(actor, player, animationContext, draw);
-                colour->w = ((255.0f - colour->w * 2.0f) < 0.0f ? 0.0f : (255.0f - colour->w * 2.0f));
-                Geometry_DrawOwnerFilteredPass(((void **)(draw->value)), player, ((void *)(actor->animationMatrices)), 1,
-#line 76
-                              &actor->lighting[g_lightingBufferIndex], 0, -1);
-            } else if (player->fxStage == 1) {
-                CQuatern *colour;
-
-                g_menuModelFillEnabled = 1;
-                colour = (CQuatern *)g_menuModelFillColor;
-                colour->x = ((255.0f - player->fxTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 17.0f));
-                colour->y = ((255.0f - player->fxTime * 17.0f) < 0.0f ? 0.0f : (255.0f - player->fxTime * 17.0f));
-                colour->z = 0.0f;
-                colour->w = ((128.0f - player->fxTime * 8.533334f) < 0.0f ? 0.0f : (128.0f - player->fxTime * 8.533334f));
-                Geometry_DrawOwnerFilteredPass(((void **)(draw->value)), player, ((void *)(actor->animationMatrices)), 1,
-#line 87
-                              &actor->lighting[g_lightingBufferIndex], 0, -1);
-            } else if (player->fxStage == 3) {
-                g_menuModelFillEnabled = 1;
-                g_menuModelFillColor[3] = ((player->fxTime * 0.425f) < 0.0f ? 0.0f : (player->fxTime * 0.425f));
-                Gobjinst_DrawActorPartsWithViewEffects(actor, player, animationContext, draw);
-            }
-            g_menuModelFillEnabled = 0;
-        }
+    if (actor == 0 || actor->behavior.animation == 0) {
+        return;
     }
+    SharedPlayer *player = ((SharedPlayer *)(actor->behavior.animation));
+    actor->team = Player_BodyPart(player);
+    if (player->fxStage == 0) {
+        CQuatern *colour = startYellowFill(player, 255.0f);
+        Gobjinst_DrawActorPartsWithViewEffects(actor, player, animationContext, draw);
+        colour->w = tintLevel(255.0f - colour->w * 2.0f);
+        drawOwnerPass(actor, player, draw);
+    } else if (player->fxStage == 1) {
+        startYellowFill(player, 128.0f);
+        drawOwnerPass(actor, player, draw);
+    } else if (player->fxStage == 3) {
+        g_menuModelFillEnabled = 1;
+        g_menuModelFillColor[3] = tintLevel(player->fxTime * 0.425f);
+        Gobjinst_DrawActorPartsWithViewEffects(actor, player, animationContext, draw);
+    }
+    g_menuModelFillEnabled = 0;
+}
+
+/* Whether the source of damage is a player whose hits are boosted. */
+static bool isBoostedSource(const void *source) {
+    if (source == 0 || *(const u8 *)source != 1) {
+        return false;
+    }
+    const SharedPlayer *player = source;
+    return ((u32)player->actor.flags & 0x300000u) && ((u32)player->fxFlags & 0x200u);
 }
 
 void Playerai_UpdateDamageTimers(void *actor, f32 frameStep) {
@@ -125,9 +133,7 @@ void Playerai_UpdateDamageTimers(void *actor, f32 frameStep) {
                 }
             }
             damageSource = damageEffect->m_pDamageSource;
-            if (damageSource != 0 && *(u8 *)damageSource == 1 &&
-                ((u32)((SharedPlayer *)(damageSource))->actor.flags & 0x300000u) &&
-                ((u32)((SharedPlayer *)(damageSource))->fxFlags & 0x200u)) {
+            if (isBoostedSource(damageSource)) {
                 frameDamage *= g_playerDamageTimerFrameScale.value;
             }
             if (damageEffect->m_bIsInflator != 0) {
@@ -150,7 +156,6 @@ extern const char *Weapon_GetIndexedTableValue(int tableIndex);
 extern void Playerai_PostMessageHistoryEntry(SharedPlayer *, char *, f32);
 
 void Player_GiveAmmoWithMessage(SharedPlayer *player, s32 type, s32 amount) {
-    char number[8];
     char message[32];
 
     /* A type outside the ammunition slots gives nothing. */
@@ -159,10 +164,11 @@ void Player_GiveAmmoWithMessage(SharedPlayer *player, s32 type, s32 amount) {
         const s32 capacity = Player_GetAmmoCapacity(player, type);
 
         player->ammo[type] = (s16)(total < capacity ? total : capacity);
-        (void)snprintf(number, sizeof number, "%d", amount);
-        (void)snprintf(message, sizeof message,"%s%s%s%s", number, (const char *)s_ammoPickupMessageSeparator,
-                 Weapon_GetIndexedTableValue(type), amount >= 2 ? (const char *)s_ammoPickupPluralSuffix : "");
-        Playerai_PostMessageHistoryEntry(player, message, 1.0f);
+        const char *suffix = amount >= 2 ? (const char *)s_ammoPickupPluralSuffix : "";
+        if (snprintf(message, sizeof message, "%d%s%s%s", amount, (const char *)s_ammoPickupMessageSeparator,
+                     Weapon_GetIndexedTableValue(type), suffix) >= 0) {
+            Playerai_PostMessageHistoryEntry(player, message, 1.0f);
+        }
     }
 }
 

@@ -78,14 +78,17 @@ void Route_ReconstructSearchPath(void *cNavData, s32 *output, s32 count) {
     }
 }
 
+static bool Route_HasNode(const CNavData *table, s32 node) {
+    return node >= 0 && node < table->m_nNavNodes;
+}
+
 /* A node the level lacks, such as the -1 of a bot that has none yet, has no route to or from it. */
 s32 Route_GetRouteRelation(void *relationTable, s32 sourceNode, s32 destinationNode) {
     CNavData *table = relationTable;
     RouteRelationBytes *bytes;
     ptrdiff_t index;
 
-    if (sourceNode < 0 || sourceNode >= table->m_nNavNodes || destinationNode < 0 ||
-        destinationNode >= table->m_nNavNodes) {
+    if (!Route_HasNode(table, sourceNode) || !Route_HasNode(table, destinationNode)) {
         return 0;
     }
     bytes = (RouteRelationBytes *)table->links;

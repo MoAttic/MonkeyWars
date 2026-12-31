@@ -137,391 +137,224 @@ void Player_DrawFragTagAssignmentIcon(const void *view) {
     }
 }
 
-void Player_UpdateFragTagSelection(s8 *world) {
-    CGameStatus *initial_rules;
-    CGameStatus *select_rules;
-    CGameStatus *case2_rules;
-    CGameStatus *case3_entry;
-    CGameStatus *case3_loop;
-    CGameStatus *case4_entry;
-    CGameStatus *case6_entry;
-    CGameStatus *case4_loop;
-    CGameStatus *case6_active_rules;
-    CGameStatus *rules;
-    u32 state;
-    s32 restoredHealth;
-    s32 nextRotatingPosition;
-    s32 nextChosenPosition;
-    s32 selectionMode;
-    s32 eligiblePlayerCount;
-    s32 remainingFlipTicks;
-    s32 ruleOrRandomValue; /* Reused for each initialized rule and actor-kind result in the health loops. */
-    s32 nextChosenIndex;
-    s32 selectedPlayerIndex;
-    s8 initialCharacter;
-    s8 flippedCharacter;
-    s32 playerIndex;
-    Shared_PlayerSettingsRecord *rotatingPlayerProfile;
-    Shared_PlayerSettingsRecord *chosenPlayerProfile;
-    GameplayCamera *allPlayersView;
-    GameplayCamera *rotatingView;
-    GameplayCamera *chosenView;
-    GameplayCamera *flippedView;
-    SharedPlayer *flippedPlayer;
-    SharedPlayer *player;
-    SharedPlayer *rotatingPlayer;
-    SharedPlayer *chosenPlayer;
-    Shared_PlayerSettingsRecord *playerProfile;
-    Shared_PlayerSettingsRecord *priorFlipProfile;
-    Shared_PlayerSettingsRecord *flippedProfile;
+/* Queues the monkey icon for the player's view while the view shows no message. */
+static void FragTag_ShowIcon(const SharedPlayer *player) {
+    GameplayCamera *view = ((GameplayCamera *)(player->view));
 
-    if ((Cinema_IsSequenceActive() == 0) && (Cinema_IsSequenceInWindow() == 0) && G_FragTagRuns()) {
-        initial_rules = &g_gameSettings.counters;
-        if (G_MatchReached(people_of((const CPlayerPool *)(void *)world)) && (initial_rules->elapsed == 0)) {
-            Playerai_EndRound(world);
-            return;
+    if (view != 0 && view->messageList.list.count == 0) {
+        FragTag_QueueAssignmentIcon(view);
+    }
+}
+
+static void FragTag_PlayTurnSound(const SharedPlayer *player) {
+    static const u16 sounds[] = {6305, 6505, 6405};
+    const u32 skin = (u32)g_gameSettings.counters.m_nFragTagSkin;
+
+    if (skin < sizeof sounds / sizeof sounds[0]) {
+        G_SoundAt(sounds[skin], player->actor.position0, -1);
+    }
+}
+
+/* A player who changes sides comes back at a spawn point. */
+static void FragTag_Respawn(SharedPlayer *player) {
+    player->locked = 0;
+    Actor_RequestActorState(&player->weapon, &player->weapon.behavior, 1);
+    Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 1);
+    Playerai_InitializePlayerHealth(player);
+}
+
+static void FragTag_TurnMonkey(SharedPlayer *player) {
+    FragTag_ShowIcon(player);
+    G_MonkeyMark(player->record);
+    FragTag_PlayTurnSound(player);
+    FragTag_Respawn(player);
+}
+
+/* The health of a boss character, or 0 for any other. */
+static s32 FragTag_BossHealth(s32 character) {
+    switch (character) {
+    case 11:
+    case 12:
+        return 0x19000;
+    case 13:
+    case 14:
+        return 76800;
+    default:
+        return 0;
+    }
+}
+
+static s32 FragTag_RestoredHealth(const SharedPlayer *player) {
+    const Shared_PlayerSettingsRecord *profile = ((const Shared_PlayerSettingsRecord *)(player->record));
+    s32 health;
+
+    if (g_gameSettings.counters.enabled != 0 && profile->controlMode != 0) {
+        health = FragTag_BossHealth(profile->character);
+        if (health == 0) {
+            health = full_health(player);
         }
-        eligiblePlayerCount = Playerai_CountEligiblePlayers((char *)world);
-        if (eligiblePlayerCount > 0) {
-            state = (u32)g_gameSettings.counters.m_FragTagMode;
-            switch (state) {
-            case 0:
-            default:
-                Playerai_ClearPlayerResetFlags((char *)world);
-                Playerai_ResetAllPlayerHealth(world);
-                g_gameSettings.counters.m_FragTagMode = 1;
-                return;
-            case 1:
-                Playerai_ResetAllPlayerHealth(world);
-                if (eligiblePlayerCount > 0) {
-                    selectionMode = (select_rules = &g_gameSettings.counters)->m_FragTagSelectionType;
-                    if (selectionMode == 3) {
-                        ruleOrRandomValue = Graphu64_NextRandom();
-                        selectedPlayerIndex = ruleOrRandomValue % eligiblePlayerCount;
-                        select_rules->m_FragTagMode = selectionMode;
-                        select_rules->m_FragTagPlayerChosen = selectedPlayerIndex;
-                        select_rules->m_FragTagPlayerPos = selectedPlayerIndex;
-                        return;
-                    } else {
-                        nextChosenIndex = select_rules->m_FragTagPlayerChosen + 1;
-                        selectedPlayerIndex = nextChosenIndex % eligiblePlayerCount;
-                        select_rules->m_FragTagMode = 4;
-                        select_rules->m_FragTagPlayerChosen = selectedPlayerIndex;
-                        select_rules->m_FragTagPlayerPos = selectedPlayerIndex;
-                        return;
-                    }
-                }
-                goto state_end;
-            case 2:
-                if (eligiblePlayerCount > 0) {
-                    (case2_rules = &g_gameSettings.counters)->m_FragTagMode = 5;
-                    case2_rules->m_FragTagFlipTimer = 225;
-                    case2_rules->m_FragTagPlayerPos = (s32) case2_rules->m_FragTagPlayerChosen;
-                }
-                Playerai_ResetAllPlayerHealth(world);
-                return;
-            case 5:                                 /* switch 1 */
-                playerIndex = 0;
-                if (eligiblePlayerCount >= 0) {
-                    do {
-                        player = Playerai_GetPlayerByIndex(world, (u32)playerIndex);
-                        if (player != 0) {
-                            playerProfile = ((Shared_PlayerSettingsRecord *)(player->record));
-#line 212
-                            if (playerProfile->assigned == 0) {
-                                allPlayersView = ((GameplayCamera *)(player->view));
-#line 214
-                                if ((allPlayersView != 0) && (allPlayersView->messageList.list.count == 0)) {
-                                    FragTag_QueueAssignmentIcon(allPlayersView);
-                                }
-                                G_MonkeyMark(player->record);
-#line 225
-                                switch (g_gameSettings.counters.m_nFragTagSkin) {
-                                case 0:
-                                    G_SoundAt(6305, player->actor.position0, -1);
-                                    break;
-                                case 1:
-                                    G_SoundAt(6505, player->actor.position0, -1);
-                                    break;
-                                case 2:
-                                    G_SoundAt(6405, player->actor.position0, -1);
-#line 234
-                                    break;
-                                }
-                                player->locked = 0;
-                                Actor_RequestActorState(&player->weapon, &player->weapon.behavior, 1);
-                                Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 1);
-                                Playerai_InitializePlayerHealth(player);
-                                player->health = g_gameSettings.counters.mask;
-                            } else {
-                                if ((g_gameSettings.counters.enabled != 0) && (playerProfile->controlMode != 0)) {
-                                    initialCharacter = playerProfile->character;
-                                    if (initialCharacter == 11) {
-                                    restoredHealth = 0x19000;
-                                    } else if (initialCharacter == 12) {
-                                    restoredHealth = 0x19000;
-                                    } else if (initialCharacter == 14) {
-                                    restoredHealth = 76800;
-                                    } else if (initialCharacter == 13) {
-                                    restoredHealth = 76800;
-                                    } else {
-                                        restoredHealth = full_health(player);
-#line 255
-                                    }
-                                } else {
-                                    restoredHealth = ((ActorHealthDefinition *)(player->actor.definition))->health << 8;
-#line 258
-                                }
-                                if ((g_gameControllerMode == 1) && Player_IsHumanSeat(player)) {
-                                    restoredHealth += g_localPlayerProfiles[player->playerIndex].progress;
-                                }
-                                player->health = restoredHealth;
-                                player->actor.behavior.health = restoredHealth;
-                            }
-                        }
-                        playerIndex += 1;
-                    } while (eligiblePlayerCount >= (s32) playerIndex);
-                }
-                Playerai_ClearPlayerResetFlags((char *)world);
-                g_gameSettings.counters.m_FragTagMode = 6;
-                return;
-            case 3:
-                case3_entry = &g_gameSettings.counters;
-                case3_entry->m_FragTagFlipTimer = 0;
-                rotatingPlayer = Playerai_GetEligiblePlayerByIndex(world, (u32) ((s32) case3_entry->m_FragTagPlayerPos % eligiblePlayerCount));
-                rotatingView = ((GameplayCamera *)(rotatingPlayer->view));
-#line 283
-                if ((rotatingView != 0) && (rotatingView->messageList.list.count == 0)) {
-                    FragTag_QueueAssignmentIcon(rotatingView);
-                }
-                rules = &g_gameSettings.counters;
-                nextRotatingPosition = rules->m_FragTagPlayerPos + 1;
-                rules->m_FragTagPlayerPos = nextRotatingPosition;
-                if (nextRotatingPosition >= (FragTag_WheelSteps(eligiblePlayerCount) - rules->m_FragTagPlayerChosen)) {
-                    Playerai_ClearPlayerResetFlags((char *)world);
-                    rules->m_FragTagMode = 7;
-                    G_MonkeyMark(rotatingPlayer->record);
-#line 299
-                    switch (g_gameSettings.counters.m_nFragTagSkin) {
-                    case 0:
-                        G_SoundAt(6305, rotatingPlayer->actor.position0, -1);
-                        break;
-                    case 1:
-                        G_SoundAt(6505, rotatingPlayer->actor.position0, -1);
-                        break;
-                    case 2:
-                        G_SoundAt(6405, rotatingPlayer->actor.position0, -1);
-#line 308
-                        break;
-                    }
-                    rotatingPlayer->locked = 0;
-                    Actor_RequestActorState(&rotatingPlayer->weapon, &rotatingPlayer->weapon.behavior, 1);
-                    Player_PlacePlayerAtSpawnPoint(rotatingPlayer, rotatingPlayer->currentItem, 0, 1);
-                    Playerai_InitializePlayerHealth(rotatingPlayer);
-                }
-                playerIndex = 0;
-                if (eligiblePlayerCount >= 0) {
-                    rotatingPlayerProfile = ((Shared_PlayerSettingsRecord *)(rotatingPlayer->record));
-#line 319
-                    case3_loop = &g_gameSettings.counters;
-                    do {
-                        if (G_IsMonkey(rotatingPlayerProfile)) {
-                            rotatingPlayer->health = (s32) case3_loop->mask;
-                        } else {
-                            ruleOrRandomValue = g_gameSettings.counters.enabled;
-                            if ((ruleOrRandomValue != 0) && (rotatingPlayerProfile->controlMode != 0)) {
-                                ruleOrRandomValue = rotatingPlayerProfile->character;
-                                if (ruleOrRandomValue == 11) {
-                                    restoredHealth = 0x19000;
-                                    } else if (ruleOrRandomValue == 12) {
-                                    restoredHealth = 0x19000;
-                                    } else if (ruleOrRandomValue == 14) {
-                                    restoredHealth = 76800;
-                                    } else if (ruleOrRandomValue == 13) {
-                                    restoredHealth = 76800;
-                                    } else {
-                                        restoredHealth = full_health(rotatingPlayer);
-#line 337
-                                    }
-                            } else {
-                                restoredHealth = ((ActorHealthDefinition *)(rotatingPlayer->actor.definition))->health << 8;
-#line 340
-                            }
-                            ruleOrRandomValue = g_gameControllerMode;
-                            if ((ruleOrRandomValue == 1) && Player_IsHumanSeat(rotatingPlayer)) {
-                                restoredHealth += g_localPlayerProfiles[rotatingPlayer->playerIndex].progress;
-                            }
-                            rotatingPlayer->health = restoredHealth;
-                            rotatingPlayer->actor.behavior.health = restoredHealth;
-                        }
-                        playerIndex += 1;
-                    } while (eligiblePlayerCount >= playerIndex);
-                    return;
-                }
-                goto state_end;
-            case 4:
-                case4_entry = &g_gameSettings.counters;
-                case4_entry->m_FragTagFlipTimer = 0;
-                chosenPlayer = Playerai_GetEligiblePlayerByIndex(world, (u32) ((s32) case4_entry->m_FragTagPlayerPos % eligiblePlayerCount));
-                chosenView = ((GameplayCamera *)(chosenPlayer->view));
-#line 364
-                if ((chosenView != 0) && (chosenView->messageList.list.count == 0)) {
-                    FragTag_QueueAssignmentIcon(chosenView);
-                }
-                rules = &g_gameSettings.counters;
-                nextChosenPosition = rules->m_FragTagPlayerPos + 1;
-                rules->m_FragTagPlayerPos = nextChosenPosition;
-                if (nextChosenPosition >= (FragTag_WheelSteps(eligiblePlayerCount) - rules->m_FragTagPlayerChosen)) {
-                    Playerai_ClearPlayerResetFlags((char *)world);
-                    rules->m_FragTagMode = 7;
-                    G_MonkeyMark(chosenPlayer->record);
-#line 380
-                    switch (g_gameSettings.counters.m_nFragTagSkin) {
-                    case 0:
-                        G_SoundAt(6305, chosenPlayer->actor.position0, -1);
-                        break;
-                    case 1:
-                        G_SoundAt(6505, chosenPlayer->actor.position0, -1);
-                        break;
-                    case 2:
-                        G_SoundAt(6405, chosenPlayer->actor.position0, -1);
-#line 389
-                        break;
-                    }
-                    chosenPlayer->locked = 0;
-                    Actor_RequestActorState(&chosenPlayer->weapon, &chosenPlayer->weapon.behavior, 1);
-                    Player_PlacePlayerAtSpawnPoint(chosenPlayer, chosenPlayer->currentItem, 0, 1);
-                    Playerai_InitializePlayerHealth(chosenPlayer);
-                }
-                playerIndex = 0;
-                if (eligiblePlayerCount >= 0) {
-                    chosenPlayerProfile = ((Shared_PlayerSettingsRecord *)(chosenPlayer->record));
-#line 400
-                    case4_loop = &g_gameSettings.counters;
-                    do {
-                        if (G_IsMonkey(chosenPlayerProfile)) {
-                            chosenPlayer->health = (s32) case4_loop->mask;
-                        } else {
-                            ruleOrRandomValue = g_gameSettings.counters.enabled;
-                            if ((ruleOrRandomValue != 0) && (chosenPlayerProfile->controlMode != 0)) {
-                                ruleOrRandomValue = chosenPlayerProfile->character;
-                                if (ruleOrRandomValue == 11) {
-                                    restoredHealth = 0x19000;
-                                    } else if (ruleOrRandomValue == 12) {
-                                    restoredHealth = 0x19000;
-                                    } else if (ruleOrRandomValue == 14) {
-                                    restoredHealth = 76800;
-                                    } else if (ruleOrRandomValue == 13) {
-                                    restoredHealth = 76800;
-                                    } else {
-                                        restoredHealth = full_health(chosenPlayer);
-#line 418
-                                    }
-                            } else {
-                                restoredHealth = ((ActorHealthDefinition *)(chosenPlayer->actor.definition))->health << 8;
-#line 421
-                            }
-                            ruleOrRandomValue = g_gameControllerMode;
-                            if ((ruleOrRandomValue == 1) && Player_IsHumanSeat(chosenPlayer)) {
-                                restoredHealth += g_localPlayerProfiles[chosenPlayer->playerIndex].progress;
-                            }
-                            chosenPlayer->health = restoredHealth;
-                            chosenPlayer->actor.behavior.health = restoredHealth;
-                        }
-                        playerIndex += 1;
-                    } while (eligiblePlayerCount >= playerIndex);
-                    return;
-                }
-                goto state_end;
-            case 6:
-                case6_entry = &g_gameSettings.counters;
-                remainingFlipTicks = case6_entry->m_FragTagFlipTimer - 1;
-                case6_entry->m_FragTagFlipTimer = remainingFlipTicks;
-                if (remainingFlipTicks <= 0) {
-                    case6_entry->m_FragTagFlipTimer = 0;
-                    if (g_pickupSavedMusicPlaybackEnabled != 0) {
-                        G_MusicPlay((uint32_t)g_pickupSavedMusicPlaybackEnabled);
-                    }
-                    playerIndex = 0;
-                    do {
-                        flippedPlayer = Playerai_GetPlayerByIndex(world, (u32)playerIndex);
-                        if (flippedPlayer != 0) {
-                            priorFlipProfile = ((Shared_PlayerSettingsRecord *)(flippedPlayer->record));
-#line 450
-                            if (!G_IsMonkey(priorFlipProfile)) {
-                                flippedView = ((GameplayCamera *)(flippedPlayer->view));
-#line 452
-                                if ((flippedView != 0) && (flippedView->messageList.list.count == 0)) {
-                                    FragTag_QueueAssignmentIcon(flippedView);
-                                }
-                                G_MonkeyMark(flippedPlayer->record);
-#line 463
-                                switch (g_gameSettings.counters.m_nFragTagSkin) {
-                                case 0:
-                                    G_SoundAt(6305, flippedPlayer->actor.position0, -1);
-                                    break;
-                                case 1:
-                                    G_SoundAt(6505, flippedPlayer->actor.position0, -1);
-                                    break;
-                                case 2:
-                                    G_SoundAt(6405, flippedPlayer->actor.position0, -1);
-#line 472
-                                    break;
-                                }
-                                flippedPlayer->locked = 0;
-                                Actor_RequestActorState(&flippedPlayer->weapon, &flippedPlayer->weapon.behavior, 1);
-                                Player_PlacePlayerAtSpawnPoint(flippedPlayer, flippedPlayer->currentItem, 0, 1);
-                                Playerai_InitializePlayerHealth(flippedPlayer);
-                            } else {
-                                priorFlipProfile->assigned = 0;
-                                G_MonkeyFree(flippedPlayer->record);
-#line 482
-                                Player_PlacePlayerAtSpawnPoint(flippedPlayer, flippedPlayer->currentItem, 0, 1);
-                            }
-                            flippedProfile = ((Shared_PlayerSettingsRecord *)(flippedPlayer->record));
-#line 485
-                            if (G_IsMonkey(flippedProfile)) {
-                                case6_active_rules = &g_gameSettings.counters;
-                                flippedPlayer->health = (s32) case6_active_rules->mask;
-                                flippedPlayer->actor.behavior.health = (s32) case6_active_rules->mask;
-                            } else {
-                                if ((g_gameSettings.counters.enabled != 0) && (flippedProfile->controlMode != 0)) {
-                                    flippedCharacter = flippedProfile->character;
-                                    if (flippedCharacter == 11) {
-                                    restoredHealth = 0x19000;
-                                    } else if (flippedCharacter == 12) {
-                                    restoredHealth = 0x19000;
-                                    } else if (flippedCharacter == 14) {
-                                    restoredHealth = 76800;
-                                    } else if (flippedCharacter == 13) {
-                                    restoredHealth = 76800;
-                                    } else {
-                                        restoredHealth = full_health(flippedPlayer);
-#line 502
-                                    }
-                                } else {
-                                    restoredHealth = ((ActorHealthDefinition *)(flippedPlayer->actor.definition))->health << 8;
-#line 505
-                                }
-                                if ((g_gameControllerMode == 1) && Player_IsHumanSeat(flippedPlayer)) {
-                                    restoredHealth += g_localPlayerProfiles[flippedPlayer->playerIndex].progress;
-                                }
-                                flippedPlayer->health = restoredHealth;
-                                flippedPlayer->actor.behavior.health = restoredHealth;
-                            }
-                        }
-                        playerIndex += 1;
-                    } while ((s32) playerIndex < COM_SEAT_MAX);
-                    g_gameSettings.counters.m_FragTagMode = 7;
-                    return;
-                }
-                goto state_end;
-            case 7:
-                g_gameSettings.counters.m_FragTagFlipTimer = 0;
-                goto state_end;
-            }
-state_end:;
+    } else {
+        health = (s32)((u32)((const ActorHealthDefinition *)(player->actor.definition))->health << 8U);
+    }
+    if (g_gameControllerMode == 1 && Player_IsHumanSeat(player)) {
+        health += g_localPlayerProfiles[player->playerIndex].progress;
+    }
+    return health;
+}
+
+static void FragTag_RestoreHealth(SharedPlayer *player) {
+    const s32 health = FragTag_RestoredHealth(player);
+
+    player->health = health;
+    player->actor.behavior.health = health;
+}
+
+/* Chooses who the wheel lands on: at random, or the next in turn. */
+static void FragTag_ChooseNext(CGameStatus *rules, s32 eligible) {
+    const s32 selection = rules->m_FragTagSelectionType;
+    s32 chosen;
+
+    if (selection == 3) {
+        chosen = Graphu64_NextRandom() % eligible;
+        rules->m_FragTagMode = selection;
+    } else {
+        chosen = (rules->m_FragTagPlayerChosen + 1) % eligible;
+        rules->m_FragTagMode = 4;
+    }
+    rules->m_FragTagPlayerChosen = chosen;
+    rules->m_FragTagPlayerPos = chosen;
+}
+
+/* At the start of a flip every player still marked unassigned turns monkey, the rest are restored. */
+static void FragTag_AssignMonkeys(s8 *world, s32 eligible) {
+    for (s32 index = 0; index <= eligible; index++) {
+        SharedPlayer *player = Playerai_GetPlayerByIndex(world, (u32)index);
+        if (player == 0) {
+            continue;
         }
+        if (((const Shared_PlayerSettingsRecord *)(player->record))->assigned == 0) {
+            FragTag_TurnMonkey(player);
+            player->health = g_gameSettings.counters.mask;
+        } else {
+            FragTag_RestoreHealth(player);
+        }
+    }
+    Playerai_ClearPlayerResetFlags((char *)world);
+    g_gameSettings.counters.m_FragTagMode = 6;
+}
+
+/* One step of the selection wheel. */
+static void FragTag_TurnWheel(s8 *world, s32 eligible) {
+    CGameStatus *rules = &g_gameSettings.counters;
+
+    rules->m_FragTagFlipTimer = 0;
+    SharedPlayer *player = Playerai_GetEligiblePlayerByIndex(world, (u32)((s32)rules->m_FragTagPlayerPos % eligible));
+    FragTag_ShowIcon(player);
+    const s32 position = rules->m_FragTagPlayerPos + 1;
+    rules->m_FragTagPlayerPos = position;
+    if (position >= (FragTag_WheelSteps(eligible) - rules->m_FragTagPlayerChosen)) {
+        Playerai_ClearPlayerResetFlags((char *)world);
+        rules->m_FragTagMode = 7;
+        G_MonkeyMark(player->record);
+        FragTag_PlayTurnSound(player);
+        FragTag_Respawn(player);
+    }
+    if (G_IsMonkey((Shared_PlayerSettingsRecord *)(player->record))) {
+        player->health = (s32)rules->mask;
+    } else {
+        FragTag_RestoreHealth(player);
+    }
+}
+
+/* At the end of a flip the two sides change places. */
+static void FragTag_FlipPlayer(SharedPlayer *player) {
+    Shared_PlayerSettingsRecord *record = ((Shared_PlayerSettingsRecord *)(player->record));
+
+    if (!G_IsMonkey(record)) {
+        FragTag_TurnMonkey(player);
+    } else {
+        record->assigned = 0;
+        G_MonkeyFree(player->record);
+        Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 1);
+    }
+    if (G_IsMonkey((Shared_PlayerSettingsRecord *)(player->record))) {
+        player->health = (s32)g_gameSettings.counters.mask;
+        player->actor.behavior.health = (s32)g_gameSettings.counters.mask;
+    } else {
+        FragTag_RestoreHealth(player);
+    }
+}
+
+static void FragTag_CountDownFlip(s8 *world) {
+    CGameStatus *rules = &g_gameSettings.counters;
+    const s32 remaining = rules->m_FragTagFlipTimer - 1;
+
+    rules->m_FragTagFlipTimer = remaining;
+    if (remaining > 0) {
+        return;
+    }
+    rules->m_FragTagFlipTimer = 0;
+    if (g_pickupSavedMusicPlaybackEnabled != 0) {
+        G_MusicPlay((uint32_t)g_pickupSavedMusicPlaybackEnabled);
+    }
+    for (s32 index = 0; index < COM_SEAT_MAX; index++) {
+        SharedPlayer *player = Playerai_GetPlayerByIndex(world, (u32)index);
+        if (player != 0) {
+            FragTag_FlipPlayer(player);
+        }
+    }
+    g_gameSettings.counters.m_FragTagMode = 7;
+}
+
+static void FragTag_RunStage(s8 *world, s32 eligible) {
+    CGameStatus *rules = &g_gameSettings.counters;
+
+    switch ((u32)rules->m_FragTagMode) {
+    case 1:
+        Playerai_ResetAllPlayerHealth(world);
+        FragTag_ChooseNext(rules, eligible);
+        break;
+    case 2:
+        rules->m_FragTagMode = 5;
+        rules->m_FragTagFlipTimer = 225;
+        rules->m_FragTagPlayerPos = (s32)rules->m_FragTagPlayerChosen;
+        Playerai_ResetAllPlayerHealth(world);
+        break;
+    case 3:
+    case 4:
+        FragTag_TurnWheel(world, eligible);
+        break;
+    case 5:
+        FragTag_AssignMonkeys(world, eligible);
+        break;
+    case 6:
+        FragTag_CountDownFlip(world);
+        break;
+    case 7:
+        rules->m_FragTagFlipTimer = 0;
+        break;
+    default:
+        Playerai_ClearPlayerResetFlags((char *)world);
+        Playerai_ResetAllPlayerHealth(world);
+        rules->m_FragTagMode = 1;
+        break;
+    }
+}
+
+void Player_UpdateFragTagSelection(s8 *world) {
+    if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
+        return;
+    }
+    if (!G_FragTagRuns()) {
+        return;
+    }
+    if (G_MatchReached(people_of((const CPlayerPool *)(void *)world)) && (g_gameSettings.counters.elapsed == 0)) {
+        Playerai_EndRound(world);
+        return;
+    }
+    const s32 eligible = Playerai_CountEligiblePlayers((char *)world);
+    if (eligible > 0) {
+        FragTag_RunStage(world, eligible);
     }
 }
 
@@ -549,7 +382,8 @@ void Player_ReleaseWaitingPlayer(CPlayerPool *round) {
     SharedPlayer *node;
     CGameStatus *state;
     s32 waiting;
-    if (G_CaptureRuns() && (Cinema_IsSequenceActive() == 0) && (Cinema_IsSequenceInWindow() == 0)) {
+    const bool filming = Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0;
+    if (G_CaptureRuns() && !filming) {
         count = Weapons_CountPlayersIn(round);
         if (count > 0) {
             waiting = Weapons_FindWaitingPlayer(round) != 0;
@@ -600,7 +434,7 @@ static uint32_t people_of(const CPlayerPool *world) {
     for (const SharedPlayer *player = world->m_ActiveList.head; player != nullptr; player = player->next) {
         const ptrdiff_t seat = player->record - g_gameSettings.playerSettings;
         if (seat >= 0 && seat < COM_SEAT_MAX && Player_IsTrialSide(player)) {
-            people |= UINT32_C(1) << seat;
+            people |= UINT32_C(1) << (uint32_t)seat;
         }
     }
     return people;
@@ -712,200 +546,168 @@ static bool decided_elsewhere(CPlayerPool *world) {
     return G_GameModeFrame(world);
 }
 
-void Playerai_UpdateRoundLimits(CPlayerPool *world) {
-    SharedPlayer *player;
-    CGameStatus *rules;
-    GameSessionState *game;
-    s32 i;
-    s32 active;
-    s32 out;
-    s32 special;
+/* Runs the match clock while anyone plays and ends the match when it expires. */
+static void tick_match_clock(CPlayerPool *world, CGameStatus *rules, uint32_t people) {
+    if (Playerai_CountActivePlayers(world) != 0) {
+        rules->timeLimit -= g_frameElapsedTime;
+    }
+    const bool timeUp = rules->timeLimit <= 0.0f;
+    if (timeUp) {
+        rules->timeLimit = 0.0f;
+        if (g_gameSettings.controllerMode == 3) {
+            rules->humanWon = 0;
+        }
+    }
+    /* The runner can end a match that has no time limit, so the clock itself counts too. */
+    if (G_MatchClock(people) || timeUp) {
+        Playerai_EndRound(world);
+    }
+}
 
-    if (Cinema_IsSequenceActive() == 0 && Cinema_IsSequenceInWindow() == 0) {
-        if (decided_elsewhere(world)) {
-            return;
+/* A match of bosses ends once every one of them is out. Talset has to lose three rounds first. */
+static void end_when_bosses_out(CPlayerPool *world, CGameStatus *rules) {
+    s32 active = 0;
+    s32 out = 0;
+    bool talset = false;
+
+    for (s32 i = 0; i < COM_SEAT_MAX; i++) {
+        const SharedPlayer *player = player_at(world, (u32)i);
+        if (player == 0 || ((const Shared_PlayerSettingsRecord *)(player->record))->controlMode == 0) {
+            continue;
         }
-        rules = gameStatus(); RUNNER_ROUND_CLOCK(rules->timeLimit);
-        if (rules->elapsed != 0 || g_gameSettings.local == 0) {
-            return;
+        active++;
+        if (player->health == 0) {
+            out++;
         }
-        const uint32_t people = people_of(world);
-        if (Menu_CountLiveNodes(&g_gameSession.match.messages.list.head) == 0 && rules->timeLimit > 0.0f && g_gameSession.simFrozen == 0) {
-            if (Playerai_CountActivePlayers(world) != 0) {
-                rules->timeLimit -= g_frameElapsedTime;
-            }
-            const bool timeUp = rules->timeLimit <= 0.0f;
-            if (timeUp) {
-                rules->timeLimit = 0.0f;
-                if (g_gameSettings.controllerMode == 3) {
-                    rules->humanWon = 0;
-                }
-            }
-            /* The runner can end a match that has no time limit, so the clock itself counts too. */
-            if (G_MatchClock(people) || timeUp) {
-                Playerai_EndRound(world);
-            }
+        if (((const Shared_PlayerSettingsRecord *)(player->record))->character == 14) {
+            talset = true;
         }
-        game = &g_gameSession.match;
-        if (rules->elapsed == 0 && g_gameSession.simFrozen == 0 &&
-            Menu_CountLiveNodes(&game->messages.list.head) == 0 && Runner_TakeRoundEnd(RUNNER_END_WIN)) {
-            rules->humanWon = 1;
-            Playerai_EndRound(world);
-            return;
-        }
-        if (Menu_CountLiveNodes(&game->messages.list.head) == 0) {
-            (void)Playerai_ZeroLimitWins(world);
-            if (g_gameSession.simFrozen == 0 && G_MatchReached(people) && rules->elapsed == 0) {
-                Playerai_EndRound(world);
-            }
-        }
-        if (g_gameSettings.counters.enabled != 0) {
-            active = 0;
-            out = 0;
-            special = 0;
-            for (i = 0; i < COM_SEAT_MAX; i++) {
-                player = player_at(world, (u32)i);
-                if (player != 0 && ((Shared_PlayerSettingsRecord *)(player->record))->controlMode != 0) {
-                    active++;
-                    if (player->health == 0) {
-                        out++;
-                    }
-                    if (((Shared_PlayerSettingsRecord *)(player->record))->character == 14) {
-                        special = 1;
-                    }
-                }
-            }
-            if (out == active) {
-                if (special) {
-                    if (rules->m_nTalsetLives >= 3) {
-                        rules->humanWon = 1;
-                        Playerai_EndRound(world);
-                    }
-                } else {
-                    g_gameSettings.counters.humanWon = 1;
-                    Playerai_EndRound(world);
-                }
+    }
+    if (out != active) {
+        return;
+    }
+    if (talset && rules->m_nTalsetLives < 3) {
+        return;
+    }
+    g_gameSettings.counters.humanWon = 1;
+    Playerai_EndRound(world);
+}
+
+static bool match_has_messages(GameSessionState *game) {
+    return Menu_CountLiveNodes((void *)&game->messages.list.head) != 0;
+}
+
+/* Ends a round that a limit of the match has decided, once no message is left to read. */
+static void end_at_limits(CPlayerPool *world, const CGameStatus *rules, uint32_t people) {
+    if (match_has_messages(&g_gameSession.match)) {
+        return;
+    }
+    (void)Playerai_ZeroLimitWins(world);
+    if (g_gameSession.simFrozen == 0 && G_MatchReached(people) && rules->elapsed == 0) {
+        Playerai_EndRound(world);
+    }
+}
+
+void Playerai_UpdateRoundLimits(CPlayerPool *world) {
+    if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
+        return;
+    }
+    if (decided_elsewhere(world)) {
+        return;
+    }
+    CGameStatus *rules = gameStatus();
+    RUNNER_ROUND_CLOCK(rules->timeLimit);
+    if (rules->elapsed != 0 || g_gameSettings.local == 0) {
+        return;
+    }
+    const uint32_t people = people_of(world);
+    GameSessionState *game = &g_gameSession.match;
+    if (!match_has_messages(game) && rules->timeLimit > 0.0f && g_gameSession.simFrozen == 0) {
+        tick_match_clock(world, rules, people);
+    }
+    const bool running = rules->elapsed == 0 && g_gameSession.simFrozen == 0;
+    if (running && !match_has_messages(game) && Runner_TakeRoundEnd(RUNNER_END_WIN)) {
+        rules->humanWon = 1;
+        Playerai_EndRound(world);
+        return;
+    }
+    end_at_limits(world, rules, people);
+    if (g_gameSettings.counters.enabled != 0) {
+        end_when_bosses_out(world, rules);
+    }
+}
+
+static void silence_player(SharedPlayer *actor) {
+    G_SoundStop(actor->firstHandle);
+    actor->firstHandle = 0;
+    G_SoundStop(actor->startupSoundNode);
+    actor->startupSoundNode = 0;
+}
+
+/* Keeps the held weapon of a player animating and on the player. */
+static void update_held_weapon(SharedPlayer *actor) {
+    LevelActor *base = &actor->weapon;
+    const s32 animation = actor->animationId;
+
+    actor->weapon.flags = (s32)((u32)actor->weapon.flags | 0x200u);
+    base->renderFlags = 16;
+    base->flags = (s32)((u32)base->flags & 0xFFFDFFFFu);
+    const f32 animationStep = Gobjinst_UpdateActorController(base, g_frameElapsedTime);
+    if (actor->jumpCooldown <= 0.0f) {
+        Gobjinst_UpdateActorRootDisplacement((char *)base, animationStep);
+    }
+    if (animation != actor->animationId) {
+        actor->actor.currentTrack.blending = 0;
+    }
+    actor->weapon.position0 = actor->actor.position0;
+    actor->weapon.yaw = actor->actor.yaw;
+    actor->weapon.model = actor->actor.model;
+    actor->weapon.rotation = actor->actor.rotation;
+    actor->weapon.flags = (s32)((u32)actor->weapon.flags & ~0x200u);
+}
+
+void Playerai_StopInactivePlayerSounds(char *game) {
+    if (g_gameSettings.state == 11 || g_gameSettings.state == 8) {
+        return;
+    }
+    for (SharedPlayer *actor = ((CPlayerPool *)(void *)game)->m_ActiveList.head; actor != 0; actor = actor->next) {
+        /* The camera that flies over a paused match is no intro: the loops the pause holds go on with the match. */
+        const bool paused = g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0;
+        const bool intro = Cinema_IsSequenceInWindow() != 0 && !paused;
+        if (intro || actor->runType == 0) {
+            silence_player(actor);
+        } else if (g_gameSession.simFrozen == 0) {
+            /* The players and their cameras have moved in this step. */
+            Playerai_MoveAttachedSounds(actor);
+            const GameplayCamera *owner = ((const GameplayCamera *)(actor->view));
+            if (owner == 0 || owner->messageList.list.count == 0) {
+                update_held_weapon(actor);
             }
         }
     }
 }
 
-void Playerai_StopInactivePlayerSounds(char *game) {
-    SharedPlayer *actor;
-
-    if (g_gameSettings.state == 11 || g_gameSettings.state == 8) {
+static void refresh_model_bounds(LevelActor *actor) {
+    if (!((u32)actor->flags & 0x40000u)) {
         return;
     }
-    actor = ((CPlayerPool *)(void *)game)->m_ActiveList.head;
-#line 889
-    while (actor != 0) {
-        /* The camera that flies over a paused match is no intro: the loops the pause holds go on with the match. */
-        const bool paused = g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0;
-        if ((Cinema_IsSequenceInWindow() != 0 && !paused) || actor->runType == 0) {
-            G_SoundStop(actor->firstHandle);
-#line 895
-            actor->firstHandle = 0;
-            G_SoundStop(actor->startupSoundNode);
-#line 898
-            actor->startupSoundNode = 0;
-        } else if (g_gameSession.simFrozen == 0) {
-            /* The players and their cameras have moved in this step. */
-            Playerai_MoveAttachedSounds(actor);
-            void *owner = ((void *)(actor->view));
-#line 901
-            s32 blocked;
-
-            if (owner == 0) {
-                blocked = 0;
-            } else {
-                blocked = ((GameplayCamera *)(owner))->messageList.list.count != 0;
-            }
-            if (blocked == 0) {
-                LevelActor *base;
-                s32 old_value;
-                s32 new_value;
-                f32 animationStep;
-
-                base = &actor->weapon;
-                old_value = actor->animationId;
-                actor->weapon.flags |= 0x200;
-                base->renderFlags = 16;
-                base->flags = (s32)((u32)base->flags & 0xFFFDFFFFu);
-                animationStep = Gobjinst_UpdateActorController(base, g_frameElapsedTime);
-                if (actor->jumpCooldown <= 0.0f) {
-                    Gobjinst_UpdateActorRootDisplacement((char *)base, animationStep);
-                }
-                new_value = actor->animationId;
-                if (old_value != new_value) {
-                    actor->actor.currentTrack.blending = 0;
-                }
-                actor->weapon.position0 = actor->actor.position0;
-                actor->weapon.yaw = actor->actor.yaw;
-                actor->weapon.model = actor->actor.model;
-                actor->weapon.rotation = actor->actor.rotation;
-                actor->weapon.flags &= ~0x200;
-            }
-        }
-        actor = actor->next;
-#line 937
+    void *resource = Cache_RequestResource(0, (u32)actor->resource, (u32)actor->resource, (u32)actor->resourceFlags,
+                                           4, 0, 0, g_playerModelResourceTag, 1);
+    if (resource != 0) {
+        Gobjinst_UpdateModelBounds(actor, GetPackSection(((void *)(*(void **)resource)), 0));
+        Cache_UnlockResource(0, resource);
     }
 }
 
 void Playerai_UpdateViewModelBounds(void *game, void *view) {
-    void *node;
-
-    node = ((CPlayerPool *)game)->m_ActiveList.head;
-#line 944
-    if (node != 0) {
-        do {
-            void *owner;
-
-            owner = ((void *)(((SharedPlayer *)(node))->view));
-#line 949
-            if (owner != 0) {
-                if (owner == view) {
-                    void *actor;
-
-                    actor = &((SharedPlayer *)(node))->weapon;
-                    if (((GameplayCamera *)(owner))->bobSuppressed == 0) {
-                        if (((LevelActor *)(actor))->flags & 0x40000) {
-                            void *resource;
-
-                            resource = Cache_RequestResource(
-                                0, (u32)((LevelActor *)(actor))->resource,
-                                (u32)((LevelActor *)(actor))->resource,
-                                (u32)((LevelActor *)(actor))->resourceFlags,
-                                4, 0, 0, g_playerModelResourceTag, 1);
-                            if (resource != 0) {
-                                Gobjinst_UpdateModelBounds(actor, GetPackSection(((void *)(*(void **)resource)), 0));
-                                Cache_UnlockResource(0, resource);
-#line 981
-                            }
-                        }
-                    } else {
-                        goto generic;
-                    }
-                } else if (owner != 0) {
-generic:
-                    if (((SharedPlayer *)(node))->actor.flags & 0x40000) {
-                        void *resource;
-
-                        resource = Cache_RequestResource(
-                            0, (u32)((SharedPlayer *)(node))->actor.resource,
-                            (u32)((SharedPlayer *)(node))->actor.resource,
-                            (u32)((SharedPlayer *)(node))->actor.resourceFlags,
-                            4, 0, 0, g_playerModelResourceTag, 1);
-                        if (resource != 0) {
-                            Gobjinst_UpdateModelBounds(node, GetPackSection(((void *)(*(void **)resource)), 0));
-                            Cache_UnlockResource(0, resource);
-#line 999
-                        }
-                    }
-                }
-            }
-            node = ((void *)(((SharedPlayer *)(node))->next));
-#line 1004
-        } while (node != 0);
+    for (SharedPlayer *node = ((CPlayerPool *)game)->m_ActiveList.head; node != 0; node = node->next) {
+        const void *owner = ((const void *)(node->view));
+        if (owner == 0) {
+            continue;
+        }
+        /* A player's own view shows the held weapon, unless its bob is off; every other view shows the body. */
+        const bool ownWeapon = owner == view && ((const GameplayCamera *)(owner))->bobSuppressed == 0;
+        refresh_model_bounds(ownWeapon ? &node->weapon : &node->actor);
     }
 }
 
@@ -922,7 +724,8 @@ static bool marks_mate(const SharedPlayer *viewer, const SharedPlayer *player) {
     if (Seat_CountsTogether(viewer->record) && Seat_CountsTogether(player->record)) {
         return true;
     }
-    return (gameStatus()->teams != 0 || G_CaptureRuns()) && viewer->record->rank == player->record->rank;
+    const bool sides = gameStatus()->teams != 0 || G_CaptureRuns();
+    return sides && viewer->record->rank == player->record->rank;
 }
 
 /**
@@ -988,7 +791,8 @@ void Player_DrawMatchCountdown(void *unusedPlayer, const GameplayCamera *view) {
     if (g_matchRoundCounters.timeLimit <= 0.0f) {
         return;
     }
-    if ((g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0) && !PauseShowsHud(UI_ScreenTop(UI_LAYER_MENU))) {
+    const bool paused = g_gameSession.simFrozen != 0 || g_gameSession.matchPaused != 0;
+    if (paused && !PauseShowsHud(UI_ScreenTop(UI_LAYER_MENU))) {
         return;
     }
 

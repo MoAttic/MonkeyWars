@@ -165,6 +165,27 @@ static void Weapon_CountArms(const SharedPlayer *actor, s32 weapon, const s16 gi
     seat->down += actor->health <= 0 || actor->jumpCooldown > 0.0f;
 }
 
+/* Puts the held weapon of a seat back to its first mode for a new run of a check. */
+static void Weapon_RestartArms(SharedPlayer *actor, struct Dest *state) {
+    if (state->state == ARMS_STATE_WIND_UP) {
+        Actor_RequestActorState(&actor->weapon, state, ARMS_STATE_IDLE);
+    }
+    state->fireMode = 1;
+    state->triggered = 0;
+    state->alternate = 0;
+    actor->zoomed = 0;
+    actor->zoom = 0;
+    actor->fxFlags &= ~(u32)ARMS_SHIELD_FLAGS;
+}
+
+/* Gives back the play mode that a check took. */
+static void Weapon_EndArmsCheck(void) {
+    if (armsCondition != RUNNER_ARMS_NONE) {
+        g_gameSettings.controllerMode = (u8)armsPlayMode;
+        armsCondition = RUNNER_ARMS_NONE;
+    }
+}
+
 void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS]) {
     static s16 given[RUNNER_SEATS][AMMO_CLASS_COUNT];
     SharedPlayer *actor;
@@ -174,10 +195,7 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
     s32 slot;
 
     if (condition == RUNNER_ARMS_NONE) {
-        if (armsCondition != RUNNER_ARMS_NONE) {
-            g_gameSettings.controllerMode = (u8)armsPlayMode;
-            armsCondition = RUNNER_ARMS_NONE;
-        }
+        Weapon_EndArmsCheck();
         return;
     }
     if (armsCondition == RUNNER_ARMS_NONE) {
@@ -199,18 +217,11 @@ void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS])
         seat->seated = 1;
         seat->unlocked = Weapon_AlternateUnlocked(actor, weapon);
         /* An empty weapon is put away and raised over and over, so each seat counts its own idle ticks. */
-        seat->ready += Cinema_IsSequenceActive() == 0 && actor->health > 0 && actor->selectedWeapon == weapon &&
-                      (state->state == ARMS_STATE_IDLE || state->state == ARMS_STATE_WALK);
+        const bool live = Cinema_IsSequenceActive() == 0 && actor->health > 0;
+        const bool resting = state->state == ARMS_STATE_IDLE || state->state == ARMS_STATE_WALK;
+        seat->ready += live && actor->selectedWeapon == weapon && resting;
         if (restart) {
-            if (state->state == ARMS_STATE_WIND_UP) {
-                Actor_RequestActorState(&actor->weapon, state, ARMS_STATE_IDLE);
-            }
-            state->fireMode = 1;
-            state->triggered = 0;
-            state->alternate = 0;
-            actor->zoomed = 0;
-            actor->zoom = 0;
-            actor->fxFlags &= ~(u32)ARMS_SHIELD_FLAGS;
+            Weapon_RestartArms(actor, state);
         } else {
             Weapon_CountArms(actor, weapon, given[slot], seat);
         }
@@ -385,6 +396,47 @@ static void draw_weapon(AiController *brain, const s32 *choices, u32 count) {
     }
 }
 
+static s16 Nav_WeaponClass(s32 weapon) {
+    return *((s16 *)(Weapon_Info(NULL, weapon)->classes.weaponClass));
+}
+
+/* The weapon a bot of its record's team takes for one of its list, or -1. The third team takes any; the others pass
+ * over a class of weapons, and the first also draws weapon 5 in place of 6. */
+static s32 Nav_TeamChoice(SharedPlayer *bot, s32 weapon) {
+    if (bot->record->team == 2) {
+        return weapon;
+    }
+    if (bot->record->team != 1) {
+        bot->record->team = 0;
+        if (Nav_WeaponClass(weapon) == 1) {
+            return -1;
+        }
+        if (weapon == 6) {
+            weapon = 5;
+        }
+    }
+    return Nav_WeaponClass(weapon) == 2 ? -1 : weapon;
+}
+
+/* The weapon a bot may draw from one place of its character, or -1. A racked bot takes the weapon of its rack. */
+static s32 Nav_PlaceChoice(AiController *brain, const s32 *ammo, u32 place, bool racked) {
+    SharedPlayer *const player = (SharedPlayer *)brain->player;
+    s32 weapon = ((struct Model *)(player->actor.definition))->slots[place];
+#line 50
+    weapon -= 1219;
+    if (racked) {
+        weapon = Weapon_InPlace(player, (s32)place);
+    }
+    if (weapon < 0 || ammo[place] == 0 || Playerai_PlayerHasAmmoForWeapon(player, weapon) == 0) {
+#line 52
+        return -1;
+    }
+    if ((u32)weapon >= 2 && !racked) {
+        return Nav_TeamChoice(player, weapon);
+    }
+    return weapon;
+}
+
 void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
     s32 choices[8];
     u32 count;
@@ -411,44 +463,10 @@ void Nav_SelectAvailableWeapon(AiController *brain, s32 *ammo) {
     const SharedPlayer *const bot = (const SharedPlayer *)brain->player;
     const bool racked = g_gameSettings.controllerMode == PARTNER_MODE_RUN && Seat_IsTrialPartner(bot->record);
     for (i = count; i < 8; i++) {
-        weapon = ((struct Model *)(((SharedPlayer *)(brain->player))->actor.definition))->slots[i];
-#line 50
-        weapon -= 1219;
-        if (racked) {
-            weapon = Weapon_InPlace(bot, (s32)i);
-        }
-        if (weapon < 0 || ammo[i] == 0 || Playerai_PlayerHasAmmoForWeapon(((SharedPlayer *)(brain->player)), weapon) == 0) {
-#line 52
+        weapon = Nav_PlaceChoice(brain, ammo, i, racked);
+        if (weapon < 0) {
             continue;
         }
-        if ((u32)weapon >= 2 && !racked) {
-            switch (((SharedPlayer *)(brain->player))->record->team) {
-#line 56
-            case 1:
-                goto second;
-            case 0:
-                break;
-            case 2:
-                goto add;
-            default:
-                ((SharedPlayer *)(brain->player))->record->team = 0;
-#line 64
-                break;
-            }
-            if (*((s16 *)(Weapon_Info(NULL, weapon)->classes.weaponClass)) == 1) {
-#line 67
-                continue;
-            }
-            if (weapon == 6) {
-                weapon = 5;
-            }
-        second:
-            if (*((s16 *)(Weapon_Info(NULL, weapon)->classes.weaponClass)) == 2) {
-#line 74
-                continue;
-            }
-        }
-    add:
         choices[count++] = weapon;
         if (weapon == ((SharedPlayer *)(brain->player))->selectedWeapon) {
 #line 80

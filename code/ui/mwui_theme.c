@@ -61,7 +61,7 @@ static const MwuiTheme k_shared = {
             [MWUI_COLOR_GLASS_TEXT_FOCUS] = 0xFFDDAA4Cu,
             /* A greyed row of the archive draws about half as strong as an idle one. */
             [MWUI_COLOR_GLASS_TEXT_DISABLED] = 0x8CA67E46u,
-            [MWUI_COLOR_REFUSAL] = 0xFFFF4322u,
+            [MWUI_COLOR_REFUSAL] = 0xFFB8463Au,
         },
     /* Spacing in design units of the page: panel padding, row slot, row gap, the notice line (14.25 with the gap, the 64
      * pixel pitch of a native frame at 1920 by 1080), the row of a page under Options, of which eleven and the room at its

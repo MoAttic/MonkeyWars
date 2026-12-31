@@ -8,6 +8,8 @@
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+
+#include "motech/status.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -147,7 +149,10 @@ static const MoTechRendererApi k_api = {&s_drawn, ok_begin, ok_clear, ok_view, o
 static void draw(const UI_Assets *assets, float width, float height, const char *what)
 {
     s_drawn = (Drawn){0};
-    Test_Check(UI_SceneEmit(assets, &k_api, width, height) == MOTECH_OK, what);
+    const int status = UI_SceneEmit(assets, &k_api, width, height);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "%s: %s\n", what, motech_status_name(status));
+    Test_Check(status == MOTECH_OK, what);
 }
 
 /** Opens a screen alone, runs its opening to the end and draws it once. */
@@ -266,11 +271,10 @@ static void walk_page(int seats)
 
 static void check_character_page(const UI_Assets *assets)
 {
-    /* No character unlocked and nobody seated: only the question mark and the strap can be pointed at. */
+    /* No character unlocked and nobody seated: only the question mark can be pointed at. */
     s_game = (UI_SelectState){0};
     open_screen(assets, UI_SELECT_OWNER_CHARACTER);
-    Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_RANDOM) && row_focusable(UI_SELECT_ID_CHARACTER_COSTUME) &&
-                   !row_focusable(UI_SELECT_ID_CHARACTER_CELL),
+    Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_RANDOM) && !row_focusable(UI_SELECT_ID_CHARACTER_CELL),
                "an empty roster offers no portrait");
     static const int strangers[] = {0, 3, UI_SELECT_PLAYERS - 1, UI_SELECT_PLAYERS, INT_MAX};
     for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++)
@@ -323,19 +327,18 @@ static void check_equipment_page(const UI_Assets *assets)
                "and accepts");
 }
 
-static void check_level_plates(const UI_Assets *assets)
+static void check_level_selector(const UI_Assets *assets)
 {
     /* One player who is ready chooses for a bot, whose selector names its level. */
     s_game = (UI_SelectState){0};
     s_game.seat[0] = (UI_SelectSeat){.seated = true, .number = 1, .costumes = 1, .name = "ADON"};
     s_game.seat[2] = (UI_SelectSeat){.seated = true, .choosing = true, .step = SELECT_STEP_LEVEL, .number = 3, .leveled = true, .level = 1,
-                                     .levels = {true, true, true}, .costumes = 1, .name = "BASTILLE"};
+                                     .barred = -1, .costumes = 1, .name = "BASTILLE"};
     s_drives[0] = 2;
     open_screen(assets, UI_SELECT_OWNER_CHARACTER);
-    Test_Check(spelled("READY") && spelled("NORMAL") && !spelled("EASY") && !spelled("HARD"), "the badge and the level in force show their words");
-    Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_LEVEL + UI_SELECT_LEVELS * 2 + 1), "the level takes a press");
-    Test_Check(press(MWUI_IN_OPTIONS, 0) == 1 && s_action.id == UI_SELECT_ID_CHARACTER_COSTUME && s_action.seat == 2,
-               "the options input presses the strap for the bot");
+    Test_Check(!spelled("READY") && spelled("NORMAL") && !spelled("EASY") && !spelled("HARD"), "the level in force shows its word, and nobody else has one");
+    Test_Check(row_focusable(UI_SELECT_ID_CHARACTER_ROW + 2), "the level takes the cursor");
+    Test_Check(press(MWUI_IN_OPTIONS, 0) == 0, "the page has no strap for the options input");
     s_drives[0] = 0;
     s_game = (UI_SelectState){0};
 }
@@ -576,7 +579,8 @@ static UI_Assets *fixture_assets(void)
         Test_Text(key, sizeof key, "%04d", i);
         Test_Check(UI_AssetsAddImage(assets, key, &one) == MOTECH_OK, "a picture joins the set");
     }
-    static const char *const inks[] = {UI_ART_INK_CURSOR, UI_ART_INK_ARROW_LEFT, UI_ART_INK_ARROW_RIGHT, UI_ART_INK_OK, "ink/ui/0000"};
+    static const char *const inks[] = {UI_ART_INK_CURSOR, UI_ART_INK_ARROW_LEFT, UI_ART_INK_ARROW_RIGHT, UI_ART_INK_OK, "ink/ui/0000",
+                                       "ink/ui/0095", "ink/ui/0096", "ink/ui/0097", "ink/ui/0098", "ink/ui/0099"};
     for (size_t i = 0; i < sizeof inks / sizeof inks[0]; i++)
         Test_Check(UI_AssetsAddImage(assets, inks[i], &one) == MOTECH_OK, "and so do the inks of the select pages");
     return assets;
@@ -593,7 +597,7 @@ int main(void)
     check_select_viewports();
     check_character_page(assets);
     check_equipment_page(assets);
-    check_level_plates(assets);
+    check_level_selector(assets);
     check_expansions_lists(assets);
     check_expansions_actions(assets);
     check_icon_scales();

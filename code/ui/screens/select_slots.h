@@ -25,7 +25,7 @@ typedef struct SelectSquare {
     int column, row;
 } SelectSquare;
 
-/** The square of the question mark, which no character takes. */
+/** The square of the question mark, which no character takes. It is also its slot in every window of a ring that turns. */
 constexpr int SELECT_RANDOM_COLUMN = 1;
 constexpr int SELECT_RANDOM_ROW = 2;
 
@@ -144,6 +144,76 @@ static inline bool SelectSlots_PackSquare(const SelectSlots *slots, int place, S
     const int past = turn - slots->spare;
     *at = past < 0 ? slots->square[turn] : (SelectSquare){SELECT_RING_HOME + past / SELECT_RING_ROWS, past % SELECT_RING_ROWS};
     return true;
+}
+
+/*
+ * The question mark stands in the middle of the grid at every turn of the ring. The characters of its row go round without it: they
+ * stand in line, each a place further than its column where that lies past the question mark, and an empty place closes the round, so
+ * a lap of the row is as long as one of the others. A ring the window holds whole does not turn, and every square is in its column.
+ */
+
+/** Tells whether the squares of a row go round without the question mark. */
+static inline bool SelectSlots_RowTurns(SelectWindow window, int row) {
+    return row == SELECT_RANDOM_ROW && window.shown < window.columns;
+}
+
+/**
+ * Finds the square that stands in a slot.
+ * @param window The window.
+ * @param slot The slot, in the window or past it.
+ * @param row The row.
+ * @return The square. The empty place of the row of the question mark has the column -1, which no character has.
+ */
+static inline SelectSquare SelectSlots_At(SelectWindow window, int slot, int row) {
+    if (!SelectSlots_RowTurns(window, row)) {
+        return (SelectSquare){SelectRing_Column(window, slot), row};
+    }
+    if (slot == SELECT_RANDOM_COLUMN) {
+        return (SelectSquare){SELECT_RANDOM_COLUMN, SELECT_RANDOM_ROW};
+    }
+    const int along = SelectRing_Wrap(window.turn + slot - (slot > SELECT_RANDOM_COLUMN), window.columns);
+    return (SelectSquare){along == window.columns - 1 ? -1 : along + (along >= SELECT_RANDOM_COLUMN), row};
+}
+
+/**
+ * Finds the slot of a square.
+ * @param window The window.
+ * @param at The square.
+ * @param slot Receives the slot, past the right end of the window for one that is not in it.
+ * @return Whether it is in the window.
+ */
+static inline bool SelectSlots_Slot(SelectWindow window, SelectSquare at, int *slot) {
+    if (!SelectSlots_RowTurns(window, at.row)) {
+        return SelectRing_Slot(window, at.column, slot);
+    }
+    if (at.column == SELECT_RANDOM_COLUMN) {
+        *slot = SELECT_RANDOM_COLUMN;
+        return true;
+    }
+    const int along = at.column - (at.column > SELECT_RANDOM_COLUMN);
+    const int place = window.first + SelectRing_Wrap(along - window.turn - window.first, window.columns);
+    *slot = place + (place >= SELECT_RANDOM_COLUMN);
+    return *slot < window.first + window.shown;
+}
+
+/**
+ * Finds the turn that brings a square into the window by the shorter way, the right one for two ways as long.
+ * @param window The window.
+ * @param at The square.
+ * @return The turn, the one of the window for a square it shows.
+ */
+static inline int SelectSlots_Reveal(SelectWindow window, SelectSquare at) {
+    int slot = 0;
+    if (SelectSlots_Slot(window, at, &slot)) {
+        return window.turn;
+    }
+    if (!SelectSlots_RowTurns(window, at.row)) {
+        return SelectRing_Reveal(window, at.column);
+    }
+    const int along = at.column - (at.column > SELECT_RANDOM_COLUMN), last = window.first + window.shown - 2;
+    const int right = SelectRing_Wrap(along - window.turn - last, window.columns);
+    const int left = SelectRing_Wrap(window.turn + window.first - along, window.columns);
+    return SelectRing_Wrap(along - (right <= left ? last : window.first), window.columns);
 }
 
 #endif

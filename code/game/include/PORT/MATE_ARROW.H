@@ -42,7 +42,7 @@ static inline uint32_t MateArrow_Rgb(MateArrowAsk ask) {
         return Team_Look((uint32_t)ask.team).rgb;
     }
     if (ask.source == MATE_ARROW_VIEW && ask.viewer >= 0) {
-        return Seat_Colours((uint32_t)ask.viewer).light;
+        return Seat_Colour((uint32_t)ask.viewer);
     }
     return MATE_ARROW_GREEN;
 }

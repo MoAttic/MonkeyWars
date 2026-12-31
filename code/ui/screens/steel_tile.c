@@ -17,12 +17,10 @@ static constexpr float FOOT_IN = 1.2f, FOOT_UP = 0.6f, FOOT_HIGH = 0.9f;
 static constexpr float CUT_LIGHT = 0.45f, CUT_SHADE = 0.35f;
 /** The width of the frame of a picked tile. */
 static constexpr float FRAME = 0.8f;
-/** The arrows of a selector: their size, how far they stand in from its ends and the share of it that takes a press on one. */
-static constexpr float ARROW_WIDE = 2.6f, ARROW_HIGH = 5.6f, ARROW_IN = 2.2f, ARROW_ZONE = 0.3f;
-/** The word of a selector and the gap between two of its lights. */
-static constexpr float WORD_LETTERS = 0.85f, LIGHT_GAP = 0.8f;
-/** The alpha of an arrow with no choice on its side. */
-enum { ARROW_SHUT = 60 };
+/** The arrows of a selector: their size, how far they stand in from its ends and the width of the end that takes a press on one. */
+static constexpr float ARROW_WIDE = 3.4f, ARROW_HIGH = 7.4f, ARROW_IN = 2.2f, ARROW_END = 9.0f;
+/** The word of a selector and its way to the ends of a plate with no arrows and to an arrow. */
+static constexpr float WORD_LETTERS = 1.3f, WORD_IN = 1.0f, WORD_OFF = 0.5f;
 
 /** The colours of the steel, as 0xRRGGBB. */
 enum {
@@ -34,8 +32,12 @@ enum {
     CUT_EDGE = 0xD2D7DE, /* the lower edge of a cut */
     CUT_DEEP = 0x08090B, /* its upper edge */
     CUT_IDLE = 0x24262B, /* the floor of one with no light behind it */
-    FOOT_DARK = 0x1C1D21
+    FOOT_DARK = 0x1C1D21,
+    SELECTOR_FACE = 0x08080A,
+    SELECTOR_AMBER = 0xE09A1C
 };
+/** The alpha of the plate of a selector, which the portrait shows through. */
+enum { SELECTOR_ALPHA = 179 };
 
 /** Mixes two colours, from the first at 0 of 256 to the second at 256. */
 static uint32_t mix_rgb(uint32_t from, uint32_t to, uint32_t share) {
@@ -109,44 +111,31 @@ void SteelTile_BuildFrame(MwuiCells cells, uint32_t rgb, MwuiNode out[STEEL_FRAM
 }
 
 /** Builds the arrow of one side of a selector. */
-static MwuiNode arrow(const SteelSelector *selector, bool after) {
-    const MwuiCells at = selector->cells;
+static MwuiNode arrow(MwuiCells at, bool after) {
     const float x = after ? at.x + at.w - ARROW_IN - ARROW_WIDE : at.x + ARROW_IN;
-    const float y = at.y + 0.5f * (at.h - FOOT_UP - FOOT_HIGH - ARROW_HIGH);
-    const bool leads = after ? selector->after : selector->before;
     const char *key = after ? UI_ART_INK_ARROW_RIGHT : UI_ART_INK_ARROW_LEFT;
-    return ink(key, (MwuiCells){x, y, ARROW_WIDE, ARROW_HIGH}, selector->rgb, leads ? SOLID : ARROW_SHUT);
-}
-
-/** Tells whether the light of a choice is on. */
-static bool light_on(const SteelSelector *selector, int choice) {
-    return selector->fills ? choice <= selector->chosen : choice == selector->chosen;
+    return ink(key, (MwuiCells){x, at.y + 0.5f * (at.h - ARROW_HIGH), ARROW_WIDE, ARROW_HIGH}, SELECTOR_AMBER, SOLID);
 }
 
 int SteelTile_BuildSelector(const SteelSelector *selector, MwuiNode out[STEEL_SELECTOR_NODES]) {
     const MwuiCells at = selector->cells;
-    int count = SteelTile_BuildPlate(at, SteelTile_Paint(STEEL_FACE_IDLE), out);
-    if (count == 0 || selector->count < 1 || selector->count > STEEL_SELECTOR_MOST) {
-        return 0;
+    const float side = selector->row != 0 ? ARROW_IN + ARROW_WIDE + WORD_OFF : WORD_IN;
+    int count = 0;
+    out[count] = box(at, SELECTOR_FACE);
+    out[count++].alpha = SELECTOR_ALPHA;
+    if (selector->word != nullptr) {
+        out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = selector->word, .bare = 1, .thin = 1, .fits = 1,
+                                  .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE, .letters = WORD_LETTERS,
+                                  .cells = {at.x + side, at.y, at.w - 2.0f * side, at.h}};
     }
-    const float side = ARROW_IN + ARROW_WIDE;
-    out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = selector->word, .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE,
-                              .align = MWUI_ALIGN_CENTRE, .letters = WORD_LETTERS,
-                              .cells = {at.x + side, at.y, at.w - 2.0f * side, at.h - FOOT_UP - FOOT_HIGH}};
-    if (selector->turns) {
-        out[count++] = arrow(selector, false);
-        out[count++] = arrow(selector, true);
-    }
-    const MwuiCells foot = foot_of(at);
-    const float wide = (foot.w - LIGHT_GAP * (float)(selector->count - 1)) / (float)selector->count;
-    for (int i = 0; i < selector->count; i++) {
-        const MwuiCells light = {foot.x + (wide + LIGHT_GAP) * (float)i, foot.y, wide, foot.h};
-        out[count++] = box(light, light_on(selector, i) ? selector->rgb : (uint32_t)FOOT_DARK);
+    if (selector->row != 0) {
+        out[count] = arrow(at, false);
+        out[count++].turns_back = selector->row;
+        out[count++] = arrow(at, true);
     }
     return count;
 }
 
-MwuiCells SteelTile_ArrowZone(MwuiCells cells, bool after) {
-    const float wide = ARROW_ZONE * cells.w;
-    return (MwuiCells){after ? cells.x + cells.w - wide : cells.x, cells.y, wide, cells.h};
+MwuiCells SteelTile_SelectorMiddle(MwuiCells cells) {
+    return (MwuiCells){cells.x + ARROW_END, cells.y, cells.w - 2.0f * ARROW_END, cells.h};
 }

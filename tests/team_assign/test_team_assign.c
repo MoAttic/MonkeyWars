@@ -32,11 +32,11 @@ int main(void) {
     static const uint32_t teams[PEOPLE + BOTS] = {3, 0, 1, 4, 2};
     seat(PEOPLE, BOTS);
     G_TeamsClear();
-    Test_Check(G_TeamsCount() == 0 && !G_TeamsOneHoldsAll(), "a match has no teams until they are chosen");
+    Test_Check(G_TeamsCount() == 0, "a match has no teams until they are chosen");
     Test_Check(G_TeamOfSeat(0) == TEAM_ASSIGN_NONE && G_TeamOfSeat((uint32_t)Runner_JoinSlot(0)) == TEAM_ASSIGN_NONE, "and nobody has one");
 
     G_TeamsTake(teams, PEOPLE, PEOPLE + BOTS);
-    Test_Check(G_TeamsCount() == 5 && !G_TeamsOneHoldsAll(), "the highest team gives their number");
+    Test_Check(G_TeamsCount() == 5, "the highest team gives their number");
     for (uint32_t i = 0; i < PEOPLE; i++) {
         Test_Check(G_TeamOfSeat(i) == teams[i], "a person has the team they chose");
     }
@@ -50,7 +50,7 @@ int main(void) {
     Test_Check(G_TeamOfSeat((uint32_t)Runner_JoinSlot(BOTS)) == TEAM_ASSIGN_NONE, "a bot nobody chose for has none");
 
     G_TeamsTake((const uint32_t[]){0, 0, 0}, 1, 3);
-    Test_Check(G_TeamsCount() == 2 && G_TeamsOneHoldsAll(), "one team for everyone still makes a team match, which may not start");
+    Test_Check(G_TeamsCount() == 2, "a team match has two teams at least");
 
     static uint32_t full[COM_SEAT_MAX];
     for (uint32_t i = 0; i < COM_SEAT_MAX; i++) {

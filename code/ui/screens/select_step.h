@@ -5,29 +5,46 @@
 
 #include <stdbool.h>
 
-/** What is chosen for a fighter, in this order: a person goes from the fighter to the team, and a match without teams ends before it. */
-typedef enum SelectStep { SELECT_STEP_FIGHTER, SELECT_STEP_LEVEL, SELECT_STEP_TEAM, SELECT_STEP_DONE } SelectStep;
+/** What is chosen for a fighter, in this order, one at a time. */
+typedef enum SelectStep { SELECT_STEP_FIGHTER, SELECT_STEP_LEVEL, SELECT_STEP_SKIN, SELECT_STEP_TEAM, SELECT_STEP_DONE } SelectStep;
 
-/**
- * Finds the step after one.
- * @param step The step.
- * @param leveled Whether the fighter is a bot that plays on a level.
- * @param teams Whether the match plays in teams.
- * @return The next step, SELECT_STEP_DONE for a fighter who is ready.
- */
-static inline SelectStep SelectStep_After(SelectStep step, bool leveled, bool teams) {
-    if (step == SELECT_STEP_FIGHTER && leveled) {
-        return SELECT_STEP_LEVEL;
+/** The steps past the first one a fighter has: a bot its level, one with more than one skin its skin, and in a team match its team. */
+typedef struct SelectNeeds {
+    bool level, skin, team;
+} SelectNeeds;
+
+/** Tells whether a fighter has a step. Every fighter is chosen and gets done. */
+static inline bool SelectStep_Has(SelectStep step, SelectNeeds needs) {
+    switch (step) {
+    case SELECT_STEP_LEVEL:
+        return needs.level;
+    case SELECT_STEP_SKIN:
+        return needs.skin;
+    case SELECT_STEP_TEAM:
+        return needs.team;
+    case SELECT_STEP_FIGHTER:
+    case SELECT_STEP_DONE:
+        break;
     }
-    return step < SELECT_STEP_TEAM && teams ? SELECT_STEP_TEAM : SELECT_STEP_DONE;
+    return true;
 }
 
-/** Finds the step before one, SELECT_STEP_FIGHTER for the first. From SELECT_STEP_DONE that is the last step the fighter has. */
-static inline SelectStep SelectStep_Before(SelectStep step, bool leveled, bool teams) {
-    if (step == SELECT_STEP_DONE && teams) {
-        return SELECT_STEP_TEAM;
+/** Finds the next step a fighter has, SELECT_STEP_DONE after the last one. */
+static inline SelectStep SelectStep_After(SelectStep step, SelectNeeds needs) {
+    int next = (int)step + 1;
+    while (next < SELECT_STEP_DONE && !SelectStep_Has((SelectStep)next, needs)) {
+        next++;
     }
-    return step > SELECT_STEP_LEVEL && leveled ? SELECT_STEP_LEVEL : SELECT_STEP_FIGHTER;
+    return next < SELECT_STEP_DONE ? (SelectStep)next : SELECT_STEP_DONE;
+}
+
+/** Finds the step before one that a fighter has, SELECT_STEP_FIGHTER for the first. */
+static inline SelectStep SelectStep_Before(SelectStep step, SelectNeeds needs) {
+    int before = (int)step - 1;
+    while (before > SELECT_STEP_FIGHTER && !SelectStep_Has((SelectStep)before, needs)) {
+        before--;
+    }
+    return before > SELECT_STEP_FIGHTER ? (SelectStep)before : SELECT_STEP_FIGHTER;
 }
 
 #endif

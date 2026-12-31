@@ -16,8 +16,8 @@ extern "C" {
 #endif
 
 /** The most nodes of each part, and the most choices a selector counts. */
-enum { STEEL_PLATE_NODES = 3, STEEL_FRAME_NODES = 4, STEEL_SELECTOR_MOST = 3 };
-enum { STEEL_TILE_NODES = STEEL_PLATE_NODES + 4, STEEL_SELECTOR_NODES = STEEL_PLATE_NODES + 3 + STEEL_SELECTOR_MOST };
+enum { STEEL_PLATE_NODES = 3, STEEL_FRAME_NODES = 4 };
+enum { STEEL_TILE_NODES = STEEL_PLATE_NODES + 4, STEEL_SELECTOR_NODES = 4 };
 
 /** The faces a plate has. */
 typedef enum SteelFace { STEEL_FACE_IDLE, STEEL_FACE_LIT } SteelFace;
@@ -36,15 +36,11 @@ typedef struct SteelTile {
     bool lit;              /* it is the one that is picked */
 } SteelTile;
 
-/** A selector: one word between two arrows, over a light for each choice. */
+/** A selector: what is chosen in white on a plate of black glass, between two arrows when they turn it. */
 typedef struct SteelSelector {
     MwuiCells cells;
-    const char *word;  /* a text key */
-    uint32_t rgb;      /* the colour of its arrows and its lights as 0xRRGGBB */
-    int count, chosen; /* the choices, 1 to STEEL_SELECTOR_MOST, and the one in force from 0 */
-    bool fills;        /* the lights up to the choice are lit, for choices that go up, in place of the one alone */
-    bool turns;        /* it takes an arrow, so it shows them */
-    bool before, after; /* there is a choice on that side */
+    const char *word; /* the text key of the choice, nullptr for one the page draws as a picture */
+    int row;          /* the id of the choice its arrows turn, 0 for a plate with no arrows */
 } SteelSelector;
 
 /**
@@ -83,17 +79,16 @@ void SteelTile_BuildFrame(MwuiCells cells, uint32_t rgb, MwuiNode out[STEEL_FRAM
  * Builds a selector.
  * @param selector The selector.
  * @param out Receives the nodes.
- * @return How many there are, 0 for a count out of range or a box with no room.
+ * @return How many there are.
  */
 int SteelTile_BuildSelector(const SteelSelector *selector, MwuiNode out[STEEL_SELECTOR_NODES]);
 
 /**
- * Finds the side of a selector that turns it, which the pointer presses.
+ * Finds the middle of a selector, between the ends where the pointer turns it.
  * @param cells The box of the selector.
- * @param after The side of the next choice, or that of the one before.
  * @return The box.
  */
-MwuiCells SteelTile_ArrowZone(MwuiCells cells, bool after);
+MwuiCells SteelTile_SelectorMiddle(MwuiCells cells);
 
 #ifdef __cplusplus
 }

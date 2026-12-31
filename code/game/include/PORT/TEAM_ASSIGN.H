@@ -6,7 +6,6 @@
 #ifndef PORT_TEAM_ASSIGN_H
 #define PORT_TEAM_ASSIGN_H
 
-#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -29,9 +28,6 @@ void G_TeamsTake(const uint32_t *teams, uint32_t people, uint32_t count);
 
 /** Gives the number of teams: one more than the highest that was chosen, at least two, or 0 while there are none. */
 uint32_t G_TeamsCount(void);
-
-/** Tells whether there are teams and one of them holds every fighter. Such a match may not start. */
-bool G_TeamsOneHoldsAll(void);
 
 /**
  * Gives the team of a seat, for the start of a match, once Join_SeatJoinRequests has seated the bots.

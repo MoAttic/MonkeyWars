@@ -38,15 +38,6 @@ uint32_t G_TeamsCount(void) {
     return s_teams.count > 0 ? most + 1 : 0;
 }
 
-bool G_TeamsOneHoldsAll(void) {
-    for (uint32_t i = 1; i < s_teams.count; i++) {
-        if (s_teams.team[i] != s_teams.team[0]) {
-            return false;
-        }
-    }
-    return s_teams.count > 0;
-}
-
 uint32_t G_TeamOfSeat(uint32_t seat) {
     if (seat >= COM_SEAT_MAX || g_gameSettings.playerSettings[seat].enabled != 1) {
         return TEAM_ASSIGN_NONE;

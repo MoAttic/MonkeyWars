@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module How the teams of a match look in the menus. The first five have the emblems of the cartridge, in the order of its results
- * page: the moon of Coyote, Bear, Cougar, the snake of Viper and a fifth in purple. A mode that takes more teams gives each of the
- * others a square of its own colour.
+ * @module How the teams of a match look in the menus. The first five have the signs of the cartridge, in the order of its results
+ * page: the moon of Coyote, Bear, Cougar, the snake of Viper and a fifth in purple. The page draws a sign as an ink on the colour of
+ * its team, which is muted as the menus are. A mode that takes more teams gives each of the others a square of its own colour.
  */
 #ifndef UI_SCREENS_TEAM_LOOK_H
 #define UI_SCREENS_TEAM_LOOK_H
@@ -16,8 +16,8 @@ enum { TEAM_LOOK_EMBLEMS = 5, TEAM_LOOK_CARTRIDGE = 4, TEAM_LOOK_MOST = COM_SEAT
 
 /** The look of a team. */
 typedef struct TeamLook {
-    const char *emblem; /* its archive picture, nullptr for a square of its colour */
-    uint32_t rgb;       /* its colour as 0xRRGGBB */
+    const char *sign; /* the ink of its sign, nullptr for a square of its colour */
+    uint32_t rgb;     /* its colour as 0xRRGGBB */
 } TeamLook;
 
 /**
@@ -27,9 +27,10 @@ typedef struct TeamLook {
  */
 static inline TeamLook Team_Look(uint32_t team) {
     static const TeamLook looks[TEAM_LOOK_MOST] = {
-        {"0099", 0x0070BE},  {"0098", 0xDC0A2D},  {"0097", 0x7AB52E},  {"0095", 0xC9B40A},  {"0096", 0x8C46AA},  {nullptr, 0xFF8C1E},
-        {nullptr, 0x00C8DC}, {nullptr, 0xFFA5D2}, {nullptr, 0xE6E6E6}, {nullptr, 0x8C5A2D}, {nullptr, 0x008C78}, {nullptr, 0xF000E1},
-        {nullptr, 0xD2FF5A}, {nullptr, 0x3C50C8}, {nullptr, 0x787878}, {nullptr, 0xFFD2B4}};
+        {"ink/ui/0099", 0x3E628A}, {"ink/ui/0098", 0x963A32}, {"ink/ui/0097", 0x587442}, {"ink/ui/0095", 0xA08838},
+        {"ink/ui/0096", 0x6C4A80}, {nullptr, 0xB06A2C},       {nullptr, 0x3C8C94},       {nullptr, 0xB47E9C},
+        {nullptr, 0xBCBCB8},       {nullptr, 0x74502E},       {nullptr, 0x2A6A60},       {nullptr, 0x9C3C92},
+        {nullptr, 0x9CB452},       {nullptr, 0x3E4684},       {nullptr, 0x6A6A6A},       {nullptr, 0xC4A088}};
     return looks[team % TEAM_LOOK_MOST];
 }
 

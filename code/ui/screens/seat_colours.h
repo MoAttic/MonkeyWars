@@ -9,20 +9,13 @@
 
 #include <stdint.h>
 
-/** The colours of a player as 0xRRGGBB. */
-typedef struct SeatColours {
-    uint32_t light; /* a line, a light or an arrow on dark steel */
-    uint32_t plate; /* a plate behind white words */
-} SeatColours;
-
 /**
- * Finds the colours of a player.
- * @param seat The seat from 0. The seats that share a corner of a page share its colours.
- * @return The colours.
+ * Finds the colour of a player, muted as the paint on the steel of the menus.
+ * @param seat The seat from 0. The seats that share a corner of a page share its colour.
+ * @return The colour as 0xRRGGBB.
  */
-static inline SeatColours Seat_Colours(uint32_t seat) {
-    static const SeatColours colours[] = {
-        {0xC8574B, 0x82332C}, {0x5FA67E, 0x2C5F46}, {0x5B8FC4, 0x2D5380}, {0xCDA24A, 0x7A5A1E}};
+static inline uint32_t Seat_Colour(uint32_t seat) {
+    static const uint32_t colours[] = {0x9E3830, 0x387052, 0x446094, 0xAA8E34};
     return colours[seat % (sizeof colours / sizeof colours[0])];
 }
 

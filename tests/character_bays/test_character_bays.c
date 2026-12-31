@@ -101,6 +101,13 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
     return MOTECH_ERR_NOT_FOUND;
 }
 
+static unsigned s_unseen; /* a bit for each seat with no window now, as the page tells */
+
+bool UI_SelectSeatOnShow(int seat) {
+    Test_Check(seat >= 0 && seat < UI_SELECT_SEATS, "a seat of the page is asked about");
+    return (s_unseen >> (unsigned)seat & 1U) == 0;
+}
+
 void Hud_TargetSize(uint32_t *width, uint32_t *height) {
     *width = TARGET_W;
     *height = TARGET_H;
@@ -665,7 +672,7 @@ static void check_random(void) {
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
 }
 
-/** Two fighters who are ready share a corner and both are drawn, and one who is still chosen has it alone. */
+/** Two fighters who are ready share a corner and both are drawn, and one the page has no window for is not. */
 static void check_pairs(void) {
     static SelectionScreenState menu;
     memset(&menu, 0, sizeof menu);
@@ -681,11 +688,13 @@ static void check_pairs(void) {
     Test_Check(s_portraits == UI_SELECT_SEATS && s_fills == UI_SELECT_SEATS, "eight who are ready are all on show");
     menu.players[4].selectionState = 1;
     menu.players[4].bot = true;
+    s_unseen = 1U << 4;
     reset();
     Menu_DrawCharacterPreviews(true);
     Test_Check(s_portraits == UI_SELECT_SEATS - 1, "a bot nobody chooses for yet does not show");
     Menu_AssignPicks();
     Test_Check(menu.crew.picks[0] == 4 && Menu_DrivenSeat(0) == 4 && !Menu_FighterIsIdle(4), "the first player chooses for it");
+    s_unseen = 1U;
     reset();
     Menu_DrawCharacterPreviews(true);
     bool first = false, second = false;
@@ -697,12 +706,14 @@ static void check_pairs(void) {
     menu.players[1].selectionState = 1;
     menu.players[1].bot = true;
     menu.players[5].selectionState = 0;
+    s_unseen = 1U | 1U << 1;
     reset();
     Menu_DrawCharacterPreviews(true);
     for (int i = 0; i < s_portraits; i++) {
         Test_Check(s_portrait[i].model != &menu.players[1].model, "a bot alone in its corner waits for its turn unseen");
     }
     Test_Check(s_fills == s_portraits && s_portraits == UI_SELECT_SEATS - 3, "and its bay keeps the glass of the page");
+    s_unseen = 0;
     g_characterSelectionMenu = NULL;
 }
 

@@ -11,6 +11,8 @@
 #include "../preview_blink.h"
 #include "../screens/seat_colours.h"
 #include "../screens/steel_tile.h"
+#include "../screens/team_look.h"
+#include "../ui_text.h"
 
 static constexpr MwuiCells k_box = {50.0f, 20.0f, 33.0f, 14.0f};
 
@@ -80,33 +82,41 @@ static void check_frame(void) {
     Test_Check(fabsf(area - (k_box.w * k_box.h - (k_box.w - 2.0f * side) * (k_box.h - 2.0f * side))) < 1e-3f, "no two sides overlap");
 }
 
-/** A selector lights the choice alone, or every step up to it, and dims an arrow that leads nowhere. */
+/** A selector has its word in white on a plate of black glass between two arrows, or room for a picture there. A name has no arrows. */
 static void check_selector(void) {
-    enum { RGB = 0xC8574B };
+    enum { ROW = 7, FACE = 0x08080A };
+    static const char *const words[] = {"=SKIN 1", nullptr};
     MwuiNode nodes[STEEL_SELECTOR_NODES];
     const MwuiNode *left = nullptr, *right = nullptr;
-    for (int chosen = 0; chosen < STEEL_SELECTOR_MOST; chosen++) {
-        SteelSelector selector = {.cells = k_box, .word = "=SKIN", .rgb = RGB, .count = STEEL_SELECTOR_MOST, .chosen = chosen, .turns = true,
-                                  .before = chosen > 0, .after = chosen + 1 < STEEL_SELECTOR_MOST};
-        int count = SteelTile_BuildSelector(&selector, nodes);
-        Test_Check(count == STEEL_SELECTOR_NODES && fills_of(nodes, count, RGB) == 1, "one light stands for one skin");
-        Test_Check(pictures_of(nodes, count, UI_ART_INK_ARROW_LEFT, &left) == 1 && pictures_of(nodes, count, UI_ART_INK_ARROW_RIGHT, &right) == 1,
-                   "it has an arrow on each side");
-        Test_Check((left->alpha == 255) == selector.before && (right->alpha == 255) == selector.after, "an arrow that leads nowhere is dim");
-        selector.fills = true;
-        selector.turns = false;
-        count = SteelTile_BuildSelector(&selector, nodes);
-        Test_Check(count == STEEL_SELECTOR_NODES - 2 && fills_of(nodes, count, RGB) == chosen + 1, "the lights of a level count up");
-        for (int i = 0; i < count; i++) {
-            Test_Check(inside(nodes[i].cells, k_box), "nothing leaves the selector");
+    for (int i = 0; i < 2; i++) {
+        const SteelSelector selector = {k_box, words[i], ROW};
+        const int count = SteelTile_BuildSelector(&selector, nodes);
+        int labels = 0;
+        Test_Check(count == STEEL_SELECTOR_NODES - i, "the word is all that a picture takes the place of");
+        Test_Check(pictures_of(nodes, count, UI_ART_INK_ARROW_LEFT, &left) == 1 && pictures_of(nodes, count, UI_ART_INK_ARROW_RIGHT, &right) == 1 &&
+                       left->cells.x + left->cells.w < right->cells.x && left->turns_back == ROW && right->turns_back == 0,
+                   "it has an arrow on each side, and the left one turns it back");
+        Test_Check(fills_of(nodes, count, FACE) == 1 && nodes[0].rgb == FACE && nodes[0].alpha == 179,
+                   "on one plate the portrait shows through");
+        for (int k = 0; k < count; k++) {
+            Test_Check(inside(nodes[k].cells, k_box), "nothing leaves the selector");
+            if (nodes[k].kind == MWUI_LABEL) {
+                labels++;
+                Test_Check(nodes[k].bank == UI_FONT_STYLE_THIN_WHITE, "the word is white");
+                Test_Check(nodes[k].cells.x >= left->cells.x + left->cells.w && nodes[k].cells.x + nodes[k].cells.w <= right->cells.x,
+                           "the word stands clear of the arrows");
+            }
         }
+        Test_Check(labels == 1 - i, "one word or none");
     }
-    SteelSelector wrong = {.cells = k_box, .word = "=", .count = STEEL_SELECTOR_MOST + 1};
-    Test_Check(SteelTile_BuildSelector(&wrong, nodes) == 0, "more choices than it has lights are refused");
-    wrong.count = 0;
-    Test_Check(SteelTile_BuildSelector(&wrong, nodes) == 0, "and so is none");
-    const MwuiCells before = SteelTile_ArrowZone(k_box, false), after = SteelTile_ArrowZone(k_box, true);
-    Test_Check(inside(before, k_box) && inside(after, k_box) && before.x + before.w < after.x, "the two sides leave a middle");
+    const MwuiCells middle = SteelTile_SelectorMiddle(k_box);
+    Test_Check(inside(middle, k_box) && middle.w > 0.0f && middle.x >= left->cells.x + left->cells.w && middle.x + middle.w <= right->cells.x,
+               "the ends with the arrows leave a middle");
+    const SteelSelector name = {k_box, "=JUGGERNAUT", 0};
+    const int count = SteelTile_BuildSelector(&name, nodes);
+    Test_Check(count == STEEL_SELECTOR_NODES - 2 && pictures_of(nodes, count, UI_ART_INK_ARROW_LEFT, &left) == 0 &&
+                   pictures_of(nodes, count, UI_ART_INK_ARROW_RIGHT, &right) == 0 && fills_of(nodes, count, FACE) == 1,
+               "a name stands on the same plate with no arrows");
 }
 
 /** Gives the way of a colour around the wheel in degrees and how strong it is. */
@@ -118,21 +128,24 @@ static float hue_of(uint32_t rgb, float *strength) {
     return degrees < 0.0f ? degrees + 360.0f : degrees;
 }
 
-/** The four players stay red, green, blue and gold, none of them glaring, and white words stand on each plate. */
+/** The four players stay red, green, blue and gold, and neither they nor the teams glare. */
 static void check_colours(void) {
-    static const float hue[] = {5.0f, 145.0f, 210.0f, 40.0f};
+    static const float hue[] = {5.0f, 145.0f, 214.0f, 46.0f};
     for (uint32_t seat = 0; seat < 8; seat++) {
-        const SeatColours colours = Seat_Colours(seat);
-        const uint32_t both[] = {colours.light, colours.plate};
-        for (int i = 0; i < 2; i++) {
-            float strength = 0.0f;
-            const float way = hue_of(both[i], &strength);
-            Test_Check(fabsf(remainderf(way - hue[seat % 4], 360.0f)) < 14.0f, "a player keeps its hue on lines and plates");
-            Test_Check(strength > 0.4f && strength < 0.8f, "held back and still a colour");
+        float strength = 0.0f;
+        const float way = hue_of(Seat_Colour(seat), &strength);
+        Test_Check(fabsf(remainderf(way - hue[seat % 4], 360.0f)) < 14.0f, "a player keeps its hue");
+        Test_Check(strength > 0.4f && strength < 0.8f, "held back and still a colour");
+        Test_Check(Seat_Colour(seat + 4) == Seat_Colour(seat), "the seats of a corner share it");
+    }
+    for (uint32_t team = 0; team < TEAM_LOOK_MOST; team++) {
+        float strength = 0.0f;
+        const TeamLook look = Team_Look(team);
+        (void)hue_of(look.rgb, &strength);
+        Test_Check(strength < 0.8f && (look.sign != nullptr) == (team < TEAM_LOOK_EMBLEMS), "no team glares, and the first five have a sign");
+        for (uint32_t other = 0; other < team; other++) {
+            Test_Check(Team_Look(other).rgb != look.rgb, "no two teams share a colour");
         }
-        Test_Check(Seat_Colours(seat + 4).light == colours.light, "the seats of a corner share it");
-        const uint32_t plate = colours.plate;
-        Test_Check((plate >> 16U & 0xFFU) < 140 && (plate >> 8U & 0xFFU) < 110 && (plate & 0xFFU) < 140, "a plate is deep enough for white words");
     }
 }
 

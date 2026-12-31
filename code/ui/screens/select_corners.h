@@ -273,18 +273,29 @@ static inline int SelectCorner_Rack(int corner, bool first_chooses, bool second_
     return second_seated && !first_chooses ? corner + SELECT_CORNERS : corner;
 }
 
-/** The cells between the two halves of a bay. */
+/** The cells between the windows of two fighters who share a bay. */
 static constexpr float SELECT_HALF_GAP = 1.0f;
 
-/** Cuts one half out of a bay. */
-static inline MwuiCells SelectHalf_Cells(MwuiCells bay, bool right) {
-    const float w = 0.5f * (bay.w - SELECT_HALF_GAP);
-    return (MwuiCells){right ? bay.x + w + SELECT_HALF_GAP : bay.x, bay.y, w, bay.h};
+/**
+ * Cuts the window of one fighter out of a bay two share.
+ * @param bay The bay.
+ * @param split The share the first one has, 0 to 1. The strip between two windows comes out of both.
+ * @param second True for the second fighter, who stands on the right.
+ * @return The window, with no width for a share of nothing.
+ */
+static inline MwuiCells SelectShare_Cells(MwuiCells bay, float split, bool second) {
+    const float gap = split > 0.0f && split < 1.0f ? 0.5f * SELECT_HALF_GAP : 0.0f;
+    const float share = second ? 1.0f - split : split;
+    const float wide = share * bay.w - gap;
+    const float x = second ? bay.x + split * bay.w + gap : bay.x;
+    return (MwuiCells){x, bay.y, wide > 0.0f ? wide : 0.0f, bay.h};
 }
 
-/** Gives what one half of a bay does with the cells the bay gains. */
-static inline MwuiGrow SelectHalf_Grow(MwuiGrow grow, bool right) {
-    return (MwuiGrow){.x = right ? grow.x + 0.5f * grow.w : grow.x, .w = 0.5f * grow.w};
+/** Gives what the window of one fighter does with the cells the bay gains. */
+static inline MwuiGrow SelectShare_Grow(MwuiGrow grow, float split, bool second) {
+    const float share = second ? 1.0f - split : split;
+    const float x = second ? grow.x + split * grow.w : grow.x;
+    return (MwuiGrow){.x = x, .w = share * grow.w};
 }
 
 #endif

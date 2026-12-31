@@ -156,12 +156,13 @@ static void check_seat_bot(void) {
 
     Join_ResetJoinRequestEntries();
     for (size_t i = 0; i < sizeof outside / sizeof outside[0]; ++i) {
-        Test_Check(Join_SeatBot(outside[i], 0, 0) == MOTECH_ERR_INVALID &&
-                       Join_SeatBot(0, outside[i], 0) == MOTECH_ERR_INVALID &&
-                       Join_SeatBot(0, 0, outside[i]) == MOTECH_ERR_INVALID,
+        Test_Check(Join_SeatBot(outside[i], 0, 0, 0) == MOTECH_ERR_INVALID &&
+                       Join_SeatBot(0, 0, 0, outside[i]) == MOTECH_ERR_INVALID &&
+                       Join_SeatBot(0, outside[i], 0, 0) == MOTECH_ERR_INVALID &&
+                       Join_SeatBot(0, 0, outside[i], 0) == MOTECH_ERR_INVALID,
                    "no such request, character or tier");
     }
-    Test_Check(Join_SeatBot(JOIN_REQUESTS, 0, 0) == MOTECH_ERR_INVALID && Join_SeatBot(0, 0, TIERS) == MOTECH_ERR_INVALID &&
+    Test_Check(Join_SeatBot(JOIN_REQUESTS, 0, 0, 0) == MOTECH_ERR_INVALID && Join_SeatBot(0, 0, TIERS, 0) == MOTECH_ERR_INVALID &&
                    Join_CountUsedSlots() == 0,
                "a refused bot is not seated");
     g_joinRequestEntries[1].word8 = 4;
@@ -171,7 +172,7 @@ static void check_seat_bot(void) {
         }
         for (s32 id = 0; id < 19; ++id) {
             const bool plays = Join_PlaysTier(id, tier);
-            Test_Check((Join_SeatBot(1, id, tier) == MOTECH_OK) == plays, "the tier decides who plays on it");
+            Test_Check((Join_SeatBot(1, id, tier, 0) == MOTECH_OK) == plays, "the tier decides who plays on it");
             if (plays) {
                 check_seated_model(1);
                 Test_Check(g_joinRequestEntries[1].id == id && g_joinRequestEntries[1].variant == tier, "the bot is the one asked for");

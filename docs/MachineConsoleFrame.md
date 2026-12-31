@@ -15,7 +15,7 @@ Loadout. This is its canonical name in code, comments and docs.
 - Frame: the whole metal, every console and the screen between.
 - Left console and right console, or the right bar on an asymmetric frame.
 - Screen: the columns between the consoles, where the rock screen and its map live.
-- Upper bay, strap and lower bay of each console. The strap is the OPTIONS or SKINS bar and never leaves its console.
+- Upper bay, strap and lower bay of each console. The strap is the OPTIONS bar and never leaves its console.
 - Title band over the screen, such as TRIAL OF TUROK or GAUNTLET.
 - Label band under the screen, such as PROVING GROUNDS or CROSSROADS.
 

@@ -146,6 +146,12 @@ int UI_SelectViewportRect(int node_id, float target_w, float target_h, MwuiRect 
     return MOTECH_OK;
 }
 
+/** Each fighter has its bay. */
+bool UI_SelectSeatOnShow(int seat) {
+    (void)seat;
+    return true;
+}
+
 /** Every built frame here is one of the cartridge. */
 bool Game_AuthoredFrameDue(void) {
     return true;
@@ -157,35 +163,23 @@ bool Join_PlaysTier(s32 id, s32 tier) {
     (void)tier;
     return false;
 }
-int Join_SeatBot(s32 row, s32 id, s32 tier) {
+int Join_SeatBot(s32 row, s32 id, s32 tier, s32 skin) {
     (void)row;
+    (void)skin;
     (void)id;
     (void)tier;
     return MOTECH_ERR_INVALID;
 }
 
-/** The picture of the arena heads: the whole target. */
-int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *out) {
-    (void)category;
+/** The picture of the model of the mode: the whole target. */
+int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
     *out = (MwuiRect){0.0f, 0.0f, target_w, target_h};
     return MOTECH_OK;
 }
 
 /** The picture of the head of the options: the whole target. */
 int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
-    return UI_MatchHeadPicture(0, target_w, target_h, out);
-}
-
-/** No case here has pack arenas, so their question mark is never asked for. */
-int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
-    return UI_MatchHeadPicture(0, target_w, target_h, out);
-}
-
-int Builtin_ModelLoad(const MoTechVfs *vfs, const char *path, struct Pack_Model *out) {
-    (void)vfs;
-    (void)path;
-    (void)out;
-    return MOTECH_ERR_NOT_FOUND;
+    return UI_MatchHeadPicture(target_w, target_h, out);
 }
 
 MoTechVfs *Geometry_ModelsVfs(void) {

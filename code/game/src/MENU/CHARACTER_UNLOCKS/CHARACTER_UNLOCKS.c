@@ -231,34 +231,15 @@ bool Menu_FighterIsIdle(s32 fighter) {
 }
 
 /**
- * Tells whether a fighter of the set on show has a place in its corner.
- * @param menu The page.
- * @param seat The seat of the page.
- * @return False while the other fighter of the corner stands there.
- */
-static bool stands_in_corner(const SelectionScreenState *menu, int seat) {
-    SelectPair pair[2];
-    SelectPlace places[2];
-    for (int i = 0; i < 2; i++) {
-        const int fighter = menu->first + seat % SELECT_CORNERS + SELECT_CORNERS * i;
-        const SelectionScreenPlayer *entry = &menu->players[fighter];
-        pair[i] = (SelectPair){.seated = entry->selectionState > 0, .ready = entry->selectionState == 3,
-                               .chosen = is_picked(menu, fighter)};
-    }
-    SelectCorner_Places(pair, places);
-    return places[seat / SELECT_CORNERS] != SELECT_PLACE_NONE;
-}
-
-/**
  * Collects the portraits of the set of fighters the character page shows.
  * @param menu The page.
- * @param out Receives them, untouched for a free seat and for a fighter whose corner shows the other one.
+ * @param out Receives them, untouched for a free seat and for a fighter with no window now.
  */
 static void collect_fighters(SelectionScreenState *menu, Portrait out[UI_SELECT_SEATS]) {
     for (int i = 0; i < UI_SELECT_SEATS; i++) {
         SelectionScreenPlayer *entry = &menu->players[menu->first + i];
         const bool drawn = entry->selectionState == 1 || entry->selectionState == 3;
-        if (drawn && stands_in_corner(menu, i)) {
+        if (drawn && UI_SelectSeatOnShow(i)) {
             const int pack = entry->number >= PACK_CHARACTER_FIRST ? entry->number : 0;
             out[i] = (Portrait){.model = &entry->model, .light = preview_blink_alpha(entry->blink), .pack = pack};
         }
@@ -690,16 +671,6 @@ static void fit_level(SelectionScreenPlayer *entry) {
     }
 }
 
-int Menu_SetBotLevel(s32 fighter, s32 level) {
-    SelectionScreenPlayer *entry = choosing_entry(fighter);
-    if (entry == nullptr || !entry->leveled || !Join_PlaysTier(entry->number, level)) {
-        return MOTECH_ERR_INVALID;
-    }
-    entry->wanted = level;
-    entry->level = level;
-    return MOTECH_OK;
-}
-
 /**
  * Stands a fighter who is not ready on another character, in its first costume and on a level it plays. The number, the costume, the
  * level and the bust change together or not at all, so no bay shows somebody else than the seat gets.
@@ -762,13 +733,19 @@ s32 Menu_CountCostumes(s32 player, s32 number) {
     if (!Fighter_OnRoster(number)) {
         return 1; /* a pack character has one look, and a profile counts costumes for the roster alone */
     }
+    const SelectionScreenState *menu = g_characterSelectionMenu;
+    const bool seated = menu != nullptr && player >= 0 && player < COM_SEAT_MAX;
+    const bool match_bot = seated && menu->players[player].leveled;
     /* A profile counts no costume for a character it never earned one for: the first costume is always there. */
-    if (player < 0 || player >= UI_SELECT_PLAYERS) {
-        return 1;
+    s32 most = 1;
+    for (s32 i = 0; i < UI_SELECT_PLAYERS; i++) {
+        const bool person = match_bot && menu->players[i].selectionState > 0 && !menu->players[i].bot;
+        if (i == player ? !match_bot : person) {
+            const s32 earned = g_profileCharacterUnlockCounts[i][number];
+            most = earned > most ? earned : most;
+        }
     }
-    const s32 earned = g_profileCharacterUnlockCounts[player][number];
-
-    return earned > 0 ? earned : 1;
+    return most;
 }
 
 /** Dresses a fighter who is not ready in a skin of its character, in the match and in its bay. */
@@ -867,6 +844,43 @@ static s32 player_of(const SelectionScreenState *menu, s32 fighter) {
     return fighter < UI_SELECT_PLAYERS && !menu->players[fighter].bot ? fighter : 0;
 }
 
+s32 Menu_BarredTeam(s32 fighter) {
+    static constexpr s32 NO_TEAM = -1;
+    const SelectionScreenState *menu = g_characterSelectionMenu;
+    s32 team = NO_TEAM;
+    for (s32 i = 0; menu != nullptr && menu->teams > 1 && i < COM_SEAT_MAX; i++) {
+        const SelectionScreenPlayer *other = &menu->players[i];
+        if (i == fighter || other->selectionState == 0) {
+            continue;
+        }
+        const bool ready = other->selectionState == SELECT_STATE_CONFIRMED, parted = team != NO_TEAM && other->team != team;
+        if (!ready || parted) {
+            return NO_TEAM;
+        }
+        team = other->team;
+    }
+    return team;
+}
+
+/** Turns a fighter to the next team it may join, or leaves it on its own for no way. */
+static void turn_team(const SelectionScreenState *menu, s32 fighter, SelectionScreenPlayer *entry, s32 way) {
+    const s32 barred = Menu_BarredTeam(fighter);
+    entry->team = (entry->team + way + menu->teams) % menu->teams;
+    if (entry->team == barred) {
+        entry->team = (entry->team + (way != 0 ? way : 1) + menu->teams) % menu->teams;
+    }
+}
+
+/** Moves every fighter who is not ready off the team it may not join since another one got ready. */
+static void part_teams(SelectionScreenState *menu) {
+    for (s32 i = 0; menu->teams > 1 && i < COM_SEAT_MAX; i++) {
+        SelectionScreenPlayer *entry = choosing_entry(i);
+        if (entry != nullptr) {
+            turn_team(menu, i, entry, 0);
+        }
+    }
+}
+
 /**
  * Makes a fighter ready.
  * @param player Fighter of the match.
@@ -885,7 +899,7 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
         Fighter_PlaySelect(entry->number);
     }
     if (entry->leveled) {
-        const int kept = Join_SeatBot(entry->request, entry->number, entry->level);
+        const int kept = Join_SeatBot(entry->request, entry->number, entry->level, entry->choice);
         if (kept != MOTECH_OK) {
             return kept;
         }
@@ -896,6 +910,7 @@ int Menu_ConfirmPlayerCharacter(s32 player) {
     entry->step = SELECT_STEP_DONE;
     entry->blink = PREVIEW_BLINK_SECONDS;
     Menu_AssignPicks();
+    part_teams(menu);
     return MOTECH_OK;
 }
 
@@ -974,6 +989,12 @@ int G_MenuContinueTrials(void) {
     return UI_ScreenOpen(SELECT_NEXT_TRIAL_CATALOG);
 }
 
+/** Tells which steps a fighter has past the choice of its character. */
+static SelectNeeds needs_of(const SelectionScreenState *menu, s32 fighter) {
+    const SelectionScreenPlayer *entry = &menu->players[fighter];
+    return (SelectNeeds){.level = entry->leveled, .skin = Menu_CountCostumes(fighter, entry->number) > 1, .team = menu->teams > 1};
+}
+
 int Menu_ReopenPlayerCharacter(s32 player) {
     SelectionScreenState *menu = g_characterSelectionMenu;
 
@@ -983,7 +1004,7 @@ int Menu_ReopenPlayerCharacter(s32 player) {
     }
     SelectionScreenPlayer *entry = &menu->players[player];
     entry->selectionState = SELECT_STATE_CHOOSING;
-    entry->step = SelectStep_Before(SELECT_STEP_DONE, entry->leveled, menu->teams > 0);
+    entry->step = SelectStep_Before(SELECT_STEP_DONE, needs_of(menu, player));
     entry->blink = 0.0;
     return MOTECH_OK;
 }
@@ -994,7 +1015,7 @@ int Menu_AcceptStep(s32 fighter) {
         return MOTECH_ERR_INVALID;
     }
     const SelectionScreenState *menu = g_characterSelectionMenu;
-    const SelectStep next = SelectStep_After(entry->step, entry->leveled, menu->teams > 0);
+    const SelectStep next = SelectStep_After(entry->step, needs_of(menu, fighter));
     if (next == SELECT_STEP_DONE) {
         return Menu_ConfirmPlayerCharacter(fighter);
     }
@@ -1007,7 +1028,7 @@ int Menu_StepBack(s32 fighter) {
     if (entry == nullptr || entry->step == SELECT_STEP_FIGHTER) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    entry->step = SelectStep_Before(entry->step, entry->leveled, true);
+    entry->step = SelectStep_Before(entry->step, needs_of(g_characterSelectionMenu, fighter));
     return MOTECH_OK;
 }
 
@@ -1023,18 +1044,38 @@ void Menu_ReturnToGrid(s32 fighter) {
     }
 }
 
-int Menu_SetFighterTeam(s32 fighter, s32 team) {
+/** Turns a bot to the next level its character plays on. */
+static void turn_level(SelectionScreenPlayer *entry, s32 way) {
+    s32 level = entry->level;
+    do {
+        level = (level + way + UI_SELECT_LEVELS) % UI_SELECT_LEVELS;
+    } while (level != entry->level && !Join_PlaysTier(entry->number, level));
+    if (level != entry->level) { /* a character of one level leaves the bot the level it was set to */
+        entry->wanted = level;
+        entry->level = level;
+    }
+}
+
+int Menu_TurnStep(s32 fighter, s32 way) {
     SelectionScreenPlayer *entry = choosing_entry(fighter);
-    const bool chooses = entry != nullptr && entry->step == SELECT_STEP_TEAM;
-    if (!chooses) {
+    if (entry == nullptr) {
         return MOTECH_ERR_INVALID;
     }
-    const SelectionScreenState *menu = g_characterSelectionMenu;
-    if (team < 0 || team >= menu->teams) {
-        return MOTECH_ERR_INVALID;
+    const s32 one = way < 0 ? -1 : 1;
+    switch (entry->step) {
+    case SELECT_STEP_LEVEL:
+        turn_level(entry, one);
+        return MOTECH_OK;
+    case SELECT_STEP_SKIN:
+        return Menu_StepPlayerCostume(fighter, one);
+    case SELECT_STEP_TEAM:
+        turn_team(g_characterSelectionMenu, fighter, entry, one);
+        return MOTECH_OK;
+    case SELECT_STEP_FIGHTER: /* the grid chooses the fighter */
+    case SELECT_STEP_DONE:
+        break;
     }
-    entry->team = team;
-    return MOTECH_OK;
+    return MOTECH_ERR_INVALID;
 }
 
 int Menu_TakeChoiceBack(s32 fighter) {
@@ -1052,6 +1093,7 @@ int Menu_TakeChoiceBack(s32 fighter) {
     SelectCrew_Reopened(&menu->crew, player, last);
     const int status = Menu_ReopenPlayerCharacter(last);
     Menu_AssignPicks();
+    part_teams(menu);
     return status;
 }
 
@@ -1117,7 +1159,7 @@ void Menu_RandomizeCharacterPreview(s32 player) {
         }
     }
     if (entry->number != before) {
-        wear(entry, entry->leveled ? 0 : (s32)((u32)Graphu64_NextRandom() % (u32)Menu_CountCostumes(player, entry->number)));
+        wear(entry, (s32)((u32)Graphu64_NextRandom() % (u32)Menu_CountCostumes(player, entry->number)));
     }
 }
 

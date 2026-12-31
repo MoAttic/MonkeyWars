@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "../../../tests/test_check.h"
+#include "../corner_split.h"
 #include "../screens/select_corners.h"
 
 static SelectFighter s_fighters[COM_SEAT_MAX];
@@ -185,31 +186,63 @@ static void check_places(void) {
         SelectCorner_Places(cases[i].pair, places);
         Test_Check(places[0] == cases[i].first && places[1] == cases[i].second, "the corner shows its fighters in their places");
     }
-    const MwuiCells bay = {18, 15, 68, 79}, left = SelectHalf_Cells(bay, false), right = SelectHalf_Cells(bay, true);
-    Test_Check(left.x == bay.x && right.x + right.w == bay.x + bay.w && left.w == right.w && right.x - left.x - left.w == SELECT_HALF_GAP,
-               "the halves fill the bay but for the strip between them");
-    const MwuiGrow grow = {.x = -1.0f, .w = 1.0f}, one = SelectHalf_Grow(grow, false), other = SelectHalf_Grow(grow, true);
-    Test_Check(one.x == -1.0f && other.x == -0.5f && one.w == 0.5f && other.w == 0.5f && other.x + other.w == grow.x + grow.w,
-               "and widen with it");
+    const MwuiCells bay = {18, 15, 68, 79};
+    const MwuiGrow grow = {.x = -1.0f, .w = 1.0f};
+    for (int i = 0; i <= 20; i++) {
+        const float split = 0.05f * (float)i, gap = i > 0 && i < 20 ? SELECT_HALF_GAP : 0.0f;
+        const MwuiCells left = SelectShare_Cells(bay, split, false), right = SelectShare_Cells(bay, split, true);
+        const MwuiGrow one = SelectShare_Grow(grow, split, false), other = SelectShare_Grow(grow, split, true);
+        Test_Check(left.x == bay.x && fabsf(right.x + right.w - bay.x - bay.w) < 1e-3f && fabsf(left.w + right.w + gap - bay.w) < 1e-3f,
+                   "the two windows fill the bay but for the strip between them, at every share");
+        Test_Check(one.x == grow.x && fabsf(one.x + one.w - other.x) < 1e-5f && fabsf(other.x + other.w - grow.x - grow.w) < 1e-5f, "and widen with it");
+    }
+    Test_Check(SelectShare_Cells(bay, 1.0f, false).w == bay.w && SelectShare_Cells(bay, 1.0f, true).w == 0.0f &&
+                   SelectShare_Cells(bay, 0.0f, true).w == bay.w && SelectShare_Cells(bay, 0.0f, false).w == 0.0f,
+               "one who has it alone has all of it");
 }
 
-/** A person chooses a fighter and a team, a bot its level between the two, and a match without teams ends one step earlier. */
+/** Every fighter goes through the steps it has in one order, and back the same way. */
 static void check_steps(void) {
-    static const struct {
-        bool leveled, teams;
-        SelectStep way[4];
-        int steps;
-    } cases[] = {{false, false, {SELECT_STEP_FIGHTER, SELECT_STEP_DONE}, 2},
-                 {false, true, {SELECT_STEP_FIGHTER, SELECT_STEP_TEAM, SELECT_STEP_DONE}, 3},
-                 {true, false, {SELECT_STEP_FIGHTER, SELECT_STEP_LEVEL, SELECT_STEP_DONE}, 3},
-                 {true, true, {SELECT_STEP_FIGHTER, SELECT_STEP_LEVEL, SELECT_STEP_TEAM, SELECT_STEP_DONE}, 4}};
-    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
-        for (int step = 0; step + 1 < cases[i].steps; step++) {
-            Test_Check(SelectStep_After(cases[i].way[step], cases[i].leveled, cases[i].teams) == cases[i].way[step + 1], "accept goes on in order");
-            Test_Check(SelectStep_Before(cases[i].way[step + 1], cases[i].leveled, cases[i].teams) == cases[i].way[step], "and back the same way");
+    for (int mask = 0; mask < 8; mask++) {
+        const SelectNeeds needs = {.level = (mask & 1) != 0, .skin = (mask & 2) != 0, .team = (mask & 4) != 0};
+        SelectStep way[SELECT_STEP_DONE + 1] = {SELECT_STEP_FIGHTER};
+        int steps = 1;
+        for (int step = SELECT_STEP_LEVEL; step <= SELECT_STEP_DONE; step++) {
+            if (step == SELECT_STEP_DONE || (mask & 1 << (step - 1)) != 0) {
+                way[steps++] = (SelectStep)step;
+            }
         }
-        Test_Check(SelectStep_Before(SELECT_STEP_FIGHTER, cases[i].leveled, cases[i].teams) == SELECT_STEP_FIGHTER, "nothing comes before the fighter");
+        for (int i = 0; i + 1 < steps; i++) {
+            Test_Check(SelectStep_After(way[i], needs) == way[i + 1], "accept goes on past the steps it does not have");
+            Test_Check(SelectStep_Before(way[i + 1], needs) == way[i], "and back the same way");
+        }
+        Test_Check(SelectStep_Before(SELECT_STEP_FIGHTER, needs) == SELECT_STEP_FIGHTER && SelectStep_After(SELECT_STEP_DONE, needs) == SELECT_STEP_DONE,
+                   "nothing comes before the fighter or after the end");
     }
+}
+
+/** The one who chooses has the corner, shrinks to nothing for the next one and to half beside one who is ready, and turns back on the way. */
+static void check_split(void) {
+    CornerSplit split = {0};
+    corner_split_aim(&split, 1.0f, false);
+    Test_Check(corner_split_at(&split) == 1.0f && !corner_split_step(&split, 0.01), "the first one stands there at once");
+    corner_split_aim(&split, 0.0f, false);
+    float last = 1.0f;
+    int steps = 0;
+    while (corner_split_step(&split, 1.0 / 60.0)) {
+        const float at = corner_split_at(&split);
+        Test_Check(at <= last && at >= 0.0f, "its window shrinks without a jump back");
+        last = at;
+        Test_Check(++steps < 60, "and comes to an end");
+    }
+    Test_Check(corner_split_at(&split) == 0.0f && steps >= 20, "as long as the flash lasts");
+    corner_split_aim(&split, 0.5f, false);
+    (void)corner_split_step(&split, 0.1);
+    const float half_way = corner_split_at(&split);
+    corner_split_aim(&split, 0.0f, false);
+    Test_Check(fabsf(corner_split_at(&split) - half_way) < 1e-6f, "a choice taken back turns it where it is");
+    corner_split_aim(&split, 1.0f, true);
+    Test_Check(corner_split_at(&split) == 1.0f, "the next set of fighters stands at once");
 }
 
 /**
@@ -222,5 +255,6 @@ int main(void) {
     check_eight_people();
     check_places();
     check_steps();
+    check_split();
     return 0;
 }

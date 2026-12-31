@@ -65,8 +65,8 @@ s32 Menu_DrivenSeat(s32 player);
 bool Menu_FighterIsIdle(s32 fighter);
 
 /**
- * Takes what a fighter stands on and goes on to its next step: the level of a bot, the team where the match plays in teams, and then
- * the fighter is ready, as by Menu_ConfirmPlayerCharacter.
+ * Takes what a fighter stands on and goes on to its next step (select_step.h), after the last of which it is ready, as by
+ * Menu_ConfirmPlayerCharacter.
  * @param fighter Fighter of the match.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for one who is ready or whose character may not be chosen, or the refusal of the confirm.
  */
@@ -89,12 +89,20 @@ SelectStep Menu_FighterStep(s32 fighter);
 void Menu_ReturnToGrid(s32 fighter);
 
 /**
- * Moves the cursor of a fighter to a team.
- * @param fighter Fighter of the match, in its team step.
- * @param team The team.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for no such team or a fighter in another step.
+ * Finds the team a fighter may not join, because everyone else is ready in it and the match would have one side.
+ * @param fighter Fighter of the match.
+ * @return The team, or -1 while another fighter is not ready, for a match of one, for one without teams and for one with more sides.
  */
-int Menu_SetFighterTeam(s32 fighter, s32 team);
+s32 Menu_BarredTeam(s32 fighter);
+
+/**
+ * Turns what is chosen for a fighter in its step, around both ends: its character through those that may be chosen, its level through
+ * those the character plays on, its skin, or its team. The team that would leave everyone on one side is passed over.
+ * @param fighter Fighter of the match, not ready.
+ * @param way 1 for the next one, -1 for the one before.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a fighter who is ready, or the refusal of the preview.
+ */
+int Menu_TurnStep(s32 fighter, s32 way);
 
 /**
  * Takes back the last choice of the player who chooses for a fighter or made it ready. That player chooses for the fighter of that
@@ -103,14 +111,6 @@ int Menu_SetFighterTeam(s32 fighter, s32 team);
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a player who made nobody ready.
  */
 int Menu_TakeChoiceBack(s32 fighter);
-
-/**
- * Sets the level of a bot of a match.
- * @param fighter Fighter of the match.
- * @param level 0 to 2.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for no such bot or a level its character does not play on.
- */
-int Menu_SetBotLevel(s32 fighter, s32 level);
 
 /**
  * Tells which characters the profiles unlocked for the play mode in force.
@@ -180,8 +180,8 @@ bool Menu_InTrial(void);
 bool Menu_SeatIsBot(s32 player);
 
 /**
- * Counts the costumes a player's profile holds for a character.
- * @param player Player slot below UI_SELECT_PLAYERS.
+ * Counts the costumes a player's profile holds for a character. A bot of a match has the most any person of the match holds.
+ * @param player Fighter of the match, a person below UI_SELECT_PLAYERS.
  * @param number Number of the character.
  * @return The count, at least 1.
  */

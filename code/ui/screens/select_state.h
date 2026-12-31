@@ -34,8 +34,6 @@ constexpr int UI_SELECT_PLAYERS = SELECT_HANDS;
 constexpr int UI_SELECT_SEATS = SELECT_SET;
 /** The levels of a bot, the easiest first. */
 constexpr int UI_SELECT_LEVELS = 3;
-/** The most teams of a match. */
-constexpr int UI_SELECT_TEAMS = TEAM_LOOK_MOST;
 /** Costumes of a character the rack of a seat has room for. */
 constexpr int UI_SELECT_COSTUMES = 3;
 /** Equipment columns a player turns: two of the first kind, two weapons and one of the last kind. */
@@ -53,12 +51,9 @@ enum {
     UI_SELECT_ID_BAG_VIEW = 90,          /* + item: the room of its 3D model */
     UI_SELECT_ID_CHARACTER_CELL = 100,   /* + roster row: the portrait of a character that may be chosen */
     UI_SELECT_ID_CHARACTER_RANDOM = 120, /* the question mark */
-    UI_SELECT_ID_CHARACTER_COSTUME = 121, /* the strap: turns the costume of the player whose cursor is on it */
     UI_SELECT_ID_CHARACTER_VIEW = 130,   /* + seat: the 3D preview box of that seat */
-    UI_SELECT_ID_CHARACTER_LEVEL = 140,  /* + UI_SELECT_LEVELS * seat + level: that level on the selector of that bot */
-    UI_SELECT_ID_CHARACTER_LEVEL_TURN = 170, /* + 2 * seat + side: the arrow that turns the level back or on */
-    UI_SELECT_ID_CHARACTER_SKIN_TURN = 330,  /* + 2 * seat + side: the arrow that turns the skin back or on */
-    UI_SELECT_ID_CHARACTER_TEAM = 260,   /* + UI_SELECT_TEAMS * corner + team: the emblem of a team for the seat that chooses one */
+    UI_SELECT_ID_CHARACTER_ROW = 140,    /* + seat: the selector of what is chosen for that seat now, which left and right turn */
+    UI_SELECT_ID_CHARACTER_TAKE = 150,   /* + seat: the middle of it, where the pointer takes the choice */
     UI_SELECT_ID_EQUIP_ROW = 200,        /* + UI_SELECT_EQUIP_ROWS * corner + row, see UI_SelectEquipRow */
     UI_SELECT_ID_EQUIP_VIEW = 230,       /* + corner: the 3D preview box of the character there */
     UI_SELECT_ID_EQUIP_ITEM_VIEW = 240,  /* + corner: the 3D preview box of the item under the cursor there */
@@ -113,13 +108,13 @@ typedef struct UI_SelectSeat {
     int number;   /* its place in the match, from 1 */
     SelectStep step; /* what is chosen for it now */
     int team;     /* its team, or the one its cursor stands on, where the match plays in teams */
+    int barred;   /* the team it may not join, since everyone else is ready in it, -1 for none */
     bool leveled; /* a bot of a match, which plays on a level */
     int level;    /* that level, 0 to UI_SELECT_LEVELS - 1 */
-    bool levels[UI_SELECT_LEVELS]; /* the levels the character of the bot plays on */
     int cell;     /* roster row of the character, or UI_SELECT_ROSTER plus the place of a pack character in the cast */
     int costume;  /* 0 to costumes - 1 */
     int costumes; /* 1 to UI_SELECT_COSTUMES */
-    char name[40]; /* the name its bay shows, empty for a seat with none */
+    char name[40]; /* the name of the character, or RANDOM on the question mark */
 } UI_SelectSeat;
 
 /** One player of the equipment screen. */
@@ -148,7 +143,7 @@ typedef struct UI_SelectState {
     UI_SelectSeat seat[UI_SELECT_SEATS];
     int drives[UI_SELECT_PLAYERS]; /* the seat of the character screen the input of each player moves, SELECT_NOBODY for none */
     /* Where the cursor of each seat stands on the character screen when it is not on the character of that seat:
-     * UI_SELECT_ID_CHARACTER_RANDOM or UI_SELECT_ID_CHARACTER_COSTUME, else UI_SELECT_ID_NONE. The game side keeps it. */
+     * UI_SELECT_ID_CHARACTER_RANDOM, else UI_SELECT_ID_NONE. The game side keeps it. */
     int cursor[UI_SELECT_SEATS];
     UI_SelectLoadout loadout[UI_SELECT_PLAYERS];
     int teams;                                 /* the teams to choose from, 0 for a match without them */
@@ -193,20 +188,12 @@ static inline SelectPlace UI_SelectSeatPlace(const UI_SelectState *state, int se
 }
 
 /**
- * Finds the next level a bot plays on, past those its character does not play on.
- * @param levels The levels the character plays on.
- * @param level The level to go from.
- * @param way -1 for an easier one, 1 for a harder one.
- * @return That level, or the one to go from at the end.
+ * Tells whether a fighter of the character screen has a window now: one somebody chooses for or who is ready, unless the other one of its
+ * corner has the whole bay. A window on its way in or out counts.
+ * @param seat The seat, 0 to UI_SELECT_SEATS - 1.
+ * @return True for a seat whose 3D box has a width.
  */
-static inline int UI_SelectLevelBeside(const bool levels[UI_SELECT_LEVELS], int level, int way) {
-    for (int next = level + way; next >= 0 && next < UI_SELECT_LEVELS; next += way) {
-        if (levels[next]) {
-            return next;
-        }
-    }
-    return level;
-}
+bool UI_SelectSeatOnShow(int seat);
 
 /**
  * Finds the player whose rack a corner of the equipment screen shows.

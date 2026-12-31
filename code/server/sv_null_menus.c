@@ -190,16 +190,14 @@ unsigned Content_TakeSwapped(void) {
 }
 
 /**
- * Refuses the place of a head.
+ * Refuses the place of the model of the mode.
  *
- * @param category Not read.
  * @param target_w Not read.
  * @param target_h Not read.
  * @param out Not written.
  * @return MOTECH_ERR_UNSUPPORTED.
  */
-int UI_MatchHeadPicture(int category, float target_w, float target_h, MwuiRect *out) {
-    (void)category;
+int UI_MatchHeadPicture(float target_w, float target_h, MwuiRect *out) {
     (void)target_w;
     (void)target_h;
     (void)out;
@@ -222,21 +220,6 @@ int UI_MatchBayHeadPicture(float target_w, float target_h, MwuiRect *out) {
 }
 
 /**
- * Refuses the place of a mark.
- *
- * @param target_w Not read.
- * @param target_h Not read.
- * @param out Not written.
- * @return MOTECH_ERR_UNSUPPORTED.
- */
-int UI_MatchMarkPicture(float target_w, float target_h, MwuiRect *out) {
-    (void)target_w;
-    (void)target_h;
-    (void)out;
-    return MOTECH_ERR_UNSUPPORTED;
-}
-
-/**
  * Refuses the place of the model of the results.
  *
  * @param target_w Not read.
@@ -249,6 +232,17 @@ int UI_ResultsModelPicture(float target_w, float target_h, MwuiRect *out) {
     (void)target_h;
     (void)out;
     return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
+ * Tells that no fighter has a window.
+ *
+ * @param seat Not read.
+ * @return False.
+ */
+bool UI_SelectSeatOnShow(int seat) {
+    (void)seat;
+    return false;
 }
 
 /**

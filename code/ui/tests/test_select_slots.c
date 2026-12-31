@@ -131,7 +131,41 @@ static void check_bounds(void) {
     Test_Check(stands(last, SELECT_RING_HOME + last / SELECT_RING_ROWS, last % SELECT_RING_ROWS), "the last of the largest cast");
 }
 
+/** The question mark stands in the middle at every turn, and its row goes round under it in step with the others. */
+static void check_question(void) {
+    for (int columns = SELECT_RING_HOME; columns <= 9; columns++) {
+        for (int sides = 0; sides <= 2; sides++) {
+            for (int turn = 0; turn < columns; turn++) {
+                const SelectWindow window = SelectRing_Window(columns, sides, turn);
+                const SelectWindow next = SelectRing_Window(columns, sides, turn + 1);
+                const SelectSquare middle = SelectSlots_At(window, SELECT_RANDOM_COLUMN, SELECT_RANDOM_ROW);
+                Test_Check(middle.column == SELECT_RANDOM_COLUMN && middle.row == SELECT_RANDOM_ROW, "the middle is always the question mark");
+                int seen = 0;
+                for (int slot = window.first; slot < window.first + window.shown; slot++) {
+                    const SelectSquare at = SelectSlots_At(window, slot, SELECT_RANDOM_ROW);
+                    int found = 0;
+                    seen += at.column == SELECT_RANDOM_COLUMN;
+                    Test_Check(at.column < 0 || (SelectSlots_Slot(window, at, &found) && found == slot), "a square and its slot name each other");
+                    if (window.shown < columns && slot > window.first && slot != SELECT_RANDOM_COLUMN) {
+                        const int to = slot - 1 == SELECT_RANDOM_COLUMN ? slot - 2 : slot - 1;
+                        const SelectSquare moved = to >= window.first ? SelectSlots_At(next, to, SELECT_RANDOM_ROW) : at;
+                        Test_Check(moved.column == at.column, "a step of the ring takes it one place on, past the question mark in one go");
+                    }
+                }
+                Test_Check(seen == 1, "there is one question mark");
+                for (int column = 0; column < columns; column++) {
+                    const SelectSquare at = {column, SELECT_RANDOM_ROW};
+                    const SelectWindow shown = SelectRing_Window(columns, sides, SelectSlots_Reveal(window, at));
+                    int slot = 0;
+                    Test_Check(SelectSlots_Slot(shown, at, &slot), "a turn brings every character of the row into the window");
+                }
+            }
+        }
+    }
+}
+
 int main(void) {
+    check_question();
     check_own_squares();
     check_whole_roster();
     check_locked_roster();

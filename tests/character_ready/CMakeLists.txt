@@ -28,6 +28,7 @@ set(units
     "${root}/code/game/src/DATA/NATIVE/runtime.c"
     "${root}/code/game/src/FRONTEND/SETUP/SETUP.c"
     "${root}/code/game/src/FRONTEND/SETUP/CUP.c"
+    "${root}/code/game/src/FRONTEND/SETUP/ROTATION.c"
     "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"
     "${root}/code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c"
     "${root}/code/trials/trials_campaign.c"

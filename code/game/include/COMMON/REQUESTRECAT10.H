@@ -50,13 +50,14 @@ extern s32 Join_CountUsedSlots(void);
 extern bool Join_PlaysTier(s32 id, s32 tier);
 
 /**
- * Gives a bot of the next match its character and its tier. It keeps its team.
+ * Gives a bot of the next match its character, its tier and its skin. It keeps its team.
  * @param row Join request, 0 to JOIN_REQUESTS - 1.
  * @param id Character number.
  * @param tier 0 to 2.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a row out of range or a character that does not play on the tier.
+ * @param skin 0 to 2.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a row or a skin out of range or a character that does not play on the tier.
  */
-extern int Join_SeatBot(s32 row, s32 id, s32 tier);
+extern int Join_SeatBot(s32 row, s32 id, s32 tier, s32 skin);
 
 typedef struct RequestDrawPair { s32 first, second; } RequestDrawPair;
 extern s32 Join_FindJoinModelIndex(s32, s32);

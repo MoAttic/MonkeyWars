@@ -215,10 +215,6 @@ clean.boolean-chain code/ui/ui_assets.c 5
 clean.boolean-chain code/ui/ui_cursor.c 2
 clean.boolean-chain code/ui/ui_fade.c 1
 clean.boolean-chain code/ui/ui_text.c 5
-clean.boolean-chain packaging/native/inst_i18n.c 8
-clean.boolean-chain packaging/native/inst_icon.c 4
-clean.boolean-chain packaging/native/inst_import.c 8
-clean.boolean-chain packaging/native/inst_model.c 6
 clean.boolean-chain tools/ci/layer_audit.c 4
 clean.duplicate-code code/game/src/AI/DEVICES/PLAYERMATRIX/PLAYERMATRIX.c 528
 clean.duplicate-code code/game/src/AI/NAV/BALLISTIC/BALLISTIC.c 268
@@ -388,10 +384,6 @@ clean.function-complexity code/ui/steel_caps.c 3
 clean.function-complexity code/ui/steel_pack.c 8
 clean.function-complexity code/ui/ui_assets.c 11
 clean.function-complexity code/ui/ui_text.c 7
-clean.function-complexity packaging/native/inst_i18n.c 56
-clean.function-complexity packaging/native/inst_icon.c 21
-clean.function-complexity packaging/native/inst_import.c 34
-clean.function-complexity packaging/native/inst_model.c 40
 clean.function-complexity tools/ci/layer_audit.c 1
 clean.no-void-error-discard code/assets/pack_arena.c 1
 clean.no-void-error-discard code/assets/pack_overlay.c 2
@@ -478,7 +470,6 @@ clean.no-void-error-discard code/ui/screens/match_screens.c 5
 clean.no-void-error-discard code/ui/screens/results_screens.c 3
 clean.no-void-error-discard code/ui/tests/test_arena_page.c 3
 clean.no-void-error-discard code/ui/tests/test_ui_text.c 4
-clean.no-void-error-discard packaging/native/inst_import.c 1
 clean.no-void-error-discard tests/character_ready/test_character_ready.c 2
 clean.no-void-error-discard tests/results_screen/test_results_screen.c 10
 clean.no-void-error-discard tests/trials_whoosh/test_trials_whoosh.c 2

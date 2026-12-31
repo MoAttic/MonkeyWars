@@ -77,10 +77,13 @@ static Pack_WeaponSpec spec_of(int i)
 
 /* ---- the buttons ---- */
 
+/** Draws a number that a weapon, a time and a salt fix, by the finalizer of splitmix64. A digest of so small a key hardly varies. */
 static uint32_t draw(uint32_t hand, uint32_t when, uint32_t salt)
 {
-    const uint32_t key[3] = {hand, when, salt};
-    return (uint32_t)(motech_state_mix(MOTECH_STATE_HASH_START, key, sizeof key) >> 32U);
+    uint64_t z = ((uint64_t)hand << 40U | (uint64_t)when << 8U | salt) + UINT64_C(0x9E3779B97F4A7C15);
+    z = (z ^ z >> 30U) * UINT64_C(0xBF58476D1CE4E5B9);
+    z = (z ^ z >> 27U) * UINT64_C(0x94D049BB133111EB);
+    return (uint32_t)(z ^ z >> 31U);
 }
 
 static bool second_at(uint32_t hand, uint32_t tick)
@@ -93,7 +96,7 @@ static Pack_MoaButtons buttons_of(const World *world, uint32_t hand)
     const uint32_t tick = (uint32_t)world->stage.host->tick(world->stage.host);
     Pack_MoaButtons out = {.is_bot = world->bots, .is_barred = draw(hand, tick >> 4, 3) % 6 == 0};
     if (out.is_barred) return out;
-    out.primary = (draw(hand, tick >> (2 + hand % 4), 1) & 1U) != world->memory.wrong;
+    out.primary = (draw(hand, tick >> (1 + hand % 3), 1) & 1U) != world->memory.wrong;
     if (world->bots) return out;
     out.second = second_at(hand, tick);
     out.second_pressed = out.second && (tick == 0 || !second_at(hand, tick - 1));

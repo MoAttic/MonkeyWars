@@ -30,12 +30,13 @@
 #define WORDS_X (LINK_X + 11.3f)
 #define WORDS_W 171.0f
 
-/* How many times larger the words are than those of a row of glass. */
-#define LETTERS_HEADING 1.0f
-#define LETTERS_LINK 1.0f
-#define LETTERS_HELPER 0.72f
-#define LETTERS_CONTINUE 1.55f
-#define LETTERS_FOOTER 0.85f
+/* How many times larger the words are than those of a row of glass. No line has to shrink to its room, so the labels of the two
+ * rows are of one size, and so are the lines under them. */
+#define LETTERS_HEADING 0.845f
+#define LETTERS_LINK 0.83f
+#define LETTERS_HELPER 0.61f
+#define LETTERS_CONTINUE 1.34f
+#define LETTERS_FOOTER 0.73f
 
 /* The alpha of the last line, which stands back behind the rows. */
 enum { FOOTER_ALPHA = 170 };

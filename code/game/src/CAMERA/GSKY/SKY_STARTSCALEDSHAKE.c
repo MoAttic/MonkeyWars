@@ -18,13 +18,14 @@ void Gsky_StartScaledShake(GameplayCamera *obj, f32 a, f32 b, f32 c, f32 scale, 
 {
     if (obj != 0) {
         const f32 k = k_cameraInitialBobRateY[1];
+        const CVector3 rates = {.x = a * k, .y = b * k, .z = c * k};
         obj->shake.position = pos;
         obj->shake.scale = scale;
         obj->shake.firstValue = value;
-        obj->shake.firstRate = a * k;
+        obj->shake.firstRate = rates.x;
         obj->shake.secondValue = value;
-        obj->shake.secondRate = b * k;
+        obj->shake.secondRate = rates.y;
         obj->shake.thirdValue = value;
-        obj->shake.thirdRate = c * k;
+        obj->shake.thirdRate = rates.z;
     }
 }

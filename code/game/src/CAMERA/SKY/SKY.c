@@ -57,6 +57,27 @@ typedef struct SkyFanInput {
     uint32_t texture_height;
 } SkyFanInput;
 
+/* The shift of a whole number of periods that brings one texture axis of a triangle back toward zero. */
+static float sky_fan_wrap_shift(const float tex[3], float period) {
+    float highest = tex[2];
+    float lowest = tex[2];
+    for (int i = 1; i >= 0; i--) {
+        if (!(tex[i] <= highest)) {
+            highest = tex[i];
+        }
+        if (!(lowest <= tex[i])) {
+            lowest = tex[i];
+        }
+    }
+    if (period <= highest) {
+        return (float)(int32_t)(highest / period) * -period;
+    }
+    if (lowest <= -period) {
+        return (float)(int32_t)(lowest / period) * period;
+    }
+    return 0.0f;
+}
+
 /**
  * Builds the visible triangles of a sky fan as render vertices with final float texture coordinates.
  * The fan faces the viewer or the far side by the sign of the fan centre against its rim, and the texture
@@ -80,7 +101,6 @@ static size_t sky_fan_build(const SkyFanInput *in, R_Vertex out[3 * SKY_FAN_MAX_
         const float normal_y = (az * bx) - (ax * bz);
         const bool draw = normal_y <= 0.0f ? !below : below;
         float tex_s[3], tex_t[3];
-        float max_s, min_s, max_t, min_t, shift_s, shift_t;
         if (!draw) {
             continue;
         }
@@ -88,24 +108,8 @@ static size_t sky_fan_build(const SkyFanInput *in, R_Vertex out[3 * SKY_FAN_MAX_
             tex_s[i] = tri[i][0] - tri[0][0] * 0.5f + in->offset_s;
             tex_t[i] = tri[i][2] - tri[0][2] * 0.5f + in->offset_t;
         }
-        max_s = tex_s[2];
-        if (!(tex_s[1] <= max_s)) max_s = tex_s[1];
-        if (!(tex_s[0] <= max_s)) max_s = tex_s[0];
-        min_s = tex_s[2];
-        if (!(min_s <= tex_s[1])) min_s = tex_s[1];
-        if (!(min_s <= tex_s[0])) min_s = tex_s[0];
-        max_t = tex_t[2];
-        if (!(tex_t[1] <= max_t)) max_t = tex_t[1];
-        if (!(tex_t[0] <= max_t)) max_t = tex_t[0];
-        min_t = tex_t[2];
-        if (!(min_t <= tex_t[1])) min_t = tex_t[1];
-        if (!(min_t <= tex_t[0])) min_t = tex_t[0];
-        if (wrap_period <= max_s) shift_s = (float)(int32_t)(max_s / wrap_period) * -wrap_period;
-        else if (min_s <= -wrap_period) shift_s = (float)(int32_t)(min_s / wrap_period) * wrap_period;
-        else shift_s = 0.0f;
-        if (wrap_period <= max_t) shift_t = (float)(int32_t)(max_t / wrap_period) * -wrap_period;
-        else if (min_t <= -wrap_period) shift_t = (float)(int32_t)(min_t / wrap_period) * wrap_period;
-        else shift_t = 0.0f;
+        const float shift_s = sky_fan_wrap_shift(tex_s, wrap_period);
+        const float shift_t = sky_fan_wrap_shift(tex_t, wrap_period);
         for (int i = 0; i < 3; i++) {
             R_Vertex *v = &out[vertices++];
             const bool centre = faces[face][i] == 0;
@@ -237,17 +241,12 @@ static uint32_t sky_pack_layer(const Pack_Sky *sky, const Pack_SkyLayer *layer, 
     return count;
 }
 
-/* Draws the clouds of a pack arena for one view, over the walls already drawn, which hide them by depth. */
-static void sky_pack_draw(const GameplayCamera *view) {
-    static R_Vertex strip[PACK_SKY_STRIP];
-    const Level *level = Level_InPlay();
-    if (level == NULL || !sky_pack_read(Level_ArenaOf(level))) {
-        return;
-    }
+/* The state a part of the sky draws with: blended over the view's own viewport, tested against depth. */
+static R_ModelState sky_view_state(const GameplayCamera *view, const char *part) {
     const int player = Camera_PlayerOf(view);
     const CameraViewState *viewState = Camera_ViewState(player);
     if (viewState == NULL) {
-        G_Fatal("pack sky drawn for player %d before the camera solved its view", player);
+        G_Fatal("%s drawn for player %d before the camera solved its view", part, player);
     }
     R_ModelState state = {0};
     state.view = viewState->viewport;
@@ -256,6 +255,17 @@ static void sky_pack_draw(const GameplayCamera *view) {
     state.env[0] = state.env[1] = state.env[2] = state.env[3] = 255;
     state.blend = R_BLEND_ALPHA;
     state.zbuffer = true;
+    return state;
+}
+
+/* Draws the clouds of a pack arena for one view, over the walls already drawn, which hide them by depth. */
+static void sky_pack_draw(const GameplayCamera *view) {
+    static R_Vertex strip[PACK_SKY_STRIP];
+    const Level *level = Level_InPlay();
+    if (level == NULL || !sky_pack_read(Level_ArenaOf(level))) {
+        return;
+    }
+    R_ModelState state = sky_view_state(view, "pack sky");
     /* The clouds go along with the eye by the shares the sky names, so they glide with it by the same. */
     (void)R_InterpGlobalStep((uint64_t)(uintptr_t)view, state.step);
     state.step[0] *= s_packSky.sky.slide;
@@ -277,135 +287,127 @@ static void sky_pack_draw(const GameplayCamera *view) {
 extern void Cache_UnlockResource(void *, CacheResourceNode *);
 extern void Graphu64_CrossVectors(CVector3 *, CVector3 *, CVector3 *);
 
+/* The frame a layer shows at its phase; a layer that plays backwards wraps to its last frame. */
+static s32 sky_fan_frame(const SkyLayerRuntimeView *object, const u8 *frame, s32 count) {
+    const f32 phase = object->phase / (f32)frame[1];
+    s32 index = (s32)phase % count;
+    if (index < 0) {
+        index += count;
+    }
+    return index;
+}
+
+/* The colours of the fan by the texture's format: a tinted picture takes the layer's, a coloured one stays white. */
+static void sky_fan_colour(SkyFanInput *fan, const CROMSkyLayer *descriptor, s32 format) {
+    switch (format) {
+    case 2: case 3:
+        fan->centre[0] = descriptor->red;
+        fan->centre[1] = descriptor->green;
+        fan->centre[2] = descriptor->blue;
+        break;
+    case 0: case 1:
+        fan->centre[0] = fan->centre[1] = fan->centre[2] = 255;
+        break;
+    default:
+        abort();
+    }
+    memcpy(fan->rim, fan->centre, sizeof fan->rim);
+    fan->env[0] = fan->env[1] = fan->env[2] = 255;
+    if (format == 2) {
+        fan->env[0] = descriptor->envRed;
+        fan->env[1] = descriptor->envGreen;
+        fan->env[2] = descriptor->envBlue;
+    }
+}
+
+/* A layer fades out as the eye closes in on its depth. */
+static f32 sky_fan_fade(const SkyLayerRuntimeView *object, const CROMSkyLayer *descriptor, f32 eyeHeight) {
+    f32 distance = eyeHeight - object->depth;
+    f32 fade = descriptor->alpha;
+    if (distance < 0.0f) {
+        distance = -distance;
+    }
+    if (distance < descriptor->fadeDepth) {
+        const f32 offset = distance - descriptor->fadeDepth * 0.25f;
+        fade = offset < 0.0f ? 0.0f : offset * fade / (descriptor->fadeDepth * 0.75f);
+    }
+    return fade * (object->throttle * object->opacity);
+}
+
+/* The view's eye and far corners laid onto the layer's depth, the corners pulled in to the clip plane. */
+static void sky_fan_points(SkyFanInput *fan, GameplayCamera *view, f32 depth) {
+    for (s32 i = 0; i < 5; i++) {
+        fan->points[i][0] = view->corners[i].x;
+        fan->points[i][1] = depth;
+        fan->points[i][2] = view->corners[i].z;
+    }
+    for (s32 i = 1; i < 5; i++) {
+        const f32 t = Visdata_GetPlaneSegmentFraction(&view->clipPlanes[2].x, fan->points[0], fan->points[i]);
+        if (t >= 0.0f && t < 1.0f) {
+            fan->points[i][0] = fan->points[0][0] + t * (fan->points[i][0] - fan->points[0][0]);
+            fan->points[i][2] = fan->points[0][2] + t * (fan->points[i][2] - fan->points[0][2]);
+        }
+    }
+    fan->fan_centre_y = view->corners[0].y;
+    fan->fan_rim_y_sum = view->corners[1].y + view->corners[2].y + view->corners[3].y + view->corners[4].y;
+}
+
+/* One picture of a layer's animated texture. */
+typedef struct SkyFanPicture {
+    void *resource;
+    s32 frameIndex;
+} SkyFanPicture;
+
+static void sky_fan_draw(const SkyLayerRuntimeView *object, GameplayCamera *view, const SkyFanInput *fan,
+                         const SkyFanPicture *picture) {
+    R_Vertex built[3 * SKY_FAN_MAX_TRIANGLES];
+    const size_t vertices = sky_fan_build(fan, built);
+    if (vertices == 0) {
+        return;
+    }
+    R_ModelState state = sky_view_state(view, "sky fan");
+    state.owner = (uint64_t)(uintptr_t)object;
+    const int status = R_SkyDraw(built, (uint32_t)vertices,
+                                 Textload_FrameTexture(picture->resource, (uint32_t)picture->frameIndex), &state);
+    if (status != MOTECH_OK) {
+        const CROMSkyLayer *descriptor = (const CROMSkyLayer *)(object->descriptor);
+        G_Fatal("R_SkyDraw of texture %u frame %d failed with status %d", (u32)(u16)descriptor->texture,
+                picture->frameIndex, status);
+    }
+}
+
 /* Clip and draw a textured translucent fan at the object's depth. */
 void Sky_DrawClippedEffectFan(SkyLayerRuntimeView *object, GameplayCamera *view) {
     Shared_AnimInfo animation;
-    CVector3 points[5];
-    u8 center[3], rim[3];
-    void *resource;
-    CROMSkyLayer *descriptor;
-    s32 frameIndex, scaleS, scaleT;
-    u8 *frame;
-    f32 phase, fadeRange, fadeOffset;
-    s32 format;
-    s32 i;
-    f32 scale, distance, fade, depth, t;
+    void *resource = (void *)Textload_RequestTextureVariation(object->texture, -1, 0);
 
-    resource = (void *)Textload_RequestTextureVariation(object->texture, -1, 0);
-    if (resource != 0) {
-        Textload_ReadTextureAnimationInfo(resource, &animation);
-        if (animation.count != 0) {
-            descriptor = ((CROMSkyLayer *)(object->descriptor));
-#line 57
-            frame = ((u8 *)(animation.frame));
-#line 58
-            if (frame[1] == 0) {
-                G_Fatal("sky texture %u shows its frames for no time", (unsigned)descriptor->texture);
-            }
-            phase = object->phase / (f32)frame[1];
-            scale = descriptor->textureScale * (object->textureScale * 768.0f);
-            scaleS = (s32)((f32)(1u << (u32)frame[2]) * scale);
-            scaleT = (s32)((f32)(1u << (u32)frame[3]) * scale);
-            frameIndex = (s32)phase % animation.count;
-            if (frameIndex < 0) {
-                frameIndex += animation.count; /* a layer that plays backwards wraps to its last frame */
-            }
-            format = frame[0];
-            switch (format) {
-            case 2: case 3:
-                center[0] = descriptor->red;
-                center[1] = descriptor->green;
-                center[2] = descriptor->blue;
-                rim[0] = descriptor->red;
-                rim[1] = descriptor->green;
-                rim[2] = descriptor->blue;
-                break;
-            case 0: case 1:
-                center[0] = 255; center[1] = 255; center[2] = 255;
-                rim[0] = 255; rim[1] = 255; rim[2] = 255;
-                break;
-            default:
-                abort();
-            }
-            depth = object->depth;
-            distance = view->corners[0].y - depth;
-            fade = descriptor->alpha;
-            if (distance < 0.0f) distance = -distance;
-            if (distance < descriptor->fadeDepth) {
-                fadeOffset = distance - descriptor->fadeDepth * 0.25f;
-                fadeRange = descriptor->fadeDepth * 0.75f;
-                if (fadeOffset < 0.0f) fade = 0.0f;
-                else fade = fadeOffset * fade / fadeRange;
-            }
-            fade *= object->throttle * object->opacity;
-            for (i = 0; i < 5; i++) {
-                points[i].x = view->corners[i].x;
-                points[i].y = depth;
-                points[i].z = view->corners[i].z;
-            }
-            for (i = 1; i < 5; i++) {
-                t = Visdata_GetPlaneSegmentFraction(&view->clipPlanes[2].x, &points[0].x, &points[i].x);
-                if (t >= 0.0f && t < 1.0f) {
-                    points[i].x = points[0].x + t * (points[i].x - points[0].x);
-                    points[i].z = points[0].z + t * (points[i].z - points[0].z);
-                }
-            }
-            {
-                SkyFanInput fanInput;
-                R_Vertex built[3 * SKY_FAN_MAX_TRIANGLES];
-                size_t built_vertices;
-                const u32 texture = (u32)(u16)descriptor->texture;
-                const int player = Camera_PlayerOf(view);
-                const CameraViewState *viewState = Camera_ViewState(player);
-                for (i = 0; i < 5; i++) {
-                    fanInput.points[i][0] = points[i].x;
-                    fanInput.points[i][1] = points[i].y;
-                    fanInput.points[i][2] = points[i].z;
-                }
-                fanInput.fan_centre_y = view->corners[0].y;
-                fanInput.fan_rim_y_sum = view->corners[1].y + view->corners[2].y + view->corners[3].y + view->corners[4].y;
-                for (i = 0; i < 3; i++) {
-                    fanInput.centre[i] = center[i];
-                    fanInput.rim[i] = rim[i];
-                }
-                fanInput.fade = fade;
-                fanInput.offset_s = object->offsetS;
-                fanInput.offset_t = object->offsetT;
-                fanInput.scale_s = (float)((u32)scaleS & 0xFFFFu) / 65536.0f;
-                fanInput.scale_t = (float)((u32)scaleT & 0xFFFFu) / 65536.0f;
-                fanInput.texture_width = 1u << frame[2];
-                fanInput.texture_height = 1u << frame[3];
-                if (format == 2) {
-                    fanInput.env[0] = descriptor->envRed;
-                    fanInput.env[1] = descriptor->envGreen;
-                    fanInput.env[2] = descriptor->envBlue;
-                } else {
-                    fanInput.env[0] = fanInput.env[1] = fanInput.env[2] = 255;
-                }
-                built_vertices = sky_fan_build(&fanInput, built);
-                if (built_vertices != 0) {
-                    R_ModelState state = {0};
-                    int status;
-                    if (viewState == NULL) {
-                        G_Fatal("sky fan drawn for player %d before the camera solved its view", player);
-                    }
-                    state.view = viewState->viewport;
-                    state.scissor = viewState->scissor;
-                    state.prim[0] = state.prim[1] = state.prim[2] = state.prim[3] = 255;
-                    state.env[0] = state.env[1] = state.env[2] = state.env[3] = 255;
-                    state.blend = R_BLEND_ALPHA;
-                    state.zbuffer = true;
-                    state.owner = (uint64_t)(uintptr_t)object;
-                    status = R_SkyDraw(built, (uint32_t)built_vertices,
-                                       Textload_FrameTexture(resource, (uint32_t)frameIndex), &state);
-                    if (status != MOTECH_OK) {
-                        G_Fatal("R_SkyDraw of texture %u frame %d failed with status %d", texture, frameIndex, status);
-                    }
-                }
-            }
-        }
-        Cache_UnlockResource(0, resource);
+    if (resource == 0) {
+        return;
     }
+    Textload_ReadTextureAnimationInfo(resource, &animation);
+    if (animation.count != 0) {
+        const CROMSkyLayer *descriptor = (const CROMSkyLayer *)(object->descriptor);
+        const u8 *frame = (const u8 *)(animation.frame);
+        if (frame[1] == 0) {
+            G_Fatal("sky texture %u shows its frames for no time", (unsigned)descriptor->texture);
+        }
+        const f32 scale = descriptor->textureScale * (object->textureScale * 768.0f);
+        const s32 scaleS = (s32)((f32)(1u << (u32)frame[2]) * scale);
+        const s32 scaleT = (s32)((f32)(1u << (u32)frame[3]) * scale);
+        const SkyFanPicture picture = {resource, sky_fan_frame(object, frame, animation.count)};
+        SkyFanInput fan;
+        sky_fan_colour(&fan, descriptor, frame[0]);
+        fan.fade = sky_fan_fade(object, descriptor, view->corners[0].y);
+        sky_fan_points(&fan, view, object->depth);
+        fan.offset_s = object->offsetS;
+        fan.offset_t = object->offsetT;
+        fan.scale_s = (float)((u32)scaleS & 0xFFFFu) / 65536.0f;
+        fan.scale_t = (float)((u32)scaleT & 0xFFFFu) / 65536.0f;
+        fan.texture_width = 1u << frame[2];
+        fan.texture_height = 1u << frame[3];
+        sky_fan_draw(object, view, &fan, &picture);
+    }
+    Cache_UnlockResource(0, resource);
 }
 
 /* Updates the scene's effect objects for one host: spawns an object for every enabled effect
@@ -436,6 +438,60 @@ typedef struct SkyHostGround {
     f32 depth;
     f32 limit;
 } SkyHostGround;
+
+/* What the host's ground says about its sky layers: under a ceiling the layers hang from its height. */
+static SkyHostGround sky_host_ground(const Shared_ReactionFlags *entry, void *polygon, GameplayCamera *host) {
+    SkyHostGround ground = {.mask = entry->mask,
+                            .below = 0,
+                            .depth = 0.0f,
+                            .limit = Region_GetPolygonHeight(polygon, host->floorSampleX, host->floorSampleZ)};
+    if (!((u32)entry->flags & 1U)) {
+        return ground;
+    }
+    CVector3 anchor;
+    CVector3 probe;
+    f32 fadeLimit = 0.5f;
+    Gsky_GetObjectPositionAt260(&anchor, host);
+    if (20.48f < (entry->height - anchor.y) * fadeLimit) {
+        fadeLimit = 20.48f;
+    } else {
+        Gsky_GetObjectPositionAt260(&probe, host);
+        fadeLimit = (entry->height - probe.y) * fadeLimit;
+    }
+    Gsky_GetObjectPositionAt260(&anchor, host);
+    ground.below = anchor.y < entry->height;
+    ground.depth = entry->height - fadeLimit;
+    return ground;
+}
+
+/* Gives every layer the ground asks for, and the scene lacks, an object of its own, still faded out. */
+static void sky_spawn_layers(Scene *scene, u16 mask) {
+    CROMSkyLayer *descriptor = g_world.resources.skyLayerEntries;
+    s32 count = g_world.resources.skyLayerCount;
+    u32 bit = 1;
+
+    while (--count != -1) {
+        if ((u16)(mask & bit) && descriptor->texture != 0 && !(scene->effectMask & bit)) {
+            SkyLayerRuntimeView *object = Sky_AllocateEffectNode(scene);
+            if (object != 0) {
+                ((object->descriptor) = (descriptor));
+                object->mask = (u16)bit;
+                Textload_LocateTextureResource(object->texture, descriptor->texture);
+                object->offsetS = 0.0f;
+                object->offsetT = 0.0f;
+                object->throttle = 0.0f;
+                object->phase = 0.0f;
+                object->phaseScale = 1.0f;
+                object->textureScale = 1.0f;
+                object->trim = 0.0f;
+                object->opacity = 1.0f;
+                scene->effectMask |= bit;
+            }
+        }
+        descriptor++;
+        bit <<= 1U;
+    }
+}
 
 static inline s32 updateSceneEffect(SkyLayerRuntimeView *object, const GameplayCamera *host, const SkyHostGround *ground) {
     CROMSkyLayer *descriptor = ((CROMSkyLayer *)(object->descriptor));
@@ -484,19 +540,6 @@ static inline s32 updateSceneEffect(SkyLayerRuntimeView *object, const GameplayC
 }
 
 void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
-    CVector3 anchor;
-    CVector3 probe;
-    const Shared_ReactionFlags *entry;
-    CROMSkyLayer *descriptor;
-    SkyLayerRuntimeView *object;
-    SkyLayerRuntimeView *next;
-    void *resource;
-    f32 hostDepth, limit, fadeLimit, value;
-    s32 below;
-    s32 count;
-    u16 mask;
-    u32 bit;
-
     if (g_world.frozen != 0) {
         return;
     }
@@ -504,83 +547,30 @@ void Sky_UpdateSceneEffects(Scene *scene, GameplayCamera *host) {
     if (Level_InPlay() != NULL && Camera_PlayerOf(host) == 0) {
         s_packSky.seconds += g_frameElapsedTime / (float)GAME_TIME_UNITS_PER_SECOND;
     }
-    resource = ((void *)(host->floorPoly));
-#line 291
+    void *resource = (void *)(host->floorPoly);
     if (resource == 0) {
         return;
     }
-    entry = (const Shared_ReactionFlags *)Scene_GetModelRecordByIndexPointer(&g_world, resource);
+    const Shared_ReactionFlags *entry =
+        (const Shared_ReactionFlags *)Scene_GetModelRecordByIndexPointer(&g_world, resource);
     if (entry == 0) {
         return;
     }
-    hostDepth = 0.0f;
-    limit = Region_GetPolygonHeight(resource, host->floorSampleX, host->floorSampleZ);
-#line 300
-    below = 0;
-    if ((u32)entry->flags & 1U) {
-        Gsky_GetObjectPositionAt260(&anchor, host);
-        fadeLimit = 0.5f;
-        value = (entry->height - anchor.y) * fadeLimit;
-        if (20.48f < value) {
-            fadeLimit = 20.48f;
-        } else {
-            Gsky_GetObjectPositionAt260(&probe, host);
-            fadeLimit = (entry->height - probe.y) * fadeLimit;
-        }
-        Gsky_GetObjectPositionAt260(&anchor, host);
-        if (!(anchor.y < entry->height)) {
-            below = 0;
-        } else {
-            below = 1;
-        }
-        hostDepth = entry->height - fadeLimit;
-    }
-    mask = entry->mask;
-    count = g_world.resources.skyLayerCount;
-    descriptor = g_world.resources.skyLayerEntries;
-#line 322
-    bit = 1;
-    while (--count != -1) {
-        if ((u16)(mask & bit) && descriptor->texture != 0 && !(scene->effectMask & bit)) {
-            object = Sky_AllocateEffectNode(scene);
-            if (object != 0) {
-                ((object->descriptor) = (descriptor));
-#line 328
-                object->mask = (u16)bit;
-                Textload_LocateTextureResource(object->texture, descriptor->texture);
-                object->offsetS = 0.0f;
-                object->offsetT = 0.0f;
-                object->throttle = 0.0f;
-                object->phase = 0.0f;
-                object->phaseScale = 1.0f;
-                object->textureScale = 1.0f;
-                object->trim = 0.0f;
-                object->opacity = 1.0f;
-                scene->effectMask |= bit;
-            }
-        }
-        descriptor++;
-        bit <<= 1U;
-    }
-    if ((u16)mask == 0) {
+    const SkyHostGround ground = sky_host_ground(entry, resource, host);
+    sky_spawn_layers(scene, ground.mask);
+    if (ground.mask == 0) {
         return;
     }
-    object = ((SkyLayerRuntimeView *)(scene->active.head));
-#line 348
-    if (object == 0) {
-        return;
-    }
-    const SkyHostGround ground = {.mask = mask, .below = below, .depth = hostDepth, .limit = limit};
-    do {
-        next = ((SkyLayerRuntimeView *)(object->next));
-#line 353
+    SkyLayerRuntimeView *object = (SkyLayerRuntimeView *)(scene->active.head);
+    while (object != 0) {
+        SkyLayerRuntimeView *next = (SkyLayerRuntimeView *)(object->next);
         if (updateSceneEffect(object, host, &ground)) {
             scene->effectMask = (u16)((u32)scene->effectMask & ~(u32)object->mask);
             List_RemoveIntrusive(&scene->active, object);
             List_PrependIntrusive(&scene->freeObjects, object);
         }
         object = next;
-    } while (object != 0);
+    }
 }
 
 /* 8023A284_7.CPP */

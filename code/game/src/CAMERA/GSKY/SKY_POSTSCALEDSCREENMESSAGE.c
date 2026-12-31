@@ -15,6 +15,7 @@
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "COMMON/GAME_SYSTEM_CALLS.H"
 #include "CAMERA/GSKY/SKY_POSTSCALEDSCREENMESSAGE.H"
+#include "../CAMERA_MESSAGE_LINES.H"
 extern void Graphu64_SubtractVectors(CVector3 *out, CVector3 *a, CVector3 *b);
 
 /* Spawns an emitter record: takes the head of the free list at 0x11D8 into the active list at 0x11EC (or reuses the record at 0x11F0 when none is free) and fills its position, scale, shared value and three rates converted by k_cameraFadeResetValue. */
@@ -50,73 +51,6 @@ extern s32 Graphu64_LimitVectorLength(f32 *vectorComponents, f32 maximumLength);
 
 
 
-
-extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
-
-extern s32 g_hudReferenceViewportWidth;
-
-
-static inline CCameraText *recycle(void *owner, void *pool) {
-    CCameraText *oldest;
-
-    oldest = ((CCameraText *)(((struct ScreenMessageOwner *)owner)->activeMessages.head));
-#line 60
-    if (oldest != 0) {
-        Gsky_ClearScreenMessage(oldest);
-        List_RemoveIntrusive(&((struct ScreenMessageOwner *)owner)->activeMessages, oldest);
-        List_AppendIntrusive(&((GameplayCamera *)pool)->objects, oldest);
-    }
-    return oldest;
-}
-
-static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kind, f32 size, intptr_t target) {
-    CCameraText *message;
-    s32 height;
-    u8 *line;
-    u8 *p;
-
-    message = 0;
-    if (pool == 0) {
-        return message;
-    }
-    if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
-        text = ((u8 *)(g_screenMessageSubstitutionReplacement));
-#line 80
-    }
-    line = text;
-    /* Every newline ends a line, so a blank or leading line never joins the text that follows it. */
-    for (p = text;; p++) {
-        if (*p != '\n' && *p != 0) {
-            continue;
-        }
-        if (line != p) {
-            message = recycle(owner, pool);
-            if (message != 0) {
-                s32 half = g_hudReferenceViewportWidth / 2;
-                message->kind = kind;
-                ((message->text) = (line));
-#line 92
-                message->m_nAlpha = 0;
-                message->alpha = 1.0f;
-                message->target = target;
-                message->pad20 = 0;
-                message->m_ModeTime = 0;
-                message->pad2C = 0;
-                message->m_XScale = 1.0f;
-                message->m_YScale = 1.0f;
-                height = g_hudReferenceViewportHeight;
-                message->x = (f32)half;
-                message->y = (f32)(height - 80);
-                message->m_DisplayTime = size * 15.0f;
-            }
-        }
-        if (*p == 0) {
-            break;
-        }
-        line = p + 1;
-    }
-    return message;
-}
 
 void Gsky_StartEmitter(char *obj, f32 a, f32 b, f32 c, f32 scale, s32 value, CVector3 pos)
 {
@@ -210,5 +144,6 @@ void *Gsky_PostFlaggedScreenMessage(struct ScreenMessageOwner *owner, GameplayCa
 }
 
 CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size) {
-    return post_lines(owner, pool, text, 2, size, -1);
+    const CameraMessageStyle style = {.kind = 2, .size = size, .target = -1};
+    return camera_post_lines(owner, pool, text, &style);
 }

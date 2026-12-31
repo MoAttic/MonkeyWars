@@ -39,8 +39,6 @@ clean.boolean-chain code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 4
 clean.boolean-chain code/game/src/AI/PLAYERPROFILE/PLAYERPROFILE.c 1
 clean.boolean-chain code/game/src/AI/PLAYER_UPDATEPLAYERCAMERA/PLAYER_UPDATEPLAYERCAMERA.c 8
 clean.boolean-chain code/game/src/AI/WEAPONAI/WEAPON_UPDATEIDLEWEAPONSELECTION.c 1
-clean.boolean-chain code/game/src/CAMERA/CAMERA/CAMERA.c 7
-clean.boolean-chain code/game/src/CAMERA/GSKY/SKY_DRAWLENSFLARE.c 1
 clean.boolean-chain code/game/src/DATA/NATIVE/options.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/BOOT_SEQUENCE.c 1
 clean.boolean-chain code/game/src/ENGINE/GAMEFLOW/DRAWSESSIONWITHATTRACTTIMEOUT.c 1
@@ -137,8 +135,6 @@ clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYER_DRAWTINTEDPLAYER.c 224
 clean.duplicate-code code/game/src/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c 1614
 clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c 183
 clean.duplicate-code code/game/src/AI/WEAPONAI/WEAPONAI_INITIALIZESWITCHANDREQUESTIDLE.c 183
-clean.duplicate-code code/game/src/CAMERA/CAMERA/CAMERA.c 138
-clean.duplicate-code code/game/src/CAMERA/GSKY/SKY_POSTTARGETEDSCREENMESSAGE.c 138
 clean.duplicate-code code/game/src/ENGINE/GREGION/GREGION.c 270
 clean.duplicate-code code/game/src/ENGINE/INSTANCE/GOBJINST/GOBJINST_BUILDACTORTRANSFORM.c 288
 clean.duplicate-code code/game/src/ENGINE/LIGHTING/LIGHTING.c 212
@@ -187,9 +183,6 @@ clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_DRAWREDMARKERQUAD.c
 clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_INITIALIZESWITCHANDREQUESTIDLE.c 6
 clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_UPDATEANIMATEDFIRINGMODE.c 4
 clean.function-complexity code/game/src/AI/WEAPONAI/WEAPONAI_UPDATEHELDFIRE.c 2
-clean.function-complexity code/game/src/CAMERA/CAMERA/CAMERA.c 94
-clean.function-complexity code/game/src/CAMERA/GSKY/SKY_DRAWLENSFLARE.c 16
-clean.function-complexity code/game/src/CAMERA/SKY/SKY.c 16
 clean.function-complexity code/game/src/ENGINE/GAMEFLOW/BUILDANDSUBMITSESSIONFRAME.c 8
 clean.function-complexity code/game/src/ENGINE/GAMEFLOW/GAMEFLOW.c 4
 clean.function-complexity code/game/src/ENGINE/GEOMETRY/GEOMETRY_MODEL.c 8

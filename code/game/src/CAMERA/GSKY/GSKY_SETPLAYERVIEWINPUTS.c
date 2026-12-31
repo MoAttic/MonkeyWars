@@ -35,14 +35,17 @@ void Gsky_SetPlayerViewInputs(GameplayCamera *camera, s32 bobSuppression, f32 le
     f32 z;
     f32 w;
 
+    const f32 flare[4] = {lensFlareInputOne, lensFlareInputTwo, lensFlareInputThree, lensFlareInputFour};
+    const CVector3 sample = {.x = floorSampleX, .y = floorSampleY, .z = floorSampleZ};
+
     camera->bobSuppressed = bobSuppression;
-    camera->lensFlareInputOne = lensFlareInputOne;
-    camera->lensFlareInputTwo = lensFlareInputTwo;
-    camera->lensFlareInputThree = lensFlareInputThree;
-    camera->lensFlareInputFour = lensFlareInputFour;
-    camera->floorSampleX = floorSampleX;
-    camera->floorSampleY = floorSampleY;
-    camera->floorSampleZ = floorSampleZ;
+    camera->lensFlareInputOne = flare[0];
+    camera->lensFlareInputTwo = flare[1];
+    camera->lensFlareInputThree = flare[2];
+    camera->lensFlareInputFour = flare[3];
+    camera->floorSampleX = sample.x;
+    camera->floorSampleY = sample.y;
+    camera->floorSampleZ = sample.z;
     camera->floorHeightOffset = floorHeightOffset;
     camera->floorSampleData = floorSampleData;
     ((camera->floorPoly) = (((void *)(floorPolygon))));

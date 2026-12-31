@@ -14,6 +14,7 @@
 #include "SYSTEM/LIST.H"
 #include "COMMON/DESCRIPTORRECAT29.H"
 #include "CAMERA/GSKY/SKY_POSTTARGETEDSCREENMESSAGE.H"
+#include "../CAMERA_MESSAGE_LINES.H"
 
 /* Posts a text as on-screen messages for a target: the target's messages still in the pool's list at 0xE40
  * are unlinked and returned to the owner's list at 0xF24, then the text (or g_screenMessageSubstitutionReplacement when given g_screenMessageSubstitutionSource)
@@ -23,74 +24,6 @@
 
 
 
-
-
-extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
-
-extern s32 g_hudReferenceViewportWidth;
-
-
-static inline CCameraText *recycle(void *owner, void *pool) {
-    CCameraText *oldest;
-
-    oldest = ((CCameraText *)(((struct ScreenMessageOwner *)owner)->activeMessages.head));
-#line 35
-    if (oldest != 0) {
-        Gsky_ClearScreenMessage(oldest);
-        List_RemoveIntrusive(&((struct ScreenMessageOwner *)owner)->activeMessages, oldest);
-        List_AppendIntrusive(&((GameplayCamera *)pool)->objects, oldest);
-    }
-    return oldest;
-}
-
-static inline CCameraText *post_lines(void *owner, void *pool, u8 *text, s32 kind, f32 size, intptr_t target) {
-    CCameraText *message;
-    s32 height;
-    u8 *line;
-    u8 *p;
-
-    message = 0;
-    if (pool == 0) {
-        return message;
-    }
-    if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
-        text = ((u8 *)(g_screenMessageSubstitutionReplacement));
-#line 55
-    }
-    line = text;
-    /* Every newline ends a line, so a blank or leading line never joins the text that follows it. */
-    for (p = text;; p++) {
-        if (*p != '\n' && *p != 0) {
-            continue;
-        }
-        if (line != p) {
-            message = recycle(owner, pool);
-            if (message != 0) {
-                message->kind = kind;
-                ((message->text) = (line));
-#line 66
-                message->m_nAlpha = 0;
-                message->alpha = 1.0f;
-                message->target = target;
-                message->pad20 = 0;
-                message->m_ModeTime = 0;
-                message->pad2C = 0;
-                message->m_XScale = 1.0f;
-                message->m_YScale = 1.0f;
-                height = g_hudReferenceViewportHeight;
-                const s32 centre = g_hudReferenceViewportWidth / 2;
-                message->x = (f32)centre;
-                message->y = (f32)(height - 80);
-                message->m_DisplayTime = size * 15.0f;
-            }
-        }
-        if (*p == 0) {
-            break;
-        }
-        line = p + 1;
-    }
-    return message;
-}
 
 
 extern void Pool_InitEntryPool(void *a);
@@ -113,8 +46,8 @@ CCameraText *Gsky_PostTargetedScreenMessage(void *owner, void *pool, u8 *text, i
             List_PrependIntrusive(&((struct ScreenMessageOwner *)owner)->activeMessages, pending);
         }
     }
-    pending = post_lines(owner, pool, text, 2, size, target);
-    return pending;
+    const CameraMessageStyle style = {.kind = 2, .size = size, .target = target};
+    return camera_post_lines(owner, pool, text, &style);
 }
 
 void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, GameplayCamera *pool) {
@@ -152,18 +85,7 @@ void Gsky_InitializeMessageEntryPool(void *viewAddress) {
 }
 
 void *Gsky_RecycleFirstScreenMessage(void *screenMessageOwner, GameplayCamera *screenMessagePool) {
-    struct ScreenMessageOwner *owner = screenMessageOwner;
-    GameplayCamera *pool = screenMessagePool;
-    void *message;
-
-    message = ((void *)(owner->activeMessages.head));
-#line 179
-    if (message != 0) {
-        Gsky_ClearScreenMessage(message);
-        List_RemoveIntrusive(&owner->activeMessages, message);
-        List_AppendIntrusive(&pool->objects, message);
-    }
-    return message;
+    return camera_recycle_message(screenMessageOwner, screenMessagePool);
 }
 
 void Gsky_ClearScreenMessage(void *screenMessage) {

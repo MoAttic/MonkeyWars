@@ -40,6 +40,77 @@ typedef struct SkyFlareQuad {
     float env_alpha;
 } SkyFlareQuad;
 
+/* The smaller of the room found so far and one more bound; an unordered pair takes the bound. */
+static float sky_flare_nearer(float room, float bound) {
+    return room <= bound ? room : bound;
+}
+
+/* An ordinary flare dims as its source leaves the view centre and is gone past the corner. */
+static float sky_flare_centre_fade(const SkyFlareInput *in, float distance) {
+    const float width_squared = (float)(in->view_width * in->view_width);
+    const float height_squared = (float)(in->view_height * in->view_height);
+    const float edge = distance / sqrtf(width_squared * 0.25f + height_squared * 0.25f);
+    if (edge > 1.0f) {
+        return 0.0f;
+    }
+    return in->intensity * (1.0f - edge);
+}
+
+/* A special flare dims over the last half sprite before its source leaves the padded view. */
+static float sky_flare_border_fade(const SkyFlareInput *in) {
+    const float half = 35.2f;
+    float room = (float)in->view_height + half - in->y;
+    room = sky_flare_nearer(room, (float)in->view_width + half - in->x);
+    room = sky_flare_nearer(room, in->y + half);
+    room = sky_flare_nearer(room, in->x + half);
+    room = sky_flare_nearer(room, half);
+    const float intensity = room < 0.0f ? 0.0f : in->intensity * (room / half);
+    if (intensity > 1.0f) {
+        return 1.0f;
+    }
+    if (intensity < 0.0f) {
+        return 0.0f;
+    }
+    return intensity;
+}
+
+typedef struct SkyFlareStep {
+    float x, y;
+} SkyFlareStep;
+
+/* The direction toward the view centre, scaled so its longer axis is one. A source in the middle of the view stacks
+ * every sprite there. */
+static SkyFlareStep sky_flare_direction(float dx, float dy) {
+    if (dx == 0.0f && dy == 0.0f) {
+        return (SkyFlareStep){0.0f, 0.0f};
+    }
+    if (fabsf(dx) > fabsf(dy)) {
+        return (SkyFlareStep){dx > 0.0f ? 1.0f : -1.0f, dy / fabsf(dx)};
+    }
+    return (SkyFlareStep){dx / fabsf(dy), dy > 0.0f ? 1.0f : -1.0f};
+}
+
+/* True while a sprite of this half extent still reaches into the view along one axis. */
+static bool sky_flare_reaches(float position, float half, float extent) {
+    return position > -half && position < extent + half;
+}
+
+/* Gives a placed sprite its resource and tint; the first sprite of a special flare is the glow itself. */
+static void sky_flare_tint(SkyFlareQuad *q, const SkyFlareInput *in, int sprite, float intensity) {
+    if (in->special && sprite == 0) {
+        q->resource = 600;
+        q->env[0] = q->env[1] = q->env[2] = 255;
+        q->env_alpha = intensity * 255.0f;
+        return;
+    }
+    const int32_t *colour = &in->colors[(size_t)sprite * 3U];
+    q->resource = 601;
+    q->env[0] = colour[0];
+    q->env[1] = colour[1];
+    q->env[2] = colour[2];
+    q->env_alpha = (float)in->alphas[sprite] * intensity;
+}
+
 /**
  * Lays out the flare sprites along the line from the source through the view centre.
  * @param in Source position, intensity, view size and the radius, alpha and colour tables.
@@ -47,82 +118,30 @@ typedef struct SkyFlareQuad {
  * @return Quads written, fewer than the maximum when a trailing sprite leaves the view.
  */
 static size_t sky_flare_build(const SkyFlareInput *in, SkyFlareQuad out[SKY_FLARE_MAX_QUADS]) {
-    float x = in->x, y = in->y, intensity = in->intensity;
-    const int32_t special = in->special;
-    const int32_t vw = in->view_width, vh = in->view_height;
-    const int32_t centre_x = vw / 2, centre_y = vh / 2;
-    float dx = (float)centre_x - x;
-    float dy = (float)centre_y - y;
+    float x = in->x, y = in->y;
+    /* The centre is a whole pixel. */
+    const int32_t centre_x = in->view_width / 2, centre_y = in->view_height / 2;
+    const float dx = (float)centre_x - x;
+    const float dy = (float)centre_y - y;
     float distance = sqrtf(dx * dx + dy * dy);
-    float nx, ny, edge, bottom, right, left, top, half, width, alpha;
+    const float intensity = in->special ? sky_flare_border_fade(in) : sky_flare_centre_fade(in, distance);
+    const SkyFlareStep step = sky_flare_direction(dx, dy);
     size_t count = 0;
-    if (!special) {
-        edge = distance / sqrtf((float)(vw * vw) * 0.25f + (float)(vh * vh) * 0.25f);
-        if (edge > 1.0f) intensity = 0.0f;
-        else intensity *= 1.0f - edge;
-    }
     distance *= 0.4f;
-    if (dx == 0.0f && dy == 0.0f) {
-        nx = ny = 0.0f; /* a source in the middle of the view stacks every sprite there */
-    } else if (fabsf(dx) > fabsf(dy)) {
-        nx = dx > 0.0f ? 1.0f : -1.0f;
-        ny = dy / (dx < 0.0f ? -dx : dx);
-    } else {
-        nx = dx / (dy < 0.0f ? -dy : dy);
-        ny = dy > 0.0f ? 1.0f : -1.0f;
-    }
-    if (special) {
-        half = 35.2f;
-        bottom = (float)vh + half;
-        right = (float)vw + half - x;
-        left = x + half;
-        top = y + half;
-        edge = bottom - y;
-        if (!(edge <= right)) edge = right;
-        if (!(edge <= top)) edge = top;
-        if (!(edge <= left)) edge = left;
-        if (!(edge <= half)) edge = half;
-        if (edge < 0.0f) {
-            intensity = 0.0f;
-        } else {
-            alpha = bottom - y;
-            if (!(alpha <= right)) alpha = right;
-            if (!(alpha <= top)) alpha = top;
-            if (!(alpha <= left)) alpha = left;
-            if (!(alpha <= half)) alpha = half;
-            intensity *= alpha / half;
-        }
-        if (intensity > 1.0f)
-            intensity = 1.0f;
-        else if (intensity < 0.0f)
-            intensity = 0.0f;
-    }
-    for (int i = 0; i < 7; i++) {
-        SkyFlareQuad *q;
-        x += nx * distance;
-        y += ny * distance;
-        width = (special && i == 0) ? 2.0f : in->radii[i] * 0.03125f;
+    for (int i = 0; i < SKY_FLARE_MAX_QUADS; i++) {
+        x += step.x * distance;
+        y += step.y * distance;
+        float width = (in->special && i == 0) ? 2.0f : in->radii[i] * 0.03125f;
         width *= 0.55f;
-        half = width * 16.0f;
-        if (!(x > -half && x < (float)vw + half && y > -half && y < (float)vh + half)) {
+        const float half = width * 16.0f;
+        if (!sky_flare_reaches(x, half, (float)in->view_width) || !sky_flare_reaches(y, half, (float)in->view_height)) {
             return count;
         }
-        q = &out[count++];
+        SkyFlareQuad *q = &out[count++];
         q->x = (int16_t)(int32_t)(x - half);
         q->y = (int16_t)(int32_t)(y - half);
         q->size = width;
-        if (special && i == 0) {
-            q->resource = 600;
-            q->env[0] = q->env[1] = q->env[2] = 255;
-            q->env_alpha = intensity * 255.0f;
-        } else {
-            q->resource = 601;
-            const int32_t *colour = &in->colors[(size_t)i * 3U];
-            q->env[0] = colour[0];
-            q->env[1] = colour[1];
-            q->env[2] = colour[2];
-            q->env_alpha = (float)in->alphas[i] * intensity;
-        }
+        sky_flare_tint(q, in, i, intensity);
     }
     return count;
 }
@@ -151,18 +170,17 @@ void Sky_DrawLensFlare(const GameplayCamera *camera, f32 x, f32 y, f32 intensity
     FlareRadii radii = k_lensFlareRadii;
     FlareAlphas alphas = k_lensFlareAlphas;
     FlareColors colors = k_lensFlareColors;
-    SkyFlareInput input;
     SkyFlareQuad quads[SKY_FLARE_MAX_QUADS];
     size_t quadCount;
     size_t quadIndex;
     s32 i;
     if (intensity == 0.0f || camera->monochrome) return;
-    input.x = x;
-    input.y = y;
-    input.intensity = intensity;
-    input.special = special;
-    input.view_width = g_hudReferenceViewportWidth;
-    input.view_height = g_hudReferenceViewportHeight;
+    SkyFlareInput input = {.x = x,
+                           .y = y,
+                           .intensity = intensity,
+                           .special = special,
+                           .view_width = g_hudReferenceViewportWidth,
+                           .view_height = g_hudReferenceViewportHeight};
     for (i = 0; i < 7; i++) {
         input.radii[i] = radii.value[i];
         input.alphas[i] = alphas.value[i];

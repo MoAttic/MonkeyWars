@@ -417,7 +417,7 @@ clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDCOLLISIONGEOMET
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c 16
 clean.function-complexity code/game/src/OVLGAME/SCENE/SCENE_RELOCATEPARTICLEEFFECTDATA.c 7
 clean.function-complexity code/game/src/PICKUP/PICKUP_APPLYSPECIALPICKUP.c 3
-clean.function-complexity code/game/src/PICKUP/PICKUP_CANCOLLECT.c 16
+clean.function-complexity code/game/src/PICKUP/PICKUP_CANCOLLECT.c 6
 clean.function-complexity code/input/in_keymap.c 10
 clean.function-complexity code/input/in_map.c 1
 clean.function-complexity code/input/in_pad.c 13
@@ -475,7 +475,7 @@ clean.function-complexity tools/ci/layer_audit.c 1
 clean.function-complexity tools/ci/modoc_lint.c 1
 clean.function-complexity tools/ci/release_names.c 4
 clean.function-complexity tools/ci/release_scan.c 2
-clean.function-complexity tools/ci/runtime_overlay_lint.c 6
+clean.function-complexity tools/ci/runtime_overlay_lint.c 5
 clean.function-complexity tools/gen_prompt_marks.c 8
 clean.no-void-error-discard code/assets/pack_arena.c 1
 clean.no-void-error-discard code/assets/pack_overlay.c 2

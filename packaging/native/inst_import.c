@@ -49,24 +49,23 @@ static bool starts_with(const char *s, const char *prefix)
 
 int inst_import_classify_path(const char *path)
 {
+    static const struct {
+        const char *folder, *suffix;
+        int kind;
+    } kinds[] = {
+        {"fonts/", ".png", MOTECH_ASSET_IMAGE},     {"fonts/", ".bin", MOTECH_ASSET_BINARY},
+        {"textures/", ".png", MOTECH_ASSET_IMAGE},  {"textures/", ".txt", MOTECH_ASSET_TEXT},
+        {"images/", ".png", MOTECH_ASSET_IMAGE},    {"images/", ".txt", MOTECH_ASSET_TEXT},
+        {"audio/", ".wav", MOTECH_ASSET_SOUND},     {"audio/", ".mid", MOTECH_ASSET_MUSIC},
+        {"music/", ".mid", MOTECH_ASSET_MUSIC},     {"data/", ".json", MOTECH_ASSET_DATA},
+        {"levels/", ".json", MOTECH_ASSET_DATA},    {"data/", ".txt", MOTECH_ASSET_TEXT},
+        {"data/", ".bin", MOTECH_ASSET_BINARY},     {"levels/", ".bin", MOTECH_ASSET_BINARY},
+        {"models/", ".glb", MOTECH_ASSET_MODEL},    {"levels/", ".glb", MOTECH_ASSET_MODEL},
+    };
     if (!path || !motech_pack_path_valid(path)) return MOTECH_ASSET_UNKNOWN;
     if (strcmp(path, INST_PACK_FILE) == 0) return MOTECH_ASSET_DATA;
-    if (starts_with(path, "fonts/") && ends_with(path, ".png")) return MOTECH_ASSET_IMAGE;
-    if (starts_with(path, "fonts/") && ends_with(path, ".bin")) return MOTECH_ASSET_BINARY;
-    if (starts_with(path, "textures/") && ends_with(path, ".png")) return MOTECH_ASSET_IMAGE;
-    if (starts_with(path, "textures/") && ends_with(path, ".txt")) return MOTECH_ASSET_TEXT;
-    if (starts_with(path, "images/") && ends_with(path, ".png")) return MOTECH_ASSET_IMAGE;
-    if (starts_with(path, "images/") && ends_with(path, ".txt")) return MOTECH_ASSET_TEXT;
-    if (starts_with(path, "audio/") && ends_with(path, ".wav")) return MOTECH_ASSET_SOUND;
-    if ((starts_with(path, "audio/") || starts_with(path, "music/")) && ends_with(path, ".mid"))
-        return MOTECH_ASSET_MUSIC;
-    if ((starts_with(path, "data/") || starts_with(path, "levels/")) && ends_with(path, ".json"))
-        return MOTECH_ASSET_DATA;
-    if (starts_with(path, "data/") && ends_with(path, ".txt")) return MOTECH_ASSET_TEXT;
-    if ((starts_with(path, "data/") || starts_with(path, "levels/")) && ends_with(path, ".bin"))
-        return MOTECH_ASSET_BINARY;
-    if ((starts_with(path, "models/") || starts_with(path, "levels/")) && ends_with(path, ".glb"))
-        return MOTECH_ASSET_MODEL;
+    for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; ++i)
+        if (starts_with(path, kinds[i].folder) && ends_with(path, kinds[i].suffix)) return kinds[i].kind;
     return MOTECH_ASSET_UNKNOWN;
 }
 
@@ -212,6 +211,90 @@ static int sink_write_full(const char *path, const uint8_t *bytes, size_t size)
     return sink_write_rel(sink, rel, bytes, size);
 }
 
+/* Stores one ADPCM sample as a WAV file. */
+static int import_sample(const uint8_t *src, const InstPackSlice *slice, const InstPayload *payload, ImportSink *sink,
+                         InstImportCounts *counts)
+{
+    char rel[96];
+    int16_t book[INST_WAV_BOOK_HALVES];
+    int np;
+    uint8_t *wav = nullptr;
+    size_t wav_size = 0;
+    if (inst_payload_book(src, slice->size, payload, book, &np) ||
+        inst_wav_write(src + payload->start, payload->size / INST_WAV_FRAME_BYTES, book, np, &wav, &wav_size)) {
+        errno = EILSEQ;
+        return -1;
+    }
+    if (inst_cues_sample_path(rel, sizeof rel, payload->start)) {
+        free(wav);
+        return -1;
+    }
+    if (sink_store_owned(sink, rel, wav, wav_size)) return -1;
+    counts->sounds++;
+    return 0;
+}
+
+/* The cue of the track that plays the song at a place, or NULL. */
+static const InstCue *find_track(const InstCueList *tracks, size_t source)
+{
+    for (size_t t = 0; t < tracks->count; ++t)
+        if (tracks->rows[t].source == source) return &tracks->rows[t];
+    return nullptr;
+}
+
+/* Stores one song as a MIDI file and its JSON. */
+static int import_song(const uint8_t *src, const InstPayload *payload, const InstCueList *tracks, ImportSink *sink,
+                       InstImportCounts *counts)
+{
+    char rel[96];
+    const uint8_t *song = src + payload->start;
+    uint8_t *mid = nullptr;
+    char *json = nullptr;
+    size_t mid_size = 0, json_size = 0;
+    const InstCue *track = find_track(tracks, payload->start);
+    if (!track) {
+        errno = EILSEQ;
+        return -1;
+    }
+    if (payload->size < INST_SONG_HEADER_BYTES ||
+        inst_midi_write(song + INST_SONG_HEADER_BYTES, payload->size - INST_SONG_HEADER_BYTES, true, &mid, &mid_size) ||
+        inst_song_json_write(song, &json, &json_size)) {
+        free(mid);
+        errno = EILSEQ;
+        return -1;
+    }
+    if (sink_store_owned(sink, track->path, mid, mid_size)) {
+        free(json);
+        return -1;
+    }
+    if (inst_cues_track_meta_path(rel, sizeof rel, track->id)) {
+        free(json);
+        return -1;
+    }
+    if (sink_store_owned(sink, rel, json, json_size)) return -1;
+    counts->songs++;
+    return 0;
+}
+
+/* Stores the music instruments, the keymaps, root keys, envelopes and loops of the bank the sequencer plays, and for a
+ * .pk3 the sound bank of the cues. */
+static int import_banks(const uint8_t *src, const InstPackSlice *slice, const InstPayload *list, size_t count,
+                        ImportSink *sink)
+{
+    uint8_t *bank = nullptr;
+    size_t bank_size = 0;
+    if (inst_music_bank(slice, src, slice->size, &bank, &bank_size)) {
+        errno = EILSEQ;
+        return -1;
+    }
+    if (sink_store_owned(sink, "data/music/bank.bin", bank, bank_size)) return -1;
+    if (!sink->zip) return 0;
+    char *variants = nullptr;
+    size_t variants_size = 0;
+    if (inst_cues_bank_build(slice, src, list, count, &variants, &variants_size)) return -1;
+    return sink_store_owned(sink, INST_CUES_BANK_FILE, variants, variants_size) ? -1 : 0;
+}
+
 static int import_audio_into(const InstRom *rom, const InstPackSlice *slice, ImportSink *sink,
                              InstImportCounts *counts, InstCueList *cues, InstCueList *tracks)
 {
@@ -226,72 +309,17 @@ static int import_audio_into(const InstRom *rom, const InstPackSlice *slice, Imp
     if (inst_cues_decode(slice, src, list, count, cues, tracks)) goto done;
     for (size_t i = 0; i < count; ++i) {
         const InstPayload *payload = &list[i];
-        char rel[96];
         if (!strcmp(payload->kind, "adpcm")) {
-            int16_t book[INST_WAV_BOOK_HALVES];
-            int np;
-            uint8_t *wav = nullptr;
-            size_t wav_size = 0;
-            if (inst_payload_book(src, slice->size, payload, book, &np) ||
-                inst_wav_write(src + payload->start, payload->size / INST_WAV_FRAME_BYTES, book, np, &wav, &wav_size)) {
-                errno = EILSEQ;
-                goto done;
-            }
-            if (inst_cues_sample_path(rel, sizeof rel, payload->start)) {
-                free(wav);
-                goto done;
-            }
-            if (sink_store_owned(sink, rel, wav, wav_size)) goto done;
-            counts->sounds++;
+            if (import_sample(src, slice, payload, sink, counts)) goto done;
         } else if (!strcmp(payload->kind, "sequence")) {
-            const uint8_t *song = src + payload->start;
-            uint8_t *mid = nullptr;
-            char *json = nullptr;
-            size_t mid_size = 0, json_size = 0;
-            const InstCue *track = nullptr;
-            for (size_t t = 0; t < tracks->count && !track; ++t)
-                if (tracks->rows[t].source == payload->start) track = &tracks->rows[t];
-            if (!track) {
-                errno = EILSEQ;
-                goto done;
-            }
-            if (payload->size < INST_SONG_HEADER_BYTES ||
-                inst_midi_write(song + INST_SONG_HEADER_BYTES, payload->size - INST_SONG_HEADER_BYTES, true, &mid,
-                                &mid_size) ||
-                inst_song_json_write(song, &json, &json_size)) {
-                free(mid);
-                errno = EILSEQ;
-                goto done;
-            }
-            if (sink_store_owned(sink, track->path, mid, mid_size)) {
-                free(json);
-                goto done;
-            }
-            if (inst_cues_track_meta_path(rel, sizeof rel, track->id)) {
-                free(json);
-                goto done;
-            }
-            if (sink_store_owned(sink, rel, json, json_size)) goto done;
-            counts->songs++;
+            if (import_song(src, payload, tracks, sink, counts)) goto done;
         } else if (sink->zip) { /* a staged pack folder keeps any other kind as its raw payload file */
             fprintf(stderr, "import: audio entry %zu is of the kind %s, which has no pack file\n", i, payload->kind);
             errno = EILSEQ;
             goto done;
         }
     }
-    /* the music instruments: the keymaps, root keys, envelopes and loops of the bank the sequencer plays */
-    uint8_t *bank = nullptr;
-    size_t bank_size = 0;
-    if (inst_music_bank(slice, src, slice->size, &bank, &bank_size)) {
-        errno = EILSEQ;
-        goto done;
-    }
-    if (sink_store_owned(sink, "data/music/bank.bin", bank, bank_size)) goto done;
-    char *variants = nullptr;
-    size_t variants_size = 0;
-    if (sink->zip && (inst_cues_bank_build(slice, src, list, count, &variants, &variants_size) ||
-                      sink_store_owned(sink, INST_CUES_BANK_FILE, variants, variants_size)))
-        goto done;
+    if (import_banks(src, slice, list, count, sink)) goto done;
     result = 0;
 done:
     free(list);
@@ -373,7 +401,9 @@ static bool verify_cart_binary(const char *path, const void *bytes, size_t size)
         return true;
     }
     const bool packed_left = inst_cart_rnc_magic_count(bytes, size) != 0;
-    const bool bad = packed_left || (size && type != INST_CART_RAW && inst_cart_verify(layout, type, bytes, size, nullptr));
+    bool bad = packed_left;
+    if (!bad && size && type != INST_CART_RAW)
+        bad = inst_cart_verify(layout, type, bytes, size, nullptr);
     if (bad) {
         fprintf(stderr, "import: %s is not native pack data: %s\n", path,
                 packed_left ? "an RNC stream is left in it" : inst_cart_error());
@@ -383,6 +413,42 @@ static bool verify_cart_binary(const char *path, const void *bytes, size_t size)
 }
 
 /* ---- .pk3 archive validator ---- */
+
+/* Checks the checksums of a pack and that it keeps no cartridge image. */
+static bool pack_sealed(const Pack_Pk3 *pk3, char *err, size_t err_cap)
+{
+    char reason[256] = "";
+    if (Pack_Pk3Verify(pk3, reason, sizeof reason) != MOTECH_OK) {
+        if (err && err_cap) snprintf(err, err_cap, "pk3 verification failed: %s", reason);
+        return false;
+    }
+    if (Pack_Pk3Exists(pk3, "rom.z64")) {
+        if (err && err_cap) snprintf(err, err_cap, "pk3 must not retain rom.z64");
+        return false;
+    }
+    return true;
+}
+
+/* Checks one entry of a pack by the kind of its path. */
+static bool entry_valid(const Pack_Pk3 *pk3, const char *path)
+{
+    const MoTechAssetKind kind = (MoTechAssetKind)(inst_import_classify_path(path));
+    if (kind == MOTECH_ASSET_UNKNOWN) {
+        fprintf(stderr, "import: %s refused by the pack validator: unknown asset path\n", path);
+        return false;
+    }
+    void *bytes = nullptr;
+    size_t size = 0;
+    if (Pack_Pk3Read(pk3, path, 256u << 20, &bytes, &size) != MOTECH_OK) {
+        fprintf(stderr, "import: %s cannot be read back from pk3\n", path);
+        return false;
+    }
+    const bool valid = motech_pack_validate_data(kind, bytes, size) == MOTECH_OK && verify_cart_binary(path, bytes, size);
+    if (!valid)
+        fprintf(stderr, "import: %s failed content validation\n", path);
+    free(bytes);
+    return valid;
+}
 
 int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx,
                              InstImportCounts *counts, char *err, size_t err_cap)
@@ -397,15 +463,8 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
     char step[INST_STEP_TEXT_CAP];
     inst_step_counted(step, INST_STEP_CHECKING, "checksums", 0, 1);
     emit_progress(progress, progress_ctx, 0.0f, step);
-    if (Pack_Pk3Verify(pk3, reason, sizeof reason) != MOTECH_OK) {
+    if (!pack_sealed(pk3, err, err_cap)) {
         Pack_Pk3Close(pk3);
-        if (err && err_cap) snprintf(err, err_cap, "pk3 verification failed: %s", reason);
-        errno = EBADMSG;
-        return -1;
-    }
-    if (Pack_Pk3Exists(pk3, "rom.z64")) {
-        Pack_Pk3Close(pk3);
-        if (err && err_cap) snprintf(err, err_cap, "pk3 must not retain rom.z64");
         errno = EBADMSG;
         return -1;
     }
@@ -417,24 +476,8 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
             inst_step_counted(step, INST_STEP_CHECKING, path, i + 1, n);
             emit_progress(progress, progress_ctx, (float)i / (float)n, step);
         }
-        const MoTechAssetKind kind = (MoTechAssetKind)(inst_import_classify_path(path));
-        if (kind == MOTECH_ASSET_UNKNOWN) {
-            fprintf(stderr, "import: %s refused by the pack validator: unknown asset path\n", path);
+        if (!entry_valid(pk3, path))
             ++problems;
-            continue;
-        }
-        void *bytes = nullptr;
-        size_t size = 0;
-        if (Pack_Pk3Read(pk3, path, 256u << 20, &bytes, &size) != MOTECH_OK) {
-            fprintf(stderr, "import: %s cannot be read back from pk3\n", path);
-            ++problems;
-            continue;
-        }
-        if (motech_pack_validate_data(kind, bytes, size) != MOTECH_OK || !verify_cart_binary(path, bytes, size)) {
-            fprintf(stderr, "import: %s failed content validation\n", path);
-            ++problems;
-        }
-        free(bytes);
     }
     Pack_Pk3Close(pk3);
     if (counts) counts->problems += problems;
@@ -463,6 +506,11 @@ static void remove_scratch_tree(const char *path)
 
 /* ---- Public entry points ---- */
 
+static bool slice_fits(const InstPackSlice *slice, const InstRom *rom)
+{
+    return slice->offset <= rom->size && slice->size <= rom->size - slice->offset;
+}
+
 int inst_import_audio(const InstRom *rom, const InstPackSlice *slices, size_t count, const char *dir,
                       InstImportCounts *counts)
 {
@@ -470,14 +518,15 @@ int inst_import_audio(const InstRom *rom, const InstPackSlice *slices, size_t co
     if (!counts) counts = &local;
     *counts = (InstImportCounts){0};
     const InstPackSlice *audio = rom && slices && dir ? find_slice(slices, count, "audio") : nullptr;
-    if (!audio || !rom->bytes || audio->offset > rom->size || audio->size > rom->size - audio->offset) {
+    if (!audio || !rom->bytes || !slice_fits(audio, rom)) {
         errno = EINVAL;
         return -1;
     }
     ImportSink sink = {.stage_root = dir, .stage_len = strlen(dir)};
     InstCueList cues = {0}, tracks = {0};
     int result = import_audio_into(rom, audio, &sink, counts, &cues, &tracks);
-    if (!result && (!counts->sounds || !counts->songs)) {
+    const bool silent = !counts->sounds || !counts->songs;
+    if (!result && silent) {
         errno = EILSEQ;
         result = -1;
     }
@@ -505,11 +554,6 @@ typedef struct {
     const InstPackSlice *audio, *graphics, *world;
     const InstTextFacts *facts;
 } ImportSource;
-
-static bool slice_fits(const InstPackSlice *slice, const InstRom *rom)
-{
-    return slice->offset <= rom->size && slice->size <= rom->size - slice->offset;
-}
 
 /* Finds the parts of a cartridge. False when one is missing or reaches past its end. */
 static bool find_source(ImportSource *source, const InstRom *rom, const uint8_t *cart, const InstPackSlice *slices,
@@ -665,6 +709,24 @@ static int write_into(const ImportSource *source, const char *scratch, ImportSin
     return result;
 }
 
+/* Reads the finished pack back, and deletes it when it does not pass. */
+static int read_back_pack(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx,
+                          InstImportCounts *counts, char *err, size_t err_cap)
+{
+    ReadBack read = {.outer = progress, .outer_ctx = progress_ctx};
+    if (inst_import_validate_pk3(pk3_path, read_back_progress, &read, counts, err, err_cap) != 0) {
+        const int saved = errno;
+        if (remove(pk3_path))
+            fprintf(stderr, "import: cannot delete %s: %s\n", pk3_path, strerror(errno));
+        errno = saved;
+        return -1;
+    }
+    char verified[INST_STEP_TEXT_CAP];
+    inst_step_counted(verified, INST_STEP_CHECKING, "pack", 1, 1);
+    emit_progress(progress, progress_ctx, 1.0f, verified);
+    return 0;
+}
+
 int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPackSlice *slices, size_t count,
                           const InstImportManifest *manifest, const char *pk3_path, InstImportProgressFn progress,
                           void *progress_ctx, InstImportCounts *counts, char *err, size_t err_cap)
@@ -695,20 +757,9 @@ int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPac
     ImportSink sink = {.stage_root = scratch, .stage_len = strlen(scratch), .progress = progress, .progress_ctx = progress_ctx,
                        .began = seconds_now()};
     const int written = write_into(&source, scratch, &sink, manifest, pk3_path, counts, err, err_cap);
-    int saved = errno;
+    const int saved = errno;
     remove_scratch_tree(scratch);
     errno = saved;
     if (written) return -1;
-
-    ReadBack read = {.outer = progress, .outer_ctx = progress_ctx};
-    if (inst_import_validate_pk3(pk3_path, read_back_progress, &read, counts, err, err_cap) != 0) {
-        saved = errno;
-        (void)remove(pk3_path);
-        errno = saved;
-        return -1;
-    }
-    char verified[INST_STEP_TEXT_CAP];
-    inst_step_counted(verified, INST_STEP_CHECKING, "pack", 1, 1);
-    emit_progress(progress, progress_ctx, 1.0f, verified);
-    return 0;
+    return read_back_pack(pk3_path, progress, progress_ctx, counts, err, err_cap);
 }

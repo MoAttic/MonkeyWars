@@ -15,6 +15,7 @@
 #include "../screens/pause_ids.h"
 #include "../screens/trials_screens.h"
 #include "motech/status.h"
+#include "steel_edge.h"
 #include "test_check.h"
 
 /** The shapes: 4:3, slimmer, 16:10, 16:9, 21:9, 32:9, portrait and odd ones. */
@@ -140,6 +141,34 @@ static void check_refusals(void) {
     Test_Check(same(box, kept, 0.0f), "a refusal writes nothing");
 }
 
+/** The steel and the rack are whole up to the edge of the bays of a trial and none of them lies over the 3D, with narrow bays and with bays
+ * that widen, in every shape of window. */
+static void check_bay_edges(void) {
+    static SteelPictures pictures;
+    static const MwuiCells bays[] = {CONSOLE_BAY_FIGHTER, CONSOLE_BAY_SECOND};
+    steel_edge_load(&pictures);
+    for (int i = 0; i < WINDOWS * 2; i++) {
+        const float w = k_windows[i % WINDOWS][0], h = k_windows[i % WINDOWS][1];
+        const bool narrow = i >= WINDOWS;
+        MwuiNode racks[2 * CONSOLE_RACK_NODES], pages[CONSOLE_FRAME_PAGES + 1];
+        const int badge[CONSOLE_FRAME_BADGES] = {0};
+        const int count = ConsoleFrame_Rack(racks, ConsoleFrame_Rack(racks, 0, false, badge, 0), true, badge, 0);
+        ConsoleFrame_Console(pages);
+        pages[CONSOLE_FRAME_PAGES] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = racks, .child_count = count};
+        const MwuiNode root = {.kind = MWUI_PAGE, .square = PageConsoleWiden(narrow), MWUI_CHILDREN(pages)};
+        MwuiBox boxes[2 * BOXES];
+        const int solved = mwui_layout(&root, mwui_theme_shared(), (MwuiRect){0.0f, 0.0f, w, h}, 1.0f, boxes, 2 * BOXES);
+        Test_Check(solved > 0, "the console solves");
+        for (int lower = 0; lower < 2; lower++) {
+            BayView hole = BayView_Console(bays[lower], narrow, true);
+            hole.cells.h -= (float)lower; /* the last row of the lower bay lies under the steel */
+            MwuiRect open;
+            Test_Check(BayView_Box(&hole, w, h, &open) == MOTECH_OK, "a bay has its box");
+            steel_edge_check(&pictures, boxes, solved, open, fminf(w / 284.0f, h / 222.0f));
+        }
+    }
+}
+
 /**
  * Runs the checks.
  * @return 0 when every check passed
@@ -151,5 +180,6 @@ int main(void) {
     check_resize();
     check_scale();
     check_refusals();
+    check_bay_edges();
     return 0;
 }

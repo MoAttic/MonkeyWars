@@ -12,6 +12,7 @@
 #include "motech/status.h"
 #include "ui/archive_art.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/console_steel.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/seat_colours.h"
 #include "ui/ui_scene.h"
@@ -90,13 +91,6 @@ int Rack_Step(double seconds) {
 /** The bay of each corner in the cartridge, and the words of a free seat in it. */
 static const MwuiCells k_bays[SELECT_CORNERS] = {CONSOLE_BAY_FIGHTER, {232, 15, 35, 79}, CONSOLE_BAY_SECOND, {232, 128, 35, 79}};
 static const MwuiCells k_dots[SELECT_CORNERS] = {{26, 47, 21, 12}, {241, 47, 21, 12}, {26, 160, 21, 12}, {242, 160, 21, 12}};
-
-/** The steel of a side: its picture, its box and the seam its picture is drawn wider at. */
-static const struct {
-    const char *art;
-    MwuiCells cells;
-    float seam;
-} k_consoles[2] = {{UI_ART_CONSOLE_LEFT, {2, 2, 100, 217}, PAGE_SEAM_LEFT}, {UI_ART_CONSOLE_RIGHT, {182, 2, 100, 217}, PAGE_SEAM_RIGHT}};
 
 /** The plates the archive has for a rack. */
 enum { RACK_PLATES = 6 };
@@ -230,66 +224,6 @@ void Rack_Number(Sheet *sheet, int seat, const BayView *bay, int fighter) {
 /* ---- the steel and the glass around them ------------------------------------------------------------------------ */
 
 /**
- * Adds a piece of the steel of a side.
- * @param sheet The sheet.
- * @param at What it moves with.
- * @param right Whether it is the right side.
- * @param box The columns and rows it starts and ends at.
- */
-static void add_steel(Sheet *sheet, const BayView *at, bool right, MwuiRect box) {
-    const MwuiCells whole = k_consoles[right].cells, cells = {box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0};
-    MwuiNode piece = Sheet_Image(k_consoles[right].art, cells, 0);
-    piece.part = (MwuiCells){cells.x - whole.x, cells.y - whole.y, cells.w, cells.h};
-    Sheet_Put(sheet, at, piece);
-}
-
-/**
- * Adds a piece of steel that runs past both edges of a bay. Beside a bay that takes extra cells the seam of the picture is drawn
- * wider by as many, and what lies on the inner side of it moves inward.
- * @param sheet The sheet.
- * @param right Whether it is the right side.
- * @param fit The width of the bays.
- * @param box The piece, which holds the seam.
- */
-static void add_seamed(Sheet *sheet, bool right, RackFit fit, MwuiRect box) {
-    const BayView outer = outer_of(right), inner = Rack_Inner(right, fit), seam = Rack_Bay(right, fit);
-    if (!(fit.gives > 0.0f)) {
-        add_steel(sheet, &outer, right, box);
-        return;
-    }
-    const float from = k_consoles[right].seam, to = from + (float)PAGE_SEAM_COLUMNS;
-    add_steel(sheet, &seam, right, (MwuiRect){from, box.y0, to, box.y1});
-    add_steel(sheet, right ? &inner : &outer, right, (MwuiRect){box.x0, box.y0, from, box.y1});
-    add_steel(sheet, right ? &outer : &inner, right, (MwuiRect){to, box.y0, box.x1, box.y1});
-}
-
-/**
- * Adds the steel of a side with its two bays cut out, for bays wider than the ones its picture leaves open.
- * @param sheet The sheet.
- * @param right Whether it is the right side.
- * @param fit The width of the bays.
- */
-static void add_opened(Sheet *sheet, bool right, RackFit fit) {
-    const MwuiCells whole = k_consoles[right].cells, upper = Rack_Bay(right, fit).cells, lower = Rack_Bay(right + 2, fit).cells;
-    const BayView outer = outer_of(right), inner = Rack_Inner(right, fit);
-    const MwuiRect all = {whole.x, whole.y, whole.x + whole.w, whole.y + whole.h};
-    const float bay_end = upper.x + upper.w, over = upper.y + upper.h, under = lower.y + lower.h;
-    /* the columns past the bays on their outer side, those on their inner side, and those of what runs over, between and under them */
-    MwuiRect past = {all.x0, all.y0, upper.x, all.y1}, within = {bay_end, 0.0f, all.x1, 0.0f}, across = {upper.x, 0.0f, all.x1, 0.0f};
-    if (right) {
-        past = (MwuiRect){bay_end, all.y0, all.x1, all.y1};
-        within = (MwuiRect){all.x0, 0.0f, upper.x, 0.0f};
-        across = (MwuiRect){all.x0, 0.0f, bay_end, 0.0f};
-    }
-    add_steel(sheet, &outer, right, past);
-    add_steel(sheet, &inner, right, (MwuiRect){within.x0, upper.y, within.x1, over});
-    add_steel(sheet, &inner, right, (MwuiRect){within.x0, lower.y, within.x1, under});
-    add_seamed(sheet, right, fit, (MwuiRect){across.x0, all.y0, across.x1, upper.y});
-    add_seamed(sheet, right, fit, (MwuiRect){across.x0, over, across.x1, lower.y});
-    add_seamed(sheet, right, fit, (MwuiRect){across.x0, under, across.x1, all.y1});
-}
-
-/**
  * Adds the part of a rack its bay leaves free: the whole rack beside a bay of the cartridge, and less of it while the bay slides over it.
  * @param sheet The sheet.
  * @param corner The corner.
@@ -309,12 +243,12 @@ static void add_uncovered(Sheet *sheet, int corner, RackFit fit) {
 void Rack_Consoles(RackFit fit, MwuiNode pages[2]) {
     static Sheet sides[2];
     for (int side = 0; side < 2; side++) {
-        const MwuiCells whole = k_consoles[side].cells;
+        const MwuiCells bay = Rack_Bay(side, fit).cells;
+        MwuiNode steel[CONSOLE_STEEL_NODES];
+        const int count = ConsoleSteel_Build((ConsoleSide)side, side == CONSOLE_SIDE_RIGHT ? bay.x : bay.x + bay.w, fit.gives, steel);
         sides[side].count = 0;
-        if (fit.percent > BAY_WIDTH_CLASSIC) {
-            add_opened(&sides[side], side == 1, fit);
-        } else {
-            add_seamed(&sides[side], side == 1, fit, (MwuiRect){whole.x, whole.y, whole.x + whole.w, whole.y + whole.h});
+        for (int i = 0; i < count; i++) {
+            Sheet_Put(&sides[side], nullptr, steel[i]);
         }
         add_uncovered(&sides[side], side, fit);
         add_uncovered(&sides[side], side + 2, fit);

@@ -211,7 +211,7 @@ static const MwuiNode k_career_glass[] = {
      .cells = {15, 103, 0, 0}},
 };
 static const MwuiNode k_steel[] = {
-    PAGE_PICTURE(UI_ART_CONSOLE_LEFT, 2, 2, 100, 217),
+    PAGE_CONSOLE_LEFT,
     PAGE_CONSOLE_BAR,
 };
 static const MwuiNode k_upper_bay[] = {SIDE_WINDOW_UPPER_GLASS};

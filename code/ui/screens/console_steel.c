@@ -1,0 +1,116 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The steel of a console, cut around the openings of its bays. See console_steel.h.
+ */
+#include "ui/screens/console_steel.h"
+
+#include <math.h>
+#include <stddef.h>
+#include <string.h>
+
+/** The size of the picture of a console. */
+enum { STEEL_WIDE = CONSOLE_STEEL_RIGHT - CONSOLE_STEEL_LEFT, STEEL_HIGH = CONSOLE_STEEL_FOOT - CONSOLE_STEEL_TOP };
+
+/** The two columns of the steel beside the round socket of its strap, which are alike from the top to the foot. A console with wider
+ * bays draws them wider and the rest of its picture as it is. */
+enum { SEAM_LEFT = 80, SEAM_RIGHT = 82 };
+
+/** The rows of the two openings. */
+static const struct {
+    int top, foot;
+} k_openings[] = {{CONSOLE_UPPER_TOP, CONSOLE_UPPER_FOOT}, {CONSOLE_LOWER_TOP, CONSOLE_LOWER_FOOT}};
+enum { OPENINGS = sizeof k_openings / sizeof k_openings[0] };
+
+/** The rows over, between and under them. */
+static const struct {
+    int top, foot;
+} k_bands[] = {{CONSOLE_STEEL_TOP, CONSOLE_UPPER_TOP}, {CONSOLE_UPPER_FOOT, CONSOLE_LOWER_TOP}, {CONSOLE_LOWER_FOOT, CONSOLE_STEEL_FOOT}};
+enum { BANDS = sizeof k_bands / sizeof k_bands[0] };
+
+static_assert(CONSOLE_STEEL_STILL_NODES == 1 + OPENINGS + BANDS && CONSOLE_STEEL_NODES == 1 + OPENINGS + 3 * BANDS);
+
+/** A console and what its bays take of a wide window. */
+typedef struct Steel {
+    ConsoleSide side;
+    float gives;
+} Steel;
+
+/** What a piece does while the bays widen: the outer steel stands still, the seam widens and the inner steel moves inward. */
+typedef enum SteelMove { STEEL_STANDS, STEEL_WIDENS, STEEL_MOVES } SteelMove;
+
+/**
+ * Builds a piece of the steel.
+ * @param steel The console.
+ * @param move What it does while the bays widen.
+ * @param box The columns and rows it starts and ends at on the left console. On the right one it is the mirror of that.
+ * @return The node.
+ */
+static MwuiNode piece(const Steel *steel, SteelMove move, MwuiRect box) {
+    const bool right = steel->side == CONSOLE_SIDE_RIGHT;
+    const float wide = box.x1 - box.x0, x = right ? (float)MWUI_PAGE_COLUMNS - box.x1 : box.x0;
+    const float edge = (float)(right ? MWUI_PAGE_COLUMNS - CONSOLE_STEEL_RIGHT : CONSOLE_STEEL_LEFT);
+    const float moves = move == STEEL_MOVES ? steel->gives : 0.0f, widens = move == STEEL_WIDENS ? steel->gives : 0.0f;
+    return (MwuiNode){.kind = MWUI_IMAGE,
+                      .text_key = right ? UI_ART_CONSOLE_RIGHT : UI_ART_CONSOLE_LEFT,
+                      .fit = MWUI_FIT_STRETCH,
+                      .hold = right ? MWUI_HOLD_RIGHT : MWUI_HOLD_LEFT,
+                      .grow = {.x = right ? -moves - widens : moves, .w = widens},
+                      .cells = {x, box.y0, wide, box.y1 - box.y0},
+                      .part = {x - edge, box.y0 - (float)CONSOLE_STEEL_TOP, wide, box.y1 - box.y0}};
+}
+
+int ConsoleSteel_Build(ConsoleSide side, float bay_end, float gives, MwuiNode out[CONSOLE_STEEL_NODES]) {
+    const Steel steel = {.side = side, .gives = gives};
+    const float bays = side == CONSOLE_SIDE_RIGHT ? (float)MWUI_PAGE_COLUMNS - bay_end : bay_end;
+    const float inner = fmaxf(bays, CONSOLE_OPEN_RIGHT);
+    int count = 0;
+    out[count++] = piece(&steel, STEEL_STANDS, (MwuiRect){CONSOLE_STEEL_LEFT, CONSOLE_STEEL_TOP, CONSOLE_OPEN_LEFT, CONSOLE_STEEL_FOOT});
+    for (int i = 0; i < OPENINGS; i++) {
+        const MwuiRect beside = {inner, (float)k_openings[i].top, CONSOLE_STEEL_RIGHT, (float)k_openings[i].foot};
+        out[count++] = piece(&steel, STEEL_MOVES, beside);
+    }
+    for (int i = 0; i < BANDS; i++) {
+        const float top = (float)k_bands[i].top, foot = (float)k_bands[i].foot;
+        if (!(gives > 0.0f)) {
+            out[count++] = piece(&steel, STEEL_STANDS, (MwuiRect){CONSOLE_OPEN_LEFT, top, CONSOLE_STEEL_RIGHT, foot});
+            continue;
+        }
+        out[count++] = piece(&steel, STEEL_STANDS, (MwuiRect){CONSOLE_OPEN_LEFT, top, SEAM_LEFT, foot});
+        out[count++] = piece(&steel, STEEL_WIDENS, (MwuiRect){SEAM_LEFT, top, SEAM_RIGHT, foot});
+        out[count++] = piece(&steel, STEEL_MOVES, (MwuiRect){SEAM_RIGHT, top, CONSOLE_STEEL_RIGHT, foot});
+    }
+    return count;
+}
+
+/**
+ * Finds the texel of the steel beside an edge texel of an opening.
+ * @param at The column or row of the texel.
+ * @param from The first one of the opening.
+ * @param to The one past its last.
+ * @return The column or row past the edge the texel lies on, or its own when it lies on none.
+ */
+static int past_edge(int at, int from, int to) {
+    if (at == from) {
+        return from - 1;
+    }
+    return at == to - 1 ? to : at;
+}
+
+void ConsoleSteel_Seal(uint8_t *rgba, uint32_t width, uint32_t height, ConsoleSide side) {
+    if (width != (uint32_t)STEEL_WIDE || height != (uint32_t)STEEL_HIGH) {
+        return;
+    }
+    static constexpr int LEFT = CONSOLE_OPEN_LEFT - CONSOLE_STEEL_LEFT, RIGHT = CONSOLE_OPEN_RIGHT - CONSOLE_STEEL_LEFT;
+    const int first = side == CONSOLE_SIDE_RIGHT ? STEEL_WIDE - RIGHT : LEFT, end = first + RIGHT - LEFT;
+    for (int i = 0; i < OPENINGS; i++) {
+        const int top = k_openings[i].top - CONSOLE_STEEL_TOP, foot = k_openings[i].foot - CONSOLE_STEEL_TOP;
+        for (int y = top; y < foot; y++) {
+            for (int x = first; x < end; x++) {
+                const int from_x = past_edge(x, first, end), from_y = past_edge(y, top, foot);
+                if (from_x != x || from_y != y) {
+                    memcpy(rgba + (size_t)4 * (size_t)(y * STEEL_WIDE + x), rgba + (size_t)4 * (size_t)(from_y * STEEL_WIDE + from_x), 4);
+                }
+            }
+        }
+    }
+}

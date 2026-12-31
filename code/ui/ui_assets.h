@@ -152,8 +152,9 @@ void UI_AssetsEtch(struct Pack_Image *picture);
 /**
  * Loads every image a tree names.
  * @behavior Walks the tree. An MWUI_IMAGE node whose key is not held yet is read as images/ui/<key>.png through the VFS
- *           and its clear texels filled by UI_AssetsEdgeFill. A "cap/" key is only checked against the steel cap pack:
- *           the scene draws it from the pack's sheet and the assets never hold it. An
+ *           and its clear texels filled by UI_AssetsEdgeFill.
+ *           The openings of a console are sealed too (console_steel.h). A "cap/" key is only checked against the steel cap
+ *           pack: the scene draws it from the pack's sheet and the assets never hold it. An
  *           "icon/<number>" key is the portrait of a pack character. At most UI_ASSETS_PORTRAITS of them stay loaded, and
  *           none that this tree names is dropped. A portrait that does not decode hides its character with the reason and
  *           leaves a clear picture. An "ink/<path>" key is the shape in textures/<path>.png that UI_AssetsInk leaves, for a

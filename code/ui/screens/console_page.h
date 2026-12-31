@@ -12,6 +12,7 @@
 #include "ui/mwui_menu.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/bay_view.h"
+#include "ui/screens/console_steel.h"
 #include "ui/screens/side_window.h"
 #include "ui/ui_text.h"
 
@@ -43,10 +44,6 @@ static inline const MwuiWiden *PageConsoleWiden(bool narrow) {
  * of them and its right end stays, so the middle moves by half. */
 #define PAGE_BAY_GROWS {.w = 1.0f}
 #define PAGE_MIDDLE_GROWS {.x = 0.5f}
-
-/** The two columns of the steel beside the round socket of its strap, which are alike from the top to the foot. A console with
- * wider bays draws them wider and the rest of its picture as it is. */
-enum { PAGE_SEAM_LEFT = 80, PAGE_SEAM_RIGHT = 202, PAGE_SEAM_COLUMNS = 2 };
 
 /**
  * Makes a layer of the glass give way to the bays beside it.
@@ -125,10 +122,7 @@ static inline int PageRingAlpha(int ring, int full) {
  * like the setup pages and has a set of its own, so its doors part and shut on the way from the mode page and back. */
 enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_MAPS, PAGE_CHROME_BADGES, PAGE_CHROME_WARRIORS, PAGE_CHROME_CAREER };
 
-/** The steel of the two sides: the left console and the narrow bar, each held to its side so it slides as a door. */
-#define PAGE_CONSOLE_LEFT                                                                                               \
-    {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_LEFT, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_LEFT,              \
-     .cells = {2, 2, 100, 217}}
+/** The narrow bar, held to its side so it slides as a door. The steel of the left console is PAGE_CONSOLE_LEFT (console_steel.h). */
 #define PAGE_CONSOLE_BAR                                                                                                \
     {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_BAR, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_RIGHT,              \
      .cells = {264, 5, 26, 209}}

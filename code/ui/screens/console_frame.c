@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "ui/screens/console_page.h"
+#include "ui/screens/console_steel.h"
 #include "ui/screens/console_strap.h"
 #include "qcommon/com_format.h"
 
@@ -33,8 +34,7 @@ static char s_keys[256][8];
 static char s_arms_keys[2][RACK_SLOTS][16];
 /** The glass of the page and the steel around it. */
 static const MwuiNode k_glass[] = {PAGE_SETUP_GLASS};
-/** The picture of the left console and its box, and the narrow bar. */
-static const MwuiCells k_console = {2, 2, 100, 217};
+/** The narrow bar. */
 static const MwuiNode k_bar = PAGE_CONSOLE_BAR;
 /** The room of the rows: the glass less the gold of its edges. */
 static const MwuiCells k_rows_room = {99, 22, 166, 176};
@@ -74,34 +74,17 @@ static MwuiNode rack_picture(const char *key, MwuiCells cells) {
     return node;
 }
 
-/**
- * Builds some columns of the steel of the left console.
- * @param from The cell they start at.
- * @param to The cell they end at.
- * @param grow What they do with the cells the bays gain.
- * @return The node.
- */
-static MwuiNode steel(float from, float to, MwuiGrow grow) {
-    MwuiNode node = picture(UI_ART_CONSOLE_LEFT, (MwuiCells){from, k_console.y, to - from, k_console.h});
-    node.part = (MwuiCells){from - k_console.x, 0, to - from, k_console.h};
-    node.hold = MWUI_HOLD_LEFT;
-    node.grow = grow;
-    return node;
-}
-
 void ConsoleFrame_Console(MwuiNode pages[CONSOLE_FRAME_PAGES]) {
     enum { GLASS_LAYERS = sizeof k_glass / sizeof k_glass[0] };
-    static MwuiNode glass[GLASS_LAYERS], sides[4];
+    static MwuiNode glass[GLASS_LAYERS], sides[CONSOLE_STEEL_NODES + 1];
     for (int i = 0; i < GLASS_LAYERS; i++) {
         glass[i] = PageGlassGives(k_glass[i], 1.0f, 0.0f);
     }
-    const float seam = PAGE_SEAM_LEFT, seam_end = PAGE_SEAM_LEFT + PAGE_SEAM_COLUMNS;
-    sides[0] = steel(k_console.x, seam, (MwuiGrow){0});
-    sides[1] = steel(seam, seam_end, (MwuiGrow){.w = 1.0f});
-    sides[2] = steel(seam_end, k_console.x + k_console.w, (MwuiGrow){.x = 1.0f});
-    sides[3] = k_bar;
+    static const MwuiCells bay = CONSOLE_BAY_FIGHTER;
+    int count = ConsoleSteel_Build(CONSOLE_SIDE_LEFT, bay.x + bay.w, 1.0f, sides);
+    sides[count++] = k_bar;
     pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(glass)};
-    pages[1] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(sides)};
+    pages[1] = (MwuiNode){.kind = MWUI_PAGE, .children = sides, .child_count = count};
 }
 
 MwuiNode ConsoleFrame_Bay(int id, MwuiCells cells) {

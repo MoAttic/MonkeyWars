@@ -15,6 +15,7 @@ set(units
     "${PROJECT_SOURCE_DIR}/code/ui/screens/bay_view.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_box.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_steel.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties("${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c" PROPERTIES COMPILE_DEFINITIONS NO_RUN_MAP)

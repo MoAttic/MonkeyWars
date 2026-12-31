@@ -24,6 +24,7 @@
 #include "assets/builtin_art.h"
 #include "assets/pack_arsenal.h"
 #include "motech/status.h"
+#include "steel_edge.h"
 #include "test_check.h"
 #include "test_text.h"
 #include "wire_art.h"
@@ -519,6 +520,39 @@ static void check_words_and_ids(void) {
 }
 
 /**
+ * The steel is whole up to the edge of every bay and none of it lies over the 3D, for the bays of weapon select, those of character select
+ * and every width a slide between the two passes, in every shape of window.
+ */
+static void check_bay_edges(void) {
+    static SteelPictures pictures;
+    static const int widths[] = {BAY_WIDTH_CLASSIC, 120, 150, 185, BAY_WIDTH_WIDE};
+    steel_edge_load(&pictures);
+    for (size_t i = 0; i < WINDOWS * sizeof widths / sizeof widths[0]; i++) {
+        const float *window = k_windows[i % WINDOWS];
+        const float cell = fminf(window[0] / 284.0f, window[1] / 222.0f);
+        const RackFit fit = {.percent = widths[i / WINDOWS], .gives = bay_motion_gives(widths[i / WINDOWS])};
+        MwuiNode pages[2];
+        Rack_Consoles(fit, pages);
+        const MwuiNode root = {.kind = MWUI_PAGE, .square = &k_rack_page, MWUI_CHILDREN(pages)};
+        s_count = mwui_layout(&root, mwui_theme_shared(), (MwuiRect){0.0f, 0.0f, window[0], window[1]}, 1.0f, s_boxes, BOXES);
+        Test_Check(s_count > 0, "the steel solves");
+        for (int seat = 0; seat < SELECT_CORNERS; seat++) {
+            const RackCorner corner = Rack_CornerOf(seat);
+            const BayView bay = Rack_Bay(seat, fit);
+            /* the last column of a right bay and the last row of a lower one lie under the steel */
+            BayView hole = bay;
+            hole.cells.w -= corner.right ? 1.0f : 0.0f;
+            hole.cells.h -= corner.lower ? 1.0f : 0.0f;
+            MwuiRect drawn, open;
+            Test_Check(BayView_Box(&bay, window[0], window[1], &drawn) == MOTECH_OK && BayView_Box(&hole, window[0], window[1], &open) == MOTECH_OK,
+                       "a bay has its box");
+            Test_Check(drawn.x0 <= open.x0 && drawn.y0 <= open.y0 && drawn.x1 >= open.x1 && drawn.y1 >= open.y1, "the 3D fills the hole");
+            steel_edge_check(&pictures, s_boxes, s_count, open, cell);
+        }
+    }
+}
+
+/**
  * Runs the checks.
  * @return 0 when every check passed
  */
@@ -534,5 +568,6 @@ int main(void) {
     check_focus();
     check_turn_passes();
     check_words_and_ids();
+    check_bay_edges();
     return 0;
 }

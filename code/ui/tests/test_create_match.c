@@ -2444,8 +2444,8 @@ static void check_notice(const UI_Assets *assets) {
         Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
                    "the notice stands in the steel frame");
         /* The notice takes the page's place in its frame, so one console is drawn. */
-        /* The steel beside a rack is drawn in three parts, which make one picture. */
-        Test_Check(s_drawn.picture[picture_of(UI_ART_CONSOLE_LEFT)] == (s_notice == PAUSE_NOTICE_TRIAL ? 3 : 1),
+        /* The steel around the bays is drawn in parts, which make one picture. */
+        Test_Check(s_drawn.picture[picture_of(UI_ART_CONSOLE_LEFT)] == (s_notice == PAUSE_NOTICE_TRIAL ? CONSOLE_STEEL_NODES : CONSOLE_STEEL_STILL_NODES),
                    "the page it replaced is not drawn");
         const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
         int views = 0, presses = 0;

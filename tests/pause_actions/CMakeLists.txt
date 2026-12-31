@@ -12,6 +12,7 @@ add_executable(test_pause_actions test_pause_actions.c
     "${PROJECT_SOURCE_DIR}/code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c"
     "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_steel.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c")
 target_compile_features(test_pause_actions PRIVATE c_std_23)
 target_include_directories(test_pause_actions PRIVATE "${PROJECT_SOURCE_DIR}/code")

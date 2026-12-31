@@ -7,6 +7,7 @@
 #include "menu_transition.h"
 #include "ui_shade.h"
 #include "archive_art.h"
+#include "ui/screens/console_steel.h"
 #include "ui/screens/console_strap.h"
 #include "assets/pack_arsenal.h"
 
@@ -967,6 +968,20 @@ void UI_AssetsEtch(Pack_Image *picture)
 }
 
 /**
+ * Makes a picture ready for a linear filter: its clear texels take the colour beside them, and the openings of a console are sealed.
+ * @param key the key
+ * @param picture the picture, changed in place
+ */
+static void ready_edges(const char *key, Pack_Image *picture)
+{
+    UI_AssetsEdgeFill(picture->rgba, picture->width, picture->height);
+    if (strcmp(key, UI_ART_CONSOLE_LEFT) == 0)
+        ConsoleSteel_Seal(picture->rgba, picture->width, picture->height, CONSOLE_SIDE_LEFT);
+    else if (strcmp(key, UI_ART_CONSOLE_RIGHT) == 0)
+        ConsoleSteel_Seal(picture->rgba, picture->width, picture->height, CONSOLE_SIDE_RIGHT);
+}
+
+/**
  * Loads one image key that is not held yet.
  * @param assets the assets
  * @param vfs the vfs
@@ -993,7 +1008,7 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
             else if (is_etched(key))
                 UI_AssetsEtch(&slot->pixels);
             else
-                UI_AssetsEdgeFill(slot->pixels.rgba, slot->pixels.width, slot->pixels.height);
+                ready_edges(key, &slot->pixels);
             slot->image = (MoTechImage){slot->pixels.width, slot->pixels.height, slot->pixels.rgba};
         }
     }

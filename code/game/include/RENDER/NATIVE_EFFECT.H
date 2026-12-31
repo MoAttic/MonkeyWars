@@ -60,7 +60,7 @@ void Textload_BindMaterialFrame(void *resource, unsigned int frame, unsigned int
                                 unsigned int scaleT, unsigned int wrapS, unsigned int wrapT);
 
 /**
- * Resets the effect state: no blend, depth tested, white prim, white env, R_MIX_MODULATE, no texture, identity matrix.
+ * Resets the effect state: no blend, depth tested, hard ends, white prim, white env, R_MIX_MODULATE, no texture, identity matrix.
  */
 void Effect_Begin(void);
 
@@ -69,6 +69,13 @@ void Effect_Begin(void);
  * @param blend One of the R_BlendMode values.
  */
 void Effect_SetBlend(R_BlendMode blend);
+
+/**
+ * Makes the following draws fade before they touch a solid surface of the scene. They must test depth, and blend by alpha or add
+ * their light.
+ * @param range How far before the surface the fade starts, in world units (r_soft.h), 0 for a hard end.
+ */
+void Effect_SetSoft(float range);
 
 /**
  * Turns depth testing of the following draws on or off.

@@ -94,6 +94,14 @@ void Effect_SetBlend(R_BlendMode blend) {
 }
 
 /**
+ * Makes the following draws fade before they touch a solid surface of the scene.
+ * @param range How far before the surface the fade starts, in world units, 0 for a hard end.
+ */
+void Effect_SetSoft(float range) {
+    s_effect.model.soft = range;
+}
+
+/**
  * Turns depth testing of the following draws on or off.
  * @param on True to depth test.
  */

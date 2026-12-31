@@ -19,6 +19,7 @@
 #include "qcommon/com_rng.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_shots.h"
+#include "renderer/r_soft.h"
 #include "ENGINE/PARTICLE/PARTICLE_DRAWSPRITE.H"
 
 struct Shared_AnimInfo;
@@ -339,19 +340,34 @@ static void bind_sprite(void *model, const struct Shared_AnimFrame *texture, u32
     }
 }
 
-/* Sets how a sprite covers what is behind it. */
-static void blend_sprite(const Shared_Particle *particle, const struct Shared_ParticleFade *fadeInfo, f32 glow) {
+/* The fade of a sprite before the scene. One that lies on a surface touches it all over and has none. */
+static f32 sprite_soft(const Shared_Particle *particle) {
+    switch (particle->space) {
+        case PARTICLE_ALIGN_BILLBOARD_UPRIGHT:
+        case PARTICLE_ALIGN_BILLBOARD:
+        case PARTICLE_ALIGN_BILLBOARD_ALT:
+            return R_SoftSprite(fmaxf(particle->size.x, particle->size.y) * particle->size.z);
+        default:
+            return 0.0f;
+    }
+}
+
+/* Sets how a sprite covers what is behind it, and tells whether it can fade before that: it tests depth and blends. */
+static bool blend_sprite(const Shared_Particle *particle, const struct Shared_ParticleFade *fadeInfo, f32 glow) {
     const u32 flags = (u32)((EffectEntry *)(particle->desc))->flags;
     const bool solid = ((u32)g_gameSettings.flags & 0x200U) != 0U;
     const bool textured = ((u32)particle->flags & 0x800000U) != 0U;
     const bool depthTested = (flags & 0x400U) != 0U && fadeInfo->modeSelector != 4;
+    bool fades = false;
 
     if (textured || depthTested) {
         Effect_SetBlend(R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
+        fades = true;
     } else if ((flags & 0x4000U) != 0U) {
         Effect_SetBlend(solid ? R_BLEND_NONE : R_BLEND_ALPHA);
         Effect_SetZbuffer(true);
+        fades = !solid || glow > 0.0f;
     } else {
         Effect_SetBlend((solid && g_geometryAntialiasingEnabled) ? R_BLEND_NONE : R_BLEND_ALPHA);
         Effect_SetZbuffer(false);
@@ -360,6 +376,7 @@ static void blend_sprite(const Shared_Particle *particle, const struct Shared_Pa
     if (glow > 0.0f) {
         Effect_SetBlend(R_BLEND_ADDITIVE);
     }
+    return fades;
 }
 
 /* The alpha a particle has by its age: it fades over its life, in at the start and out at the end, as its effect asks. */
@@ -443,7 +460,7 @@ static void draw_frame(Shared_Particle *particle, GameplayCamera *view, void *mo
     bind_sprite(model, texture, (u32)desc->flags, frame);
     const bool shows = play_sprite(particle, model, frame, info->count);
     fadeInfo = Effect_PackRef(g_world.batchSlotPool.resource, desc->generalRef);
-    blend_sprite(particle, fadeInfo, glow);
+    const bool fades = blend_sprite(particle, fadeInfo, glow);
     alpha = range_alpha(view, fadeInfo, dist, life_alpha(particle, fadeInfo, time));
     if (texture->kind == 3) {
         Particle_OrderChannels(colors->env, mode);
@@ -463,6 +480,9 @@ static void draw_frame(Shared_Particle *particle, GameplayCamera *view, void *mo
     }
     Particle_OrderChannels(colors->prim, mode);
     Effect_SetPrim(colors->prim[0], colors->prim[1], colors->prim[2], (u32)particle->alpha);
+    if (fades) {
+        Effect_SetSoft(sprite_soft(particle));
+    }
     Effect_Check(Effect_DrawQuad(&g_particleSpriteVertices));
 }
 

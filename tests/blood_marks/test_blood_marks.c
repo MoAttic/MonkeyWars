@@ -66,6 +66,7 @@ _Noreturn void G_Fatal(const char *format, ...) {
 void Effect_Begin(void) {}
 void Effect_SetBlend(R_BlendMode blend) { Test_Check(blend == R_BLEND_ALPHA, "a mark covers what is under it"); }
 void Effect_SetMix(R_ColorMix mix) { seen.mix = mix; }
+void Effect_SetSoft(float range) { Test_Check(range == 0.0f, "a mark lies on the surface and never fades before it"); }
 void Effect_SetPrim(unsigned r, unsigned g, unsigned b, unsigned a) {
     const u8 color[4] = {(u8)r, (u8)g, (u8)b, (u8)a};
     memcpy(seen.prim, color, sizeof color);

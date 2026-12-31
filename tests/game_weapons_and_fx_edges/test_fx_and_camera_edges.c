@@ -53,6 +53,7 @@ static int s_flares;
 void Effect_Begin(void) {}
 void Effect_SetBlend(R_BlendMode blend) { (void)blend; }
 void Effect_SetMix(R_ColorMix mix) { (void)mix; }
+void Effect_SetSoft(float range) { (void)range; }
 void Effect_SetPrim(unsigned int r, unsigned int g, unsigned int b, unsigned int a) { (void)r, (void)g, (void)b, (void)a; }
 void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height) { (void)texels, (void)width, (void)height; }
 void Effect_SetUvScale(unsigned int s, unsigned int t) { (void)s, (void)t; }

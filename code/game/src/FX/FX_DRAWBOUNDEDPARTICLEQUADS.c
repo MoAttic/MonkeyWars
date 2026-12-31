@@ -10,6 +10,7 @@
 #include "renderer/r_decals.h"
 #include "renderer/r_prop_glow.h"
 #include "renderer/r_smoke.h"
+#include "renderer/r_soft.h"
 #include "ENGINE/GRAPHU64_MATH.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/EFFECTCONTRIBUTION.H"
@@ -367,6 +368,7 @@ static bool DrawSmoke(void) {
     }
     Effect_Begin();
     Effect_SetBlend(R_BLEND_ALPHA);
+    Effect_SetSoft(R_SOFT_SMOKE);
     Effect_SetMix(R_MIX_DUOTONE_FADED);
     Effect_SetVertexColor(true);
     Effect_SetIntensity(R_Smoke_Mask(R_SMOKE_MASK_BILLOW), R_SMOKE_MASK_SIZE, R_SMOKE_MASK_SIZE);

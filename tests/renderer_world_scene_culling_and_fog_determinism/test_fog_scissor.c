@@ -9,23 +9,21 @@
 static void test_fog_ranges(void) {
     static const struct {
         float near_plane, far_plane;
-        bool linear, volumetric;
+        bool valid;
     } rows[] = {
-        {0.0f, 1.0f, true, true},        {0.5f, 0.5f, false, true},
-        {1.0f, 0.0f, false, true},       {-10.0f, -5.0f, true, false},
-        {-5.0f, -10.0f, false, false},   {-FLT_MAX, FLT_MAX, true, false},
-        {FLT_MAX, FLT_MAX, false, true}, {0.0f, FLT_MIN, true, true},
-        {0.0f, INFINITY, false, false},  {-INFINITY, 0.0f, false, false},
-        {NAN, 1.0f, false, false},       {0.0f, NAN, false, false},
+        {0.0f, 1.0f, true},      {0.5f, 0.5f, false},     {1.0f, 0.0f, false},
+        {-10.0f, -5.0f, true},   {-5.0f, -10.0f, false},  {-FLT_MAX, FLT_MAX, true},
+        {FLT_MAX, FLT_MAX, false}, {0.0f, FLT_MIN, true}, {0.0f, INFINITY, false},
+        {-INFINITY, 0.0f, false}, {NAN, 1.0f, false},     {0.0f, NAN, false},
     };
     for (size_t i = 0; i < sizeof rows / sizeof *rows; ++i) {
         R_FogState fog = scene_fog(rows[i].near_plane, rows[i].far_plane);
-        Test_Check(R_ValidateFog(&fog) == rows[i].linear, "a linear range needs finite near < far");
+        Test_Check(R_ValidateFog(&fog) == rows[i].valid, "a linear range needs finite near < far");
         fog.mode = R_FOG_VERTEX_FACTOR;
-        Test_Check(R_ValidateFog(&fog) == rows[i].linear, "vertex factor takes the same ranges");
-        fog.mode = R_FOG_VOLUMETRIC;
-        Test_Check(R_ValidateFog(&fog) == rows[i].volumetric,
-                   "density and falloff are finite and not negative");
+        Test_Check(R_ValidateFog(&fog) == rows[i].valid, "vertex factor takes the same ranges");
+        fog.mode = R_FOG_ENHANCED;
+        Test_Check(R_ValidateFog(&fog) == rows[i].valid,
+                   "enhanced fog takes the same finite near < far ranges");
         fog.enabled = false;
         Test_Check(R_ValidateFog(&fog), "a disabled fog ignores its range");
     }
@@ -49,7 +47,7 @@ static void test_fog_colors(void) {
     fog.mix = R_FOG_MIX_ALPHA + 1u;
     Test_Check(!R_ValidateFog(&fog), "an unknown mix is refused");
     fog.mix = R_FOG_MIX_COLOR;
-    fog.mode = R_FOG_VOLUMETRIC + 1u;
+    fog.mode = R_FOG_ENHANCED + 1u;
     Test_Check(!R_ValidateFog(&fog), "an unknown mode is refused");
 }
 
@@ -63,17 +61,17 @@ static void test_fog_levels(void) {
     Test_Check(got.enabled && got.near_plane == 0.25f && got.far_plane == 0.75f &&
                    got.mode == R_FOG_LINEAR_DEPTH,
                "linear keeps the fog");
-    Test_Check(!R_FogSetLevel(-1) && !R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC + 1) &&
+    Test_Check(!R_FogSetLevel(-1) && !R_FogSetLevel(R_FOG_LEVEL_ENHANCED + 1) &&
                    R_FogGetLevel() == R_FOG_LEVEL_LINEAR,
                "a level outside the three is refused and the level stays");
-    Test_Check(R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC), "volumetric is set");
+    Test_Check(R_FogSetLevel(R_FOG_LEVEL_ENHANCED), "enhanced is set");
     got = R_FogResolve(&linear);
-    Test_Check(got.enabled && got.mode == R_FOG_VOLUMETRIC && R_ValidateFog(&got) &&
-                   got.mix == linear.mix,
-               "volumetric replaces the range and keeps the mix");
+    Test_Check(got.enabled && got.mode == R_FOG_ENHANCED && R_ValidateFog(&got) &&
+                   got.near_plane == 0.25f && got.far_plane == 0.75f && got.mix == linear.mix,
+               "enhanced keeps the range and the mix");
     for (int channel = 0; channel < 4; ++channel)
         Test_Check(scene_same_bits(got.color[channel], linear.color[channel]),
-                   "volumetric keeps the colour");
+                   "enhanced keeps the colour");
     got = R_FogResolve(&factor);
     Test_Check(got.enabled && got.mode == R_FOG_VERTEX_FACTOR, "a vertex factor fog stays");
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_OFF), "off is set");

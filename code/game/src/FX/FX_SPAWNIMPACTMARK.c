@@ -249,8 +249,8 @@ void Fx_SpatterBlood(RibbonWorld *scene, CVector3 place, CVector3 way, bool oil)
     }
 }
 
-void Fx_SpawnBlastSmoke(RibbonWorld *scene, CVector3 position, float scale) {
-    if (scene != 0 && R_Smoke_Spawn(&position.x, scale)) {
+void Fx_SpawnWeaponSmoke(RibbonWorld *scene, CVector3 position, const R_SmokeProfile *profile) {
+    if (scene != 0 && R_Smoke_SpawnProfile(&position.x, profile)) {
         HoldEffects(scene);
     }
 }

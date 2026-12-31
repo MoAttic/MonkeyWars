@@ -4,6 +4,7 @@
 #include "SYSTEM/TIMED_EFFECT_AND_ITEM_MENU_VIEWS.H"
 #include "COMMON/VECTOR4F.H"
 #include "renderer/r_decals.h"
+#include "renderer/r_smoke.h"
 extern void Fx_UpdateChildTransform(struct ItemMenuRenderNode *ribbon, struct RibbonSegment *segment);
 extern void Fx_UpdateNodeFractions(void *node);
 /** Lays a mark of a colour on the level around a hit, one a frame at most. */
@@ -25,8 +26,8 @@ static inline const float *Fx_BloodInk(bool oil) {
 /** Throws the blood of a shot on past the body it struck: onto the wall behind it and the floor under it, where the level
  * has them near. The way is that of the shot. */
 extern void Fx_SpatterBlood(RibbonWorld *scene, CVector3 place, CVector3 way, bool oil);
-/** Starts a smoke plume at a blast. */
-extern void Fx_SpawnBlastSmoke(RibbonWorld *scene, CVector3 position, float scale);
+/** Starts a weapon smoke, muzzle wisp, impact dust or vapor plume from a profile. */
+extern void Fx_SpawnWeaponSmoke(RibbonWorld *scene, CVector3 position, const R_SmokeProfile *profile);
 /** Drops every mark and plume, for a scene that was set up anew. */
 extern void Fx_ResetImpactEffects(void);
 

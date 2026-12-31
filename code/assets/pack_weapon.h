@@ -107,6 +107,25 @@ typedef struct Pack_WeaponLight {
     float color[3], intensity, radius, seconds;
 } Pack_WeaponLight;
 
+/** The style of a weapon smoke, muzzle wisp, impact dust or energy vapor profile. */
+typedef enum Pack_SmokeStyle {
+    PACK_SMOKE_UNSET = 0,
+    PACK_SMOKE_NONE,
+    PACK_SMOKE_BLAST,
+    PACK_SMOKE_WISP,
+    PACK_SMOKE_DUST,
+    PACK_SMOKE_VAPOR
+} Pack_SmokeStyle;
+
+/** Optional authored smoke profile on a weapon mode (modes[].fx.muzzle_smoke or impact_smoke). */
+typedef struct Pack_WeaponSmoke {
+    Pack_SmokeStyle style;
+    uint32_t puffs; /* 0 uses style default */
+    float scale, alpha, life, spread, rise;
+    float color[3], dark_color[3];
+    bool has_dark_color, has_spread, has_rise;
+} Pack_WeaponSmoke;
+
 typedef struct Pack_Projectile {
     char model[PACK_WEAPON_PATH_BYTES]; /* empty when the mode throws none */
     float scale, speed, gravity, life, radius, turn_rate;
@@ -127,6 +146,7 @@ typedef struct Pack_WeaponMode {
     Pack_WeaponLine beam;
     Pack_WeaponFx muzzle_fx, impact_fx;
     Pack_WeaponLight muzzle_light, impact_light;
+    Pack_WeaponSmoke muzzle_smoke, impact_smoke;
 } Pack_WeaponMode;
 
 typedef struct Pack_WeaponBot {

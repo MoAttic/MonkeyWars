@@ -137,29 +137,28 @@ static R_FogState linear_fog(void) {
 }
 
 static void test_fog(void) {
-    Test_Check(!R_FogSetLevel(-1) && !R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC + 1) &&
+    Test_Check(!R_FogSetLevel(-1) && !R_FogSetLevel(R_FOG_LEVEL_ENHANCED + 1) &&
                    R_FogGetLevel() == R_FOG_LEVEL_OFF,
                "a level out of range is refused and the level starts off");
-    for (int level = R_FOG_LEVEL_OFF; level <= R_FOG_LEVEL_VOLUMETRIC; ++level) {
+    for (int level = R_FOG_LEVEL_OFF; level <= R_FOG_LEVEL_ENHANCED; ++level) {
         Test_Check(R_FogSetLevel(level) && R_FogGetLevel() == level, "the level is stored");
-        for (uint32_t mode = R_FOG_LINEAR_DEPTH; mode <= R_FOG_VOLUMETRIC; ++mode) {
+        for (uint32_t mode = R_FOG_LINEAR_DEPTH; mode <= R_FOG_ENHANCED; ++mode) {
             for (int enabled = 0; enabled < 2; ++enabled) {
                 R_FogState fog = linear_fog();
                 fog.mode = mode;
                 fog.enabled = enabled != 0;
                 const R_FogState got = R_FogResolve(&fog);
                 const bool drawn = enabled && level != R_FOG_LEVEL_OFF &&
-                                   !(level == R_FOG_LEVEL_LINEAR && mode == R_FOG_VOLUMETRIC);
+                                   !(level == R_FOG_LEVEL_LINEAR && mode == R_FOG_ENHANCED);
                 const bool turned =
-                    drawn && level == R_FOG_LEVEL_VOLUMETRIC && mode == R_FOG_LINEAR_DEPTH;
-                Test_Check(got.enabled == drawn && got.mode == (turned ? R_FOG_VOLUMETRIC : mode) &&
+                    drawn && level == R_FOG_LEVEL_ENHANCED && mode == R_FOG_LINEAR_DEPTH;
+                Test_Check(got.enabled == drawn && got.mode == (turned ? R_FOG_ENHANCED : mode) &&
                                got.mix == fog.mix && got.color[0] == fog.color[0] &&
                                got.color[1] == fog.color[1] && got.color[2] == fog.color[2] &&
                                got.color[3] == fog.color[3],
                            "the level decides whether and how fog draws");
-                Test_Check(turned ? got.near_plane == 450e-6f && got.far_plane == 1500e-6f
-                                  : got.near_plane == 0.25f && got.far_plane == 0.75f,
-                           "only converted fog takes the volumetric density");
+                Test_Check(got.near_plane == 0.25f && got.far_plane == 0.75f,
+                           "enhanced fog preserves the exact authentic near and far range");
                 Test_Check(R_ValidateFog(&got), "a resolved fog is valid");
             }
         }
@@ -169,10 +168,10 @@ static void test_fog(void) {
     R_FogState fog = linear_fog();
     fog.far_plane = fog.near_plane;
     Test_Check(!R_ValidateFog(&fog), "an empty linear range is refused");
-    fog.mode = R_FOG_VOLUMETRIC;
-    Test_Check(R_ValidateFog(&fog), "volumetric density and falloff need no order");
-    fog.near_plane = -1e-45f;
-    Test_Check(!R_ValidateFog(&fog), "a negative density is refused");
+    fog.mode = R_FOG_ENHANCED;
+    Test_Check(!R_ValidateFog(&fog), "an empty enhanced range is refused");
+    fog.far_plane = 0.75f;
+    Test_Check(R_ValidateFog(&fog), "a valid enhanced range is accepted");
     fog = linear_fog();
     fog.color[1] = 1.0000002f;
     Test_Check(!R_ValidateFog(&fog), "a colour past one is refused");
@@ -180,7 +179,7 @@ static void test_fog(void) {
     Test_Check(!R_ValidateFog(&fog), "a colour must be finite");
     fog.enabled = false;
     Test_Check(R_ValidateFog(&fog), "a disabled fog reads no colour");
-    fog.mode = R_FOG_VOLUMETRIC + 1;
+    fog.mode = R_FOG_ENHANCED + 1;
     Test_Check(!R_ValidateFog(&fog), "a bad mode is refused even disabled");
     fog = (R_FogState){.mix = R_FOG_MIX_ALPHA + 1};
     Test_Check(!R_ValidateFog(&fog) && !R_ValidateFog(NULL), "a bad mix or no fog is refused");

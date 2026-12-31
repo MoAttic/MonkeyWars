@@ -174,6 +174,12 @@ static void lay_mark(const Shared_Particle *particle, const EffectEntry *desc) {
     }
     (void)Fx_SpawnImpactMark((RibbonWorld *)(void *)&g_actorParticleScene, g_currentActorInstance.origin,
                              g_currentActorInstance.normal, kind, color);
+    if (kind == R_DECAL_BULLET) {
+        const R_SmokeProfile *dust = R_Smoke_ImpactProfileFor((unsigned)particle->inst.type);
+        if (dust != NULL) {
+            Fx_SpawnWeaponSmoke((RibbonWorld *)(void *)&g_actorParticleScene, g_currentActorInstance.origin, dust);
+        }
+    }
 }
 
 /* Takes a particle out of the world and stops its sound. */
@@ -467,12 +473,12 @@ static bool step_free(Shared_Particle *particle, f32 frameStep) {
     return true;
 }
 
-/* A blast leaves its smoke in the first step of its life. */
+/* A weapon effect leaves its smoke, muzzle wisp, impact dust or vapor in the first step of its life. */
 static void leave_smoke(const Shared_Particle *particle, f32 frameStep) {
-    const f32 scale = particle->time < frameStep ? R_Smoke_BlastScale((unsigned)particle->inst.type) : 0.0f;
+    const R_SmokeProfile *profile = particle->time < frameStep ? R_Smoke_ProfileFor((unsigned)particle->inst.type) : NULL;
 
-    if (scale > 0.0f) {
-        Fx_SpawnBlastSmoke((RibbonWorld *)(void *)&g_actorParticleScene, particle->inst.pos, scale);
+    if (profile != NULL) {
+        Fx_SpawnWeaponSmoke((RibbonWorld *)(void *)&g_actorParticleScene, particle->inst.pos, profile);
     }
 }
 

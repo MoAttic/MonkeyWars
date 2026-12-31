@@ -22,7 +22,7 @@ enum { STEP = 2, OFF_MOST = WIDTH * HEIGHT / 500 }; /* the rounding of a channel
 enum { OFF_SMOOTHED = OFF_MOST * 2 }; /* the edge smoothing divides by small differences, so it widens the rounding */
 enum { QUADS = 17500, MANY = QUADS * 4 };            /* the large mesh, with more vertices than 16 bits count */
 
-typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_VOLUMETRIC, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SCENES } Scene;
+typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SCENES } Scene;
 static const char *const names[SCENES] = {"draw states", "three point filter", "depth fog", "volumetric fog", "world composite",
                                           "smoothed composite", "large mesh", "fade", "three point fade"};
 
@@ -144,11 +144,11 @@ static R_Pass cells_pass(Scene scene) {
     pass.draw_states = states;
     pass.draw_state_count = CELLS;
     pass.texture_filter = scene == THREE_POINT || scene == FADE_THREE_POINT ? R_TEXFILTER_THREE_POINT : R_TEXFILTER_HARDWARE;
-    if (scene == FOG_DEPTH || scene == FOG_VOLUMETRIC) {
-        const bool volumetric = scene == FOG_VOLUMETRIC;
-        pass.fog = (R_FogState){.enabled = true, .mode = volumetric ? R_FOG_VOLUMETRIC : R_FOG_LINEAR_DEPTH,
-                                .color = {0.8f, 0.8f, 0.9f, 1}, .near_plane = volumetric ? 0.9f : 0.2f,
-                                .far_plane = volumetric ? 0.4f : 0.9f};
+    if (scene == FOG_DEPTH || scene == FOG_ENHANCED) {
+        const bool enhanced = scene == FOG_ENHANCED;
+        pass.fog = (R_FogState){.enabled = true, .mode = enhanced ? R_FOG_ENHANCED : R_FOG_LINEAR_DEPTH,
+                                .color = {0.8f, 0.8f, 0.9f, 1}, .near_plane = 0.2f,
+                                .far_plane = 0.9f};
         pass.model[0] = pass.model[5] = pass.model[10] = pass.model[15] = 1.0f;
     }
     return pass;
@@ -255,7 +255,7 @@ static void draw(const char *path) {
     make_cells();
     const R_Pass first = cells_pass(PLAIN);
     Test_Check(Sys_SetRenderResources(&first.mesh), "the textures upload");
-    for (Scene scene = PLAIN; scene <= FOG_VOLUMETRIC; ++scene) {
+    for (Scene scene = PLAIN; scene <= FOG_ENHANCED; ++scene) {
         const R_Pass pass = cells_pass(scene);
         R_CommandList list = {0};
         R_Begin(&list, black);

@@ -2,8 +2,8 @@
 /* The mesh fragment stage, one body for every device. The prologue in front of it (prologue_spirv.glsl, prologue_es3.glsl or
  * prologue_es2.glsl) gives the version line and the placement macros. */
 /* RW_VARIANT picks how much of the body is built. 0 is the whole body. 1 (plain) has the modulate, untextured, texture only
- * and decal combiners, the tint, the alpha compare and linear or vertex factor fog, with no lights, no combiner program, no
- * glyph and no volumetric fog. 2 (glyph) draws only the glyph. 3 (lit) is plain with the lights and their shadows. 4 (program)
+ * and decal combiners, the tint, the alpha compare and distance or vertex factor fog, with no lights, no combiner program and
+ * no glyph. 2 (glyph) draws only the glyph. 3 (lit) is plain with the lights and their shadows. 4 (program)
  * is plain with the combiner program. 5 (fxaa) draws only the composite with its edges smoothed. The host picks the smallest
  * body that holds what a draw asks for, so a body never runs a branch the draw cannot take.
  * MOTECH_SHADOW_TAPS is how many texels a shadow edge reads: 1, 4 or 9. */
@@ -20,8 +20,6 @@
 #define RW_HAS_LIGHTS (RW_VARIANT == 0 || RW_VARIANT == 3)
 #define RW_HAS_PROGRAM (RW_VARIANT == 0 || RW_VARIANT == 4)
 #define RW_HAS_FULL (RW_VARIANT == 0)
-/* A device whose programs are made for one draw state has the volumetric fog in each of them, and no branch for it. */
-#define RW_HAS_VOLUMETRIC (RW_HAS_FULL || RW_STATE_FIXED)
 /* The parts of the draw state that the body branches on. They are read from the material block, but for a device that makes a
  * program for each state (RW_STATE_FIXED), whose own lines give them as constants. */
 #if !RW_STATE_FIXED
@@ -781,47 +779,21 @@ void main() {
     /* One fog for both lighting modes. The host states the mode, the colour and the range (Sys_GpuFogUniforms). */
     if (RW_STATE_FOG > 0.5) {
         float factor;
-        vec3 fog_rgb = material.fog_color.rgb;
-#if RW_HAS_VOLUMETRIC
-        if (RW_STATE_FOG > 2.5 && RW_STATE_FOG < 3.5) {
-            /* Volumetric: exponential in the view distance, thinner with height. parameters.z is the density per unit
-             * of distance and parameters.w the falloff per unit of height. */
-            float thickness = exp(-material.parameters.w * max(vertex_world.y, 0.0));
-            factor = clamp(1.0 - exp(-material.parameters.z * vertex_clip.y * thickness), 0.0, 1.0);
-#if RW_HAS_LIGHTS
-            /* The dynamic lights near the surface light the haze a little. */
-            int lit = light_total();
-            vec3 scatter = vec3(0.0);
-            int level = int(material.rig_sky.w);
-            for (int i = level; i < min(lit, level + 8); ++i) {
-                vec4 place = motech_light_at(i * MOTECH_LIGHT_ROWS);
-                vec4 glow = motech_light_at(i * MOTECH_LIGHT_ROWS + 1);
-                vec3 to_light = (place.xyz - vertex_world) * place.w;
-                /* The strength of a lamp grows with its reach squared, so the reach is taken out of it again. */
-                scatter += glow.rgb * (place.w * place.w * 0.43 / (1.0 + dot(to_light, to_light)));
-            }
-            /* A faint warm glow toward a fixed sun, for a surface that has the camera position. */
-            if (material.light_info.x > 0.5) {
-                vec3 view_ray = normalize(vertex_world - material.camera_pos.xyz);
-                float toward = max(dot(view_ray, normalize(vec3(0.4, 0.7, 0.5))), 0.0);
-                scatter += vec3(1.0, 0.95, 0.85) * (0.08 * pow(toward, 6.0));
-            }
-            fog_rgb = clamp(fog_rgb + min(scatter, vec3(0.35)), 0.0, 1.0);
-#endif
-        } else
-#endif
         if (RW_STATE_FOG > 1.5 && RW_STATE_FOG < 2.5) {
             factor = clamp(vertex_fog, 0.0, 1.0);
         } else {
-            /* Mode 4 runs by the view distance, mode 1 by the depth. */
-            factor = fog_linear(vertex_clip, material.parameters.z, material.parameters.w, RW_STATE_FOG > 3.5);
+            /* Mode 1: linear depth. Mode 3: enhanced distance. Mode 4: linear distance. Mode 5: enhanced depth. */
+            bool by_distance = RW_STATE_FOG > 2.5 && RW_STATE_FOG < 4.5;
+            bool enhanced = RW_STATE_FOG > 4.5 || (RW_STATE_FOG > 2.5 && RW_STATE_FOG < 3.5);
+            factor = enhanced ? fog_enhanced(vertex_clip, material.parameters.z, material.parameters.w, by_distance)
+                              : fog_linear(vertex_clip, material.parameters.z, material.parameters.w, by_distance);
         }
         if (RW_STATE_FOG_MIX > 1.5)
             shaded.a *= 1.0 - factor;
         else if (RW_STATE_FOG_MIX > 0.5)
             shaded.rgb *= 1.0 - factor;
         else
-            shaded.rgb = mix(shaded.rgb, fog_rgb, factor);
+            shaded.rgb = mix(shaded.rgb, material.fog_color.rgb, factor);
     }
     RW_WRITE(vec4(shaded.rgb * material.combiner.w, shaded.a)); /* combiner.w is the brightness */
 }

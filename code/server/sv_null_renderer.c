@@ -1514,32 +1514,73 @@ bool R_Decals_Get(uint32_t place, R_DecalMark *out) {
 }
 
 /**
+ * Sets the particles level, which the server ignores.
+ *
+ * @param level Requested level.
+ * @return True for a known level.
+ */
+bool R_Smoke_SetLevel(int level) {
+    return level >= R_PARTICLES_ORIGINAL && level <= R_PARTICLES_ENHANCED;
+}
+
+/**
+ * Gives the particles level on the server.
+ *
+ * @return R_PARTICLES_ORIGINAL.
+ */
+int R_Smoke_GetLevel(void) {
+    return R_PARTICLES_ORIGINAL;
+}
+
+/**
  * Drops every plume.
  */
 void R_Smoke_Reset(void) {
 }
 
 /**
- * Gives the scale of the plume of a blast, which leaves none.
+ * Validates a smoke profile on the server.
  *
- * @param type Not read.
- * @return 0.
+ * @param profile Not read.
+ * @return False.
  */
-float R_Smoke_BlastScale(unsigned type) {
-    (void)type;
-    return 0.0f;
+bool R_Smoke_ValidateProfile(const R_SmokeProfile *profile) {
+    (void)profile;
+    return false;
 }
 
 /**
- * Tells that a blast leaves no smoke.
+ * Gives the spawn smoke profile of an effect type, which leaves none on the server.
+ *
+ * @param type Not read.
+ * @return nullptr.
+ */
+const R_SmokeProfile *R_Smoke_ProfileFor(unsigned type) {
+    (void)type;
+    return nullptr;
+}
+
+/**
+ * Gives the impact smoke profile of an effect type, which leaves none on the server.
+ *
+ * @param type Not read.
+ * @return nullptr.
+ */
+const R_SmokeProfile *R_Smoke_ImpactProfileFor(unsigned type) {
+    (void)type;
+    return nullptr;
+}
+
+/**
+ * Tells that an effect leaves no smoke on the server.
  *
  * @param position Not read.
- * @param scale Not read.
+ * @param profile Not read.
  * @return False.
  */
-bool R_Smoke_Spawn(const float position[3], float scale) {
+bool R_Smoke_SpawnProfile(const float position[3], const R_SmokeProfile *profile) {
     (void)position;
-    (void)scale;
+    (void)profile;
     return false;
 }
 

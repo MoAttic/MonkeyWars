@@ -6,7 +6,7 @@ RW_VERTEX_IN(1) vec4 color;
 RW_VERTEX_IN(2) vec2 uv;
 RW_UNIFORM_BLOCK(1, 0) Camera {
     mat4 view_projection;
-    vec4 fog_params; /* z 1 for vertex factor fog and 2 for volumetric, w 1 for fog */
+    vec4 fog_params; /* z 1 for vertex factor fog and 2 for enhanced, w 1 for fog */
     mat4 model;      /* the matrix that writes the space the lights are in, for a lit pass */
     vec4 light_info; /* x lit, y and z the low and high 16 bits of this pass's first normal, in floats */
 } camera;
@@ -40,15 +40,15 @@ void main() {
     vertex_color = color;
     vertex_uv = uv;
     vertex_clip = fog_clip(clip);
-    bool volumetric = camera.fog_params.w > 0.5 && camera.fog_params.z > 1.5;
-    if (camera.fog_params.w > 0.5 && camera.fog_params.z > 0.5 && !volumetric) {
+    bool enhanced = camera.fog_params.w > 0.5 && camera.fog_params.z > 1.5;
+    if (camera.fog_params.w > 0.5 && camera.fog_params.z > 0.5 && !enhanced) {
         /* Vertex factor fog: the vertex alpha is the factor and the surface draws opaque. */
         vertex_fog = clamp(color.a, 0.0, 1.0);
         vertex_color.a = 1.0;
     } else {
         vertex_fog = 0.0;
     }
-    if (camera.light_info.x > 0.5 || volumetric) {
+    if (camera.light_info.x > 0.5) {
         vec4 world = camera.model * vec4(position, 1.0);
         vertex_world = world.xyz;
 #if RW_SHADER_LIT

@@ -28,6 +28,7 @@ typedef struct Platform {
     bool weapon_lights, prop_lights, bump;
     int light_mode, shadow;
     int fog_level;
+    int particles_level;
     int texture_interp; /* -1 until the setting reaches the platform */
     int fov_all, fov_player[COM_SEAT_MAX];
     char fs_game[64];
@@ -148,6 +149,10 @@ static void p_fog(void *user, int level) {
     ((Platform *)user)->fog_level = level;
 }
 
+static void p_particles(void *user, int level) {
+    ((Platform *)user)->particles_level = level;
+}
+
 static void p_texture_interp(void *user, bool on) {
     ((Platform *)user)->texture_interp = on;
 }
@@ -188,6 +193,7 @@ static SysLivePlatform table(Platform *p) {
                              .msaa = p_msaa,
                              .lighting = p_lighting,
                              .fog = p_fog,
+                             .particles = p_particles,
                              .texture_interp = p_texture_interp,
                              .fov = p_fov,
                              .mods = p_mods,
@@ -203,7 +209,7 @@ typedef struct Rig {
 
 static void rig_open(Rig *rig) {
     *rig = (Rig){0};
-    rig->platform = (Platform){.workers = -1, .fog_level = -1, .texture_interp = -1, .msaa = 1, .supported_msaa = 4,
+    rig->platform = (Platform){.workers = -1, .fog_level = -1, .particles_level = -1, .texture_interp = -1, .msaa = 1, .supported_msaa = 4,
                                .vsync_off_supported = true,
                                .vrr_supported = false, .renderer = "auto", .adapter = "auto"};
     rig->table = table(&rig->platform);
@@ -370,23 +376,35 @@ static void test_graphics_live(void) {
     rig_close(&rig);
 }
 
-/** r_fog starts Volumetric, and each level reaches the platform at once, with no restart, in both directions. */
+/** r_fog starts Enhanced and r_particles starts Enhanced; each level reaches the platform at once with no restart. */
 static void test_fog_live(void) {
     Rig rig;
     rig_open(&rig);
     const MoTechCvar *fog = motech_cvar_find(rig.cvars, "r_fog");
-    Test_Check(fog && !strcmp(fog->string, "2"), "r_fog defaults to 2, Volumetric");
+    Test_Check(fog && !strcmp(fog->string, "2"), "r_fog defaults to 2, Enhanced");
     Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == -1, "an unchanged r_fog applies nothing");
     set(&rig, "r_fog", "1");
-    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 1, "r_fog 1 turns the original fog on live");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 1, "r_fog 1 turns Original fog on live");
     set(&rig, "r_fog", "2");
-    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 2, "r_fog 2 turns Volumetric on live");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 2, "r_fog 2 turns Enhanced fog on live");
     set(&rig, "r_fog", "0");
-    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 0, "r_fog 0 turns the fog Off live");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.fog_level == 0, "r_fog 0 turns fog Off live");
     Test_Check(rig.platform.backend_swaps == 0 && rig.platform.drains == 0, "a fog change restarts nothing");
     Test_Check(motech_cvar_set(rig.cvars, "r_fog", "3") != MOTECH_OK && motech_cvar_set(rig.cvars, "r_fog", "-1") != MOTECH_OK &&
                    !strcmp(motech_cvar_find(rig.cvars, "r_fog")->string, "0"),
-               "a fog level outside Off, Original and Volumetric is refused");
+               "a fog level outside Off, Original and Enhanced is refused");
+
+    const MoTechCvar *particles = motech_cvar_find(rig.cvars, "r_particles");
+    Test_Check(particles && !strcmp(particles->string, "1"), "r_particles defaults to 1, Enhanced");
+    set(&rig, "r_particles", "0");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.particles_level == 0, "r_particles 0 turns Original particles live");
+    set(&rig, "r_particles", "1");
+    Test_Check(SysLive_Reconcile(&rig.live) == 0 && rig.platform.particles_level == 1, "r_particles 1 turns Enhanced particles live");
+    Test_Check(rig.platform.backend_swaps == 0 && rig.platform.drains == 0, "a particles change restarts nothing");
+    Test_Check(motech_cvar_set(rig.cvars, "r_particles", "2") != MOTECH_OK &&
+                   motech_cvar_set(rig.cvars, "r_particles", "-1") != MOTECH_OK &&
+                   !strcmp(motech_cvar_find(rig.cvars, "r_particles")->string, "1"),
+               "a particles level outside Original and Enhanced is refused");
     rig_close(&rig);
 }
 

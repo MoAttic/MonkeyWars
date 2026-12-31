@@ -131,7 +131,28 @@
   "impact_light": {"type": "object", "additionalProperties": false, "required": ["color", "intensity", "radius", "seconds"], "properties": {
    "color": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 1}},
    "intensity": {"type": "number", "minimum": 0, "maximum": 6}, "radius": {"type": "number", "minimum": 0.1, "maximum": 32},
-   "seconds": {"type": "number", "minimum": 0.01, "maximum": 10}}}}}},
+   "seconds": {"type": "number", "minimum": 0.01, "maximum": 10}}},
+  "fx": {"type": "object", "additionalProperties": false, "description": "Optional per-weapon smoke, muzzle wisp, impact dust and vapor profiles.", "properties": {
+   "muzzle_smoke": {"type": "object", "additionalProperties": false, "required": ["style"], "properties": {
+    "style": {"type": "string", "enum": ["none", "blast", "wisp", "dust", "vapor"]},
+    "scale": {"type": "number", "minimum": 0.05, "maximum": 5},
+    "alpha": {"type": "number", "minimum": 0.01, "maximum": 1},
+    "life": {"type": "number", "minimum": 0.05, "maximum": 10},
+    "puffs": {"type": "integer", "minimum": 1, "maximum": 6},
+    "spread": {"type": "number", "minimum": 0, "maximum": 5},
+    "rise": {"type": "number", "minimum": -3, "maximum": 5},
+    "color": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 1}},
+    "dark_color": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 1}}}},
+   "impact_smoke": {"type": "object", "additionalProperties": false, "required": ["style"], "properties": {
+    "style": {"type": "string", "enum": ["none", "blast", "wisp", "dust", "vapor"]},
+    "scale": {"type": "number", "minimum": 0.05, "maximum": 5},
+    "alpha": {"type": "number", "minimum": 0.01, "maximum": 1},
+    "life": {"type": "number", "minimum": 0.05, "maximum": 10},
+    "puffs": {"type": "integer", "minimum": 1, "maximum": 6},
+    "spread": {"type": "number", "minimum": 0, "maximum": 5},
+    "rise": {"type": "number", "minimum": -3, "maximum": 5},
+    "color": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 1}},
+    "dark_color": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 1}}}}}}}}},
  "bot": {"type": "object", "additionalProperties": false, "required": ["range_min", "range_max", "weight", "lead"], "properties": {
   "range_min": {"type": "number", "minimum": 0, "maximum": 1000},
   "range_max": {"type": "number", "minimum": 0.1, "maximum": 1000, "description": "A bot picks the weapon between the two ranges. It is over range_min."},

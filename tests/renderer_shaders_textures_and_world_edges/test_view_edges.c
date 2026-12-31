@@ -97,19 +97,19 @@ static void fog_levels_and_validation(void) {
     fog.far_plane = 0.0f;
     Test_Check(!R_ValidateFog(&fog), "an empty linear range");
     fog.far_plane = 1.0f;
-    fog.mode = R_FOG_VOLUMETRIC + 1;
+    fog.mode = R_FOG_ENHANCED + 1;
     Test_Check(!R_ValidateFog(&fog), "unknown mode");
     fog.mode = R_FOG_LINEAR_DEPTH;
     Test_Check(!R_FogSetLevel(-1) && !R_FogSetLevel(3) && !R_FogSetLevel(INT32_MIN),
                "levels outside the three");
     Test_Check(R_FogGetLevel() == R_FOG_LEVEL_OFF && !R_FogResolve(&fog).enabled,
                "off draws no fog");
-    Test_Check(R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC), "volumetric");
+    Test_Check(R_FogSetLevel(R_FOG_LEVEL_ENHANCED), "enhanced");
     const R_FogState resolved = R_FogResolve(&fog);
-    Test_Check(resolved.mode == R_FOG_VOLUMETRIC && R_ValidateFog(&resolved),
-               "volumetric resolves to a valid fog");
+    Test_Check(resolved.mode == R_FOG_ENHANCED && R_ValidateFog(&resolved),
+               "enhanced resolves to a valid fog");
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_LINEAR) && !R_FogResolve(&resolved).enabled,
-               "linear drops volumetric");
+               "linear drops enhanced");
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_OFF), "restore");
 }
 

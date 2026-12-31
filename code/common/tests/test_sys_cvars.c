@@ -147,7 +147,7 @@ int main(void) {
                "gibs run from off (0) to extreme (3) and start extreme");
     static const struct {
         const char *name, *value;
-    } starts[] = {{"r_fog", "2"}, {"r_texAnimInterp", "1"}, {"r_textureFilter", "0"},
+    } starts[] = {{"r_fog", "2"}, {"r_particles", "1"}, {"r_texAnimInterp", "1"}, {"r_textureFilter", "0"},
                   {"r_levelDynamicLighting", "1"}, {"r_weaponDynamicLighting", "1"},
                   {"r_propDynamicLighting", "1"}, {"r_bumpMaps", "1"}, {"r_shadowQuality", "3"}, {"r_msaa", "0"},
                   {"r_aaMethod", "0"}, {"r_renderScaleSmooth", "0"}, {"r_fov", "75"}, {"g_threePlayerLayout", "1"},

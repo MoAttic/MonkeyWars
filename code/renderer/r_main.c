@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_draw.h"
 #include "r_public.h"
-#include "r_rig.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -306,7 +305,7 @@ bool R_ValidateScissor(const R_Scissor *scissor) {
 static atomic_int g_fog_level = R_FOG_LEVEL_OFF;
 
 bool R_FogSetLevel(int level) {
-    if (level < R_FOG_LEVEL_OFF || level > R_FOG_LEVEL_VOLUMETRIC)
+    if (level < R_FOG_LEVEL_OFF || level > R_FOG_LEVEL_ENHANCED)
         return false;
     atomic_store(&g_fog_level, level);
     return true;
@@ -324,16 +323,10 @@ R_FogState R_FogResolve(const R_FogState *submitted) {
     if (level == R_FOG_LEVEL_OFF || !fog.enabled) {
         fog.enabled = false;
     } else if (level == R_FOG_LEVEL_LINEAR) {
-        if (fog.mode == R_FOG_VOLUMETRIC)
+        if (fog.mode == R_FOG_ENHANCED)
             fog.enabled = false;
     } else if (fog.mode == R_FOG_LINEAR_DEPTH) {
-        fog.mode = R_FOG_VOLUMETRIC;
-        /* Half fog where the level's linear fog is half. A draw outside a level with an atmosphere has the fixed density. */
-        float near_at = 0.0f, far_at = 0.0f;
-        fog.near_plane = R_RigFog(&near_at, &far_at) && far_at > near_at
-                             ? 2.0f * 0.69314718f / (near_at + far_at)
-                             : (float)R_FOG_VOLUMETRIC_DENSITY_PER_MILLION * 1e-6f;
-        fog.far_plane = (float)R_FOG_VOLUMETRIC_FALLOFF_PER_MILLION * 1e-6f;
+        fog.mode = R_FOG_ENHANCED;
     }
     return fog;
 }
@@ -341,7 +334,7 @@ R_FogState R_FogResolve(const R_FogState *submitted) {
 bool R_ValidateFog(const R_FogState *fog) {
     if (!fog)
         return false;
-    if (fog->mode > R_FOG_VOLUMETRIC || fog->mix > R_FOG_MIX_ALPHA)
+    if (fog->mode > R_FOG_ENHANCED || fog->mix > R_FOG_MIX_ALPHA)
         return false;
     if (!fog->enabled)
         return true;
@@ -350,9 +343,6 @@ bool R_ValidateFog(const R_FogState *fog) {
     for (size_t i = 0; i < 4; ++i)
         if (fog->color[i] < 0.0f || fog->color[i] > 1.0f)
             return false;
-    if (fog->mode == R_FOG_VOLUMETRIC)
-        return isfinite(fog->near_plane) && isfinite(fog->far_plane) && fog->near_plane >= 0.0f &&
-               fog->far_plane >= 0.0f;
     return isfinite(fog->near_plane) && isfinite(fog->far_plane) &&
            fog->far_plane > fog->near_plane;
 }

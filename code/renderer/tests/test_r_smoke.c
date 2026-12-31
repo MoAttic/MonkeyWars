@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Verify the blast smoke: every blast of the cartridge leaves a plume as wide as its fire, the alpha of a puff starts and
- * ends at zero with no jump, a plume cools from fire to soot, still shows at two and a half seconds and is gone by four, it
- * rises off the floor, a full pool cuts no plume off, a puff at the eye is clear and the pictures are clear along their
- * borders. */
+/* Verify per-weapon smoke profiles and the PARTICLES setting: Original suppresses enhanced smoke immediately, Enhanced
+ * emits distinct profiles for Tek Bow, Rocket, Grenade, Mag 60, energy weapons and wall impacts, every blast of the
+ * cartridge smokes, plumes evolve smoothly with no jump, a full pool cuts no plume off, a puff at the eye is clear and the
+ * masks are soft along their borders. */
 #include "renderer/r_rig.h"
 #include "renderer/r_shots.h"
 #include "renderer/r_smoke.h"
@@ -12,6 +12,28 @@
 
 static constexpr float STEP = 1.0f / 30.0f;
 static constexpr float METRE = (float)R_RIG_UNITS_PER_METRE;
+
+static void check_particles_toggle(void) {
+    R_SmokeCloud cloud;
+    const float at[3] = {10.0f, 0.0f, 20.0f};
+    const R_SmokeProfile *rocket = R_Smoke_ProfileFor(1006);
+    Test_Check(rocket != nullptr, "rocket profile exists");
+    Test_Check(R_Smoke_GetLevel() == R_PARTICLES_ENHANCED, "particles default to Enhanced");
+    Test_Check(!R_Smoke_SetLevel(-1) && !R_Smoke_SetLevel(2) && R_Smoke_GetLevel() == R_PARTICLES_ENHANCED,
+               "invalid particles levels are refused");
+
+    R_Smoke_Reset();
+    Test_Check(R_Smoke_SpawnProfile(at, rocket), "Enhanced spawns a plume");
+    R_Smoke_Advance(0.5f);
+    Test_Check(R_Smoke_Clouds(&cloud, 1) == 1, "Enhanced shows live plumes");
+
+    Test_Check(R_Smoke_SetLevel(R_PARTICLES_ORIGINAL) && R_Smoke_GetLevel() == R_PARTICLES_ORIGINAL, "switch to Original");
+    Test_Check(R_Smoke_Clouds(&cloud, 1) == 0, "Original hides enhanced plumes immediately with no restart");
+    const float elsewhere[3] = {500.0f, 0.0f, 0.0f};
+    Test_Check(!R_Smoke_SpawnProfile(elsewhere, rocket), "Original refuses new enhanced plumes");
+
+    Test_Check(R_Smoke_SetLevel(R_PARTICLES_ENHANCED), "restore Enhanced");
+}
 
 static void check_alpha(void) {
     for (int tenths = 21; tenths <= 40; ++tenths) {
@@ -48,10 +70,11 @@ static float brightness(const float color[3]) { return color[0] + color[1] + col
 static void check_lifetime(void) {
     R_SmokeCloud cloud;
     const float at[3] = {10.0f, 0.0f, 20.0f};
+    const R_SmokeProfile *rocket = R_Smoke_ProfileFor(1006);
     R_Smoke_Reset();
     for (int blast = 0; blast < 20; ++blast) {
-        Test_Check(R_Smoke_Spawn(at, 1.0f), "a plume");
-        Test_Check(!R_Smoke_Spawn(at, 1.0f), "one blast, one plume");
+        Test_Check(R_Smoke_SpawnProfile(at, rocket), "a plume");
+        Test_Check(!R_Smoke_SpawnProfile(at, rocket), "one blast, one plume");
         float age = 0.0f, gone_at = 0.0f, low = 0.0f, last = 3.0f;
         while (age < 5.0f) {
             R_Smoke_Advance(STEP);
@@ -76,12 +99,13 @@ static void check_lifetime(void) {
     }
 }
 
-/* The colours of the fire at first and of soot at the end. */
+/* The colours of the fire at first and of soot at the end for a heavy rocket blast. */
 static void check_tint(void) {
     R_SmokeCloud cloud;
     const float at[3] = {0.0f, 0.0f, 0.0f};
+    const R_SmokeProfile *rocket = R_Smoke_ProfileFor(1006);
     R_Smoke_Reset();
-    Test_Check(R_Smoke_Spawn(at, 1.0f), "a plume");
+    Test_Check(R_Smoke_SpawnProfile(at, rocket), "a plume");
     R_Smoke_Advance(0.05f);
     Test_Check(R_Smoke_Clouds(&cloud, 1) == 1 && cloud.light[0] > 1.5f * cloud.light[2] && cloud.dark[0] > 3.0f * cloud.dark[2],
                "lit by the fire");
@@ -92,16 +116,15 @@ static void check_tint(void) {
     Test_Check(R_Smoke_Clouds(&cloud, 1) == 1 && brightness(cloud.light) < 0.85f * grey, "then soot");
 }
 
-/* How far the plume of a scale reaches to the side of its blast after a second, in metres, counting the part of each puff
- * that its picture fills. */
-static float reach(float scale) {
+/* How far the plume of a profile reaches to the side after a fraction of its life, in metres. */
+static float reach(const R_SmokeProfile *profile, float sample_age) {
     static constexpr float FILLED = 0.6f;
     R_SmokeCloud cloud;
     const float at[3] = {0.0f, 0.0f, 0.0f};
     float widest = 0.0f;
     R_Smoke_Reset();
-    Test_Check(R_Smoke_Spawn(at, scale), "a plume");
-    R_Smoke_Advance(1.0f);
+    Test_Check(R_Smoke_SpawnProfile(at, profile), "a plume");
+    R_Smoke_Advance(sample_age);
     Test_Check(R_Smoke_Clouds(&cloud, 1) == 1, "it shows");
     for (size_t i = 0; i < cloud.puff_count; ++i) {
         const float *place = cloud.puffs[i].position;
@@ -110,31 +133,87 @@ static float reach(float scale) {
     return widest / METRE;
 }
 
-/* The end sizes of the blast sprites of the cartridge, in metres from the middle to the edge of the filled part. */
-static void check_size(void) {
-    Test_Check(reach(R_Smoke_BlastScale(1002)) > 1.9f, "as wide as the fireball");
-    Test_Check(reach(R_Smoke_BlastScale(1016)) > 1.9f, "as wide as the blast of a grenade");
-    Test_Check(reach(R_Smoke_BlastScale(1006)) > 2.2f, "as wide as the blast of a rocket");
-    Test_Check(reach(R_Smoke_BlastScale(1206)) > 2.6f, "as wide as the blast of a rocket of a match");
-    Test_Check(reach(R_Smoke_BlastScale(1072)) < 5.0f, "and no wider than a room");
+/* Distinct signatures across Tek Bow, Rocket, Grenade, Mag 60, energy weapons and wall impact dust. */
+static void check_weapon_signatures(void) {
+    const R_SmokeProfile *tek_bolt = R_Smoke_ProfileFor(1000);
+    const R_SmokeProfile *tek_blast = R_Smoke_ProfileFor(1001);
+    const R_SmokeProfile *grenade = R_Smoke_ProfileFor(1016);
+    const R_SmokeProfile *rocket = R_Smoke_ProfileFor(1006);
+    const R_SmokeProfile *mag60 = R_Smoke_ProfileFor(1009);
+    const R_SmokeProfile *mag60_impact = R_Smoke_ImpactProfileFor(1009);
+    const R_SmokeProfile *plasma = R_Smoke_ProfileFor(1013);
+    const R_SmokeProfile *freeze = R_Smoke_ProfileFor(1051);
+    const R_SmokeProfile *spark = R_Smoke_ProfileFor(1283);
+
+    Test_Check(tek_bolt && tek_blast && grenade && rocket && mag60 && mag60_impact && plasma && freeze && spark,
+               "every featured weapon family has a profile");
+    /* Tek Bow blast is much smaller, faster-clearing and cleaner than Rocket Launcher. */
+    Test_Check(tek_blast->style == R_SMOKE_STYLE_BLAST && rocket->style == R_SMOKE_STYLE_BLAST, "both are blasts");
+    Test_Check(tek_blast->scale < grenade->scale && grenade->scale < rocket->scale, "blast scale rises Tek Bow < Grenade < Rocket");
+    Test_Check(tek_blast->puffs < rocket->puffs && tek_blast->life_max < rocket->life_min,
+               "Tek Bow blast has fewer puffs and clears faster than Rocket");
+    Test_Check(brightness(tek_blast->end_dark) > brightness(rocket->end_dark),
+               "Tek Bow blast settles to pale ash instead of heavy rocket soot");
+
+    /* Mag 60 emits a delicate ballistic muzzle wisp and crisp wall impact dust. */
+    Test_Check(mag60->style == R_SMOKE_STYLE_WISP && mag60->scale < 0.35f && mag60->alpha < 0.4f,
+               "Mag 60 emits a subtle cordite muzzle wisp");
+    Test_Check(mag60_impact->style == R_SMOKE_STYLE_DUST && spark->style == R_SMOKE_STYLE_DUST,
+               "Mag 60 impacts and bullet sparks emit crisp impact dust");
+    Test_Check(R_Smoke_ImpactProfileFor(1006) == nullptr, "heavy blast types do not double-spawn wall impact dust");
+
+    /* Energy and cryo weapons emit tinted vapors. */
+    Test_Check(tek_bolt->style == R_SMOKE_STYLE_VAPOR && tek_bolt->start_light[1] > tek_bolt->start_light[0],
+               "Tek Bow primary bolt emits emerald-cyan vapor");
+    Test_Check(plasma->style == R_SMOKE_STYLE_VAPOR && plasma->start_light[2] > plasma->start_light[0],
+               "Plasma Rifle emits cool blue vapor");
+    Test_Check(freeze->style == R_SMOKE_STYLE_VAPOR && freeze->rise < 0.0f, "Freeze Gun cryo-nova mist hangs low");
+
+    /* Blast reach fits the arena without flooding a room, and Mag 60 wisp stays compact. */
+    Test_Check(reach(tek_blast, 0.5f) < reach(rocket, 1.0f), "Tek Bow blast is narrower than Rocket blast");
+    Test_Check(reach(mag60, 0.2f) < 0.8f, "Mag 60 muzzle wisp stays compact");
+    Test_Check(reach(grenade, 1.0f) > 1.9f && reach(rocket, 1.0f) > 2.2f && reach(rocket, 1.0f) < 5.0f,
+               "grenade and rocket plumes fit their blasts");
+
+    /* Distinct styles at the same spot do not suppress each other. */
+    const float spot[3] = {0.0f, 0.0f, 0.0f};
+    R_Smoke_Reset();
+    Test_Check(R_Smoke_SpawnProfile(spot, mag60) && R_Smoke_SpawnProfile(spot, mag60_impact) &&
+                   R_Smoke_SpawnProfile(spot, rocket),
+               "muzzle wisp, impact dust and blast do not deduplicate across styles");
 }
 
-static void check_pool(void) {
+static void check_pool_and_validation(void) {
     static R_SmokeCloud clouds[R_SMOKE_PLUMES];
+    const R_SmokeProfile *rocket = R_Smoke_ProfileFor(1006);
     R_Smoke_Reset();
     for (int i = 0; i < R_SMOKE_PLUMES; ++i) {
         const float at[3] = {(float)i * 1000.0f, 0.0f, 0.0f};
-        Test_Check(R_Smoke_Spawn(at, 1.0f), "room");
+        Test_Check(R_Smoke_SpawnProfile(at, rocket), "room");
     }
     const float far[3] = {-5000.0f, 0.0f, 0.0f}, broken[3] = {INFINITY, 0.0f, 0.0f};
-    Test_Check(!R_Smoke_Spawn(far, 1.0f), "a full pool cuts no plume off");
-    Test_Check(!R_Smoke_Spawn(broken, 1.0f) && !R_Smoke_Spawn(far, 0.0f) && !R_Smoke_Spawn(far, NAN), "refusals");
+    Test_Check(!R_Smoke_SpawnProfile(far, rocket), "a full pool cuts no plume off");
+    Test_Check(!R_Smoke_SpawnProfile(broken, rocket) && !R_Smoke_SpawnProfile(far, nullptr), "invalid inputs refused");
+
+    R_SmokeProfile bad = *rocket;
+    bad.scale = 0.0f;
+    Test_Check(!R_Smoke_ValidateProfile(&bad), "zero scale refused");
+    bad = *rocket;
+    bad.alpha = 1.5f;
+    Test_Check(!R_Smoke_ValidateProfile(&bad), "alpha above 1 refused");
+    bad = *rocket;
+    bad.puffs = 0;
+    Test_Check(!R_Smoke_ValidateProfile(&bad), "zero puffs refused");
+    bad = *rocket;
+    bad.start_light[0] = NAN;
+    Test_Check(!R_Smoke_ValidateProfile(&bad), "non-finite colour refused");
+
     Test_Check(R_Smoke_Clouds(clouds, R_SMOKE_PLUMES) == 0, "nothing at the start");
     R_Smoke_Advance(0.5f);
     Test_Check(R_Smoke_Clouds(clouds, R_SMOKE_PLUMES) == R_SMOKE_PLUMES, "every plume shows");
     Test_Check(R_Smoke_Clouds(clouds, 3) == 3 && R_Smoke_Clouds(nullptr, 3) == 0, "no more than fit");
     R_Smoke_Advance(4.1f);
-    Test_Check(R_Smoke_Spawn(far, 1.0f), "room again");
+    Test_Check(R_Smoke_SpawnProfile(far, rocket), "room again");
 }
 
 static void check_near(void) {
@@ -186,29 +265,32 @@ static void check_shape(void) {
     }
 }
 
-/* Every explosion smokes, that of a grenade and of a rocket of a match too, which cast no light of their own. Energy bursts,
- * shells and flashes do not. */
-static void check_blast_types(void) {
-    static const unsigned blasts[] = {100, 1001, 1002, 1006, 1016, 1070, 1072, 1206};
-    size_t found = 0;
+/* Every explosion that shines emits a valid blast profile, and every cataloged profile validates cleanly. */
+static void check_all_profiles_valid(void) {
+    size_t blast_count = 0, total_count = 0;
     for (unsigned type = 0; type < 4096; ++type) {
-        const float scale = R_Smoke_BlastScale(type);
-        Test_Check(scale > 0.0f || !R_ShotIsBlast(type), "a blast that shines smokes");
-        if (scale == 0.0f)
+        const R_SmokeProfile *p = R_Smoke_ProfileFor(type);
+        if (R_ShotIsBlast(type))
+            Test_Check(p != nullptr && p->style == R_SMOKE_STYLE_BLAST, "every shining blast emits a blast profile");
+        if (!p)
             continue;
-        Test_Check(found < sizeof blasts / sizeof blasts[0] && blasts[found] == type, "a blast type");
-        ++found;
+        Test_Check(R_Smoke_ValidateProfile(p), "every cataloged profile is valid");
+        ++total_count;
+        if (p->style == R_SMOKE_STYLE_BLAST)
+            ++blast_count;
     }
-    Test_Check(found == sizeof blasts / sizeof blasts[0], "all blast types");
+    Test_Check(blast_count == 8, "all eight cartridge blast types map to blast profiles");
+    Test_Check(total_count >= 50, "all Rage Wars weapon families have smoke profiles");
 }
 
 int main(void) {
-    check_blast_types();
+    check_particles_toggle();
+    check_all_profiles_valid();
+    check_weapon_signatures();
     check_alpha();
     check_lifetime();
     check_tint();
-    check_size();
-    check_pool();
+    check_pool_and_validation();
     check_near();
     check_pull();
     check_shape();

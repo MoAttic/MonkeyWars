@@ -110,6 +110,9 @@ static bool lighting(void *user, int mode, bool weapon, bool prop, int shadow, b
 static void fog(void *user, int level) {
     (void)record(user, FOG, (uint64_t)(int64_t)level, 0, NULL, 0);
 }
+static void particles(void *user, int level) {
+    digest_number(&((Fake *)user)->digest, (uint64_t)(int64_t)level);
+}
 static void texture_interp(void *user, bool on) {
     digest_number(&((Fake *)user)->digest, on);
 }
@@ -149,7 +152,8 @@ static uint64_t live_sequence(unsigned char poison) {
     forget(&fake);
     SysLivePlatform platform = {&fake,        threading,  backend,        monitor, display,
                                 presentation, brightness, texture_filter, msaa,    lighting,
-                                fog,          texture_interp, fov,        mods,    textures_dirty};
+                                fog,          particles,  texture_interp, fov,     mods,
+                                textures_dirty};
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     Test_Check(cvars && Sys_CvarsRegister(cvars) == MOTECH_OK, "cvars");
     SysLive live;

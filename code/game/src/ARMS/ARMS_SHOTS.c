@@ -20,6 +20,7 @@
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 #include "pack_arms.h"
 #include "renderer/r_lights.h"
+#include "renderer/r_smoke.h"
 #include "qcommon/com_opaque.h"
 
 extern CCollisionInfo2_t g_particleCollisionProbeResult;
@@ -199,6 +200,109 @@ static void splash_body(LevelActor *body, SharedPlayer *owner, const Pack_Weapon
     hurt(body, owner, place, points, mode->splash_radius, HIT_BLAST);
 }
 
+static R_SmokeStyle smoke_style_of(Pack_SmokeStyle style) {
+    if (style == PACK_SMOKE_BLAST)
+        return R_SMOKE_STYLE_BLAST;
+    if (style == PACK_SMOKE_WISP)
+        return R_SMOKE_STYLE_WISP;
+    if (style == PACK_SMOKE_DUST)
+        return R_SMOKE_STYLE_DUST;
+    return R_SMOKE_STYLE_VAPOR;
+}
+
+static void fill_smoke_profile(R_SmokeStyle style, float scale, float alpha, float life, const float light_rgb[3],
+                               const float dark_rgb[3], R_SmokeProfile *out) {
+    const bool blast = style == R_SMOKE_STYLE_BLAST;
+    *out = (R_SmokeProfile){.style = style,
+                            .puffs = blast ? 5u : 2u,
+                            .scale = scale,
+                            .alpha = alpha,
+                            .life_min = fmaxf(0.05f, life * 0.72f),
+                            .life_max = life,
+                            .swell = fminf(life * 0.22f, blast ? 0.35f : 0.12f),
+                            .spread = blast ? 0.95f : 0.18f,
+                            .rise = blast ? 0.65f : 0.30f,
+                            .cool_seconds = life * 0.25f,
+                            .settle_seconds = life * 0.55f,
+                            .dedup_metres = blast ? 0.90f : 0.30f,
+                            .dedup_seconds = blast ? 0.25f : 0.08f};
+    for (int k = 0; k < 3; ++k) {
+        const float mid = 0.76f * 0.55f + light_rgb[k] * 0.45f;
+        const float end = blast ? 0.50f : 0.72f * 0.70f + light_rgb[k] * 0.30f;
+        const float mid_d = 0.30f * 0.55f + dark_rgb[k] * 0.45f;
+        const float end_d = blast ? 0.10f : 0.28f * 0.70f + dark_rgb[k] * 0.30f;
+        out->start_light[k] = light_rgb[k];
+        out->start_dark[k] = dark_rgb[k];
+        out->mid_light[k] = mid;
+        out->mid_dark[k] = mid_d;
+        out->end_light[k] = end;
+        out->end_dark[k] = end_d;
+    }
+}
+
+static bool build_authored_smoke(const Pack_WeaponSmoke *custom, R_SmokeProfile *out) {
+    if (custom->style == PACK_SMOKE_NONE)
+        return false;
+    float dark[3];
+    for (int k = 0; k < 3; ++k)
+        dark[k] = custom->has_dark_color ? custom->dark_color[k] : custom->color[k] * 0.35f;
+    fill_smoke_profile(smoke_style_of(custom->style), custom->scale, custom->alpha, custom->life, custom->color, dark, out);
+    if (custom->puffs > 0u)
+        out->puffs = custom->puffs;
+    if (custom->has_spread)
+        out->spread = custom->spread;
+    if (custom->has_rise)
+        out->rise = custom->rise;
+    return true;
+}
+
+static void emit_muzzle_smoke(const Pack_WeaponSpec *spec, const Pack_WeaponMode *mode, CVector3 place) {
+    R_SmokeProfile profile;
+    if (mode->muzzle_smoke.style != PACK_SMOKE_UNSET) {
+        if (build_authored_smoke(&mode->muzzle_smoke, &profile))
+            R_Smoke_SpawnProfile(&place.x, &profile);
+        return;
+    }
+    if (spec->suppressed || mode->kind == PACK_FIRE_MELEE)
+        return;
+    if (mode->kind == PACK_FIRE_BEAM) {
+        const float dark[3] = {mode->beam.color[0] * 0.35f, mode->beam.color[1] * 0.35f, mode->beam.color[2] * 0.35f};
+        fill_smoke_profile(R_SMOKE_STYLE_VAPOR, 0.26f, 0.32f, 0.65f, mode->beam.color, dark, &profile);
+    } else if (mode->kind == PACK_FIRE_EXPLOSIVE || mode->splash_radius > 0.0f) {
+        const float light_rgb[3] = {1.00f, 0.84f, 0.60f}, dark_rgb[3] = {0.52f, 0.36f, 0.22f};
+        fill_smoke_profile(R_SMOKE_STYLE_WISP, 0.38f, 0.38f, 0.90f, light_rgb, dark_rgb, &profile);
+    } else if ((mode->kind == PACK_FIRE_PROJECTILE || mode->kind == PACK_FIRE_HOMING) && mode->projectile.light.radius > 0.0f) {
+        const float *c = mode->projectile.light.color;
+        const float dark[3] = {c[0] * 0.35f, c[1] * 0.35f, c[2] * 0.35f};
+        fill_smoke_profile(R_SMOKE_STYLE_VAPOR, 0.26f, 0.30f, 0.65f, c, dark, &profile);
+    } else {
+        const float light_rgb[3] = {0.98f, 0.93f, 0.82f}, dark_rgb[3] = {0.46f, 0.43f, 0.38f};
+        fill_smoke_profile(R_SMOKE_STYLE_WISP, 0.22f, 0.28f, 0.60f, light_rgb, dark_rgb, &profile);
+    }
+    R_Smoke_SpawnProfile(&place.x, &profile);
+}
+
+static void emit_impact_smoke(const Pack_WeaponMode *mode, CVector3 place) {
+    R_SmokeProfile profile;
+    if (mode->impact_smoke.style != PACK_SMOKE_UNSET) {
+        if (build_authored_smoke(&mode->impact_smoke, &profile))
+            R_Smoke_SpawnProfile(&place.x, &profile);
+        return;
+    }
+    if (mode->kind == PACK_FIRE_EXPLOSIVE || mode->splash_radius > 0.0f) {
+        const float scale = fminf(fmaxf(mode->splash_radius * 0.32f, 0.85f), 2.0f);
+        const float light_rgb[3] = {1.00f, 0.80f, 0.50f}, dark_rgb[3] = {0.60f, 0.28f, 0.10f};
+        fill_smoke_profile(R_SMOKE_STYLE_BLAST, scale, 0.66f, 3.0f, light_rgb, dark_rgb, &profile);
+    } else if (mode->kind == PACK_FIRE_BEAM) {
+        const float dark[3] = {mode->beam.color[0] * 0.35f, mode->beam.color[1] * 0.35f, mode->beam.color[2] * 0.35f};
+        fill_smoke_profile(R_SMOKE_STYLE_VAPOR, 0.28f, 0.34f, 0.65f, mode->beam.color, dark, &profile);
+    } else {
+        const float light_rgb[3] = {0.92f, 0.86f, 0.74f}, dark_rgb[3] = {0.46f, 0.41f, 0.34f};
+        fill_smoke_profile(R_SMOKE_STYLE_DUST, 0.24f, 0.36f, 0.65f, light_rgb, dark_rgb, &profile);
+    }
+    R_Smoke_SpawnProfile(&place.x, &profile);
+}
+
 /**
  * Ends a shot at a place: its splash, its effect, its light and its sound.
  * @param owner Who fired.
@@ -210,6 +314,7 @@ static void splash_body(LevelActor *body, SharedPlayer *owner, const Pack_Weapon
 static void burst(SharedPlayer *owner, Arm *arm, uint32_t m, CVector3 place, float power) {
     const Pack_WeaponMode *mode = &arm->spec->modes[m];
     show(arm, m == 0 ? ARMS_PART_IMPACT : ARMS_PART_IMPACT_ALT, &mode->impact_fx, &mode->impact_light, R_LIGHT_SPARK, place);
+    emit_impact_smoke(mode, place);
     (void)Arms_Cue(arm, mode->splash_radius > 0.0f ? "explode" : "impact", place);
     if (!(mode->splash_radius > 0.0f))
         return;
@@ -360,6 +465,7 @@ void Arms_Fire(SharedPlayer *player, Arm *arm, uint32_t m, float power) {
     const MoTechVec3 way = lead_way(player, arm, mode, eye, looks);
     const CVector3 muzzle = Arms_Muzzle(player, arm);
     show(arm, m == 0 ? ARMS_PART_MUZZLE : ARMS_PART_MUZZLE_ALT, &mode->muzzle_fx, &mode->muzzle_light, R_LIGHT_MUZZLE, muzzle);
+    emit_muzzle_smoke(arm->spec, mode, muzzle);
     for (uint32_t pellet = 0; pellet < mode->pellets; ++pellet) {
         const float around = share(), out = share();
         const MoTechVec3 thrown = Arms_Spread(way, mode->spread, around, out);

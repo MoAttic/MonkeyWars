@@ -323,13 +323,13 @@ int main(void) {
                        !list.passes[0].fog.enabled && !list.passes[1].fog.enabled &&
                        list.passes[0].fog.color[2] == 0.3f && R_Validate(&list),
                    "fog level Off suppresses the fog of a draw");
-        Test_Check(R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC), "the fog level is set to Volumetric");
+        Test_Check(R_FogSetLevel(R_FOG_LEVEL_ENHANCED), "the fog level is set to Enhanced");
         R_Free(&list);
         R_Begin(&list, clear);
         Test_Check(R_BuildPasses(&list, &build, ptrs, 2, 640, 480, clear, R_TEXFILTER_THREE_POINT) &&
-                       list.passes[0].fog.enabled && list.passes[0].fog.mode == R_FOG_VOLUMETRIC &&
-                       list.passes[0].fog.near_plane > 0.0f && !list.passes[1].fog.enabled && R_Validate(&list),
-                   "fog level Volumetric makes the smooth fog of a draw");
+                       list.passes[0].fog.enabled && list.passes[0].fog.mode == R_FOG_ENHANCED &&
+                       list.passes[0].fog.near_plane == 0.2f && !list.passes[1].fog.enabled && R_Validate(&list),
+                   "fog level Enhanced keeps the authentic range of a draw");
         Test_Check(R_FogSetLevel(R_FOG_LEVEL_LINEAR), "the fog level is set back to On");
         R_Free(&list);
         R_Begin(&list, clear);

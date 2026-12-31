@@ -246,7 +246,7 @@ int main(void) {
     digests[n++] =
         det_agree(world_scenario, world_reset, &(World){det_case(1, 1), 1, R_FOG_LEVEL_OFF});
     digests[n++] =
-        det_agree(world_scenario, world_reset, &(World){det_case(1, 1), 1, R_FOG_LEVEL_VOLUMETRIC});
+        det_agree(world_scenario, world_reset, &(World){det_case(1, 1), 1, R_FOG_LEVEL_ENHANCED});
     det_distinct(digests, n, "another size, rate, split or fog level draws other bits");
     return 0;
 }

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* How far a bot sees, over the real game and renderer: to the far plane of the view of its target or of the region that
- * target stands in, or to where the fog of the r_fog level hides it, and never past either. A match of bots is the same
- * under Authentic and Dynamic lighting. */
+/* How far a bot sees, over the real game and renderer: across the full unfogged arena when fog is Off (even on short-fog
+ * levels such as Turok 1), and under Original or Enhanced fog to the far plane or where fog hides the target, never past
+ * either. Walls always block sight. A match of bots is the same under Authentic and Dynamic lighting. */
 #include "bot_world.h"
 
 #include "AI/NAV/SIGHT.H"
@@ -32,7 +32,7 @@ static struct {
 } s_level;
 static GameplayCamera s_view;
 
-/** Bot 0 looks at player 1 a distance ahead of it. */
+/** Bot 0 looks at player 1 a distance ahead of it. Starts with Original fog so far-plane bounds apply unless Off is set. */
 static void face(int fill, f32 distance) {
     Bot_WorldInit(fill, 2, 5);
     memset(&s_level, 0, sizeof s_level);
@@ -52,7 +52,7 @@ static void face(int fill, f32 distance) {
     bot_brains[0].target = NULL;
     R_RigClear();
     R_LightsSetMode(R_LIGHT_MODE_AUTHENTIC);
-    Test_Check(R_FogSetLevel(R_FOG_LEVEL_OFF), "the fog is Off");
+    Test_Check(R_FogSetLevel(R_FOG_LEVEL_LINEAR), "the fog is Original");
 }
 
 static s32 sees(void) {
@@ -110,20 +110,28 @@ static void test_fog(int fill) {
     bot_players[1].view = &s_view;
     s_view.fogNear = 900;
     s_view.farPlane = 1050.0f;
-    Test_Check(sees(), "with the fog Off the bot sees to the far plane");
-    Test_Check(R_FogSetLevel(R_FOG_LEVEL_LINEAR), "the fog is Original");
     Test_Check(Nav_SightLimit(&bot_players[1]) < 1000.0f && !sees() && !notices(), "the original fog hides the bot sooner");
 
     R_RigSet(&haze);
     Test_Check(fabsf(Nav_SightLimit(&bot_players[1]) - 590.0f) < 1.0f && !sees(), "so does the haze of the level");
     s_view.farPlane = 9000.0f;
     Bot_SetPosition(1, 0.0f, -2500.0f);
-    Test_Check(R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC), "the fog is Volumetric");
+    Test_Check(R_FogSetLevel(R_FOG_LEVEL_ENHANCED), "the fog is Enhanced");
     const f32 limit = Nav_SightLimit(&bot_players[1]);
-    Test_Check(limit > 600.0f && limit < 2500.0f && !sees(), "volumetric fog ends sight before a distant far plane");
+    Test_Check(limit > 550.0f && limit <= 600.0f && !sees(), "enhanced fog keeps the authentic level range");
     s_view.farPlane = 300.0f;
-    for (int level = R_FOG_LEVEL_OFF; level <= R_FOG_LEVEL_VOLUMETRIC; ++level)
-        Test_Check(R_FogSetLevel(level) && Nav_SightLimit(&bot_players[1]) <= 300.0f, "no fog level sees past the far plane");
+    for (int level = R_FOG_LEVEL_LINEAR; level <= R_FOG_LEVEL_ENHANCED; ++level)
+        Test_Check(R_FogSetLevel(level) && Nav_SightLimit(&bot_players[1]) <= 300.0f,
+                   "active fog levels never see past the far plane");
+
+    /* FOG OFF unlocks full-arena AI sight even on short-fog levels (e.g. Turok 1 farPlane 300), while walls still block. */
+    Test_Check(R_FogSetLevel(R_FOG_LEVEL_OFF), "the fog is Off");
+    Test_Check(isinf(Nav_SightLimit(&bot_players[1])) && sees() && notices(),
+               "with FOG OFF bots see across the full unfogged arena past short farPlane");
+    bot_wall_x = 10.0f;
+    Bot_SetPosition(1, 20.0f, -2500.0f);
+    Test_Check(!sees(), "walls still block line of sight when FOG is OFF");
+
     R_RigClear();
     (void)R_FogSetLevel(R_FOG_LEVEL_OFF);
 }
@@ -183,8 +191,8 @@ static MatchEnd play(int fill, int light, int fog, const R_Rig *rig) {
 /** One seed gives one match of 300 ticks, whichever way the level is lit and however often that changes. */
 static void test_lighting_changes_no_match(void) {
     static const R_Rig rigs[] = {{.fog_near = 100.0f, .fog_far = 450.0f}, {0}};
-    BotDigest hazy[R_FOG_LEVEL_VOLUMETRIC + 1];
-    for (int fog = R_FOG_LEVEL_OFF; fog <= R_FOG_LEVEL_VOLUMETRIC; ++fog) {
+    BotDigest hazy[R_FOG_LEVEL_ENHANCED + 1];
+    for (int fog = R_FOG_LEVEL_OFF; fog <= R_FOG_LEVEL_ENHANCED; ++fog) {
         for (size_t rig = 0; rig < sizeof rigs / sizeof *rigs; ++rig) {
             const MatchEnd authentic = play(BOT_FILL_A, R_LIGHT_MODE_AUTHENTIC, fog, &rigs[rig]);
             if (rig == 0)

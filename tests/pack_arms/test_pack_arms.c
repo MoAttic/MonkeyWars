@@ -35,6 +35,7 @@
 #include "qcommon/com_format.h"
 #include "qcommon/com_opaque.h"
 #include "renderer/r_lights.h"
+#include "renderer/r_smoke.h"
 #include "tests/test_check.h"
 
 enum { ZAPPER = PACK_WEAPON_FIRST, BOLT, BROKEN, TWIN, RAZOR };
@@ -114,7 +115,7 @@ MoTechVfs *Geometry_ModelsVfs(void) { return s_vfs; }
 static struct { uint32_t keys[64]; size_t count; } s_models;
 static uint32_t s_drawn_key; /* of the model that was drawn last */
 static float s_shown[16];    /* the matrix of its first joint */
-static int s_drawn, s_queued, s_lines, s_lights, s_sounds, s_supplied;
+static int s_drawn, s_queued, s_lines, s_lights, s_smokes, s_sounds, s_supplied;
 static char s_cues[512];
 static uint32_t s_random;
 static int s_high = 1; /* the option for the detail of the weapons */
@@ -206,6 +207,13 @@ void R_LightsAdd(float x, float y, float z, float radius, float r, float g, floa
     (void)x, (void)y, (void)z, (void)r, (void)g, (void)b, (void)intensity;
     Test_Check(radius >= 50.0f && flags != 0, "a light in world units with its kind");
     s_lights++;
+}
+bool R_Smoke_SpawnProfile(const float position[3], const R_SmokeProfile *profile) {
+    Test_Check(position != NULL && profile != NULL && profile->scale > 0.0f && profile->alpha > 0.0f &&
+                   profile->alpha <= 1.0f && profile->puffs >= 1u && profile->puffs <= R_SMOKE_PUFFS,
+               "pack weapon spawns a valid smoke profile");
+    s_smokes++;
+    return true;
 }
 void Scene_SampleWorldLighting(Shared_World *world, CVector3 *place, Shared_ParticleLighting *out) {
     (void)world, (void)place;
@@ -470,7 +478,8 @@ static void fires_at_once(void) {
     ticks(player, 1, HELD_FIRE);
     Test_Check(s_blows == 1 && near_to(s_damage, 12.0f) && s_blow_flags == 0x80, "one shot hurts the foe by its damage");
     Test_Check(rounds_of(player, ZAPPER) == 23 && Weapon_Held(player, ZAPPER)->loaded == 11, "and costs a round");
-    Test_Check(strstr(s_cues, "fire") && strstr(s_cues, "impact") && s_lights > 0, "it is heard and it shines");
+    Test_Check(strstr(s_cues, "fire") && strstr(s_cues, "impact") && s_lights > 0 && s_smokes >= 2,
+               "it is heard, shines and emits muzzle and impact smoke");
     PackArms_DrawLines();
     Test_Check(s_lines == 1, "its tracer shows");
     Test_Check(player->pitch < 0.0f && g_playerCountedShots[0] > 0, "it kicks the view up and counts");

@@ -77,7 +77,7 @@ int main(int argc, char **argv) {
     }
     /* Fog level, lights and the target size are inputs too. */
     FrameInput in = {width, height, 60, 1, true};
-    seen[count++] = run(&in, R_FOG_LEVEL_VOLUMETRIC, 0xA5);
+    seen[count++] = run(&in, R_FOG_LEVEL_ENHANCED, 0xA5);
     in.lights = false;
     seen[count++] = run(&in, R_FOG_LEVEL_LINEAR, 0xA5);
     in.lights = true;

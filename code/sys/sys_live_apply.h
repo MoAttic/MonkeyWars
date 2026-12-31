@@ -41,8 +41,10 @@ typedef struct SysLivePlatform {
     bool (*msaa)(void *user, unsigned samples, char *error, size_t capacity);
     /** Sets the frame's lights: the level mode, the weapon and prop switches, the shadow quality and the bump maps. */
     bool (*lighting)(void *user, int mode, bool weapon, bool prop, int shadow, bool bump, char *error, size_t capacity);
-    /** Sets the distance fog level: 0 Off, 1 On (the cartridge's linear fog), 2 Volumetric. */
+    /** Sets the distance fog level: 0 Off, 1 Original (linear fog), 2 Enhanced (range-matched haze). */
     void (*fog)(void *user, int level);
+    /** Sets the combat particles level: 0 Original, 1 Enhanced (per-weapon smoke, wisps, dust and vapors). */
+    void (*particles)(void *user, int level);
     /** Sets whether animated textures fade each image into the next. */
     void (*texture_interp)(void *user, bool on);
     /** Sets a field of view in degrees for one player, or for all when player is -1. Zero is the scene default. */

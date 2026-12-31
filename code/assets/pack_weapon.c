@@ -513,7 +513,8 @@ static bool throws(Pack_FireKind kind) {
  * @return True when it shows one of them.
  */
 static bool flashes(const Pack_WeaponMode *mode) {
-    return mode->muzzle_fx.seconds > 0.0f || mode->muzzle_light.radius > 0.0f || mode->beam.seconds > 0.0f;
+    const bool smoke = mode->muzzle_smoke.style != PACK_SMOKE_UNSET && mode->muzzle_smoke.style != PACK_SMOKE_NONE;
+    return mode->muzzle_fx.seconds > 0.0f || mode->muzzle_light.radius > 0.0f || mode->beam.seconds > 0.0f || smoke;
 }
 
 /**
@@ -585,7 +586,90 @@ static bool splash(const Reader *reader, const Com_Json *item, Pack_WeaponMode *
 }
 
 /**
- * Reads what a mode shows: its line, its effects and its lights.
+ * Reads optional shape and shadow overrides of a smoke profile.
+ * @param reader The reader.
+ * @param value The smoke object.
+ * @param key Either muzzle_smoke or impact_smoke.
+ * @param out Receives optional fields.
+ * @return True when every present optional field is valid.
+ */
+static bool read_smoke_optional(const Reader *reader, const Com_Json *value, const char *key, Pack_WeaponSmoke *out) {
+    if (Com_JsonContains(value, "dark_color")) {
+        if (!row(Com_JsonMember(value, "dark_color"), 3, 0.0, 1.0, out->dark_color))
+            return wrong(reader, "%s.dark_color is no colour", key);
+        out->has_dark_color = true;
+    }
+    if (Com_JsonContains(value, "puffs")) {
+        const Whole count = {"puffs", 1, 6, &out->puffs};
+        if (!wholes(reader, value, key, &count, 1))
+            return false;
+    }
+    if (Com_JsonContains(value, "spread")) {
+        const Number spread = {"spread", 0.0, 5.0, &out->spread};
+        if (!numbers(reader, value, key, &spread, 1))
+            return false;
+        out->has_spread = true;
+    }
+    if (Com_JsonContains(value, "rise")) {
+        const Number rise = {"rise", -3.0, 5.0, &out->rise};
+        if (!numbers(reader, value, key, &rise, 1))
+            return false;
+        out->has_rise = true;
+    }
+    return true;
+}
+
+/**
+ * Reads one smoke profile inside a mode's fx block.
+ * @param reader The reader.
+ * @param fx The fx object.
+ * @param key Either muzzle_smoke or impact_smoke.
+ * @param out Receives the profile.
+ * @return True when it is missing or valid.
+ */
+static bool read_smoke(const Reader *reader, const Com_Json *fx, const char *key, Pack_WeaponSmoke *out) {
+    static const char *const styles[] = {"none", "blast", "wisp", "dust", "vapor", nullptr};
+    static const char *const none_keys[] = {"style", nullptr};
+    static const char *const full_keys[] = {"style", "scale", "alpha", "life", "color", "dark_color", "puffs", "spread", "rise", nullptr};
+    if (!Com_JsonContains(fx, key))
+        return true;
+    const Com_Json *value = Com_JsonMember(fx, key);
+    if (!Com_JsonIsObject(value) || !Com_JsonContains(value, "style"))
+        return wrong(reader, "%s is no object with style", key);
+    const int style = word(styles, Com_JsonMember(value, "style"));
+    if (style < 0)
+        return wrong(reader, "%s.style is unknown", key);
+    out->style = (Pack_SmokeStyle)(PACK_SMOKE_NONE + style);
+    if (out->style == PACK_SMOKE_NONE)
+        return members(reader, value, key, none_keys, 1);
+    if (!members(reader, value, key, full_keys, 5))
+        return false;
+    const Number req[] = {{"scale", 0.05, 5.0, &out->scale}, {"alpha", 0.01, 1.0, &out->alpha}, {"life", 0.05, 10.0, &out->life}};
+    if (!numbers(reader, value, key, req, 3))
+        return false;
+    if (!row(Com_JsonMember(value, "color"), 3, 0.0, 1.0, out->color))
+        return wrong(reader, "%s.color is no colour", key);
+    return read_smoke_optional(reader, value, key, out);
+}
+
+/**
+ * Reads the optional fx block of a mode.
+ * @param reader The reader.
+ * @param item The mode.
+ * @param out Receives muzzle and impact smoke profiles.
+ * @return True when it is missing or valid.
+ */
+static bool read_fx(const Reader *reader, const Com_Json *item, Pack_WeaponMode *out) {
+    static const char *const keys[] = {"muzzle_smoke", "impact_smoke", nullptr};
+    if (!Com_JsonContains(item, "fx"))
+        return true;
+    const Com_Json *fx = Com_JsonMember(item, "fx");
+    return members(reader, fx, "fx", keys, 0) && read_smoke(reader, fx, "muzzle_smoke", &out->muzzle_smoke) &&
+           read_smoke(reader, fx, "impact_smoke", &out->impact_smoke);
+}
+
+/**
+ * Reads what a mode shows: its line, its effects, its lights and its optional smoke fx profiles.
  * @param reader The reader.
  * @param item The mode.
  * @param out Receives them.
@@ -596,8 +680,10 @@ static bool read_looks(const Reader *reader, const Com_Json *item, Pack_WeaponMo
         return false;
     if (!effect(reader, item, "muzzle_fx", &out->muzzle_fx) || !effect(reader, item, "impact_fx", &out->impact_fx))
         return false;
-    return light(reader, item, "muzzle_light", true, &out->muzzle_light) &&
-           light(reader, item, "impact_light", true, &out->impact_light);
+    if (!light(reader, item, "muzzle_light", true, &out->muzzle_light) ||
+        !light(reader, item, "impact_light", true, &out->impact_light))
+        return false;
+    return read_fx(reader, item, out);
 }
 
 /**
@@ -611,7 +697,7 @@ static bool read_looks(const Reader *reader, const Com_Json *item, Pack_WeaponMo
 static bool read_mode(const Reader *reader, const Com_Json *item, const Pack_WeaponSpec *spec, Pack_WeaponMode *out) {
     static const char *const keys[] = {"kind", "trigger", "damage", "head_multiplier", "limb_multiplier", "interval", "windup",
                                        "pellets", "spread", "range", "cost", "recoil", "splash", "projectile", "beam",
-                                       "muzzle_fx", "impact_fx", "muzzle_light", "impact_light", nullptr};
+                                       "muzzle_fx", "impact_fx", "muzzle_light", "impact_light", "fx", nullptr};
     static const char *const recoil_keys[] = {"pitch", "yaw", "kick", nullptr};
     if (!members(reader, item, "a mode", keys, 12))
         return false;

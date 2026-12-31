@@ -36,9 +36,9 @@ static void test_levels(void)
     CHECK(on.enabled && on.mode == R_FOG_LINEAR_DEPTH && on.near_plane == 0.5f && on.far_plane == 1.0f);
     CHECK(R_ValidateFog(&on));
 
-    CHECK(R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC) && R_FogGetLevel() == R_FOG_LEVEL_VOLUMETRIC);
+    CHECK(R_FogSetLevel(R_FOG_LEVEL_ENHANCED) && R_FogGetLevel() == R_FOG_LEVEL_ENHANCED);
     R_FogState smooth = R_FogResolve(&submitted);
-    CHECK(smooth.enabled && smooth.mode == R_FOG_VOLUMETRIC && smooth.near_plane > 0.0f && smooth.far_plane > 0.0f);
+    CHECK(smooth.enabled && smooth.mode == R_FOG_ENHANCED && smooth.near_plane == 0.5f && smooth.far_plane == 1.0f);
     CHECK(smooth.color[0] == submitted.color[0] && smooth.color[1] == submitted.color[1] &&
           smooth.color[2] == submitted.color[2] && smooth.mix == submitted.mix);
     CHECK(R_ValidateFog(&smooth));
@@ -50,7 +50,7 @@ static void test_levels(void)
 
     /* A draw that submitted no fog stays without fog at every level. */
     const R_FogState none = {0};
-    for (int level = R_FOG_LEVEL_OFF; level <= R_FOG_LEVEL_VOLUMETRIC; ++level) {
+    for (int level = R_FOG_LEVEL_OFF; level <= R_FOG_LEVEL_ENHANCED; ++level) {
         CHECK(R_FogSetLevel(level));
         CHECK(!R_FogResolve(&none).enabled);
     }
@@ -60,7 +60,7 @@ static void test_refuses_other_levels(void)
 {
     CHECK(R_FogSetLevel(R_FOG_LEVEL_LINEAR));
     CHECK(!R_FogSetLevel(-1));
-    CHECK(!R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC + 1));
+    CHECK(!R_FogSetLevel(R_FOG_LEVEL_ENHANCED + 1));
     CHECK(R_FogGetLevel() == R_FOG_LEVEL_LINEAR);
     R_FogSetLevel(R_FOG_LEVEL_OFF);
 }
@@ -78,8 +78,6 @@ static Fog uploaded(bool rig, const R_LightSet *set) {
     return (Fog){out[2], out[3], {out[4], out[5], out[6]}, out[7]};
 }
 
-static bool close_to(float a, float b) { return fabsf(a - b) <= 1e-6f * fabsf(b); }
-
 static void test_both_lightings_follow_the_level(void)
 {
     static const R_Rig levels[] = {{.fog_color = {0.5f, 0.6f, 0.7f}, .fog_near = 500, .fog_far = 3000},
@@ -91,7 +89,6 @@ static void test_both_lightings_follow_the_level(void)
         const R_LightSet set = {.rig_fog_color = {level->fog_color[0], level->fog_color[1], level->fog_color[2]},
                                 .rig_fog_near = level->fog_near,
                                 .rig_fog_far = level->fog_far};
-        const float density = 2.0f * 0.69314718f / (level->fog_near + level->fog_far);
 
         CHECK(R_FogSetLevel(R_FOG_LEVEL_OFF));
         CHECK(uploaded(false, &set).mode == 0.0f);
@@ -104,18 +101,18 @@ static void test_both_lightings_follow_the_level(void)
         CHECK(dynamic.mode == 4.0f && dynamic.near_at == level->fog_near && dynamic.far_at == level->fog_far);
         CHECK(dynamic.color[0] == level->fog_color[0] && dynamic.color[2] == level->fog_color[2]);
 
-        CHECK(R_FogSetLevel(R_FOG_LEVEL_VOLUMETRIC));
-        for (int rig = 0; rig < 2; ++rig) {
-            const Fog smooth = uploaded(rig != 0, &set);
-            CHECK(smooth.mode == 3.0f && close_to(smooth.near_at, density));
-            CHECK(smooth.color[2] == (rig ? level->fog_color[2] : cartridge.color[2]));
-        }
+        CHECK(R_FogSetLevel(R_FOG_LEVEL_ENHANCED));
+        const Fog auth_enh = uploaded(false, &set), dyn_enh = uploaded(true, &set);
+        CHECK(auth_enh.mode == 5.0f && auth_enh.near_at == cartridge.near_plane && auth_enh.far_at == cartridge.far_plane);
+        CHECK(auth_enh.color[2] == cartridge.color[2]);
+        CHECK(dyn_enh.mode == 3.0f && dyn_enh.near_at == level->fog_near && dyn_enh.far_at == level->fog_far);
+        CHECK(dyn_enh.color[0] == level->fog_color[0] && dyn_enh.color[2] == level->fog_color[2]);
     }
 
     /* A level without an atmosphere has no fog under its rig. */
     const R_LightSet bare = {0};
     R_RigClear();
-    for (int level = R_FOG_LEVEL_OFF; level <= R_FOG_LEVEL_VOLUMETRIC; ++level) {
+    for (int level = R_FOG_LEVEL_OFF; level <= R_FOG_LEVEL_ENHANCED; ++level) {
         CHECK(R_FogSetLevel(level));
         CHECK(uploaded(true, &bare).mode == 0.0f);
     }

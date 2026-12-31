@@ -641,21 +641,20 @@ static SDL_GPUColorTargetBlendState blend_state_of(uint32_t blend_mode) {
 /**
  * Picks the smallest fragment body that holds what a draw asks for: the glyph body for a glyph, the edge smoothing
  * body for its composite, the plain body for a
- * draw with no combiner program, no lights and no volumetric fog, the program body for a combiner program with neither, the
+ * draw with no combiner program and no lights, the program body for a combiner program with no lights, the
  * lit body of the shadow tier for a draw with lights and no program, and the whole body for the rest.
  *
  * @param state The draw's state.
  * @param lights The lights of the pass, or NULL when it is not lit.
- * @param volumetric_fog True when the pass draws volumetric fog.
  * @return The body.
  */
-static FragVariant fragment_variant_of(const R_DrawState *state, const R_LightSet *lights, bool volumetric_fog) {
+static FragVariant fragment_variant_of(const R_DrawState *state, const R_LightSet *lights) {
     if (state->combiner_mode == R_COMBINER_GLYPH)
         return FRAG_GLYPH;
     if (state->combiner_mode == R_COMBINER_FXAA)
         return FRAG_FXAA;
     const bool program = state->combiner_mode > R_COMBINER_DECAL;
-    if (volumetric_fog || (program && lights))
+    if (program && lights)
         return FRAG_FULL;
     if (!lights)
         return program ? FRAG_PROGRAM : FRAG_PLAIN;
@@ -1465,9 +1464,7 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch
                                                Sys_GpuBatchPlan *plan) {
     *plan = Sys_GpuPlanBatch(pass, batch, picture);
     const R_LightSet *light_set = pass->lit ? pass->lights : NULL;
-    const FragVariant variant =
-        fragment_variant_of(&plan->state, light_set,
-                            pass->fog.enabled && pass->fog.mode == R_FOG_VOLUMETRIC);
+    const FragVariant variant = fragment_variant_of(&plan->state, light_set);
     return get_pipeline(variant, plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode,
                         plan->state.blend_mode,
                         sys_sampler_slot(plan->state.sampler.wrap_u, plan->state.sampler.wrap_v, plan->sampler_filter));

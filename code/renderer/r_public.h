@@ -81,19 +81,15 @@ enum { R_COMBINE_SLOTS = 16 };
  * the factor, which an additive or multiply surface needs so it fades and does not glow. ALPHA scales the alpha by one
  * minus the factor and leaves the colour, for a blended surface that should fade out. */
 typedef enum { R_FOG_MIX_COLOR = 0, R_FOG_MIX_TO_BLACK = 1, R_FOG_MIX_ALPHA = 2 } R_FogMix;
-/* LINEAR_DEPTH is the cartridge's distance fog. VERTEX_FACTOR takes the factor from the vertex alpha. VOLUMETRIC is the
- * smooth exponential atmosphere: near_plane holds the density per world unit of view distance and far_plane the
- * falloff per world unit of height. Only R_FogResolve makes a volumetric state. */
+/* LINEAR_DEPTH is the cartridge's distance fog. VERTEX_FACTOR takes the factor from the vertex alpha. ENHANCED is the
+ * range-matched softened haze over the same authentic near and far bounds. Only R_FogResolve makes an enhanced state. */
 typedef enum {
     R_FOG_LINEAR_DEPTH = 0,
     R_FOG_VERTEX_FACTOR = 1,
-    R_FOG_VOLUMETRIC = 2
+    R_FOG_ENHANCED = 2
 } R_FogMode;
-/* The r_fog setting: Off draws no distance fog, On the linear fog, Volumetric the smooth atmosphere. */
-enum { R_FOG_LEVEL_OFF = 0, R_FOG_LEVEL_LINEAR = 1, R_FOG_LEVEL_VOLUMETRIC = 2 };
-/* Falloff per world unit of height of the Volumetric level, and its density per world unit of view distance for a draw
- * outside a level with an atmosphere, in millionths. */
-enum { R_FOG_VOLUMETRIC_DENSITY_PER_MILLION = 450, R_FOG_VOLUMETRIC_FALLOFF_PER_MILLION = 1500 };
+/* The r_fog setting: Off draws no distance fog, Linear the original N64 fog, Enhanced the range-matched softened haze. */
+enum { R_FOG_LEVEL_OFF = 0, R_FOG_LEVEL_LINEAR = 1, R_FOG_LEVEL_ENHANCED = 2 };
 typedef enum {
     R_CLEAR_NONE = 0,
     R_CLEAR_COLOR = 1u << 0u,

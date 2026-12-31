@@ -41,7 +41,8 @@ static const char *const k_lines_values[] = {"0", "240", "480", "720", "1080", n
 static const char *const k_renderer[] = {"SYSTEM DEFAULT", "VULKAN DEFAULT", "OPENGL", "SOFTWARE", nullptr};
 static const char *const k_renderer_values[] = {"auto", "vulkan", "opengl", "software", nullptr};
 static const char *const k_lighting[] = {"OFF (N64)", "ON", nullptr};
-static const char *const k_fog[] = {"OFF", "ORIGINAL", "VOLUMETRIC", nullptr};
+static const char *const k_fog[] = {"OFF", "ORIGINAL", "ENHANCED", nullptr};
+static const char *const k_particles[] = {"ORIGINAL", "ENHANCED", nullptr};
 static const char *const k_texture_motion[] = {"ORIGINAL", "SMOOTH", nullptr};
 static const char *const k_shadow[] = {"OFF", "LOW", "MEDIUM", "HIGH", nullptr};
 static const char *const k_weapons[] = {"HIGH", "ORIGINAL", "LOW", nullptr};
@@ -92,6 +93,7 @@ static const OptPresetValue k_n64_preset[] = {
     {"r_bumpMaps", "0"},
     {"r_shadowQuality", "0"},
     {"r_fog", "1"},
+    {"r_particles", "0"},
     {"r_texAnimInterp", "0"},
     {"g_weaponModels", "1"},
     {"r_aaMethod", "0"},
@@ -219,6 +221,7 @@ static const OptRow k_video_rows[] = {
     SEC_TOGGLE(1, "BUMP MAPPING:", "r_bumpMaps"),
     SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "SHADOW DETAIL:", "r_shadowQuality", k_shadow, nullptr),
     SEC_CHOICE(1, "FOG:", "r_fog", k_fog),
+    SEC_CHOICE(1, "PARTICLES:", "r_particles", k_particles),
     /* Tab 2: DETAIL */
     SEC_CHOICE(2, "MODEL DETAIL:", "g_weaponModels", k_weapons),
     SEC_OUTPUT(2, OPT_ROW_ANTIALIAS, "ANTIALIASING:", "r_aaMethod"),

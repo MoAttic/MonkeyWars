@@ -94,6 +94,7 @@
 #include "renderer/r_lights.h"
 #include "renderer/r_model.h"
 #include "renderer/r_plugin.h"
+#include "renderer/r_smoke.h"
 #include "renderer/r_smp.h"
 #include "sys_boot_font.h"
 #include "sys_commands.h"
@@ -1454,6 +1455,12 @@ static void live_fog(void *user, int level) {
         G_Fatal("r_fog level %d is outside the fog levels", level);
 }
 
+static void live_particles(void *user, int level) {
+    (void)user;
+    if (!R_Smoke_SetLevel(level))
+        G_Fatal("r_particles level %d is outside the particles levels", level);
+}
+
 static void live_texture_interp(void *user, bool on) {
     (void)user;
     R_ModelTextureInterpSet(on);
@@ -1538,6 +1545,7 @@ static bool live_start(void) {
                                       .msaa = live_msaa,
                                       .lighting = live_lighting,
                                       .fog = live_fog,
+                                      .particles = live_particles,
                                       .texture_interp = live_texture_interp,
                                       .fov = live_fov,
                                       .mods = live_mods,

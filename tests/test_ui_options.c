@@ -579,7 +579,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
         const char *name, *value;
     } want[] = {{"r_renderLines", "240"}, {SYS_CVAR_ASPECT_RATIO, "1"}, {"r_fov", "75"}, {SYS_CVAR_FPS_CAP, "30"},
                 {"r_levelDynamicLighting", "0"}, {"r_weaponDynamicLighting", "0"}, {"r_propDynamicLighting", "0"},
-                {"r_bumpMaps", "0"}, {"r_shadowQuality", "0"}, {"r_fog", "1"}, {"r_texAnimInterp", "0"},
+                {"r_bumpMaps", "0"}, {"r_shadowQuality", "0"}, {"r_fog", "1"}, {"r_particles", "0"}, {"r_texAnimInterp", "0"},
                 {"g_weaponModels", "1"}, {"r_aaMethod", "0"},
                 {"r_textureFilter", "0"}, {"r_renderScaleSmooth", "1"}, {MOTECH_CVAR_S_VOLUME, "0.8"},
                 {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"}, {"g_blood", "1"},
@@ -1181,12 +1181,12 @@ static void check_menus(bool threaded) {
     const OptRow *bright = row_named(20002, "BRIGHTNESS:", &id);
     Test_Check(bright && Options_RowValue(bright, text, sizeof text) == MOTECH_OK && !strcmp(text, "50%"),
                "brightness displays 50%");
-    /* FOG cycles OFF, ORIGINAL and VOLUMETRIC, starts VOLUMETRIC, and each step writes r_fog. */
+    /* FOG cycles OFF, ORIGINAL and ENHANCED, starts ENHANCED, and each step writes r_fog. */
     const OptRow *fog = row_named(20002, "FOG:", &id);
     Test_Check(fog && fog->kind == OPT_ROW_CHOICE && !strcmp(fog->cvar, "r_fog") &&
-                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "VOLUMETRIC") &&
+                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "2"),
-               "fog starts VOLUMETRIC with r_fog 2");
+               "fog starts ENHANCED with r_fog 2");
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
@@ -1196,13 +1196,30 @@ static void check_menus(bool threaded) {
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "1"),
                "fog steps to ORIGINAL");
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
-                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "VOLUMETRIC") &&
+                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "2"),
-               "fog steps to VOLUMETRIC");
+               "fog steps to ENHANCED");
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK &&
                    G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
                "fog steps back to OFF");
+
+    /* PARTICLES is a separate row on GRAPHICS cycling ORIGINAL and ENHANCED, starting ENHANCED. */
+    const OptRow *particles = row_named(20002, "PARTICLES:", &id);
+    Test_Check(particles && particles->section == 1 && particles->kind == OPT_ROW_CHOICE &&
+                   !strcmp(particles->cvar, "r_particles") &&
+                   Options_RowValue(particles, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED") &&
+                   !strcmp(motech_cvar_find(cvars, "r_particles")->string, "1"),
+               "particles starts ENHANCED with r_particles 1");
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
+                   Options_RowValue(particles, text, sizeof text) == MOTECH_OK && !strcmp(text, "ORIGINAL") &&
+                   !strcmp(motech_cvar_find(cvars, "r_particles")->string, "0"),
+               "particles steps to ORIGINAL without touching r_fog");
+    Test_Check(!strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"), "changing particles leaves r_fog unchanged");
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
+                   Options_RowValue(particles, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED") &&
+                   !strcmp(motech_cvar_find(cvars, "r_particles")->string, "1"),
+               "particles steps back to ENHANCED");
 
     /* MODEL DETAIL starts HIGH at g_weaponModels 0 and steps to ORIGINAL (1) and LOW (2). It is the one row of the setting. */
     static const char *const weapon_labels[] = {"HIGH", "ORIGINAL", "LOW"};

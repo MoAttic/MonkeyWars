@@ -31,6 +31,7 @@ static const struct {
     {"r_bumpMaps", SYS_LIVE_GRAPHICS},
     {"r_shadowQuality", SYS_LIVE_GRAPHICS},
     {"r_fog", SYS_LIVE_GRAPHICS},
+    {"r_particles", SYS_LIVE_GRAPHICS},
     {"r_texAnimInterp", SYS_LIVE_GRAPHICS},
     {"r_fov", SYS_LIVE_GRAPHICS},
     {"r_fov1", SYS_LIVE_GRAPHICS},

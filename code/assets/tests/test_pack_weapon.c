@@ -394,6 +394,55 @@ static void poses(void) {
 }
 
 /**
+ * Optional modes[].fx smoke profiles parse cleanly and reject malformed fields or muzzle smoke on a suppressed weapon.
+ */
+static void fx_profiles(void) {
+    char text[TEXT], why[256];
+    Pack_WeaponSpec spec;
+    const char *with_fx =
+        "\"muzzle_light\":{\"color\":[1,1,0],\"intensity\":3,\"radius\":5,\"seconds\":0.1},"
+        "\"fx\":{\"muzzle_smoke\":{\"style\":\"wisp\",\"scale\":0.22,\"alpha\":0.3,\"life\":0.6,\"puffs\":3,"
+        "\"spread\":0.15,\"rise\":0.35,\"color\":[0.95,0.92,0.86],\"dark_color\":[0.4,0.38,0.35]},"
+        "\"impact_smoke\":{\"style\":\"none\"}}";
+    swap(text, "\"muzzle_light\":{\"color\":[1,1,0],\"intensity\":3,\"radius\":5,\"seconds\":0.1}", with_fx);
+    Test_Check(parse(text, &spec, why) == MOTECH_OK, why);
+    Test_Check(spec.modes[0].muzzle_smoke.style == PACK_SMOKE_WISP && spec.modes[0].muzzle_smoke.puffs == 3 &&
+                   close_to(spec.modes[0].muzzle_smoke.scale, 0.22f) && spec.modes[0].muzzle_smoke.has_dark_color &&
+                   spec.modes[0].muzzle_smoke.has_spread && spec.modes[0].muzzle_smoke.has_rise,
+               "authored muzzle smoke profile parses with overrides");
+    Test_Check(spec.modes[0].impact_smoke.style == PACK_SMOKE_NONE && spec.modes[1].muzzle_smoke.style == PACK_SMOKE_UNSET,
+               "explicit none and omitted fx stay distinct");
+    Pack_WeaponFree(&spec);
+
+    /* Unknown style, missing required field and extra fields on style none are refused. */
+    swap(text, "\"muzzle_light\":{\"color\":[1,1,0],\"intensity\":3,\"radius\":5,\"seconds\":0.1}",
+         "\"fx\":{\"muzzle_smoke\":{\"style\":\"laser\",\"scale\":0.2,\"alpha\":0.3,\"life\":0.5,\"color\":[1,1,1]}}");
+    Test_Check(parse(text, &spec, why) == MOTECH_ERR_FORMAT, "unknown smoke style is refused");
+    swap(text, "\"muzzle_light\":{\"color\":[1,1,0],\"intensity\":3,\"radius\":5,\"seconds\":0.1}",
+         "\"fx\":{\"muzzle_smoke\":{\"style\":\"none\",\"scale\":0.2}}");
+    Test_Check(parse(text, &spec, why) == MOTECH_ERR_FORMAT, "style none refuses extra fields");
+    swap(text, "\"muzzle_light\":{\"color\":[1,1,0],\"intensity\":3,\"radius\":5,\"seconds\":0.1}",
+         "\"fx\":{\"muzzle_smoke\":{\"style\":\"wisp\",\"scale\":0.2,\"alpha\":0.3,\"life\":0.5}}");
+    Test_Check(parse(text, &spec, why) == MOTECH_ERR_FORMAT, "smoke without color is refused");
+
+    /* A suppressed weapon may not emit muzzle smoke, though style none is accepted. */
+    Test_Check(parse_use(USED("none", "bullets", "true"), FREE,
+                         FX_ARMS_MODE("hitscan", "single", "0",
+                                      ",\"fx\":{\"muzzle_smoke\":{\"style\":\"wisp\",\"scale\":0.2,\"alpha\":0.2,"
+                                      "\"life\":0.4,\"color\":[1,1,1]}}"),
+                         &spec, why) == MOTECH_ERR_FORMAT,
+               "suppressed weapon refuses muzzle smoke");
+    Test_Check(parse_use(USED("none", "bullets", "true"), FREE,
+                         FX_ARMS_MODE("hitscan", "single", "0",
+                                      ",\"fx\":{\"muzzle_smoke\":{\"style\":\"none\"},"
+                                      "\"impact_smoke\":{\"style\":\"dust\",\"scale\":0.2,\"alpha\":0.3,"
+                                      "\"life\":0.5,\"color\":[0.8,0.8,0.7]}}"),
+                         &spec, why) == MOTECH_OK,
+               why);
+    Pack_WeaponFree(&spec);
+}
+
+/**
  * Runs every check.
  * @return 0 when all hold.
  */
@@ -402,6 +451,7 @@ int main(void) {
     uses();
     refused();
     low_detail();
+    fx_profiles();
     poses();
     return 0;
 }

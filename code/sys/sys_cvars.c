@@ -130,6 +130,8 @@ static const SysCvarRow table[] = {
     TOGGLE("r_bumpMaps", "1"),
     RANGE("r_shadowQuality", "3", 0, 3),
     RANGE("r_fog", "2", 0, 2),
+    /* 0 draws original cartridge particles alone, 1 adds per-weapon smoke, wisps, impact dust and vapors. */
+    RANGE("r_particles", "1", 0, 1),
     /* 1 fades each image of an animated texture into the next, 0 steps through them as the original does. */
     TOGGLE("r_texAnimInterp", "1"),
     TOGGLE("r_showFps", "0"),

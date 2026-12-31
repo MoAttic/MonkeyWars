@@ -2,19 +2,53 @@
 #ifndef R_SMOKE_H
 #define R_SMOKE_H
 /**
- * @module The smoke that lingers after a blast: a plume of soft lumpy puffs that leaves the fire in its colour, cools to
- * grey, darkens to soot as the blast sprites of the cartridge do, and rises, swells and fades to nothing within four
- * seconds. All places and sizes are in game units.
+ * @module Per-weapon smoke, muzzle wisps, impact dust and energy vapors: data-driven plumes of soft lumpy puffs gated by
+ * the r_particles setting. All places and sizes are in game units; profile lengths are in metres and times in seconds.
  */
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 enum {
-    R_SMOKE_PLUMES = 32,
-    R_SMOKE_PUFFS = 6, /* of one plume */
+    R_SMOKE_PLUMES = 64,
+    R_SMOKE_PUFFS = 6, /* most puffs of one plume */
     R_SMOKE_MASK_SIZE = 64
 };
+
+/** The r_particles setting: Original draws only cartridge particles, Enhanced adds per-weapon smoke, wisps, dust and vapors. */
+enum { R_PARTICLES_ORIGINAL = 0, R_PARTICLES_ENHANCED = 1 };
+
+/** The visual category of a weapon effect plume. */
+typedef enum R_SmokeStyle {
+    R_SMOKE_STYLE_BLAST = 0, /* multi-puff expanding blast cloud */
+    R_SMOKE_STYLE_WISP = 1,  /* light drifting muzzle wisp */
+    R_SMOKE_STYLE_DUST = 2,  /* crisp short impact dust puff */
+    R_SMOKE_STYLE_VAPOR = 3, /* tinted energy or bio vapor */
+    R_SMOKE_STYLES
+} R_SmokeStyle;
+
+/** Data-driven profile describing one weapon smoke, wisp, impact dust or vapor signature. */
+typedef struct R_SmokeProfile {
+    R_SmokeStyle style;
+    uint32_t puffs;       /* 1 to R_SMOKE_PUFFS */
+    float scale;          /* size multiplier, above 0 */
+    float alpha;          /* peak opacity, 0 to 1 */
+    float life_min;       /* shortest puff life in seconds, above 0 */
+    float life_max;       /* longest puff life in seconds, at least life_min */
+    float swell;          /* fade-in time in seconds, above 0 */
+    float spread;         /* radial spread in metres, at least 0 */
+    float rise;           /* vertical drift in metres (negative sinks) */
+    float start_light[3]; /* initial highlight colour, 0 to 1 */
+    float start_dark[3];  /* initial shadow colour, 0 to 1 */
+    float mid_light[3];   /* mid-life highlight colour, 0 to 1 */
+    float mid_dark[3];    /* mid-life shadow colour, 0 to 1 */
+    float end_light[3];   /* late highlight colour, 0 to 1 */
+    float end_dark[3];    /* late shadow colour, 0 to 1 */
+    float cool_seconds;   /* start to mid colour ramp, at least 0 */
+    float settle_seconds; /* mid to end colour ramp, at least 0 */
+    float dedup_metres;   /* same-style spatial coalescing radius, at least 0 */
+    float dedup_seconds;  /* same-style temporal coalescing window, at least 0 */
+} R_SmokeProfile;
 
 /** The pictures of the smoke, R_SMOKE_MASK_SIZE squared intensity bytes each, zero along the border. */
 typedef enum R_SmokeMask {
@@ -38,22 +72,32 @@ typedef struct R_SmokeCloud {
     R_SmokePuff puffs[R_SMOKE_PUFFS];
 } R_SmokeCloud;
 
+/** Sets the particles level, one of R_PARTICLES_*. Values outside the range are refused and leave the level unchanged. */
+bool R_Smoke_SetLevel(int level);
+/** Returns the particles level in force (R_PARTICLES_ORIGINAL or R_PARTICLES_ENHANCED). */
+int R_Smoke_GetLevel(void);
 /** Drops every plume. */
 void R_Smoke_Reset(void);
-/** The scale of the plume an effect type leaves, by the size of its sprite on the cartridge. 0 for one that leaves none. */
-float R_Smoke_BlastScale(unsigned type);
+/** Checks whether every field of a smoke profile is finite and within its valid range. */
+bool R_Smoke_ValidateProfile(const R_SmokeProfile *profile);
+/** Returns the spawn smoke, wisp, dust or vapor profile for a cartridge effect type, or nullptr when it emits none. */
+const R_SmokeProfile *R_Smoke_ProfileFor(unsigned type);
+/** Returns the wall-impact dust or vapor profile for a cartridge shot type, or nullptr when it emits none. */
+const R_SmokeProfile *R_Smoke_ImpactProfileFor(unsigned type);
 /**
- * Starts a plume at a blast. scale 1 is a small blast.
- * @return False for a value that is not finite, a scale not above 0, a blast that a young plume covers already and a
- * full pool: a live plume is never cut off to make room.
+ * Starts a plume using a validated profile.
+ * @return False when particles are Original, any input is invalid, a young plume of the same style already covers the spot,
+ * or the pool is full: a live plume is never cut off to make room.
  */
-bool R_Smoke_Spawn(const float position[3], float scale);
+bool R_Smoke_SpawnProfile(const float position[3], const R_SmokeProfile *profile);
 /** Passes time. A step that is not above 0 does nothing. */
 void R_Smoke_Advance(float seconds);
-/** Writes the plumes that show, up to capacity, and returns their number. */
+/** Writes the plumes that show, up to capacity, and returns their number. Returns 0 when particles are Original. */
 size_t R_Smoke_Clouds(R_SmokeCloud *out, size_t capacity);
-/** The alpha of a puff of an age and a life in seconds: it swells from 0, then falls smoothly back to 0 at its life. */
+/** The alpha of a blast puff of an age and a life in seconds: it swells from 0, then falls smoothly back to 0 at its life. */
 float R_Smoke_Alpha(float age, float life);
+/** The alpha of a puff using an explicit swell duration and peak opacity. */
+float R_Smoke_AlphaWith(float age, float life, float swell, float peak_alpha);
 /** The share of its alpha a puff keeps at a depth before the eye: none up close, so no puff is cut off by the near plane or
  * covers the whole view, and all of it from a few steps away. */
 float R_Smoke_NearShare(float depth);

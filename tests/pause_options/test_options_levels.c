@@ -184,7 +184,7 @@ int main(void) {
     /* A choice row lands on the nearest label, and a cheat is on from one half. */
     const OptRow *fog = row_of(20002, "r_fog");
     Test_Check(fog && Options_RowSetLevel(fog, 1.0f) == MOTECH_OK && Options_RowValue(fog, text, sizeof text) == MOTECH_OK &&
-                   !strcmp(text, "VOLUMETRIC"),
+                   !strcmp(text, "ENHANCED"),
                "the top level is the last label");
     Test_Check(fog && Options_RowIndex(fog) == 2, "the row index reads the label");
     const OptRow *cheat = &Options_PageFind(20032)->rows[0];
@@ -199,7 +199,7 @@ int main(void) {
 
     /* A stepper turns back by one and wraps, a slider steps down and stops at its floor. */
     Test_Check(Options_RowSetLevel(fog, 0.0f) == MOTECH_OK && Options_RowAdjust(fog, -1) == MOTECH_OK &&
-                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "VOLUMETRIC"),
+                   Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED"),
                "a choice turns back past its first label");
     const OptRow *fps = row_of(20002, "r_showFps");
     Test_Check(fps && Options_RowSetLevel(fps, 1.0f) == MOTECH_OK && Options_RowAdjust(fps, -1) == MOTECH_OK &&

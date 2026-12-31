@@ -168,7 +168,7 @@ static void blocks(void) {
                "the composite reads the world picture and keeps its brightness");
     float camera[SYS_CAMERA_FLOATS];
     pass.fog.enabled = true;
-    pass.fog.mode = R_FOG_VOLUMETRIC;
+    pass.fog.mode = R_FOG_ENHANCED;
     Sys_GpuCameraUniforms(camera, &pass, nullptr);
     Test_Check(near(camera[18], 2) && near(camera[19], 1) && near(camera[36], 0) && near(camera[15], pass.projection.matrix[15]),
                "the camera block");

@@ -55,7 +55,7 @@ static inline uint32_t Sys_GpuLightsUsed(const R_LightSet *set, const R_Pass *pa
 }
 
 static inline float Sys_GpuCameraFog(const R_Pass *pass) {
-    if (pass->fog.mode == R_FOG_VOLUMETRIC)
+    if (pass->fog.mode == R_FOG_ENHANCED)
         return 2.0f;
     return pass->fog.mode == R_FOG_VERTEX_FACTOR ? 1.0f : 0.0f;
 }
@@ -63,8 +63,9 @@ static inline float Sys_GpuCameraFog(const R_Pass *pass) {
 /**
  * Writes the distance fog of one pass into the material block: parameters.zw, then the colour and the mode in fog_color.
  * The r_fog level is in pass->fog already, so both lighting modes follow it. A pass under the level rig takes the fog of
- * the level: its colour, and for On its near and far view distances. A level without an atmosphere has none.
- * The modes are 0 none, 1 linear in depth, 2 vertex factor, 3 volumetric and 4 linear in view distance.
+ * the level: its colour, and its near and far view distances. A level without an atmosphere has none.
+ * The modes are 0 none, 1 linear in depth, 2 vertex factor, 3 enhanced in view distance, 4 linear in view distance,
+ * and 5 enhanced in depth.
  * @param out The block, SYS_MATERIAL_FLOATS floats.
  * @param pass The pass.
  * @param set Light set of the pass, or NULL when it is not lit.
@@ -74,14 +75,14 @@ static inline void Sys_GpuFogUniforms(float *out, const R_Pass *pass, const R_Li
     float mode = 0.0f;
     float near_at = pass->fog.near_plane, far_at = pass->fog.far_plane;
     if (pass->fog.enabled && (!rig || set->rig_fog_far > set->rig_fog_near)) {
-        if (pass->fog.mode == R_FOG_VOLUMETRIC) {
-            mode = 3.0f;
+        if (pass->fog.mode == R_FOG_VERTEX_FACTOR) {
+            mode = 2.0f;
         } else if (rig) {
-            mode = 4.0f;
+            mode = pass->fog.mode == R_FOG_ENHANCED ? 3.0f : 4.0f;
             near_at = set->rig_fog_near;
             far_at = set->rig_fog_far;
         } else {
-            mode = pass->fog.mode == R_FOG_VERTEX_FACTOR ? 2.0f : 1.0f;
+            mode = pass->fog.mode == R_FOG_ENHANCED ? 5.0f : 1.0f;
         }
     }
     out[2] = near_at;

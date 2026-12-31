@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Steel cap prompt icons: the button pack (code/assets/ui/textures/ui/buttons) behind one lookup.
  * Every bound input, keyboard key, mouse button and Xbox, PlayStation, Switch or classic pad input, maps to one named
- * icon of the pack. An input the pack lacks draws as a blank steel cap holding its code, cut to 5 characters.
+ * icon of the pack. An input the pack lacks draws as a blank steel cap holding its label.
  * Pure C: no SDL. steel_pack.h loads the pack through the VFS. */
 #ifndef STEEL_CAPS_H
 #define STEEL_CAPS_H
@@ -21,7 +21,7 @@ extern "C" {
 
 enum {
     STEEL_CAP_H = 13,        /* every cap is 13 rows on the 320x240 grid */
-    STEEL_CODE_MAX = 5,      /* a blank cap shows at most 5 characters */
+    STEEL_CODE_MAX = 9,      /* a blank cap shows at most 9 characters */
     STEEL_NAME_MAX = 24,
     STEEL_CAP_MAX_W = 48,    /* widest cap in the pack or blank form */
     STEEL_BIND_KEYS_MAX = 8, /* keys read from the config for one prompt */
@@ -88,7 +88,8 @@ void steel_cap_for_prompt(InputFamily family, PromptGlyph glyph, SteelCap *out);
 int steel_cap_for_player(int present, InputFamily family, PromptGlyph glyph, const MoTechConfig *config,
                          SteelCap *out, PromptNoun *noun);
 
-/* Blank cap for any text: capitals, a character the font lacks becomes '?', first 5 characters kept. */
+/* Blank cap for any text: capitals, a character the font lacks becomes '?'. The label ends after STEEL_CODE_MAX
+ * characters, or before the one that would make the cap wider than STEEL_CAP_MAX_W. */
 void steel_cap_blank(const char *text, SteelCap *out);
 
 /* True when the pack holds this icon name. */

@@ -129,28 +129,63 @@ static void test_prompts_resolve_to_pack(void) {
         }
 }
 
+/* Every button of a generic pad reads as its own number: the space stays a space and the last digit is not cut. */
+static void test_generic_pad_buttons_read_apart(void) {
+    enum { BUTTONS = 16, WIDTH = STEEL_CAP_MAX_W, BYTES = WIDTH * STEEL_CAP_H * 4 };
+    static uint8_t px[BUTTONS][BYTES];
+    SteelCap caps[BUTTONS];
+    for (int i = 0; i < BUTTONS; ++i) {
+        char want[STEEL_NAME_MAX], key[STEEL_CAP_KEY_MAX];
+        check(snprintf(want, sizeof want, "BTN %d", i + 1) > 0, "a label is formatted");
+        steel_cap_blank(want, &caps[i]);
+        check(!caps[i].icon[0] && !strcmp(caps[i].code, want), want);
+        SteelCap pad, back;
+        check(steel_cap_for_pad_button(INPUT_FAMILY_GENERIC, i, &pad) == 0 && !strcmp(pad.code, want),
+              "the generic pad button shows the whole label");
+        check(steel_cap_key(&pad, key) == 0 && steel_cap_from_key(key, &back) == 0 && !strcmp(back.code, want),
+              "a label with a space survives its image key");
+        steel_cap_render(&caps[i], px[i], WIDTH, 1);
+        for (int k = 0; k < i; ++k)
+            check(strcmp(caps[i].code, caps[k].code) != 0 && memcmp(px[i], px[k], BYTES) != 0,
+                  "no two buttons show the same cap");
+    }
+    /* The space is clear steel between the word and the number, no question mark. */
+    SteelCap spaced, joined, asked;
+    steel_cap_blank("BTN 1", &spaced);
+    steel_cap_blank("BTN1", &joined);
+    steel_cap_blank("BTN?1", &asked);
+    int wide = 0, close = 0, h = 0;
+    steel_cap_size(&spaced, &wide, &h);
+    steel_cap_size(&joined, &close, &h);
+    check(wide > close, "the space has a width");
+    uint8_t a[BYTES] = {0}, b[BYTES] = {0};
+    steel_cap_render(&spaced, a, WIDTH, 1);
+    steel_cap_render(&asked, b, WIDTH, 1);
+    check(memcmp(a, b, BYTES) != 0, "a space is not drawn as a question mark");
+}
+
 static void test_blank_cap_truncation(void) {
     SteelCap c;
-    steel_cap_blank("ABCDEFGH", &c);
-    check(!c.icon[0] && !strcmp(c.code, "ABCDE"), "8 characters cut to 5");
+    steel_cap_blank("ABCDEFGHIJKL", &c);
+    check(!c.icon[0] && !strcmp(c.code, "ABCDEFGHI"), "12 characters cut to 9");
     steel_cap_blank("abc", &c);
     check(!strcmp(c.code, "ABC"), "short code kept, in capitals");
-    steel_cap_blank("12345", &c);
-    check(!strcmp(c.code, "12345"), "exactly 5 kept");
+    steel_cap_blank("123456789", &c);
+    check(!strcmp(c.code, "123456789"), "exactly 9 kept");
     steel_cap_blank("A~C@E!G", &c);
-    check(!strcmp(c.code, "A?C?E"), "a character the font lacks becomes ?");
+    check(!strcmp(c.code, "A?C?E?G"), "a character the font lacks becomes ?");
     steel_cap_blank("", &c);
     check(!strcmp(c.code, "?"), "empty text still draws a cap");
     steel_cap_blank(NULL, &c);
     check(!strcmp(c.code, "?"), "null text still draws a cap");
 
-    /* an unrecognized bound code draws as a blank cap of at most 5 characters */
-    check(steel_cap_for_key(30000, &c) == 0 && !c.icon[0] && !strcmp(c.code, "K3000"), "unknown key code cut to 5");
+    /* an unrecognized bound code draws as a blank cap that shows it */
+    check(steel_cap_for_key(30000, &c) == 0 && !c.icon[0] && !strcmp(c.code, "K30000"), "unknown key code");
     check(steel_cap_for_pad_button(INPUT_FAMILY_XBOX, 25, &c) == 0 && !strcmp(c.code, "B25"), "unknown pad button");
-    check(steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 12345, 1, &c) == 0 && !strcmp(c.code, "A1234"),
-          "unknown axis code cut to 5");
-    check(steel_cap_for_key_name("zzzzzzzz", &c) == 0 && !c.icon[0] && !strcmp(c.code, "ZZZZZ"),
-          "unknown key name cut to 5");
+    check(steel_cap_for_pad_axis(INPUT_FAMILY_XBOX, 12345, 1, &c) == 0 && !strcmp(c.code, "A12345+"),
+          "unknown axis code");
+    check(steel_cap_for_key_name("zzzzzzzzzzzz", &c) == 0 && !c.icon[0] && !strcmp(c.code, "ZZZZZZZZZ"),
+          "unknown key name cut to 9");
     check(steel_cap_for_key_name("", &c) == -1 && steel_cap_for_key_name(nullptr, &c) == -1,
           "nothing bound draws no cap");
 
@@ -170,10 +205,11 @@ static void test_blank_cap_truncation(void) {
     }
     check(opaque > w * h / 2, "blank cap body is opaque steel");
     check(ink > 4, "blank cap letters are drawn in the ink tone");
-    /* five wide letters make the widest cap, the widest a cap gets */
-    steel_cap_blank("WMWMW", &c);
+    /* a label of the widest letters ends before it is wider than the widest cap, and no letter is cut through */
+    steel_cap_blank("WMWMWMWMW", &c);
     steel_cap_size(&c, &w, &h);
-    check(w <= STEEL_CAP_MAX_W, "widest blank cap fits the widest cap size");
+    check(w <= STEEL_CAP_MAX_W && strlen(c.code) >= 5 && !strncmp(c.code, "WMWMWMWMW", strlen(c.code)),
+          "the widest label fits the widest cap");
 }
 
 static int render_opaque(const SteelCap *c, uint8_t *px, int *w) {
@@ -186,7 +222,7 @@ static int render_opaque(const SteelCap *c, uint8_t *px, int *w) {
     return n;
 }
 
-/* Gap 3: an input code outside the atlas draws a real blank cap of at most 5 characters, never an empty box. */
+/* Gap 3: an input code outside the atlas draws a real blank cap, never an empty box. */
 static void test_unknown_code_draws_pixels(void) {
     uint8_t a[STEEL_CAP_MAX_W * STEEL_CAP_H * 4], b[sizeof a];
     uint8_t empty[sizeof a] = {0};
@@ -202,7 +238,7 @@ static void test_unknown_code_draws_pixels(void) {
         default: status = steel_cap_for_mouse_button(12345, &c); break;
         }
         check(status == 0, "unknown input is not an icon");
-        check(!c.icon[0] && c.code[0] && strlen(c.code) <= 5, "unknown input has a code of 1 to 5 characters");
+        check(!c.icon[0] && c.code[0] && strlen(c.code) <= STEEL_CODE_MAX, "unknown input has a code of 1 to 9 characters");
         const int opaque = render_opaque(&c, a, &w);
         check(opaque > w * STEEL_CAP_H / 2, "unknown input cap has an opaque steel body");
         check(memcmp(a, empty, (size_t)w * STEEL_CAP_H * 4) != 0, "unknown input pixels differ from empty");
@@ -453,7 +489,7 @@ static void test_broken_input(void) {
     int w = 7, h = 7;
     steel_cap_size(NULL, &w, &h);
     check(w == 0 && h == 0, "no cap has no size");
-    check(steel_cap_for_binding("pad4294967296", &c) == 0 && !c.icon[0] && !strcmp(c.code, "PAD42"),
+    check(steel_cap_for_binding("pad4294967296", &c) == 0 && !c.icon[0] && !strcmp(c.code, "PAD429496"),
           "a pad number past every integer stays past the table");
     check(steel_cap_for_binding("pad-1", &c) == 0 && !c.icon[0], "a signed pad number is a key name, not a pad");
     check(steel_cap_for_binding("pad 3", &c) == 0 && !c.icon[0], "as is a spaced one");
@@ -511,6 +547,7 @@ int main(void) {
     test_mouse();
     test_pad_families();
     test_prompts_resolve_to_pack();
+    test_generic_pad_buttons_read_apart();
     test_blank_cap_truncation();
     test_unknown_code_draws_pixels();
     test_switch_playstation_xbox_sets();

@@ -303,6 +303,14 @@ static void check_cap(const SteelCap *cap) {
     CHECK(memchr(cap->code, 0, sizeof cap->code) && memchr(cap->icon, 0, sizeof cap->icon));
 }
 
+/** A label of the widest letter alone: as many as fit the widest cap, at most the longest label. */
+static bool holds_wide_letters(const SteelCap *cap) {
+    int w = 0;
+    steel_cap_size(cap, &w, nullptr);
+    const size_t length = strlen(cap->code);
+    return length > 0 && length <= STEEL_CODE_MAX && strspn(cap->code, "W") == length && w <= STEEL_CAP_MAX_W;
+}
+
 static void check_steel_caps(void) {
     load_pack();
     static char huge[HUGE_TEXT + 1];
@@ -313,9 +321,9 @@ static void check_steel_caps(void) {
     steel_cap_blank("", &cap);
     CHECK(!strcmp(cap.code, "?"));
     steel_cap_blank("\x01\x02\x1b\x80\xff\x7f", &cap);
-    CHECK(!strcmp(cap.code, "?????"));
+    CHECK(!strcmp(cap.code, "??????"));
     steel_cap_blank(huge, &cap);
-    CHECK(!strcmp(cap.code, "WWWWW"));
+    CHECK(holds_wide_letters(&cap));
     check_cap(&cap);
     steel_cap_blank("x", nullptr);
 
@@ -335,7 +343,7 @@ static void check_steel_caps(void) {
     }
     CHECK(steel_cap_for_key(4, nullptr) == -1);
     CHECK(steel_cap_for_key_name(nullptr, &cap) == -1 && steel_cap_for_key_name("", &cap) == -1);
-    CHECK(steel_cap_for_key_name(huge, &cap) == 0 && !strcmp(cap.code, "WWWWW"));
+    CHECK(steel_cap_for_key_name(huge, &cap) == 0 && holds_wide_letters(&cap));
     CHECK(steel_cap_for_binding(nullptr, &cap) == -1 && steel_cap_for_binding("", &cap) == -1);
     CHECK(steel_cap_for_binding("pad0", &cap) == 1 && !strcmp(cap.icon, "xbox_a"));
     static const char *const odd[] = {"pad",   "pad-1",         "pad 1",
@@ -346,7 +354,7 @@ static void check_steel_caps(void) {
     }
 
     static const char *const keys[] = {
-        "", "cap", "cap/", "cap/=", "cap/=SIXSIX", "cap/no_such_icon", "Cap/kb_enter", "cap/\x01"};
+        "", "cap", "cap/", "cap/=", "cap/=TENLETTERS", "cap/no_such_icon", "Cap/kb_enter", "cap/\x01"};
     for (size_t i = 0; i < COUNT(keys); i++)
         CHECK(steel_cap_from_key(keys[i], &cap) == -1);
     char key[STEEL_CAP_KEY_MAX];

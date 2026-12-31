@@ -224,7 +224,7 @@ static void test_cap_as_image_node(void) {
               !back.icon[0] && !strcmp(back.code, "LEFT"),
           "a blank cap key carries its code behind the literal mark");
     check(steel_cap_from_key("cap/no_such_icon", &back) == -1 && steel_cap_from_key("portrait", &back) == -1 &&
-              steel_cap_from_key("cap/=TOOLONG", &back) == -1,
+              steel_cap_from_key("cap/=TOOLONGTEXT", &back) == -1,
           "a key that names no icon, no cap or too long a code is refused");
     memset(&blank, 0, sizeof blank);
     check(steel_cap_key(&blank, key) == -1 && steel_cap_node(&blank, &node, key) == -1,

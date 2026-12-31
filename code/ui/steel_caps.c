@@ -69,10 +69,23 @@ static const SteelGlyphRec *glyph_of(const SteelPack *pack, char ch) {
     return NULL;
 }
 
+/* The clear steel left and right of the text of a blank cap, both sides together. */
+enum { BLANK_MARGIN = 8 };
+
+static int text_width(const SteelPack *pack, const char *code) {
+    int w = 0;
+    for (const char *p = code; *p; ++p) {
+        const SteelGlyphRec *g = glyph_of(pack, *p);
+        w += (g ? g->w : 0) + (p != code);
+    }
+    return w;
+}
+
 void steel_cap_blank(const char *text, SteelCap *out) {
     int n = 0;
     if (!out)
         return;
+    const SteelPack *pack = need_pack();
     memset(out, 0, sizeof *out);
     int follow = 0; /* UTF-8 bytes still owed to the character already counted */
     for (const char *p = text ? text : ""; *p && n < STEEL_CODE_MAX; ++p) {
@@ -89,7 +102,12 @@ void steel_cap_blank(const char *text, SteelCap *out) {
             follow = byte >= 0xC0u ? 1 : 0;
         const bool lower = byte >= 'a' && byte <= 'z';
         const char ch = (char)(lower ? byte - 'a' + 'A' : byte);
-        out->code[n++] = glyph_of(need_pack(), ch) ? ch : '?';
+        out->code[n] = glyph_of(pack, ch) ? ch : '?';
+        if (text_width(pack, out->code) + BLANK_MARGIN > STEEL_CAP_MAX_W) {
+            out->code[n] = '\0';
+            break;
+        }
+        ++n;
     }
     if (!n)
         out->code[0] = '?';
@@ -321,20 +339,11 @@ static const SteelIconRec *icon_rec(const SteelPack *pack, const char *name) {
     return at < 0 ? NULL : &pack->icons[at];
 }
 
-static int text_width(const SteelPack *pack, const char *code) {
-    int w = 0;
-    for (const char *p = code; *p; ++p) {
-        const SteelGlyphRec *g = glyph_of(pack, *p);
-        w += (g ? g->w : 0) + (p != code);
-    }
-    return w;
-}
-
 /* The width of a cap of one pack on the 240 line grid. */
 static int cap_width(const SteelPack *pack, const SteelCap *cap)
 {
     const SteelIconRec *rec = cap->icon[0] ? icon_rec(pack, cap->icon) : NULL;
-    return rec ? rec->w : text_width(pack, cap->code) + 8;
+    return rec ? rec->w : text_width(pack, cap->code) + BLANK_MARGIN;
 }
 
 void steel_cap_size(const SteelCap *cap, int *w, int *h) {

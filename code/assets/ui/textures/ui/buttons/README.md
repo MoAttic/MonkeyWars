@@ -33,9 +33,10 @@ Steel cap icon set in the game's palette. Generated from the icon pack assets.
 
 ## An input with no icon
 
-Fallback rule: use the steel cap with a code of the input, cut to 5 characters.
+Fallback rule: use the steel cap with a label of the input, at most 9 characters.
 
-1. Write the code in capitals. A character the font lacks becomes `?`. Keep the first 5 characters.
+1. Write the label in capitals. A character the font lacks becomes `?`. Keep the first 9 characters, or as many as
+   fit a cap 48 wide. A space is a glyph of two clear columns.
 2. Text width is the sum of the glyph widths plus one clear column between glyphs.
 3. Cap width is the text width plus 8. Draw `cap-left`, then `cap-middle` repeated, then `cap-right`.
 4. Lay the text centred, its top on row 3 of the 13. First lay it one row lower in the shade tone (30, 27, 24),

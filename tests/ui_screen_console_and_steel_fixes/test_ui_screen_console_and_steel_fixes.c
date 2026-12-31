@@ -200,9 +200,9 @@ static void blank_caps_count_characters(void) {
     steel_cap_blank("\xC3\x89x", &cap);
     check(strcmp(cap.code, "?X") == 0, "a two byte letter is one character");
     steel_cap_blank("\xE2\x86\x92\xF0\x9F\x8E\xAE"
-                    "abcd",
+                    "abcdefgh",
                     &cap);
-    check(strcmp(cap.code, "??ABC") == 0, "five characters are kept, not five bytes");
+    check(strcmp(cap.code, "??ABCDEFG") == 0, "nine characters are kept, not nine bytes");
     steel_cap_blank("\x80\x80", &cap);
     check(strcmp(cap.code, "??") == 0, "stray continuation bytes still show");
     steel_cap_blank("\x01\x7F", &cap);

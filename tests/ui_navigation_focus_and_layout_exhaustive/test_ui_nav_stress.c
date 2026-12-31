@@ -526,7 +526,7 @@ static void stress_caps(void) {
                                            "cap",
                                            "cap/",
                                            "cap/=",
-                                           "cap/=ABCDEF",
+                                           "cap/=ABCDEFGHIJ",
                                            "cap/no_such_icon",
                                            "cap/kb_enterkb_enterkb_enterkb_enter",
                                            "CAP/kb_a"};

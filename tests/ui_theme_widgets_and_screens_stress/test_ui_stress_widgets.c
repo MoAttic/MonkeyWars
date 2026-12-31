@@ -751,7 +751,7 @@ static void cap_lookups(void) {
     steel_cap_blank("", &cap);
     check(strcmp(cap.code, "?") == 0, "empty text is a question mark");
     steel_cap_blank("\xff\xfe\x80\xc3\xa9zzzzzzzz", &cap);
-    check(strlen(cap.code) == STEEL_CODE_MAX, "five characters are kept");
+    check(strlen(cap.code) == STEEL_CODE_MAX, "nine characters are kept");
 
     static char longest[5000];
     memset(longest, 'a', sizeof longest - 1);
@@ -792,7 +792,7 @@ static void cap_lookups(void) {
                                        "cap",
                                        "cap/",
                                        "cap/=",
-                                       "cap/=ABCDEF",
+                                       "cap/=ABCDEFGHIJ",
                                        "cap/nope",
                                        "kb_enter",
                                        "CAP/kb_enter",

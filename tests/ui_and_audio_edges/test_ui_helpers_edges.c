@@ -174,7 +174,7 @@ static void caps_take_any_text(void) {
     memset(longest, 'a', sizeof longest - 1);
     SteelCap cap;
     steel_cap_blank(longest, &cap);
-    CHECK(strcmp(cap.code, "AAAAA") == 0);
+    CHECK(strcmp(cap.code, "AAAAAAAAA") == 0);
     steel_cap_blank(nullptr, &cap);
     CHECK(strcmp(cap.code, "?") == 0);
     steel_cap_blank("", &cap);
@@ -207,7 +207,7 @@ static void cap_keys_refuse_what_they_did_not_write(void) {
                                       "CAP/kb_a",
                                       "cap/=",
                                       "cap/==x",
-                                      "cap/=ABCDEF",
+                                      "cap/=ABCDEFGHIJ",
                                       "cap/no_such_icon",
                                       "kb_a",
                                       "cap/kb_a ",
@@ -220,8 +220,8 @@ static void cap_keys_refuse_what_they_did_not_write(void) {
         CHECK(steel_cap_from_key(bad[i], &cap) == expected);
     }
     CHECK(steel_cap_from_key(nullptr, &cap) == -1 && steel_cap_from_key("cap/kb_a", nullptr) == -1);
-    CHECK(steel_cap_from_key("cap/=ABCDE", &cap) == 0 && strcmp(cap.code, "ABCDE") == 0);
-    CHECK(steel_cap_key(&cap, key) == 0 && strcmp(key, "cap/=ABCDE") == 0);
+    CHECK(steel_cap_from_key("cap/=ABCDEFGHI", &cap) == 0 && strcmp(cap.code, "ABCDEFGHI") == 0);
+    CHECK(steel_cap_key(&cap, key) == 0 && strcmp(key, "cap/=ABCDEFGHI") == 0);
     const SteelCap empty = {0};
     CHECK(steel_cap_key(&empty, key) == -1 && steel_cap_key(nullptr, key) == -1);
     CHECK(steel_cap_key(&cap, nullptr) == -1);

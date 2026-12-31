@@ -279,13 +279,13 @@ static uint32_t s_vert_count, s_tri_count;
 
 static uint32_t add_vert(float x, float y, float z) {
     float *v = s_verts[s_vert_count];
-    v[0] = x, v[1] = y, v[2] = z;
+    v[0] = -x, v[1] = y, v[2] = z; /* a pack is the mirror of the game in x */
     return s_vert_count++;
 }
 
 /* A quad whose front looks up, or back at the walker for a riser. The walker goes toward lower z. */
 static void add_quad(uint32_t far_left, uint32_t near_left, uint32_t near_right, uint32_t far_right) {
-    const uint32_t corners[2][3] = {{far_left, near_left, near_right}, {far_left, near_right, far_right}};
+    const uint32_t corners[2][3] = {{far_left, near_right, near_left}, {far_left, far_right, near_right}};
     memcpy(s_tris[s_tri_count], corners, sizeof corners);
     s_tri_count += 2;
 }

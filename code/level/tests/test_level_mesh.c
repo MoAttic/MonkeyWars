@@ -7,7 +7,7 @@
 #include "level/level_mesh.h"
 #include "motech/status.h"
 
-/* Metres. A floor of 4 by 4 at height 0, a wall on its x = 0 side, a lower floor past its x = 4 side, and a sheet of
+/* Metres of the pack, which the game holds at -x. A floor of 4 by 4 at height 0, a wall on its x = 0 side, a lower floor past its x = 4 side, and a sheet of
  * a surface that is not solid. The z sides drop into nothing. */
 static float s_verts[][3] = {{0, 0, 0},   {4, 0, 0},  {4, 0, 4},  {0, 0, 4},  {0, 2, 0},  {0, 2, 4},
                              {4, -2, -1}, {8, -2, -1}, {8, -2, 5}, {4, -2, 5}};
@@ -32,7 +32,7 @@ static int walls_over_bank(float depth, bool wet, float water_y) {
     LevelMesh *mesh = nullptr;
     CHECK(LevelMesh_Create(&file, &mesh) == MOTECH_OK);
     if (!mesh) return -1;
-    const float low[3] = {199, 1, 50}, high[3] = {201, 100, 150};
+    const float low[3] = {-201, 1, 50}, high[3] = {-199, 100, 150};
     uint32_t found[8];
     const int walls = (int)LevelMesh_Query(mesh, low, high, true, found, 8);
     LevelMesh_Destroy(mesh);
@@ -51,7 +51,7 @@ static int walls_at_step(float rise) {
     LevelMesh *mesh = nullptr;
     CHECK(LevelMesh_Create(&file, &mesh) == MOTECH_OK);
     if (!mesh) return -1;
-    const float low[3] = {199, 1, 50}, high[3] = {200, 100, 150};
+    const float low[3] = {-200, 1, 50}, high[3] = {-199, 100, 150};
     uint32_t found[32];
     const size_t count = LevelMesh_Query(mesh, low, high, true, found, 32);
     int walls = 0;
@@ -73,7 +73,7 @@ static float wall_top(float height, float x) {
     LevelMesh *mesh = nullptr;
     CHECK(LevelMesh_Create(&file, &mesh) == MOTECH_OK);
     if (!mesh) return -1.0f;
-    const float low[3] = {x - 1, 1, -1}, high[3] = {x + 1, 140, 1};
+    const float low[3] = {-x - 1, 1, -1}, high[3] = {-x + 1, 140, 1};
     uint32_t found[16];
     const size_t count = LevelMesh_Query(mesh, low, high, true, found, 16);
     float top = 0.0f;
@@ -99,13 +99,13 @@ static bool wall_beside_floor(float crack, float z) {
     LevelMesh *mesh = nullptr;
     CHECK(LevelMesh_Create(&file, &mesh) == MOTECH_OK);
     if (!mesh) return false;
-    const float low[3] = {199, 1, z - 1}, high[3] = {200, 100, z + 1};
+    const float low[3] = {-200, 1, z - 1}, high[3] = {-199, 100, z + 1};
     uint32_t found[16];
     const size_t count = LevelMesh_Query(mesh, low, high, true, found, 16);
     bool wall = false;
     for (size_t i = 0; i < count && i < 16; ++i) {
         const LevelTriangle *tri = LevelMesh_Triangle(mesh, found[i]);
-        wall = wall || (tri->wall && tri->normal[0] < -0.9f);
+        wall = wall || (tri->wall && tri->normal[0] > 0.9f); /* it faces the floor, at -x */
     }
     LevelMesh_Destroy(mesh);
     return wall;
@@ -163,10 +163,10 @@ int main(void) {
     }
     CHECK(south == 16 && north == 16 && other == 0); /* two triangles for each half metre */
 
-    const float over[3] = {120, 50, 90}, under[3] = {120, -50, 90};
+    const float over[3] = {-120, 50, 90}, under[3] = {-120, -50, 90};
     CHECK(LevelMesh_Blocked(mesh, over, under) && LevelMesh_Blocked(mesh, under, over));
     /* A wall on an open edge is not seen. */
-    const float inside[3] = {100, 50, 10}, outside[3] = {100, 50, -100};
+    const float inside[3] = {-100, 50, 10}, outside[3] = {-100, 50, -100};
     CHECK(!LevelMesh_Blocked(mesh, inside, outside));
     LevelMesh_Destroy(mesh);
     return failures != 0;

@@ -28,7 +28,7 @@ enum { COIN_RIM, COIN_ENAMEL, COIN_PICTURE, COIN_MATERIALS };
 
 /** The outline of the 50 medals of the cartridge: the first column of each row and the one past its last. */
 static const uint8_t k_outline[AWARD_ART_HIGH][2] = {{7, 9},  {5, 12}, {3, 13}, {2, 14}, {1, 15}, {1, 16}, {0, 16}, {0, 16}, {0, 16},
-                                                     {0, 16}, {0, 16}, {0, 16}, {0, 16}, {1, 16}, {1, 15}, {2, 14}, {4, 13}, {6, 11}};
+                                                     {0, 16}, {0, 16}, {0, 16}, {0, 16}, {1, 16}, {2, 15}, {2, 14}, {4, 13}, {6, 11}};
 
 /** The steel of a ball with no colour of its own. */
 static const uint8_t k_ball[3] = {158, 162, 170};

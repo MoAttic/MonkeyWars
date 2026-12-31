@@ -156,12 +156,9 @@ static void uses(void) {
         {USED("none", "melee", "false") TURNS, FREE, SWING "," COSTS("hitscan", "0", ""), "all melee"},
         {USED("none", "thrown", "false") TURNS, FREE, THROW "," COSTS("homing", "0", FX_ARMS_SHOT("720") ATTACK("throw")), "all projectile"},
         {USED("none", "thrown", "false") TURNS, FREE, THROW "," LOB, "turn_rate"},
-        {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ""), "swing or stab for melee"},
-        {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ATTACK("throw")), "swing or stab for melee"},
-        {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ATTACK("kick")), "attack is no swing"},
-        {USED("none", "thrown", "false"), FREE, COSTS("projectile", "0", FX_ARMS_SHOT("0") ATTACK("stab")), "for melee alone"},
-        {USED("none", "thrown", "false"), FREE, COSTS("projectile", "0", FX_ARMS_SHOT("720")), "throw for a boomerang"},
-        {USED("bullets", "bullets", "false"), FED, COSTS("hitscan", "1", ATTACK("throw")), "without a projectile"},
+        {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ""), "attack is missing"},
+        {USED("none", "melee", "false"), FREE, COSTS("melee", "0", ATTACK("kick")), "attack is no shot"},
+        {USED("none", "thrown", "false"), FREE, COSTS("projectile", "0", FX_ARMS_SHOT("720")), "attack is missing"},
         {USED("none", "melee", "true"), FREE, SWING, "suppressed"},
         {USED("none", "melee", "false"), FED, SWING, "ammo holds an unknown field"},
         {USED("cells", "cells", "false"), FED, SHOOT, "ammo holds an unknown field"},
@@ -185,23 +182,55 @@ static void uses(void) {
             (void)fprintf(stderr, "the reason is: %s\n", why);
         Test_Check(strstr(why, bad[i].why) != nullptr, bad[i].why);
     }
-    static const struct { const char *use, *mode; Pack_Attack attack; } moves[] = {
-        {USED("none", "melee", "false"), SWING, PACK_ATTACK_SWING},
-        {USED("none", "melee", "false"), STAB, PACK_ATTACK_STAB},
-        {USED("none", "thrown", "false"), THROW, PACK_ATTACK_THROW},
-        {USED("none", "thrown", "false"), LOB, PACK_ATTACK_THROW},
-        {USED("none", "thrown", "false"), COSTS("projectile", "0", FX_ARMS_SHOT("0")), PACK_ATTACK_SHOT},
-    };
-    for (size_t i = 0; i < sizeof moves / sizeof *moves; ++i) {
-        Test_Check(parse_use(moves[i].use, FREE, moves[i].mode, &spec, why) == MOTECH_OK, why);
-        Test_Check(spec.modes[0].attack == moves[i].attack, "a mode says how the body uses it");
-        Pack_WeaponFree(&spec);
-    }
     Test_Check(Pack_AmmoReserved("none") && Pack_AmmoReserved("melee") && Pack_AmmoReserved("power") && !Pack_AmmoReserved("cells"),
                "the contract keeps its own words");
     Test_Check(Pack_AmmoStoreOf("explosives") == PACK_AMMO_EXPLOSIVES && Pack_AmmoStoreOf("none") == PACK_AMMO_NONE &&
                    Pack_AmmoStoreOf("cells") == PACK_AMMO_NONE,
                "a pool falls back to a store of the game alone");
+}
+
+/**
+ * A mode of every kind takes every class of attack, and is a shot without one where it may leave it out.
+ */
+static void attacks(void) {
+    static const struct { const char *use, *head, *tail; bool owed; } kinds[] = {
+        {USED("none", "energy", "false"), "hitscan", "", false},
+        {USED("none", "energy", "false"), "beam", ",\"beam\":{\"color\":[1,1,0,1],\"width\":0.02,\"seconds\":0.05}", false},
+        {USED("none", "thrown", "false"), "projectile", FX_ARMS_SHOT("0"), false},
+        {USED("none", "thrown", "false"), "homing", FX_ARMS_SHOT("720"), false},
+        {USED("none", "thrown", "false"), "explosive", FX_ARMS_SHOT("0"), false},
+        {USED("none", "melee", "false"), "melee", "", true},
+        {USED("none", "thrown", "false"), "projectile", FX_ARMS_SHOT("720"), true}, /* a boomerang */
+    };
+    static const struct { const char *field; Pack_Attack attack; } classes[] = {
+        {ATTACK("shot"), PACK_ATTACK_SHOT},   {ATTACK("swing"), PACK_ATTACK_SWING}, {ATTACK("stab"), PACK_ATTACK_STAB},
+        {ATTACK("throw"), PACK_ATTACK_THROW}, {"", PACK_ATTACK_SHOT},
+    };
+    Pack_WeaponSpec spec;
+    char why[256];
+    for (size_t k = 0; k < sizeof kinds / sizeof *kinds; ++k) {
+        for (size_t c = 0; c < sizeof classes / sizeof *classes; ++c) {
+            char mode[TEXT];
+            Test_Check(Com_Format(mode, sizeof mode, COSTS("%s", "0", "%s%s"), kinds[k].head, kinds[k].tail, classes[c].field),
+                       "the mode fits");
+            const bool refuses = kinds[k].owed && classes[c].field[0] == '\0';
+            const int status = parse_use(kinds[k].use, FREE, mode, &spec, why);
+            Test_Check(status == (refuses ? MOTECH_ERR_FORMAT : MOTECH_OK), mode);
+            Test_Check(refuses ? strstr(why, "attack is missing") != nullptr : spec.modes[0].attack == classes[c].attack,
+                       "a mode says how the body uses it");
+            Pack_WeaponFree(&spec);
+        }
+    }
+    static const struct { const char *use, *modes; Pack_Attack first, second; } pairs[] = {
+        {USED("none", "melee", "false") TURNS, SWING "," STAB, PACK_ATTACK_SWING, PACK_ATTACK_STAB},
+        {USED("none", "energy", "false") TURNS, COSTS("hitscan", "0", ATTACK("stab")) "," COSTS("hitscan", "0", ATTACK("throw")),
+         PACK_ATTACK_STAB, PACK_ATTACK_THROW},
+    };
+    for (size_t i = 0; i < sizeof pairs / sizeof *pairs; ++i) {
+        Test_Check(parse_use(pairs[i].use, FREE, pairs[i].modes, &spec, why) == MOTECH_OK, why);
+        Test_Check(spec.modes[0].attack == pairs[i].first && spec.modes[1].attack == pairs[i].second, "each mode names its own");
+        Pack_WeaponFree(&spec);
+    }
 }
 
 /**
@@ -532,6 +561,7 @@ static void fx_profiles(void) {
 int main(void) {
     whole();
     uses();
+    attacks();
     refused();
     buttons();
     low_detail();

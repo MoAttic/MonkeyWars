@@ -195,6 +195,25 @@ static void strikes(FighterPose *pose) {
         CHECK(near(FighterPose_Fist(pose), 0.0f));
     }
 
+    /* what is held does not say the move: the class of each counted attack does, so one weapon of two modes changes between them */
+    input = STANDING;
+    input.shots = 1;
+    input.attack = PACK_ATTACK_SWING;
+    (void)after(pose, input, 0.01f);
+    CHECK(FighterPose_Step(pose, &input, 0.1f) == MOTECH_OK);
+    input.shots = 2;
+    input.attack = PACK_ATTACK_STAB;
+    CHECK(FighterPose_Step(pose, &input, 0.01f) == MOTECH_OK);
+    CHECK(FighterPose_Step(pose, &input, 0.1f) == MOTECH_OK);
+    CHECK(near(turn(joints[FIXTURE_ARM].rotation, 2), 0.6f));
+    CHECK(near(turn(joints[FIXTURE_ARM].rotation, 1), 0.0f));
+    CHECK(near(FighterPose_Fist(pose), 0.0f));
+    input.shots = 3;
+    input.attack = PACK_ATTACK_THROW;
+    CHECK(FighterPose_Step(pose, &input, 0.01f) == MOTECH_OK);
+    CHECK(FighterPose_Step(pose, &input, 0.1f) == MOTECH_OK);
+    CHECK(near(turn(joints[FIXTURE_ARM].rotation, 0), -1.2f));
+
     /* a move that is longer than the time to the next attack is over by then */
     input = STANDING;
     input.shots = 1;

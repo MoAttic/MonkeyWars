@@ -86,7 +86,7 @@
   "required": ["kind", "trigger", "damage", "head_multiplier", "limb_multiplier", "interval", "windup", "pellets", "spread", "range", "cost", "recoil"], "properties": {
   "ammo_pool": {"type": "string", "pattern": "[a-z0-9][a-z0-9_-]{0,63}", "description": "The other pool that the second mode of an ammo_swap draws on, given there alone."},
   "kind": {"type": "string", "enum": ["hitscan", "projectile", "beam", "melee", "homing", "explosive"], "description": "projectile, homing and explosive need projectile, and explosive needs splash. beam needs beam."},
-  "attack": {"type": "string", "enum": ["swing", "stab", "throw"], "description": "The move that the body of the fighter makes, which every melee mode and every boomerang names."},
+  "attack": {"type": "string", "enum": ["shot", "swing", "stab", "throw"], "description": "The body's move, shot when missing, which any mode may name and melee and boomerang modes must name."},
   "trigger": {"type": "string", "enum": ["single", "auto", "spin", "charge", "draw"], "description": "How the button of the mode fires, as docs/ModPackWeaponModes.md describes each word."},
   "damage": {"type": "number", "minimum": 0, "maximum": 1000, "description": "Of one pellet or one projectile, and of a beam in one interval."},
   "head_multiplier": {"type": "number", "minimum": 0, "maximum": 10},

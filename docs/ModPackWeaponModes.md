@@ -11,7 +11,7 @@ does, see [Buttons](#buttons). A weapon of one mode leaves the field out, and a 
 |---|---|
 | `kind` | `hitscan`, `projectile`, `beam`, `melee`, `homing` or `explosive` |
 | `trigger` | `single` fires once a press, `auto` while held, `spin` while held after `windup`, `charge` as it is let go, with the damage in the share of `windup` that was held, `draw` as a [bow](#bows) |
-| `attack` | the move of the body: `swing`, `stab` or `throw`, see [Attacks](#attacks). Without it the mode is a shot |
+| `attack` | the move of the body: `shot`, `swing`, `stab` or `throw`, see [Attacks](#attacks). Without it the mode is a shot |
 | `damage` | health points of one pellet or projectile, and of a beam in one `interval` |
 | `head_multiplier`, `limb_multiplier` | the factors on the head and on arms and legs |
 | `interval`, `windup` | seconds between two shots, and seconds to wind up, 0 for `single` and `auto` |
@@ -56,17 +56,18 @@ drawing drops the draw, and no arrow leaves. The same holds for a `charge`.
 
 ## Attacks
 
-`attack` groups the weapons by how a body uses them. A fighter brings one [move](PackCharacters.md) for each class, so every fighter
-uses every weapon of the class, whatever pack each comes from.
+`attack` is the move that the body makes as the mode attacks. A fighter brings one [move](PackCharacters.md) for each word, so
+every fighter uses every weapon, whatever pack each comes from. A mode of any `kind` may name any of them.
 
 | `attack` | Move | For |
 |---|---|---|
+| `shot` | the body kicks as from a gun | guns, bows and what is aimed |
 | `swing` | the weapon sweeps across the body | blades, axes, clubs and claws |
 | `stab` | the weapon is thrust ahead | spears and what hurts with its point alone |
 | `throw` | the arm goes back over the shoulder and forward | what leaves the hand itself, as a boomerang or a grenade does |
 
-- A `melee` mode is a `swing` or a `stab`, and it has to say which.
-- A boomerang is a `throw`. Another `projectile`, `homing` or `explosive` mode may be one. A gun and a bow are not.
-- A `hitscan` or `beam` mode has no `attack`.
+- A mode without `attack` is a `shot`.
+- A `melee` mode and a boomerang have to say their `attack`.
+- Each mode of a weapon of two names its own.
 
 A move that lasts longer than `interval` plays faster, so it is over by the next attack.

@@ -82,7 +82,9 @@ static int count_read(const MoTechFs *fs, const char *config_dir, uint32_t *coun
 
 int Sys_SupportBoot(const MoTechFs *fs, const char *config_dir, MoTechSupportSplashRun run, MoTechSupportSplash *out,
                     bool *opened) {
-    if (!fs || !config_dir || !out || !opened) {
+    const bool given = fs && config_dir;
+    const bool answered = out && opened;
+    if (!given || !answered) {
         return MOTECH_ERR_INVALID;
     }
     *opened = false;

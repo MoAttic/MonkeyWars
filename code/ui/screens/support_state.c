@@ -51,7 +51,8 @@ const SupportCopy *Support_Copy(void) {
 }
 
 int Support_Follow(int id) {
-    if (!s_open_link || (id != SUPPORT_ID_LINK && id != SUPPORT_ID_MORE_WORK)) {
+    const bool link = id == SUPPORT_ID_LINK || id == SUPPORT_ID_MORE_WORK;
+    if (!s_open_link || !link) {
         return MOTECH_ERR_INVALID;
     }
     s_open_link(id == SUPPORT_ID_LINK ? s_copy.splash.support_url : s_copy.splash.more_work_url);

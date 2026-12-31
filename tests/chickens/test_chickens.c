@@ -2,7 +2,6 @@
 /* The wandering chickens over a faked world: how many a match starts with, where they walk, what a ledge does to them, who is
  * counted for a kill and when a dead one comes back. */
 #include <math.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "TYPES.H"
@@ -35,6 +34,7 @@ enum { NODES = 4 };
 static _Alignas(16) u8 s_points[sizeof(NavigationBuffer) + NODES * sizeof(NavigationPoint)];
 static _Alignas(16) u8 s_definition[264];
 static int s_floor, s_random, s_listed, s_splashes, s_cries, s_cvar;
+static bool s_no_floor, s_no_body, s_no_model; /* what the level lacks */
 static f32 s_far_floor; /* the height of the floor past x = 0 is this, so a ledge can stand in the way */
 static s32 s_animation;
 
@@ -51,10 +51,6 @@ MoTechCvarRegistry *motech_engine_cvars(MoTechEngine *engine) {
     (void)engine;
     return nullptr;
 }
-_Noreturn void G_Fatal(const char *format, ...) {
-    Test_Check(false, format);
-    abort();
-}
 s32 Graphu64_NextEventRandom(void) {
     return s_random++;
 }
@@ -64,7 +60,7 @@ f32 Graphu64_RandomBetween(f32 least, f32 most) {
 void *Scene_FindFloorPolygon(struct Shared_World *world, struct CVector3_t *at) {
     (void)world;
     (void)at;
-    return &s_floor;
+    return s_no_floor ? nullptr : &s_floor;
 }
 f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z) {
     (void)node;
@@ -74,7 +70,7 @@ f32 Region_GetPolygonHeight(Node75 *node, f32 x, f32 z) {
 void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind) {
     (void)world;
     Test_Check(selection == 11 && modelKind == FRAG_TAG_CHARACTER, "a chicken wears the Frag Tag body");
-    return s_definition;
+    return s_no_body ? nullptr : s_definition;
 }
 void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *info, s32 effect, void *owner, f32 heading,
                               CVector3 pos, s32 flags, CVector3 extent, CVector3 offset) {
@@ -84,6 +80,9 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
     (void)offset;
     LevelActor *actor = (LevelActor *)(void *)obj;
     Test_Check(model == -1 && kind == 1123 && extent.x == 2.0f, "the Frag Tag model at the size of its definition");
+    if (s_no_model) {
+        return;
+    }
     actor->kind = 1;
     actor->definition = info;
     actor->model = owner;
@@ -233,10 +232,51 @@ static void killing(void) {
     Test_Check(Chickens_Alive() == 0 && Chickens_Actor(0) == nullptr, "a cleared match has none");
 }
 
+static void starts_none(const char *lacking) {
+    s_cvar = 3;
+    s_listed = 0;
+    Chickens_MatchStart(&g_world);
+    Chickens_Step(&g_world, (f32)CHICKEN_RETURN_TIME);
+    Chickens_Register(&g_world);
+    Test_Check(Chickens_Alive() == 0 && Chickens_Actor(0) == nullptr && s_listed == 0, lacking);
+}
+
+static void barren(void) {
+    s_no_floor = true;
+    starts_none("a level with no floor at any node has no chicken");
+    s_no_floor = false;
+    NavigationBuffer *const points = g_navigationGraph.points;
+    points->count = 0;
+    starts_none("a level with no node has no chicken");
+    points->count = NODES;
+    g_navigationGraph.points = nullptr;
+    starts_none("a level with no navigation graph has no chicken");
+    g_navigationGraph.points = points;
+    s_no_body = true;
+    starts_none("a level without the Frag Tag body has no chicken");
+    s_no_body = false;
+    s_no_model = true;
+    starts_none("a level without the Frag Tag model has no chicken");
+    s_no_model = false;
+
+    s_cvar = 1;
+    Chickens_MatchStart(&g_world);
+    shoot(0, nullptr, 256);
+    s_no_floor = true;
+    Chickens_Step(&g_world, (f32)CHICKEN_RETURN_TIME);
+    Test_Check(Chickens_Alive() == 0, "a dead chicken with no floor to come back to stays dead");
+    s_no_floor = false;
+    Chickens_Step(&g_world, (f32)CHICKEN_RETURN_TIME - 1.0f);
+    Test_Check(Chickens_Alive() == 0, "and does not try again at once");
+    Chickens_Step(&g_world, 1.0f);
+    Test_Check(Chickens_Alive() == 1, "but after the same while");
+}
+
 int main(void) {
     build_world();
     spawning();
     wandering();
     killing();
+    barren();
     return 0;
 }

@@ -22,7 +22,8 @@ enum {
 
 /**
  * Starts the chickens of a match and ends those of the match before. It starts g_chickens of them at random nodes of the
- * navigation graph. A net match starts none, since the setting is not shared between the machines.
+ * navigation graph. A net match starts none, since the setting is not shared between the machines. A level with no floor at
+ * those nodes, or without the Frag Tag body or model, starts none and says so once.
  * @param world The loaded world of the match.
  */
 void Chickens_MatchStart(Shared_World *world);

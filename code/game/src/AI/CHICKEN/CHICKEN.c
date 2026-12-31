@@ -4,6 +4,7 @@
  */
 #include <math.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "TYPES.H"
@@ -22,7 +23,6 @@
 #include "PORT/CAREER_TALLY.H"
 #include "PORT/CHICKEN.H"
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "renderer/r_interp.h"
@@ -130,15 +130,17 @@ static bool spawn_place(Shared_World *world, CVector3 *place, void **floor) {
     return false;
 }
 
-static void hatch(Shared_World *world, Chicken *chicken) {
+/* Stands a living chicken in the slot. False on a level that cannot hold one: no Frag Tag body or model, or no navigation
+ * node with floor, as the backdrop behind the menus. */
+static bool hatch(Shared_World *world, Chicken *chicken) {
     void *const definition = Scene_FindActorDefinition(world, 11, FRAG_TAG_CHARACTER);
     if (definition == nullptr) {
-        G_Fatal("Chickens: the world has no Frag Tag body");
+        return false;
     }
     CVector3 place;
     void *floor;
     if (!spawn_place(world, &place, &floor)) {
-        G_Fatal("Chickens: the level has no navigation node with floor to stand a chicken on");
+        return false;
     }
     const FighterSizes *sizes = definition;
     const f32 yaw = between(-3.14159265f, 3.14159265f);
@@ -147,7 +149,7 @@ static void hatch(Shared_World *world, Chicken *chicken) {
     Gobjinst_InitializeActor((char *)actor, -1, g_fragTagModelId, 0, definition, -1, floor, yaw, place, 0,
                              (CVector3){sizes->x, sizes->y, sizes->z}, (CVector3){0.0f, 0.0f, 0.0f});
     if (actor->kind != 1) {
-        G_Fatal("Chickens: the world has no Frag Tag model %d", g_fragTagModelId);
+        return false;
     }
     actor->team = CHICKEN_PART;
     actor->behavior.hit = struck;
@@ -160,6 +162,7 @@ static void hatch(Shared_World *world, Chicken *chicken) {
     chicken->turn_in = between(15.0f, 45.0f);
     chicken->cluck_in = between(15.0f, 120.0f);
     R_InterpGlobalCutOwner((uint64_t)(uintptr_t)actor);
+    return true;
 }
 
 void Chickens_Clear(void) {
@@ -173,9 +176,14 @@ void Chickens_MatchStart(Shared_World *world) {
     if (g_netSeam != nullptr || wanted <= 0) {
         return;
     }
-    s_count = wanted < CHICKENS_MAX ? wanted : CHICKENS_MAX;
-    for (int i = 0; i < s_count; i++) {
-        hatch(world, &s_chickens[i]);
+    const int asked = wanted < CHICKENS_MAX ? wanted : CHICKENS_MAX;
+    for (int i = 0; i < asked; i++) {
+        if (hatch(world, &s_chickens[s_count])) {
+            s_count++;
+        }
+    }
+    if (s_count < asked) {
+        (void)fprintf(stderr, "chickens: the level holds %d of %d\n", s_count, asked);
     }
 }
 
@@ -244,8 +252,8 @@ void Chickens_Step(Shared_World *world, f32 step) {
             continue;
         }
         chicken->return_in -= step;
-        if (chicken->return_in <= 0.0f) {
-            hatch(world, chicken);
+        if (chicken->return_in <= 0.0f && !hatch(world, chicken)) {
+            chicken->return_in = (f32)CHICKEN_RETURN_TIME;
         }
     }
 }

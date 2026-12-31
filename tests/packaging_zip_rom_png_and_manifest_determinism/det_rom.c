@@ -160,7 +160,7 @@ static const char *zip_of(const char *leaf, const Member *members, size_t count)
 }
 
 static void files(void) {
-    static const char *const leaves[] = {"cart.z64", "cart.v64", "cart" INST_ROM_EXT_LE};
+    static const char *const leaves[] = {"cart.z64", "cart.v64", ("cart" INST_ROM_EXT_LE)};
     static uint8_t swapped[SIZE];
     for (size_t i = 0; i < 3; ++i) {
         reorder(swapped, good, SIZE, (InstOrder)i);

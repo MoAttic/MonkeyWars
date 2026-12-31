@@ -707,11 +707,11 @@ static uint32_t games_won(const MoTechAchievements *all) {
  */
 static void report_match(int player, const Finished *match, bool won) {
     MoTechAchievements *all = profile_of(player);
-    const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
     char games[2][PACK_ID_BYTES];
     if (all == nullptr) {
         return;
     }
+    const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[player];
     const uint32_t kills = record->score > 0 ? (uint32_t)record->score : 0u;
     const struct {
         const char *counter;

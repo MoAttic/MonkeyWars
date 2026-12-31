@@ -70,7 +70,7 @@ void Arms_StepView(ArmsSeat *seat, const Arm *arm, float seconds) {
     if (wanted == seat->clip)
         return;
     if (wanted == PACK_VIEW_LOWER)
-        (void)Arms_Cue(arm, "lower", seat->player->actor.position0);
+        (void)Arms_HandCue(arm, "lower", seat->player);
     seat->clip = wanted;
     seat->clock = 0.0f;
 }

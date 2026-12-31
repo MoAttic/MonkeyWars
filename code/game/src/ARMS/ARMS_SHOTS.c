@@ -456,7 +456,7 @@ static void throw_shot(SharedPlayer *player, Arm *arm, uint32_t m, CVector3 eye,
     shot->trail_count = 1;
     if (mode->kind == PACK_FIRE_HOMING)
         shot->target = homing_target(player, from, way);
-    (void)Arms_Cue(arm, "flight", shot->trail[0]);
+    (void)Arms_ShotCue(arm, "flight", player, shot->trail[0]);
 }
 
 /**

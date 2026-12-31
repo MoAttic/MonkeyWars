@@ -98,7 +98,7 @@ ArmsSeat *Arms_SeatOf(SharedPlayer *player, Arm **arm) {
     seat->records = calloc(joints, sizeof *seat->records);
     if (seat->joints == NULL || seat->records == NULL)
         G_Fatal("Arms: no memory for the hands of player %d", player->playerIndex);
-    (void)Arms_Cue(*arm, "raise", player->actor.position0);
+    (void)Arms_HandCue(*arm, "raise", player);
     return seat;
 }
 
@@ -163,7 +163,7 @@ static ArmsUse use_weapon(SharedPlayer *player, const Arm *arm, ArmsSeat *seat, 
     const uint32_t mode = fireState->fireMode == 2 ? 1 : 0;
     const ArmsUse use = Arms_Use(&seat->hands, arm->spec->second_button, mode, armed, &buttons);
     if (use.refused)
-        (void)Arms_Cue(arm, "empty", player->actor.position0); /* there is nothing to turn to */
+        (void)Arms_HandCue(arm, "empty", player); /* there is nothing to turn to */
     if (use.mode != mode && arm->spec->second_button == PACK_SECOND_AMMO_SWAP)
         player->weaponChanged = player->secondaryChanged = player->specialChanged = 1;
     fireState->fireMode = (s32)use.mode + 1;
@@ -601,6 +601,6 @@ bool PackArms_Take(SharedPlayer *player, const void *pickup, s32 number) {
         Gsky_StartFade(player->view, 128, 50, 50, 75, 0, 0, 2);
         (void)Camera_PostScreenMessage(g_gameSession.players, player->view, (u8 *)Com_Opaque(arm->title));
     }
-    (void)Arms_Cue(arm, "pickup", player->actor.position0);
+    (void)Arms_HandCue(arm, "pickup", player);
     return true;
 }

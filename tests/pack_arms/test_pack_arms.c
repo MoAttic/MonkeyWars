@@ -241,23 +241,29 @@ void Scene_SampleWorldLighting(Shared_World *world, CVector3 *place, Shared_Part
 void GraphU64_PackFixedMatrix(float *source, void *record) { memcpy(record, source, 64); }
 void Graphu64_UnpackFixedMatrix(float *matrix, void *record) { memcpy(matrix, record, 64); }
 
+static bool s_lands; /* the last cue asked for is of a shot that lands */
 uint32_t S_PackCue(const char *pack, S_CueOwner kind, const char *owner, const char *cue) {
     Test_Check(strcmp(pack, "zest") == 0 && kind == S_OWNER_WEAPON && owner[0] != '\0', "a cue of the weapon");
     const size_t used = strlen(s_cues);
     if (!Com_Format(s_cues + used, sizeof s_cues - used, "%s ", cue)) {
         s_cues[used] = '\0'; /* the list is full */
     }
+    s_lands = strcmp(cue, "impact") == 0 || strcmp(cue, "explode") == 0;
     return 1;
 }
 uint32_t G_SoundAt(uint32_t cue, CVector3 place, intptr_t owner) {
     (void)place, (void)owner;
+    Test_Check(s_lands, "only what a shot does where it lands is a sound of the world");
     s_sounds++;
     return cue;
 }
 uint32_t G_SoundShot(uint32_t cue, CVector3 place, intptr_t owner, const void *shooter) {
-    Test_Check(shooter == &s_players[0] || shooter == &s_players[1], "a sound of the hands names who holds the weapon");
+    (void)place, (void)owner;
+    Test_Check(shooter == &s_players[0] || shooter == &s_players[1], "a sound of the hands and of the flight names who fires");
+    Test_Check(!s_lands, "and what a shot does where it lands names nobody");
+    s_sounds++;
     s_shots++;
-    return G_SoundAt(cue, place, owner);
+    return cue;
 }
 void G_SoundStop(uint32_t voice) { (void)voice; }
 void G_Fatal(const char *format, ...) {

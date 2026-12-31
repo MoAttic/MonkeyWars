@@ -75,7 +75,7 @@ Pack_ViewDetail Arms_Detail(const Arm *arm);
 uint32_t Arms_Model(Arm *arm, ArmsPart part);
 /** Points a node at the model of a key. */
 void Arms_NodeSet(ArmsNode *node, uint32_t key);
-/** Starts a sound of a weapon. @return Its voice, 0 for a cue the pack lists as missing. */
+/** Starts a sound of a weapon where a shot of it lands. @return Its voice, 0 for a cue the pack lists as missing. */
 uint32_t Arms_Cue(const Arm *arm, const char *cue, CVector3 place);
 
 /**
@@ -86,6 +86,16 @@ uint32_t Arms_Cue(const Arm *arm, const char *cue, CVector3 place);
  * @return Its voice, 0 for a cue the pack lists as missing.
  */
 uint32_t Arms_HandCue(const Arm *arm, const char *cue, const SharedPlayer *player);
+
+/**
+ * Starts a sound of a shot in the air, which the player who fired it hears centered.
+ * @param arm The weapon.
+ * @param cue The cue name.
+ * @param player Who fired.
+ * @param place Where the shot is.
+ * @return Its voice, 0 for a cue the pack lists as missing.
+ */
+uint32_t Arms_ShotCue(const Arm *arm, const char *cue, const SharedPlayer *player, CVector3 place);
 /** The hands of a player, set for the weapon the player holds. NULL for a weapon of the cartridge. */
 ArmsSeat *Arms_SeatOf(SharedPlayer *player, Arm **arm);
 /** The matrix from the eye of a player to the world. The eye looks along its -z, with +x to its left and +y up. */

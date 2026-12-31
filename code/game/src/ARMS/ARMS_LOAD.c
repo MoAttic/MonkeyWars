@@ -377,8 +377,12 @@ uint32_t Arms_Cue(const Arm *arm, const char *cue, CVector3 place) {
 }
 
 uint32_t Arms_HandCue(const Arm *arm, const char *cue, const SharedPlayer *player) {
+    return Arms_ShotCue(arm, cue, player, player->actor.position0);
+}
+
+uint32_t Arms_ShotCue(const Arm *arm, const char *cue, const SharedPlayer *player, CVector3 place) {
     const uint32_t sound = S_PackCue(arm->weapon->pack, S_OWNER_WEAPON, arm->weapon->id, cue);
-    return sound == 0 ? 0 : G_SoundShot(sound, player->actor.position0, -1, player);
+    return sound == 0 ? 0 : G_SoundShot(sound, place, -1, player);
 }
 
 /**

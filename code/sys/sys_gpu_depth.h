@@ -50,6 +50,19 @@ static inline size_t Sys_GpuSceneEnd(const R_Pass *passes, size_t from, size_t e
 }
 
 /**
+ * Finds the passes of a list whose surfaces make the scene depth that a pass starts.
+ * @param commands The list.
+ * @param at The pass.
+ * @param composite_at The pass that starts the second target, the pass count of a list with one.
+ * @param clears Whether the pass clears the depth.
+ * @return The end of the passes to draw, or at when the pass starts no scene that a soft draw reads.
+ */
+static inline size_t Sys_GpuSceneFrom(const R_CommandList *commands, size_t at, size_t composite_at, bool clears) {
+    const size_t end = at < composite_at ? composite_at : commands->pass_count;
+    return clears ? Sys_GpuSceneEnd(commands->passes, at, end) : at;
+}
+
+/**
  * Tells whether the surfaces of a pass belong to the scene. What the hand holds goes with the eye and is no wall to fade at.
  * @param pass The pass.
  * @return True when they do.

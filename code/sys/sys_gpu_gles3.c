@@ -518,16 +518,27 @@ static void begin_depth_picture(void) {
 }
 
 /**
+ * Binds the framebuffer that the passes of a set of targets draw into.
+ *
+ * @param set The targets.
+ */
+static void draw_into(const GlTargets *set) { glBindFramebuffer(GL_FRAMEBUFFER, set->samples > 1 ? set->msaa_fbo : set->fbo); }
+
+/**
  * Draws the solid surfaces of the scene, depth alone, into the texture that the soft draws of the same passes read.
  *
  * @param commands The frame, whose arrays are uploaded.
  * @param from The pass that clears the depth.
- * @param end The end of the passes to draw (Sys_GpuSceneEnd), past from.
- * @param set The targets of the passes.
+ * @param end The end of the passes to draw (Sys_GpuSceneFrom).
+ * @param set The targets of the passes, which are bound again.
  * @param textures The texture set.
- * @return True when drawn.
+ * @param bound What is in force, forgotten.
+ * @return True when drawn, or when no pass draws soft.
  */
-static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t end, GlTargets *set, SysGlTextures *textures) {
+static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t end, GlTargets *set, SysGlTextures *textures,
+                             Bound *bound) {
+    if (end == from)
+        return true;
     glActiveTexture(GL_TEXTURE0 + UNIT_COLOR);
     glBindFramebuffer(GL_FRAMEBUFFER, set->scene_fbo);
     if (!set->scene_depth)
@@ -556,6 +567,8 @@ static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t 
         }
     }
     glUseProgram(gl.program);
+    *bound = (Bound){.state = SYS_GL_STATE_NONE};
+    draw_into(set);
     return true;
 }
 
@@ -745,13 +758,6 @@ static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_
 }
 
 /**
- * Binds the framebuffer that the passes of a set of targets draw into.
- *
- * @param set The targets.
- */
-static void draw_into(const GlTargets *set) { glBindFramebuffer(GL_FRAMEBUFFER, set->samples > 1 ? set->msaa_fbo : set->fbo); }
-
-/**
  * Resolves the multisampled colour of a set of targets and drops its samples. Leaves the scissor test off.
  *
  * @param set The targets.
@@ -807,14 +813,9 @@ static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
         }
         R_PassTarget plan;
         R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);
-        const size_t set_end = p < composite_at ? composite_at : commands->pass_count;
-        const size_t scene_end = plan.clear_depth ? Sys_GpuSceneEnd(commands->passes, p, set_end) : p;
-        if (scene_end > p) {
-            if (!draw_scene_depth(commands, p, scene_end, target, textures))
-                return false;
-            bound = (Bound){.state = SYS_GL_STATE_NONE};
-            draw_into(target);
-        }
+        const size_t scene_end = Sys_GpuSceneFrom(commands, p, composite_at, plan.clear_depth);
+        if (!draw_scene_depth(commands, p, scene_end, target, textures, &bound))
+            return false;
         if (Sys_GlPassState(pass, &plan, target->height, picture->brightness))
             bound.state = SYS_GL_STATE_NONE;
         if (pass->has_mesh)

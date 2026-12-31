@@ -1660,6 +1660,18 @@ static bool prepare_pipelines(const R_Pass *passes, size_t pass_count, const Sys
 }
 
 /**
+ * Tells whether two viewports are the same.
+ *
+ * @param a A viewport.
+ * @param b Another one.
+ * @return True when they are.
+ */
+static bool same_viewport(const SDL_GPUViewport *a, const SDL_GPUViewport *b) {
+    const bool placed = a->x == b->x && a->y == b->y && a->w == b->w && a->h == b->h;
+    return placed && a->min_depth == b->min_depth && a->max_depth == b->max_depth;
+}
+
+/**
  * Draws the frame into the target.
  *
  * @param commands The frame, validated by the caller.
@@ -1825,8 +1837,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                                     .h = plan.viewport_h,
                                     .min_depth = plan.min_depth,
                                     .max_depth = plan.max_depth};
-        if (!have_viewport || vp.x != set_viewport.x || vp.y != set_viewport.y || vp.w != set_viewport.w ||
-            vp.h != set_viewport.h || vp.min_depth != set_viewport.min_depth || vp.max_depth != set_viewport.max_depth) {
+        if (!have_viewport || !same_viewport(&vp, &set_viewport)) {
             SDL_SetGPUViewport(pass, &vp);
             set_viewport = vp;
             have_viewport = true;

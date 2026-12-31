@@ -557,15 +557,17 @@ static void draw_pass_depth(const R_Pass *pass, size_t from, SysGlTextures *text
  *
  * @param commands The frame, whose arrays are uploaded.
  * @param from The pass that clears the depth.
- * @param end The end of the passes to draw (Sys_GpuSceneEnd), past from.
- * @param target The target of the passes.
+ * @param end The end of the passes to draw (Sys_GpuSceneFrom).
+ * @param target The target of the passes, which is bound again.
  * @param textures The texture set.
  * @param draw The first draw of the pass that clears.
- * @return True when drawn.
+ * @return True when drawn, or when no pass draws soft.
  */
 static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t end, Target *target, SysGlTextures *textures,
                              const Draw *draw) {
     uint32_t in_force = SYS_GL_STATE_NONE;
+    if (end == from)
+        return true;
     glBindFramebuffer(GL_FRAMEBUFFER, target->scene_fbo);
     if (!target->scene_depth.name && !make_scene_depth(target))
         return false;
@@ -671,9 +673,8 @@ static bool es2_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
         }
         R_PassTarget plan;
         R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);
-        const size_t set_end = p < composite_at ? composite_at : commands->pass_count;
-        const size_t scene_end = plan.clear_depth ? Sys_GpuSceneEnd(commands->passes, p, set_end) : p;
-        if (scene_end > p && !draw_scene_depth(commands, p, scene_end, target, textures, draw))
+        const size_t scene_end = Sys_GpuSceneFrom(commands, p, composite_at, plan.clear_depth);
+        if (!draw_scene_depth(commands, p, scene_end, target, textures, draw))
             return false;
         if (Sys_GlPassState(pass, &plan, target->height, picture->brightness))
             in_force = SYS_GL_STATE_NONE;

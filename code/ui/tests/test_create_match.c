@@ -723,6 +723,7 @@ static void check_doors_bring_bays(const UI_Assets *assets, int before, int owne
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK && UI_SelectViewportRect(view, 1440.0f, 1080.0f, &first) == MOTECH_OK, "the page opens by its doors");
     for (int i = 0; i < 2 * STEPS_IN + STEPS_LATE + 2 * STEPS_BAY_IN; i++) {
         UI_SceneStep(MENU_STEP, nullptr);
+        memset(&s_drawn, 0, sizeof s_drawn);
         Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK && UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK, "the page draws at every step");
         Test_Check(UI_SelectViewportRect(view, 1440.0f, 1080.0f, &now) == MOTECH_OK && same_box(first, now, 0.0f), "its bays never change on the way");
     }
@@ -745,6 +746,7 @@ static void check_doors_end_slide(const UI_Assets *assets) {
     Test_Check(UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK && UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1440.0f, 1080.0f, &now) == MOTECH_OK,
                "the page comes back by its doors");
     open_page(UI_SELECT_OWNER_CHARACTER);
+    memset(&s_drawn, 0, sizeof s_drawn);
     Test_Check(UI_SelectViewportRect(UI_SELECT_ID_CHARACTER_VIEW, 1440.0f, 1080.0f, &whole) == MOTECH_OK && same_box(now, whole, 0.0f) &&
                    half.x1 < whole.x1 && UI_SceneEmit(assets, &k_api, 1440.0f, 1080.0f) == MOTECH_OK,
                "with its bays whole");
@@ -874,7 +876,8 @@ static void check_shapes(const UI_Assets *assets) {
     s_game = (UI_SelectState){0};
     for (int i = 0; i < SELECT_CORNERS; i++) {
         s_game.seat[i] = (UI_SelectSeat){.seated = true, .costumes = 1};
-        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
+        /* the first rack alone has a 169, so what is drawn of it is on that rack */
+        s_game.loadout[i] = (UI_SelectLoadout){.seated = true, .choosing = true, .badge = {WEAPON_ICON_WARHAMMER, i == 0 ? 169 : 171, 171, 179, 154, 152}};
     }
     for (int page = 0; page < 2; page++) {
         open_page(page == 0 ? UI_SELECT_OWNER_EQUIPMENT : UI_SELECT_OWNER_CHARACTER);
@@ -918,10 +921,10 @@ static void check_shapes(const UI_Assets *assets) {
         Test_Check(fabsf(rack.x0 - now.x1) <= 1.0f && rack.x1 - rack.x0 >= shown - 1.0f, "and the rack comes out from under it");
         slid += rack.x1 - rack.x0 > shown;
         shown = rack.x1 - rack.x0;
-        const MwuiRect icon = s_drawn.span[picture_of("0169")]; /* 20.8 cells wide in the middle of the rack */
+        const MwuiRect icon = s_drawn.span[picture_of("0169")]; /* a square picture, which ends 11 cells short of the inner edge */
         const bool out = shows("0169");
         Test_Check(!out || (icon.x0 >= rack.x0 - 1.0f && icon.x1 <= rack.x1 + 1.0f), "with its weapons, cut where the bay still lies over them");
-        Test_Check(out || shown < 27.0f * 1080.0f / 222.0f, "and none that comes on later");
+        Test_Check(out || shown < 12.0f * 1080.0f / 222.0f, "and none that comes on later");
     }
     Test_Check(slid >= 3 && fabsf(shown - 33.0f * 1080.0f / 222.0f) <= 1.0f, "until all of it shows");
     check_rack_shape(SHAPES - 2);

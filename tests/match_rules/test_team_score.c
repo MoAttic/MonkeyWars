@@ -12,6 +12,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/NAVIGATION_GRAPH.H"
+#include "COMMON/RESULTS_HEADING_CHARACTER.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "RENDER/SHARED_REACTIONINTERACTION.H"
@@ -34,6 +35,13 @@ GameSession g_gameSession;
 struct Shared_Game g_gameSettings;
 struct CNavData_t g_navigationGraph;
 int g_playerHitCounts[COM_SEAT_MAX];
+/* The names of the bosses, which no seat of this test is. */
+struct ResultsHeadingCharacter g_resultCharacterHeadings[1];
+s32 Fighter_RosterRow(s32 number) {
+    (void)number;
+    Test_Check(false, "no boss is named");
+    return 0;
+}
 
 static SharedPlayer s_players[PLAYERS];
 static AiController s_controllers[PLAYERS];

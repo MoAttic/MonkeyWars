@@ -20,6 +20,7 @@
 #include "TRIALS/TRIALS_MATCH.H"
 #include "motech/engine.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
@@ -102,7 +103,7 @@ static Shared_PlayerSettingsRecord *lead(void) {
 static void shows(const Named *named, TrialsKind kind) {
     for (int tier = 0; tier < TIERS; tier++) {
         TrialsRoom room = {.kind = kind, .level = 1, .mode = TRIALS_TEAM, .tier = (uint8_t)tier, .minutes = 10, .respawns = 1};
-        (void)snprintf(room.boss, sizeof room.boss, "%s", named->boss);
+        Com_Text(room.boss, sizeof room.boss, "%s", named->boss);
         start(&room);
         SharedPlayer player = {.record = lead()};
         Hud *hud = (Hud *)&g_gameSession.hud;

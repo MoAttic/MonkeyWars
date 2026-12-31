@@ -29,6 +29,9 @@ ui_unit(bay_view test_bay_view.c "${UI_SRC}/screens/bay_view.c" "${UI_SRC}/scree
 ui_unit(weapon_select test_weapon_select.c "${UI_SRC}/screens/weapon_select.c" "${UI_SRC}/screens/select_rack.c"
     "${UI_SRC}/screens/wire_line.c" "${UI_SRC}/screens/bay_view.c" "${UI_SRC}/screens/steel_tile.c" "${UI_SRC}/mwui_menu.c"
     "${UI_SRC}/mwui_theme.c")
+foreach(name IN ITEMS bay_view weapon_select)
+    target_link_libraries(ui_test_${name} PRIVATE motech_pointer)
+endforeach()
 foreach(name IN ITEMS preview_bay preview_shape)
     ui_unit(${name} test_${name}.c "${UI_SRC}/preview_bay.c" "${UI_SRC}/preview_shape.c")
     target_link_libraries(ui_test_${name} PRIVATE motech_viewport)

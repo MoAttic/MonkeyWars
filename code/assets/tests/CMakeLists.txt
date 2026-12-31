@@ -56,10 +56,10 @@ target_link_libraries(assets_test_pack_weapon PRIVATE motech_pack m)
 if(RAGE_MOA)
     set(moa_modules "${CMAKE_CURRENT_BINARY_DIR}/moa_modules")
     foreach(package weapons levels)
-        file(GLOB scripts CONFIGURE_DEPENDS "${RAGE_MOA_SCRIPTS}/${package}/*.moa")
+        file(GLOB scripts CONFIGURE_DEPENDS "${moaexamplemods_SOURCE_DIR}/scripts/${package}/*.moa")
         set(sources "${CMAKE_CURRENT_BINARY_DIR}/moa_packages/${package}")
         file(REMOVE_RECURSE "${sources}")
-        foreach(file IN LISTS scripts ITEMS "${RAGE_MOA_SCRIPTS}/${package}/moa.json" "${RAGE_MOA_TABLE}")
+        foreach(file IN LISTS scripts ITEMS "${moaexamplemods_SOURCE_DIR}/scripts/${package}/moa.json" "${RAGE_MOA_TABLE}")
             get_filename_component(name "${file}" NAME)
             configure_file("${file}" "${sources}/${name}" COPYONLY)
         endforeach()
@@ -68,7 +68,7 @@ if(RAGE_MOA)
             COMMAND "${CMAKE_COMMAND}" -E make_directory "${moa_modules}/${package}"
             COMMAND moa build "${sources}" --out "${moa_modules}/${package}"
             COMMAND "${CMAKE_COMMAND}" -E touch "${built}"
-            DEPENDS moa ${scripts} "${RAGE_MOA_SCRIPTS}/${package}/moa.json" "${RAGE_MOA_TABLE}"
+            DEPENDS moa ${scripts} "${moaexamplemods_SOURCE_DIR}/scripts/${package}/moa.json" "${RAGE_MOA_TABLE}"
             COMMENT "Building the MoA scripts for ${package}"
             VERBATIM)
         add_custom_target(assets_moa_${package} DEPENDS "${built}")

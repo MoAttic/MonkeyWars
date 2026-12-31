@@ -58,9 +58,7 @@
       "name": "linux-x86_64-moa-release",
       "inherits": "linux-x86_64-release",
       "cacheVariables": {
-        "RAGE_MOA": "ON",
-        "FETCHCONTENT_SOURCE_DIR_MOA": "${sourceParentDir}/MoA",
-        "RAGE_MOA_SCRIPTS": "${sourceParentDir}/MoAExampleMods/scripts"
+        "RAGE_MOA": "ON"
       }
     },
     {

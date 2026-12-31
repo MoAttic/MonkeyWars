@@ -22,6 +22,7 @@
 #include "MENU/PAK/MENU_INITIALIZEMENU.H"
 #include "MENU/PAK/pak_menu_entries.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/GAME_FAIL.H"
 #include "PORT/NET_SEAM.H"
 #include "test_check.h"
 #include "test_matrix.h"
@@ -29,6 +30,12 @@
 
 int Runner_BotPilot(void);
 int Runner_BotPilot(void) { return 0; }
+
+/* No dialog of this test may stop the game. */
+_Noreturn void G_Fatal(const char *format, ...) {
+    (void)fprintf(stderr, "FAIL: the game stopped: %s\n", format);
+    exit(EXIT_FAILURE);
+}
 
 enum {
     TINT_SPRITE = 901,

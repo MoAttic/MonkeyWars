@@ -100,7 +100,7 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_assets
         GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
             code/qcommon/com_json*.c
-        EXCLUDE "code/assets/pack_pk3\\.c$"
+        EXCLUDE "code/assets/pack_(pk3|moa)\\.c$"
         LINK rage_sha256 rage_pk3 ${sdl_target})
     # The port's own art, carried in the program so that it needs no pack that holds it (code/assets/builtin_art.h).
     set(builtin_dir "${PROJECT_BINARY_DIR}/builtin_art")
@@ -137,6 +137,9 @@ function(rage_define_slices sdl_target)
         list(APPEND builtin_sources "${art_c}")
     endforeach()
     target_sources(rw_assets PRIVATE ${builtin_sources})
+    if(RAGE_MOA)
+        rage_moa_host(rw_assets)
+    endif()
     # One sys_video.c body over the one Sys_GpuDevice that cmake/gpu.cmake chose.
     set(gpu_sdl code/sys/sys_gpu_sdl.c code/sys/sys_gpu_upload.c)
     set(gpu_gles3 code/sys/sys_gpu_gl.c code/sys/sys_gpu_gles3.c)

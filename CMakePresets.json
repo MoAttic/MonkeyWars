@@ -55,6 +55,15 @@
       "cacheVariables": {}
     },
     {
+      "name": "linux-x86_64-moa-release",
+      "inherits": "linux-x86_64-release",
+      "cacheVariables": {
+        "RAGE_MOA": "ON",
+        "FETCHCONTENT_SOURCE_DIR_MOA": "${sourceParentDir}/MoA",
+        "RAGE_MOA_SCRIPTS": "${sourceParentDir}/MoAExampleMods/scripts"
+      }
+    },
+    {
       "name": "linux-x86_64-sanitize",
       "inherits": "linux-x86_64-release",
       "cacheVariables": {
@@ -205,6 +214,10 @@
       "configurePreset": "linux-x86_64-release"
     },
     {
+      "name": "linux-x86_64-moa-release",
+      "configurePreset": "linux-x86_64-moa-release"
+    },
+    {
       "name": "linux-x86_64-fuzz",
       "configurePreset": "linux-x86_64-fuzz",
       "targets": [
@@ -329,6 +342,13 @@
     {
       "name": "linux-i386-release",
       "configurePreset": "linux-i386-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "linux-x86_64-moa-release",
+      "configurePreset": "linux-x86_64-moa-release",
       "output": {
         "outputOnFailure": true
       }

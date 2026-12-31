@@ -108,6 +108,7 @@ option(RAGE_INSTALL_TEST "Also build the installer test variants (fixture dump r
 include(cmake/motech.cmake)
 include(cmake/safety.cmake)
 include(cmake/fighter.cmake)
+include(cmake/moa.cmake)
 include(cmake/install.cmake)
 
 # Every target created from here on is C23, so nullptr and constexpr compile in each test and tool target too.

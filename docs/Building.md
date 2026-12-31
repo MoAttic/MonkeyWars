@@ -58,6 +58,8 @@ guard. Sanitizers, clang-tidy, arm64 and packages stay with the GitHub jobs.
 
 `FETCHCONTENT_BASE_DIR` (CMake cache or environment) names one shared folder for pinned third-party sources (`<name>-<pin>`, published by rename, then read-only). Without it, each build folder fetches its own copy under `_deps`.
 
+MoAttic/MoA is not public yet. A build without `RAGE_MOA=ON` never asks for it, see [ModPackScripts.md](ModPackScripts.md#build).
+
 ## Build folders and the compiler cache
 
 Give each worktree its own build folder. Name a compiler cache in `CMAKE_{C,CXX}_COMPILER_LAUNCHER` to share objects.

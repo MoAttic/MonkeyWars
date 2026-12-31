@@ -1,0 +1,11 @@
+{
+  "name": "play::beacon",
+  "version": 1,
+  "structs": [
+    {"name": "Lamp", "fields": [["light_group", "u32"], ["lit_level", "f32"], ["dark_level", "f32"], ["lit_s", "f32"], ["dark_s", "f32"], ["runs", "bool"]], "doc": "A flashing light. lit_s and dark_s are above 0. runs says that it flashes from the start of the level."}
+  ],
+  "functions": [
+    {"name": "lamp", "kind": "Query", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"]], "returns": "Lamp", "doc": "The normalized values of a flashing light."}
+  ],
+  "events": []
+}

@@ -1,0 +1,20 @@
+{
+  "name": "play::arms",
+  "version": 1,
+  "structs": [
+    {"name": "Buttons", "fields": [["primary", "bool"], ["second", "bool"], ["second_pressed", "bool"], ["is_bot", "bool"], ["is_barred", "bool"]], "doc": "The buttons of the holder in this tick. is_barred is true while the holder may not attack, and then no button is held."},
+    {"name": "Mode", "fields": [["trigger", "u8"], ["damage", "f32"], ["interval_s", "f32"], ["windup_s", "f32"], ["cost", "i32"], ["magazine", "i32"], ["reload_s", "f32"]], "doc": "One fire mode of weapon.json. trigger is 0 single, 1 auto, 2 spin, 3 charge and 4 draw. cost is 0 without ammunition."}
+  ],
+  "functions": [
+    {"name": "buttons", "kind": "Query", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"]], "returns": "Buttons", "doc": "The buttons of the holder. A bot has the first one alone."},
+    {"name": "second_button", "kind": "Query", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"]], "returns": "u8", "doc": "What the second button does: 0 nothing, 1 mode_swap, 2 fire and 3 ammo_swap."},
+    {"name": "modes", "kind": "Query", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"]], "returns": "u32", "doc": "The number of fire modes, 1 or 2."},
+    {"name": "mode", "kind": "Query", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"], ["slot", "u32"]], "returns": "Mode", "doc": "The values of a fire mode."},
+    {"name": "rounds", "kind": "Query", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"], ["slot", "u32"]], "returns": "i32", "doc": "The rounds that the mode can draw on, those in the magazine among them."},
+    {"name": "spend", "kind": "Command", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"], ["slot", "u32"], ["rounds", "i32"]], "returns": null, "doc": "Takes rounds from the pool of the mode."},
+    {"name": "fire", "kind": "Command", "cost": 8, "accepts_dead": false, "params": [["target", "Entity"], ["slot", "u32"], ["damage", "f32"], ["speed_share", "f32"]], "returns": null, "doc": "Fires the mode once at this damage for each pellet. speed_share scales the speed of a projectile. The host owns the pellets, aim, flight, splash, hits, light, recoil and the move of the body."},
+    {"name": "use_mode", "kind": "Command", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"], ["slot", "u32"]], "returns": null, "doc": "Turns the icon, the crosshair and the count of rounds to a mode."},
+    {"name": "show", "kind": "Command", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"], ["clip", "str"]], "returns": null, "doc": "Starts a clip of the first person view. A clip that the weapon lacks falls back as weapon.json says."}
+  ],
+  "events": []
+}

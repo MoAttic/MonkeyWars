@@ -1,0 +1,16 @@
+{
+  "name": "play::mechanism",
+  "version": 1,
+  "structs": [
+    {"name": "Zone", "fields": [["wait_s", "f32"], ["damage", "f32"], ["once", "bool"], ["light_group", "u32"], ["light_level", "f32"]], "doc": "A trigger zone. wait_s is the time to its next use."},
+    {"name": "Path", "fields": [["rise_m", "f32"], ["run_m", "f32"], ["heading_rad", "f32"], ["move_s", "f32"], ["go_delay_s", "f32"], ["return_delay_s", "f32"]], "doc": "The way of a lift from its placed position and back."}
+  ],
+  "functions": [
+    {"name": "zone", "kind": "Query", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"]], "returns": "Zone", "doc": "The normalized values of a trigger zone."},
+    {"name": "path", "kind": "Query", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"]], "returns": "Path", "doc": "The normalized values of a lift."},
+    {"name": "signal", "kind": "Command", "cost": 4, "accepts_dead": false, "params": [["target", "Entity"], ["actor", "Entity"]], "returns": null, "doc": "Sends signalled to everything the target is linked to."}
+  ],
+  "events": [
+    {"name": "signalled", "params": [["actor", "Entity"]], "doc": "A linked mechanism sent a signal."}
+  ]
+}

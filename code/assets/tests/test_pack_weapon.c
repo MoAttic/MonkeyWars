@@ -182,6 +182,9 @@ static void uses(void) {
             (void)fprintf(stderr, "the reason is: %s\n", why);
         Test_Check(strstr(why, bad[i].why) != nullptr, bad[i].why);
     }
+    Test_Check(Pack_ViewClipOf("fire", 4) == PACK_VIEW_FIRE && Pack_ViewClipOf("charge!", 6) == PACK_VIEW_CHARGE &&
+                   Pack_ViewClipOf("fir", 3) == PACK_VIEW_CLIPS,
+               "a clip is found by its whole word");
     Test_Check(Pack_AmmoReserved("none") && Pack_AmmoReserved("melee") && Pack_AmmoReserved("power") && !Pack_AmmoReserved("cells"),
                "the contract keeps its own words");
     Test_Check(Pack_AmmoStoreOf("explosives") == PACK_AMMO_EXPLOSIVES && Pack_AmmoStoreOf("none") == PACK_AMMO_NONE &&

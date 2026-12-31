@@ -1,7 +1,8 @@
 # Mod pack standard
 
 This is the standard of a mod pack that adds characters, weapons or levels, for modders and for the authors of importers.
-[ModPackWeapons.md](ModPackWeapons.md) and [ModPackLevels.md](ModPackLevels.md) hold the weapon and the level part.
+[ModPackWeapons.md](ModPackWeapons.md), [ModPackLevels.md](ModPackLevels.md) and [ModPackScripts.md](ModPackScripts.md) hold the
+weapon, the level and the script part.
 [Modding.md](Modding.md) says how a player installs packs.
 
 A document of a pack is strict JSON. A field is required unless this standard says optional. An unknown field, a missing one

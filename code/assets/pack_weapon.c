@@ -1059,6 +1059,19 @@ Pack_AmmoStore Pack_AmmoStoreOf(const char *word) {
 }
 
 /**
+ * Finds a clip of the first person view by its word.
+ * @param word The word, without an end mark.
+ * @param size Its bytes.
+ * @return The clip, PACK_VIEW_CLIPS for any other word.
+ */
+Pack_ViewClipId Pack_ViewClipOf(const char *word, size_t size) {
+    int clip = 0;
+    while (clip < PACK_VIEW_CLIPS && (strlen(CLIPS[clip]) != size || memcmp(CLIPS[clip], word, size) != 0))
+        ++clip;
+    return (Pack_ViewClipId)clip;
+}
+
+/**
  * Tells whether the contract keeps an id for itself, so that no pool may take it.
  * @param id The id.
  * @return True for none, bullets, energy, explosives, power, thrown and melee.

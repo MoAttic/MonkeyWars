@@ -51,6 +51,41 @@ assets_test(assets_test_pack_weapon test_pack_weapon.c ../pack_weapon.c ../pack_
 target_include_directories(assets_test_pack_weapon PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pack_weapon PRIVATE motech_pack m)
 
+# The scripts of MoAExampleMods in the MoA plugin of MoTech, built from their sources against the table of this game. The
+# weapon script runs beside the hands that the game has in C.
+if(RAGE_MOA)
+    set(moa_modules "${CMAKE_CURRENT_BINARY_DIR}/moa_modules")
+    foreach(package weapons levels)
+        file(GLOB scripts CONFIGURE_DEPENDS "${RAGE_MOA_SCRIPTS}/${package}/*.moa")
+        # The elevator needs play_loop and stop of engine::sound, which the pinned MoTech does not have yet (AhiR31AitJVy).
+        list(FILTER scripts EXCLUDE REGEX "/elevator\\.moa$")
+        set(sources "${CMAKE_CURRENT_BINARY_DIR}/moa_packages/${package}")
+        file(REMOVE_RECURSE "${sources}")
+        foreach(file IN LISTS scripts ITEMS "${RAGE_MOA_SCRIPTS}/${package}/moa.json" "${RAGE_MOA_TABLE}")
+            get_filename_component(name "${file}" NAME)
+            configure_file("${file}" "${sources}/${name}" COPYONLY)
+        endforeach()
+        set(built "${moa_modules}/${package}.built")
+        add_custom_command(OUTPUT "${built}"
+            COMMAND "${CMAKE_COMMAND}" -E make_directory "${moa_modules}/${package}"
+            COMMAND moa build "${sources}" --out "${moa_modules}/${package}"
+            COMMAND "${CMAKE_COMMAND}" -E touch "${built}"
+            DEPENDS moa ${scripts} "${RAGE_MOA_SCRIPTS}/${package}/moa.json" "${RAGE_MOA_TABLE}"
+            COMMENT "Building the MoA scripts for ${package}"
+            VERBATIM)
+        add_custom_target(assets_moa_${package} DEPENDS "${built}")
+    endforeach()
+    foreach(unit weapon)
+        set(test assets_test_pack_moa_${unit})
+        assets_test(${test} test_pack_moa_${unit}.c ../pack_weapon.c ../../qcommon/com_json.c)
+        rage_moa_host(${test})
+        target_link_libraries(${test} PRIVATE motech_pack m)
+        add_dependencies(${test} assets_moa_weapons assets_moa_levels)
+        set_tests_properties(${test} PROPERTIES ENVIRONMENT "MOA_MODULES=${moa_modules}")
+    endforeach()
+    target_sources(assets_test_pack_moa_weapon PRIVATE ../../fighter/arms_trigger.c)
+endif()
+
 # The content header of a mounted user folder. The test stands in for the identity that the build writes.
 assets_test(assets_test_pack_manifest test_pack_manifest.c ../pack_manifest.c ../../qcommon/com_content.c ${assets_mount})
 target_include_directories(assets_test_pack_manifest PRIVATE "${PROJECT_SOURCE_DIR}")

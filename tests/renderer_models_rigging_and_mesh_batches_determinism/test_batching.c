@@ -5,6 +5,7 @@
  */
 #include "harness.h"
 
+#include <math.h>
 #include <string.h>
 
 enum { MANY = 64, HEAVY = 1500 };
@@ -157,12 +158,19 @@ static void test_texture_animation(void) {
     draw_at(first, 7.0f, &s);
     R_FramePacket packet = frame_close();
     const R_Mesh *mesh = &packet.list.passes[0].mesh;
-    Test_Check(mesh->batch_count == 8, "each step shows another image than its neighbour");
-    for (size_t b = 0; b < 8; ++b) {
-        const uint32_t variation = b < 7 ? (uint32_t)b : (uint32_t)INT32_MAX;
-        Test_Check(batch_texel(mesh, b) == image_byte(frames[variation % 3u]),
-                   "a named variation is taken modulo the images");
+    Test_Check(mesh->batch_count == 3, "the eight draws are one batch for each of the three images");
+    size_t drawn = 0;
+    for (size_t b = 0; b < mesh->batch_count; ++b) {
+        const R_Batch *batch = &mesh->batches[b];
+        Test_Check(batch_texel(mesh, b) == image_byte(frames[b]), "images stand in the order first drawn");
+        for (uint32_t i = 0; i < batch->index_count; i += 3u, ++drawn) {
+            /* Each model draws one triangle and stands at the place of its variation. */
+            const float place = mesh->vertices[mesh->indices[batch->first_index + i]].position[0];
+            const uint32_t variation = place < 6.5f ? (uint32_t)lroundf(place) : (uint32_t)INT32_MAX;
+            Test_Check(variation % 3u == b, "a named variation is taken modulo the images");
+        }
     }
+    Test_Check(drawn == 8, "every draw is in one batch");
     R_FramePacketFree(&packet);
     stage_close();
 }

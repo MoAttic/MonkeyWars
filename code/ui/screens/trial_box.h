@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The box of a Trials map for two fighters: the window on the arena with the name and the goal of the trial beside it.
+ * @module The box over a Trials map: the window on the arena with the name and the goal of the trial beside it.
+ *
+ * It is one box for the mission tree of two fighters and for the map of a run, whether one plays it or two. The mission tree of one
+ * fighter has none, as on the cartridge: its arena stands in the lower bay of the console.
  *
  * The map keeps its full size and the box floats over the end of it the selector is not in: at the top while the selector is in the
  * lower half and at the foot while it is in the upper half. The selector is the pointer while the pointer is in use, else the cursor.

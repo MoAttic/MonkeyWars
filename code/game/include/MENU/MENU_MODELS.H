@@ -74,7 +74,7 @@ void Menu_DrawModels(void);
 void Menu_StepArenaView(void);
 
 /**
- * Steps the box over the map of a trial for two, once a tick after its frame was built. The box floats over the end of the map the
+ * Steps the box over the map of a trial for two or of a run, once a tick after its frame was built. The box floats over the end of the map the
  * selector is not in (ui/screens/trial_box.h). The arena view goes there first and the page follows with the next tick, so the
  * picture and its window move together.
  */

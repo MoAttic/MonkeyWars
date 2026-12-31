@@ -491,15 +491,7 @@ static void name_room(const TrialsRoom *room, char out[NAME_BYTES]) {
 }
 
 /**
- * The words over the map: the title of the Trial.
- * @return The words.
- */
-const char *TrialsFlow_Heading(void) {
-    return s_campaign.title;
-}
-
-/**
- * The words under the map: the arena or the boss of the room under the cursor.
+ * The name in the box over the map: the arena or the boss of the room under the cursor.
  * @return The words.
  */
 const char *TrialsFlow_Name(void) {

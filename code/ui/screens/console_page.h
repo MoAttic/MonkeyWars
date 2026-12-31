@@ -31,8 +31,8 @@ enum { PAGE_SPARE_RIGHT = 12 };
                                                           .consoles = 1,
                                                           .extra = BAY_EXTRA_MOST};
 
-/** The same page with narrow bays, which keep the width of the cartridge in every window: for two fighters, so a bar with the arena,
- * its name and its goal has room beside them, and for the options over a paused match. */
+/** The same page with narrow bays, which keep the width of the cartridge in every window: for two fighters and for the map of a
+ * run, so the box with the arena, its name and its goal has room beside them, and for the options over a paused match. */
 [[maybe_unused]] static const MwuiWiden k_narrow_widen = {.most = (float)MWUI_PAGE_ROWS * 16.0f / 9.0f, .right = PAGE_SPARE_RIGHT, .consoles = 1};
 
 /** The pages of HONORS take every width. Their glass stands between the console and the bar, and a grid that scrolls runs on

@@ -492,14 +492,23 @@ void Menu_DrawModels(void) {
     }
 }
 
-/** The target the arena view was last placed on, and the row the box of a trial for two was aimed at then. */
+/** The target and the square the arena view was last placed on, and the row the box over a Trials map was aimed at then. */
 static uint32_t s_placed_w, s_placed_h;
+static int s_placed_square;
 static float s_placed_row;
 
-/** Names the square the arena shows in: the one in the box of a trial for two, the lower bay beside the rack of the mission tree, its
- * notice and the options over it and over a match, or the bay of the match setup, which has no rack. */
+/** Tells whether a page is the mission tree or the map of a run. */
+static bool map_page(int top) {
+    return top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
+}
+
+/** Names the square the arena shows in: the one in the box over a Trials map (trial_box.h), the lower bay beside the rack of the
+ * mission tree, its notice and the options over it and over a match, or the bay of the match setup, which has no rack. The options and
+ * the notice over a run for one have no box and the arena in their lower bay. Those of two have a fighter there, so it stays behind
+ * their glass where the box was. */
 static int arena_square(void) {
-    if (s_view_trial && Menu_TrialPair()) {
+    const bool boxed = s_view_trial && Menu_TrialBox();
+    if (boxed && (Menu_TrialPair() || map_page(UI_ScreenTop(UI_LAYER_MENU)))) {
         return TRIALS_ID_VIEW_BAR;
     }
     return s_view_trial || s_flight.camera != nullptr ? TRIALS_ID_VIEW_LOWER : MATCH_VIEW_ARENA;
@@ -512,12 +521,14 @@ static void place_view(void) {
     Hud_TargetSize(&target_w, &target_h);
     s_placed_w = target_w;
     s_placed_h = target_h;
+    s_placed_square = arena_square();
     s_placed_row = TrialBox_Aimed().y;
     if (target_w == 0 || target_h == 0) {
         return; /* a minimized window has no bay */
     }
     MwuiRect bay;
-    const int status = UI_ArenaViewportRect(arena_square(), ConsoleFrame_Get()->narrow, (float)target_w, (float)target_h, &bay);
+    const bool narrow = ConsoleFrame_Get()->narrow || (s_view_trial && Menu_TrialBox());
+    const int status = UI_ArenaViewportRect(s_placed_square, narrow, (float)target_w, (float)target_h, &bay);
     if (status != MOTECH_OK) {
         G_Fatal("the arena view has no bay in a %ux%u target: %s", (unsigned)target_w, (unsigned)target_h, motech_status_name(status));
     }
@@ -526,7 +537,8 @@ static void place_view(void) {
                        (int)(bay.x0 * to.x + 0.5f), (int)(bay.y0 * to.y + 0.5f));
 }
 
-/** Follows a window that got another size: the arena view goes back over its bay, and the map page spreads its arenas over the glass. */
+/** Follows a window that got another size and a page with the arena in another square: the arena view goes over its square, and in a new
+ * window the map page spreads its arenas over the glass. */
 static void follow_window(void) {
     static uint32_t last_w, last_h;
     uint32_t target_w = 0, target_h = 0;
@@ -538,7 +550,7 @@ static void follow_window(void) {
     last_h = target_h;
     const bool shown = s_view_open || s_flight.camera != nullptr;
     const bool moved = target_w != s_placed_w || target_h != s_placed_h;
-    if (shown && moved) {
+    if (shown && (moved || arena_square() != s_placed_square)) {
         place_view();
     }
     if (resized && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MAPS) {
@@ -550,7 +562,7 @@ static void follow_window(void) {
 }
 
 /**
- * Aims the box of a trial for two away from the selector of its map. The selector counts while it is on the columns of the box, from
+ * Aims the box over a Trials map away from the selector of the map. The selector counts while it is on the columns of the box, from
  * the top of the page to its foot.
  */
 static void aim_box(void) {
@@ -569,9 +581,8 @@ static void aim_box(void) {
 
 void Menu_StepTrialBox(void) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
-    const bool tree = top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
     const bool viewed = s_view_open && s_view_trial;
-    if (!tree || !viewed || !Menu_TrialPair()) {
+    if (!map_page(top) || !viewed || !Menu_TrialBox()) {
         return;
     }
     /* The frame of this tick shows the arena where the last step placed it, so the page takes its box there now. */
@@ -775,7 +786,7 @@ static void show_fighters(void) {
         fighters[i] = stand_fighter(&s_fighters[i], &g_gameSettings.playerSettings[seats[i]],
                                     i == 0 ? PREVIEW_BAY_UPPER : PREVIEW_BAY_LOWER);
     }
-    UI_SelectStateGet()->narrow_bays = Menu_TrialPair();
+    UI_SelectStateGet()->narrow_bays = Menu_TrialBox();
     Menu_ShowTreeFighters(fighters[0], fighters[1]);
 }
 
@@ -1059,7 +1070,7 @@ bool Menu_ArenaShown(void) {
  * @return True for one of them.
  */
 static bool fighter_page(int top) {
-    return top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS || top == HONORS_OWNER_CAREER;
+    return map_page(top) || top == HONORS_OWNER_CAREER;
 }
 
 /* A page that opens shows an arena no cursor moved to, so it is asked for at once. The glass of the empty bay stands over

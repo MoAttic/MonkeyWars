@@ -832,7 +832,7 @@ static void tree_options(void) {
               act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK && top() == TRIALS_NEXT_OPTIONS && open_count == 2,
           "the strap opens the Options page over the tree");
     const ConsoleFrame *frame = ConsoleFrame_Get();
-    check(frame->up && frame->fighters == 1 && frame->loadout[0].badges == 2 && frame->loadout[0].badge[0] == 205 &&
+    check(frame->up && !frame->narrow && frame->fighters == 1 && frame->loadout[0].badges == 2 && frame->loadout[0].badge[0] == 205 &&
               frame->loadout[0].badge[1] == 206,
           "in the steel console with the loadout of the seated player");
     check(UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK && tree->build(tree->state, &focus) &&
@@ -853,6 +853,17 @@ static void tree_options(void) {
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     check(UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK && tree->build(tree->state, &focus) && focus == TRIALS_ID_LEVEL_FIRST,
           "a player loaded meanwhile who does not own the trial starts on the first one");
+    /* The bays under the options are as wide as those of the map they open over. */
+    static const int boxed[] = {2, PLAY_MODE_TRIALS_GRAPH};
+    for (size_t i = 0; i < sizeof boxed / sizeof boxed[0]; ++i) {
+        ConsoleFrame_Set(nullptr);
+        g_gameSettings.controllerMode = (u8)boxed[i];
+        check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK && frame->up && frame->narrow &&
+                  frame->fighters == (boxed[i] == 2 ? 2 : 1) && UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK,
+              "the options over a map with the box have narrow bays, for two and for a run of one");
+    }
+    g_gameSettings.controllerMode = 1;
+    check(tree->build(tree->state, &focus) != nullptr, "the tree of one is back");
     ConsoleFrame_Set(nullptr);
     check(sounds == 0, "the strap plays no audio event of its own");
 }

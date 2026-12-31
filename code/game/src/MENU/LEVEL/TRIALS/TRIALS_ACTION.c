@@ -166,7 +166,7 @@ static int trials_pads(void) {
  * @return MOTECH_OK or the refusal of the Options page, which leaves the tree as it was.
  */
 static int trials_options(void) {
-    ConsoleFrame frame = {.up = true, .fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1};
+    ConsoleFrame frame = {.up = true, .narrow = Menu_TrialBox(), .fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1};
     int seats[MENU_TRIAL_FIGHTERS];
     const int seated = Menu_TrialSeats(seats);
     for (int i = 0; i < seated; i++) {
@@ -497,9 +497,6 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
  */
 const char *G_TrialsHeading(void) {
     static char heading[TRIALS_NAME_BYTES];
-    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
-        return TrialsFlow_Heading();
-    }
     heading[0] = '\0';
     if (g_gameSettings.controllerMode == TRIALS_MODE_ONE_PLAYER) {
         const s32 row = Fighter_RosterRow(g_gameSettings.playerSettings[g_trialCatalogue.player].character);

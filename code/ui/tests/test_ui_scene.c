@@ -2340,17 +2340,21 @@ void G_SelectSnapshot(int owner, UI_SelectState *state)
 }
 static int s_trial_fighters = 1; /* 2 for a two player trial */
 static int s_notice = PAUSE_NOTICE_TRIAL;
+static bool s_trial_run;         /* the map of a run stands in place of the mission tree */
+
+/** Tells whether the arena of the trial is in the box over its map, whose console has narrow bays. */
+static bool trial_boxed(void) { return s_trial_run || s_trial_fighters == 2; }
 
 /** The notice before a match, which in a trial has the fighters of its mission tree. */
 void G_PauseSnapshot(PauseView *view)
 {
-    *view = (PauseView){.notice = s_notice, .fighters = s_trial_fighters,
+    *view = (PauseView){.notice = s_notice, .fighters = s_trial_fighters, .narrow = trial_boxed(),
                         .loadout = {{.badge = {205, 206}, .badges = 2}, {.badge = {207}, .badges = 1}}};
 }
 int G_TrialsCatalog(TrialsCatalog *catalog)
 {
     /* Every third trial is still shut and the others are open or finished, so a stage of each light is drawn. */
-    *catalog = (TrialsCatalog){.focus = 4, .fighters = s_trial_fighters,
+    *catalog = (TrialsCatalog){.map = s_trial_run ? fake_run_map() : nullptr, .focus = 4, .fighters = s_trial_fighters,
                                .loadout = {{.badge = {205, 206}, .badges = 2}, {.badge = {207}, .badges = 1}}};
     for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i)
         catalog->stage[i] = i % 3 == 2 ? TRIAL_STAGE_SHUT : i % 3 == 1 ? TRIAL_STAGE_PENDING : TRIAL_STAGE_FINISHED;
@@ -2612,7 +2616,7 @@ static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets,
 static MwuiRect bay_at(MwuiCells cells, float w, float h)
 {
     const MwuiRect window = {0, 0, w, h};
-    const MwuiWiden *widen = PageConsoleWiden(s_trial_fighters == 2);
+    const MwuiWiden *widen = PageConsoleWiden(trial_boxed());
     return mwui_square_box(window, widen, bay_extra_cells(window, widen, cells, (MwuiGrow)PAGE_BAY_GROWS), MWUI_HOLD_LEFT);
 }
 
@@ -3060,7 +3064,7 @@ static const char *no_words(void *state, const char *key)
 }
 
 /**
- * Checks the console of the mission tree, of the notice of a trial and of the options at every shape of window.
+ * Checks the console of the mission tree, of the map of a run, of the notice of a trial and of the options at every shape of window.
  * @param assets the assets
  * @param api the renderer
  */
@@ -3077,12 +3081,14 @@ static void check_wide_consoles(const UI_Assets *assets, const MoTechRendererApi
                  {FRAMED_OWNER, 0, 1, false},
                  {FRAMED_OWNER, 0, 1, true}};
     Test_Check(UI_ScreenRegister(&framed) == MOTECH_OK, "the options page registers");
-    for (s_trial_fighters = 1; s_trial_fighters <= 2; ++s_trial_fighters) {
+    for (int map = 0; map < 4; ++map) {
+        s_trial_fighters = 1 + map % 2;
+        s_trial_run = map >= 2;
         for (size_t p = 0; p < sizeof pages / sizeof pages[0]; ++p) {
-            const bool narrow = pages[p].paused || s_trial_fighters == 2;
+            const bool narrow = pages[p].paused || trial_boxed();
             UI_SelectStateGet()->narrow_bays = narrow; /* as the game says in every frame */
             ConsoleFrame_Set(&(ConsoleFrame){
-                .up = pages[p].owner == FRAMED_OWNER, .narrow = pages[p].paused, .fighters = s_trial_fighters});
+                .up = pages[p].owner == FRAMED_OWNER, .narrow = narrow, .fighters = s_trial_fighters});
             UI_ScreenReset();
             UI_SceneClearAll();
             Test_Check(UI_ScreenOpen(pages[p].owner) == MOTECH_OK, "a page with a rack opens");
@@ -3092,6 +3098,7 @@ static void check_wide_consoles(const UI_Assets *assets, const MoTechRendererApi
         }
     }
     s_trial_fighters = 1;
+    s_trial_run = false;
     UI_SelectStateGet()->narrow_bays = false;
     ConsoleFrame_Set(nullptr);
     UI_ScreenReset();

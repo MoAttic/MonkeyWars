@@ -124,13 +124,14 @@ static void pause_match_rows_off(int off[4]) {
 }
 
 /**
- * Reads the fighters of a trial and their loadouts, which its notice shows.
+ * Reads the fighters of a trial, their loadouts and the width of their bays, which its notice shows.
  * @param view Receives them, with no badge for a bay with no seated player.
  */
 static void pause_trial_loadouts(PauseView *view) {
     int seats[MENU_TRIAL_FIGHTERS];
     const int seated = Menu_TrialSeats(seats);
     view->fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1;
+    view->narrow = Menu_TrialBox();
     for (int i = 0; i < seated; i++) {
         view->loadout[i].badges = Menu_TrialLoadout(seats[i], view->loadout[i].badge, CONSOLE_FRAME_BADGES);
     }
@@ -160,6 +161,7 @@ void G_PauseSnapshot(PauseView *view) {
     view->notice = G_PauseNoticeKind();
     view->notice_leaves = G_PauseNoticeLeaves();
     view->fighters = 0;
+    view->narrow = false;
     memset(view->loadout, 0, sizeof view->loadout);
     if (view->notice == PAUSE_NOTICE_TRIAL) {
         pause_trial_loadouts(view);

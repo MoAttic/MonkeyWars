@@ -107,6 +107,7 @@ typedef struct PauseView {
     int notice;                          /* PAUSE_NOTICE_* */
     bool notice_leaves;                  /* the match starts: the box of the notice folds away and leaves the rock */
     int fighters;                        /* of a trial's notice: 1 with the arena below, 2 with a fighter in each bay */
+    bool narrow;                         /* of a trial's notice: its bays keep the width of those of the map it stands over */
     ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS]; /* their racks */
 } PauseView;
 

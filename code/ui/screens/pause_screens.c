@@ -370,7 +370,7 @@ static const MwuiNode *pause_build_trial_notice(const PauseView *view) {
     page[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
     page[2] = (MwuiNode){.kind = MWUI_PAGE, .grow = PAGE_MIDDLE_GROWS, MWUI_CHILDREN(notice_lines)};
     root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
-    root.square = PageConsoleWiden(view->fighters == CONSOLE_FRAME_FIGHTERS);
+    root.square = PageConsoleWiden(view->narrow);
     return &root;
 }
 

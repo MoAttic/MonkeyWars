@@ -36,7 +36,7 @@ BayView BayView_Console(MwuiCells cells, bool narrow, bool racked) {
 }
 
 int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_h, MwuiRect *out) {
-    /* The match setup has no rack beside its bay, and the box stands beside the narrow bays of two fighters. */
+    /* The match setup has no rack beside its bay, and the box over a Trials map always stands beside narrow bays. */
     const struct {
         int id;
         MwuiCells cells;

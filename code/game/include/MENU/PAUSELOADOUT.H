@@ -43,6 +43,15 @@ static inline bool Menu_TrialPair(void) {
 }
 
 /**
+ * Tells whether the arena of the trial in play floats in the box over its map (ui/screens/trial_box.h), beside a console with narrow
+ * bays: in a trial for two and in every run. The arena of a one player trial stands in the lower bay.
+ * @return True when it does, as the page says of the same trial.
+ */
+static inline bool Menu_TrialBox(void) {
+    return Menu_TrialPair() || g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+}
+
+/**
  * Finds the seats a trial is played from.
  * @param seats Receives them in seat order.
  * @return How many there are: at most one, or two in a trial for two.

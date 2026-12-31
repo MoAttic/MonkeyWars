@@ -32,7 +32,8 @@ typedef struct ConsoleLoadout {
 /** What the console shows. */
 typedef struct ConsoleFrame {
     bool up;      /* the options pages wear the console */
-    bool narrow;  /* the bays keep the width of the cartridge in every window, as those of two fighters always do */
+    bool narrow;  /* the bays keep the width of the cartridge in every window: over a paused match and the map of a run. Those of two
+                     fighters always do */
     int fighters; /* 1 with the arena in the lower bay, 2 with a fighter in each */
     ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS];
 } ConsoleFrame;

@@ -365,6 +365,15 @@ static int s_loop;
 static float s_lens;
 static int s_view_width; /* the width of that box on the reference screen */
 static int s_view_top;   /* and its first row there */
+static TrialsRun s_run;  /* the run of the map of one, whose arena is the one of the mission tree */
+
+TrialsRun *TrialsFlow_Run(void) {
+    return &s_run;
+}
+
+int TrialsFlow_Level(void) {
+    return g_trialCatalogue.selection;
+}
 static bool s_lower_bay; /* the camera shows in a box of the lower half of the picture, beside its right side */
 
 void Cinema_SetLoopMode(int loopMode) {
@@ -768,8 +777,66 @@ static void check_trial_box(void) {
     Menu_StepTrialBox();
     Menu_StepTrialBox();
     Test_Check(s_refreshes == 2, "a trial for one has no box");
+    g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
+    s_run.seats = 1;
+    Menu_StepTrialBox();
+    Menu_StepTrialBox();
+    Test_Check(s_refreshes == 3 && drawn_in(foot), "a run for one has");
+    s_select_y = 0.9f;
+    Menu_StepTrialBox();
+    Menu_StepTrialBox();
+    Test_Check(s_refreshes == 4 && drawn_in(top), "and it moves as the one of two");
     g_gameSettings.controllerMode = 0;
     s_selects = false;
+    s_top = -1;
+    Menu_StepArenaView();
+}
+
+/** Tells whether the arena is as wide on the reference screen as some cells of the page. */
+static bool cells_wide(float cells) {
+    const MwuiRect page = page_of_window();
+    const float share = (page.x1 - page.x0) / (float)s_width * cells / (float)MWUI_PAGE_COLUMNS;
+    return fabsf((float)s_view_width - share * (float)g_hudReferenceViewportWidth) <= 1.0f;
+}
+
+/** The arena of the four maps of the Trials: in the lower bay on the mission tree of one, and in the box over the other three, whose bays
+ * are narrow. The options and the notice over a map have no box. There the arena is in the lower bay of one fighter and behind the glass of
+ * two, and it comes back to the box with the map. */
+static void check_map_views(void) {
+    static const struct {
+        int mode, seats;
+        bool boxed;
+    } maps[] = {{1, 1, false}, {2, 2, true}, {PLAY_MODE_TRIALS_GRAPH, 1, true}, {PLAY_MODE_TRIALS_GRAPH, 2, true}};
+    static const int pages[] = {TRIALS_OWNER_CATALOG, PAUSE_PAGE_OPTIONS, TRIALS_OWNER_CATALOG, PAUSE_SCREEN_START, TRIALS_OWNER_CATALOG};
+    s_width = 1920;
+    s_height = 1080;
+    g_trialCatalogue.selection = 3;
+    g_selectedLevelId = 3;
+    for (size_t m = 0; m < sizeof maps / sizeof maps[0]; m++) {
+        s_top = -1;
+        Menu_StepArenaView();
+        g_gameSettings.controllerMode = (u8)maps[m].mode;
+        s_run.seats = maps[m].seats;
+        for (int seat = 0; seat < 2; seat++) {
+            g_gameSettings.playerSettings[seat].enabled = seat < maps[m].seats;
+            g_gameSettings.playerSettings[seat].character = 7;
+        }
+        for (size_t p = 0; p < sizeof pages / sizeof pages[0]; p++) {
+            const bool options = pages[p] == PAUSE_PAGE_OPTIONS, pair = maps[m].seats == 2;
+            const bool floats = maps[m].boxed && (pair || pages[p] == TRIALS_OWNER_CATALOG);
+            ConsoleFrame_Set(options ? &(ConsoleFrame){.up = true, .narrow = maps[m].boxed, .fighters = maps[m].seats} : nullptr);
+            s_top = pages[p];
+            s_upper = s_lower = (BayFighter){};
+            Test_Check(arenas_in(p == 0 ? 30 : 1) == (p == 0), "a map asks for its arena once and its pages keep it");
+            Test_Check(UI_SelectStateGet()->narrow_bays == maps[m].boxed, "the bays beside the box are narrow on every page of its map");
+            Test_Check(s_upper.model != nullptr && (s_lower.model != nullptr) == pair, "the lower bay has a fighter for two alone");
+            Test_Check(!floats || (drawn_in(TrialBox_Aimed()) && !s_lower_bay && cells_wide(86.0f)), "the arena is in the box over the map");
+            Test_Check(floats || (s_lower_bay && cells_wide(maps[m].boxed ? 66.0f : 100.0f)), "or it fills the lower bay");
+        }
+    }
+    memset(g_gameSettings.playerSettings, 0, 2 * sizeof g_gameSettings.playerSettings[0]);
+    g_gameSettings.controllerMode = 0;
+    s_run = (TrialsRun){0};
     s_top = -1;
     Menu_StepArenaView();
 }
@@ -1070,6 +1137,7 @@ int main(void) {
     check_plan();
     check_arena();
     check_trial_box();
+    check_map_views();
     check_career();
     check_pause();
     check_flight();

@@ -19,14 +19,14 @@ extern "C" {
 #endif
 
 /** The boxes of the bays at 4:3, in cells of the menu grid: the first fighter above, and below the arena or the second fighter.
- * On a wider window every one of them, except on a narrow console and on one of two fighters (PageConsoleWiden), gains the cells bay_extra.h gives, and the rack, the inner end of the steel and the glass
+ * On a wider window every one of them, except on a narrow console (PageConsoleWiden), gains the cells bay_extra.h gives, and the rack, the inner end of the steel and the glass
  * move to the right by as many. */
 #define CONSOLE_BAY_FIGHTER {18, 15, 34, 79}
 #define CONSOLE_BAY_ARENA {18, 128, 66, 79}
 #define CONSOLE_BAY_SECOND {18, 128, 34, 79}
 
-/** The box over the mission tree of two fighters, whose bays have no room for the arena: its box, which widens with the window, and
- * the window on the arena in it, both at the top of the page. trial_box.h moves them to the foot. */
+/** The box over a Trials map (trial_box.h): its box, which widens with the window, and the window on the arena in it, both at the top
+ * of the page. trial_box.h moves them to the foot. */
 #define CONSOLE_BAR {105, 3, 158, 56}
 #define CONSOLE_BAR_ARENA {111, 9, 86, 43}
 
@@ -75,7 +75,7 @@ typedef struct BayScale {
 [[nodiscard]] int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_h, MwuiRect *out);
 
 /**
- * Answers where the columns of the box of a trial for two lie on its page, from the top of the page to its foot.
+ * Answers where the columns of the box over a Trials map lie on its page, from the top of the page to its foot.
  * @param target_w Width of the render target in pixels.
  * @param target_h Height of the render target in pixels.
  * @param out Receives the columns in target pixels.

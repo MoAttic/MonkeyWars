@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The box of a Trials map for two fighters. See trial_box.h.
+ * @module The box over a Trials map. See trial_box.h.
  */
 #include "ui/screens/trial_box.h"
 

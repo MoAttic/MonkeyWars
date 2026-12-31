@@ -1,14 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A game with no Trials run, for the tests that run the menus or a match and link none of code/game/src/TRIALS. The play mode of a run
  * is never set there, so none of these is reached but the reads that ask whether a run exists. A test with NO_RUN_BEGINS starts one
- * itself. */
+ * itself, and one with NO_RUN_MAP says who stands on the map of a run and in which arena. */
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "motech/status.h"
 
+#ifndef NO_RUN_MAP
 TrialsRun *TrialsFlow_Run(void) {
     return nullptr;
 }
+int TrialsFlow_Level(void) {
+    return -1;
+}
+#endif
 int TrialsFlow_NewRun(void) {
     return MOTECH_ERR_NOT_FOUND;
 }
@@ -35,9 +40,6 @@ int TrialsFlow_Loadout(s32 player, int *badges, int most) {
     (void)most;
     return 0;
 }
-const char *TrialsFlow_Heading(void) {
-    return "";
-}
 const char *TrialsFlow_Name(void) {
     return "";
 }
@@ -56,9 +58,6 @@ void TrialsFlow_Goal(char *goal, size_t size) {
 }
 const char *TrialsFlow_Theme(void) {
     return "";
-}
-int TrialsFlow_Level(void) {
-    return -1;
 }
 int TrialsFlow_MapAction(const MwuiAction *action) {
     (void)action;

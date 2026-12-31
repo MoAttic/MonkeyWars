@@ -84,10 +84,7 @@ void TrialsFlow_FollowViews(void);
 /** Fills the map page from the run. @return MOTECH_OK or MOTECH_ERR_NOT_FOUND with no run. */
 int TrialsFlow_Catalog(TrialsCatalog *catalog);
 
-/** The words over the map: the title of the Trial. */
-const char *TrialsFlow_Heading(void);
-
-/** The words under the map: the arena or the boss of the room under the cursor. */
+/** The name in the box over the map: the arena or the boss of the room under the cursor. */
 const char *TrialsFlow_Name(void);
 
 /** The room under the cursor, which is the one in play during a match, or nullptr with no run. */

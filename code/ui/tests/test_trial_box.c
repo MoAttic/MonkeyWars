@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/** @module The box over the map of a trial for two: its two places, the band it stays still in and the way it follows the game. */
+/** @module The box over a Trials map: its two places, the band it stays still in and the way it follows the game. */
 #include "ui/screens/trial_box.h"
 
 #include <math.h>

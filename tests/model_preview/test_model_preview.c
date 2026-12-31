@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /*
  * The 3D fighter of a menu bay as its model is handed to the drawer. The defects this guards against are a fighter lit by the
- * level around it in the place of the menu's own lights, and one that loses its tilt or lets time run over a paused match.
+ * level around it in the place of the menu's own lights, one that its clip moves beside its panel, and one that loses its tilt or lets
+ * time run over a paused match.
  */
 #include <string.h>
 
@@ -18,7 +19,7 @@
 #include "../test_check.h"
 
 /** The flags of a menu preview actor and the tilt of the fighter under test. */
-enum { OWN_LIGHTS = 0x8, NO_CULL = 0x200000, TILT = 20 };
+enum { OWN_LIGHTS = 0x8, KEEPS_ROOT_MOTION = 0x200000, TILT = 20 };
 
 R_ModelState g_selectPreviewState;
 PreviewBay g_selectPreviewBay;
@@ -120,7 +121,7 @@ s32 Gobjinst_DrawVisibleCachedActor(void *actor, void *camera) {
     Test_Check(s_tilted == 1, "the fighter keeps its tilt");
     Test_Check(s_owner != NULL, "the poses of the fighter have an owner");
     Test_Check(((u32)model->flags & (u32)OWN_LIGHTS) != 0u, "the pose samples no light from the level");
-    Test_Check(((u32)model->flags & (u32)NO_CULL) != 0u, "the preview skips world frustum culling and match cheat scaling");
+    Test_Check(((u32)model->flags & (u32)KEEPS_ROOT_MOTION) == 0u, "its clip moves it to no other place than the table gives it");
     for (int i = 0; i < 2; i++) {
         Test_Check(memcmp(&model->lighting[i], k_menu_lights, sizeof k_menu_lights) == 0, "the lights of the menu stand before the draw");
     }

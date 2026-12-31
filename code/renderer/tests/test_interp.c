@@ -281,6 +281,60 @@ static void test_samples_of_the_tick_before_survive_one_tick(void)
     }
     R_InterpDestroy(st);
 }
+
+/* A picture that comes late has several ticks behind it, and only the last of them is shown. Every tick of such a burst
+ * records its poses, so the tick before the shown one is whole: the picture glides from where that tick stood, and nothing
+ * snaps. This runs bursts of 1 to 8 ticks in a row, the most the engine runs for one picture. */
+static void test_catchup_leaves_the_tick_before_whole(void)
+{
+    enum { OWNERS = 9, BONES = 3, PICTURES = 24 };
+    static const int bursts[] = {1, 2, 1, 3, 8, 1, 5, 2};
+    static const uint32_t kinds[OWNERS] = {R_INTERP_CAMERA_PROJ, R_INTERP_CAMERA_WEAPON_PROJ, R_INTERP_CAMERA_HUD_PROJ,
+                                           R_INTERP_ACTOR_BONE, R_INTERP_SIMPLE, R_INTERP_PARTICLE, R_INTERP_FX_QUAD,
+                                           R_INTERP_RIBBON, R_INTERP_MARKER};
+    R_InterpState *st = R_InterpCreate();
+    CHECK(st != NULL);
+    float m[16], shown[16];
+    R_InterpSample now, before;
+    int tick = 0;
+    for (int picture = 0; picture < PICTURES; ++picture) {
+        for (int left = bursts[(size_t)picture % (sizeof bursts / sizeof bursts[0])]; left > 0; --left) {
+            ++tick;
+            R_InterpBeginTick(st);
+            for (uint32_t i = 0; i < OWNERS * BONES; ++i) {
+                make_translation_yaw((Pose){(float)tick * 3.0f, (float)i, 0.0f, 0.0f, 1.0f}, m);
+                R_InterpRecord(st, 0x900u + i / BONES, kinds[i / BONES], i % BONES, 1u, 0xB000u + i * 64u, m, R_INTERP_FLAG_NONE);
+            }
+        }
+        if (tick < 2) {
+            continue; /* the first tick has none before it */
+        }
+        const uint64_t newest = R_InterpTick(st);
+        for (uint32_t i = 0; i < OWNERS * BONES; ++i) {
+            const uintptr_t addr = 0xB000u + i * 64u;
+            CHECK(R_InterpLookupOwner(st, 0x900u + i / BONES, kinds[i / BONES], i % BONES, &now));
+            CHECK(!now.snapped && now.moved);
+            CHECK(R_InterpLookupAddrAt(st, addr, newest - 1u, &before));
+            /* The picture begins where the tick before ended, however many ticks no picture showed. */
+            CHECK(same_matrix(now.prev, before.curr));
+            CHECK(now.prev[12] == (float)(tick - 1) * 3.0f && now.curr[12] == (float)tick * 3.0f);
+            R_InterpEvalMatrix(now.prev, now.curr, 0.0f, now.kind, shown);
+            CHECK(fabsf(shown[12] - (float)(tick - 1) * 3.0f) < 1e-3f);
+            R_InterpEvalMatrix(now.prev, now.curr, 0.5f, now.kind, shown);
+            CHECK(fabsf(shown[12] - ((float)tick - 0.5f) * 3.0f) < 1e-3f);
+        }
+    }
+    /* What the bursts guard against: a tick that records nothing leaves the next one no pose to glide from. */
+    R_InterpBeginTick(st);
+    CHECK(!R_InterpLookupAddrAt(st, 0xB000u, R_InterpTick(st), &before));
+    R_InterpBeginTick(st);
+    make_translation_yaw((Pose){(float)(tick + 2) * 3.0f, 0.0f, 0.0f, 0.0f, 1.0f}, m);
+    R_InterpRecord(st, 0x900u, kinds[0], 0, 1u, 0xB000u, m, R_INTERP_FLAG_NONE);
+    CHECK(R_InterpLookupOwner(st, 0x900u, kinds[0], 0, &now) && now.snapped);
+    CHECK(!R_InterpLookupAddrAt(st, 0xB000u, R_InterpTick(st) - 1u, &before));
+    R_InterpDestroy(st);
+}
+
 static void test_same_tick_double_update_and_reclamation(void)
 {
     R_InterpState *st = R_InterpCreate();
@@ -532,6 +586,7 @@ int main(void)
     test_cuts_respawns_model_swap_and_teleports();
     test_quaternion_slerp_and_fixed_decode();
     test_samples_of_the_tick_before_survive_one_tick();
+    test_catchup_leaves_the_tick_before_whole();
     test_same_tick_double_update_and_reclamation();
     test_camera_and_held_weapon_stay_locked_between_ticks();
     test_nonuniform_scale_keeps_rotating();

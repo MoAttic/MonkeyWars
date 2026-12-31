@@ -3174,6 +3174,73 @@ static void test_pose_after_unseen(void) {
     R_ModelRelease(model);
 }
 
+enum { CATCHUP_OWNER = 4003, CATCHUP_VIEWS = 8, CATCHUP_SLOT = 0xC000 };
+
+/**
+ * Runs one tick of a split screen as the game does: every pose is published, then every view draws the skinned and the static
+ * model. A tick with another one behind it is built unseen and dropped.
+ *
+ * @param model The model.
+ * @param tick Number of the tick. Both models move by ten in each.
+ * @param seen True for the tick that the picture shows, whose frame stays open.
+ */
+static void catchup_tick(R_ModelHandle model, int tick, bool seen) {
+    const R_ModelState skinned = plain_state(CATCHUP_OWNER), whole = plain_state(CATCHUP_OWNER + 1);
+    float bones[2][16];
+    R_InterpGlobalBeginTick();
+    frame_open();
+    Test_Check(seen || R_FrameUnseen() == MOTECH_OK, "a tick with another one behind it");
+    for (uint32_t b = 0; b < 2; ++b) {
+        translation(bones[b], (float)tick * 10.0f, 0.0f, 0.0f);
+        R_InterpGlobalRecord(CATCHUP_OWNER, R_INTERP_ACTOR_BONE, b, 1, CATCHUP_SLOT + b * 64u, bones[b], R_INTERP_FLAG_NONE);
+    }
+    R_InterpGlobalRecord(CATCHUP_OWNER + 1, R_INTERP_SIMPLE, 0, 1, CATCHUP_SLOT + 128u, bones[0], R_INTERP_FLAG_NONE);
+    for (int player = 0; player < CATCHUP_VIEWS; ++player) {
+        view_with(player, (float)player, 0.0f);
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &skinned) == MOTECH_OK, "a skinned model in every view");
+        Test_Check(R_ModelDrawStatic(model, bones[0], &whole) == MOTECH_OK, "a static model in every view");
+    }
+    Test_Check(seen || R_FrameDrop() == MOTECH_OK, "the unseen tick goes");
+}
+
+/**
+ * Eight views stay in motion when pictures come late: after any number of unseen ticks, up to the most that the engine runs for
+ * one picture, the picture glides from the pose of the tick before to the newest one in every view.
+ */
+static void test_catchup_motion(void) {
+    static const int bursts[] = {2, 1, 2, 3, 8, 1, 5, 1, 1, 8, 8};
+    static const float phases[] = {0.0f, 0.25f, 1.0f};
+    Fixture f;
+    fixture_init(&f);
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    R_InterpGlobalReset();
+    int tick = 0;
+    for (size_t picture = 0; picture < sizeof bursts / sizeof bursts[0]; ++picture) {
+        for (int left = bursts[picture]; left > 0; --left)
+            catchup_tick(model, ++tick, left == 1);
+        const uint64_t before = R_InterpTick(R_InterpGlobal()) - 1u;
+        for (uint32_t slot = 0; slot < 3; ++slot) {
+            R_InterpSample sample = {0};
+            Test_Check(R_InterpGlobalLookupAddrAt(CATCHUP_SLOT + slot * 64u, before, &sample), "the tick before is whole");
+            Test_Check(near(sample.curr[12], (float)(tick - 1) * 10.0f), "it holds the poses of that tick");
+        }
+        const float phase = phases[picture % 3u];
+        const float place = ((float)(tick - 1) + phase) * 10.0f;
+        Test_Check(R_FramePhaseSet((double)phase) == MOTECH_OK, "the phase of the picture");
+        R_FramePacket packet = {0};
+        frame_close(&packet);
+        /* One pass for the skinned part and one for each of the two parts of the static model, in each view. */
+        Test_Check(packet.list.pass_count == (size_t)CATCHUP_VIEWS * 3u, "every view draws every moving part");
+        for (size_t p = 0; p < packet.list.pass_count; ++p) {
+            /* The second part of the model begins at the corner that stands one unit along x. */
+            const float corner = p % 3u == 2u ? 1.0f : 0.0f;
+            Test_Check(near(packet.list.passes[p].mesh.vertices[0].position[0], place + corner), "no view snaps to the newest pose");
+        }
+        R_FramePacketFree(&packet);
+    }
+    R_ModelRelease(model);
+}
+
 /** What one picture of an animated draw shows. */
 typedef struct Shown {
     uint32_t image, next; /* numbers of the images in the material */
@@ -3597,6 +3664,7 @@ static void run(bool smp) {
     test_owner_poses();
     test_picture_phase();
     test_pose_after_unseen();
+    test_catchup_motion();
     test_picture_eye();
     test_picture_slide();
     test_texture_interp();

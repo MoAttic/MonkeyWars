@@ -7,6 +7,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/STATERECAT91.H"
 #include "SCENE/LEVEL_SECTIONS.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "motech/status.h"

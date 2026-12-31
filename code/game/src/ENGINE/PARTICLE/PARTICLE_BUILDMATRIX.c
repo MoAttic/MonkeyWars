@@ -240,7 +240,7 @@ static void draw_wobble(Shared_Particle *particle, const EffectEntry *desc, CVec
     CVector3 side;
     CVector3 travel;
 
-    if (particle->flags & ((u32)PARTICLE_FLAG_RIDING | (u32)PARTICLE_FLAG_STUCK)) {
+    if (BITS_HAS(particle->flags, (u32)PARTICLE_FLAG_RIDING | (u32)PARTICLE_FLAG_STUCK)) {
         return;
     }
     const f32 frame = particle->time;
@@ -352,12 +352,7 @@ static void align_position(Shared_Particle *particle, const EffectEntry *desc, f
     case PARTICLE_ALIGN_BILLBOARD_ALT:
         position->y += lift;
         break;
-    case PARTICLE_ALIGN_WORLD:
-    case PARTICLE_ALIGN_EDGE_0:
-    case PARTICLE_ALIGN_EDGE_1:
-    case PARTICLE_ALIGN_EDGE_2:
-        break;
-    default:
+    default: /* the world and edge alignments keep the position */
         break;
     }
 }

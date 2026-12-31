@@ -86,9 +86,9 @@ extern void Fx_AddActorRibbonSamples(RibbonWorld *ribbonWorld, void *actor, char
 static inline CVector3 randVec(void) {
     CVector3 v;
 
-    v.x = Graphu64_NextRandom() % 100;
-    v.y = Graphu64_NextRandom() % 100;
-    v.z = Graphu64_NextRandom() % 100;
+    v.x = (f32)(Graphu64_NextRandom() % 100);
+    v.y = (f32)(Graphu64_NextRandom() % 100);
+    v.z = (f32)(Graphu64_NextRandom() % 100);
     return v;
 }
 
@@ -457,7 +457,7 @@ static void twist_by_impact(PoseBuild *build, s32 i) {
     PoseMatrix bone;
     const CVector3 turn = randVec();
 
-    Graphu64_ConvertMatrixToFloat(bone, ((u8 *)(actor->alternateAnimationMatrices)) + i * 64);
+    Graphu64_ConvertMatrixToFloat(bone, ((u8 *)(actor->alternateAnimationMatrices)) + (ptrdiff_t)i * 64);
     Gobjinst_ApplyImpactBoneTwist(actor, &actor->behavior, bone, actor->position0, turn, i);
 }
 
@@ -532,7 +532,7 @@ static void store_part(const PoseBuild *build, s32 i, PoseMatrix *cur, u32 *out)
 static void pose_part(PoseBuild *build, s32 i, u32 *out) {
     LevelActor *actor = build->actor;
     Shared_PosePartTable *table = (Shared_PosePartTable *)(build->ctx.parts);
-    Shared_PosePartEntry *entry = (Shared_PosePartEntry *)(void *)&table->data[i * table->stride];
+    Shared_PosePartEntry *entry = (Shared_PosePartEntry *)(void *)&table->data[(ptrdiff_t)i * table->stride];
     PoseMatrix *cur = &build->mtx[1 + i];
     PoseMatrix local;
     CVector3 trans;
@@ -602,7 +602,7 @@ static void send_attachment_effects(PoseBuild *build, uint32_t modelKey) {
     if (actor->renderFlags == 0 || s_shadowOnly || s_forPicture) {
         return;
     }
-    if (!(actor->behavior.handle & (1 << actor->team))) {
+    if (!BITS_HAS(actor->behavior.handle, 1U << (u32)actor->team)) {
         return;
     }
     Shared_PosePartTable *table = Geometry_ModelAttachments(modelKey);
@@ -708,7 +708,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     if (actor->animationMatrices == 0) {
         return 0;
     }
-    void **mem = Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, (s32)((u32)((actor->stateE6 * 4) + 15) & ~7U), 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
+    void **mem = (void **)Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, (s32)((u32)((actor->stateE6 * 4) + 15) & ~7U), 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
     if (mem != 0) {
         if (pose_parts(&build, mem, modelPack, model, modelKey)) {
             ret = 1;
@@ -817,7 +817,7 @@ static void draw_shadow_only(LevelActor *object, GameplayCamera *camera, void *m
         TextLoad_ResetTextureCache();
         context.drawModel = 1;
         context.camera = camera;
-        context.view = variant;
+        context.view = (void *)variant;
         context.pad = 0;
         draw_actor(object, &context);
     }
@@ -847,7 +847,7 @@ static bool actor_in_view(LevelActor *object, GameplayCamera *camera) {
     if ((u32)object->flags & 0x200000U) {
         return true;
     }
-    if (object->model != NULL && !(camera->floorSurface & ((Node75 *)(object->model))->mask)) {
+    if (object->model != NULL && !BITS_HAS(camera->floorSurface, ((Node75 *)(object->model))->mask)) {
         return false;
     }
     return bounds_in_view(object, camera);
@@ -867,7 +867,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
         BITS_CLEAR(object->flags, 0x200U);
         return;
     }
-    mem = Cache_RequestResource(0, (u32)object->resource, (u32)object->resource, (u32)object->resourceFlags, 0, 0, 0, s_actorModelVariantResourceTag, 1);
+    mem = (void **)Cache_RequestResource(0, (u32)object->resource, (u32)object->resource, (u32)object->resourceFlags, 0, 0, 0, s_actorModelVariantResourceTag, 1);
     if (mem == 0) {
         return;
     }
@@ -901,7 +901,7 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
     }
     context.drawModel = 1;
     ((context.camera) = (camera));
-    ((context.view) = (first));
+    ((context.view) = ((void *)first));
     context.pad = 0;
     draw_actor(object, &context);
 #line 710

@@ -76,12 +76,12 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
     model = ((PropGeometry *)(prop->model));
 #line 78
     model->radiusSquared = (u32)(model->radius * model->radius);
-    x = record->cellX * spacing;
+    x = (f32)(record->cellX * spacing);
     position.x = x;
     if ((u32)record->placement & 0x10U) {
         position.x = -x;
     }
-    z = record->cellZ * spacing;
+    z = (f32)(record->cellZ * spacing);
     position.z = z;
     if ((u32)record->placement & 0x20U) {
         position.z = -z;
@@ -99,6 +99,8 @@ void Statinst_InitializePlacedProp(PlacedProp *prop, PackedPlacedPropDefinition 
         break;
     case 3:
         turn = 4.712389469f;
+        break;
+    default:
         break;
     }
     prop->flags = record->flags;

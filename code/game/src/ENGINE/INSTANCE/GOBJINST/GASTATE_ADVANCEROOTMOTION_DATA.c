@@ -244,7 +244,7 @@ static s32 bone_shows_event(char *obj, const CROMEventEntry *event, s32 checkMas
     if (model->table == 0) {
         return 1;
     }
-    return ((struct AnimationEventMaskView *) (void *)(((char *) model->table) + (((ptrdiff_t)event->bone * model->table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value & actor->behavior.handle;
+    return (s32)BITS_OF(((struct AnimationEventMaskView *) (void *)(((char *) model->table) + (((ptrdiff_t)event->bone * model->table->entrySize) + ((ptrdiff_t)offsetof(struct ActorAnimationEventTable, records)) + ((ptrdiff_t)offsetof(ModelBoneRecord, eventMask)))))->value, actor->behavior.handle);
 }
 
 static void bone_event_place(char *obj, CROMEventEntry *event, CVector3 *pos) {
@@ -255,7 +255,7 @@ static void bone_event_place(char *obj, CROMEventEntry *event, CVector3 *pos) {
         *pos = actor->position0;
         return;
     }
-    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(actor->alternateAnimationMatrices)) + (event->bone << 6U));
+    Graphu64_ConvertMatrixToFloat(matrix, ((char *)(actor->alternateAnimationMatrices)) + ((ptrdiff_t)event->bone * 64));
     Graphu64_TransformPoint(matrix, &event->local, pos);
 }
 
@@ -482,7 +482,7 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
         chainSlot = 0;
         do {
             *(twistState + chainSlot + 0x14) = (char)ancestorBoneIndex;
-            ancestorBoneIndex = boneEntry[100];
+            ancestorBoneIndex = (s32)boneEntry[100];
             chainSlot++;
             if (ancestorBoneIndex != -1) {
                 boneEntry = (char *)boneTable + ((ancestorBoneIndex * *boneTable) + 8);

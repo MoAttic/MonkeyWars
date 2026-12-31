@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include <math.h>
 #include "COMMON/PROBE.H"
 #include "COMMON/OUTPUT.H"
@@ -35,7 +36,7 @@
 
 
 static inline s32 is_held(char *obj) {
-    return (*(u8 *)obj != 1) ? 0 : ((u32)((LevelActor *)(void *)(obj))->flags & 1U);
+    return (*(u8 *)obj != 1) ? 0 : (s32)BITS_OF(((LevelActor *)(void *)(obj))->flags, 1U);
 }
 
 /* Plays a sound effect for an actor at a position: snaps the position to the nearest registered emitter
@@ -339,22 +340,13 @@ s32 Insthdr_IsInactiveOrCollisionOption800(LevelActor *actor) {
 s32 Insthdr_GetModelCollisionFlag1000(void *actorStorage)
 {
     LevelActor *actor = actorStorage;
-  unsigned int defaultResult;
   Resource_u1 *actorDefinition;
   actorDefinition = ((Resource_u1 *)(actor->definition));
-  defaultResult = 0;
   if ((actorDefinition->kind) != 1)
   {
-    return (s32)defaultResult;
+    return 0;
   }
-  if (defaultResult)
-  {
-    return (s32)((u32)(actorDefinition->flags4C) & 0x1000U);
-  }
-  else
-  {
-    return (s32)((u32)(actorDefinition->flags4C) & 0x1000U);
-  }
+  return (s32)((u32)(actorDefinition->flags4C) & 0x1000U);
 }
 
 s32 Insthdr_IsInactiveOrCollisionOption10(LevelActor *actor) {

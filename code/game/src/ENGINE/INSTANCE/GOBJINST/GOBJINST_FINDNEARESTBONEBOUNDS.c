@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -99,7 +100,7 @@ s32 Gobjinst_FindNearestBoneBounds(char *obj, CVector3 point, struct Shield *out
     best = 0;
     for (i = 0; i < count; i++) {
         box = (BoneBoundsEntry *)(void *)((char *)table + (i * table->entrySize + 8));
-        if (box->mask & ((LevelActor *) (void *)obj)->behavior.handle) {
+        if (BITS_HAS(box->mask, ((LevelActor *) (void *)obj)->behavior.handle)) {
             center = box->shield.corners[0];
             for (j = 1; j < 8; j++) {
                 Graphu64_AddVec3(&center, &center, &box->shield.corners[j]);

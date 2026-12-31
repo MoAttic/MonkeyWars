@@ -1,3 +1,4 @@
+#include "ENGINE/BITS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/GAME_SESSION.H"
@@ -52,7 +53,7 @@ void Simpinst_UpdateModelAndScale(void *staticObject) {
                 ((StaticObject *)(void *)(o))->scale = elapsedScaleTime * g_simpleObjectScaleTransitionFactor.value;
             } else {
                 final_value = g_simpleObjectScaleTransitionTarget.value;
-                ((StaticObject *)(void *)(o))->flags &= 0xFFEF;
+                BITS_CLEAR(((StaticObject *)(void *)(o))->flags, 0x10U);
                 ((StaticObject *)(void *)(o))->scale = final_value;
             }
         }
@@ -81,7 +82,7 @@ void Simpinst_UpdateScaleTransition(StaticObject *staticObject) {
             return;
         }
         final_value = g_simpleObjectAlternateScaleTransitionTarget;
-        staticObject->flags &= 0xFFEF;
+        BITS_CLEAR(staticObject->flags, 0x10U);
         staticObject->scale = final_value;
     }
 }

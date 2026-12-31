@@ -228,7 +228,7 @@ void Gobjinst_InitializeActor(char *obj, s32 model, s32 kind, s32 unused, void *
     Gastate_ResetAnimationReference((char *)&((LevelActor *)(void *)obj)->currentTrack.time);
     Gastate_ResetAnimationReference((char *)&((LevelActor *)(void *)obj)->previousTrack.time);
     Gobjinst_QueueAnimation(obj, 0);
-    ((LevelActor *)(void *)obj)->flags = ((u32)((LevelActor *)(void *)obj)->flags & ~0x400U) | 0x2100U;
+    ((LevelActor *)(void *)obj)->flags = (__typeof__(((LevelActor *)(void *)obj)->flags))(((u32)((LevelActor *)(void *)obj)->flags & ~0x400U) | 0x2100U);
     Graphu64_IdentityMatrix((char *)&((LevelActor *)(void *)obj)->transform);
     ((((LevelActor *)(void *)obj)->animationMatrices) = (void *)(0));
 #line 230

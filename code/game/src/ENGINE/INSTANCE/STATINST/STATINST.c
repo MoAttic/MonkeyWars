@@ -33,9 +33,9 @@ struct LitModel;
 static inline int select_key(StaticModelAnimationDescriptor *descriptor, u32 timer) {
  int key;
     if (timer >= (u32)descriptor->period * 2u) {
-        key = descriptor->key2;
+        key = (s32)descriptor->key2;
     } else {
-        key = descriptor->key;
+        key = (s32)descriptor->key;
     }
  return key;
 }
@@ -81,9 +81,9 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
 #line 86
     owner->animationTimer = unsignedDistanceSquared;
     if ((u32)unsignedDistanceSquared >= (u32)descriptor->period * 2u) {
-        selectedResourceKey = descriptor->key2;
+        selectedResourceKey = (s32)descriptor->key2;
     } else {
-        selectedResourceKey = descriptor->key;
+        selectedResourceKey = (s32)descriptor->key;
     }
 
     if (selectedResourceKey == -1) {

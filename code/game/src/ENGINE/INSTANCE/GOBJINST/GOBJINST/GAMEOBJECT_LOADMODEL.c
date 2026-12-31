@@ -46,7 +46,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
     ((LevelActor *)actorStorage)->resourceWindow = 0;
     BITS_CLEAR(((LevelActor *)actorStorage)->flags, 0x40000U);
     key = GetDirectoryEntry(modelDirectory, directoryBank, (u16)((LevelActor *)actorStorage)->modelIndex);
-    resource1 = Cache_RequestResource(0, (u32)key, (u32)key, 24, 0, 0, 0, g_gameObjectAnimIndexText, 1);
+    resource1 = (void **)Cache_RequestResource(0, (u32)key, (u32)key, 24, 0, 0, 0, g_gameObjectAnimIndexText, 1);
     if (resource1 != 0) {
         entry = ((s32 *)(*(void **)resource1));
 #line 48
@@ -61,7 +61,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
         ((LevelActor *)actorStorage)->resource = LocatePackSection(entry, key, 0, &((LevelActor *)actorStorage)->resourceFlags);
 #line 55
         ((LevelActor *)actorStorage)->resourceKey = GetDirectoryEntry(entry, key, 2);
-        resource2 = Cache_RequestResource(0, (u32)((LevelActor *)actorStorage)->resource,
+        resource2 = (void **)Cache_RequestResource(0, (u32)((LevelActor *)actorStorage)->resource,
                                  (u32)((LevelActor *)actorStorage)->resource, (u32)((LevelActor *)actorStorage)->resourceFlags,
                                  0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
         if (resource2 != 0) {

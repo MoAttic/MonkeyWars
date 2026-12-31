@@ -281,7 +281,7 @@ void Particle_DispatchParticleContactEvents(void *particle) {
 }
 
 int Particle_HasSurfaceFlag(void *particle) {
-    return ((u32)((Shared_Particle *)particle)->flags >> 2U) & 1U;
+    return (int)(((u32)((Shared_Particle *)particle)->flags >> 2U) & 1U);
 }
 
 /* Size scale for a particle seen through a camera: the out-of-line copy of the inline particleCameraScale

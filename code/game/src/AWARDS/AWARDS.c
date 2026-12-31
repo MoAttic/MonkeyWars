@@ -524,7 +524,8 @@ bool Awards_Face(int index, bool held, AwardFace *out) {
         return false;
     }
     out->metal = held ? AwardArt_Metal(award.metal) : AWARD_METAL_DARK;
-    const char *kind = held ? AWARD_ART_MEDAL : AWARD_ART_LOCKED, *picture = award.badge != nullptr ? award.badge : "";
+    const char *kind = held ? AWARD_ART_MEDAL : AWARD_ART_LOCKED;
+    const char *picture = award.badge != nullptr ? award.badge : "";
     return Com_Format(out->picture, sizeof out->picture, "%s%s", kind, picture);
 }
 

@@ -22,8 +22,9 @@ archive is the pack id.
 | `models/`, `images/`, `textures/`, `audio/`, `music/`, each with `<pack>/` | `.glb`, `.png`, `.png`, `.wav`, `.mid` |
 | `levels/<pack>/<level>/` | the files of one level |
 
-`pack.json` holds `schema`, `id`, `kind` (`modpak` or `rompack`), `title`, the lists `characters`, `arenas`, `weapons` and
-`ammo_pools`, which may be empty and have no fixed length, and the optional `unlocks`. An entry of `ammo_pools` holds the rounds of
+`pack.json` holds exactly `schema`, `id`, `kind` (`modpak` or `rompack`), `title` and `content`. `content` holds the lists
+`characters`, `arenas`, `weapons` and `ammo_pools`, which may be empty and have no fixed length, and the optional `unlocks` and
+`earned_only`. A list beside `content`, or one that is not named here, refuses the pack. An entry of `ammo_pools` holds the rounds of
 several weapons, see [ModPackWeapons.md](ModPackWeapons.md#ammunition-pools). A wrong one refuses the pack.
 
 An id holds `a-z`, `0-9`, `_` and `-`, starts with a letter or a digit and has at most 64 characters. Each entry of the first
@@ -33,8 +34,8 @@ malformed, misses a file, shares its id or order with an earlier one or does not
 `unlocks` closes entries of the pack until the player has done a step. A pack without it is open as a whole.
 
 ```json
-"unlocks": [{"id": "first", "title": "Win a match", "needs": {"of": "wins", "count": 1},
-             "opens": [{"list": "weapons", "id": "zapper"}]}]
+"content": {"unlocks": [{"id": "first", "title": "Win a match", "needs": {"of": "wins", "count": 1},
+                         "opens": [{"list": "weapons", "id": "zapper"}]}]}
 ```
 
 `of` is `wins`, `frags` or `matches`. The optional `after` in `needs` names an earlier step. Each list keeps one entry open.

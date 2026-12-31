@@ -17,7 +17,7 @@ function(roundtrip_test name)
 endfunction()
 
 roundtrip_test(mounts "${assets}/pack_plugin.c" "${assets}/pack_additive.c" "${assets}/pack_weapon.c" "${qcommon}/pack_mods.c" "${qcommon}/com_json.c")
-target_link_libraries(rw_test_assets_roundtrip_mounts PRIVATE rage_pk3 motech_pack ${RAGE_SDL_TARGET} Threads::Threads)
+target_link_libraries(rw_test_assets_roundtrip_mounts PRIVATE rage_pk3 motech_pack motech_character ${RAGE_SDL_TARGET} Threads::Threads)
 
 roundtrip_test(decoders "${assets}/pack_png.c" "${assets}/pack_texture.c" "${assets}/pack_model.c"
     "${assets}/pack_level.c" "${qcommon}/com_json.c")

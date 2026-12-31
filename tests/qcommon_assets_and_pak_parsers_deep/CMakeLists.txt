@@ -33,7 +33,7 @@ deep_test(console SOURCES "${qcommon}/com_award.c" "${qcommon}/com_matchcmd.c" "
 deep_test(mods SOURCES "${qcommon}/pack_mods.c" "${qcommon}/com_json.c"
     LIBRARIES motech_pack motech_core ${RAGE_SDL_TARGET} m)
 deep_test(pk3 SOURCES "${assets}/pack_plugin.c" "${assets}/pack_additive.c" "${assets}/pack_weapon.c" "${assets}/pack_pk3.c"
-    "${qcommon}/com_json.c" LIBRARIES motech_pack motech_core Threads::Threads)
+    "${qcommon}/com_json.c" LIBRARIES motech_pack motech_character motech_core Threads::Threads)
 deep_test(readers SOURCES "${assets}/pack_png.c" "${assets}/pack_texture.c" "${assets}/pack_model.c"
     "${assets}/pack_level.c" "${qcommon}/com_json.c" LIBRARIES m)
 target_include_directories(deep_test_readers PRIVATE

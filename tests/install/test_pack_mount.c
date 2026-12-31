@@ -114,7 +114,7 @@ static void additive(const char *user)
     InstZipWriter *w = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(w != NULL, error);
     static const char json[] = "{\"schema\":\"motech.pack/1\",\"id\":\"fixture\",\"kind\":\"rompack\","
-                               "\"title\":\"Fixture\",\"characters\":[],\"arenas\":[],\"weapons\":[],\"ammo_pools\":[]}";
+                               "\"title\":\"Fixture\",\"content\":{\"characters\":[],\"arenas\":[],\"weapons\":[],\"ammo_pools\":[]}}";
     Test_Check(inst_zip_writer_add(w, "data/fixture/pack.json", json, sizeof json - 1) == 0, "add manifest");
     Test_Check(inst_zip_writer_finish(w, error, sizeof error) == 0, error);
 

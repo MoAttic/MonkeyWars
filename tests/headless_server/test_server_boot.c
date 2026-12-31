@@ -411,11 +411,11 @@ static void check_signal(int number) {
 static void write_weapons(void) {
     static const char manifest[] =
         "{\"schema\":\"motech.pack/1\",\"id\":\"zest\",\"kind\":\"modpak\",\"title\":\"Zest\","
-        "\"characters\":[],\"arenas\":[]," FX_ARMS_POOLS ",\"weapons\":["
+        "\"content\":{\"characters\":[],\"arenas\":[]," FX_ARMS_POOLS ",\"weapons\":["
         "{\"id\":\"zapper\",\"title\":\"Zapper\",\"order\":1,"
         "\"weapon\":\"data/zest/zapper/weapon.json\"},"
         "{\"id\":\"mute\",\"title\":\"Mute\",\"order\":2,"
-        "\"weapon\":\"data/zest/mute/weapon.json\"}]}";
+        "\"weapon\":\"data/zest/mute/weapon.json\"}]}}";
     static const char cues[] =
         "{\"schema\":\"motech.cues/1\",\"pack\":\"zest\",\"owners\":[{\"owner\":"
         "{\"kind\":\"weapon\",\"id\":\"zapper\"},\"missing\":[\"raise\",\"lower\",\"fire\","

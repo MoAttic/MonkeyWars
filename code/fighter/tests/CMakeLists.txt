@@ -47,7 +47,7 @@ endforeach()
 target_sources(fighter_unit_doll_reach PRIVATE "${PROJECT_SOURCE_DIR}/code/assets/pack_fighter.c"
     "${PROJECT_SOURCE_DIR}/code/assets/pack_model.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_json.c")
 target_compile_definitions(fighter_unit_doll_reach PRIVATE _GNU_SOURCE)
-target_link_libraries(fighter_unit_doll_reach PRIVATE motech_pack)
+target_link_libraries(fighter_unit_doll_reach PRIVATE motech_pack motech_character)
 set_tests_properties(fighter_unit_doll_reach PROPERTIES TIMEOUT 120)
 # Falls through the real physics take half a minute of processor time with sanitizers.
 set_tests_properties(fighter_unit_ragdoll_ceiling PROPERTIES TIMEOUT 120)

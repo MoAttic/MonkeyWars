@@ -64,8 +64,8 @@ static void write_pack(const char *id)
     Test_Check(zip != nullptr, error);
     FORMAT(name, "data/%s/pack.json", id);
     FORMAT(json,
-           "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"The %s\",\"characters\":[],"
-           "\"arenas\":[],\"weapons\":[],\"ammo_pools\":[]}",
+           "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"The %s\",\"content\":{\"characters\":[],"
+           "\"arenas\":[],\"weapons\":[],\"ammo_pools\":[]}}",
            id, id);
     Test_Check(inst_zip_writer_add(zip, name, json, strlen(json)) == 0, name);
     Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);

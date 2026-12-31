@@ -30,8 +30,8 @@ enum { PATH_BYTES = 4096, WHY_BYTES = 256, FADE_MOST_MS = 600000 };
 static const char CHECK_ROOT[] = "@pack";
 
 /* The lists of pack.json that are this game's own, which MoTech leaves to it. */
-static const char *const GAME_LIST_NAMES[] = {"weapons", "ammo_pools"};
-static const MoTechPackLists GAME_LISTS = {.names = GAME_LIST_NAMES, .count = 2};
+static const char *const GAME_LIST_NAMES[] = {"arenas", "weapons", "ammo_pools", "unlocks", "earned_only"};
+static const MoTechPackLists GAME_LISTS = {.names = GAME_LIST_NAMES, .count = 5};
 
 static_assert((int)MOTECH_PACK_ID_MAX == (int)PACK_ID_BYTES, "an id of the envelope fits an entry");
 static_assert(sizeof((Pack_Character){0}.model) == MOTECH_PACK_PATH_MAX, "a path of the envelope fits a character");
@@ -713,10 +713,10 @@ static void settle_unlocks(Loaded *pack)
 }
 
 /** Reads the optional names of the lists that only their steps open, each at most once. */
-static int read_earned_only(Pack_Additive *info, const Com_Json *root, const char *path, char *why, size_t capacity)
+static int read_earned_only(Pack_Additive *info, const Com_Json *content, const char *path, char *why, size_t capacity)
 {
-    if (!Com_JsonContains(root, "earned_only")) return MOTECH_OK;
-    const Com_Json *names = Com_JsonMember(root, "earned_only");
+    if (!Com_JsonContains(content, "earned_only")) return MOTECH_OK;
+    const Com_Json *names = Com_JsonMember(content, "earned_only");
     bool good = Com_JsonIsArray(names) && Com_JsonSize(names);
     for (size_t i = 0; good && i < Com_JsonSize(names); ++i) {
         size_t length = 0;
@@ -730,10 +730,10 @@ static int read_earned_only(Pack_Additive *info, const Com_Json *root, const cha
 }
 
 /** Reads the optional steps. Each list of pack.json keeps at least one entry open from the start. */
-static int read_unlocks(Loaded *pack, const Com_Json *root, const char *path, char *why, size_t capacity)
+static int read_unlocks(Loaded *pack, const Com_Json *content, const char *path, char *why, size_t capacity)
 {
-    if (!Com_JsonContains(root, "unlocks")) return MOTECH_OK;
-    const Com_Json *unlocks = Com_JsonMember(root, "unlocks");
+    if (!Com_JsonContains(content, "unlocks")) return MOTECH_OK;
+    const Com_Json *unlocks = Com_JsonMember(content, "unlocks");
     Pack_Additive *info = &pack->info;
     if (!Com_JsonIsArray(unlocks) || !Com_JsonSize(unlocks))
         return refuse(why, capacity, "%s: unlocks is no list of steps", path);
@@ -857,39 +857,41 @@ static int read_list(Loaded *pack, const Com_Json *items, Pack_List list)
     return MOTECH_OK;
 }
 
-/** Tells whether pack.json holds its four lists. */
-static bool lists_there(const Com_Json *root)
+/** Tells whether the content of pack.json holds its four lists. */
+static bool lists_there(const Com_Json *content)
 {
-    const bool entries = Com_JsonIsArray(Com_JsonMember(root, "characters")) &&
-                         Com_JsonIsArray(Com_JsonMember(root, "arenas")) && Com_JsonIsArray(Com_JsonMember(root, "weapons"));
-    return entries && Com_JsonIsArray(Com_JsonMember(root, "ammo_pools"));
+    const bool entries = Com_JsonIsArray(Com_JsonMember(content, "characters")) &&
+                         Com_JsonIsArray(Com_JsonMember(content, "arenas")) &&
+                         Com_JsonIsArray(Com_JsonMember(content, "weapons"));
+    return entries && Com_JsonIsArray(Com_JsonMember(content, "ammo_pools"));
 }
 
-/** True when the envelope is of this kind and id and pack.json holds its four lists. */
-static bool envelope_fits(const Loaded *pack, const Com_Json *root, const char *kind)
+/** True when the envelope is of this kind and id and its content holds its four lists. */
+static bool envelope_fits(const Loaded *pack, const Com_Json *content, const char *kind)
 {
     const bool named = !strcmp(pack->envelope.id, pack->info.id) && pack->envelope.rompack == !strcmp(kind, "rompack");
-    return named && lists_there(root);
+    return named && lists_there(content);
 }
 
 /** Reads the pools and the three lists of entries in turn. */
-static int read_lists(Loaded *pack, const Com_Json *root, const char *path, char *why, size_t capacity)
+static int read_lists(Loaded *pack, const Com_Json *content, const char *path, char *why, size_t capacity)
 {
-    int status = read_pools(pack, Com_JsonMember(root, "ammo_pools"), path, why, capacity);
+    int status = read_pools(pack, Com_JsonMember(content, "ammo_pools"), path, why, capacity);
     if (status != MOTECH_OK) return status;
-    take_characters(pack, Com_JsonMember(root, "characters"));
-    status = read_list(pack, Com_JsonMember(root, "arenas"), PACK_LIST_ARENAS);
-    if (status == MOTECH_OK) status = read_list(pack, Com_JsonMember(root, "weapons"), PACK_LIST_WEAPONS);
+    take_characters(pack, Com_JsonMember(content, "characters"));
+    status = read_list(pack, Com_JsonMember(content, "arenas"), PACK_LIST_ARENAS);
+    if (status == MOTECH_OK) status = read_list(pack, Com_JsonMember(content, "weapons"), PACK_LIST_WEAPONS);
     return status == MOTECH_OK ? check_pool_users(&pack->info, path, why, capacity) : status;
 }
 
 /** Fills the pack from the parsed pack.json. */
 static int read_members(Loaded *pack, const Com_Json *root, const char *kind, const char *path, char *why, size_t capacity)
 {
-    const Com_Json *characters = Com_JsonMember(root, "characters"), *arenas = Com_JsonMember(root, "arenas");
-    const Com_Json *weapons = Com_JsonMember(root, "weapons");
+    const Com_Json *content = Com_JsonMember(root, "content");
+    const Com_Json *characters = Com_JsonMember(content, "characters"), *arenas = Com_JsonMember(content, "arenas");
+    const Com_Json *weapons = Com_JsonMember(content, "weapons");
     Pack_Additive *info = &pack->info;
-    if (!envelope_fits(pack, root, kind))
+    if (!envelope_fits(pack, content, kind))
         return refuse(why, capacity, "%s: not a motech.pack/1 %s named %s", path, kind, info->id);
     Com_Text(info->title, sizeof info->title, "%s", pack->envelope.title);
     const size_t most[PACK_LIST_COUNT] = {Com_JsonSize(characters), Com_JsonSize(arenas), Com_JsonSize(weapons)};
@@ -908,11 +910,11 @@ static int read_members(Loaded *pack, const Com_Json *root, const char *kind, co
     info->arenas = pack->arenas;
     info->weapons = pack->weapons;
     info->hidden = pack->hidden;
-    int status = read_lists(pack, root, path, why, capacity);
+    int status = read_lists(pack, content, path, why, capacity);
     if (status != MOTECH_OK) return status;
     sort_lists(pack);
-    status = read_earned_only(info, root, path, why, capacity);
-    return status == MOTECH_OK ? read_unlocks(pack, root, path, why, capacity) : status;
+    status = read_earned_only(info, content, path, why, capacity);
+    return status == MOTECH_OK ? read_unlocks(pack, content, path, why, capacity) : status;
 }
 
 static int read_manifest(Loaded *pack, const char *kind, char *why, size_t capacity)

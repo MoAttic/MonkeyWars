@@ -45,9 +45,9 @@ default for a clip without a mark, and its comment says the owner set it for eve
 The audit confirms that MoTech has no weapon, pickup or gib code. A word search of `src`, `include` and `plugins`
 finds comments and one toy field in `conformance_toy`.
 
-One real leak is outside the four headers. `motech.pack/1` requires the lists `weapons` and `ammo_pools`
-(`schemas/motech.pack.1.schema.json`, `src/pack/character_pack.c:181`). `docs/Genres.md` says an engine format MUST NOT require
-a list that some genre does not have. This needs a separate MoTech change.
+`motech.pack/1` holds `schema`, `id`, `kind`, `title` and `content`. MoTech reads `content.characters` and the game names every
+other list (`arenas`, `weapons`, `ammo_pools`, `unlocks`, `earned_only` for MonkeyWars), so the envelope requires no list that a
+genre does not have. MonkeyWars itself requires `characters`, `arenas`, `weapons` and `ammo_pools`.
 
 ## Game schemas
 

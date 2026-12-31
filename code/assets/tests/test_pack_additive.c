@@ -50,7 +50,7 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
     static char json[16384];
     int n = put(json, sizeof json,
                      "{\"schema\":\"%s\",\"id\":\"%s\",\"kind\":\"rompack\",\"title\":\"Fixture\","
-                     "\"characters\":[{\"id\":\"scout\",\"title\":\"Scout\",\"order\":1,"
+                     "\"content\":{\"characters\":[{\"id\":\"scout\",\"title\":\"Scout\",\"order\":1,"
                      "\"model\":\"models/%s/scout.glb\",\"moves\":[\"idle_breath\"],"
                      "\"portrait\":\"images/%s/scout.png\"}],\"weapons\":[],\"ammo_pools\":[],\"arenas\":[",
                      schema, id, id, id);
@@ -63,7 +63,7 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
                       "%s{\"id\":\"%s\",\"title\":\"Yard\",\"order\":%d,\"level\":\"%s\",\"modes\":[\"frag\"]}",
                       i ? "," : "", arena, i, level);
     }
-    put(json + n, sizeof json - (size_t)n, "]}");
+    put(json + n, sizeof json - (size_t)n, "]}}");
     char name[128];
     put(name, sizeof name, "data/%s/pack.json", id);
     add(zip, name, json);
@@ -91,7 +91,7 @@ static void pack(const char *user, const char *rel, const char *id, int arenas, 
 static void patchy_pack(const char *user)
 {
     static const char json[] =
-        "{\"schema\":\"motech.pack/1\",\"id\":\"zest\",\"kind\":\"rompack\",\"title\":\"Zest\",\"characters\":["
+        "{\"schema\":\"motech.pack/1\",\"id\":\"zest\",\"kind\":\"rompack\",\"title\":\"Zest\",\"content\":{\"characters\":["
         HAND("scout", "1", "scout") "," HAND("brute", "2", "gone") "," HAND("scout", "3", "scout") ","
         HAND("late", "1", "scout") ","
         SEEN("guard", "4", "{\"yaw\":-12.5,\"zoom\":1.25,\"up\":0.1},\"boss\":true") ","
@@ -101,7 +101,7 @@ static void patchy_pack(const char *user)
         "{\"id\":\"first\",\"title\":\"First\",\"needs\":{\"of\":\"wins\",\"count\":1},"
         "\"opens\":[{\"list\":\"characters\",\"id\":\"brute\"},{\"list\":\"characters\",\"id\":\"guard\"}]},"
         "{\"id\":\"next\",\"title\":\"Next\",\"needs\":{\"of\":\"wins\",\"count\":2,\"after\":\"first\"},"
-        "\"opens\":[{\"list\":\"arenas\",\"id\":\"dock\"},{\"list\":\"arenas\",\"id\":\"pit\"}]}]}";
+        "\"opens\":[{\"list\":\"arenas\",\"id\":\"dock\"},{\"list\":\"arenas\",\"id\":\"pit\"}]}]}}";
     char path[1024], error[160] = "";
     Test_Check(snprintf(path, sizeof path, "%s/packs/zest", user) > 0 &&
                    motech_fs_mkdirs(motech_fs_host(), path) == MOTECH_OK &&
@@ -186,11 +186,11 @@ static void tuned_pack(const char *user, const char *id, const char *music, bool
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(zip != nullptr, error);
     put(json, sizeof json,
-                   "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Tuned\",\"characters\":[],"
+                   "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Tuned\",\"content\":{\"characters\":[],"
                    "\"weapons\":[],\"ammo_pools\":[],\"arenas\":[{\"id\":\"yard\",\"title\":\"Yard\",\"order\":1,"
                    "\"level\":\"levels/%s/yard/level.json\",\"modes\":[\"frag\"],\"music\":%s},"
                    "{\"id\":\"quiet\",\"title\":\"Quiet\",\"order\":2,\"level\":\"levels/%s/quiet/level.json\","
-                   "\"modes\":[\"frag\"]}]}",
+                   "\"modes\":[\"frag\"]}]}}",
                    id, id, music, id);
     put(name, sizeof name, "data/%s/pack.json", id);
     add(zip, name, json);
@@ -277,12 +277,12 @@ static void armed_pack(const char *user, const char *id, const char *pools, cons
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(zip != nullptr, error);
     put(json, sizeof json,
-        "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Armed\",\"characters\":[],\"arenas\":[],"
+        "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Armed\",\"content\":{\"characters\":[],\"arenas\":[],"
         "%s,\"weapons\":[" ARMS("bolt", "2") "," ARMS("zapper", "1") "%s",
-        id, pools, id, id, twin ? "" : "]}");
+        id, pools, id, id, twin ? "" : "]}}");
     const size_t length = strlen(json);
     if (twin)
-        put(json + length, sizeof json - length, "," ARMS("wrong", "3") "," ARMS("twin", "2") "," ARMS("gone", "9") "]}", id, id, id);
+        put(json + length, sizeof json - length, "," ARMS("wrong", "3") "," ARMS("twin", "2") "," ARMS("gone", "9") "]}}", id, id, id);
 #undef ARMS
     put(name, sizeof name, "data/%s/pack.json", id);
     add(zip, name, json);
@@ -442,8 +442,8 @@ static void earned_pack(const char *user, const char *id, const char *earned)
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(zip != nullptr, error);
     put(json, sizeof json,
-        "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Earned\",\"characters\":[],"
-        "\"arenas\":[],\"weapons\":[],\"ammo_pools\":[],\"earned_only\":%s}",
+        "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"modpak\",\"title\":\"Earned\",\"content\":{\"characters\":[],"
+        "\"arenas\":[],\"weapons\":[],\"ammo_pools\":[],\"earned_only\":%s}}",
         id, earned);
     put(name, sizeof name, "data/%s/pack.json", id);
     add(zip, name, json);
@@ -480,7 +480,7 @@ static void moded_pack(const char *user, const char *const *modes, int count)
     InstZipWriter *zip = inst_zip_writer_create(path, error, sizeof error);
     Test_Check(zip != nullptr, error);
     int n = put(json, sizeof json,
-                "{\"schema\":\"motech.pack/1\",\"id\":\"moded\",\"kind\":\"modpak\",\"title\":\"Moded\",\"characters\":[],"
+                "{\"schema\":\"motech.pack/1\",\"id\":\"moded\",\"kind\":\"modpak\",\"title\":\"Moded\",\"content\":{\"characters\":[],"
                 "\"weapons\":[],\"ammo_pools\":[],\"arenas\":[");
     for (int i = 0; i < count; ++i) {
         char level[64];
@@ -490,7 +490,7 @@ static void moded_pack(const char *user, const char *const *modes, int count)
                  "%s{\"id\":\"a%d\",\"title\":\"A\",\"order\":%d,\"level\":\"%s\",\"modes\":%s}", i ? "," : "", i, i, level,
                  modes[i]);
     }
-    put(json + n, sizeof json - (size_t)n, "]}");
+    put(json + n, sizeof json - (size_t)n, "]}}");
     add(zip, "data/moded/pack.json", json);
     Test_Check(inst_zip_writer_finish(zip, error, sizeof error) == 0, error);
 }

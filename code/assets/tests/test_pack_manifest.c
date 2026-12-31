@@ -64,8 +64,8 @@ static void additive(const char *folder, const char *id, const char *kind)
     char rel[256], manifest[256], rules[128], picture[128];
     FORMAT(rel, "%s/%s/%s.%s", folder, id, id, kind);
     FORMAT(manifest,
-           "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"%s\",\"title\":\"The %s\",\"characters\":[],"
-           "\"arenas\":[],\"weapons\":[],\"ammo_pools\":[]}",
+           "{\"schema\":\"motech.pack/1\",\"id\":\"%s\",\"kind\":\"%s\",\"title\":\"The %s\",\"content\":{\"characters\":[],"
+           "\"arenas\":[],\"weapons\":[],\"ammo_pools\":[]}}",
            id, kind, id);
     char document[128];
     FORMAT(document, "data/%s/pack.json", id);

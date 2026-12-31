@@ -464,9 +464,9 @@ static void pack_arena(InstZipWriter *zip, const char *id, float height) {
 /* A waypoint too far under its polygon hides its arena alone when the pack is mounted. The arenas around it stay listed. */
 static void test_unresolved_waypoint(void) {
     static const char manifest[] =
-        "{\"schema\":\"motech.pack/1\",\"id\":\"fixture\",\"kind\":\"modpak\",\"title\":\"Fixture\",\"characters\":[],"
+        "{\"schema\":\"motech.pack/1\",\"id\":\"fixture\",\"kind\":\"modpak\",\"title\":\"Fixture\",\"content\":{\"characters\":[],"
         "\"weapons\":[],\"ammo_pools\":[],\"arenas\":[" ARENA("first", "1") "," ARENA("sunk", "2") ","
-        ARENA("last", "3") "]}";
+        ARENA("last", "3") "]}}";
     static const char cues[] =
         "{\"schema\":\"motech.cues/1\",\"pack\":\"fixture\",\"cues\":[],\"owners\":[" NO_CUES("first") ","
         NO_CUES("sunk") "," NO_CUES("last") "]}";

@@ -76,8 +76,8 @@ is a boomerang: it flies out for half of its `life`, turns back to the one who t
 pool of `pack.json`:
 
 ```json
-"ammo_pools": [{"id": "arrows", "title": "Arrows", "max": 50, "start": 20, "pickup_amount": 20,
-                "kind": "shared", "fallback_pool": "energy"}]
+"content": {"ammo_pools": [{"id": "arrows", "title": "Arrows", "max": 50, "start": 20, "pickup_amount": 20,
+                            "kind": "shared", "fallback_pool": "energy"}]}
 ```
 
 | Field | Value |

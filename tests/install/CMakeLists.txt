@@ -44,7 +44,7 @@ add_executable(test_pack_mount test_pack_mount.c
     "${CMAKE_SOURCE_DIR}/code/qcommon/com_json.c"
     "${CMAKE_SOURCE_DIR}/packaging/native/inst_zip.c")
 target_include_directories(test_pack_mount PRIVATE "${CMAKE_SOURCE_DIR}/code" "${CMAKE_SOURCE_DIR}")
-target_link_libraries(test_pack_mount PRIVATE rage_pk3 motech_pack ${RAGE_SDL_TARGET})
+target_link_libraries(test_pack_mount PRIVATE rage_pk3 motech_pack motech_character ${RAGE_SDL_TARGET})
 rw_warnings(test_pack_mount)
 add_test(NAME install_pack_mount COMMAND test_pack_mount "${scratch}/pack_mount")
 set_tests_properties(install_pack_mount PROPERTIES LABELS "install;unit" TIMEOUT 60)

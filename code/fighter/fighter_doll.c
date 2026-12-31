@@ -18,6 +18,7 @@
 #include "fighter/doll_touch.h"
 #include "fighter/ragdoll_handoff.h"
 #include "motech/animation.h"
+#include "motech/ragdoll.h"
 #include "motech/ragdoll_anatomy.h"
 #include "motech/status.h"
 
@@ -426,8 +427,8 @@ int FighterDolls_Create(const MoTechPhysicsApi *api, FighterGround ground, Fight
     if (status != MOTECH_OK) {
         return status;
     }
-    const uint32_t needed =
-        MOTECH_PHYSICS_CAP_POSE_DRIVE | MOTECH_PHYSICS_CAP_LEVEL_MESH | MOTECH_PHYSICS_CAP_OWN_CONTACTS;
+    const uint32_t needed = MOTECH_PHYSICS_CAP_RAGDOLL | MOTECH_PHYSICS_CAP_POSE_DRIVE |
+                            MOTECH_PHYSICS_CAP_LEVEL_MESH | MOTECH_PHYSICS_CAP_OWN_CONTACTS;
     if ((api->capabilities & needed) != needed) {
         return MOTECH_ERR_UNSUPPORTED;
     }

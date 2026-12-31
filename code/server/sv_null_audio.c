@@ -239,6 +239,17 @@ void S_ListenerSet(int player, const float position[3], const float forward[3]) 
 }
 
 /**
+ * Takes the body of a player's ears.
+ *
+ * @param player Not read.
+ * @param body Not read.
+ */
+void S_ListenerBody(int player, intptr_t body) {
+    (void)player;
+    (void)body;
+}
+
+/**
  * Drops the ears of every player, of which there are none.
  */
 void S_ListenersClear(void) {

@@ -1399,6 +1399,7 @@ void Camera_SetupViewportAndFog(GameplayCamera *view) {
             float forward[3];
             if (Com_SplitForward(view->worldToView, forward)) {
                 S_ListenerSet(player, listener, forward);
+                S_ListenerBody(player, (intptr_t)owner);
             }
         }
         /* The scissor is the cover the HUD pass of the same view uses, so both draw the same pixels. */

@@ -350,6 +350,11 @@ uint32_t Arms_Cue(const Arm *arm, const char *cue, CVector3 place) {
     return sound == 0 ? 0 : G_SoundAt(sound, place, -1);
 }
 
+uint32_t Arms_HandCue(const Arm *arm, const char *cue, const SharedPlayer *player) {
+    const uint32_t sound = S_PackCue(arm->weapon->pack, S_OWNER_WEAPON, arm->weapon->id, cue);
+    return sound == 0 ? 0 : G_SoundShot(sound, player->actor.position0, -1, player);
+}
+
 /**
  * Opens a row for the pool of a weapon that a player just got. A pool that another weapon of the player uses keeps its rounds.
  * @param player The player, who holds the weapon.

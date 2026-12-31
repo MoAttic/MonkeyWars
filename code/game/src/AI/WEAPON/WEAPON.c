@@ -415,7 +415,7 @@ void Weapon_UpdateTriggerReleaseState(struct LevelActor *actor, struct Dest *att
         } else {
             switch (state->selectedWeapon) {
             case 8:
-                G_SoundAt(2622, state->actor.position0, -1);
+                G_SoundShot(2622, state->actor.position0, -1, state);
 #line 379
                 [[fallthrough]];
             case 0:

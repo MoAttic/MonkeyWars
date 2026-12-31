@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Unit test of the live placing of voices: a turned head and a moved source pan a sound that already plays, a
- * still one posts nothing, and a sound of the listener's own body stays in the middle. The mixer is a stand in that keeps
- * what it was told and counts the commands.
+ * still one posts nothing, a sound on top of its listener narrows to the middle, and a player's own shot stays centered
+ * and unfaded for its seat alone. The mixer is a stand in that keeps what it was told and counts the commands.
  */
 #include <math.h>
 #include <string.h>
@@ -371,6 +371,74 @@ static void check_body_radius(void)
     S_EventsDetach();
 }
 
+/** Starts the cue at a place as the shot of a body, for every seat or for one. */
+static uint32_t shoot_at(float x, float y, float z, intptr_t body, int seat)
+{
+    const S_EventSource source = {
+        .position = {x, y, z}, .gain = 1.0f, .pitch = 1.0f, .player = seat, .spatial = true, .body = body};
+    uint32_t voice = 0;
+    CHECK(S_EventPlay(7, &source, &voice) == MOTECH_OK && voice != 0);
+    return voice;
+}
+
+/** A listener's own shot is dead ahead at full gain, wherever it is and however it moves and turns. */
+static void check_own_shot(void)
+{
+    enum { SHOOTER = 100, OTHER = 200 };
+    open_layer();
+    S_ListenerBody(-1, SHOOTER);
+    S_ListenerBody(S_EVENT_PLAYERS, SHOOTER);
+    S_ListenerBody(0, SHOOTER);
+
+    const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
+    uint32_t menu = 0;
+    CHECK(S_EventPlay(7, &flat, &menu) == MOTECH_OK);
+    const float full = told[menu].gain;
+
+    const uint32_t own = shoot_at(500.0f, 0.0f, 100.0f, SHOOTER, S_EVENT_NEAREST);
+    CHECK(told[own].pan == 0.0f && told[own].gain == full);
+
+    /* the body walks and turns, the shot stays where it was: nothing moves in the ears and nothing is posted */
+    const float walked[3] = {-900.0f, 0.0f, -700.0f};
+    S_ListenerSet(0, walked, EAST);
+    commands = 0;
+    S_EventsUpdate();
+    CHECK(commands == 0 && told[own].pan == 0.0f && told[own].gain == full);
+
+    /* the same place as a sound of the world, or of a body no seat listens from, is panned and faded */
+    S_ListenerSet(0, ORIGIN, NORTH);
+    const uint32_t world = shoot_at(500.0f, 0.0f, 100.0f, 0, S_EVENT_NEAREST);
+    const uint32_t remote = shoot_at(500.0f, 0.0f, 100.0f, OTHER, S_EVENT_NEAREST);
+    CHECK(fabsf(told[remote].pan) > 0.9f && told[remote].gain < full);
+    CHECK(told[remote].pan == told[world].pan && told[remote].gain == told[world].gain);
+    S_EventsDetach();
+}
+
+/** Each seat has its own body: only the seat that fires hears its shot centered. A clear forgets the bodies. */
+static void check_own_shot_per_seat(void)
+{
+    enum { FIRST = 100, SECOND = 200 };
+    const float second_place[3] = {500.0f, 0.0f, 0.0f};
+    open_layer();
+    S_ListenerBody(0, FIRST);
+    S_ListenerSet(1, second_place, NORTH);
+    S_ListenerBody(1, SECOND);
+
+    /* heard by the first seat alone, the shot of the second is placed in the world */
+    const uint32_t remote = shoot_at(500.0f, 0.0f, 0.0f, SECOND, 0);
+    CHECK(fabsf(told[remote].pan) > 0.9f);
+    /* by its own seat it is centered, and also in the one mix all seats of a split screen share */
+    const uint32_t own = shoot_at(500.0f, 0.0f, 0.0f, SECOND, 1);
+    const uint32_t shared = shoot_at(500.0f, 0.0f, 100.0f, SECOND, S_EVENT_NEAREST);
+    CHECK(told[own].pan == 0.0f && told[shared].pan == 0.0f && told[own].gain > told[remote].gain);
+
+    S_ListenersClear();
+    S_ListenerSet(0, ORIGIN, NORTH);
+    const uint32_t after = shoot_at(500.0f, 0.0f, 0.0f, FIRST, S_EVENT_NEAREST);
+    CHECK(fabsf(told[after].pan) > 0.9f);
+    S_EventsDetach();
+}
+
 int main(void)
 {
     check_start_traits();
@@ -381,5 +449,7 @@ int main(void)
     check_stop_stays_due();
     check_seats();
     check_body_radius();
+    check_own_shot();
+    check_own_shot_per_seat();
     return 0;
 }

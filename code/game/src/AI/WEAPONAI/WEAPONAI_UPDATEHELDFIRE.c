@@ -116,7 +116,7 @@ void Weaponai_UpdateHeldFire(LevelActor *actor, struct Dest *attack) {
         } else {
             if (state->selectedWeapon == 5) {
                 Playerai_StopSecondaryAttachedSound(state);
-                G_SoundAt(1120, state->actor.position0, -1);
+                G_SoundShot(1120, state->actor.position0, -1, state);
             }
             if (state->selectedWeapon == 3 && Weapon_MayFireAlternate(state, k_heldFireLockedNoticeScale) != 0 && state->weapon.behavior.fireMode == 2) {
                 Actor_RequestActorState(actor, attack, 11);

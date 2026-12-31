@@ -210,7 +210,7 @@ void Weaponai_UpdateChargeAndRepeatCue(LevelActor *actor, Dest *attack) {
         Actor_RequestActorState(actor, attack, 2);
         Playerai_StopPrimaryAttachedSound(player);
         Playerai_StopSecondaryAttachedSound(player);
-        G_SoundAt(1940, *position, -1);
+        G_SoundShot(1940, *position, -1, player);
         Graphu64_EaseValueToward(&attack->charge, (f32)g_weaponActionFiveSpinTarget * g_weaponFirstAlternateChargeScale, 0.4f, frameStep);
         return;
     }

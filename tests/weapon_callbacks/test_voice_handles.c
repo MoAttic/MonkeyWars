@@ -232,8 +232,13 @@ static void moved(void) {
     Test_Check(moves == 1 && !sources[flat].spatial, "no other voice moves");
     G_SoundStop(flat);
 
+    Test_Check(sources[placed].body == 0, "a sound of the world names no body");
+
     Playerai_StartPrimaryAttachedSound(&player, OTHER_CUE);
     Playerai_StartSecondaryAttachedSound(&player, OTHER_CUE);
+    Test_Check(sources[player.firstHandle].body == (intptr_t)&player &&
+                   sources[player.startupSoundNode].body == (intptr_t)&player,
+               "the loops of a weapon name the body that fires it");
     player.actor.position0 = end;
     Playerai_MoveAttachedSounds(&player);
     Test_Check(plays_at(player.firstHandle, 4.0f, 5.0f, 6.0f) && plays_at(player.startupSoundNode, 4.0f, 5.0f, 6.0f),

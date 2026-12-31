@@ -165,16 +165,15 @@ static void choose_mode(SharedPlayer *player, const Arm *arm, ArmsSeat *seat, st
 static void play(const SharedPlayer *player, const Arm *arm, ArmsSeat *seat, const ArmsAnswer *answer, bool alternate) {
     static const struct { const char *name; uint32_t bit; bool lasts; } cues[] = {
         {"reload", ARMS_CUE_RELOAD, true}, {"empty", ARMS_CUE_EMPTY, false}, {"spin_up", ARMS_CUE_SPIN, true}, {"charge", ARMS_CUE_CHARGE, true}};
-    const CVector3 place = player->actor.position0;
     if (answer->fired) {
         G_SoundStop(seat->voice);
         seat->voice = 0;
-        (void)Arms_Cue(arm, alternate ? "alt_fire" : "fire", place);
+        (void)Arms_HandCue(arm, alternate ? "alt_fire" : "fire", player);
     }
     for (size_t i = 0; i < sizeof cues / sizeof cues[0]; ++i) {
         if ((answer->cues & cues[i].bit) == 0)
             continue;
-        const uint32_t voice = Arms_Cue(arm, cues[i].name, place);
+        const uint32_t voice = Arms_HandCue(arm, cues[i].name, player);
         if (cues[i].lasts) {
             G_SoundStop(seat->voice);
             seat->voice = voice;

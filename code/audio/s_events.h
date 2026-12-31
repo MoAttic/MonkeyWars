@@ -36,6 +36,8 @@ typedef struct S_EventSource {
     bool spatial;
     bool ui; /* a menu cue: MOTECH_AUDIO_UI, heard while the gameplay sounds are held */
     intptr_t emitter; /* who makes the sound, 0 for no one named, see S_Emitter */
+    intptr_t body; /* the player body whose own weapon makes a spatial sound, 0 for a sound of the world. A listener in
+                      that body hears it dead ahead with no distance fade, see S_ListenerBody. */
 } S_EventSource;
 
 /**
@@ -195,8 +197,16 @@ int S_MusicGain(float gain, uint32_t milliseconds);
 void S_ListenerSet(int player, const float position[3], const float forward[3]);
 
 /**
- * Drops the listener of every player. A match calls it before it seats its players, so no seat of the match before it
- * still hears. Until S_ListenerSet names a listener again, a positioned sound is refused with MOTECH_ERR_CONTRACT.
+ * Names the player body a seat listens from. A sound of that body's own weapon is then heard by the seat as its own:
+ * centered and unfaded, however the body moves and turns.
+ * @param player Zero-based player index.
+ * @param body The body, as S_EventSource.body names it, 0 for none.
+ */
+void S_ListenerBody(int player, intptr_t body);
+
+/**
+ * Drops the listener and the body of every player. A match calls it before it seats its players, so no seat of the match
+ * before it still hears. Until S_ListenerSet names a listener again, a positioned sound is refused with MOTECH_ERR_CONTRACT.
  */
 void S_ListenersClear(void);
 

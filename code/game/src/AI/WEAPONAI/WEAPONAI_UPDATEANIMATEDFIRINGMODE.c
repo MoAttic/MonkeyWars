@@ -102,7 +102,7 @@ void Weaponai_UpdateSpinAndRepeatCue(LevelActor *actor, struct Dest *attack) {
         Actor_RequestActorState(actor, attack, 2);
         Playerai_StopPrimaryAttachedSound(player);
         Playerai_StopSecondaryAttachedSound(player);
-        G_SoundAt(2424, *position, -1);
+        G_SoundShot(2424, *position, -1, player);
 #line 89
         return;
     }

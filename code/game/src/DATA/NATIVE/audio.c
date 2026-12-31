@@ -89,6 +89,14 @@ uint32_t G_SoundAtGain(uint32_t cue, CVector3 position, intptr_t owner, float ga
     return play(cue, &source, owner);
 }
 
+uint32_t G_SoundShot(uint32_t cue, CVector3 position, intptr_t owner, const void *shooter) {
+    const S_EventSource source = {
+        .position = {position.x, position.y, position.z}, .gain = 1.0f, .pitch = 1.0f, .player = -1, .spatial = true,
+        .emitter = owner == -1 ? 0 : owner, .body = (intptr_t)shooter};
+
+    return play(cue, &source, owner);
+}
+
 void G_SoundMove(uint32_t voice, CVector3 position) {
     if (voice == 0) {
         return;

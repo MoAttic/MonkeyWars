@@ -246,6 +246,24 @@ static void expect_only_seat_0(const char *when, CVector3 place) {
     }
 }
 
+/* The cameras name the player each seat looks through, so that player's own shot is centered and a shot of no seat is
+ * placed. */
+static void test_own_shot_of_each_seat(void) {
+    view_world(VIEW_PLAYERS, (ViewSurface){640, 480}, 1.0f);
+    for (int i = 0; i < VIEW_PLAYERS; i++)
+        stand(i, (CVector3){(float)i * 9000.0f, 60.0f, 0.0f}, 0.0f, 0.0f);
+    draw_views(VIEW_PLAYERS);
+    for (int i = 0; i < VIEW_PLAYERS; i++) {
+        const CVector3 beside = {(float)i * 9000.0f + 400.0f, 60.0f, 0.0f};
+        S_EventSource shot = sound_at(i, beside);
+        EXPECT(S_EventPlay(CUE, &shot, nullptr) == MOTECH_OK && fabsf(voice_pan) > 0.5f,
+               "a sound beside seat %d has pan %g", i, voice_pan);
+        shot.body = (intptr_t)&view_players[i];
+        EXPECT(S_EventPlay(CUE, &shot, nullptr) == MOTECH_OK && voice_pan == 0.0f,
+               "the shot of seat %d has pan %g", i, voice_pan);
+    }
+}
+
 /* Four seats far apart, then a match of one. */
 static void test_next_match_forgets_the_seats(void) {
     CVector3 eyes[VIEW_PLAYERS];
@@ -293,6 +311,7 @@ int main(void) {
     S_EventsAttach(&host);
     test_pan_follows_the_picture();
     test_moved_voice_follows_the_picture();
+    test_own_shot_of_each_seat();
     test_next_match_forgets_the_seats();
     test_clear_drops_every_seat();
     S_EventsDetach();

@@ -658,7 +658,7 @@ static void spawn_attach(const EffectSpawn *spawn, Shared_Particle *effect) {
             Particle_PlayAttachedSound(effect, sound);
             break;
         default:
-            G_SoundAt((uint32_t)sound, effect->inst.pos, -1);
+            G_SoundShot((uint32_t)sound, effect->inst.pos, -1, spawn->source);
             break;
     }
 }

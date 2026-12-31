@@ -51,6 +51,10 @@ void Gregion_DesaturateColor(u8 amount, u8 r, u8 g, u8 b, u8 *outR, u8 *outG, u8
     (void)amount; (void)r; (void)g; (void)b; (void)outR; (void)outG; (void)outB;
 }
 uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) { (void)cue; (void)position; (void)owner; return 0; }
+uint32_t G_SoundShot(uint32_t cue, CVector3 position, intptr_t owner, const void *shooter) {
+    (void)cue; (void)position; (void)owner; (void)shooter;
+    return 0;
+}
 void G_SoundStop(uint32_t voice) { (void)voice; }
 bool G_SoundVoicePlays(uint32_t voice, uint32_t cue) { (void)voice; (void)cue; return false; }
 void *Gdynlight_AllocateWorldLight(void *intrusiveList, s32 index) {

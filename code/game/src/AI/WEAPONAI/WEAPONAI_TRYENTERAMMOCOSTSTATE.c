@@ -50,7 +50,7 @@ void Weaponai_TryEnterAmmoCostState(LevelActor *actor, struct Dest *fireState) {
                 /* the three position words are f32 bits: the callee takes them as one CVector3 in XMM registers. */
                 CVector3 soundPosition;
                 __builtin_memcpy(&soundPosition, &player->actor.position0, sizeof(soundPosition));
-                G_SoundAt(1070, soundPosition, -1);
+                G_SoundShot(1070, soundPosition, -1, player);
             }
 #line 74
             Actor_RequestActorState(actor, fireState, 11);

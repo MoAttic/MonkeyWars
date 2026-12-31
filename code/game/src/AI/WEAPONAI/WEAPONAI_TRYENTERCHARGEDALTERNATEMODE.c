@@ -61,7 +61,7 @@ void Weaponai_TryEnterChargedAlternateMode(LevelActor *actor, struct Dest *fireS
                 /* the three position words are f32 bits: the callee takes them as one CVector3 in XMM registers. */
                 CVector3 soundPosition;
                 __builtin_memcpy(&soundPosition, pos, sizeof(soundPosition));
-                G_SoundAt(2851, soundPosition, (intptr_t)player);
+                G_SoundShot(2851, soundPosition, (intptr_t)player, player);
             }
 #line 81
             Actor_RequestActorState(actor, fireState, 5);

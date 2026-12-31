@@ -20,7 +20,8 @@ constexpr float CENTS_MAX = 1200.0f;
 constexpr float CENTS_MIN = -6000.0f;
 constexpr float RELEASE_MOST_US = 60e6f; /* a voice pitched far down still ends in a minute */
 /* How far around a sound its body reaches, in world units. A sound this near the axis of the head narrows to the middle,
- * so the feet and the weapon of the player who hears them do not jump to one side. */
+ * so the feet of the player who hears them do not jump to one side. A player's own weapon does not rely on it, see
+ * S_EventSource.body. */
 constexpr float BODY_RADIUS = 64.0f;
 constexpr float PLACE_STEP = 1.0f / 1024.0f; /* a smaller change of gain or pan is not heard and not posted */
 constexpr uint64_t SWING_KEY = 0x5377696e67u; /* the pitch swing's own stream: what it draws is heard and never played on */
@@ -58,6 +59,7 @@ typedef struct EventState {
     bool loaded;
     S_CueTable table;
     MoTechSpatialSeats seats; /* the listeners as the picture shows them, see as_drawn */
+    intptr_t bodies[S_EVENT_PLAYERS]; /* the body each seat listens from, 0 for none */
     VoiceRecord voices[VOICE_RECORDS];
     MoTechRng swing;
     bool have_track; /* a numbered track is in force */
@@ -385,12 +387,22 @@ void S_ListenerSet(int player, const float position[3], const float forward[3])
         S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerSet got a forward too long to turn into a heading");
 }
 
+void S_ListenerBody(int player, intptr_t body)
+{
+    if (player < 0 || player >= S_EVENT_PLAYERS) {
+        S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerBody got a bad player");
+        return;
+    }
+    events.bodies[player] = body;
+}
+
 /**
  * Drops every listener. A positioned sound has no one to hear it until S_ListenerSet names a seat again.
  */
 void S_ListenersClear(void)
 {
     motech_spatial_seats_clear(&events.seats);
+    memset(events.bodies, 0, sizeof events.bodies);
 }
 
 /**
@@ -486,8 +498,26 @@ static const MoTechSpatialListener *hearing(int player, size_t *count)
 }
 
 /**
- * Computes the voice gain and pan of a source. A sound with no place is heard dead ahead. The source is kept in the game
- * world and goes to MoTech as the picture shows it.
+ * Tells whether one of the listeners who hear a sound listens from the body that makes it.
+ *
+ * @param ears The first of them, as hearing gave it.
+ * @param count How many.
+ * @param body The body, 0 for a sound of the world.
+ * @return True for a sound a listener makes itself.
+ */
+static bool own_sound(const MoTechSpatialListener *ears, size_t count, intptr_t body)
+{
+    const size_t first = (size_t)(ears - events.seats.listeners);
+    for (size_t i = 0; body != 0 && i < count; i++) {
+        if (events.bodies[events.seats.seats[first + i]] == body)
+            return true;
+    }
+    return false;
+}
+
+/**
+ * Computes the voice gain and pan of a source. A sound with no place, and a sound a listener makes itself, is heard dead
+ * ahead. The source is kept in the game world and goes to MoTech as the picture shows it.
  *
  * @param source A valid source.
  * @param base The gain of the cue.
@@ -504,11 +534,18 @@ static int resolve(const S_EventSource *source, float base, S_CueFalloff falloff
     size_t count = 1;
     S_CueFalloff fade = S_FALLOFF_NONE;
     if (source->spatial) {
-        place = as_drawn((MoTechVec3){source->position[0], source->position[1], source->position[2]});
-        fade = falloff;
-        ears = hearing(source->player, &count);
-        if (count == 0)
+        size_t seated;
+        const MoTechSpatialListener *heard_by = hearing(source->player, &seated);
+        if (seated == 0)
             return MOTECH_ERR_CONTRACT;
+        if (own_sound(heard_by, seated, source->body)) {
+            fade = falloff > S_FALLOFF_NONE ? falloff : S_FALLOFF_NONE; /* a silent cue stays silent */
+        } else {
+            place = as_drawn((MoTechVec3){source->position[0], source->position[1], source->position[2]});
+            fade = falloff;
+            ears = heard_by;
+            count = seated;
+        }
     }
     const float position[3] = {place.x, place.y, place.z};
     float loud;

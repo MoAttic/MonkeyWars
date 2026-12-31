@@ -115,7 +115,8 @@ MoTechVfs *Geometry_ModelsVfs(void) { return s_vfs; }
 static struct { uint32_t keys[64]; size_t count; } s_models;
 static uint32_t s_drawn_key; /* of the model that was drawn last */
 static float s_shown[16];    /* the matrix of its first joint */
-static int s_drawn, s_queued, s_lines, s_lights, s_smokes, s_sounds, s_supplied;
+static SharedPlayer s_players[2];
+static int s_drawn, s_queued, s_lines, s_lights, s_smokes, s_sounds, s_shots, s_supplied;
 static char s_cues[512];
 static uint32_t s_random;
 static int s_high = 1; /* the option for the detail of the weapons */
@@ -236,6 +237,11 @@ uint32_t G_SoundAt(uint32_t cue, CVector3 place, intptr_t owner) {
     s_sounds++;
     return cue;
 }
+uint32_t G_SoundShot(uint32_t cue, CVector3 place, intptr_t owner, const void *shooter) {
+    Test_Check(shooter == &s_players[0] || shooter == &s_players[1], "a sound of the hands names who holds the weapon");
+    s_shots++;
+    return G_SoundAt(cue, place, owner);
+}
 void G_SoundStop(uint32_t voice) { (void)voice; }
 void G_Fatal(const char *format, ...) {
     va_list args;
@@ -265,7 +271,6 @@ CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, Gameplay
 
 /* ---- a world of one wall and the bodies of the players ---- */
 
-static SharedPlayer s_players[2];
 static Shared_PlayerSettingsRecord s_records[2];
 static AiController s_brain;
 static CollisionResult s_hit;
@@ -480,6 +485,7 @@ static void fires_at_once(void) {
     Test_Check(rounds_of(player, ZAPPER) == 23 && Weapon_Held(player, ZAPPER)->loaded == 11, "and costs a round");
     Test_Check(strstr(s_cues, "fire") && strstr(s_cues, "impact") && s_lights > 0 && s_smokes >= 2,
                "it is heard, shines and emits muzzle and impact smoke");
+    Test_Check(s_shots > 0, "and its holder hears the hands as their own");
     PackArms_DrawLines();
     Test_Check(s_lines == 1, "its tracer shows");
     Test_Check(player->pitch < 0.0f && g_playerCountedShots[0] > 0, "it kicks the view up and counts");

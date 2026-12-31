@@ -276,6 +276,12 @@ static int silent(uint32_t cue) {
     return MOTECH_OK;
 }
 
+/** Lets the closing and opening of pages end. */
+static void settle_pages(void) {
+    for (int i = 0; i < 120; ++i)
+        Test_Check(UI_ScreenStep(1.0 / 60.0, silent) == MOTECH_OK, "the pages move");
+}
+
 static bool row_open(void *ctx, size_t index) {
     (void)ctx;
     return PackScreen_Open(Pack_AdditiveAt(index)->id, PACK_PART_COUNT, nullptr) == MOTECH_OK;
@@ -298,12 +304,11 @@ static void check_content_row(void) {
     press(MWUI_IN_ACCEPT);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PACK_SCREEN_OWNER && s_turns == 1,
                "A opens and switches nothing");
+    settle_pages();
     press(MWUI_IN_BACK);
-    for (int i = 0; i < 120; ++i)
-        Test_Check(UI_ScreenStep(1.0 / 60.0, silent) == MOTECH_OK, "the pages move");
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER &&
-                   focus() == EXPANSIONS_ROW_PACK,
-               "B returns to the same pack");
+    settle_pages();
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER, "B returns to Content Options");
+    Test_Check(focus() == EXPANSIONS_ROW_PACK, "with the cursor on the same pack");
 }
 
 int main(void) {

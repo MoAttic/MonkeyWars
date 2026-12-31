@@ -1,6 +1,6 @@
 # MoTech schema boundary
 
-Card alnjX9AnhlQZ. Measured on MonkeyWars `f5fbcf8d2701`, MoAExampleMods `1f4f3cfa3237` and the pinned MoTech `4ba210c969cb`.
+Measured on MonkeyWars `f5fbcf8d2701`, MoAExampleMods `1f4f3cfa3237` and the pinned MoTech `4ba210c969cb`.
 MoTech `main` is 16 commits past the pin. None of them changes a schema file or one of the headers audited here.
 
 ## Decision
@@ -27,7 +27,7 @@ The test used: the engine owns a `motech.` id when MoTech reads or writes it.
 | `level`, `spawns`, `waypoints`, `camera-tour` | MonkeyWars level and arena code | Title-owned, generic in content | Open |
 | `skins` | MoAExampleMods writes it, no MonkeyWars reader found | Title-owned | Open |
 
-The last three rows are outside the card's four names. MoTech at the pin does not mention any of those ids, so they carry the
+The last three rows are outside the four audited names. MoTech at the pin does not mention any of those ids, so they carry the
 engine prefix without an engine owner. Each needs one of two follow-ups: move its reader into MoTech, or rename it.
 
 ## Headers MonkeyWars consumes
@@ -42,12 +42,12 @@ engine prefix without an engine owner. Each needs one of two follow-ups: move it
 None of the four is game cruft. One tuning value sits in the engine: `MOTECH_DEATH_RELEASE_SECONDS 0.4`. It is only the
 default for a clip without a mark, and its comment says the owner set it for every game.
 
-The card's statement that MoTech has no weapon, pickup or gib code holds. A word search of `src`, `include` and `plugins`
+The audit confirms that MoTech has no weapon, pickup or gib code. A word search of `src`, `include` and `plugins`
 finds comments and one toy field in `conformance_toy`.
 
 One real leak is outside the four headers. `motech.pack/1` requires the lists `weapons` and `ammo_pools`
 (`schemas/motech.pack.1.schema.json`, `src/pack/character_pack.c:181`). `docs/Genres.md` says an engine format MUST NOT require
-a list that some genre does not have. This needs its own MoTech card.
+a list that some genre does not have. This needs a separate MoTech change.
 
 ## Game schemas
 

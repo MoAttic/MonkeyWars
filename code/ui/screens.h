@@ -133,7 +133,9 @@ static inline const MwuiScreen *screen_find(int owner)
 static inline bool screen_accepts_any_button(int before, int after, bool any_button, bool accept_sent)
 {
     const MwuiScreen *screen = screen_find(after);
-    return any_button && !accept_sent && before == after && screen != 0 && (screen->needs & NEEDS_ANY_BUTTON) != 0u;
+    const bool unanswered = any_button && !accept_sent;
+    const bool takes_any = screen != 0 && (screen->needs & NEEDS_ANY_BUTTON) != 0u;
+    return unanswered && before == after && takes_any;
 }
 
 #ifdef __cplusplus

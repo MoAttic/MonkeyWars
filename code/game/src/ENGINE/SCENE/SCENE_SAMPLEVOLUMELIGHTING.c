@@ -48,7 +48,8 @@ static WorldSector *sector_of(Shared_World *world, const CVector3 *point) {
     for (s32 i = 0; i < world->sectorCount; i++) {
         const WorldSectorExtent *extent = ((const WorldSectorExtent *)(world->sectors[i].bounds));
         const bool outsideX = extent->maxX < point->x || point->x < extent->minX;
-        if (!outsideX && !(extent->maxZ < point->z || point->z < extent->minZ)) {
+        const bool outsideZ = extent->maxZ < point->z || point->z < extent->minZ;
+        if (!outsideX && !outsideZ) {
             return &world->sectors[i];
         }
     }

@@ -799,9 +799,9 @@ static const MwuiNode *build_bindings(void)
                                          .text_key = bind_keys[row][1 + slot], .min_w = slot ? BIND_SECONDARY_W : BIND_PRIMARY_W};
         }
         const int primary = PLAYERS_ID_ROW_FIRST + row * PLAYERS_SLOTS;
-        bind_steps[row] = (MwuiStep){.right = primary + 1,
-                                     .up = row > 0 ? primary - PLAYERS_SLOTS : PLAYERS_ID_TABS,
-                                     .down = row + 1 < listed ? primary + PLAYERS_SLOTS : PLAYERS_ID_RESET};
+        const int above = row > 0 ? primary - PLAYERS_SLOTS : PLAYERS_ID_TABS;
+        const int below = row + 1 < listed ? primary + PLAYERS_SLOTS : PLAYERS_ID_RESET;
+        bind_steps[row] = (MwuiStep){.right = primary + 1, .up = above, .down = below};
         cells[1].step = &bind_steps[row];
         bind_nodes[count++] = (MwuiNode){.kind = MWUI_HBOX, .children = cells, .child_count = BIND_CELLS};
     }

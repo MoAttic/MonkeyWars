@@ -80,6 +80,35 @@ static inline void Sys_GpuCameraUniforms(float *out, const R_Pass *pass, const R
     out[36] = set ? 1.0f : 0.0f;
 }
 
+static_assert((uint32_t)R_CI_COMBINED == MOTECH_COMBINE_LAST && (uint32_t)R_CI_TEXEL == MOTECH_COMBINE_TEXEL);
+static_assert((uint32_t)R_CI_PRIM == MOTECH_COMBINE_PRIMARY && (uint32_t)R_CI_SHADE == MOTECH_COMBINE_SHADE);
+static_assert((uint32_t)R_CI_ENV == MOTECH_COMBINE_ENVIRONMENT && (uint32_t)R_CI_ONE == MOTECH_COMBINE_ONE);
+static_assert((uint32_t)R_CI_ZERO == MOTECH_COMBINE_ZERO && (uint32_t)R_CI_TEXEL_ALPHA == MOTECH_COMBINE_TEXEL_ALPHA);
+static_assert((uint32_t)R_CI_SHADE_ALPHA == MOTECH_COMBINE_SHADE_ALPHA);
+static_assert((uint32_t)R_CI_PRIM_ALPHA == MOTECH_COMBINE_PRIMARY_ALPHA);
+static_assert((uint32_t)R_CI_ENV_ALPHA == MOTECH_COMBINE_ENVIRONMENT_ALPHA);
+static_assert((uint32_t)R_CI_COMBINED_ALPHA == MOTECH_COMBINE_LAST_ALPHA && (uint32_t)R_CI_COUNT == MOTECH_COMBINE_SOURCES);
+
+/**
+ * Resolves the selectors of both combiner cycles of a draw for the shader. Any other combiner than a program reads none.
+ * @param out Receives the forms, 80 floats.
+ * @param state Draw state of the batch, which R_ValidateDrawState took, so every selector has a name.
+ */
+static inline void Sys_GpuCombineForms(float *out, const R_DrawState *state) {
+    if (state->combiner_mode != R_COMBINER_GUEST)
+        return;
+    for (uint32_t cycle = 0; cycle < 2; ++cycle) {
+        MoTechCombineCycle named;
+        for (uint32_t slot = 0; slot < MOTECH_COMBINE_INPUTS; ++slot) {
+            named.color[slot] = (MoTechCombineSource)state->combine[R_COMBINE_SLOT(cycle, 0u, slot)];
+            named.alpha[slot] = (MoTechCombineSource)state->combine[R_COMBINE_SLOT(cycle, 1u, slot)];
+        }
+        MoTechCombineForms forms;
+        if (motech_combine_pack(&named, state->prim_color, state->env_color, &forms) == MOTECH_OK)
+            memcpy(out + cycle * (sizeof forms / sizeof *out), &forms, sizeof forms);
+    }
+}
+
 /**
  * Fills the material block of a batch.
  * @param out The block, SYS_MATERIAL_FLOATS floats.
@@ -121,6 +150,7 @@ static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const
     memcpy(out + 32, state->env_color, sizeof state->env_color);
     for (size_t k = 0; k < R_COMBINE_SLOTS; ++k)
         out[36 + k] = (float)state->combine[k];
+    Sys_GpuCombineForms(out + SYS_MATERIAL_FORMS, state);
     memcpy(out + 52, state->tint_color, sizeof state->tint_color);
     out[55] = state->tint_amount;
     out[SYS_MATERIAL_FADE] = plan->images.share;

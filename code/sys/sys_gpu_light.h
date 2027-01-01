@@ -9,16 +9,17 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "motech/combiner.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_public.h"
 #include "renderer/r_shots.h"
 
 /* The floats of the material block of triangle.frag, and where its rig fields (rig_sky), the size of the image
  * (room.zw, OpenGL ES 2.0 alone), the light of the draw (own_ambient), the fade of its image (fade), the size of the next
- * image (fade.zw, OpenGL ES 2.0 alone), the light behind a preview (own_behind), the fade near the scene (soft) and the
- * lights that reach the batch (reaching) start. */
+ * image (fade.zw, OpenGL ES 2.0 alone), the light behind a preview (own_behind), the fade near the scene (soft), the
+ * lights that reach the batch (reaching) and the cycles of its combiner (forms) start. */
 enum {
-    SYS_MATERIAL_FLOATS = 304,
+    SYS_MATERIAL_FLOATS = 384,
     SYS_MATERIAL_RIG = 56,
     SYS_MATERIAL_IMAGE = 182,
     SYS_MATERIAL_OWN = 184,
@@ -27,6 +28,7 @@ enum {
     SYS_MATERIAL_BEHIND = 200,
     SYS_MATERIAL_SOFT = 204,
     SYS_MATERIAL_REACHING = 208,
+    SYS_MATERIAL_FORMS = 304,
     SYS_REACHING_LIGHTS = 96 /* the most lights of a frame */
 };
 
@@ -35,7 +37,8 @@ static_assert(SYS_MATERIAL_OWN + 12 == SYS_MATERIAL_FADE);
 static_assert(SYS_MATERIAL_FADE + 4 == SYS_MATERIAL_BEHIND);
 static_assert(SYS_MATERIAL_BEHIND + 4 == SYS_MATERIAL_SOFT);
 static_assert(SYS_MATERIAL_SOFT + 4 == SYS_MATERIAL_REACHING);
-static_assert(SYS_MATERIAL_REACHING + SYS_REACHING_LIGHTS == SYS_MATERIAL_FLOATS);
+static_assert(SYS_MATERIAL_REACHING + SYS_REACHING_LIGHTS == SYS_MATERIAL_FORMS);
+static_assert(SYS_MATERIAL_FORMS + 2 * sizeof(MoTechCombineForms) / sizeof(float) == SYS_MATERIAL_FLOATS);
 static_assert(R_LEVEL_LIGHTS + R_MAX_DYNAMIC_LIGHTS <= SYS_REACHING_LIGHTS);
 
 /**

@@ -27,6 +27,7 @@
 #include "renderer/r_lights.h"
 #include "renderer/r_public.h"
 #include "shadow_frag.h"
+#include "shadow_solid_frag.h"
 #include "shadow_vert.h"
 #include "triangle_flat_frag.h"
 #include "triangle_fxaa_frag.h"
@@ -144,7 +145,8 @@ static uint32_t shadow_side;
 /* What draws depth alone into a texture that a shader can read, by cull mode: the shadow atlas, which culls nothing, and the
  * depth of the scene. */
 static SDL_GPUTextureFormat readable_depth_format;
-static SDL_GPUGraphicsPipeline *depth_pipelines[SYS_PIPELINE_CULL_MODES];
+enum { DEPTH_CUTOUT, DEPTH_SOLID, DEPTH_KINDS }; /* whether the surface leaves texels out or keeps them all */
+static SDL_GPUGraphicsPipeline *depth_pipelines[DEPTH_KINDS][SYS_PIPELINE_CULL_MODES];
 /* The lit passes' normals, and the frame's lights and shadow tiles, as storage buffers. They always exist, a few bytes
  * when nothing is lit, so every pass has something bound. None has a fixed count. */
 static SDL_GPUBuffer *normal_buffer;
@@ -897,7 +899,7 @@ static bool create_fixed_resources(void) {
 }
 
 /**
- * Makes the pipelines that draw depth alone, one for each cull mode.
+ * Makes the pipelines that draw depth alone, one for each cull mode and for each kind of surface.
  *
  * @return True when they are ready.
  */
@@ -911,8 +913,10 @@ static bool create_depth_pipelines(void) {
     if (readable_depth_format == SDL_GPU_TEXTUREFORMAT_INVALID)
         return Sys_VideoFail("find a depth format a shader can read");
     SDL_GPUShader *vert = create_shader(shadow_vert, sizeof(shadow_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 0);
-    SDL_GPUShader *frag = create_shader(shadow_frag, sizeof(shadow_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 0);
-    bool ready = vert && frag;
+    SDL_GPUShader *const frags[DEPTH_KINDS] = {
+        [DEPTH_CUTOUT] = create_shader(shadow_frag, sizeof(shadow_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1, 0),
+        [DEPTH_SOLID] = create_shader(shadow_solid_frag, sizeof(shadow_solid_frag), SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 0, 0)};
+    bool ready = vert && frags[DEPTH_CUTOUT] && frags[DEPTH_SOLID];
     if (ready) {
         const SDL_GPUVertexBufferDescription buffer_description = {
             .slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
@@ -926,7 +930,6 @@ static bool create_depth_pipelines(void) {
                                                        .offset = offsetof(R_Vertex, uv)}};
         SDL_GPUGraphicsPipelineCreateInfo info = {
             .vertex_shader = vert,
-            .fragment_shader = frag,
             .vertex_input_state = {.vertex_buffer_descriptions = &buffer_description,
                                    .num_vertex_buffers = 1,
                                    .vertex_attributes = attributes,
@@ -937,17 +940,20 @@ static bool create_depth_pipelines(void) {
                                     .enable_depth_test = true,
                                     .enable_depth_write = true},
             .target_info = {.depth_stencil_format = readable_depth_format, .has_depth_stencil_target = true}};
-        for (uint32_t cull = 0; cull < SYS_PIPELINE_CULL_MODES; ++cull) {
+        for (uint32_t at = 0; at < DEPTH_KINDS * SYS_PIPELINE_CULL_MODES; ++at) {
+            const uint32_t kind = at / SYS_PIPELINE_CULL_MODES, cull = at % SYS_PIPELINE_CULL_MODES;
+            info.fragment_shader = frags[kind];
             info.rasterizer_state.cull_mode = cull_modes[cull];
-            depth_pipelines[cull] = SDL_CreateGPUGraphicsPipeline(device, &info);
+            depth_pipelines[kind][cull] = SDL_CreateGPUGraphicsPipeline(device, &info);
             MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PIPELINE_CREATES, 1);
-            ready = ready && depth_pipelines[cull];
+            ready = ready && depth_pipelines[kind][cull];
         }
     }
     if (vert)
         SDL_ReleaseGPUShader(device, vert);
-    if (frag)
-        SDL_ReleaseGPUShader(device, frag);
+    for (size_t kind = 0; kind < DEPTH_KINDS; ++kind)
+        if (frags[kind])
+            SDL_ReleaseGPUShader(device, frags[kind]);
     return ready || Sys_VideoFail("create the depth pipelines");
 }
 
@@ -1538,8 +1544,9 @@ static void bind_images(SDL_GPURenderPass *pass, const BatchImages *images) {
 
 /* What a depth pass has bound: a batch that repeats it pushes and binds nothing. */
 typedef struct DepthBound {
+    SDL_GPUGraphicsPipeline *pipeline; /* NULL before the first batch */
     float cut[4]; /* the block of shadow.frag: the least alpha that casts, nothing, then the scale of the image */
-    SDL_GPUTexture *texture; /* NULL before the first batch */
+    SDL_GPUTexture *texture; /* NULL before the first batch that leaves texels out */
     SDL_GPUSampler *sampler;
 } DepthBound;
 
@@ -1562,6 +1569,7 @@ static void bind_cut(SDL_GPUCommandBuffer *buffer, SDL_GPURenderPass *pass, cons
                         float clock_passed, DepthBound *bound) {
     const R_DrawState state = Sys_GpuBatchState(body, batch);
     const DepthBound wanted = {
+        .pipeline = bound->pipeline,
         .cut = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s), Sys_GpuTileScale(state.tile_shift_t)},
         .texture = texture_of(R_MaterialCaster(&body->mesh.materials[batch->material_index], clock_passed)),
         .sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_NEAREST]};
@@ -1652,7 +1660,7 @@ static bool make_atlas(uint32_t side) {
 
 /**
  * Draws the depth of one batch, but for the texels that its surface leaves out. The buffers of the frame are bound at their
- * start, and the pipeline is bound.
+ * start.
  *
  * @param buffer The command buffer of the pass.
  * @param pass The render pass.
@@ -1661,13 +1669,21 @@ static bool make_atlas(uint32_t side) {
  * @param batch The batch.
  * @param places Where the arrays of each pass start.
  * @param clock_passed Of the list, by which animated images move.
+ * @param cull Which sides of a face draw, an R_CULL_ value.
  * @param bound What is bound, updated.
  */
 static void draw_batch_depth(SDL_GPUCommandBuffer *buffer, SDL_GPURenderPass *pass, const R_Pass *passes, size_t at,
-                             const R_Batch *batch, PassPlaces places, float clock_passed, DepthBound *bound) {
+                             const R_Batch *batch, PassPlaces places, float clock_passed, uint32_t cull, DepthBound *bound) {
+    const R_DrawState state = Sys_GpuBatchState(&passes[at], batch);
+    const bool solid = !(Sys_GpuCastCutoff(&state) > 0.0f);
+    SDL_GPUGraphicsPipeline *const wanted = depth_pipelines[solid ? DEPTH_SOLID : DEPTH_CUTOUT][cull];
+    if (wanted != bound->pipeline)
+        SDL_BindGPUGraphicsPipeline(pass, wanted);
+    bound->pipeline = wanted;
     const uint32_t first_index = places.indices[at] / (uint32_t)sizeof(uint32_t);
     const int32_t first_vertex = (int32_t)(places.vertices[at] / (uint32_t)sizeof(R_Vertex));
-    bind_cut(buffer, pass, &passes[at], batch, clock_passed, bound);
+    if (!solid)
+        bind_cut(buffer, pass, &passes[at], batch, clock_passed, bound);
     SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, first_index + batch->first_index, first_vertex, 0);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_DRAWS, 1);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_INDICES, batch->index_count);
@@ -1715,8 +1731,7 @@ static bool draw_scene_depth(SDL_GPUCommandBuffer *buffer, const R_Pass *passes,
             const R_DrawState state = Sys_GpuBatchState(body, batch);
             if (!Sys_GpuBatchSolid(&state))
                 continue;
-            SDL_BindGPUGraphicsPipeline(pass, depth_pipelines[state.cull_mode]);
-            draw_batch_depth(buffer, pass, passes, p, batch, places, clock_passed, &bound);
+            draw_batch_depth(buffer, pass, passes, p, batch, places, clock_passed, state.cull_mode, &bound);
         }
     }
     SDL_EndGPURenderPass(pass);
@@ -1744,8 +1759,6 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
     SDL_GPURenderPass *pass = begin_depth_pass(buffer, shadow_atlas);
     if (!pass)
         return Sys_VideoFail("begin the shadow pass");
-    /* Both sides of a face cast, so a thin or open part leaves no hole. */
-    SDL_BindGPUGraphicsPipeline(pass, depth_pipelines[R_CULL_NONE]);
     /* Every body lies in the same two buffers, so they are bound once and each draw names its place in them. */
     bind_mesh(pass, 0, 0);
     const size_t caster_count = Sys_GpuCasters(passes, pass_count, casters);
@@ -1771,7 +1784,8 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
             R_MatrixMultiply(to_clip, tile->world_to_clip, body->model);
             SDL_PushGPUVertexUniformData(buffer, 0, to_clip, sizeof(to_clip));
             for (size_t i = 0; i < body->mesh.batch_count; ++i)
-                draw_batch_depth(buffer, pass, passes, p, &body->mesh.batches[i], places, clock_passed, &bound);
+                /* Both sides of a face cast, so a thin or open part leaves no hole. */
+                draw_batch_depth(buffer, pass, passes, p, &body->mesh.batches[i], places, clock_passed, R_CULL_NONE, &bound);
         }
     }
     SDL_EndGPURenderPass(pass);
@@ -2812,9 +2826,11 @@ static void release_frame_buffers(void) {
  */
 static void release_drawing_objects(void) {
     release_pipelines();
-    for (size_t cull = 0; cull < SYS_PIPELINE_CULL_MODES; ++cull)
-        if (depth_pipelines[cull])
-            SDL_ReleaseGPUGraphicsPipeline(device, depth_pipelines[cull]);
+    for (size_t at = 0; at < DEPTH_KINDS * SYS_PIPELINE_CULL_MODES; ++at) {
+        SDL_GPUGraphicsPipeline *const made = depth_pipelines[at / SYS_PIPELINE_CULL_MODES][at % SYS_PIPELINE_CULL_MODES];
+        if (made)
+            SDL_ReleaseGPUGraphicsPipeline(device, made);
+    }
     if (shadow_atlas)
         SDL_ReleaseGPUTexture(device, shadow_atlas);
     release_buffer(run_once_buffer);

@@ -2565,23 +2565,6 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
 }
 
 /**
- * Ends the depth of a tile of a light from far away at another place, where the shadow has faded out.
- *
- * @param tile The tile. Its depth begins at 0.
- * @param end How far from the front of the tile it ends, above 0.
- * @param fade Over how much of that way the shadow fades.
- */
-static void tile_end(MoTechShadowTile *tile, float end, float fade) {
-    static constexpr float FADE_SHARE = 0.25f; /* of the throw, as motech/shadow.h has it */
-    const float scale = tile->far_plane / end;
-    for (size_t column = 0; column < 4; ++column)
-        tile->world_to_clip[column * 4u + 2u] *= scale;
-    tile->depth_bias *= scale;
-    tile->far_plane = end;
-    tile->throw_length = fade / FADE_SHARE;
-}
-
-/**
  * Gives a still platform of the level its one tile, of the light that has no tile of its own. The bake holds the shadows that the
  * platform throws from every lamp, so a tile of a lamp would darken the floor twice. The shadow is whole on the lowest floor under
  * the platform and ends right behind it, so a wide one darkens no storey further down. The caller holds the lock.
@@ -2606,9 +2589,10 @@ static int hang_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count)
     light.direction = STRAIGHT_DOWN;
     const int status = tiles_plan(&caster, eyes, eye_count, &light, &rest, 1, 1, FADE);
     /* The tile begins at the top of the ball around the platform. */
-    if (plan->tile_count > before)
-        tile_end(&plan->tiles[before], caster.radius + (high.y - low.y) * 0.5f + b->drop + SPARE + FADE, FADE);
-    return status;
+    if (plan->tile_count == before)
+        return status;
+    const float end = caster.radius + (high.y - low.y) * 0.5f + b->drop + SPARE + FADE;
+    return motech_shadow_tile_end(&plan->tiles[before], end, FADE);
 }
 
 /**

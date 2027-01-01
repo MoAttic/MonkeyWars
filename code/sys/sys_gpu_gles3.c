@@ -86,7 +86,7 @@ typedef struct Bound {
 static struct {
     MoTechGpuGl *presenter; /* the MoTech device in this context, which shows the picture */
     bool swapped;           /* the last show reached the window */
-    GLuint programs[SYS_GLES3_PROGRAMS], shadow_program, vao;
+    GLuint programs[SYS_GLES3_PROGRAMS], shadow_program, shadow_solid_program, vao;
     GLuint streams[STREAM_COUNT], blocks[BLOCK_COUNT];
     GLuint samplers[SAMPLERS];
     int edge_most;
@@ -361,6 +361,13 @@ static bool es3_open(void) {
         return false;
     glUseProgram(gl.shadow_program);
     glUniform1i(glGetUniformLocation(gl.shadow_program, "color_texture"), UNIT_COLOR);
+    gl.shadow_solid_program =
+        Sys_GlProgram(&(SysGlStage){SYS_GLES3_VERSION, shadow_vert, sizeof shadow_vert},
+                      &(SysGlStage){SYS_GLES3_VERSION "#define RW_KEEPS_ALL 1\n", shadow_frag, sizeof shadow_frag}, attributes);
+    if (!gl.shadow_solid_program)
+        return Sys_VideoFail("compile and link the shadow program of solid casters");
+    if (!tie_block(gl.shadow_solid_program, "Tile", BLOCK_TILE))
+        return false;
     glGenFramebuffers(1, &gl.shadow_fbo);
     glGenVertexArrays(1, &gl.vao);
     glGenBuffers(STREAM_COUNT, gl.streams);
@@ -529,8 +536,14 @@ static void turn_composite(const R_CommandList *commands, size_t at) {
 static void draw_batch_depth(const R_Pass *body, const R_Batch *batch, const PassOffsets *offsets, SysGlTextures *textures,
                              float clock_passed) {
     const R_DrawState state = Sys_GpuBatchState(body, batch);
-    const float cut[4] = {Sys_GpuCastCutoff(&state), 0.0f, Sys_GpuTileScale(state.tile_shift_s),
-                          Sys_GpuTileScale(state.tile_shift_t)};
+    const float cutoff = Sys_GpuCastCutoff(&state);
+    if (!(cutoff > 0.0f)) {
+        glUseProgram(gl.shadow_solid_program);
+        draw_triangles(offsets, batch);
+        return;
+    }
+    glUseProgram(gl.shadow_program);
+    const float cut[4] = {cutoff, 0.0f, Sys_GpuTileScale(state.tile_shift_s), Sys_GpuTileScale(state.tile_shift_t)};
     fill_block(BLOCK_CUT, cut, sizeof cut);
     const uint32_t image = R_MaterialCaster(&body->mesh.materials[batch->material_index], clock_passed);
     glBindTexture(GL_TEXTURE_2D, Sys_GlTextureOf(textures, image)->name);
@@ -595,7 +608,6 @@ static bool make_atlas(uint32_t side) {
 static void begin_depth_picture(void) {
     uint32_t in_force = SYS_GL_STATE_NONE;
     glActiveTexture(GL_TEXTURE0 + UNIT_COLOR);
-    glUseProgram(gl.shadow_program);
     glDisable(GL_SCISSOR_TEST);
     /* Both sides of a face cast, so a thin or open part leaves no hole. The scene depth culls batch by batch. */
     Sys_GlBatchState(&(R_DrawState){.depth_test = true, .depth_write = true, .cull_mode = R_CULL_NONE}, &in_force);
@@ -704,7 +716,7 @@ static bool draw_shadows(const R_CommandList *commands, const R_LightSet *set, S
  */
 static bool prepare_lights(const R_CommandList *commands, const R_LightSet *set, SysGlTextures *textures) {
     const uint64_t light_texels = (uint64_t)Sys_GpuLightRows(set) * 4u;
-    const uint64_t tile_texels = set ? (uint64_t)set->tile_count * 7u : 0u;
+    const uint64_t tile_texels = set ? (uint64_t)set->tile_count * MOTECH_SHADOW_TILE_ROWS : 0u;
     if (!set && gl.lights.rows && gl.tiles.rows)
         return true;
     const float *lights = set ? (const float *)set->lights : NULL;
@@ -1048,6 +1060,7 @@ static void es3_close(void) {
     for (size_t program = 0; program < SYS_GLES3_PROGRAMS; ++program)
         glDeleteProgram(gl.programs[program]);
     glDeleteProgram(gl.shadow_program);
+    glDeleteProgram(gl.shadow_solid_program);
     glDeleteTextures(3, (const GLuint[3]){gl.lights.name, gl.tiles.name, gl.shadow_atlas});
     glDeleteFramebuffers(1, &gl.shadow_fbo);
     SDL_free(gl.offsets);

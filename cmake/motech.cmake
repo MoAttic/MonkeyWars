@@ -4,7 +4,7 @@ set(MOTECH_BUILD_PHYSICS ON CACHE BOOL "" FORCE)
 set(MOTECH_BUILD_JOLT OFF CACHE BOOL "" FORCE)
 set(MOTECH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(MOTECH_GIT_URL "https://github.com/MoAttic/MoTech.git" CACHE STRING "MoTech repository URL")
-set(MOTECH_GIT_TAG "ea22da51835450c923fd1f331f565724699dd917" CACHE STRING "Pinned MoTech commit SHA")
+set(MOTECH_GIT_TAG "fe220b0e8fb1e04f4c8b9be66d6bbd7c35fd7f88" CACHE STRING "Pinned MoTech commit SHA")
 
 # The engine profiler: Debug and RelWithDebInfo builds on 64 bit Linux and Android carry it, every other build holds none
 # of it.
@@ -15,28 +15,10 @@ if(NOT MOTECH_FUZZ AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$" AND CMAKE_S
     set(RAGE_PROFILER ON)
 endif()
 set(MOTECH_PROFILE ${RAGE_PROFILER} CACHE BOOL "" FORCE)
-# Function times come from Clang's XRay runtime, which cannot link beside AddressSanitizer: both carry the same
-# sanitizer support code. A sanitizer build keeps the zones, memory owners and counters, as does an Android build, whose
-# Clang brings no XRay runtime for the phone.
-set(RAGE_PROFILER_XRAY OFF)
-if(RAGE_PROFILER AND NOT ANDROID AND CMAKE_C_COMPILER_ID STREQUAL "Clang" AND NOT RAGE_SANITIZERS)
-    set(RAGE_PROFILER_XRAY ON)
-    add_compile_options($<$<COMPILE_LANGUAGE:C>:-fxray-instrument>) # function times of the engine and the game
-endif()
-set(MOTECH_PROFILER_XRAY ${RAGE_PROFILER_XRAY} CACHE BOOL "" FORCE)
-
-# rage_profiler_attach(<target>): builds the profiler start into a program, with the function names beside it.
+# rage_profiler_attach(<target>): builds the profiler start into a program and times its functions.
 function(rage_profiler_attach target)
     target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/sys_profiler.c")
-    target_link_libraries(${target} PRIVATE motech_profiler)
-    if(RAGE_PROFILER_XRAY)
-        find_program(RAGE_LLVM_XRAY NAMES llvm-xray-23 llvm-xray REQUIRED)
-        target_compile_definitions(${target} PRIVATE SYS_PROFILER_MAP="${target}.xraymap")
-        add_custom_command(TARGET ${target} POST_BUILD
-            COMMAND "${RAGE_LLVM_XRAY}" extract --symbolize "$<TARGET_FILE:${target}>"
-                -o "$<TARGET_FILE_DIR:${target}>/${target}.xraymap"
-            VERBATIM)
-    endif()
+    motech_profiler_time(${target})
 endfunction()
 
 # A sanitizer build puts its sanitizers into the engine too, and reports a bad array index instead of trapping.

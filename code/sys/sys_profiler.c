@@ -13,9 +13,11 @@
 
 /* One 60 Hz frame. */
 static const uint64_t FRAME_BUDGET_NS = 16666667u;
+/* A function call at least this long gets a span; shorter ones stay in the call tree alone. */
+static const uint64_t CALL_MIN_NS = 100000u;
 /* The frames of trace.json, a minute of them at 60 Hz. */
 static const uint64_t TRACE_FRAMES = 3600;
-enum { THREADS = MOTECH_PROFILER_THREADS_MAX, SPANS = 1 << 14, ALLOCATIONS = 1 << 20, PATH_CAP = 4096 };
+enum { THREADS = MOTECH_PROFILER_THREADS_MAX, SPANS = 1 << 14, ALLOCATIONS = 1 << 20, CALLS = 1 << 15, PATH_CAP = 4096 };
 
 static MoTechProfiler *profiler;
 
@@ -49,26 +51,17 @@ int Sys_ProfilerStart(const char *user_dir, const char *base_dir, const char *ve
         (void)fprintf(stderr, "profiler: cannot make the run folder under %s: %s\n", user_dir, SDL_GetError());
         return MOTECH_ERR_IO;
     }
-    const char *function_map = nullptr;
-#ifdef SYS_PROFILER_MAP
-    char map[PATH_CAP];
-    const int map_length = snprintf(map, sizeof map, "%s%s", base_dir, SYS_PROFILER_MAP);
-    if (map_length < 0 || (size_t)map_length >= sizeof map) {
-        (void)fprintf(stderr, "profiler: the function map path is too long\n");
-        return MOTECH_ERR_INVALID;
-    }
-    function_map = map;
-#endif
     const MoTechProfilerConfig config = {.table = MOTECH_TABLE_HEADER(MoTechProfilerConfig),
                                          .product = "monkeywars",
                                          .commit = version,
                                          .out_dir = folder,
-                                         .function_map = function_map,
                                          .budget_ns = FRAME_BUDGET_NS,
                                          .verbosity = MOTECH_PROFILER_NORMAL,
                                          .threads = THREADS,
                                          .spans = SPANS,
                                          .allocations = ALLOCATIONS,
+                                         .calls = CALLS,
+                                         .call_min_ns = CALL_MIN_NS,
                                          .trace_first = 0,
                                          .trace_frames = TRACE_FRAMES};
     int status = motech_profiler_create(&config, &profiler);

@@ -6,6 +6,7 @@
 #include <stdio.h>
 
 #include "motech/console.h"
+#include "qcommon/com_matchspec.h"
 #include "qcommon/com_showcase.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_public.h"
@@ -21,8 +22,13 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "CAMERA/CAMERA_VIEW.H"
+#include "MENU/ITEMS/POOLS/POOLS.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/HUMAN_SEAT.H"
 #include "PORT/LEVEL_TOUR.H"
+#include "PORT/NET_SEAM.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "PORT/SHOWCASE.H"
 
 extern s32 Cinema_IsSequenceActive(void);
@@ -38,6 +44,7 @@ enum { MATCH_MODE = 13, FRAMES_PER_SECOND = GAME_AUTHORED_HZ };
 static Com_Showcase s_clock;
 static Com_ViewAsk s_ask;
 static uint32_t s_viewCut;
+static int s_viewports; /* the camera count the next tick takes, 0 for none */
 static int s_introDirection = 1;
 static int s_light = -1; /* the light of the frame before, -1 before the first */
 /* The status lines of the two lights. A posted message keeps a pointer to its text. */
@@ -133,6 +140,18 @@ static const char *pass_view(const Com_ViewAsk *ask) {
 }
 
 /**
+ * Says on the console why a command could not be taken.
+ * @param name Name of the command.
+ * @param reason The reason.
+ */
+static void say_refused(const char *name, const char *reason) {
+    char line[96];
+    if (snprintf(line, sizeof line, "%s: %s", name, reason) >= (int)sizeof line)
+        G_Fatal("the refusal does not fit its line: %s", reason);
+    motech_console_print(motech_engine_console(Sys_Engine()), line);
+}
+
+/**
  * Passes the view as the console commands and the cycle ask. A command that cannot have its view is told why on the
  * console. The cycle asks no question, so it waits for a match that has a view to pass.
  * @param cycle True when the cycle is due.
@@ -146,12 +165,8 @@ static void take_view_asks(bool cycle) {
     if (!Com_ViewAsked(&ask))
         return;
     const char *reason = s_clock.scene == COM_SHOWCASE_PLAY ? pass_view(&ask) : "no match is in play";
-    if (!reason || !commanded)
-        return;
-    char line[96];
-    if (snprintf(line, sizeof line, "view: %s", reason) >= (int)sizeof line)
-        G_Fatal("the view refusal does not fit its line: %s", reason);
-    motech_console_print(motech_engine_console(Sys_Engine()), line);
+    if (reason && commanded)
+        say_refused("view", reason);
 }
 
 /**
@@ -239,6 +254,10 @@ void G_ShowcaseFrame(void) {
     note_light();
     const uint32_t cut = s_viewCut;
     take_view_asks(step.pass_view);
+    if (s_viewports != 0 && s_clock.scene != COM_SHOWCASE_PLAY) {
+        s_viewports = 0; /* the match it was asked for is gone */
+        say_refused("viewports", "no match is in play");
+    }
     if (step.started || s_viewCut != cut || step.lighting >= 0) {
         if (fflush(stdout) != 0)
             G_Fatal("the showcase could not write its log");
@@ -264,4 +283,103 @@ int G_ShowcaseTitleAlpha(void) {
 
 uint32_t G_ShowcaseViewCut(void) {
     return s_viewCut;
+}
+
+/**
+ * Tells whether the match in play can show a number of cameras: one for each person or more, and one for each fighter or less.
+ * @param count The cameras.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Size of error.
+ * @return True when it can.
+ */
+static bool viewports_fit(int count, char *error, size_t capacity) {
+    if (!view_open(error, capacity))
+        return false;
+    int written = 0;
+    if (g_netSeam != nullptr) {
+        written = snprintf(error, capacity, "a network match keeps its views");
+    } else {
+        int fighters = 0, people = 0;
+        for (const SharedPlayer *player = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; player;
+             player = (const SharedPlayer *)player->next) {
+            ++fighters;
+            people += Player_IsHumanSeat(player);
+        }
+        const int least = people > 1 ? people : 1;
+        const int most = fighters < COM_MATCH_VIEWS ? fighters : COM_MATCH_VIEWS;
+        if (count >= least && count <= most)
+            return true;
+        written = snprintf(error, capacity, "this match takes %d to %d cameras", least, most);
+    }
+    if (written < 0)
+        G_Fatal("the camera count refusal could not be written");
+    return false;
+}
+
+/** Gives a camera to the bot that joined first among those without one. */
+static void add_camera(void) {
+    for (int order = 0; order < RUNNER_SLOTS; ++order) {
+        for (SharedPlayer *player = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; player;
+             player = (SharedPlayer *)player->next) {
+            if (slot_of(player) != Runner_JoinSlot(order) || Player_IsHumanSeat(player) || player->view)
+                continue;
+            ((Shared_PlayerSettingsRecord *)player->record)->watched = 1;
+            player->view = Pools_RecycleModel(g_gameSession.players);
+            if (!player->view)
+                G_Fatal("the camera pool has none for slot %d", slot_of(player) + 1);
+            return;
+        }
+    }
+    G_Fatal("no bot is left to take a camera");
+}
+
+/** Takes the camera of a bot that came last in the camera list, so the panes before it stay where they are in the order. */
+static void drop_camera(void) {
+    SharedPlayer *last = nullptr;
+    for (GameplayCamera *camera = (GameplayCamera *)g_gameSession.players->active.head; camera;
+         camera = (GameplayCamera *)camera->next) {
+        for (SharedPlayer *player = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; player;
+             player = (SharedPlayer *)player->next) {
+            if ((GameplayCamera *)player->view == camera && !Player_IsHumanSeat(player))
+                last = player;
+        }
+    }
+    if (!last)
+        G_Fatal("no bot camera is left to drop");
+    Pools_ReleaseCamera(g_gameSession.players, (GameplayCamera *)last->view);
+    last->view = 0;
+    ((Shared_PlayerSettingsRecord *)last->record)->watched = 0;
+}
+
+int G_ShowcaseViewports(int count, char *error, size_t capacity) {
+    if (!viewports_fit(count, error, capacity))
+        return 0;
+    s_viewports = count;
+    return 1;
+}
+
+void G_ShowcaseViewportsFollow(void) {
+    const int count = s_viewports;
+    if (count == 0)
+        return;
+    s_viewports = 0;
+    char reason[64] = "";
+    if (!viewports_fit(count, reason, sizeof reason)) {
+        say_refused("viewports", reason);
+        return;
+    }
+    const int before = (int)g_gameSession.players->active.count;
+    if (before == count)
+        return;
+    while ((int)g_gameSession.players->active.count < count)
+        add_camera();
+    if ((int)g_gameSession.players->active.count > count) {
+        while ((int)g_gameSession.players->active.count > count)
+            drop_camera();
+        Camera_ListenFromViews();
+    }
+    ++s_viewCut;
+    (void)printf("showcase: %d cameras at frame %u\n", count, (unsigned)s_clock.frame);
+    if (fflush(stdout) != 0)
+        G_Fatal("the showcase could not write its log");
 }

@@ -1549,6 +1549,20 @@ static bool console_show_slot(void *context, int slot, char *error, size_t capac
     return G_ShowcaseViewSlot(slot, error, capacity) != 0;
 }
 
+/**
+ * Sets the cameras of the match in play for the viewports command on the next tick.
+ *
+ * @param context Unused.
+ * @param count The cameras.
+ * @param error Receives the refusal text.
+ * @param capacity Size of the error buffer.
+ * @return True when the count is pending, false when the match cannot show it.
+ */
+static bool console_set_viewports(void *context, int count, char *error, size_t capacity) {
+    (void)context;
+    return G_ShowcaseViewports(count, error, capacity) != 0;
+}
+
 /** Tells the pack command whether a match is in play. */
 static bool console_match_in_play(void) {
     return Runner_MatchInPlay() != 0;
@@ -3024,6 +3038,7 @@ static int engine_boot(const SysOptions *options) {
                                    .packs = &packs,
                                    .start_trial = console_start_trial,
                                    .step_view = console_step_view, .show_slot = console_show_slot,
+                                   .set_viewports = console_set_viewports,
                                    .awards = &awards, .cheats = &cheats,
                                    .net = Net_GameOpen(motech_engine_console(engine), step_hz)};
     const int started = commands_start(options, &hooks);

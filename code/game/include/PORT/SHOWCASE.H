@@ -41,6 +41,20 @@ int G_ShowcaseViewStep(int steps, char *error, size_t capacity);
  */
 int G_ShowcaseViewSlot(int slot, char *error, size_t capacity);
 
+/**
+ * Asks for a match in play to show a number of split screen cameras. Bots gain them in the order they join and the bots
+ * whose camera came last lose it first. A person keeps their own. The next tick changes them before it places the
+ * cameras.
+ * @param count The cameras, from one per person (at least 1) to one per fighter.
+ * @param error Receives the reason of a refusal.
+ * @param capacity Size of error.
+ * @return 1 when the count waits for the next tick, 0 when refused.
+ */
+int G_ShowcaseViewports(int count, char *error, size_t capacity);
+
+/** Gives the match the camera count asked for, if one waits. The tick calls it before its players step. */
+void G_ShowcaseViewportsFollow(void);
+
 /** Answers 1 while g_introLoop asks every match, a demo too, to fly its level camera. */
 int G_ShowcaseIntroAsked(void);
 
@@ -60,7 +74,7 @@ float G_ShowcaseIntroTime(float time, float step, float start, float end);
 /** Gives the opacity of the level title, 0 to 255: full unless a looped intro has shown it long enough. */
 int G_ShowcaseTitleAlpha(void);
 
-/** Counts the view passes, so the camera interpolation sees each one as a cut. */
+/** Counts the view passes and camera count changes, so the camera interpolation sees each one as a cut. */
 uint32_t G_ShowcaseViewCut(void);
 
 #endif

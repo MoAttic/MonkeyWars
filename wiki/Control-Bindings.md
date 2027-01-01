@@ -10,6 +10,9 @@
   previous bot. `view_slot <1-8>` moves it to the bot of one player slot. A bot
   another camera follows is no choice. `g_viewCycle N` does `view_next` every N
   seconds.
+- `viewports N` shows N split screen cameras in the match in play, from one per
+  person (at least 1) to one per fighter. Bots gain cameras in the order they
+  join. A network match keeps its views.
 - Key Bindings lists the two view commands on its Console tab. The `bind`
   command takes every other command, such as `bind l "dynamic_light"`.
 - A key does one thing in the game: a new game target or command from Key

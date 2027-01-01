@@ -1,3 +1,4 @@
+#include "PORT/SHOWCASE.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/MATCH_ROLES.H"
@@ -200,6 +201,7 @@ void Scene_UpdateActorsAndRoundState(void *world) {
 first_pass_done:
     if (IsModeThirteen()) {
         TrialsFlow_FollowViews(); /* before the players step, who place the cameras */
+        G_ShowcaseViewportsFollow();
         Player_UpdateWorldPlayers((void *)g_gameSession.menu);
         TrialsMatch_Frame();
     }

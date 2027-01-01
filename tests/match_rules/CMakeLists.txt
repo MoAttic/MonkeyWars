@@ -20,7 +20,8 @@ set_source_files_properties(${team_score_units} ${frag_tag_music_units} PROPERTI
 list(APPEND frag_tag_units "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c") # the music units name the clock themselves
 foreach(name team_score frag_tag frag_tag_music)
     set(target "test_${name}")
-    add_executable(${target} "test_${name}.c" "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c" ${${name}_units})
+    add_executable(${target} "test_${name}.c" "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
+        "${PROJECT_SOURCE_DIR}/tests/plain_match/no_viewports.c" ${${name}_units})
     target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
     target_compile_options(${target} PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG

@@ -81,7 +81,7 @@ static const char *parse(const uint8_t *bytes, size_t size) {
     static const SysCheatOps cheats = {3, cheat_none, cheat_set, cheat_none, cheat_total, cheat_none, cheat_unlock};
     static const SysCommandHooks hooks = {.start_match = start_match, .end_match = end_match,
                                           .start_trial = start_trial, .step_view = pass_view,
-                                          .show_slot = pass_view, .awards = &awards, .cheats = &cheats};
+                                          .show_slot = pass_view, .set_viewports = pass_view, .awards = &awards, .cheats = &cheats};
     MoTechEngine *engine = Fuzz_EngineCreate();
     char *line = malloc(size + 1);
     if (line == nullptr || Sys_CommandsRegister(engine, &hooks) != MOTECH_OK) {

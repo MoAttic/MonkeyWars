@@ -23,7 +23,7 @@ static Com_MatchConsole match_console;
 static Com_AwardConsole award_console;
 static SysCheatOps cheat_ops;
 static const SysPackOps *pack_ops;
-static SysViewFn step_view, show_slot;
+static SysViewFn step_view, show_slot, set_viewports;
 static void *view_context;
 static bool commands_live;
 static MoTechCvarRegistry *engine_cvars; /* of the engine whose console holds the commands */
@@ -114,6 +114,24 @@ static void view_slot_command(MoTechConsole *console, void *user, int argc, cons
         return;
     }
     pass_view(console, argv[0], show_slot, slot - 1);
+}
+
+/**
+ * The viewports command: the match in play shows this many split screen cameras.
+ *
+ * @param console Console that ran it.
+ * @param user Unused.
+ * @param argc Argument count.
+ * @param argv Arguments.
+ */
+static void viewports_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
+    (void)user;
+    int count = 0;
+    if (argc != 2 || !Com_MatchParseInt(argv[1], 1, COM_MATCH_VIEWS, &count)) {
+        say(console, "usage: viewports <1-%d>", COM_MATCH_VIEWS);
+        return;
+    }
+    pass_view(console, argv[0], set_viewports, count);
 }
 
 /**
@@ -715,6 +733,8 @@ static const struct {
     {"view_next", view_step_command, &view_ahead, "view_next : follow the next bot of a bot match"},
     {"view_prev", view_step_command, &view_back, "view_prev : follow the previous bot of a bot match"},
     {"view_slot", view_slot_command, nullptr, "view_slot <1-" COM_SEAT_MAX_TEXT "> : follow the bot of a player slot"},
+    {"viewports", viewports_command, nullptr,
+     "viewports <1-" COM_SEAT_MAX_TEXT "> : show this many cameras in the match in play, at most one per fighter"},
     {"dynamic_light", dynamic_light_command, nullptr, "dynamic_light : switch between the original light and all dynamic light"},
     {"content", content_command, nullptr, "content : the versions of this build and the digests of the mounted packs"},
     {"cheat", cheat_command, nullptr, "cheat <list|on|off|toggle|unlock> [n|all] : the cartridge cheats"},
@@ -793,6 +813,7 @@ int Sys_CommandsRegister(MoTechEngine *engine, const SysCommandHooks *hooks) {
     engine_cvars = motech_engine_cvars(engine);
     step_view = hooks->step_view;
     show_slot = hooks->show_slot;
+    set_viewports = hooks->set_viewports;
     view_context = hooks->match_context;
     net_service = hooks->net;
     pack_ops = hooks->packs;

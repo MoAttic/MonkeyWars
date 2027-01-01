@@ -34,12 +34,13 @@ typedef struct SysCheatOps {
 } SysCheatOps;
 
 /**
- * Asks the game to pass the view of a bot match.
+ * Asks the game to change the views of the match in play.
  * @param context The match_context of the hooks.
- * @param value Bots to go on for step_view, back below 0, or a player slot from 0 for show_slot.
+ * @param value Bots to go on for step_view, back below 0, a player slot from 0 for show_slot, or the cameras for
+ * set_viewports.
  * @param error Receives the reason of a refusal.
  * @param capacity Size of error.
- * @return True when the game takes the pass.
+ * @return True when the game takes the change.
  */
 typedef bool (*SysViewFn)(void *context, int value, char *error, size_t capacity);
 
@@ -64,6 +65,7 @@ typedef struct SysCommandHooks {
     Com_TrialStartFn start_trial;       /* launches a one player trial, nullptr says no game is running */
     SysViewFn step_view;                /* passes the view by some bots, nullptr says no game is running */
     SysViewFn show_slot;                /* passes the view to one player slot, nullptr says no game is running */
+    SysViewFn set_viewports;            /* sets the cameras of the match in play, nullptr says no game is running */
     void *match_context;                /* passed to the match and view calls */
     const Com_AwardStore *awards;       /* the player profiles */
     void *award_context;
@@ -85,7 +87,7 @@ typedef struct SysCommandHooks {
 [[nodiscard]] int Sys_CommandCvarsRegister(MoTechCvarRegistry *registry);
 
 /**
- * Registers quit, view_next, view_prev, view_slot, dynamic_light, content, map, mode, players, bots, weapons, views, skill, timelimit, fraglimit,
+ * Registers quit, view_next, view_prev, view_slot, viewports, dynamic_light, content, map, mode, players, bots, weapons, views, skill, timelimit, fraglimit,
  * taglimit, characters, demo,
  * trial, boss, matchspec, endmatch, badge, medal, icon, unlock, cheat, net_host, net_connect, net_disconnect, net_passphrase,
  * net_status, net_players, net_kick, say and pack on the console of the engine, and watches

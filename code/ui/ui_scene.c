@@ -2913,6 +2913,33 @@ static const UI_Font *font_of(const UI_Assets *assets, const MwuiNode *node, boo
 }
 
 /**
+ * Finds how wide one round end of the bar of a row is on the target: its texels at the height of the box, and half of the box at most.
+ * @param at the solved box of the row
+ * @return the width
+ */
+static float round_end(MwuiRect at)
+{
+    return fminf((float)GLASS_SHADE_BAR_END * (at.y1 - at.y0) / (float)GLASS_SHADE_BAR_HIGH, 0.5f * (at.x1 - at.x0));
+}
+
+/**
+ * Finds the box the words of a row stand in. A row that draws a bar with round ends has the part of its box between the two ends, so
+ * no word lies on an end. Every other row has its whole box.
+ * @param box the solved row
+ * @return the box of its words
+ */
+static MwuiRect words_box(const MwuiBox *box)
+{
+    MwuiRect at = box->rect;
+    if (box->node->round && box->node->bar != MWUI_BAR_NONE) {
+        const float end = round_end(at);
+        at.x0 += end;
+        at.x1 -= end;
+    }
+    return at;
+}
+
+/**
  * Finds how much smaller the words of a bare row that asks for larger ones have to be. They are as large as its box is wide at most.
  * @param words the row, its font and size set
  * @param scale the scale
@@ -2947,7 +2974,8 @@ static float size_words(const Paint *paint, const MwuiBox *box, RowWords *words)
     if (!lettered || !node->bare)
         return 1.0f;
     const float pad = words->row ? theme->spacing.pad * scale : 0.0f;
-    const float room = box->rect.x1 - box->rect.x0 - 2.0f * pad - 1.0f;
+    const MwuiRect at = words_box(box);
+    const float room = at.x1 - at.x0 - 2.0f * pad - 1.0f;
     const float share = fit_letters(words, scale, room);
     if (!node->tall_as)
         return share;
@@ -2969,7 +2997,7 @@ static void place_words(const Paint *paint, const MwuiBox *box, RowWords *words,
 {
     const MwuiTheme *theme = paint->scene->theme;
     const MwuiNode *node = box->node;
-    const MwuiRect rc = box->rect;
+    const MwuiRect rc = words_box(box);
     const float scale = paint->scale, row_h = rc.y1 - rc.y0;
     const float own = size_words(paint, box, words);
     words->font_px *= node->even ? even : own;
@@ -3676,10 +3704,10 @@ static int highlit_row(int marked, int focus, const MwuiBox *boxes, int n)
 static int draw_round_bar(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box)
 {
     const MoTechImage *image = UI_AssetsImage(paint->assets, GLASS_SHADE_BAR_LIT);
-    if (!image || image->height == 0)
+    if (!image)
         return MOTECH_ERR_NOT_FOUND;
     const MwuiRect at = box->rect;
-    const float end = fminf((float)GLASS_SHADE_BAR_END * (at.y1 - at.y0) / (float)image->height, 0.5f * (at.x1 - at.x0));
+    const float end = round_end(at);
     const MoTech9Slice slice = {.dst = {at.x0, at.y0, at.x1 - at.x0, at.y1 - at.y0},
                                 .dst_border = {.left = end, .right = end},
                                 .image = image,

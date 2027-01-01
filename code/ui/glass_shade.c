@@ -171,8 +171,8 @@ static int compose_line(const GlassShape *shape, const MoTechImage *rock, uint8_
 
 /* ---- the bar ---------------------------------------------------------------------------------------------------------- */
 
-/** The size of the bar in texels, and its corners, its soft edge and the lip along its foot in them. */
-constexpr int BAR_WIDE = 408, BAR_HIGH = 76;
+/** The width of the bar in texels, and its corners, its soft edge and the lip along its foot in them. */
+constexpr int BAR_WIDE = 408;
 static constexpr float BAR_CORNER = 14.0f, BAR_SOFT = 5.0f, BAR_LIP = 4.0f;
 /** The dark glass, the light on its lip and the yellow under the pointer, which is strongest along the middle. */
 static constexpr Colour BAR_DARK = {10.0f, 10.0f, 11.0f}, BAR_EDGE = {44.0f, 42.0f, 38.0f}, BAR_YELLOW = {232.0f, 168.0f, 28.0f};
@@ -181,23 +181,23 @@ static constexpr float BAR_ALPHA = 0.88f, YELLOW_ALPHA = 0.5f, YELLOW_FOOT = 0.4
 /** Gives how far a place lies inside the rounded edge of the bar, in texels, below 0 past it. */
 static float bar_depth(float x, float y) {
     const float across = fabsf(x - 0.5f * (float)BAR_WIDE) - 0.5f * (float)BAR_WIDE + BAR_CORNER;
-    const float down = fabsf(y - 0.5f * (float)BAR_HIGH) - 0.5f * (float)BAR_HIGH + BAR_CORNER;
+    const float down = fabsf(y - 0.5f * (float)GLASS_SHADE_BAR_HIGH) - 0.5f * (float)GLASS_SHADE_BAR_HIGH + BAR_CORNER;
     return BAR_CORNER - hypotf(fmaxf(across, 0.0f), fmaxf(down, 0.0f)) - fminf(fmaxf(across, down), 0.0f);
 }
 
 /** Makes the bar, or its light. */
 static int compose_bar(bool light, uint8_t **rgba, uint32_t *width, uint32_t *height) {
-    uint8_t *pixels = calloc((size_t)BAR_WIDE * (size_t)BAR_HIGH, 4);
+    uint8_t *pixels = calloc((size_t)BAR_WIDE * (size_t)GLASS_SHADE_BAR_HIGH, 4);
     if (!pixels) {
         return MOTECH_ERR_NOMEM;
     }
-    for (int i = 0; i < BAR_WIDE * BAR_HIGH; i++) {
+    for (int i = 0; i < BAR_WIDE * GLASS_SHADE_BAR_HIGH; i++) {
         const float x = (float)(i % BAR_WIDE) + 0.5f, y = (float)(i / BAR_WIDE) + 0.5f;
         const float depth = bar_depth(x, y), solid = Com_Smoothstep(clamp_share(depth / BAR_SOFT));
-        const float foot = clamp_share((y - (float)BAR_HIGH + BAR_CORNER) / BAR_CORNER), rim = (depth - BAR_LIP) / BAR_LIP;
+        const float foot = clamp_share((y - (float)GLASS_SHADE_BAR_HIGH + BAR_CORNER) / BAR_CORNER), rim = (depth - BAR_LIP) / BAR_LIP;
         uint8_t *texel = pixels + 4 * (size_t)i;
         if (light) {
-            const float aside = fabsf(2.0f * y / (float)BAR_HIGH - 1.0f);
+            const float aside = fabsf(2.0f * y / (float)GLASS_SHADE_BAR_HIGH - 1.0f);
             write_texel(texel, BAR_YELLOW, 1.0f, solid * YELLOW_ALPHA * (1.0f - (1.0f - YELLOW_FOOT) * aside * aside));
         } else {
             write_texel(texel, blend_colours(BAR_DARK, BAR_EDGE, foot * expf(-rim * rim)), 1.0f, solid * BAR_ALPHA);
@@ -205,7 +205,7 @@ static int compose_bar(bool light, uint8_t **rgba, uint32_t *width, uint32_t *he
     }
     *rgba = pixels;
     *width = (uint32_t)BAR_WIDE;
-    *height = (uint32_t)BAR_HIGH;
+    *height = (uint32_t)GLASS_SHADE_BAR_HIGH;
     return MOTECH_OK;
 }
 

@@ -3263,6 +3263,147 @@ static void check_trial_drawer(const UI_Assets *assets, const MoTechRendererApi 
     UI_SceneClearAll();
 }
 
+/** Tells whether a draw is a glyph: a picture of one of the style banks of a font. */
+static bool is_glyph(const Draw *draw, const UI_Font *font)
+{
+    for (int b = 0; b < font->metrics.bank_count; b++)
+        if (draw->pixels == font->banks[b]->rgba)
+            return true;
+    return false;
+}
+
+/** The glyphs of the words of one row in the last frame: how many, and the box around them. */
+typedef struct Inked {
+    int glyphs;
+    MwuiRect box;
+} Inked;
+
+/** Gathers the glyphs of the last frame whose middle is level with a row and no further than a row width from it. */
+static Inked inked_at(const UI_Font *font, MwuiRect row)
+{
+    Inked ink = {0, {INFINITY, INFINITY, -INFINITY, -INFINITY}};
+    const float reach = row.x1 - row.x0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const MoTechRect at = rec.log[i].dst;
+        const float x = at.x + 0.5f * at.w, y = at.y + 0.5f * at.h;
+        if (!is_glyph(&rec.log[i], font) || y <= row.y0 || y >= row.y1 || x <= row.x0 - reach || x >= row.x1 + reach)
+            continue;
+        ++ink.glyphs;
+        ink.box = (MwuiRect){fminf(ink.box.x0, at.x), fminf(ink.box.y0, at.y), fmaxf(ink.box.x1, at.x + at.w), fmaxf(ink.box.y1, at.y + at.h)};
+    }
+    return ink;
+}
+
+/**
+ * Checks the words of the buttons of a map of a run in one window, with letters too wide for the buttons at their own size. A row of
+ * the list is framed by its bar between the two round ends, and its words stand in the middle of that frame. The words of the strap
+ * stand in the area of its press.
+ * @param assets assets whose letters are that wide
+ * @param api the renderer
+ * @param w the width of the window
+ * @param h its height
+ */
+static void check_button_words(const UI_Assets *assets, const MoTechRendererApi *api, float w, float h)
+{
+    static const struct {
+        int id, letters;
+    } rows[] = {{TRIALS_ID_INVENTORY, 9}, {TRIALS_ID_LOADOUT, 7}, {TRIALS_ID_OPTIONS, 7}};
+    static uint64_t serial = 1u << 21u;
+    const UI_Font *font = UI_AssetsPromptFont(assets);
+    const MoTechImage *bar = UI_AssetsImage(assets, GLASS_SHADE_BAR_LIT);
+    UI_SceneRow row;
+
+    for (int out = 0; out < 2; ++out) {
+        if (out)
+            TrialDrawer_Show();
+        else
+            TrialDrawer_Shut();
+        rest_drawer(w, h);
+        Test_Check(UI_ScreenRefresh(TRIALS_OWNER_CATALOG) == MOTECH_OK, "the map of a run is built");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS && row_of(UI_LAYER_MENU, TRIALS_ID_PULL, &row),
+                   "it draws with its strap");
+        const MwuiRect strap = {row.x0 * w, row.y0 * h, row.x1 * w, row.y1 * h};
+        const Inked says = inked_at(font, strap);
+        Test_Check(says.glyphs >= (out ? 4 : 7) && says.box.x0 >= strap.x0 - 0.5f && says.box.x1 <= strap.x1 + 0.5f,
+                   "LOADOUT or HIDE stands inside its strap");
+    }
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
+        Test_Check(row_of(UI_LAYER_MENU, rows[i].id, &row), "the row of the list stands");
+        const MoTechPointerEvent move = {.serial = ++serial,
+                                         .kind = MOTECH_POINTER_MOVE,
+                                         .point = {(row.x0 + row.x1) * 0.5f * w, (row.y0 + row.y1) * 0.5f * h}};
+        MwuiAction action;
+        Test_Check(UI_ScenePointer(&move, w, h, &action) == MOTECH_OK, "the pointer moves onto it");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "it draws with its bar");
+        const MwuiRect at = {row.x0 * w, row.y0 * h, row.x1 * w, row.y1 * h};
+        MwuiRect frame = {0};
+        int bars = 0;
+        for (int d = 0; d < rec.count && d < MAX_DRAWS; ++d) {
+            const Draw *draw = &rec.log[d];
+            if (draw->pixels != bar->rgba)
+                continue;
+            ++bars;
+            frame = (MwuiRect){draw->dst.x + draw->border.left, draw->dst.y, draw->dst.x + draw->dst.w - draw->border.right,
+                               draw->dst.y + draw->dst.h};
+        }
+        const Inked ink = inked_at(font, at);
+        Test_Check(bars == 1 && ink.glyphs == rows[i].letters, "the chosen row has its bar and all of its word");
+        const bool inside = ink.box.x0 >= frame.x0 - 0.5f && ink.box.x1 <= frame.x1 + 0.5f && ink.box.y0 >= frame.y0 - 0.5f &&
+                            ink.box.y1 <= frame.y1 + 0.5f;
+        if (!inside)
+            (void)fprintf(stderr, "row %d in %.0f by %.0f: words %.1f to %.1f, frame %.1f to %.1f\n", rows[i].id, (double)w, (double)h,
+                          (double)ink.box.x0, (double)ink.box.x1, (double)frame.x0, (double)frame.x1);
+        Test_Check(inside, "its word lies strictly inside the frame of the button");
+        Test_Check(fabsf((ink.box.x0 - frame.x0) - (frame.x1 - ink.box.x1)) <= 1.5f, "and in the middle of it");
+    }
+    UI_ScenePointerRest();
+}
+
+/**
+ * Checks the words of the buttons of a map of a run in every shape of window, 16:9 and 4:3 among them.
+ * @param skins the skins of the assets
+ * @param banks the atlases of the font
+ * @param metrics the record of the font, whose letters this check sets further apart
+ * @param art the wallpapers
+ * @param api the renderer
+ */
+static void check_trial_button_words(const MoTechImage skins[MWUI_SKIN_COUNT], const MoTechImage *const banks[],
+                                     const UI_FontMetrics *metrics, const MoTechImage art[UI_ART_COUNT], const MoTechRendererApi *api)
+{
+    static uint8_t px[8 * 4 * 4];
+    const MoTechImage picture = {8, 4, px};
+    static const char *const plates[] = {UI_ART_CONSOLE_PLAIN_LEFT, UI_ART_CONSOLE_PLAIN_RIGHT, UI_ART_CONSOLE_WARM_LEFT,
+                                         UI_ART_CONSOLE_WARM_RIGHT};
+    UI_FontMetrics wide = *metrics;
+    wide.letter_spacing = FONT_CELL_W - 1; /* a word of the list at its own size is wider than its row */
+    UI_Assets *assets = nullptr;
+    Test_Check(UI_AssetsBorrow(skins, banks, &wide, art, &assets) == MOTECH_OK, "assets with wide letters");
+    memset(px, 255, sizeof px);
+    for (int i = 0; i < 220; ++i) {
+        char key[8];
+        Test_Check(snprintf(key, sizeof key, "%04d", i) == 4 && UI_AssetsAddImage(assets, key, &picture) == MOTECH_OK,
+                   "a picture of the archive is added");
+    }
+    for (size_t i = 0; i < sizeof plates / sizeof plates[0]; ++i)
+        Test_Check(UI_AssetsAddImage(assets, plates[i], &picture) == MOTECH_OK, "a plate of a console is added");
+
+    s_trial_run = true;
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    Test_Check(UI_ScreenOpen(TRIALS_OWNER_CATALOG) == MOTECH_OK, "the map of a run opens");
+    for (int step = 0; step < 2 * STEPS_IN; ++step)
+        UI_SceneStep(MENU_STEP, nullptr);
+    for (size_t s = 0; s < DRAWER_WINDOWS; ++s)
+        check_button_words(assets, api, k_drawer_windows[s][0], k_drawer_windows[s][1]);
+    TrialDrawer_Shut();
+    s_trial_run = false;
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    UI_AssetsFree(assets);
+}
+
 /** What a page with a console looks like. */
 typedef struct ConsoleLook {
     int upper;     /* the id of the view on the first fighter, 0 for one the page does not name */
@@ -4559,6 +4700,7 @@ int main(void)
     check_notice_prompts(assets, &api);
     check_wide_consoles(assets, &api);
     check_trial_drawer(assets, &api);
+    check_trial_button_words(skins, banks, &metrics, art, &api);
     check_title_prompt(assets, &api);
     check_awards(assets, &api);
     check_awards_locked(assets, &api);

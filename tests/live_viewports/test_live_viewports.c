@@ -220,6 +220,8 @@ int main(void) {
     MoTechEngine *engine = motech_engine_create(nullptr);
     Test_Check(engine && Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the option table registers");
     Sys_EngineBind(engine);
+    /* The original weapon models: high detail with one view alone, so the detail shows the count. */
+    Test_Check(motech_cvar_set(motech_engine_cvars(engine), "g_weaponModels", "1") == MOTECH_OK, "the model option");
     motech_console_set_output(motech_engine_console(engine), keep_line, nullptr);
     g_hudReferenceViewportWidth = WIDTH;
     g_hudReferenceViewportHeight = HEIGHT;

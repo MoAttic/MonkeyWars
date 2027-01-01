@@ -219,6 +219,7 @@ static bool fake_end(void *context, char *err, size_t err_size) {
 }
 
 static int view_steps, view_slots, view_slot = -1;
+static int camera_asks, cameras_asked;
 
 /**
  * Fake view pass by steps: adds them up and refuses outside a match.
@@ -258,6 +259,24 @@ static bool fake_show_slot(void *context, int slot, char *err, size_t err_size) 
 }
 
 /**
+ * Fake camera count: keeps it.
+ *
+ * @param context Unused.
+ * @param count The cameras.
+ * @param err Unused.
+ * @param err_size Unused.
+ * @return Always true.
+ */
+static bool fake_set_viewports(void *context, int count, char *err, size_t err_size) {
+    (void)context;
+    (void)err;
+    (void)err_size;
+    ++camera_asks;
+    cameras_asked = count;
+    return true;
+}
+
+/**
  * The view commands say when no game or match runs, step both ways, name a slot from 1 to the last seat and refuse every other word.
  *
  * @param engine The engine, with no command of its own registered.
@@ -266,19 +285,20 @@ static bool fake_show_slot(void *context, int slot, char *err, size_t err_size) 
 static void check_view_commands(MoTechEngine *engine, const SysCommandHooks *hooks) {
     MoTechConsole *console = motech_engine_console(engine);
     Test_Check(Sys_CommandsRegister(engine, hooks) == MOTECH_OK, "the commands register without a view");
-    static const char *const names[] = {"view_next", "view_prev", "view_slot 1"};
+    static const char *const names[] = {"view_next", "view_prev", "view_slot 1", "viewports 2"};
     for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {
         Test_Check(motech_console_exec(console, names[i]) == MOTECH_OK && strstr(last, "no game is running"),
                    "a view command with no game says so");
     }
     Sys_CommandsUnregister(engine);
     Test_Check(!motech_console_has_command(console, "view_next") && !motech_console_has_command(console, "view_prev") &&
-                   !motech_console_has_command(console, "view_slot"),
+                   !motech_console_has_command(console, "view_slot") && !motech_console_has_command(console, "viewports"),
                "the view commands leave with the others");
 
     SysCommandHooks live = *hooks;
     live.step_view = fake_step_view;
     live.show_slot = fake_show_slot;
+    live.set_viewports = fake_set_viewports;
     Test_Check(Sys_CommandsRegister(engine, &live) == MOTECH_OK, "the commands register with a view");
     in_play = false;
     Test_Check(motech_console_exec(console, "view_next") == MOTECH_OK && view_steps == 0 &&
@@ -300,6 +320,16 @@ static void check_view_commands(MoTechEngine *engine, const SysCommandHooks *hoo
         Test_Check(motech_console_exec(console, bad[i]) == MOTECH_OK && view_slots == 2 &&
                        !strcmp(last, "usage: view_slot <1-64>"),
                    "view_slot refuses every other word");
+    }
+    Test_Check(motech_console_exec(console, "viewports 1") == MOTECH_OK && cameras_asked == 1 &&
+                   motech_console_exec(console, "viewports 64") == MOTECH_OK && cameras_asked == 64 && camera_asks == 2,
+               "viewports hands its count on");
+    static const char *const no_count[] = {"viewports", "viewports 0", "viewports 65", "viewports two", "viewports 1 2"};
+    for (size_t i = 0; i < sizeof no_count / sizeof no_count[0]; ++i) {
+        last[0] = '\0';
+        Test_Check(motech_console_exec(console, no_count[i]) == MOTECH_OK && camera_asks == 2 &&
+                       !strcmp(last, "usage: viewports <1-64>"),
+                   "viewports refuses every other word");
     }
     Sys_CommandsUnregister(engine);
     in_play = false;
@@ -478,8 +508,8 @@ int main(void) {
                    !(motech_cvar_find(cvars, SYS_CVAR_BOSS)->flags & MOTECH_CVAR_ARCHIVE),
                "they are never archived");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_OK, "the commands register");
-    Test_Check(motech_console_command_count(console) == builtin + 1 + 3 + 1 + 1 + 1 + 8 + 16 + 4 + 1,
-               "quit, 3 view, light, content, cheat, 8 net, 16 match, 4 award and pack commands");
+    Test_Check(motech_console_command_count(console) == builtin + 1 + 4 + 1 + 1 + 1 + 8 + 16 + 4 + 1,
+               "quit, 4 view, light, content, cheat, 8 net, 16 match, 4 award and pack commands");
     Test_Check(Sys_CommandsRegister(engine, &hooks) == MOTECH_ERR_CONTRACT, "a second registration is refused");
 
     (void)motech_console_exec(console, "quit");

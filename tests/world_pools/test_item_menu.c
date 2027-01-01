@@ -10,6 +10,8 @@
 
 extern void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input);
 
+double g_tickSeconds = 1.0 / 30.0; /* each frame of the test is one step of the menu */
+
 static SharedPlayer player;
 static int selects, updates, failing;
 static CItem *selected_item;

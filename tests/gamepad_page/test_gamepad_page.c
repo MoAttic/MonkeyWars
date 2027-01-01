@@ -20,6 +20,7 @@
 #include "in_test_support.h"
 #include "in_tune.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "sys/sys_cvars.h"
 #include "ui/binding_menu.h"
 #include "ui/mwui_theme.h"
@@ -370,10 +371,10 @@ static void shown_value(int row, char *out, size_t room)
 {
     const UI_ScreenDef *def = Players_ScreenDef(PLAYERS_SCREEN_GAMEPAD);
     char key[24];
-    (void)snprintf(key, sizeof key, "device.value.%d", row);
+    TEST_CHECK(Com_Format(key, sizeof key, "device.value.%d", row));
     const char *words = def->text(def->state, key);
     TEST_CHECK(words != nullptr);
-    (void)snprintf(out, room, "%s", words);
+    TEST_CHECK(Com_Format(out, room, "%s", words));
 }
 
 /** A controller that is pulled and plugged in again has every setting of its page as it was, the confirm button included. */

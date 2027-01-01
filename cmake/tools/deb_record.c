@@ -82,8 +82,7 @@ static bool valid_summary(Com_Json *value) {
 static bool valid_identity(Com_Json *app) {
     return equal(Com_JsonMember(app, "Name"), "MonkeyWars") &&
            equal(Com_JsonMember(app, "Kind"), "Program") &&
-           equal(Com_JsonMember(app, "Instances"), "Shared") &&
-           equal(Com_JsonMember(app, "Category"), "Games");
+           equal(Com_JsonMember(app, "Instances"), "Shared");
 }
 
 static bool valid_command(Com_Json *command) {
@@ -106,6 +105,7 @@ static bool valid_record(const char *text, size_t length) {
     Com_Json *app = Com_JsonParse(text, length);
     bool valid = valid_identity(app) && valid_command(Com_JsonMember(app, "Command"));
     valid = valid && valid_host(app) && valid_presentation(app);
+    valid = valid && equal(Com_JsonMember(app, "Category"), "Games");
     Com_JsonFree(app);
     return valid;
 }

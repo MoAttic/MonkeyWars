@@ -13,8 +13,6 @@
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *, s32, s32);
 
-#define g_matchAchievementQualificationFlagA (*((u8 *)(SettingsStorage() + 0x24)))
-
 /** The people a match beside the player needs for the medal over all of them, the medals of the play counts and the new medals a
  * match lists. */
 enum { AWARD_OTHERS = 3, AWARD_PLAY_MEDALS = 36, AWARD_LISTED = 2 };
@@ -63,7 +61,7 @@ static bool award_quick(s32 score, s32 target, u32 flag_limit, f32 minutes) {
     if (score < target) {
         return false;
     }
-    if (g_matchAchievementQualificationFlagA - 1U < flag_limit) {
+    if ((u32)g_gameSettings.laps - 1U < flag_limit) {
         return true;
     }
     const f32 limit = g_gameSettings.counters.timeLimit;

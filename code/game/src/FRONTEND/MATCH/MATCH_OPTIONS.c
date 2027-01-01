@@ -33,7 +33,7 @@ enum { MATCH_TYPE_CAPTURE_THE_FLAG = 0, MATCH_TYPE_FRAG_TAG = 1, MATCH_TYPE_BLOO
  * @param limit The limit.
  * @return The setting, or nullptr for a value that is no limit.
  */
-static s8 *limit_setting(int limit) {
+static s16 *limit_setting(int limit) {
     switch (limit) {
     case MATCH_LIMIT_FRAG:
         return &g_gameSettings.players;
@@ -154,8 +154,8 @@ int MatchOptions_Step(int row, int delta) {
                 return stepped;
             }
         } else {
-            s8 *setting = limit_setting(limit);
-            *setting = (s8)step_wrapped(*setting, delta, 0, MATCH_LIMIT_MAX);
+            s16 *setting = limit_setting(limit);
+            *setting = (s16)step_wrapped(*setting, delta, 0, MATCH_LIMIT_MAX);
         }
     } else if (row == MATCH_ROW_KILL_FRIEND) {
         if (options->friend_off) {

@@ -225,16 +225,16 @@ static bool pause_match_reset(int row) {
 static bool pause_match_step(int row, int delta) {
     switch (row) {
     case PAUSE_ROW_LAPS:
-        g_gameSettings.laps = (s8)pause_clamp(g_gameSettings.laps + delta, 0, PAUSE_MATCH_VALUE_MAX);
+        g_gameSettings.laps = (s16)pause_clamp(g_gameSettings.laps + delta, 0, PAUSE_MATCH_VALUE_MAX);
         return true;
     case PAUSE_ROW_PLAYERS:
-        g_gameSettings.players = (s8)pause_clamp(g_gameSettings.players + delta, 0, PAUSE_MATCH_VALUE_MAX);
+        g_gameSettings.players = (s16)pause_clamp(g_gameSettings.players + delta, 0, PAUSE_MATCH_VALUE_MAX);
         return true;
     case PAUSE_ROW_OTHER:
-        g_gameSettings.trialOther = (s8)pause_clamp(g_gameSettings.trialOther + delta, 0, PAUSE_MATCH_VALUE_MAX);
+        g_gameSettings.trialOther = (s16)pause_clamp(g_gameSettings.trialOther + delta, 0, PAUSE_MATCH_VALUE_MAX);
         return true;
     case PAUSE_ROW_SCORE:
-        g_gameSettings.trialScore = (s8)pause_clamp(g_gameSettings.trialScore + delta, 0, PAUSE_MATCH_VALUE_MAX);
+        g_gameSettings.trialScore = (s16)pause_clamp(g_gameSettings.trialScore + delta, 0, PAUSE_MATCH_VALUE_MAX);
         return true;
     case PAUSE_ROW_COUNT:
         s_match_count = pause_clamp(s_match_count + delta, Join_LeastBots(Join_CountOpenPlayerSlots()),

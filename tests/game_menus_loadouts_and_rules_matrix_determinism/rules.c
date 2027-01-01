@@ -11,10 +11,10 @@
 /** The match types of the result mode. */
 enum { TYPE_FLAG, TYPE_TAG, TYPE_BLOOD, TYPE_TEAM_BLOOD, TYPES };
 
-static s8 *setting_of(int limit) {
-    s8 *const settings[MATCH_LIMIT_COUNT] = {&g_gameSettings.players, &g_gameSettings.laps,
-                                             &g_gameSettings.trialScore,
-                                             &g_gameSettings.trialOther};
+static s16 *setting_of(int limit) {
+    s16 *const settings[MATCH_LIMIT_COUNT] = {&g_gameSettings.players, &g_gameSettings.laps,
+                                              &g_gameSettings.trialScore,
+                                              &g_gameSettings.trialOther};
     return settings[limit];
 }
 
@@ -26,7 +26,7 @@ static int turn(int row, int delta) {
  * limit alone. */
 static void check_limit(int limit, bool used) {
     const MatchOptions *options = &Match_StateGet()->options;
-    s8 before[MATCH_LIMIT_COUNT];
+    s16 before[MATCH_LIMIT_COUNT];
     for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
         before[i] = *setting_of(i);
     }
@@ -50,7 +50,7 @@ static void check_limit(int limit, bool used) {
                  {50, INT32_MIN, 49},
                  {50, INT32_MAX, 51}};
     for (size_t i = 0; i < sizeof steps / sizeof steps[0]; i++) {
-        *setting_of(limit) = (s8)steps[i].from;
+        *setting_of(limit) = (s16)steps[i].from;
         Test_Check(turn(MATCH_ROW_LIMIT + limit, steps[i].delta) == MOTECH_OK &&
                        *setting_of(limit) == steps[i].to && options->limit[limit] == steps[i].to,
                    "a limit turns by one inside its bounds");
@@ -83,7 +83,7 @@ static void check_type(int type, int humans) {
 
     static const int bad_rows[] = {
         0, -1, MATCH_ROW_CONTINUE, MATCH_ROW_LIMIT - 1, MATCH_ROW_MODE + 1, INT32_MAX};
-    s8 limits[MATCH_LIMIT_COUNT];
+    s16 limits[MATCH_LIMIT_COUNT];
     for (int i = 0; i < MATCH_LIMIT_COUNT; i++) {
         limits[i] = *setting_of(i);
     }

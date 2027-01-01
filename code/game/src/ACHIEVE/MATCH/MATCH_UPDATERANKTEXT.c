@@ -18,19 +18,12 @@
 #define g_profileAchievementCounters ((u8 *)(ProfileStorage() + 0x26))
 
 
-#include "COMMON/PROFILE_FIELDS.H"
-#define g_matchAchievementQualificationFlagA (*((s8 *)(SettingsStorage() + 0x24)))
-
-
-#include "COMMON/PROFILE_FIELDS.H"
-#define g_matchAchievementQualificationFlagB (*((s8 *)(SettingsStorage() + 0x25)))
-
 extern s32 g_playerCountedShots[];
-/* Whether a match counts for the levels of a profile: two people fired enough shots in it. A match that sets neither
- * qualification flag never counts. */
+/* Whether a match counts for the levels of a profile: two people fired enough shots in it. A match with neither a
+ * time limit nor a frag limit never counts. */
 static bool match_qualifies(void) {
     s32 count = 0;
-    if (g_matchAchievementQualificationFlagA <= 0 && g_matchAchievementQualificationFlagB <= 0) {
+    if (g_gameSettings.laps <= 0 && g_gameSettings.players <= 0) {
         return false;
     }
     for (s32 i = 0; i < COM_SEAT_MAX; i++) {

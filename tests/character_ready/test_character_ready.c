@@ -911,8 +911,8 @@ static void check_any_pad(void) {
 /** The options of a Blood Lust with two players: each row turns its own setting and the numbers wrap. */
 static void check_options(void) {
     const MatchOptions *options = &s_match.options;
-    static s8 *const settings[MATCH_LIMIT_COUNT] = {&g_gameSettings.players, &g_gameSettings.laps, &g_gameSettings.trialScore,
-                                                    &g_gameSettings.trialOther};
+    static s16 *const settings[MATCH_LIMIT_COUNT] = {&g_gameSettings.players, &g_gameSettings.laps, &g_gameSettings.trialScore,
+                                                     &g_gameSettings.trialOther};
     Test_Check(!options->limit_off[MATCH_LIMIT_FRAG] && !options->limit_off[MATCH_LIMIT_TIME] &&
                    options->limit_off[MATCH_LIMIT_TAG] && options->limit_off[MATCH_LIMIT_FLAG],
                "Blood Lust plays to frags and time");
@@ -978,7 +978,7 @@ static void check_mode_alone(void) {
                    !options->limit_off[0] && !options->limit_off[1] && options->limit_off[2] && options->limit_off[3],
                "its two rules take the first two limit rows");
     const int before = options->limit[0];
-    const s8 frags = g_gameSettings.players;
+    const s16 frags = g_gameSettings.players;
     Test_Check(act(MWUI_ACT_ADJUST, MATCH_ROW_LIMIT, 1) == MOTECH_OK && options->limit[0] == before + 1 &&
                    Modes_Values(sample)[0] == before + 1 && g_gameSettings.players == frags,
                "a rule turns and the limit of the cartridge stays");

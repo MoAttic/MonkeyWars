@@ -62,7 +62,7 @@ extern s32 Control_IsControllerConnected(s32);
 static struct {
     bool held;
     u8 first_weapon, toggles[9];
-    s8 laps, players, tags, flags;
+    s16 laps, players, tags, flags;
 } demo_options;
 
 static void demo_hold_options(void) {
@@ -281,9 +281,9 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
         }
     }
 
-    g_gameSettings.laps = (s8)setup.minutes;
-    g_gameSettings.players = (s8)setup.frag_limit;
-    g_gameSettings.trialScore = (s8)setup.tag_limit;
+    g_gameSettings.laps = (s16)setup.minutes;
+    g_gameSettings.players = (s16)setup.frag_limit;
+    g_gameSettings.trialScore = (s16)setup.tag_limit;
     g_gameSettings.trialOther = 0;
     g_gameSettings.firstMultiplayerWeaponEnabled = setup.weapons[0];
     for (i = 0; i < 9; i++) {

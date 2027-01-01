@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_font.h"
 
+#include "qcommon/com_utf8.h"
 #include "renderer/r_glyph.h"
 
 #include <math.h>
@@ -155,50 +156,6 @@ void R_FontLanguageSet(int language) { atomic_store(&g_language, language); }
 int R_FontLanguage(void) { return atomic_load(&g_language); }
 
 /**
- * Decodes one UTF-8 scalar value and refuses overlong forms, surrogates and values above U+10FFFF.
- * @param text Cursor at the first byte of the sequence, advanced past it on success.
- * @param code Receives the scalar value.
- * @return True when a whole valid sequence was read.
- */
-static bool utf8_next(const unsigned char **text, unsigned *code) {
-    const unsigned char *s = *text;
-    unsigned value;
-    unsigned extra;
-    unsigned least;
-    if (s[0] < 0x80) {
-        *code = s[0];
-        *text = s + 1;
-        return true;
-    }
-    if (s[0] >= 0xC2 && s[0] <= 0xDF) {
-        value = s[0] & 0x1Fu;
-        extra = 1;
-        least = 0x80;
-    } else if ((s[0] & 0xF0u) == 0xE0u) {
-        value = s[0] & 0x0Fu;
-        extra = 2;
-        least = 0x800;
-    } else if (s[0] >= 0xF0 && s[0] <= 0xF4) {
-        value = s[0] & 0x07u;
-        extra = 3;
-        least = 0x10000;
-    } else {
-        return false;
-    }
-    for (unsigned i = 1; i <= extra; ++i) {
-        if ((s[i] & 0xC0u) != 0x80u)
-            return false;
-        value = (value << 6u) | ((unsigned)s[i] & 0x3Fu);
-    }
-    const bool surrogate = value >= 0xD800u && value <= 0xDFFFu;
-    if (value < least || value > 0x10FFFFu || surrogate)
-        return false;
-    *code = value;
-    *text = s + extra + 1;
-    return true;
-}
-
-/**
  * Proportional advance factor matching the cartridge Menu_GetGlyphAdvance table for language 0 non-digit glyphs.
  * Digits stay at 1.0 so numeric HUD readouts remain tabular.
  * @param code Current glyph scalar value.
@@ -247,16 +204,16 @@ static bool finite3(float a, float b, float c) { return isfinite(a) && isfinite(
  * Finds how far the pen moves over a glyph. Only language 0 pulls some pairs together.
  * @param language The game's text language.
  * @param code Character code of the glyph.
- * @param rest The text after it.
+ * @param utf8 The text.
+ * @param size Its bytes.
+ * @param at Where the text after the glyph starts.
  * @param cell_adv Advance of its cell.
  * @return The advance in view pixels.
  */
-static float glyph_step(int language, unsigned code, const unsigned char *rest, float cell_adv) {
+static float glyph_step(int language, unsigned code, const char *utf8, size_t size, size_t at, float cell_adv) {
     if (language != 0)
         return cell_adv;
-    unsigned next = 0;
-    if (*rest && !utf8_next(&rest, &next))
-        next = 0;
+    const unsigned next = at < size ? Com_Utf8Next(utf8, size, &at) : 0;
     return cell_adv * language0_advance_factor(code, next);
 }
 
@@ -281,10 +238,10 @@ int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale
         return MOTECH_ERR_INVALID;
     float pen = x;
     size_t placed = 0;
-    const unsigned char *cursor = (const unsigned char *)utf8;
-    while (*cursor) {
-        unsigned code;
-        if (!utf8_next(&cursor, &code))
+    const size_t size = strlen(utf8);
+    for (size_t at = 0; at < size;) {
+        const unsigned code = Com_Utf8Next(utf8, size, &at);
+        if (code == COM_UTF8_BROKEN)
             return MOTECH_ERR_INVALID;
         /* A space is half as wide as a digit. */
         const bool space = code == ' ';
@@ -306,7 +263,7 @@ int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale
             out[placed] = (R_FontPlace){code, pen, y, w, h};
         }
         ++placed;
-        pen += glyph_step(language, code, cursor, cell_adv);
+        pen += glyph_step(language, code, utf8, size, at, cell_adv);
     }
     *count = placed;
     return MOTECH_OK;

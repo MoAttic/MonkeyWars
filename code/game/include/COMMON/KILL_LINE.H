@@ -4,10 +4,11 @@
 
 #include <stddef.h>
 #include "TYPES.H"
+#include "qcommon/com_format.h"
 
 /* Kill and frag line composition and whitespace normalization.
-   - Frag Tag / CTF prefixes vary in length across languages ("tagged by ", "vous avez tagg\xe9 ", "Besiegt von ");
-     the name follows immediately after one space, bounded by the message slot.
+   - Frag Tag / CTF prefixes vary in length across languages ("tagged by ", "vous avez taggé ", "Besiegt von ");
+     the name follows immediately after one space, bounded by the message slot, which never splits a letter.
    - Custom player names committed by Setup_CommitPlayerName are padded with trailing ASCII spaces to 8 bytes, and
      some ROM status templates contain repeated spaces (such as "Smacked  by %s."). Trimming names and collapsing
      runs of spaces guarantees at most one normal space between words and zero trailing-space drift in centered
@@ -64,7 +65,7 @@ static inline void Player_CopyTrimmedName(char *dst, u32 capacity, const char *s
             dst[length++] = ch;
         }
     }
-    dst[length] = '\0';
+    dst[Com_WholeLetters(dst, length)] = '\0';
 }
 
 static inline void Player_ComposeKillLine(char *line, u32 capacity, const char *prefix, const char *name)
@@ -113,7 +114,7 @@ static inline void Player_ComposeKillLine(char *line, u32 capacity, const char *
             line[length++] = *p;
         }
     }
-    line[length] = '\0';
+    line[Com_WholeLetters(line, length)] = '\0';
 }
 
 static inline void Player_FormatKillStatus(char *dst, u32 capacity, const char *format, const char *name)
@@ -170,7 +171,7 @@ static inline void Player_FormatKillStatus(char *dst, u32 capacity, const char *
             dst[length++] = *p;
         }
     }
-    dst[length] = '\0';
+    dst[Com_WholeLetters(dst, length)] = '\0';
 }
 
 #define KILL_HISTORY_CAPACITY 8U

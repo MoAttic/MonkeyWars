@@ -120,9 +120,8 @@ static MwuiNode page_picture(const char *key, MwuiCells cells, int alpha) {
  * @param out Receives the left one and the right one.
  */
 static void build_arrows(int row, MwuiCells box, ArrowSize size, const MwuiHold hold[2], MwuiNode out[2]) {
-    const float y = box.y + 0.5f * (box.h - size.h);
-    out[0] = page_picture(UI_ART_ARROW_LEFT, (MwuiCells){box.x, y, size.w, size.h}, ARROW_ALPHA_IDLE);
-    out[1] = page_picture(UI_ART_ARROW_RIGHT, (MwuiCells){box.x + box.w - size.w, y, size.w, size.h}, ARROW_ALPHA_IDLE);
+    out[0] = page_picture(UI_ART_ARROW_LEFT, mwui_arrow_cells(box, box.x, size.w, size.h), ARROW_ALPHA_IDLE);
+    out[1] = page_picture(UI_ART_ARROW_RIGHT, mwui_arrow_cells(box, box.x + box.w - size.w, size.w, size.h), ARROW_ALPHA_IDLE);
     out[0].turns_back = row;
     out[1].turns_on = row;
     for (int i = 0; i < 2; i++) {
@@ -879,11 +878,6 @@ static const char *team_name(const char *title, char name[MODE_NAME_BYTES]) {
 #define OPTION_RULE(slot, y, label, value)                                                                              \
     {OPTION_WORDS(MATCH_ROW_LIMIT + (slot), label, MWUI_ALIGN_RIGHT, 103, y, 82),                                       \
      OPTION_WORDS(MATCH_ROW_LIMIT + (slot), value, MWUI_ALIGN_CENTRE, 190, y, 40)}
-/** An arrow beside a value that turns, as bright as the idle words of its row. It lights up with the row. The left one names
- * the row it turns back. */
-#define OPTION_ARROW(row, back, art, x, y)                                                                              \
-    {.kind = MWUI_IMAGE, .id = (row), .turns_back = (back), .text_key = (art), .fit = MWUI_FIT_STRETCH, .alpha = 100,   \
-     .cells = {(x), (y) + 2, 3.5f, 7}}
 
 /* The words of each row, placed in the row at the top of the page. The build moves them to theirs. */
 static const MwuiNode options_limits[MATCH_LIMIT_COUNT][3] = {

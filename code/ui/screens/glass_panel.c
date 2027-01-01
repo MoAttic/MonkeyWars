@@ -125,10 +125,10 @@ static MwuiNode picture(const char *key, MwuiCells cells) {
     return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .cells = cells};
 }
 
-/** Builds a picture of an arrow, whose gold is so high, round a place. */
-static MwuiNode arrow(const char *key, float x, float y, float high) {
+/** Builds a picture of an arrow of the bar, whose gold is so high, round a place across. */
+static MwuiNode arrow(const char *key, MwuiCells bar, float x, float high) {
     const float wide = high * (GLASS_ARROW_WIDE + 2.0f * GLASS_ARROW_ROOM), tall = high * (1.0f + 2.0f * GLASS_ARROW_ROOM);
-    return picture(key, (MwuiCells){x - 0.5f * wide, y - 0.5f * tall, wide, tall});
+    return picture(key, mwui_arrow_cells(bar, x - 0.5f * wide, wide, tall));
 }
 
 /** Builds the glass in its line, the bar and the two arrows, with their lights for the player who has the pointer. */
@@ -155,9 +155,9 @@ static int build_glass(const Layout *layout, const GlassPanelPlace *place, MwuiC
             *(right ? &out[count].turns_on : &out[count].turns_back) = place->row;
             count++;
         }
-        out[count++] = arrow(gold[right], x, middle, layout->arrow_high);
+        out[count++] = arrow(gold[right], bar, x, layout->arrow_high);
         if (lights) {
-            out[count] = arrow(lit[right], x, middle, layout->arrow_high * LIT_GROWTH);
+            out[count] = arrow(lit[right], bar, x, layout->arrow_high * LIT_GROWTH);
             out[count].id = place->row;
             out[count++].lights = right ? MWUI_LIGHTS_ON : MWUI_LIGHTS_BACK;
         }

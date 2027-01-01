@@ -161,12 +161,16 @@ static MwuiBox s_boxes[MWUI_HIT_MAX_BOXES];
 static int s_box_count;
 
 /** Builds the screen and solves it in a window of 1080 lines. */
-static void show_in(int *focus, float width) {
-    const MwuiRect window = {0.0f, 0.0f, width, 1080.0f};
+static void show_at(int *focus, float width, float height) {
+    const MwuiRect window = {0.0f, 0.0f, width, height};
     const MwuiNode *root = s_def.build(s_def.state, focus);
     Test_Check(root && root->kind == MWUI_PAGE && root->square && root->chrome != 0, "the screen stands on steel that slides");
-    s_box_count = mwui_layout(root, mwui_theme_shared(), window, 4.5f, s_boxes, sizeof s_boxes / sizeof s_boxes[0]);
+    s_box_count = mwui_layout(root, mwui_theme_shared(), window, height / 240.0f, s_boxes, sizeof s_boxes / sizeof s_boxes[0]);
     Test_Check(s_box_count > 0, "and solves");
+}
+
+static void show_in(int *focus, float width) {
+    show_at(focus, width, 1080.0f);
 }
 
 /** Shows a count as an open does and gives the row the cursor starts on. */
@@ -597,8 +601,8 @@ static void check_places(void) {
     const struct {
         MwuiRect rect;
         float middle;
-    } heights[] = {{head, 262.0f}, {human, 379.5f}, {picture(UI_ART_ARROW_LEFT, 0)->rect, 379.5f}, {picture(UI_ART_SKULL, 0)->rect, 593.5f},
-                   {picture(UI_ART_ARROW_LEFT, 1)->rect, 593.5f}, {words, 485.2f}, {bots, 699.3f}, {on, 876.0f}, {back, 930.0f}};
+    } heights[] = {{head, 262.0f}, {human, 379.5f}, {picture(UI_ART_ARROW_LEFT, 0)->rect, 416.5f}, {picture(UI_ART_SKULL, 0)->rect, 593.5f},
+                   {picture(UI_ART_ARROW_LEFT, 1)->rect, 630.5f}, {words, 485.2f}, {bots, 699.3f}, {on, 876.0f}, {back, 930.0f}};
     for (size_t i = 0; i < sizeof heights / sizeof heights[0]; i++) {
         const float middle = 0.5f * (heights[i].rect.y0 + heights[i].rect.y1);
         Test_Check(fabsf(middle - heights[i].middle) < 4.0f, "every part stands at the height that was approved");
@@ -621,6 +625,30 @@ static void check_places(void) {
         Test_Check(whole.x0 > 640.0f && whole.x1 < 1920.0f && holds(whole, picture(UI_ART_ARROW_LEFT, i)->rect) &&
                        holds(whole, picture(UI_ART_ARROW_RIGHT, i)->rect),
                    "a row is no wider in a wide window");
+    }
+}
+
+/** The arrows of the humans and of the bots stand in the middle of the height of their rows, with one line of bots or two, in
+ * windows of several sizes. */
+static void check_centring(void) {
+    static const struct {
+        float w, h;
+    } windows[] = {{640.0f, 480.0f}, {1280.0f, 720.0f}, {1920.0f, 1080.0f}, {2560.0f, 1440.0f}, {3440.0f, 1440.0f}, {3840.0f, 2160.0f}};
+    const HeadcountLimits limits = Headcount_MatchLimits(COM_SEAT_MAX);
+    static const Headcount shown[] = {{1, 3}, {4, 20}};
+    for (size_t c = 0; c < sizeof shown / sizeof shown[0]; c++) {
+        (void)open_on(&limits, shown[c]);
+        for (size_t w = 0; w < sizeof windows / sizeof windows[0]; w++) {
+            int focus = 0;
+            show_at(&focus, windows[w].w, windows[w].h);
+            for (int i = 0; i < TURNING; i++) {
+                const MwuiRect whole = row_of(k_turning[i])->rect, left = picture(UI_ART_ARROW_LEFT, i)->rect,
+                               right = picture(UI_ART_ARROW_RIGHT, i)->rect;
+                const float middle = whole.y0 + whole.y1;
+                Test_Check(fabsf(left.y0 + left.y1 - middle) < 1.0f && fabsf(right.y0 + right.y1 - middle) < 1.0f,
+                           "an arrow stands in the middle of the height of its row");
+            }
+        }
     }
 }
 
@@ -683,6 +711,7 @@ int main(void) {
     }
     check_crowds();
     check_places();
+    check_centring();
     check_entry();
     check_refusals();
     return 0;

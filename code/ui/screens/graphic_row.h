@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Graphic Row Selector: a row left and right turn, which shows a graphic between two arrows and a caption under it, all in
- * one box that takes the cursor and the highlight. A press on an arrow turns it that way, and one on the graphic or the caption turns it
+ * @module The Graphic Row Selector: a row left and right turn, which shows a graphic and a caption under it between two arrows, all in
+ * one box that takes the cursor and the highlight. The arrows stand in the middle of the height of that box. A press on an arrow turns it that way, and one on the graphic or the caption turns it
  * on. The headcount counts warriors with it and the mode page picks a mode.
  */
 #ifndef UI_SCREENS_GRAPHIC_ROW_H
@@ -23,7 +23,7 @@ typedef struct GraphicRow {
     int id;
     const MwuiStep *step;   /* where the directions lead from the row */
     MwuiCells box;          /* what takes the cursor and the highlight */
-    MwuiCells graphic;      /* what the arrows stand beside, which takes a press as the row does */
+    MwuiCells graphic;      /* the picture between the arrows, which takes a press as the row does */
     float left, right;      /* the left edges of the two arrows */
     float arrow_w, arrow_h; /* the size of an arrow */
     bool spans;             /* the row is as wide as the glass between two consoles, so its arrows stay with the sides of a wide window.

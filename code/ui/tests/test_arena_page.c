@@ -253,6 +253,24 @@ static MwuiRect row_box(int id, float w) {
     return box;
 }
 
+/** Both arrows of a row that turns stand in the middle of its height. */
+static void check_arrows_centred(int id) {
+    UI_SceneRow rows[MAX_IDS];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
+    int found = 0;
+    for (int i = 0; i < count; i++) {
+        if (rows[i].id != id || !rows[i].focusable) {
+            continue;
+        }
+        const float middle = rows[i].y0 + rows[i].y1;
+        Test_Check(rows[i].back.y1 > rows[i].back.y0 && fabsf(rows[i].back.y0 + rows[i].back.y1 - middle) < 2e-3f &&
+                       rows[i].on.y1 > rows[i].on.y0 && fabsf(rows[i].on.y0 + rows[i].on.y1 - middle) < 2e-3f,
+                   "an arrow stands in the middle of the height of its row");
+        found++;
+    }
+    Test_Check(found == 1, "the row that turns is on the page");
+}
+
 /** The pixels of a cell on a frame 1080 lines high. */
 static constexpr float CELL = 1080.0f / 222.0f;
 static const float k_widths[] = {1440.0f, 1920.0f, 2400.0f, 2520.0f};
@@ -288,6 +306,8 @@ static void check_mode_names(const UI_Assets *assets) {
             const MwuiRect box = row_box(MATCH_ROW_MODE, k_widths[i]);
             Test_Check(box.x0 <= 104.0f * CELL && box.x1 >= (columns - 284.0f + 264.0f) * CELL,
                        "its row is as wide as the glass");
+            check_arrows_centred(MATCH_ROW_MODE);
+            check_arrows_centred(MATCH_ROW_SIDES);
         }
     }
 }

@@ -11,22 +11,20 @@
 enum { ARROW_ALPHA = 100 };
 
 /**
- * Builds one arrow, which stands in the middle of the height of the graphic.
+ * Builds one arrow, which stands in the middle of the height of the row.
  * @param row The row.
  * @param back Whether it is the left one.
  * @return The arrow.
  */
 static MwuiNode arrow_of(const GraphicRow *row, bool back) {
-    const float y = row->graphic.y + 0.5f * (row->graphic.h - row->arrow_h);
     MwuiNode arrow = {.kind = MWUI_IMAGE, .id = row->id, .fit = MWUI_FIT_STRETCH, .alpha = ARROW_ALPHA, .pane = 1,
-                      .hold = MWUI_HOLD_CENTRE, .cells = {0.0f, y, row->arrow_w, row->arrow_h}};
+                      .hold = MWUI_HOLD_CENTRE,
+                      .cells = mwui_arrow_cells(row->box, back ? row->left : row->right, row->arrow_w, row->arrow_h)};
     if (back) {
         arrow.text_key = UI_ART_ARROW_LEFT;
-        arrow.cells.x = row->left;
         arrow.turns_back = row->id;
     } else {
         arrow.text_key = UI_ART_ARROW_RIGHT;
-        arrow.cells.x = row->right;
         arrow.turns_on = row->id;
     }
     if (row->spans) {

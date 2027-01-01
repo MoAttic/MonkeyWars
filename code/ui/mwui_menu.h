@@ -430,6 +430,13 @@ int mwui_box_end(const MwuiBox *boxes, int count, int at);
  * pad off the edge of the row. It depends on the row alone, so the arrow stands still whatever the tab is called. */
 MwuiRect mwui_tab_arrow(const MwuiTheme *theme, float scale, MwuiRect row, float height, bool right);
 
+/* The cells of the picture of a < > arrow of an option row, w by h with its left side at x: in the middle of the height of the row,
+ * however tall the row is. Every arrow picture of a page stands where this puts it. */
+static inline MwuiCells mwui_arrow_cells(MwuiCells row, float x, float w, float h)
+{
+    return (MwuiCells){x, row.y + 0.5f * (row.h - h), w, h};
+}
+
 /* The box of an arrow of a choice or tab selector: its picture, and for a tab selector all from the arrow to the edge of the row and as
  * tall as the row. False for a row that is no focusable choice or tab selector or that shows no such arrow. */
 bool mwui_arrow_box(const MwuiBox *boxes, int count, const MwuiTheme *theme, float scale, int id, bool right, MwuiRect *box);

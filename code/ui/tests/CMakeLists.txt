@@ -50,6 +50,9 @@ ui_unit(mark test_ui_mark.c "${UI_SRC}/ui_mark.c")
 ui_unit(shade test_ui_shade.c "${UI_SRC}/ui_shade.c")
 ui_unit(glass_shade test_glass_shade.c "${UI_SRC}/glass_shade.c")
 ui_unit(glass_panel test_glass_panel.c "${UI_SRC}/screens/glass_panel.c" "${UI_SRC}/menu_transition.c")
+ui_unit(arrow_centering test_arrow_centering.c "${UI_SRC}/screens/graphic_row.c" "${UI_SRC}/screens/glass_panel.c"
+    "${UI_SRC}/menu_transition.c" "${UI_SRC}/mwui_menu.c" "${UI_SRC}/mwui_theme.c")
+target_link_libraries(ui_test_arrow_centering PRIVATE motech_pointer)
 
 # The units that run on the slice libraries: the UI itself and the asset readers it calls.
 if(TARGET rw_ui)

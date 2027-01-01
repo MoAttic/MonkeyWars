@@ -13,9 +13,10 @@ function(rage_smp_parity device renderer)
     target_compile_definitions(${target} PRIVATE "SMP_TEST_RENDERER=\"${renderer}\"")
     rw_warnings(${target})
     target_link_options(${target} PRIVATE "LINKER:--wrap=Sys_ThreadStart" "LINKER:--wrap=Sys_ThreadJoin")
+    # Mesa compiles each shader for the processor, most of the time of these tests. The runs of a tree share the results.
     set(home "${CMAKE_CURRENT_BINARY_DIR}/${device}")
     set(environment "SDL_VIDEODRIVER=offscreen" "SDL_AUDIODRIVER=dummy" "XDG_CONFIG_HOME=${home}/config"
-        "XDG_DATA_HOME=${home}/data")
+        "XDG_DATA_HOME=${home}/data" "MESA_SHADER_CACHE_DIR=${PROJECT_BINARY_DIR}/mesa-shaders")
     if(RAGE_THREAD_SANITIZER)
         list(APPEND environment "TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tsan-driver.txt")
     elseif(RAGE_SANITIZERS)

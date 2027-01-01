@@ -32,9 +32,10 @@ function(rage_device_pictures device)
     target_link_libraries(${target} PRIVATE rw_engine ${RAGE_SDL_TARGET})
     rw_warnings(${target})
     add_test(NAME device_pictures_${device} COMMAND ${target} draw "${CMAKE_CURRENT_BINARY_DIR}/${device}.rgb")
+    # Mesa compiles each shader for the processor, most of the time of these tests. The runs of a tree share the results.
     set(home "${CMAKE_CURRENT_BINARY_DIR}/${device}")
     set(environment "SDL_VIDEODRIVER=offscreen" "SDL_AUDIODRIVER=dummy" "XDG_CONFIG_HOME=${home}/config"
-        "XDG_DATA_HOME=${home}/data")
+        "XDG_DATA_HOME=${home}/data" "MESA_SHADER_CACHE_DIR=${PROJECT_BINARY_DIR}/mesa-shaders")
     if(RAGE_SANITIZERS)
         list(APPEND environment "LSAN_OPTIONS=suppressions=${PROJECT_SOURCE_DIR}/tests/smp_parity/lsan-driver.txt")
         if(device MATCHES "^gles")

@@ -5,6 +5,7 @@
  * @module The icons of the match HUD that turn when their count changes: the skull, the monkey, the double skull and the
  * emblem. Each picture of the set stands for one authored frame.
  */
+#include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
 #include "PORT/HUD_COUNTER.H"
 #include "TYPES.H"
 #include "renderer/r_public.h"
@@ -17,12 +18,12 @@ enum { HUD_TURN_ROUNDS = 4 };
  * rests on.
  * @param resourceId Resource id of the set.
  * @param turned Thirtieths of the turn with the step of this tick, 0 on the tick that ends it.
- * @param stepped Whether the turn moved in this tick.
  * @param images Pictures of the set, 1 or more.
+ * @param mover The mover whose timer turns it.
  * @param place Where the picture goes and its scale.
  * @param rgba Tint, red in the top byte and alpha in the low byte.
  */
-void OnScreen_DrawSpriteTurn(s32 resourceId, s32 turned, s32 images, bool stepped, HudSpritePlace place, u32 rgba);
+void OnScreen_DrawSpriteTurn(s32 resourceId, s32 turned, s32 images, const COverlay *mover, HudSpritePlace place, u32 rgba);
 
 /**
  * Draws one image of a set on its way through others of the set.

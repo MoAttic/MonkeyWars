@@ -98,7 +98,7 @@ static s32 full_health(const SharedPlayer *player) {
 typedef struct FragTagIcon {
     GameplayCamera *view; /* null for a free slot */
     bool drawn;
-    float seconds; /* time since its first draw */
+    float seconds; /* of the timer of the round as it was asked for, so the icon goes as the round steps on */
 } FragTagIcon;
 static FragTagIcon s_fragTagIcons[FRAGTAG_ICON_SLOTS];
 
@@ -128,7 +128,7 @@ static void FragTag_QueueAssignmentIcon(GameplayCamera *view) {
         }
     }
     if (slot != 0) {
-        *slot = (FragTagIcon){.view = view};
+        *slot = (FragTagIcon){.view = view, .seconds = g_gameSettings.counters.m_FragTagSeconds};
     }
 }
 

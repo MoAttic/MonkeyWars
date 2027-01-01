@@ -83,6 +83,17 @@ static inline bool Game_TimerStep(float *seconds, float dt, float period)
 }
 
 /**
+ * Gives how far a timer of a thirtieth of a second got since it last ended (Game_TimerStep).
+ *
+ * @param seconds Time of the timer.
+ * @return The share of a thirtieth, 0 to 1.
+ */
+static inline float Game_TimerShare(float seconds)
+{
+    return fminf(fmaxf(seconds * (float)GAME_AUTHORED_HZ, 0.0f), 1.0f);
+}
+
+/**
  * Scales an amount that is added on each call from one authored frame to the frame step.
  *
  * @param step Frame step in game time units.

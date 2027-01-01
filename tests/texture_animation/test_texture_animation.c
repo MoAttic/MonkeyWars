@@ -237,7 +237,7 @@ static const R_Pass *weapon_draw(s16 weapon, s32 spin_frame, u32 frame)
     player.spinFrame = spin_frame;
     player.spinStep = blades_step;
     player.spinBuild = blades_build;
-    player.spinStepped = Tick_Counts();
+    player.spinSeconds = (float)s_tickModel.into;
     arms.behavior.animation = &player;
     arms.animationMatrices = &placement;
     state.fireEnabled = 1;

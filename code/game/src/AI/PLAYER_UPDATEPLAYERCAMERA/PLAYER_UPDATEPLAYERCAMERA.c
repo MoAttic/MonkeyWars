@@ -179,7 +179,7 @@ static void draw_turning_counter(SharedPlayer *player, const HudCounterView *are
             *counter->turned = 0;
             mover->state = 1;
         }
-        OnScreen_DrawSpriteTurn(counter->picture, *counter->turned, images, mover->stepped, picture, tint);
+        OnScreen_DrawSpriteTurn(counter->picture, *counter->turned, images, mover, picture, tint);
     }
     HUD_ANCHOR_END();
 }
@@ -442,7 +442,7 @@ static void draw_turning_score(const HudPass *hud, f32 x, f32 y, u32 tint, s32 f
         OnScreen_DrawSpriteResource(514, 0, x, y + scaleY * 11.0f, scaleX, scaleY * 1.5f, 1, tint);
     }
     const s32 picture = hudRules()->teams != 0 ? 516 : 506;
-    OnScreen_DrawSpriteTurn(picture, player->scoreFrame, frames, player->hudMovers[9].stepped,
+    OnScreen_DrawSpriteTurn(picture, player->scoreFrame, frames, &player->hudMovers[9],
                             (HudSpritePlace){x + hud->across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f}, tint);
     OnScreen_SetupTextRendering();
     OnScreen_SetTextScale(1.0f, 1.0f);

@@ -203,7 +203,6 @@ struct SharedPlayer {
     s32 spinFrame; /* the image the weapon in hand names for its surfaces, or WEAPON_IMAGE_CYCLE */
     s32 spinStep; /* images spinFrame turns by, thirty times a second */
     float spinSeconds; /* time into the period of that turn */
-    bool spinStepped; /* the last update turned spinFrame */
     u32 spinBuild; /* g_gameFrameCounter of the frame that turned it last */
     f32 zoom;
     CVector3 aimPosition;

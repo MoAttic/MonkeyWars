@@ -132,6 +132,7 @@ static void mover_hold(SharedPlayer *player, int slot, float x, float y, int sta
     player->hudMovers[slot].active = 1;
     player->hudMovers[slot].state = state;
     player->hudMovers[slot].wait = 100000;
+    player->hudMovers[slot].seconds = 0.0f;
 }
 
 /** Seats the players of a match with every HUD element on: counters, ticker, status icons, gauge,

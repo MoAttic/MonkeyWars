@@ -1,3 +1,4 @@
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/MATCH_ROLES.H"
 #include "COMMON/WORLD.H"
@@ -215,7 +216,8 @@ static R_ImagePlay blade_play(const SharedPlayer *player) {
         return (R_ImagePlay){0};
     }
     /* A round more, so the way over the wrap starts below it. */
-    R_ImagePlay play = Image_PlayCounted(player->spinFrame + WEAPON_BLADE_IMAGES, player->spinStep, player->spinStepped, &first);
+    R_ImagePlay play = Image_PlayCounted(player->spinFrame + WEAPON_BLADE_IMAGES, player->spinStep,
+                                         Game_TimerShare(player->spinSeconds), &first);
     for (s32 i = 0; i < 3; i++) {
         play.images[i] = (u32)((first + i) % WEAPON_BLADE_IMAGES);
     }

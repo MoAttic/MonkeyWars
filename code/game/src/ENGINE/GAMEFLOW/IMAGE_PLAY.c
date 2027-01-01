@@ -36,14 +36,11 @@ R_ImagePlay Image_PlayMoved(f32 place, f32 moved, s32 *first) {
  * Finds the way of a counter that turns by whole images thirty times a second.
  * @param count The counter after the step of this tick, 0 or more.
  * @param step Images it turns by.
- * @param stepped Whether the counter moved in this tick.
+ * @param since The share of a thirtieth since it last turned, from its own timer.
  * @param first Receives the image it stood on when the tick began.
  * @return The clock of the play as Image_PlayMoved gives it.
  */
-R_ImagePlay Image_PlayCounted(s32 count, s32 step, bool stepped, s32 *first) {
-    const f32 begun = (f32)G_FrameClockPassed(0.0);
-    const f32 ended = (f32)G_FrameClockPassed(1.0);
-    /* The share of a thirtieth since the count last moved. */
-    const f32 since = fminf(fmaxf(ended - (stepped ? 1.0f : 0.0f), 0.0f), 1.0f);
-    return Image_PlayMoved((f32)count + (f32)step * since, (f32)step * (ended - begun), first);
+R_ImagePlay Image_PlayCounted(s32 count, s32 step, f32 since, s32 *first) {
+    const f32 passed = (f32)(G_FrameClockPassed(1.0) - G_FrameClockPassed(0.0));
+    return Image_PlayMoved((f32)count + (f32)step * since, (f32)step * passed, first);
 }

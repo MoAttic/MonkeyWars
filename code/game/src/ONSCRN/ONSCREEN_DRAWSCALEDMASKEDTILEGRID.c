@@ -52,6 +52,7 @@ s32 OnScreen_StartMoverScript(void *widget, s32 *script) {
     mover->script = script;
 #line 47
     mover->state = 2;
+    mover->seconds = 0.0f;
     OnScreen_UpdateMoverScript(mover);
     return 0;
 }

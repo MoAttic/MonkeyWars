@@ -2,6 +2,8 @@
 #include "packaging/native/inst_shimmy.h"
 #include "packaging/native/inst_icon.h"
 #include "packaging/native/inst_portable.h"
+#include "packaging/native/inst_register.h"
+#include "packaging/native/inst_upgrade.h"
 #include "packaging/native/inst_version.h"
 #include "qcommon/com_opaque.h"
 #include "shimmy/desktop.h"
@@ -183,6 +185,23 @@ static bool remove_superseded(const char *install_dir, char *err, size_t err_cap
     return true;
 }
 
+/* Clears what an earlier release left in the install and user folders. */
+static bool upgrade_earlier(const ShimmyGameDescriptor *desc, const char *install_dir, char *err, size_t err_cap) {
+    static ShimmyPaths paths;
+    ShimmyPathEnv env;
+    shimmy_paths_env_current(&env);
+    return shimmy_paths_resolve_with(desc, install_dir, &env, &paths, err, err_cap) &&
+           inst_upgrade_paks(install_dir, paths.user_dir, err, err_cap) &&
+           inst_upgrade_remove_base(install_dir, paths.user_dir, err, err_cap);
+}
+
+/* What follows the program files: the leftovers of earlier releases go and the uninstaller is written. */
+static bool finish_install(const ShimmyGameDescriptor *desc, const char *install_dir, char *err, size_t err_cap) {
+    if (!remove_superseded(install_dir, err, err_cap) || !upgrade_earlier(desc, install_dir, err, err_cap))
+        return false;
+    return inst_register_install(desc, install_dir, err, err_cap);
+}
+
 bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *install_dir, char *err, size_t err_cap, void *userdata) {
     const InstShimmyPayload *payload = userdata;
     char path[INST_PATH];
@@ -223,7 +242,7 @@ bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *in
         if (!write_file(path, payload->server, payload->server_size, true, err, err_cap))
             return false;
     }
-    return remove_superseded(install_dir, err, err_cap);
+    return finish_install(desc, install_dir, err, err_cap);
 }
 
 /* package_version.cmake writes a prerelease as 1.0.0~beta.1 for Debian ordering. Shimmy reads

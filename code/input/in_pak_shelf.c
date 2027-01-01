@@ -11,9 +11,6 @@
 #include "motech/status.h"
 #include "qcommon/com_seat.h"
 
-/** The pak a new machine starts with, which its players share. */
-static const char first_pak[] = "controller-pak-1.mpk";
-
 static MoTechCvarRegistry *cvars;
 static char shelf[IN_PAK_SHELF_PATH];
 
@@ -59,7 +56,7 @@ int IN_PakShelfOpen(MoTechCvarRegistry *registry, const MoTechFs *fs, const char
     if (made != MOTECH_OK)
         return made;
     char path[IN_PAK_SHELF_PATH];
-    const int length = snprintf(path, sizeof path, "%s/%s", shelf, first_pak);
+    const int length = snprintf(path, sizeof path, "%s/%s", shelf, COM_PAK_FIRST);
     if (length < 0 || length >= (int)sizeof path)
         return MOTECH_ERR_INVALID;
     const char *owned = IN_PakShelfPath(0);

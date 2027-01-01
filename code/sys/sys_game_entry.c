@@ -96,6 +96,7 @@
 #include "packaging/native/inst_record.h"
 #include "packaging/native/inst_step.h"
 #include "packaging/native/inst_portable.h"
+#include "packaging/native/inst_setup_cli.h"
 #include "packaging/native/inst_shimmy.h"
 #include "packaging/native/inst_zip.h"
 #include "qcommon/com_threads.h"
@@ -1235,7 +1236,7 @@ static void install_crash_reporter(const char *user_option, bool headless) {
 }
 
 /**
- * Runs Shimmy's uninstaller, except for the deb's folder, which apt owns.
+ * Runs the uninstaller, except for the deb's folder, which apt owns.
  *
  * @param argc Argument count.
  * @param argv Arguments.
@@ -1245,7 +1246,7 @@ static int uninstall_main(int argc, char **argv) {
     ShimmyUninstallArgs args;
     char err[256];
     if (!shimmy_uninstall_parse_args(argc, argv, &args, err, sizeof err) || !args.uninstall)
-        return shimmy_uninstall_main(inst_shimmy_game(), argc, argv);
+        return inst_setup_uninstall(inst_shimmy_game(), argc, argv);
 #ifndef _WIN32
     const char *dir = args.install_dir[0] ? args.install_dir : SDL_GetBasePath();
     static const char *const roots[] = {"/usr/", "/bin/", "/sbin/", "/lib/"};
@@ -1256,7 +1257,7 @@ static int uninstall_main(int argc, char **argv) {
         }
     }
 #endif
-    return shimmy_uninstall_main(inst_shimmy_game(), argc, argv);
+    return inst_setup_uninstall(inst_shimmy_game(), argc, argv);
 }
 
 #endif

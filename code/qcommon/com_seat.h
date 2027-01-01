@@ -13,6 +13,9 @@
 #include <stdio.h>
 #include <string.h>
 
+/* The Controller Pak a new machine starts with, in <user>/saves. Setup moves the pak of an earlier release onto it. */
+#define COM_PAK_FIRST "controller-pak-1.mpk"
+
 /** The seats of a match, people and bots. Every table of seats, views and player records takes its length from this number,
  * which is as many participants as MoTech tells apart (MOTECH_PARTICIPANT_MAX, compared in com_seat.c). How many fight in one
  * match is a choice of g_maxWarriors and net_max_players. It is a macro so that a help text can hold it, as COM_SEAT_MAX_TEXT. */

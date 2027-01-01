@@ -5,7 +5,7 @@
  *   install_smoke BIN WORK FIXTURES [installer]
  *
  * FIXTURES is the program built from tests/install/make_fixtures.c. With installer, BIN is
- * MonkeyWars Setup: Shimmy's installer, whose only headless route is --version. */
+ * MonkeyWars Setup: Shimmy's installer. This smoke runs its --version route. */
 #include "host_checked.h"
 #include "host_run.h"
 

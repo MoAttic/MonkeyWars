@@ -254,6 +254,9 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_icon.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_version_compare.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_shimmy.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_upgrade.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_register.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_setup_cli.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_manifest.c ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_paths.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_portable.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_media.c
@@ -330,6 +333,9 @@ function(install_library name facts)
         "$<IF:$<BOOL:$<TARGET_PROPERTY:RAGE_LIGHT_FILES>>,rage_light_files,rage_light_none>")
     if(UNIX)
         target_link_libraries(${name} PUBLIC m)
+    endif()
+    if(WIN32) # the uninstall entry of inst_register.c
+        target_link_libraries(${name} PUBLIC advapi32)
     endif()
     rw_warnings(${name})
     rage_safety(${name})

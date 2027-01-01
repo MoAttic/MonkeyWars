@@ -1798,6 +1798,61 @@ static void check_digit_in_tall_label(const MwuiTheme *theme, const UI_Assets *a
     UI_SceneClearAll();
 }
 
+/**
+ * Checks the name of a row of cells in a pane of glass at every size of the matrix: its words are the ink of the glass over their
+ * soft shadow, as those of any other row, and stand flush left. A caption in its place is a line of a notice, in the sprite font and
+ * with no shadow.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_name_in_glass(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    enum { NAME = 75, CELL = 76, LETTERS = sizeof "OPTIONS" - 1 };
+    const uint8_t *const ink = UI_AssetsInkFont(assets)->banks[0]->rgba, *const sprite = UI_AssetsFont(assets)->banks[0]->rgba;
+    for (size_t at = 0; at < 2 * TEST_MATRIX_SIZE_COUNT; ++at) {
+        const TestMatrixSize *size = &test_matrix_sizes[at / 2];
+        const bool caption = at % 2 != 0;
+        if (size->height < 240 || size->width < 426)
+            continue;
+        const MwuiNode cells[] = {
+            {.kind = MWUI_LABEL, .id = NAME, .text_key = "title", .min_w = 86.0f, .lead = 1, .caption = caption},
+            {.kind = MWUI_BUTTON, .id = CELL, .text_key = "back", .min_w = 86.0f}};
+        const MwuiNode rows[] = {{.kind = MWUI_HBOX, MWUI_CHILDREN(cells)}};
+        const MwuiNode root = {.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, MWUI_CHILDREN(rows)};
+        const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                .design_h = theme->design_h, .text = words};
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &scene), "a row with a name sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, (float)size->width, (float)size->height) == MOTECH_OK, size->label);
+        UI_SceneRow name, cell;
+        Test_Check(row_of(UI_LAYER_MENU, NAME, &name) && row_of(UI_LAYER_MENU, CELL, &cell), "the name and its cell are listed");
+        const float left = name.x0 * (float)size->width, edge = cell.x0 * (float)size->width;
+        uint8_t color[4];
+        rgba_of(theme->color[MWUI_COLOR_GLASS_TEXT], color);
+        int faces = 0, shadows = 0, sprites = 0;
+        float first = INFINITY;
+        for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+            const Draw *d = &rec.log[i];
+            if (d->dst.x >= edge)
+                continue;
+            const bool face = d->pixels == ink && memcmp(d->color, color, sizeof color) == 0;
+            faces += face;
+            shadows += d->pixels == ink && d->color[0] == 0 && (d->color[3] == SHADOW_NEAR || d->color[3] == SHADOW_FAR);
+            sprites += d->pixels == sprite;
+            first = face ? fminf(first, d->dst.x) : first;
+        }
+        if (caption) {
+            Test_Check(sprites == LETTERS && faces == 0 && shadows == 0, "a caption is drawn in the sprite font with no soft shadow");
+            continue;
+        }
+        Test_Check(faces == LETTERS && shadows == 8 * LETTERS && sprites == 0, "a name has the ink and the soft shadow of the glass");
+        Test_Check(first >= left - 1.0f && first < left + 4.0f * (float)size->height / theme->design_h, "and stands flush left");
+    }
+    UI_SceneClearAll();
+}
+
 /** The line of the fit check, rebuilt for each ratio. */
 static char g_long_line[4096];
 
@@ -4296,6 +4351,7 @@ int main(void)
     check_row_words(theme, assets, &api);
     check_windows(theme, assets, &api);
     check_digit_in_tall_label(theme, assets, &api);
+    check_name_in_glass(theme, assets, &api);
     check_text_fit(theme, assets, &api);
     check_focus_bar(assets, &api, &scene, skin_px[MWUI_SKIN_FOCUS_BAR]);
     check_bare_highlight(theme, assets, &api, skin_px);

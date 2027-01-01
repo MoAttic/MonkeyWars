@@ -4,6 +4,7 @@
  * @brief A device page draws every row word at one text size for the keyboard and for a gamepad: a label never
  *        shrinks to fit its row and no row leaves the picture, at any window shape. On the bindings page a bound keycap under
  *        the cursor or the pointer stands on a yellow background with a soft light behind it, as NONE stands on that background.
+ *        The names of the bindings are drawn in the ink of the glass over its soft shadow, as every other word of the page.
  */
 #include <math.h>
 #include <stdio.h>
@@ -13,6 +14,7 @@
 #include "../../../tests/test_menu_steps.h"
 #include "../../../tests/test_check.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
+#include "../../input/in_control_labels.h"
 #include "../../input/in_script.h"
 #include "../archive_art.h"
 #include "../screens/players_state.h"
@@ -300,6 +302,122 @@ static void check_bindings(const UI_Assets *assets, const MwuiTheme *theme)
     s_assets = nullptr;
 }
 
+/** One letter of the bindings page. */
+typedef struct Letter {
+    const MoTechImage *image;
+    MoTechColor color;
+    MoTechRect at;
+} Letter;
+
+static Letter s_letters[MAX_QUADS];
+static int s_letter_count;
+
+/** Keeps every letter, its shadows among them. */
+static int letters_quad(void *self, const MoTechQuad *q)
+{
+    (void)self;
+    if (q->src.w != (float)INK_W || q->src.h != (float)CELL_H)
+        return MOTECH_OK;
+    Test_Check(s_letter_count < MAX_QUADS, "the letters of the page fit the list");
+    s_letters[s_letter_count++] = (Letter){q->image, q->color, q->dst};
+    return MOTECH_OK;
+}
+
+/** Counts the letters a name draws. */
+static int letters_of(const char *name)
+{
+    int count = 0;
+    for (; *name; ++name)
+        count += *name != ' ';
+    return count;
+}
+
+/**
+ * Checks the names of one tab of the bindings page as it was drawn: each is the ink of the glass in its idle color over eight soft
+ * copies, flush left under the others and as large as every other word. None is drawn in the sprite font.
+ * @param assets the assets
+ * @param theme the theme
+ * @param w the width of the picture
+ * @param h its height
+ * @return the number of names that are not
+ */
+static int wrong_names(const UI_Assets *assets, const MwuiTheme *theme, float w, float h)
+{
+    const MoTechImage *const ink = UI_AssetsInkFont(assets)->banks[0];
+    const uint32_t idle = theme->color[MWUI_COLOR_GLASS_TEXT];
+    IN_BindRow rows[IN_BINDING_PAGE_ROWS];
+    const int listed = IN_CategoryRows(Players_Category(), rows);
+    float size = 0.0f, flush = -1.0f;
+    for (int i = 0; i < s_letter_count; ++i)
+        size = s_letters[i].image == ink ? fmaxf(size, s_letters[i].at.h) : size;
+    int wrong = 0;
+    for (int row = 0; row < listed; ++row) {
+        const MoTechRect cell = row_at(PLAYERS_ID_ROW_FIRST + row * PLAYERS_SLOTS, w, h);
+        int faces = 0, shadows = 0, others = 0;
+        float first = INFINITY, low = INFINITY;
+        for (int i = 0; i < s_letter_count; ++i) {
+            const Letter *letter = &s_letters[i];
+            const float middle = letter->at.y + 0.5f * letter->at.h;
+            if (letter->at.x >= cell.x || middle < cell.y || middle > cell.y + cell.h)
+                continue;
+            const MoTechColor c = letter->color;
+            const uint32_t argb = (uint32_t)c.a << 24u | (uint32_t)c.r << 16u | (uint32_t)c.g << 8u | (uint32_t)c.b;
+            if (letter->image == ink && argb == idle) {
+                ++faces;
+                first = fminf(first, letter->at.x);
+                low = fminf(low, letter->at.h);
+            } else if (letter->image == ink && (argb & 0xFFFFFFu) == 0u && c.a < 255) {
+                ++shadows;
+            } else {
+                ++others;
+            }
+        }
+        const char *const name = IN_BindRowLabel(rows[row]);
+        const int letters = letters_of(name);
+        flush = flush < 0.0f ? first : flush;
+        const bool glass = faces == letters && shadows == 8 * letters && others == 0;
+        if (glass && fabsf(first - flush) <= 1.0f && size - low <= 1.01f)
+            continue;
+        (void)fprintf(stderr, "%s: %d letters, %d in ink, %d soft copies, %d in another font or color\n", name, letters, faces, shadows,
+                      others);
+        ++wrong;
+    }
+    return wrong;
+}
+
+/**
+ * Checks the names of the bindings on every tab, in a large and in a small picture.
+ * @param assets the assets
+ * @param theme the theme
+ */
+static void check_names(const UI_Assets *assets, const MwuiTheme *theme)
+{
+    static const float sizes[][2] = {{1920.0f, 1080.0f}, {1280.0f, 720.0f}, {1024.0f, 768.0f}, {3840.0f, 2160.0f}};
+    const MoTechRendererApi api = {&s_letters, r_begin, r_clear, r_viewport, r_camera, letters_quad,
+                                   r_slice,    r_mesh,  r_end,   r_read,     r_reload};
+    int wrong = 0;
+    for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {
+        int focus = PLAYERS_ID_BACK;
+        const MwuiNode *root = g_def->build(g_def->state, &focus);
+        Test_Check(root != nullptr, "the bindings page builds");
+        const UI_Scene scene = {.root = root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                .design_h = theme->design_h, .focus_id = PLAYERS_ID_BACK, .text = bound_words, .level = level_half,
+                                .user = g_def->state};
+        for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+            UI_SceneClearAll();
+            Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "the bindings page sets");
+            for (int step = 0; step < STEPS_IN; ++step)
+                UI_SceneStep(MENU_STEP, nullptr);
+            s_letter_count = 0;
+            Test_Check(UI_SceneEmit(assets, &api, sizes[s][0], sizes[s][1]) == MOTECH_OK, "the bindings page draws");
+            wrong += wrong_names(assets, theme, sizes[s][0], sizes[s][1]);
+        }
+        Players_CategoryTurn(1);
+    }
+    UI_SceneClearAll();
+    Test_Check(wrong == 0, "every name of a binding has the ink and the soft shadow of the glass");
+}
+
 /**
  * Checks that room stands between the last setting of a device page and BACK.
  */
@@ -367,6 +485,7 @@ int main(void)
     g_def = Players_ScreenDef(PLAYERS_SCREEN_BINDINGS);
     Test_Check(g_def != nullptr, "the bindings page is registered");
     check_bindings(assets, theme);
+    check_names(assets, theme);
     SteelPack_Unload();
     UI_SceneClearAll();
     UI_AssetsFree(assets);

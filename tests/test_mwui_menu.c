@@ -265,14 +265,14 @@ static void focus_in_a_row(void)
     Test_Check(mwui_focus_step(boxes, n, 12, MWUI_DIR_UP) == 10, "up from the lower button picks the nearest above it");
 }
 
-/* A bindings page: a full width tab, two rows of a caption and two cells, and a full width button under them. */
+/* A bindings page: a full width tab, two rows of a name and two cells, and a full width button under them. */
 static const MwuiNode k_bind_first[] = {
-    {.kind = MWUI_LABEL, .text_key = "a", .min_w = 112, .caption = 1, .lead = 1},
+    {.kind = MWUI_LABEL, .text_key = "a", .min_w = 112, .lead = 1},
     {.kind = MWUI_BUTTON, .id = 61, .min_w = 78},
     {.kind = MWUI_BUTTON, .id = 62, .min_w = 112},
 };
 static const MwuiNode k_bind_second[] = {
-    {.kind = MWUI_LABEL, .text_key = "b", .min_w = 112, .caption = 1, .lead = 1},
+    {.kind = MWUI_LABEL, .text_key = "b", .min_w = 112, .lead = 1},
     {.kind = MWUI_BUTTON, .id = 63, .min_w = 78},
     {.kind = MWUI_BUTTON, .id = 64, .min_w = 112},
 };

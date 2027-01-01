@@ -691,7 +691,7 @@ static const MwuiNode *build_bindings(void)
         MwuiNode *cells = bind_cells[row];
         if (!Com_Format(bind_keys[row][0], sizeof bind_keys[row][0], "bind.row.%d", row))
             return nullptr;
-        cells[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = bind_keys[row][0], .min_w = BIND_SIDE_W, .caption = 1, .lead = 1};
+        cells[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = bind_keys[row][0], .min_w = BIND_SIDE_W, .lead = 1};
         for (int slot = 0; slot < PLAYERS_SLOTS; ++slot) {
             const int cell = row * PLAYERS_SLOTS + slot;
             if (!Com_Format(bind_keys[row][1 + slot], sizeof bind_keys[row][1 + slot], "bind.cell.%d", cell))

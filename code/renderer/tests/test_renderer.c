@@ -200,6 +200,25 @@ int main(void) {
     bad.lighting.ambient[0] = 1.5f;
     Test_Check(!R_ValidatePass(&bad), "out-of-range ambient light rejected");
 
+    /* A pass beside a checked one is checked only where its bytes differ, and every other number still counts. */
+    R_Pass sound = pass0;
+    Test_Check(R_CheckPass(&sound, false, NULL), "a sound pass is marked");
+    R_Pass beside = pass0;
+    Test_Check(R_CheckPass(&beside, false, &sound) && beside.checked == R_CHECKED_ALL, "the same view and light are sound again");
+    beside = pass0;
+    beside.lighting.enabled = true;
+    beside.lighting.ambient[0] = 1.5f;
+    Test_Check(!R_CheckPass(&beside, false, &sound), "another light is checked");
+    beside = pass0;
+    beside.projection.matrix[5] = NAN;
+    Test_Check(!R_CheckPass(&beside, false, &sound), "another projection is checked");
+    beside = pass0;
+    beside.viewport = (R_Viewport){.width = -1.0f, .height = 1.0f, .max_depth = 1.0f, .enabled = true};
+    Test_Check(!R_CheckPass(&beside, false, &sound), "another viewport is checked");
+    beside = pass0;
+    beside.step[1] = INFINITY;
+    Test_Check(!R_CheckPass(&beside, false, &sound), "a step is always checked");
+
     /* Viewport and scissor over every surface size of the matrix. */
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
         const uint32_t w = test_matrix_sizes[i].width, h = test_matrix_sizes[i].height;

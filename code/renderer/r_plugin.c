@@ -1042,7 +1042,8 @@ int R_FramePass(const R_Pass *pass) {
     *recorded = *pass;
     const bool shared = pass->has_mesh && pass->mesh.textures == frame.build.table &&
                         pass->mesh.texture_count == frame.build.table_count;
-    if (!R_CheckPass(recorded, shared && frame.checked_table == frame.build.table && frame.checked_table))
+    const bool known = shared && frame.checked_table == frame.build.table && frame.checked_table;
+    if (!R_CheckPass(recorded, known, frame.pass_count > 0 ? recorded - 1 : nullptr))
         return fail(MOTECH_ERR_INVALID, "the pass is not valid");
     if (shared)
         frame.checked_table = frame.build.table;

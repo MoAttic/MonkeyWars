@@ -97,6 +97,7 @@ typedef struct View {
      * the display, so the two above say at the end of a frame nothing about where the player stands. */
     float world[16];
     bool has_world;
+    bool world_current; /* world is made of the two matrices above as they are */
     float weapon[2]; /* the light on the weapon, this frame and the last. 0 for none */
 } View;
 
@@ -1347,7 +1348,7 @@ void R_ModelFrameBegin(void) {
     R_LevelLightSweep();
     body_count = 0;
     for (size_t i = 0; i < view_count; ++i)
-        views[i].has_world = false;
+        views[i].has_world = views[i].world_current = false;
     for (size_t i = 0; frame_finished && i < view_count; ++i) {
         views[i].weapon[1] = views[i].weapon[0];
         views[i].weapon[0] = 0.0f;
@@ -1533,6 +1534,7 @@ int R_ViewSet(int player, const float projection[16], const float modelview[16])
     }
     memcpy(view->projection, projection, sizeof view->projection);
     memcpy(view->modelview, modelview, sizeof view->modelview);
+    view->world_current = false;
     view_fold(projection, modelview, view->clip);
     view->mirrored = view_mirrors(view->clip);
     memset(view->step, 0, sizeof view->step);
@@ -3340,12 +3342,12 @@ static bool soft_ok(const R_ModelState *state) {
 }
 
 /**
- * Checks the draw state every draw needs.
+ * Checks what a draw state says of the surface.
  *
  * @param state Draw state, or nullptr.
- * @return True when it is present, its colors and enums are in range and its mix takes its fill.
+ * @return True when it is present, its enums are in range and its mix takes its fill.
  */
-static bool state_ok(const R_ModelState *state) {
+static bool surface_ok(const R_ModelState *state) {
     if (!state || !all_finite(state->step, 3) || !R_ImagePlayOk(&state->play))
         return false;
     const bool known = state->blend <= R_BLEND_SCREEN && (uint32_t)state->mix < R_MIX_COUNT &&
@@ -3354,10 +3356,57 @@ static bool state_ok(const R_ModelState *state) {
         return false;
     if (!soft_ok(state))
         return false;
-    if (state->fill != R_FILL_NONE && !mix_takes_fill(state->mix))
-        return false;
+    return state->fill == R_FILL_NONE || mix_takes_fill(state->mix);
+}
+
+/**
+ * Checks the view, the cut, the fog and the light of a draw state.
+ *
+ * @param state Draw state.
+ * @return True when the renderer takes them.
+ */
+static bool framing_ok(const R_ModelState *state) {
     const bool framed = R_ValidateViewport(&state->view) && R_ValidateScissor(&state->scissor);
     return framed && R_ValidateFog(&state->fog) && R_ValidateLight(&state->lights);
+}
+
+/**
+ * Checks the draw state every draw needs.
+ *
+ * @param state Draw state, or nullptr.
+ * @return True when it is present, its colors and enums are in range and its mix takes its fill.
+ */
+static bool state_ok(const R_ModelState *state) { return surface_ok(state) && framing_ok(state); }
+
+/**
+ * As framing_ok for the parts of bodies, which follow each other with the same view and light: what holds the bytes of the last
+ * sound one is sound. The caller holds the lock.
+ *
+ * @param state Draw state.
+ * @return True when the renderer takes its view, cut, fog and light.
+ */
+static bool framing_known(const R_ModelState *state) {
+    static struct {
+        R_Viewport view;
+        R_Scissor scissor;
+        R_FogState fog;
+        R_LightState lights;
+        bool held;
+    } last;
+    const bool seen = memcmp(&last.view, &state->view, sizeof last.view) == 0 &&
+                      memcmp(&last.scissor, &state->scissor, sizeof last.scissor) == 0;
+    const bool lit = memcmp(&last.fog, &state->fog, sizeof last.fog) == 0 &&
+                     memcmp(&last.lights, &state->lights, sizeof last.lights) == 0;
+    if (last.held && seen && lit)
+        return true;
+    if (!framing_ok(state))
+        return false;
+    memcpy(&last.view, &state->view, sizeof last.view);
+    memcpy(&last.scissor, &state->scissor, sizeof last.scissor);
+    memcpy(&last.fog, &state->fog, sizeof last.fog);
+    memcpy(&last.lights, &state->lights, sizeof last.lights);
+    last.held = true;
+    return true;
 }
 
 /**
@@ -3720,10 +3769,10 @@ static void view_world_keep(const R_ModelState *state) {
     if (!state->level || state->overlay || state->preview)
         return;
     View *view = active_player >= 0 ? view_of(active_player) : nullptr;
-    if (!view)
+    if (!view || view->world_current)
         return;
     R_MatrixMultiply(view->world, view->projection, view->modelview);
-    view->has_world = true;
+    view->has_world = view->world_current = true;
 }
 
 /**
@@ -3992,14 +4041,16 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
 
 int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], uint32_t bone_count,
                 const R_ModelState *state) {
-    if (!state_ok(state) || !variation_ok(state) || !bones)
+    if (!surface_ok(state) || !variation_ok(state) || !bones)
         return fail(MOTECH_ERR_INVALID, "a model draw needs a state, a known texture variation and bones");
     if (state->level && state->bake != 0)
         return fail(MOTECH_ERR_INVALID, "a baked level prop is drawn by R_World");
     pthread_mutex_lock(&lock);
     const Model *m = model_at(model);
     int status = MOTECH_OK;
-    if (!m) {
+    if (!framing_known(state)) {
+        status = fail(MOTECH_ERR_INVALID, "a model draw needs a sound view, fog and light");
+    } else if (!m) {
         status = fail(MOTECH_ERR_NOT_FOUND, "the model handle is not registered");
     } else if (part >= m->part_count) {
         status = fail(MOTECH_ERR_INVALID, "the part index is outside the model");

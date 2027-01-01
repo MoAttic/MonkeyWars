@@ -637,21 +637,41 @@ static bool mesh_textures_ok(const R_Mesh *mesh) {
     return true;
 }
 
+static bool same_view(const R_Pass *a, const R_Pass *b) {
+    return memcmp(&a->projection, &b->projection, sizeof a->projection) == 0 &&
+           memcmp(&a->viewport, &b->viewport, sizeof a->viewport) == 0 &&
+           memcmp(&a->scissor, &b->scissor, sizeof a->scissor) == 0;
+}
+
+/* The view a pass is seen through. The draws of a view follow each other, so most hold the bytes of last, a pass that was
+ * checked, and equal bytes are as sound. */
+static bool pass_view_ok(const R_Pass *pass, const R_Pass *last) {
+    if (last && same_view(pass, last))
+        return true;
+    return finite_array(pass->projection.matrix, 16) && R_ValidateViewport(&pass->viewport) &&
+           R_ValidateScissor(&pass->scissor);
+}
+
+/* The fog and the light of a pass, as pass_view_ok. */
+static bool pass_air_ok(const R_Pass *pass, const R_Pass *last) {
+    if (last && memcmp(&pass->fog, &last->fog, sizeof pass->fog) == 0 &&
+        memcmp(&pass->lighting, &last->lighting, sizeof pass->lighting) == 0)
+        return true;
+    return R_ValidateFog(&pass->fog) && R_ValidateLight(&pass->lighting);
+}
+
 /* What a pass clears and how it is placed on the target. */
-static bool pass_target_ok(const R_Pass *pass) {
+static bool pass_target_ok(const R_Pass *pass, const R_Pass *last) {
     if ((pass->clear_flags & ~(uint32_t)R_CLEAR_ALL) != 0)
         return false;
     if (!finite_array(pass->clear_color, 4) || !in_unit(pass->clear_depth))
         return false;
-    if (!finite_array(pass->projection.matrix, 16) || !finite_array(pass->step, 3) ||
-        !finite_array(pass->turn, 2))
-        return false;
-    return R_ValidateViewport(&pass->viewport) && R_ValidateScissor(&pass->scissor);
+    return finite_array(pass->step, 3) && finite_array(pass->turn, 2) && pass_view_ok(pass, last);
 }
 
 /* The state of a pass beside its target, its light set and its mesh. */
-static bool pass_state_ok(const R_Pass *pass) {
-    if (!R_ValidateFog(&pass->fog) || !R_ValidateLight(&pass->lighting))
+static bool pass_state_ok(const R_Pass *pass, const R_Pass *last) {
+    if (!pass_air_ok(pass, last))
         return false;
     if (pass->texture_filter > R_TEXFILTER_POINT)
         return false;
@@ -760,9 +780,9 @@ static bool pass_mesh_ok(const R_Pass *pass, R_Checked known) {
     return true;
 }
 
-/* Validates a pass but for what known says was validated before. */
-static bool pass_ok(const R_Pass *pass, R_Checked known) {
-    if (!pass_target_ok(pass) || !pass_state_ok(pass))
+/* Validates a pass but for what known says was validated before, beside last, a checked pass or NULL. */
+static bool pass_ok(const R_Pass *pass, R_Checked known, const R_Pass *last) {
+    if (!pass_target_ok(pass, last) || !pass_state_ok(pass, last))
         return false;
     for (size_t i = 0; known != R_CHECKED_ALL && i < pass->draw_state_count; ++i)
         if (!R_ValidateDrawState(&pass->draw_states[i]))
@@ -773,22 +793,22 @@ static bool pass_ok(const R_Pass *pass, R_Checked known) {
 }
 
 bool R_ValidatePass(const R_Pass *pass) {
-    return pass && pass_ok(pass, R_CHECKED_NONE);
+    return pass && pass_ok(pass, R_CHECKED_NONE, NULL);
 }
 
 /* Validates what the checked mark of a pass leaves open. */
-static bool pass_open_ok(const R_Pass *pass) {
-    return pass->checked <= R_CHECKED_ALL && pass_ok(pass, (R_Checked)pass->checked);
+static bool pass_open_ok(const R_Pass *pass, const R_Pass *last) {
+    return pass->checked <= R_CHECKED_ALL && pass_ok(pass, (R_Checked)pass->checked, last);
 }
 
-bool R_CheckPass(R_Pass *pass, bool table_known) {
+bool R_CheckPass(R_Pass *pass, bool table_known, const R_Pass *last) {
     if (!pass)
         return false;
     if (table_known && pass->has_mesh) {
         known_textures = pass->mesh.textures;
         known_texture_count = pass->mesh.texture_count;
     }
-    const bool ok = pass_open_ok(pass);
+    const bool ok = pass_open_ok(pass, last);
     known_textures = NULL;
     known_texture_count = 0;
     if (ok)
@@ -1263,11 +1283,12 @@ bool R_SubmitPass(R_CommandList *list, const R_Pass *pass) {
     if (!list || !pass)
         return false;
     /* A pass with the texture table of the pass before it, in the same list, need not walk the table again. */
-    if (list->pass_count && pass->has_mesh && list->passes[list->pass_count - 1].has_mesh) {
-        known_textures = list->passes[list->pass_count - 1].mesh.textures;
-        known_texture_count = list->passes[list->pass_count - 1].mesh.texture_count;
+    const R_Pass *last = list->pass_count ? &list->passes[list->pass_count - 1] : NULL;
+    if (last && pass->has_mesh && last->has_mesh) {
+        known_textures = last->mesh.textures;
+        known_texture_count = last->mesh.texture_count;
     }
-    const bool valid = pass_open_ok(pass);
+    const bool valid = pass_open_ok(pass, last);
     known_textures = NULL;
     known_texture_count = 0;
     if (!valid)
@@ -1334,7 +1355,7 @@ bool R_Validate(const R_CommandList *list) {
         return false;
     bool ok = true;
     for (size_t i = 0; ok && i < list->pass_count; ++i) {
-        ok = pass_open_ok(&list->passes[i]);
+        ok = pass_open_ok(&list->passes[i], i > 0 ? &list->passes[i - 1] : NULL);
         if (ok && list->passes[i].has_mesh) {
             known_textures = list->passes[i].mesh.textures;
             known_texture_count = list->passes[i].mesh.texture_count;

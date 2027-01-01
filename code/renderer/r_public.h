@@ -487,8 +487,9 @@ bool R_ValidateLight(const R_LightState *light);
 void R_LightShadeVertex(const R_LightState *light, const float normal[3], float color[4]);
 bool R_ValidatePass(const R_Pass *pass);
 /* Validates what the pass's checked mark leaves open and marks it R_CHECKED_ALL. table_known says that the caller validated
- * the texture table of the pass's mesh before, so no pass of a frame walks it but the first. */
-bool R_CheckPass(R_Pass *pass, bool table_known);
+ * the texture table of the pass's mesh before, so no pass of a frame walks it but the first. last is a pass that this marked
+ * before, whose view, fog and light are not checked again where the pass holds the same bytes, or NULL. */
+bool R_CheckPass(R_Pass *pass, bool table_known, const R_Pass *last);
 bool R_ValidateMesh(const R_Mesh *mesh);
 /* The kept meshes. Create, recolour and destroy run while no device draws (R_SmpDrain). An id is never 0 and never
  * used twice. Create and recolour answer a MoTechStatus. A mesh has finite values and a triangle list that stays

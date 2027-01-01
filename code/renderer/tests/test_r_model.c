@@ -468,6 +468,15 @@ static void test_draw_and_refusals(void) {
     broken[0][12] = INFINITY;
     Test_Check(R_ModelDraw(model, 0, broken, 2, &s) == MOTECH_ERR_INVALID, "a bone that is not finite is refused");
     Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "part 0 draws");
+    /* A view and a light that were sound a draw ago do not let another one through. */
+    bad = s;
+    bad.view.width = NAN;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "a view of no size is refused");
+    bad = s;
+    bad.lights.enabled = true;
+    bad.lights.ambient[1] = 2.0f;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "a light past full is refused");
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &bad) == MOTECH_ERR_INVALID, "and is refused again");
     Test_Check(R_ModelDraw(model, 1, bones, 2, &s) == MOTECH_OK, "part 1 draws");
     R_FramePacket packet = {0};
     frame_close(&packet);

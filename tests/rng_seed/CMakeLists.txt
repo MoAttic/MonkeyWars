@@ -6,7 +6,7 @@ endif()
 
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(target test_rng_seed)
-add_executable(${target} test_rng_seed.c "${root}/code/qcommon/com_rng.c" "${root}/code/client/cl_quick_match.c")
+add_executable(${target} test_rng_seed.c "${root}/code/qcommon/com_note.c" "${root}/code/qcommon/com_rng.c" "${root}/code/client/cl_quick_match.c")
 target_compile_features(${target} PRIVATE c_std_23)
 target_include_directories(${target} PRIVATE "${root}/code" "${root}/tests")
 target_link_libraries(${target} PRIVATE motech_core)

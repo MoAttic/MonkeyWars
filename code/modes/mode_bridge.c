@@ -18,6 +18,7 @@
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "modes/mode_state.h"
+#include "qcommon/com_note.h"
 #include "modes/modes.h"
 
 extern void Playerai_EndRound(void *roundContext);
@@ -199,9 +200,9 @@ static void log_end(void) {
     for (uint32_t i = 0; i < match->seat_count; i++) {
         falls += match->seats[i].falls;
     }
-    (void)fprintf(stderr, "game mode %s: %s %u ended after %u ticks, seat %d team %d won by rule %u, %u falls\n",
-                  match->mode->id, over ? "match in round" : "round", match->round, match->round_ticks, (int)won.seat,
-                  (int)won.team, won.rule, falls);
+    Com_Note("game mode %s: %s %u ended after %u ticks, seat %d team %d won by rule %u, %u falls", match->mode->id,
+             over ? "match in round" : "round", match->round, match->round_ticks, (int)won.seat, (int)won.team,
+             won.rule, falls);
 }
 
 /**

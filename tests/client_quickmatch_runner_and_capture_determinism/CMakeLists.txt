@@ -48,7 +48,7 @@ set(matrices_display scenario:16)
 set(matrices_runner scenario:16 early_close:4)
 set(matrices_update_check scenario:7)
 
-client_determinism_test(quick_match "${client}/cl_quick_match.c" "${qcommon}/com_rng.c")
+client_determinism_test(quick_match "${client}/cl_quick_match.c" "${qcommon}/com_note.c" "${qcommon}/com_rng.c")
 client_determinism_test(capture "${client}/cl_capture.c" "${qcommon}/com_tick_shot.c" "${qcommon}/com_badge_seed.c")
 target_link_libraries(test_client_determinism_capture PRIVATE m)
 client_determinism_test(display "${client}/cl_resolution.c" "${client}/cl_framerate.c")

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "qcommon/com_threads.h"
+#include "qcommon/com_note.h"
 
 #include <stdio.h>
 
@@ -42,8 +43,8 @@ bool Com_ThreadsStart(const Com_ThreadingSettings *settings) {
     const unsigned workers = Sys_JobsResolveWorkers(settings->worker_threads, cpus);
     threads.jobs = Sys_JobsCreate(workers, SYS_JOBS_DEFAULT_CAPACITY);
     const int enabled = settings->smp ? 1 : 0;
-    (void)fprintf(stderr, "threads: %u workers on %u processors, r_smp %d%s\n", workers, cpus, enabled,
-                  threads.jobs ? "" : ", pool refused");
+    Com_Note("threads: %u workers on %u processors, r_smp %d%s", workers, cpus, enabled,
+             threads.jobs ? "" : ", pool refused");
     return threads.jobs != nullptr;
 }
 
@@ -73,8 +74,7 @@ bool Com_ThreadsReconfigure(const Com_ThreadingSettings *settings) {
     threads.jobs = next;
     threads.settings = *settings;
     Sys_JobsDestroy(old);
-    (void)fprintf(stderr, "threads: %u workers on %u processors, r_smp %d, switched live\n", workers, cpus,
-                  settings->smp ? 1 : 0);
+    Com_Note("threads: %u workers on %u processors, r_smp %d, switched live", workers, cpus, settings->smp ? 1 : 0);
     return true;
 }
 

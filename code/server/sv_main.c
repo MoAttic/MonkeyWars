@@ -39,6 +39,7 @@
 #include "packaging/native/inst.h"
 #include "qcommon/com_format.h"
 #include "qcommon/com_matchspec.h"
+#include "qcommon/com_note.h"
 #include "qcommon/com_threads.h"
 #include "renderer/r_plugin.h"
 #include "server/sv_botwatch.h"
@@ -98,6 +99,15 @@ static uint64_t skipped_ns; /* the waits that a check left out */
 static void console_line(void *user, const char *text) {
     (void)user;
     say("%s", text);
+}
+
+/**
+ * Prints a note of the match as news for the operator. The server has no session log.
+ *
+ * @param line The note.
+ */
+static void note_line(const char *line) {
+    say("%s", line);
 }
 
 /**
@@ -590,7 +600,9 @@ static void teardown(void) {
 static int run(const SysOptions *options) {
     const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
                                        .tick_rate = SYS_ENGINE_TICK_RATE,
+                                       .log = Sys_EngineLog,
                                        .fs = motech_fs_host()};
+    Com_NoteTo(note_line);
     engine = motech_engine_create(&config);
     if (!engine) {
         (void)fprintf(stderr, "server: the engine could not be created\n");

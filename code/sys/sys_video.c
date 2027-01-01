@@ -8,6 +8,7 @@
  * sys_gpu_gl.c for OpenGL ES), which Sys_GpuBackend gives. No platform is named here.
  */
 #include "qcommon/com_format.h"
+#include "qcommon/com_note.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
@@ -112,7 +113,7 @@ bool Sys_VideoFail(const char *stage) {
     char message[512];
     const char *detail = SDL_GetError();
     Com_Text(message, sizeof(message), "video: %s: %s", stage, detail && *detail ? detail : "no SDL error detail");
-    Sys_Log(message);
+    Sys_Warn(message);
     Com_Text(last_error, sizeof(last_error), "%s", message);
     return false;
 }
@@ -328,7 +329,7 @@ bool Sys_SetRenderResources(const R_Mesh *mesh) { return Sys_UpdateRenderResourc
  * textures, not the whole table. */
 bool Sys_UpdateRenderResources(const R_Mesh *mesh, size_t keep) {
     if (!R_ValidateMesh(mesh)) {
-        Sys_Log("video: invalid mesh resources");
+        Sys_Warn("video: invalid mesh resources");
         return false;
     }
     if (!sys_headless) {
@@ -337,7 +338,7 @@ bool Sys_UpdateRenderResources(const R_Mesh *mesh, size_t keep) {
         const bool past_set = keep > mesh->texture_count || keep > resources_count;
         const bool none_held = keep && !resources_ready;
         if (past_set || none_held) {
-            Sys_Log("video: kept textures are not in the current set");
+            Sys_Warn("video: kept textures are not in the current set");
             return false;
         }
         if (!gpu->upload(mesh, keep))
@@ -408,11 +409,11 @@ static bool render_masked(const R_CommandList *commands) {
     const uint64_t start_ns = Sys_Nanoseconds();
     frame_skipped = false;
     if (!R_Validate(commands)) {
-        Sys_Log("video: invalid render command list");
+        Sys_Warn("video: invalid render command list");
         return false;
     }
     if (!pass_resources_ok(commands->passes, commands->pass_count)) {
-        Sys_Log("video: mesh texture resources were not loaded");
+        Sys_Warn("video: mesh texture resources were not loaded");
         return false;
     }
     if (sys_headless) {
@@ -698,7 +699,7 @@ bool Sys_VideoSwapBackend(const char *renderer, const char *adapter, char *error
     if (backend_open(renderer, adapter, error, size)) {
         Com_Text(backend_renderer, sizeof backend_renderer, "%s", renderer);
         Com_Text(backend_adapter, sizeof backend_adapter, "%s", adapter);
-        Sys_Log("video: backend swapped on the open window");
+        Com_Note("video: backend swapped on the open window");
         return true;
     }
     /* Refused: put the old device back so the window keeps drawing, and report the refusal that was met. */
@@ -729,7 +730,7 @@ bool Sys_SetFramesInFlight(uint32_t frames) {
  */
 static void close_read_file(FILE *file) {
     if (file && fclose(file) != 0)
-        Sys_Log("video: a system file did not close");
+        Sys_Warn("video: a system file did not close");
 }
 
 /**
@@ -1143,7 +1144,7 @@ static void extract_prewarm_step(uint32_t drawn, uint32_t of) {
                                         .total = of ? of : 1u,
                                         .fraction = EXTRACT_PREWARM_FROM + (1.0f - EXTRACT_PREWARM_FROM) * part};
     if (motech_extract_screen_progress(boot_extract, &step) != MOTECH_OK)
-        Sys_Log("video: the extraction screen refused a step of the prewarm");
+        Sys_Warn("video: the extraction screen refused a step of the prewarm");
 }
 
 uint64_t Sys_MemoryLimit(void) {
@@ -1230,12 +1231,9 @@ typedef struct PrewarmLoop {
 
 /** Logs why the prewarm stops short, with the memory it measured, so a short prewarm names the limit that cut it. */
 static void prewarm_log_memory_cut(const char *why, const PrewarmLoop *loop, uint64_t now) {
-    char note[240];
-    Com_Text(note, sizeof note,
-             "video: pipeline prewarm %s at %u of %u states, %llu MiB at start, %llu MiB now, limit %llu MiB", why,
+    Com_Note("video: pipeline prewarm %s at %u of %u states, %llu MiB at start, %llu MiB now, limit %llu MiB", why,
              loop->drawn, (unsigned)SYS_PIPELINE_STATES, (unsigned long long)(loop->memory_start >> 20u),
              (unsigned long long)(now >> 20u), (unsigned long long)(loop->memory_limit >> 20u));
-    Sys_Log(note);
 }
 
 /** Cuts the states still to prepare when the memory they take leaves no room for more. */
@@ -1313,7 +1311,7 @@ static bool prewarm_render(const PrewarmAssets *assets, const PrewarmLoop *loop,
                              : boot_submit_scene(&commands, scene, assets->width, assets->height));
     *frame_start_ns = Sys_Nanoseconds();
     if (loop->first && loop->wait_start_ns == 0)
-        Sys_Log("video: pipeline prewarm first frame begins");
+        Com_Note("video: pipeline prewarm first frame begins");
     frame_skipped = false;
     SDL_PumpEvents(); /* a window shown by the platform is ready for an image once its events are handled */
     ok = ok && Sys_Render(&commands);
@@ -1331,7 +1329,7 @@ static bool prewarm_wait_for_image(PrewarmLoop *loop) {
     if (loop->wait_start_ns == 0)
         loop->wait_start_ns = Sys_Nanoseconds();
     if (sys_prewarm_out_of_time(Sys_Nanoseconds(), loop->wait_start_ns, SYS_PREWARM_WINDOW_NS)) {
-        Sys_Log("video: pipeline prewarm stopped, the window or the GPU gave no room for a frame");
+        Sys_Warn("video: pipeline prewarm stopped, the window or the GPU gave no room for a frame");
         return false;
     }
     SDL_Delay(5);
@@ -1344,10 +1342,7 @@ static void prewarm_count_frame(PrewarmLoop *loop, uint32_t count, uint64_t fram
     loop->wait_start_ns = 0;
     loop->took_ns = Sys_Nanoseconds() - frame_start_ns;
     if (loop->drawn == 0 && count == 0 && loop->first) { /* the first frame builds the targets and the first shader */
-        char note[96];
-        Com_Text(note, sizeof note, "video: pipeline prewarm first frame took %llu ms",
-                 (unsigned long long)(loop->took_ns / 1000000u));
-        Sys_Log(note);
+        Com_Note("video: pipeline prewarm first frame took %llu ms", (unsigned long long)(loop->took_ns / 1000000u));
     }
     loop->drawn += count;
     loop->in_frame = count;
@@ -1355,10 +1350,7 @@ static void prewarm_count_frame(PrewarmLoop *loop, uint32_t count, uint64_t fram
     if (!loop->out_of_time && loop->drawn < loop->prepared &&
         sys_prewarm_out_of_time(Sys_Nanoseconds(), loop->start_ns, SYS_PREWARM_BUDGET_NS)) {
         loop->out_of_time = true;
-        char note[96];
-        Com_Text(note, sizeof note, "video: pipeline prewarm drew %u of %u states within its time", loop->drawn,
-                 loop->prepared);
-        Sys_Log(note);
+        Com_Note("video: pipeline prewarm drew %u of %u states within its time", loop->drawn, loop->prepared);
     }
 }
 
@@ -1920,7 +1912,7 @@ static bool run_startup_task(void) {
     void *ctx = startup_task_ctx;
     startup_task_fn = nullptr;
     startup_task_ctx = nullptr;
-    Sys_Log("video: starting the startup task");
+    Com_Note("video: starting the startup task");
     const Sys_StartupResult result = fn(ctx);
     startup_ended = result == SYS_STARTUP_ENDED;
     return result == SYS_STARTUP_READY;
@@ -1968,9 +1960,9 @@ static bool window_create(const char *title, int width, int height, const Sys_Wi
     if (plan->fullscreen) {
         /* The start frames are laid out for the size the window has, so wait for the platform to give it. */
         if (!window_enter_fullscreen(plan))
-            Sys_Log("video: fullscreen is refused, keeping the current window");
+            Sys_Warn("video: fullscreen is refused, keeping the current window");
         else if (!SDL_SyncWindow(sys_window))
-            Sys_Log("video: the fullscreen window has not settled yet");
+            Com_Note("video: the fullscreen window has not settled yet");
     }
     return true;
 }
@@ -1985,7 +1977,7 @@ static bool window_create(const char *title, int width, int height, const Sys_Wi
  * @return True when the window and the device are ready.
  */
 static bool video_init_masked(const char *title, int width, int height, Sys_WindowMode mode) {
-    Sys_Log("video: creating the window");
+    Com_Note("video: creating the window");
     if (hold_windowed)
         mode = SYS_WINDOW_WINDOWED;
     hold_windowed = false;
@@ -2023,14 +2015,11 @@ static bool video_init_masked(const char *title, int width, int height, Sys_Wind
     /* A failed prewarm costs the first draw of each state later and nothing else. */
     const uint64_t prewarm_ns = Sys_Nanoseconds();
     if (!Sys_PrewarmPipelines())
-        Sys_Log("video: pipeline prewarm did not finish");
+        Sys_Warn("video: pipeline prewarm did not finish");
     Sys_VideoSetBootSteps(nullptr);
     Sys_VideoSetBootExtract(nullptr, nullptr);
     extract_uploaded_font = nullptr;
-    char note[96];
-    if (snprintf(note, sizeof note, "video: pipeline prewarm took %llu ms",
-                 (unsigned long long)((Sys_Nanoseconds() - prewarm_ns) / 1000000u)) > 0)
-        Sys_Log(note);
+    Com_Note("video: pipeline prewarm took %llu ms", (unsigned long long)((Sys_Nanoseconds() - prewarm_ns) / 1000000u));
     return true;
 }
 

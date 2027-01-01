@@ -8,6 +8,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "assets/pack_light.h"
+#include "qcommon/com_note.h"
 #include "assets/pack_light_profile.h"
 #include "motech/status.h"
 #include "qcommon/com_threads.h"
@@ -131,5 +132,5 @@ void Scene_ShowLight(uint32_t level) {
         s_reading.light = nullptr;
     }
     /* A recording names the light it shows. */
-    (void)fprintf(stderr, "light: level %u has the profile %s\n", (unsigned)level, s_reading.digest);
+    Com_Note("light: level %u has the profile %s", (unsigned)level, s_reading.digest);
 }

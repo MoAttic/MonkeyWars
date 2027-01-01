@@ -20,6 +20,7 @@
 #include "sys_video_show.h"
 #include "sys_video_window.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_note.h"
 #include "renderer/r_present.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_lights.h"
@@ -230,7 +231,7 @@ static void video_window_log(uint64_t now_ns) {
         return;
     char line[640];
     (void)sys_video_window_report(&video_window, now_ns, line, sizeof line);
-    Sys_Log(line);
+    Com_Note("%s", line);
 }
 
 /**
@@ -487,10 +488,8 @@ static const uint64_t UPLOAD_SLOW_NS = (uint64_t)50 * 1000000u;
 static void upload_report(size_t added, uint64_t bytes, uint64_t took_ns) {
     if (took_ns <= UPLOAD_SLOW_NS)
         return;
-    char note[160];
-    if (snprintf(note, sizeof note, "video: slow upload: %zu textures, %llu bytes, %llu ms", added,
-                 (unsigned long long)bytes, (unsigned long long)(took_ns / 1000000u)) > 0)
-        Sys_Log(note);
+    Com_Note("video: slow upload: %zu textures, %llu bytes, %llu ms", added, (unsigned long long)bytes,
+             (unsigned long long)(took_ns / 1000000u));
 }
 
 /**
@@ -503,11 +502,9 @@ static void load_report(size_t added, uint64_t runs) {
     if (runs == 0)
         return;
     const uint64_t bytes = texture_bytes_held;
-    char note[200];
-    if (snprintf(note, sizeof note, "video: texture load: %zu new, %zu held, %llu bytes on the GPU, %llu runs of %u staging bytes",
-                 added, resources.texture_count, (unsigned long long)bytes, (unsigned long long)runs,
-                 (unsigned)SYS_UPLOAD_STAGING_BYTES) > 0)
-        Sys_Log(note);
+    Com_Note("video: texture load: %zu new, %zu held, %llu bytes on the GPU, %llu runs of %u staging bytes", added,
+             resources.texture_count, (unsigned long long)bytes, (unsigned long long)runs,
+             (unsigned)SYS_UPLOAD_STAGING_BYTES);
 }
 
 /**
@@ -573,7 +570,7 @@ static bool gpu_upload(const R_Mesh *mesh, size_t keep) {
     if (!device)
         return Sys_VideoFail("set render resources before GPU initialization");
     if (keep > resources.texture_count || keep > mesh->texture_count) {
-        Sys_Log("video: kept textures are not in the current set");
+        Sys_Warn("video: kept textures are not in the current set");
         return false;
     }
     Sys_VideoStageSet("texture upload");
@@ -844,19 +841,13 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
     pipeline_ns_total += took_ns;
     const uint64_t pipelines_made = ++pipelines_created;
     if (!Sys_VideoPrewarming()) { /* a state the prewarm table lacks: the first frame that draws it waited for it */
-        char note[200];
-        if (snprintf(note, sizeof note,
-                     "video: pipeline made in play, body %d, depth test %d, depth write %d, cull %u, blend %u, %.1f ms", (int)variant,
-                     depth_test, depth_write, (unsigned)cull_mode, (unsigned)blend_mode, (double)took_ns / 1e6) > 0)
-            Sys_Log(note);
+        Com_Note("video: pipeline made in play, body %d, depth test %d, depth write %d, cull %u, blend %u, %.1f ms",
+                 (int)variant, depth_test, depth_write, (unsigned)cull_mode, (unsigned)blend_mode,
+                 (double)took_ns / 1e6);
     }
     if (took_ns >= (uint64_t)250 * 1000000u) {
-        char note[160];
-        if (snprintf(note, sizeof note, "video: pipeline %llu took %llu ms (total %llu ms)",
-                     (unsigned long long)pipelines_made,
-                     (unsigned long long)(took_ns / 1000000u),
-                     (unsigned long long)(pipeline_ns_total / 1000000u)) > 0)
-            Sys_Log(note);
+        Com_Note("video: pipeline %llu took %llu ms (total %llu ms)", (unsigned long long)pipelines_made,
+                 (unsigned long long)(took_ns / 1000000u), (unsigned long long)(pipeline_ns_total / 1000000u));
     }
     return pipeline;
 }
@@ -1077,7 +1068,7 @@ static void create_device(void) {
     (void)SDL_SetBooleanProperty(properties, SHADER_FORMAT_PROPERTY, true);
     if (selected_driver[0])
         (void)SDL_SetStringProperty(properties, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, selected_driver);
-    Sys_Log("video: creating the GPU device");
+    Com_Note("video: creating the GPU device");
     device = SDL_CreateGPUDeviceWithProperties(properties);
     SDL_DestroyProperties(properties);
 }
@@ -1094,9 +1085,7 @@ static bool read_size_limit(void) {
     if (!made)
         return Sys_VideoFail("read the GPU size limit");
     max_edge = SDL_min(made, Sys_ShowEdge());
-    char limit[96];
-    if (snprintf(limit, sizeof limit, "video: the GPU makes targets up to %u pixels a side", max_edge) > 0)
-        Sys_Log(limit);
+    Com_Note("video: the GPU makes targets up to %u pixels a side", max_edge);
     return true;
 }
 
@@ -1111,7 +1100,7 @@ static bool claim_window(const char *driver) {
      * for a swapchain. */
     if (driver && strcmp(driver, "offscreen") == 0)
         return true;
-    Sys_Log("video: claiming the window");
+    Com_Note("video: claiming the window");
     if (!SDL_ClaimWindowForGPUDevice(device, window))
         return Sys_VideoFail("claim GPU window");
     claimed = true;
@@ -2367,15 +2356,11 @@ static void record_frame(const R_CommandList *commands, const FrameTimes *times,
     /* A frame that takes over a second names the stage that took it, so a driver that compiles or stalls inside one
      * call is told from a frame that is only large. */
     if (end_ns - times->start >= (uint64_t)1000 * 1000000u) {
-        char note[256];
-        if (snprintf(note, sizeof note,
-                     "video: slow frame %llu ms: ring wait %llu, encode %llu, submit %llu, %zu passes, %ux%u",
-                     (unsigned long long)((end_ns - times->start) / 1000000u),
-                     (unsigned long long)((times->waited - times->start) / 1000000u),
-                     (unsigned long long)((times->encoded - targets_ns) / 1000000u),
-                     (unsigned long long)((end_ns - times->encoded) / 1000000u), pass_count, full.width,
-                     full.height) > 0)
-            Sys_Log(note);
+        Com_Note("video: slow frame %llu ms: ring wait %llu, encode %llu, submit %llu, %zu passes, %ux%u",
+                 (unsigned long long)((end_ns - times->start) / 1000000u),
+                 (unsigned long long)((times->waited - times->start) / 1000000u),
+                 (unsigned long long)((times->encoded - targets_ns) / 1000000u),
+                 (unsigned long long)((end_ns - times->encoded) / 1000000u), pass_count, full.width, full.height);
     }
 }
 
@@ -2811,10 +2796,9 @@ static void gpu_unbind_thread(void) {
  * Logs how many scene textures the device made, to set beside the count of the last load: what is over was made in play.
  */
 static void close_report(void) {
-    char note[96];
-    if (textures_created && snprintf(note, sizeof note, "video: %llu scene textures made, %zu held at the close",
-                                     (unsigned long long)textures_created, resources.texture_count) > 0)
-        Sys_Log(note);
+    if (textures_created)
+        Com_Note("video: %llu scene textures made, %zu held at the close", (unsigned long long)textures_created,
+                 resources.texture_count);
     frames_drawn = textures_created = pipelines_created = texture_bytes_held = 0;
 }
 

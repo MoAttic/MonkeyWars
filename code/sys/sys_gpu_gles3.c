@@ -293,7 +293,7 @@ static bool open_presenter(void) {
                                .swap = show_swap};
     char reason[512] = "";
     if (motech_gpu_gl_create(&host, &gl.presenter, reason, sizeof reason) != MOTECH_OK) {
-        Sys_Log(reason);
+        Sys_Warn(reason);
         return Sys_VideoFail("make the MoTech OpenGL ES device");
     }
     return Sys_ShowOpen(motech_gpu_gl_api(gl.presenter), delete_shown);

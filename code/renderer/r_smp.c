@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "r_smp.h"
+#include "qcommon/com_note.h"
 #include "renderer/r_framequeue.h"
 #include "sys/sys_gpu.h"
 #include "sys/sys_thread.h"
@@ -286,7 +287,7 @@ const R_HostSys *R_SmpSys(const R_HostSys *sys, bool smp_on) {
     SMP_WRAP(set_window_mode);
     SMP_WRAP(set_event_hook);
     SMP_WRAP(set_render_size);
-    (void)fprintf(stderr, "r_smp: drawing on the render thread\n");
+    Com_Note("r_smp: drawing on the render thread");
     return &smp.table;
 }
 

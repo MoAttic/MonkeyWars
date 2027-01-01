@@ -33,6 +33,7 @@
 #include "PORT/SPAWN_CROWD.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "renderer/r_interp.h"
+#include "qcommon/com_note.h"
 
 extern CCollisionInfo2_t g_defaultActorCollisionInfo;
 extern s32 Gobjinst_RequestAnimationKind(void *actor, s32 kind, s32 flag);
@@ -196,7 +197,7 @@ void Chickens_MatchStart(Shared_World *world) {
     }
     s_spot_count = G_SpawnWalkPoints(s_spots);
     if (s_spot_count == 0) {
-        (void)fprintf(stderr, "chickens: the arena has no point one walks to on dry ground, so it has no chicken\n");
+        Com_Note("chickens: the arena has no point one walks to on dry ground, so it has no chicken");
         return;
     }
     s_count = wanted < CHICKENS_MAX ? wanted : CHICKENS_MAX;

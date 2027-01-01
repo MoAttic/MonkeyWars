@@ -2,6 +2,7 @@
 #include "sys_local.h"
 #include "sys_video_policy.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_note.h"
 #ifdef __linux__
 #include <malloc.h>
 #endif
@@ -143,7 +144,7 @@ static void return_large_blocks(void) {
 #ifdef __GLIBC__
     enum { LARGE_BLOCK_BYTES = 512 * 1024 };
     if (!mallopt(M_MMAP_THRESHOLD, LARGE_BLOCK_BYTES))
-        Sys_Log("Sys_Init: the C library keeps its own bound for large blocks");
+        Sys_Warn("Sys_Init: the C library keeps its own bound for large blocks");
 #endif
 }
 
@@ -155,7 +156,7 @@ bool Sys_Init(const Sys_Config *config) {
     if (!SDL_SetAppMetadata(config->window_title, NULL, config->application_id)) {
         Com_Text(message, sizeof(message), "Sys_Init: SDL_SetAppMetadata failed: %s",
                  SDL_GetError());
-        Sys_Log(message);
+        Sys_Warn(message);
         return false;
     }
     sys_headless = config->headless;
@@ -168,49 +169,39 @@ bool Sys_Init(const Sys_Config *config) {
             (void)SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
     }
     SDL_InitFlags flags = config->headless ? 0 : SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD;
-    Com_Text(message, sizeof(message), "Sys_Init: SDL_Init begin headless=%s flags=0x%x",
-             config->headless ? "true" : "false", (unsigned)flags);
-    Sys_Log(message);
+    Com_Note("Sys_Init: SDL_Init begin headless=%s flags=0x%x", config->headless ? "true" : "false", (unsigned)flags);
     if (!SDL_Init(flags)) {
         Com_Text(message, sizeof(message), "Sys_Init: SDL_Init failed: %s", SDL_GetError());
-        Sys_Log(message);
+        Sys_Warn(message);
         return false;
     }
     initialized = true;
-    Sys_Log("Sys_Init: SDL_Init succeeded");
-    Com_Text(message, sizeof(message), "Sys_Init: Sys_PathsInit begin application_id=%s",
-             config->application_id);
-    Sys_Log(message);
+    Com_Note("Sys_Init: SDL_Init succeeded");
+    Com_Note("Sys_Init: Sys_PathsInit begin application_id=%s", config->application_id);
     if (!Sys_PathsInit(config->application_id)) {
         Com_Text(message, sizeof(message), "Sys_Init: Sys_PathsInit failed: %s",
                  SDL_GetError());
-        Sys_Log(message);
+        Sys_Warn(message);
         Sys_Shutdown();
         return false;
     }
-    Com_Text(message, sizeof(message), "Sys_Init: Sys_PathsInit succeeded config=%s data=%s",
-             Sys_UserPath(SYS_PATH_CONFIG), Sys_UserPath(SYS_PATH_DATA));
-    Sys_Log(message);
+    Com_Note("Sys_Init: Sys_PathsInit succeeded config=%s data=%s", Sys_UserPath(SYS_PATH_CONFIG),
+             Sys_UserPath(SYS_PATH_DATA));
     if (config->headless) {
-        Sys_Log("Sys_Init: Sys_VideoInit skipped (headless)");
+        Com_Note("Sys_Init: Sys_VideoInit skipped (headless)");
     } else {
-        Com_Text(message, sizeof(message),
-                 "Sys_Init: Sys_VideoInit begin title=%s size=%dx%d", config->window_title,
-                 config->width, config->height);
-        Sys_Log(message);
+        Com_Note("Sys_Init: Sys_VideoInit begin title=%s size=%dx%d", config->window_title, config->width,
+                 config->height);
         if (!Sys_VideoInit(config->window_title, config->width, config->height, config->mode)) {
             Com_Text(message, sizeof(message), "Sys_Init: Sys_VideoInit failed: %s",
                      SDL_GetError());
-            Sys_Log(message);
+            Sys_Warn(message);
             Sys_Shutdown();
             return false;
         }
         const char *driver = SDL_GetCurrentVideoDriver();
-        Com_Text(message, sizeof(message),
-                 "Sys_Init: Sys_VideoInit succeeded title=%s size=%dx%d backend=%s",
-                 config->window_title, config->width, config->height,
-                 driver ? driver : "unknown");
-        Sys_Log(message);
+        Com_Note("Sys_Init: Sys_VideoInit succeeded title=%s size=%dx%d backend=%s", config->window_title,
+                 config->width, config->height, driver ? driver : "unknown");
     }
     return true;
 }
@@ -233,8 +224,8 @@ void Sys_Shutdown(void) {
     Sys_PathsShutdown();
     initialized = false;
 }
-void Sys_Log(const char *message) {
-    SDL_Log("%s", message);
+void Sys_Warn(const char *message) {
+    SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", message);
 }
 [[noreturn]] void Sys_Error(const char *format, ...) {
     char text[2048];

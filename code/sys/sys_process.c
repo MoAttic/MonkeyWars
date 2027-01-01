@@ -9,6 +9,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "qcommon/com_note.h"
+
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -26,6 +28,9 @@
 /* The quit request is one flag everything polls. On POSIX it is also a self pipe, so a wait that polls descriptors
  * wakes at once with no timer: the byte is never read back, so every later wait returns at once too. */
 static atomic_int quit_requested;
+
+/* stderr itself is the session log, where no second stream is kept. */
+static bool stderr_is_log;
 
 /** Makes stderr write at once, so a crash loses no line of the log. */
 static void unbuffer_stderr(void) {
@@ -97,8 +102,20 @@ void Sys_SleepUntil(uint64_t deadline_ns) {
  * @param path Log file path.
  */
 void Sys_TeeStderr(const char *path) {
-    if (path && *path && freopen(path, "w", stderr))
-        unbuffer_stderr();
+    if (!path || !*path || !freopen(path, "w", stderr))
+        return;
+    stderr_is_log = true;
+    unbuffer_stderr();
+}
+
+/**
+ * Writes a note into the log file, which is stderr here.
+ *
+ * @param line The note.
+ */
+void Sys_LogNote(const char *line) {
+    if (stderr_is_log)
+        (void)fprintf(stderr, "%s\n", line);
 }
 
 /**
@@ -118,6 +135,7 @@ static pid_t tee_child;
 static pid_t tee_owner; /* A forked child inherits the exit step and must not end its parent's tee. */
 static int original_stderr = -1;
 static int tee_control = -1; /* A byte sent here ends the tee. */
+static int note_log = -1;    /* The log of the tee. It shares the child's offset, so both append. */
 
 /**
  * Gives the read end of the wake pipe.
@@ -333,6 +351,8 @@ static void finish_tee(void) {
     while (send(tee_control, "q", 1, MSG_NOSIGNAL) < 0 && errno == EINTR) {
     }
     close(tee_control);
+    close(note_log);
+    note_log = -1;
     while (waitpid(tee_child, nullptr, 0) < 0 && errno == EINTR) {
     }
     tee_child = 0; /* A failed start before this one may have registered the exit step twice. */
@@ -347,8 +367,10 @@ static void finish_tee(void) {
 static bool stderr_reopened(const char *path) {
     if (fcntl(STDERR_FILENO, F_GETFD) >= 0 || errno != EBADF)
         return false;
-    if (freopen(path, "w", stderr))
+    if (freopen(path, "w", stderr)) {
+        stderr_is_log = true;
         unbuffer_stderr();
+    }
     return true;
 }
 
@@ -408,6 +430,7 @@ void Sys_TeeStderr(const char *path) {
         tee_child = pid;
         tee_owner = getpid();
         tee_control = control[0];
+        note_log = log;
         if (dup2(stream[1], STDERR_FILENO) >= 0)
             unbuffer_stderr();
     } else {
@@ -415,9 +438,25 @@ void Sys_TeeStderr(const char *path) {
         close_open(original_stderr);
         close_open(control[0]);
     }
-    const int spent[] = {log, stream[0], stream[1], control[1]};
+    const int spent[] = {note_log == log ? -1 : log, stream[0], stream[1], control[1]};
     for (size_t i = 0; i < sizeof spent / sizeof *spent; ++i)
         close_open(spent[i]);
+}
+
+/**
+ * Writes a note into the log file and nowhere else. The line and its end go out in one write, so no other line splits it.
+ *
+ * @param line The note.
+ */
+void Sys_LogNote(const char *line) {
+    char text[COM_NOTE_BYTES + 1];
+    const int length = snprintf(text, sizeof text, "%.*s\n", COM_NOTE_BYTES - 1, line);
+    if (length <= 0)
+        return;
+    if (note_log >= 0)
+        write_all(note_log, text, (size_t)length);
+    else if (stderr_is_log)
+        (void)fputs(text, stderr);
 }
 
 /**

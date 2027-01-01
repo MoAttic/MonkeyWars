@@ -85,7 +85,7 @@ set_tests_properties(sys_test_jobs_stress PROPERTIES TIMEOUT 120)
 
 # The engine profiler runs over the real plugin, in the builds that carry it.
 if(RAGE_PROFILER)
-    add_executable(sys_test_profiler test_sys_profiler.c)
+    add_executable(sys_test_profiler test_sys_profiler.c "${PROJECT_SOURCE_DIR}/code/qcommon/com_note.c")
     rage_configure_slice_target(sys_test_profiler)
     rage_profiler_attach(sys_test_profiler)
     target_link_libraries(sys_test_profiler PRIVATE ${RAGE_SDL_TARGET})

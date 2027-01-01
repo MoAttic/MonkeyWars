@@ -6,7 +6,7 @@ endif()
 
 get_filename_component(root "../.." ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
 set(target test_quickmatch_stops)
-add_executable(${target} test_quickmatch.c "${root}/code/qcommon/com_rng.c" "${root}/code/client/cl_quick_match.c")
+add_executable(${target} test_quickmatch.c "${root}/code/qcommon/com_note.c" "${root}/code/qcommon/com_rng.c" "${root}/code/client/cl_quick_match.c")
 target_compile_features(${target} PRIVATE c_std_23)
 target_include_directories(${target} PRIVATE "${root}/code/game/include" "${root}/code")
 target_compile_definitions(${target} PRIVATE _POSIX_C_SOURCE=200809L)

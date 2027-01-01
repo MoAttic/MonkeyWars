@@ -40,6 +40,6 @@ unset(client_test_args)
 
 client_test(resolution "${client}/cl_resolution.c")
 client_test(framerate "${client}/cl_framerate.c")
-client_test(quick_match "${client}/cl_quick_match.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c")
+client_test(quick_match "${client}/cl_quick_match.c" "${qcommon}/com_note.c" "${qcommon}/com_rng.c")
 client_test(update_check "${client}/cl_update_check.c")
 target_link_libraries(client_test_update_check PRIVATE ${RAGE_SDL_TARGET} Threads::Threads)

@@ -38,7 +38,7 @@ set(light_unit "${game}/ENGINE/SCENE/SCENE_LEVELLIGHT.c")
 set_source_files_properties("${light_unit}" PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_level_light_ahead test_level_light_ahead.c "${light_unit}")
+add_executable(test_level_light_ahead test_level_light_ahead.c "${light_unit}" "${root}/code/qcommon/com_note.c")
 target_include_directories(test_level_light_ahead PRIVATE "${root}/code" "${root}/tests")
 target_compile_definitions(test_level_light_ahead PRIVATE ${RAGE_GAME_DEFINITIONS})
 target_compile_features(test_level_light_ahead PRIVATE c_std_23)

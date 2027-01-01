@@ -4,6 +4,7 @@
  * invariants that keep one crash handler. Shimmy's own tests crash real processes. */
 #include "motech/cvar.h"
 #include "shimmy/crash.h"
+#include "qcommon/com_note.h"
 #include "sys/sys_crash.h"
 
 #include <stdio.h>
@@ -115,7 +116,12 @@ static void make_temp_dir(char *out, size_t cap, const char *tag) {
     CHECK(mkdtemp(out) != NULL);
 }
 
-/* ---- 3. The session context goes to stderr (the session log) once per change ---- */
+/* The session context comes as notes. They go where the test captures stderr. */
+static void show_note(const char *line) {
+    (void)fprintf(stderr, "%s\n", line);
+}
+
+/* ---- 3. The session context goes to the notes once per change ---- */
 static void test_context_lines(void) {
     char dir[512], log[640];
     make_temp_dir(dir, sizeof dir, "context");
@@ -125,6 +131,7 @@ static void test_context_lines(void) {
     const int fd = open(log, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     CHECK(saved >= 0 && fd >= 0 && dup2(fd, STDERR_FILENO) >= 0);
     close(fd);
+    Com_NoteTo(show_note);
     Sys_CrashSetActivity("in Pause > Video");
     Sys_CrashSetActivity("in Pause > Video");
     Sys_CrashRecordStep("Opened Video (from Pause)");
@@ -135,11 +142,11 @@ static void test_context_lines(void) {
     close(saved);
     char *text = read_whole_file(log);
     CHECK(text != NULL);
-    const char *first = strstr(text, "crash: activity: in Pause > Video\n");
-    CHECK(first != NULL && strstr(first + 1, "crash: activity:") == NULL);
-    CHECK(strstr(text, "crash: step: Opened Video (from Pause)\n") != NULL);
-    CHECK(strstr(text, "crash: graphics: SDL=dummy GPU=TestGPU\n") != NULL);
-    CHECK(strstr(text, "crash: peripherals:\n  Input:\n    Gamepad 1: DualSense\n  Audio:\n") != NULL);
+    const char *first = strstr(text, "session: activity: in Pause > Video\n");
+    CHECK(first != NULL && strstr(first + 1, "session: activity:") == NULL);
+    CHECK(strstr(text, "session: step: Opened Video (from Pause)\n") != NULL);
+    CHECK(strstr(text, "session: graphics: SDL=dummy GPU=TestGPU\n") != NULL);
+    CHECK(strstr(text, "session: peripherals:\n  Input:\n    Gamepad 1: DualSense\n  Audio:\n") != NULL);
     free(text);
     CHECK(remove(log) == 0);
     (void)rmdir(dir);

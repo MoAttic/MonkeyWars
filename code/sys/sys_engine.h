@@ -33,6 +33,15 @@ void Sys_EngineBind(MoTechEngine *engine);
 MoTechEngine *Sys_Engine(void);
 
 /**
+ * Takes the log lines of the engine and its plugins. A warning or an error goes to stderr, and anything below is a note
+ * (qcommon/com_note.h).
+ * @param user Unused.
+ * @param level A MoTechLogLevel value.
+ * @param message The line with no line end.
+ */
+void Sys_EngineLog(void *user, int level, const char *message);
+
+/**
  * Returns the host service table lent to registered plugins.
  * @return Host service table pointer, or nullptr before Sys_Main creates it.
  */

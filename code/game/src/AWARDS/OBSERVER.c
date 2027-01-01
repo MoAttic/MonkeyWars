@@ -11,6 +11,7 @@
 #include "PORT/OBSERVER.H"
 #include "PORT/PAUSE_STATE.H"
 #include "ui/ui_message.h"
+#include "qcommon/com_note.h"
 
 static MoTechAchievementObserver s_observer;
 static bool s_open;
@@ -58,9 +59,9 @@ static void log_state(void) {
     if (status.state != MOTECH_OBSERVER_WATCHING) {
         return;
     }
-    (void)fprintf(stderr, "observer: %u achievements, %u done, %u not covered\n", status.total, status.unlocked, status.unsupported);
+    Com_Note("observer: %u achievements, %u done, %u not covered", status.total, status.unlocked, status.unsupported);
     for (size_t i = 0; s_observer.missing_at(s_observer.self, i, &address); i++) {
-        (void)fprintf(stderr, "observer: address 0x%06x is not covered\n", address);
+        Com_Note("observer: address 0x%06x is not covered", address);
     }
 }
 

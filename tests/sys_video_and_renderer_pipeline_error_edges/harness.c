@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "harness.h"
 #include "../test_text.h"
+#include "qcommon/com_note.h"
 #include "sys/sys_progress_bar.h"
 #include "sys/sys_thread.h"
 #include <malloc.h>
@@ -511,11 +512,7 @@ uint64_t wrap_gpu_window_flags(void) {
     return 0;
 }
 
-static void SDLCALL log_keep(void *userdata, int category, SDL_LogPriority priority,
-                             const char *message) {
-    (void)userdata;
-    (void)category;
-    (void)priority;
+static void note_keep(const char *message) {
     const size_t length = strlen(message);
     if (log_used + length + 2 < sizeof log_text) {
         memcpy(log_text + log_used, message, length);
@@ -523,6 +520,13 @@ static void SDLCALL log_keep(void *userdata, int category, SDL_LogPriority prior
         log_text[log_used++] = '\n';
         log_text[log_used] = '\0';
     }
+}
+static void SDLCALL log_keep(void *userdata, int category, SDL_LogPriority priority,
+                             const char *message) {
+    (void)userdata;
+    (void)category;
+    (void)priority;
+    note_keep(message);
 }
 bool harness_logged(const char *text) {
     return strstr(log_text, text) != NULL;
@@ -550,6 +554,7 @@ void harness_begin(void) {
     harness_seen = (HarnessSeen){.digest = UINT64_C(14695981039346656037)};
     harness_reset();
     SDL_SetLogOutputFunction(log_keep, NULL);
+    Com_NoteTo(note_keep);
     CHECK(SDL_InitSubSystem(SDL_INIT_EVENTS));
     /* SDL makes its registry of threads at the first one and never frees a thread it could not enter. One thread now
      * keeps that allocation out of the runs that refuse allocations. */

@@ -73,6 +73,7 @@
 #include "input/in_pak.h"
 #include "input/in_pak_shelf.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_note.h"
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_seat.h"
 #include "input/in_plugin.h"
@@ -698,7 +699,7 @@ static bool mods_install_progress(const MoaModsProgress *progress, void *ctx) {
     return true;
 }
 
-/* Installs the mods of a scan and says on stderr what became of each. */
+/* Installs the mods of a scan. The session log names each, and stderr those that are not installed. */
 static void mods_run(MoaModsScan *scan) {
     char roms[INST_PATH];
     const MoaModsFolders folders = mods_folders(roms);
@@ -712,7 +713,7 @@ static void mods_run(MoaModsScan *scan) {
             (void)fprintf(stderr, "mods: %s is not installed from %s: %s\n", rom->id, rom->path, rom->message);
             continue;
         }
-        (void)fprintf(stderr, "mods: installed %s from %s\n", rom->pack_path, rom->path);
+        Com_Note("mods: installed %s from %s", rom->pack_path, rom->path);
         extract_start.summary.assets += rom->assets;
         extract_start.summary.bytes += rom->bytes;
         extract_start.installed = true;
@@ -1352,7 +1353,7 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     const bool wanted = !options->rom && status != INST_ASSETS_OK;
     const bool idle = wanted && !inst_inbox_has_pending(user, extra, &importer, 1);
     if (idle && inst_portable_auto_rom(base, false, auto_rom, sizeof auto_rom)) {
-        (void)fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
+        Com_Note("%s: first launch, staging %s", inst_game.game, auto_rom);
         options->rom = auto_rom;
     }
     if (options->rom) {
@@ -1839,7 +1840,7 @@ static int hot_reload_vfs(const char *fs_game) {
     /* The page of a pack was built from the pack as it was. */
     if (UI_ScreenTop(UI_LAYER_MENU) == PACK_SCREEN_OWNER && UI_ScreenClose(PACK_SCREEN_OWNER) != MOTECH_OK)
         (void)fprintf(stderr, "vfs: the page of the pack did not close\n");
-    (void)fprintf(stderr, "vfs: live hot-reload complete (mod=%s)\n", active_fs_game[0] ? active_fs_game : "vanilla");
+    Com_Note("vfs: live hot-reload complete (mod=%s)", active_fs_game[0] ? active_fs_game : "vanilla");
     return MOTECH_OK;
 }
 
@@ -3113,7 +3114,7 @@ static void service_open(const char *base) {
     if (RageRunner_Drives() || inst_assets_check(&assets, &inst_game, user_dir, base) != INST_ASSETS_OK)
         return;
     if (!assets.dump || strcmp(assets.dump->id, SERVICE_DUMP) != 0) {
-        (void)fprintf(stderr, "observer: the achievement service knows no set for the installed cartridge\n");
+        Com_Note("observer: the achievement service knows no set for the installed cartridge");
         return;
     }
     char folder[INST_PATH + 16], version[64];
@@ -3264,6 +3265,7 @@ static MoTechEngineConfig play_config(void) {
                                 .tick_rate = SYS_ENGINE_TICK_RATE,
                                 .max_steps_per_frame = PICTURE_TICKS_MAX,
                                 .clock = Sys_PlaySeconds,
+                                .log = Sys_EngineLog,
                                 .fs = motech_fs_host()};
 }
 
@@ -3337,8 +3339,8 @@ static void log_start(const char *user) {
     SDL_DateTime utc = {0};
     if (SDL_GetCurrentTime(&now))
         (void)SDL_TimeToDateTime(now, &utc, false);
-    (void)fprintf(stderr, "[info] %s: %04d-%02d-%02dT%02d:%02d:%02dZ starting, checking the game packs in %s\n",
-                  inst_game.game, utc.year, utc.month, utc.day, utc.hour, utc.minute, utc.second, user);
+    Com_Note("%s: %04d-%02d-%02dT%02d:%02d:%02dZ starting, checking the game packs in %s", inst_game.game, utc.year,
+             utc.month, utc.day, utc.hour, utc.minute, utc.second, user);
 }
 
 /**
@@ -3350,6 +3352,7 @@ static void log_open(void) {
         snprintf(log_path, sizeof log_path, "%s/%s.log", logs, inst_game.game) < (int)sizeof log_path) {
         inst_log_rotate(logs, inst_game.game, 5);
         Sys_TeeStderr(log_path);
+        Com_NoteTo(Sys_LogNote);
     }
 }
 

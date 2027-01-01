@@ -24,7 +24,7 @@ endfunction()
 
 stress_test(runner_script "${client}/cl_runner_script.c" "${client}/cl_runner_catalog.c" "${qcommon}/com_matchspec.c")
 stress_test(match "${client}/cl_runner_match.c" "${client}/cl_runner_catalog.c" "${client}/cl_quick_match.c"
-    "${qcommon}/com_matchspec.c" "${qcommon}/com_rng.c")
+    "${qcommon}/com_matchspec.c" "${qcommon}/com_note.c" "${qcommon}/com_rng.c")
 stress_test(capture_video "${client}/cl_capture.c" "${client}/cl_resolution.c" "${client}/cl_framerate.c"
     "${client}/cl_runner_stats.c" "${qcommon}/com_tick_shot.c" "${qcommon}/com_badge_seed.c")
 # The fake server needs a linker with --wrap.

@@ -2,6 +2,7 @@
 /* sys_crash.c with no crash raised: the settings dump at every capacity, the session context lines,
  * refused installs, the helper entry and a watchdog that never fires. */
 #include "../test_text.h"
+#include "qcommon/com_note.h"
 #include "sys/sys_crash.h"
 #include "test_check.h"
 #include "test_harness.h"
@@ -89,6 +90,11 @@ static void context_lines(const Run *run, const MoTechCvarRegistry *vars) {
                "no folder installs nothing");
 }
 
+/* The session context comes as notes. They go where the test captures stderr. */
+static void show_note(const char *line) {
+    (void)fprintf(stderr, "%s\n", line);
+}
+
 static void captured_context(Run *run, const MoTechCvarRegistry *vars) {
     static char captured[CAPTURE_MAX];
     FILE *file = tmpfile();
@@ -96,6 +102,7 @@ static void captured_context(Run *run, const MoTechCvarRegistry *vars) {
     Test_Flush(stderr);
     const int saved = dup(STDERR_FILENO);
     Test_Check(saved >= 0 && dup2(fileno(file), STDERR_FILENO) >= 0, "stderr is captured");
+    Com_NoteTo(show_note);
     context_lines(run, vars);
     Test_Flush(stderr);
     Test_Check(dup2(saved, STDERR_FILENO) >= 0 && close(saved) == 0, "stderr is back");
@@ -105,13 +112,13 @@ static void captured_context(Run *run, const MoTechCvarRegistry *vars) {
     captured[got] = '\0';
     Test_Check(fclose(file) == 0, "the capture closes");
 
-    const char *activity = strstr(captured, "crash: activity: ");
-    Test_Check(activity && !strstr(activity + 1, "crash: activity: "),
+    const char *activity = strstr(captured, "session: activity: ");
+    Test_Check(activity && !strstr(activity + 1, "session: activity: "),
                "a long value is written once");
-    Test_Check(!strstr(captured, "leak") && !strstr(captured, "crash: step: \n"),
+    Test_Check(!strstr(captured, "leak") && !strstr(captured, "session: step: \n"),
                "no secret and no empty field");
     if (run->first)
-        Test_Check(strstr(captured, "crash: peripherals:\n  first\n  second\n") != NULL,
+        Test_Check(strstr(captured, "session: peripherals:\n  first\n  second\n") != NULL,
                    "lines are a block");
     Digest_Number(run, got);
     Digest_Text(run, captured);

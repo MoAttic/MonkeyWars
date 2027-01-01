@@ -121,7 +121,7 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds) {
 int32_t IN_PfsMotorProbe(int player) {
     return player == 0 ? 0 : -1;
 }
-void Sys_Log(const char *message) {
+void Sys_Warn(const char *message) {
     (void)message;
     s_logs++;
 }

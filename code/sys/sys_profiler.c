@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Starts and stops the engine profiler plugin. Only a build with MOTECH_PROFILE compiles this unit. */
 #include "sys/sys_profiler.h"
+#include "qcommon/com_note.h"
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_filesystem.h>
@@ -72,7 +73,7 @@ int Sys_ProfilerStart(const char *user_dir, const char *base_dir, const char *ve
         profiler = nullptr;
         return status;
     }
-    (void)fprintf(stderr, "profiler: writing to %s\n", folder);
+    Com_Note("profiler: writing to %s", folder);
     return MOTECH_OK;
 }
 

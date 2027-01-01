@@ -74,7 +74,7 @@ void Control_UpdateControllerRumble(ControllerProfile *profile) {
     const int status = IN_Rumble(profile->port, strength,
                                  level > 0.0f ? CONTROL_RUMBLE_MILLISECONDS : 0u);
     if (status != MOTECH_OK && status != MOTECH_ERR_UNSUPPORTED && status != MOTECH_ERR_NOT_FOUND) {
-        Sys_Log("rumble: the motor request was refused");
+        Sys_Warn("rumble: the motor request was refused");
     }
 }
 
@@ -171,7 +171,7 @@ void Control_RecordButtons(const ControllerProfile *profile, u32 was, u32 now) {
         status = motech_tick_input_record(window, button, (was >> button & 1U) != 0U);
         if (status == MOTECH_OK) status = motech_tick_input_record(window, button, (now >> button & 1U) != 0U);
     }
-    if (status != MOTECH_OK) Sys_Log("input: the presses since the last game frame do not fit their window");
+    if (status != MOTECH_OK) Sys_Warn("input: the presses since the last game frame do not fit their window");
 }
 
 /** Commits the window of a port as the buttons of this game frame. */

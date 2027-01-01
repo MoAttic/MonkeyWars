@@ -76,7 +76,8 @@ typedef struct {
 /* Strings are borrowed for this call; Sys_Init does not retain them. */
 bool Sys_Init(const Sys_Config *config);
 void Sys_Shutdown(void);
-void Sys_Log(const char *message);
+/* One line of a refusal or a failure on stderr. What a healthy run does is a note of the session log (qcommon/com_note.h). */
+void Sys_Warn(const char *message);
 [[noreturn, gnu::format(printf, 1, 2)]] void Sys_Error(const char *format, ...);
 [[noreturn]] void Sys_AssertFailed(const char *expression, const char *file, int line);
 void Sys_Assert(bool condition, const char *expression, const char *file, int line);

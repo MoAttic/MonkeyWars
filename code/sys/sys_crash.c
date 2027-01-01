@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "sys/sys_crash.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_note.h"
 
 #include <SDL3/SDL.h>
 
@@ -251,7 +252,7 @@ static CrashField g_graphics = {ATOMIC_FLAG_INIT, ""}, g_activity = {ATOMIC_FLAG
                   g_step = {ATOMIC_FLAG_INIT, ""}, g_peripherals = {ATOMIC_FLAG_INIT, ""},
                   g_config = {ATOMIC_FLAG_INIT, ""}, g_cvars = {ATOMIC_FLAG_INIT, ""};
 
-/* One "crash: <label>: <value>" line, or a "crash: <label>:" heading over an indented block for a value with lines.
+/* One "session: <label>: <value>" note, or a "session: <label>:" heading over an indented block for a value with lines.
  * Producer threads (input, audio) and the window thread call it, so each field takes its own flag. */
 static void put_field(CrashField *field, const char *label, const char *value) {
     if (!value || !value[0])
@@ -263,14 +264,14 @@ static void put_field(CrashField *field, const char *label, const char *value) {
         if (snprintf(field->last, sizeof field->last, "%s", value) < 0)
             field->last[0] = '\0';
         if (!strchr(value, '\n')) {
-            (void)fprintf(stderr, "crash: %s: %s\n", label, value);
+            Com_Note("session: %s: %s", label, value);
         } else {
-            (void)fprintf(stderr, "crash: %s:\n", label);
+            Com_Note("session: %s:", label);
             for (const char *line = value; *line;) {
                 const char *end = strchr(line, '\n');
                 const int len = end ? (int)(end - line) : (int)strlen(line);
                 if (len)
-                    (void)fprintf(stderr, "  %.*s\n", len, line);
+                    Com_Note("  %.*s", len, line);
                 line += len + (end ? 1 : 0);
             }
         }

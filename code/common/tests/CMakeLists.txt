@@ -29,14 +29,16 @@ com_test(split SOURCES "${qcommon}/com_split.c" "${qcommon}/com_seat.c"
 com_test(rng_layers SOURCES "${qcommon}/com_rng.c")
 target_link_options(com_test_rng_layers PRIVATE "LINKER:--wrap=abort")
 com_test(library_random SOURCES "${qcommon}/com_rng.c")
-com_test(sys_cvars SOURCES "${sys}/sys_cvars.c" "${qcommon}/com_threads.c" "${sys}/sys_jobs.c" "${sys}/sys_thread.c"
+# The notes of a run never reach stderr, and of the engine's log only warnings and errors do.
+com_test(note SOURCES "${qcommon}/com_note.c" "${sys}/sys_engine.c")
+com_test(sys_cvars SOURCES "${sys}/sys_cvars.c" "${qcommon}/com_note.c" "${qcommon}/com_threads.c" "${sys}/sys_jobs.c" "${sys}/sys_thread.c"
     LIBRARIES SDL3::SDL3-static Threads::Threads)
 com_test(sys_options SOURCES "${sys}/sys_options.c" "${sys}/sys_cvars.c")
 # The live apply seam and its apply side, on a fake platform. Every domain is dirtied, applied and rolled back.
 com_test(sys_live SOURCES "${sys}/sys_live.c" "${sys}/sys_cvars.c")
 com_test(sys_live_apply SOURCES "${sys}/sys_live.c" "${sys}/sys_live_apply.c" "${sys}/sys_cvars.c")
 # The worker pool switched live: the new pool starts first, the old one finishes its jobs, a refused start keeps the old.
-com_test(threads_live SOURCES "${qcommon}/com_threads.c" "${sys}/sys_jobs.c" "${sys}/sys_thread.c" "${sys}/sys_cvars.c"
+com_test(threads_live SOURCES "${qcommon}/com_note.c" "${qcommon}/com_threads.c" "${sys}/sys_jobs.c" "${sys}/sys_thread.c" "${sys}/sys_cvars.c"
     LIBRARIES SDL3::SDL3-static Threads::Threads)
 com_test(sys_commands SOURCES "${sys}/sys_commands.c" "${qcommon}/com_award.c" "${qcommon}/com_matchcmd.c"
     "${qcommon}/com_matchspec.c" "${qcommon}/com_content.c" "${qcommon}/com_json.c" "${sys}/sys_cvars.c"
@@ -51,7 +53,7 @@ com_test(badge_seed SOURCES "${client}/cl_capture.c" "${qcommon}/com_tick_shot.c
     "${PROJECT_SOURCE_DIR}/code/input/in_pakfmt.c" LIBRARIES m)
 
 # The crash report test installs the real capture in child processes, so it takes the repository root.
-com_test(crash_report SOURCES "${sys}/sys_crash.c" LIBRARIES shimmy SDL3::SDL3-static Threads::Threads
+com_test(crash_report SOURCES "${sys}/sys_crash.c" "${qcommon}/com_note.c" LIBRARIES shimmy SDL3::SDL3-static Threads::Threads
     ARGS "${CMAKE_SOURCE_DIR}")
 target_compile_definitions(com_test_crash_report PRIVATE _GNU_SOURCE=)
 # Shimmy and the watchdog's thread, clock and signal are link time stubs.
@@ -65,7 +67,7 @@ endif()
 # The native file pickers refuse at once while com_noDialog is on, with the SDL dialog call wrapped.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(com_test_sys_dialog "${sys}/tests/test_sys_dialog.c" "${sys}/sys_first_run.c"
-        "${sys}/sys_crash.c")
+        "${sys}/sys_crash.c" "${qcommon}/com_note.c")
     rage_configure_slice_target(com_test_sys_dialog)
     target_compile_definitions(com_test_sys_dialog PRIVATE _GNU_SOURCE=)
     target_include_directories(com_test_sys_dialog PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code"

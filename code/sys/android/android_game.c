@@ -24,9 +24,8 @@
 
 static char program_dir[INST_PATH];
 
-/* Android sends a native process's stderr nowhere. The game reports its renderer backend and adapter, the render scale
- * and world target size, the settings it loaded and the gamepads it opened on stderr, so a pipe carries each line to
- * logcat under the tag MonkeyWars. */
+/* Android sends a native process's stderr nowhere. The game reports its warnings and errors on stderr, so a pipe carries
+ * each line to logcat under the tag MonkeyWars. */
 static void *stderr_to_logcat(void *arg) {
     const int fd = (int)(intptr_t)arg;
     char line[1024];

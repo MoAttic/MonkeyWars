@@ -67,11 +67,11 @@ bool Sys_WallMilliseconds(int64_t *milliseconds) {
 }
 
 /**
- * Writes one line to the log.
+ * Writes one line of a refusal or a failure to stderr.
  *
  * @param message The line.
  */
-void Sys_Log(const char *message) {
+void Sys_Warn(const char *message) {
     (void)fprintf(stderr, "%s\n", message);
 }
 

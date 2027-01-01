@@ -62,6 +62,13 @@ void Sys_SleepUntil(uint64_t deadline_ns);
 void Sys_TeeStderr(const char *path);
 
 /**
+ * Writes one note (qcommon/com_note.h) into the session log of Sys_TeeStderr, and not to the original stderr. With no
+ * log it does nothing.
+ * @param line The note with no line end.
+ */
+void Sys_LogNote(const char *line);
+
+/**
  * Tests whether a debugger holds the process.
  * @return True when a tracer is attached.
  */

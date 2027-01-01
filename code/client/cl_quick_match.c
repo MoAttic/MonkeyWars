@@ -8,6 +8,7 @@
 #include <unistd.h>
 #endif
 #include "cl_quick_match.h"
+#include "qcommon/com_note.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
 #include "qcommon/com_rng.h"
@@ -277,12 +278,12 @@ void CL_QuickMatch_LogPlayer(int character, int variant, const CL_QuickMatchSetu
     const int *rack;
     if (!setup) return;
     if (character < 0) {
-        (void)fputs("quick-match: bots alone\n", stderr);
+        Com_Note("quick-match: bots alone");
         return;
     }
     rack = setup->racks[0];
-    (void)fprintf(stderr, "quick-match: player character %d variant %d, rack %d %d %d %d %d\n", character,
-                  variant, rack[0], rack[1], rack[2], rack[3], rack[4]);
+    Com_Note("quick-match: player character %d variant %d, rack %d %d %d %d %d", character, variant, rack[0], rack[1],
+             rack[2], rack[3], rack[4]);
 }
 
 /* The arena of the process's last draw, 0 before the first. */
@@ -300,8 +301,8 @@ int CL_QuickMatch_Roll(CL_QuickMatchSetup *setup, int (*arena_count)(int kind))
         while (same_weapons(setup->racks[i], active_intro_setup.racks[i])) draw_rack(random, setup->racks[i]);
     active_intro_setup = *setup;
     active_intro_enabled = true;
-    (void)fprintf(stderr, "quick-match: rule '%s' kind %d arena %d bots %d skill %d\n", setup->rule, setup->kind,
-                  setup->arena, setup->bots, setup->skill);
+    Com_Note("quick-match: rule '%s' kind %d arena %d bots %d skill %d", setup->rule, setup->kind, setup->arena,
+             setup->bots, setup->skill);
     return 1;
 }
 
@@ -374,8 +375,8 @@ int CL_Attract_Roll(CL_AttractDraw *draw, uint64_t seed, int (*arena_count)(int 
     draw_attract_weapons(next.weapons, attract_last.weapons);
     attract_last = next;
     *draw = next;
-    (void)fprintf(stderr, "attract: kind %d level %d bots %d fighters %d %d %d %d\n", next.kind, next.level, next.bots,
-                  next.characters[0], next.characters[1], next.characters[2], next.characters[3]);
+    Com_Note("attract: kind %d level %d bots %d fighters %d %d %d %d", next.kind, next.level, next.bots,
+             next.characters[0], next.characters[1], next.characters[2], next.characters[3]);
     return 1;
 }
 

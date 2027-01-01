@@ -80,7 +80,7 @@ void G_Fatal(const char *format, ...) {
     va_end(args);
     const char *shown = formatted ? message : format;
     if (s_module.host != NULL && s_module.host->log != NULL) {
-        s_module.host->log(s_module.host, 0, shown);
+        s_module.host->log(s_module.host, MOTECH_LOG_ERROR, shown);
     } else {
         (void)fprintf(stderr, "%s\n", shown);
     }
@@ -135,12 +135,12 @@ int G_Init(void *self, const MoTechHost *host) {
     module->host = host;
     const int rateStatus = startTickRate(host->engine);
     if (rateStatus != MOTECH_OK) {
-        host->log(host, 0, "the tick rate of " SYS_CVAR_SIM_HZ " was refused");
+        host->log(host, MOTECH_LOG_ERROR, "the tick rate of " SYS_CVAR_SIM_HZ " was refused");
         return rateStatus;
     }
     const int loadStatus = Cache_LoadStart();
     if (loadStatus != MOTECH_OK) {
-        host->log(host, 0, "the shared worker pool is absent, the game cannot start its load queue");
+        host->log(host, MOTECH_LOG_ERROR, "the shared worker pool is absent, the game cannot start its load queue");
         return loadStatus;
     }
     Game_ClockBind(frameClock, nullptr);

@@ -209,6 +209,13 @@ static void test_game_end(void) {
     check(read(fake.peer_stream, text, sizeof text) == 10 && !memcmp(text, "teed line\n", 10),
           "stderr goes to the log child");
 
+    Sys_LogNote("a note");
+    read_text(log, text);
+    check(!strcmp(text, "a note\n"), "the session log holds the note");
+    read_text(console, text);
+    check(!text[0], "the note is not on the original stderr");
+    check(recv(fake.peer_control, text, 1, MSG_DONTWAIT) < 0, "and asks nothing of the log child");
+
     fake.pid = FORKED;
     fake.exit_step();
     check(fake.waits == 0 && recv(fake.peer_control, text, 1, MSG_DONTWAIT) < 0,
@@ -225,6 +232,9 @@ static void test_game_end(void) {
     check(!strcmp(text, "own line\n"), "the exit gives stderr back");
     fake.exit_step();
     check(fake.waits == 2, "a second exit step does nothing");
+    Sys_LogNote("late");
+    read_text(log, text);
+    check(!strcmp(text, "a note\n"), "a note after the end is dropped");
     fake.pid = 0;
     end_run(log);
 }
@@ -275,6 +285,7 @@ static void test_sleep_and_wake(void) {
     const int forks = fake.forks;
     Sys_TeeStderr(NULL);
     Sys_TeeStderr("");
+    Sys_LogNote("dropped");
     check(fake.forks == forks, "no path starts no log");
     check(!Sys_Traced(), "no debugger holds the test");
 }

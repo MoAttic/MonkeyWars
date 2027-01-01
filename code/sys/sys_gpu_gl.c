@@ -5,6 +5,7 @@
 #include "sys_gpu_gl.h"
 
 #include "qcommon/com_format.h"
+#include "qcommon/com_note.h"
 #include "sys_local.h"
 #include "sys_noise_seed.h"
 
@@ -97,7 +98,7 @@ static GLuint compile(GLenum type, const SysGlStage *stage) {
         return shader;
     char log[LOG_BYTES] = "";
     glGetShaderInfoLog(shader, sizeof log, NULL, log);
-    Sys_Log(log);
+    Sys_Warn(log);
     glDeleteShader(shader);
     return 0;
 }
@@ -123,7 +124,7 @@ unsigned Sys_GlProgram(const SysGlStage *vertex, const SysGlStage *fragment, con
     if (program) {
         char log[LOG_BYTES] = "";
         glGetProgramInfoLog(program, sizeof log, NULL, log);
-        Sys_Log(log);
+        Sys_Warn(log);
         glDeleteProgram(program);
     }
     return 0;
@@ -354,10 +355,8 @@ static bool gl_open(SDL_Window *win, bool headless, char *error, size_t size) {
     atomic_store(&owner, SDL_GetCurrentThreadID());
     (void)SDL_GL_SetSwapInterval(1);
     swap_interval = 1;
-    char message[512];
-    Com_Text(message, sizeof message, "video: GL_RENDERER=%s GL_VERSION=%s", (const char *)glGetString(GL_RENDERER),
+    Com_Note("video: GL_RENDERER=%s GL_VERSION=%s", (const char *)glGetString(GL_RENDERER),
              (const char *)glGetString(GL_VERSION));
-    Sys_Log(message);
     if (!sys_gl_version.open())
         return false;
     return glGetError() == GL_NO_ERROR || Sys_GlFail("open the OpenGL ES device");

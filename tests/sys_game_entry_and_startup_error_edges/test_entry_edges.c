@@ -119,6 +119,12 @@ EDGE_STUB(void, Sys_TeeStderr, const char *path) {
     (void)path;
 }
 
+/* The session log is the same capture, where a mark tells a note from a line of stderr. */
+#define NOTE_MARK "note| "
+EDGE_STUB(void, Sys_LogNote, const char *line) {
+    (void)fprintf(stderr, NOTE_MARK "%s\n", line);
+}
+
 EDGE_STUB(bool, Sys_PrepackNotice, const char *title, const char *text, bool error) {
     (void)text, (void)error;
     ++stub_notices;
@@ -347,6 +353,18 @@ static void expect(Program p, int code, const char *said, const char *what) {
     if (got != code || !strstr(output, said)) {
         (void)fprintf(stderr, "exit %d, wanted %d with \"%s\":\n%s", got, code, said, output);
         Test_Check(false, what);
+    }
+}
+
+/* The last run said nothing but notes. */
+static void expect_quiet(const char *what) {
+    for (const char *line = output; *line;) {
+        const size_t length = strcspn(line, "\n");
+        if (strncmp(line, NOTE_MARK, strlen(NOTE_MARK)) != 0) {
+            (void)fprintf(stderr, "a healthy start said \"%.*s\":\n%s", (int)length, line, output);
+            Test_Check(false, what);
+        }
+        line += length + (line[length] == '\n');
     }
 }
 
@@ -608,6 +626,7 @@ static void first_run_left(void) {
     expect(ARGS("--user-dir", user), EXIT_USER, "starting, checking the game packs in", "the player left the screen");
     Test_Check(!strstr(output, "cannot open the window") && !strstr(output, "MonkeyWars could not start"),
                "leaving the first run screen reports no window failure");
+    Test_Check(strstr(output, NOTE_MARK "monkeywars: ") != nullptr, "the start is a note of the session log");
     Test_Check(!unsetenv("SDL_VIDEODRIVER") && !unsetenv("SDL_AUDIODRIVER") && !unsetenv("DISPLAY"), "environment");
 }
 
@@ -623,6 +642,7 @@ static void task_start(void) {
     stub_assets_ok = true;
     expect(ARGS("--user-dir", user, "+quit"), 0, "",
            "+quit ends after the window and the data check");
+    expect_quiet("a clean start writes no warning");
     stub_assets_ok = false;
     stub_frame_open = false;
     Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");

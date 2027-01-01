@@ -206,7 +206,7 @@ static bool es2_open(void) {
     static const char *const needed[] = {"GL_OES_depth24", "GL_OES_depth_texture", "GL_OES_texture_npot", "GL_EXT_discard_framebuffer"};
     for (size_t i = 0; i < sizeof needed / sizeof *needed; ++i)
         if (!SDL_GL_ExtensionSupported(needed[i])) {
-            Sys_Log(needed[i]);
+            Sys_Warn(needed[i]);
             return Sys_VideoFail("the OpenGL ES 2.0 context lacks an extension, named in the log");
         }
     gl.discard = (PFNGLDISCARDFRAMEBUFFEREXTPROC)SDL_GL_GetProcAddress("glDiscardFramebufferEXT");
@@ -238,7 +238,7 @@ static bool make_program(const SysGles2State *state) {
     const GLuint name = Sys_GlProgram(&(SysGlStage){"#version 100\n", triangle_es2_vert, sizeof triangle_es2_vert},
                                       &(SysGlStage){head, triangle_es2_frag, sizeof triangle_es2_frag}, attributes);
     if (!name) {
-        Sys_Log(head);
+        Sys_Warn(head);
         return Sys_VideoFail("compile and link the program of a draw state, named in the log");
     }
     Program *made = grow(&gl.programs, 1, sizeof *made);

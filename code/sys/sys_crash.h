@@ -55,7 +55,7 @@ void Sys_CrashFrame(void);
  * as a frame does. It starts nothing: before the first frame it does nothing. Cheap enough for every draw. */
 void Sys_CrashProgress(void);
 
-/* The session context, written to stderr (the session log) as "crash: <field>: <value>" lines. A repeat of the last
+/* The session context, written to the session log as "session: <field>: <value>" notes. A repeat of the last
  * value writes nothing. */
 void Sys_CrashSetGraphics(const char *sdl_driver, const char *gpu_renderer);
 void Sys_CrashSetActivity(const char *activity);

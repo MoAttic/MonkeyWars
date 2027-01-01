@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The crash adapter's own parts (sys_crash.c): redaction and capacity of the cvar dump, the once per change session
  * context lines, refused installs and the watchdog with a limit past what one wait can hold. */
+#include "qcommon/com_note.h"
 #include "sys/sys_crash.h"
 #include "test_check.h"
 
@@ -59,6 +60,11 @@ static size_t count_of(const char *text, const char *needle) {
     return count;
 }
 
+/* The session context comes as notes. They go where the test captures stderr. */
+static void show_note(const char *line) {
+    (void)fprintf(stderr, "%s\n", line);
+}
+
 static void context_is_written_once_per_change(void) {
     static char long_value[LONG_VALUE + 1], captured[CAPTURE_MAX];
     memset(long_value, 'x', LONG_VALUE);
@@ -66,6 +72,7 @@ static void context_is_written_once_per_change(void) {
     Test_Check(file != NULL, "a capture file");
     const int saved = dup(STDERR_FILENO);
     Test_Check(saved >= 0 && dup2(fileno(file), STDERR_FILENO) >= 0, "stderr is captured");
+    Com_NoteTo(show_note);
     Sys_CrashSetActivity(long_value);
     Sys_CrashSetActivity(long_value);
     Sys_CrashSetPeripherals("first\n\nsecond\n");
@@ -77,10 +84,10 @@ static void context_is_written_once_per_change(void) {
     Test_Check(fseek(file, 0, SEEK_SET) == 0, "the capture rewinds");
     captured[fread(captured, 1, sizeof captured - 1, file)] = '\0';
     Test_Check(fclose(file) == 0, "the capture closes");
-    Test_Check(count_of(captured, "crash: activity: ") == 1, "a long value is written once");
-    Test_Check(strstr(captured, "crash: peripherals:\n  first\n  second\n") != NULL, "lines are an indented block");
-    Test_Check(strstr(captured, "crash: step:") == NULL, "no value writes nothing");
-    Test_Check(strstr(captured, "crash: graphics: SDL=(none) GPU=(unknown)\n") != NULL, "no names are named");
+    Test_Check(count_of(captured, "session: activity: ") == 1, "a long value is written once");
+    Test_Check(strstr(captured, "session: peripherals:\n  first\n  second\n") != NULL, "lines are an indented block");
+    Test_Check(strstr(captured, "session: step:") == NULL, "no value writes nothing");
+    Test_Check(strstr(captured, "session: graphics: SDL=(none) GPU=(unknown)\n") != NULL, "no names are named");
 }
 
 static void refusals_and_watchdog(void) {

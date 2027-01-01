@@ -22,6 +22,9 @@ endfunction()
 add_content_test(add_content_host WRAP moa_mods_install)
 add_content_test(add_content_overlay LINK rw_engine rw_crash_deps WRAP motech_installer_frame)
 add_content_test(add_content_files LINK rw_engine rw_crash_deps WRAP motech_vfs_set_fs motech_fs_host)
+# Every edition of Rage Wars with every set of Turok packs, added while the game runs, and the ROMs that are refused. A made ROM has
+# the digest of the real one.
+add_content_test(add_content_matrix LINK rw_engine rw_crash_deps WRAP moa_mods_install motech_pack_digest_end)
 # The pack of a real cartridge of another game, made as a player adds it, when RAGE_ADD_CONTENT_ROM names one. It skips without.
 add_executable(test_add_content_real test_add_content_real.c)
 target_include_directories(test_add_content_real PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/tests")

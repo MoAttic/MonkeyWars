@@ -54,6 +54,7 @@ do_profile() {
   adb_run pull "$runs/." "$OUT/profile"
   run=$(ls -d "$OUT"/profile/*/ | tail -n 1)
   adb_line getprop ro.product.model
+  sed -n 1,40p "$run/calls.txt"
   awk -f "$(dirname "$0")/profile_budget.awk" "$run/spans.jsonl" "$run/metrics.txt"
 }
 

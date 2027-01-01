@@ -224,6 +224,9 @@ static void packaging(void) {
     Test_Check(times("\n") == 3, "clang, the folder and the packaging");
     has("/out/MonkeyWars-debug.apk -DVERSION=1.2.3 -DSIGN=debug -DKEY_DIR= -DSTRIP=");
     has("/packaging/android/apk.cmake\n");
+    has("llvm-strip -DNAMES=OFF -P ");
+    Test_Check(BUILD("--package-only", "--profile", "--abis", "arm64-v8a") == 0, "a profile APK is packaged");
+    has("llvm-strip -DNAMES=ON -P ");
     Test_Check(BUILD("--package-only", "--abis", "x86_64 x86") == 0, "two ABIs are packaged");
     has("-DABIS=x86_64;x86 ");
     set("JOBS", "1");

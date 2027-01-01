@@ -3495,7 +3495,7 @@ int Sys_Main(int argc, char **argv) {
     if (Sys_WakeInstall())
         (void)fprintf(stderr, "%s: no quit signal handler, SIGTERM ends the run without saving\n", inst_game.game);
 #endif
-    code = Sys_ProfilerStart(user_dir, base, inst_game.version) == MOTECH_OK ? run_engine(&options, base) : EXIT_RUNTIME;
+    code = Sys_ProfilerStart(user_dir, inst_game.version) == MOTECH_OK ? run_engine(&options, base) : EXIT_RUNTIME;
     Sys_ProfilerStop();
     Sys_WakeReset();
     Sys_CrashUninstall();

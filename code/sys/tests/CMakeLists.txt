@@ -103,8 +103,7 @@ if(RAGE_PROFILER)
     target_link_libraries(sys_test_profiler PRIVATE ${RAGE_SDL_TARGET})
     target_include_directories(sys_test_profiler PRIVATE "${PROJECT_SOURCE_DIR}/tests")
     rw_warnings(sys_test_profiler)
-    add_test(NAME sys_test_profiler
-        COMMAND sys_test_profiler "${CMAKE_CURRENT_BINARY_DIR}/profiler" "$<TARGET_FILE_DIR:sys_test_profiler>/")
+    add_test(NAME sys_test_profiler COMMAND sys_test_profiler "${CMAKE_CURRENT_BINARY_DIR}/profiler")
     set_tests_properties(sys_test_profiler PROPERTIES TIMEOUT 20)
 endif()
 

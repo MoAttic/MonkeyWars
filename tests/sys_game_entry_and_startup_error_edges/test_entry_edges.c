@@ -34,8 +34,8 @@ static const char *stub_extract_user;  /* the user folder whose pack an extracti
 
 #if MOTECH_PROFILE
 /* A fake profiler: no profile folder is made and no run is recorded. */
-int Sys_ProfilerStart(const char *user_dir, const char *base_dir, const char *version) {
-    (void)user_dir, (void)base_dir, (void)version;
+int Sys_ProfilerStart(const char *user_dir, const char *version) {
+    (void)user_dir, (void)version;
     return MOTECH_OK;
 }
 

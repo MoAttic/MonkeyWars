@@ -15,7 +15,17 @@ if(NOT MOTECH_FUZZ AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$" AND CMAKE_S
     set(RAGE_PROFILER ON)
 endif()
 set(MOTECH_PROFILE ${RAGE_PROFILER} CACHE BOOL "" FORCE)
-# rage_profiler_attach(<target>): builds the profiler start into a program and times its functions.
+
+# rage_profiler_time(<library>): times every function of a library of the game as a nested call. The library does not link the
+# plugin, since a test of it may stand in for the allocator as the plugin does. A program without the plugin takes the empty
+# hooks of the C library.
+function(rage_profiler_time library)
+    if(RAGE_PROFILER)
+        target_compile_options(${library} PRIVATE ${MOTECH_PROFILER_TIMED})
+    endif()
+endfunction()
+
+# rage_profiler_attach(<target>): builds the profiler start into a program and times the functions of the program itself.
 function(rage_profiler_attach target)
     target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/sys_profiler.c")
     motech_profiler_time(${target})

@@ -73,6 +73,7 @@ function(rage_slice_library name)
         rw_warnings(${name})
     endif()
     rage_safety(${name})
+    rage_profiler_time(${name})
 endfunction()
 
 # The units every build names. Each slice owns the directories its patterns point at:

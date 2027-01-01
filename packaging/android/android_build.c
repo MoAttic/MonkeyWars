@@ -468,7 +468,8 @@ static int package(const Build *build) {
     PATH_OF(strip, "-DSTRIP=%s/llvm-strip", build->llvm);
     PATH_OF(script, "%s/packaging/android/apk.cmake", build->root);
     char *const arguments[] = {(char *)"cmake", native,       abis,   out,    named, sign, key,
-                               strip,           (char *)"-P", script, nullptr};
+                               strip,           build->profile ? (char *)"-DNAMES=ON" : (char *)"-DNAMES=OFF",
+                               (char *)"-P",    script,       nullptr};
     if (!run(arguments))
         return EXIT_FAILURE;
     struct stat made;

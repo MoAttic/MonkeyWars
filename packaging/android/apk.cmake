@@ -3,7 +3,7 @@
 #
 #   cmake -DNATIVE_BASE=<dir> -DABIS="arm64-v8a;x86_64" -DOUT=<game.apk> -DVERSION=<version>
 #         -DSIGN=debug|release [-DKEY_DIR=<dir holding keystore.jks, alias, storepass, keypass>]
-#         [-DSTRIP=<llvm-strip>] -P packaging/android/apk.cmake
+#         [-DSTRIP=<llvm-strip>] [-DNAMES=ON] -P packaging/android/apk.cmake
 #
 # <NATIVE_BASE>-<abi> holds what packaging/android/android_build.c --native-only leaves: libmain.so, libSDL3.so,
 # monkeywars_glow_icon.png, native-shadow-licenses/, sdl3-java/ and shimmy/
@@ -21,14 +21,19 @@ include("${shared}/shimmy/cmake/ShimmyAndroidApk.cmake")
 
 set(work "${NATIVE_BASE}-apk")
 file(REMOVE_RECURSE "${work}/libs")
-# Native libraries load straight from stored entries, so they ship stripped.
+# Native libraries load straight from stored entries, so they ship stripped. NAMES keeps the symbol table, from which the
+# profiler names each function.
+set(strip_option --strip-unneeded)
+if(NAMES)
+    set(strip_option --strip-debug)
+endif()
 set(game_libs "")
 foreach(abi IN LISTS ABIS)
     file(MAKE_DIRECTORY "${work}/libs/${abi}")
     foreach(lib libmain.so libSDL3.so)
         file(COPY_FILE "${NATIVE_BASE}-${abi}/${lib}" "${work}/libs/${abi}/${lib}")
         if(STRIP)
-            execute_process(COMMAND "${STRIP}" --strip-unneeded "${work}/libs/${abi}/${lib}" COMMAND_ERROR_IS_FATAL ANY)
+            execute_process(COMMAND "${STRIP}" ${strip_option} "${work}/libs/${abi}/${lib}" COMMAND_ERROR_IS_FATAL ANY)
         endif()
     endforeach()
     list(APPEND game_libs "${abi}=${work}/libs/${abi}/libmain.so" "${abi}=${work}/libs/${abi}/libSDL3.so")

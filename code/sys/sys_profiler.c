@@ -13,7 +13,7 @@
 
 /* One 60 Hz frame. */
 static const uint64_t FRAME_BUDGET_NS = 16666667u;
-/* A function call at least this long gets a span; shorter ones stay in the call tree alone. */
+/* A call this long gets a span of its own. A shorter one is counted in the call tree alone. */
 static const uint64_t CALL_MIN_NS = 100000u;
 /* The frames of trace.json, a minute of them at 60 Hz. */
 static const uint64_t TRACE_FRAMES = 3600;
@@ -25,12 +25,11 @@ static MoTechProfiler *profiler;
  * Starts the profiler and binds it to every profiler mark of the process.
  *
  * @param user_dir The user folder.
- * @param base_dir The program folder with its trailing separator.
  * @param version The version of the build.
  * @return MOTECH_OK, or the status of the refused step with its name on stderr.
  */
-int Sys_ProfilerStart(const char *user_dir, const char *base_dir, const char *version) {
-    if (!user_dir || !base_dir || !version)
+int Sys_ProfilerStart(const char *user_dir, const char *version) {
+    if (!user_dir || !version)
         return MOTECH_ERR_INVALID;
     SDL_Time now = 0;
     if (!SDL_GetCurrentTime(&now)) {

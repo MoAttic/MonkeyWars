@@ -57,6 +57,24 @@ static void build_tables(void) {
     }
 }
 
+void Fixture_Tree(int character, bool side_stages) {
+    for (int trial = 0; trial < TRIALS; trial++) {
+        Preset preset = {0};
+        if (side_stages || (trial != MYSTIC && trial != WICKED_DANCE)) {
+            int next = trial + 1;
+            while (!side_stages && (next == MYSTIC || next == WICKED_DANCE)) {
+                next++;
+            }
+            preset.header[0] = next < TRIALS ? (u8)(next + 1) : UINT8_MAX;
+            preset.laps = 2;
+            preset.targetCount = 7;
+            preset.rounds = 3;
+        }
+        /* The one player presets are the first row. */
+        memcpy(s_tables[trial] + PRESET_HEADER + ((size_t)character * sizeof preset), &preset, sizeof preset);
+    }
+}
+
 void *Scene_GetBlLevelData(void *table, s32 key) {
     (void)table;
     return key >= 0 && key < TRIALS ? s_tables[key] : nullptr;

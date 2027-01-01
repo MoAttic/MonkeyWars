@@ -68,6 +68,9 @@ enum {
     MODE_CAMPAIGN = 4
 };
 
+/** The arenas of Mystic and of Wicked Dance, whose goals count the tags and the team frags of the preset. */
+enum { MYSTIC = 15, WICKED_DANCE = 20 };
+
 /** Seconds a timed trial preset allows. A preset holds them in one byte. */
 enum { TIMED_PRESET_SECONDS = 200 };
 
@@ -92,6 +95,14 @@ void Fixture_Start(void);
  * is expected to write itself is filled with the poison first.
  */
 void Fixture_Boot(uint8_t poison);
+
+/**
+ * Writes the one player presets of a character as a pack with a tree holds them: each stage of the tree counts its goal and
+ * leads to the next one, and a stage outside it is blank.
+ * @param character Roster id.
+ * @param side_stages Whether the tree holds Mystic and Wicked Dance.
+ */
+void Fixture_Tree(int character, bool side_stages);
 
 /** Sets the two option switches the units read. */
 void Fixture_Options(bool all_unlocks, bool all_cheats);

@@ -4,8 +4,8 @@
  * @module Effect draws: particles, ribbons, markers and masks submitted through R_RibbonDraw.
  *
  * One effect state lives on the simulation thread. A caller sets blend, depth, colours, matrix and texture, then
- * draws vertex records. The state maps onto R_ModelState: blend, zbuffer, mix, prim, env and owner. No render word and
- * no display list exists. Vertices become final normalized float UVs here, never in the renderer.
+ * draws vertex records. The state maps onto R_ModelState: blend, zbuffer, mix, prim, env and owner. No render word
+ * exists. Vertices become final normalized float UVs here, never in the renderer.
  *
  * A vertex record is 16 bytes in host order: x, y, z as int16, a flag word, s and t as int16 in s10.5, then
  * red, green, blue and alpha bytes.
@@ -144,8 +144,8 @@ void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height)
  * @param palette_key Palette key, 0 for a texture without a palette.
  * @param wrapS Wrap bits of s, 1 mirror, 2 clamp.
  * @param wrapT Wrap bits of t, 1 mirror, 2 clamp.
- * @param scaleS The gSPTexture scale of s that multiplies the vertex coordinates, u0.16 with 65536 as one.
- * @param scaleT The gSPTexture scale of t.
+ * @param scaleS The texture scale of s that multiplies the vertex coordinates, u0.16 with 65536 as one.
+ * @param scaleT The texture scale of t.
  */
 void Effect_SetTextureKeys(uint64_t frame_key, uint64_t palette_key, unsigned int wrapS, unsigned int wrapT,
                            unsigned int scaleS, unsigned int scaleT);

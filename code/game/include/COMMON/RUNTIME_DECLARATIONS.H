@@ -1014,7 +1014,7 @@ extern RecGobjinstSampleBoneTranslation g_frontendVideoModeRenderConfigs[];
 extern struct Shield g_damageBoneBoundsShield;
 
 
-extern s32 g_particleQuadDisplayListState;
+extern s32 g_impactMarkLaidThisFrame;
 
 extern void *g_matchResult5009TextDe;
 

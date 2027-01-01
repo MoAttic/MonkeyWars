@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Pinned static SDL3, shared by the engine build and the Fast3D renderer.
+# Pinned static SDL3, shared by the engine build and the renderer.
 include("${CMAKE_CURRENT_LIST_DIR}/answers.cmake")
 if(ANDROID) # the Java activity loads libSDL3.so
     set(SDL_SHARED ON CACHE BOOL "" FORCE)

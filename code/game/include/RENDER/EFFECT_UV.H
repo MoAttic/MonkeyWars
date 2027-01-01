@@ -1,10 +1,10 @@
 #ifndef RENDER_EFFECT_UV_H
 #define RENDER_EFFECT_UV_H
 /**
- * @module The texture coordinates of an effect vertex, as the RSP and RDP derive them.
+ * @module The texture coordinates of an effect vertex, as the cartridge derives them.
  *
- * A vertex record holds s and t as s10.5 texels. The game binds a texture with the u0.16 gSPTexture scale factor that
- * multiplies them (0x10000 is one, 0xFFFF is one for ribbons, a particle sends 1 << (6 + shift)), and the RDP samples
+ * A vertex record holds s and t as s10.5 texels. The game binds a texture with the u0.16 texture scale factor that
+ * multiplies them (0x10000 is one, 0xFFFF is one for ribbons, a particle sends 1 << (6 + shift)), and the cartridge samples
  * the tile, whose size is the image size. The renderer wants coordinates divided by the image size.
  */
 #include <stdint.h>

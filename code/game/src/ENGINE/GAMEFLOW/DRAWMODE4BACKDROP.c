@@ -21,11 +21,6 @@
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
-/* Clears the map-view-active flag, emits a set-color-image display list command for the current frame
- * buffer, then draws image 0x389 scaled to fill the screen dimensions over the image's returned width
- * and height, when both are nonzero. */
-
-
 #include "COMMON/DISPLAY.H"
 
 extern s32 g_hudReferenceViewportWidth;

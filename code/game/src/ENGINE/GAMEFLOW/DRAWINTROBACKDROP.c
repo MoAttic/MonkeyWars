@@ -26,10 +26,6 @@ extern void ResetSessionPlayerPools(void *session, s32 count, s32 force_active);
 #include "COMMON/SHARED_GAMESLOT.H"
 
 
-/* Emits a set-color-image display list command for the current frame buffer, then draws image 0x388
- * scaled to fill the screen dimensions over the image's returned width and height, when both are nonzero. */
-
-
 #include "COMMON/DISPLAY.H"
 #include "input/in_players.h"
 

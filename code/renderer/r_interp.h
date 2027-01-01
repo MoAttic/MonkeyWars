@@ -15,7 +15,7 @@ extern "C" {
  * (viewport camera, actor bone, held view weapon, pickup, projectile, particle, ribbon, marker),
  * together with the memory slot bound by the tick's draw pass. Render passes evaluate interpolated
  * matrices at any alpha in [0, 1] across arbitrary viewport counts (1P to 32P and beyond) without
- * display-list guessing or guest memory snapshots. */
+ * guessing from draw commands or guest memory snapshots. */
 
 typedef enum {
     R_INTERP_CAMERA_PROJ = 0,
@@ -72,7 +72,7 @@ void R_InterpRecordPackedFixed(R_InterpState *state, uint64_t owner, uint32_t ki
 bool R_InterpLookupAddr(const R_InterpState *state, uintptr_t addr, R_InterpSample *out);
 
 /* The sample the record of matrix memory slot addr left on tick, for the current tick or the one before it: the
- * graphics work may translate a display list a tick after the game built it, and that list holds the matrices its own
+ * graphics work may draw a frame a tick after the game built it, and that frame holds the matrices its own
  * tick recorded. Any other tick has nothing. */
 bool R_InterpLookupAddrAt(const R_InterpState *state, uintptr_t addr, uint64_t tick, R_InterpSample *out);
 

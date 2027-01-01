@@ -407,7 +407,7 @@ static f32 *quiver_matrix(const Shared_Particle *particle, f32 *world, f32 *quiv
 
 /* Builds a particle's display matrix: its size scaled for camera depth and field of view, the drawn-only part of its
  * sine wobble, its orientation (model particles) or roll and tilt (sprites), its placement for its alignment, and the
- * quiver of a stuck particle, then packs the result into the fixed-point matrix the display list loads. */
+ * quiver of a stuck particle, then packs the result into the fixed-point matrix the draw loads. */
 void Particle_BuildMatrixFov(Shared_Particle *particle, PackedMatrixWords *out, GameplayCamera *camera, f32 depth, f32 fovY) {
     f32 local[16], world[16], quivered[16];
     CVector3 position;

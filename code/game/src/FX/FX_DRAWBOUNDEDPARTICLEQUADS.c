@@ -62,7 +62,7 @@ extern void *Textload_RequestTextureVariation(s32 *resource, s32 variation, s32 
 extern void Cache_UnlockResource(void *cache, void *resource);
 extern float g_frameElapsedTime;
 extern void Graphu64_ConvertMatrixToFixed(f32 *, PackedMatrixWords *);
-extern s32 g_particleQuadDisplayListState;
+extern s32 g_impactMarkLaidThisFrame;
 extern u32 g_lightingBufferIndex;
 extern void CopyMatrix(void *, void *);
 extern void ScaleMatrixLocal(void *matrix, f32 sx, f32 sy, f32 sz);
@@ -534,7 +534,7 @@ void Fx_DrawRedParticleQuad(const void *matrixAddress) {
 void Fx_UpdateEffectLists(void *owner) {
     const RibbonWorld *scene = owner;
 
-    g_particleQuadDisplayListState = 0;
+    g_impactMarkLaidThisFrame = 0;
     /* A scene with every record free is new, so what the last level left goes. */
     if (scene != 0 && scene->recordList.count == FX_MARK_RECORDS) {
         Fx_ResetImpactEffects();

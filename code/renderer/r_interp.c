@@ -46,8 +46,8 @@ typedef struct {
     uint8_t consumed;
 } InterpCut;
 
-/* What one record left on its tick, by value and by address: the graphics work may translate a display list one tick
- * after the game built it, and then the matrices to look up are those the list's own tick recorded. */
+/* What one record left on its tick, by value and by address: the graphics work may draw a frame one tick
+ * after the game built it, and then the matrices to look up are those the frame's own tick recorded. */
 typedef struct {
     uintptr_t addr;
     uint64_t owner;
@@ -644,7 +644,7 @@ static bool tracks_ready(R_InterpState *state)
 static void record_track(R_InterpState *state, uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
                          uintptr_t addr, const float curr[16], const float eye[16], uint32_t flags)
 {
-    /* A matrix that is not finite is not published: blending it would spread NaN over the picture, and the display list
+    /* A matrix that is not finite is not published: blending it would spread NaN over the picture, and the draw
      * keeps the matrix the game built. */
     const bool given = state && owner && curr;
     if (!given || kind >= R_INTERP_KIND_COUNT || !matrix_finite(curr)) {

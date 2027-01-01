@@ -40,7 +40,7 @@ static struct {
     float matrix[16];
     uint32_t width;
     uint32_t height;
-    uint32_t scale_s; /* u0.16 gSPTexture scale, 65536 is one */
+    uint32_t scale_s; /* u0.16 texture scale, 65536 is one */
     uint32_t scale_t;
 } s_effect;
 
@@ -205,8 +205,8 @@ void Effect_SetIntensity(const uint8_t *texels, uint32_t width, uint32_t height)
  * @param palette_key Palette key, 0 for a texture without a palette.
  * @param wrapS Wrap bits of s.
  * @param wrapT Wrap bits of t.
- * @param scaleS The gSPTexture scale of s, u0.16 with 65536 as one, that the game sends with the texture.
- * @param scaleT The gSPTexture scale of t.
+ * @param scaleS The texture scale of s, u0.16 with 65536 as one, that the game sends with the texture.
+ * @param scaleT The texture scale of t.
  */
 void Effect_SetTextureKeys(uint64_t frame_key, uint64_t palette_key, unsigned int wrapS, unsigned int wrapT,
                            unsigned int scaleS, unsigned int scaleT) {

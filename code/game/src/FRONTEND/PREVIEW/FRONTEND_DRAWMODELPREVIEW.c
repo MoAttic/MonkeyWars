@@ -134,7 +134,7 @@ static void draw_preview(ModelPreview *self, ActorDrawCallback *drawer) {
         draw->yaw = self->angleDegrees * 0.017453294f;
         draw->position0 = local20;
         draw->behavior.previousPosition = local20;
-        /* The draw reads the lights at once, where the cartridge read them when its display list ran. So the lights of the
+        /* The draw reads the lights at once, where the cartridge read them when its graphics chip ran. So the lights of the
          * menu stand before the draw, and the pose takes none from the level, which would light it as the spot it is in. */
         draw->lighting[0] = draw->lighting[1] = *Preview_BayLight();
         draw->flags = (s32)((u32)draw->flags | PREVIEW_OWN_LIGHTS);

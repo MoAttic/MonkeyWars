@@ -398,7 +398,7 @@ int (*g_stdioWriteCallback)(void);
 MemoryStreamBuffer g_stdioResourceStream;
 int g_frontendModeOneState = 1;
 struct StatePair g_frontendTimerState = {0.0f, 1};
-s32 g_particleQuadDisplayListState = 0;
+s32 g_impactMarkLaidThisFrame = 0;
 unsigned char g_hudSecondaryByteLookupSource[236] = {
     95, 0, 65, 1, 66, 2, 67, 3,
     68, 4, 69, 5, 70, 6, 71, 7,

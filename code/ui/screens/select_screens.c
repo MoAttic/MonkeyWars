@@ -16,8 +16,8 @@
  * characters the grid has no square to spare for (select_slots.h). A window that holds every column shows them around the
  * grid with nothing to turn it. A narrower one shows part of the ring to all players at once, and the next column on each side runs
  * on behind the steel. It turns with the cursors, the tabs at its sides (scroll_arrows.h), the wheel and a swipe, the squares slide
- * with it, and a pin at its edge stands for each seat past it. The question mark stands in the middle of the grid at every turn, and
- * what slides under it on one side comes out on the other.
+ * with it, and a pin at its edge stands for each seat past it. The question mark stands in the middle of the grid at every turn, behind
+ * the squares and the portraits that slide. In its row a portrait crosses it from one side to the other in front of it.
  *
  * The options input turns the category of the portraits on show (select_category.h). The straps of both consoles are off, so their steel is
  * unbroken. UI_SelectState.category_straps shows the category on them, as DEFAULT stands on those of weapon select. A fighter who is ready
@@ -593,53 +593,39 @@ static bool slides_under(SelectWindow window, int row) {
 }
 
 /**
- * Finds where the slide has the picture of a slot now. In the row of the question mark one that is on its way past it is in two places:
- * the part that has gone under it on one side has come out on the other.
+ * Finds where the slide has the picture of a slot now. In the row of the question mark one that is on its way past it crosses two
+ * squares while the others cross one, so it is one picture all the way.
  * @param window The window.
- * @param slot The slot, not the one of the question mark on a ring that turns.
+ * @param slot The slot, not the one of the question mark.
  * @param row The row.
- * @param columns Receives the places, in columns from the left one of the grid.
- * @return How many there are, 1 or 2.
+ * @return The place, in columns from the left one of the grid.
  */
-static int ring_places(SelectWindow window, int slot, int row, float columns[2]) {
+static float ring_place(SelectWindow window, int slot, int row) {
     if (!slides_under(window, row)) {
-        columns[0] = (float)slot + ring_aside();
-        return 1;
+        return (float)slot + ring_aside();
     }
     /* the place along a row without the question mark, which stands between two of them */
     const float along = (float)(slot - (slot > SELECT_RANDOM_COLUMN)) + ring_aside();
-    int count = 0;
-    if (along < (float)SELECT_RANDOM_COLUMN) {
-        columns[count++] = along;
-    }
-    if (along > (float)(SELECT_RANDOM_COLUMN - 1)) {
-        columns[count++] = along + 1.0f;
-    }
-    return count;
+    return along + fminf(fmaxf(along - (float)(SELECT_RANDOM_COLUMN - 1), 0.0f), 1.0f);
 }
 
 /**
- * Adds a picture of the ring wherever the slide has it now. Its part past the glass is cut, since a bay stands open there.
+ * Adds a picture of the ring where the slide has it now. Its part past the glass is cut, since a bay stands open there.
  * @param page The page.
  * @param window The window.
  * @param at Its slot, which may be past the window, and its row.
  * @param node The picture, whose box is the one it has in the slot 0.
  */
 static void add_ring_picture(Sheet *page, SelectWindow window, SelectSquare at, MwuiNode node) {
-    float columns[2];
-    const int count = ring_places(window, at.column, at.row, columns);
-    const float home = node.cells.x;
     node.cut = 1;
-    for (int i = 0; i < count; i++) {
-        node.cells.x = home + columns[i] * (float)GRID_CELL;
-        Sheet_Put(page, nullptr, node);
-    }
+    node.cells.x += ring_place(window, at.column, at.row) * (float)GRID_CELL;
+    Sheet_Put(page, nullptr, node);
 }
 
 /**
  * Adds the portrait of a square of the ring, a faded one for a character that is shut here. The portraits of the cartridge bring a grey
  * background and those of pack characters are clear around the head, so a grey tile lies right under each of these. It moves, is cut and
- * fades with its portrait. The question mark of a ring that turns stands over the others and is added last (add_question).
+ * fades with its portrait. The question mark does not slide and is not added here (build_random).
  * @param page The page.
  * @param state The select state.
  * @param window The window.
@@ -649,8 +635,8 @@ static void add_ring_picture(Sheet *page, SelectWindow window, SelectSquare at, 
 static void add_portrait(Sheet *page, const UI_SelectState *state, SelectWindow window, SelectSquare at, char key[RING_KEY_MAX]) {
     const SelectSquare square = SelectSlots_At(window, at.column, at.row);
     const int cell = cell_at(state, square), shut = shut_at(state, square);
-    const bool question = cell == CELL_RANDOM && slides_under(window, at.row), empty = cell < 0 && shut < 0;
-    if (empty || question) {
+    const bool empty = cell < 0 && shut < 0;
+    if (empty || cell == CELL_RANDOM) {
         return;
     }
     const int owner = cell >= 0 ? cell : CELL_PACK + shut;
@@ -785,36 +771,44 @@ static const char *ring_line(const UI_SelectState *state, bool faded) {
     return state->trial.campaign.roster == TRIALS_ROSTER_CARTRIDGE ? "select.shut.arena" : "select.shut";
 }
 
-/** Adds the frame of the cursor of a seat around the character it stands on, where the slide has it now. */
-static void add_cursor(Sheet *page, SelectWindow window, int seat, SelectSquare at) {
-    const bool question = at.column == SELECT_RANDOM_COLUMN && slides_under(window, at.row);
-    MwuiNode cursor = grid_picture(UI_ART_INK_CURSOR, square_cells(question ? at.column : 0, at.row));
+/** The frame of the cursor of a seat around a square. */
+static MwuiNode cursor_frame(int seat, MwuiCells cells) {
+    MwuiNode cursor = grid_picture(UI_ART_INK_CURSOR, cells);
     cursor.rgb = Rack_CornerOf(seat).colour;
-    if (question) {
-        Sheet_Put(page, nullptr, cursor);
-    } else {
-        add_ring_picture(page, window, at, cursor);
-    }
+    return cursor;
 }
 
 /**
- * Adds the cursors of the seats whose character is in the window. On a ring that turns the question mark stands over them with its own.
+ * Builds the question mark and the cursors of the seats on it. It stands still, so it is drawn before the grid and the ring, whose
+ * squares and portraits slide in front of it.
+ * @param state The select state.
+ * @return The page.
+ */
+static MwuiNode build_random(const UI_SelectState *state) {
+    static Sheet page;
+    page.count = 0;
+    Sheet_Put(&page, nullptr, grid_picture(UI_ART_PORTRAIT_RANDOM, portrait_cells(SELECT_RANDOM_COLUMN, SELECT_RANDOM_ROW)));
+    for (int i = UI_SELECT_SEATS - 1; i >= 0; i--) {
+        if (cursor_cell(state, i) == CELL_RANDOM) {
+            Sheet_Put(&page, nullptr, cursor_frame(i, square_cells(SELECT_RANDOM_COLUMN, SELECT_RANDOM_ROW)));
+        }
+    }
+    return Sheet_Close(&page);
+}
+
+/**
+ * Adds the cursors of the seats whose character is in the window, each where the slide has its character now.
  * @param page The page.
  * @param state The select state.
  * @param window The window.
  */
 static void add_cursors(Sheet *page, const UI_SelectState *state, SelectWindow window) {
-    const bool stands = window.shown < window.columns;
-    for (int layer = 0; layer < 2; layer++) {
-        if (layer == 1 && stands) {
-            Sheet_Put(page, nullptr, grid_picture(UI_ART_PORTRAIT_RANDOM, portrait_cells(SELECT_RANDOM_COLUMN, SELECT_RANDOM_ROW)));
-        }
-        for (int i = UI_SELECT_SEATS - 1; i >= 0; i--) {
-            const int cell = cursor_cell(state, i);
-            int slot = 0;
-            if (cell >= 0 && (cell == CELL_RANDOM) == (layer == 1) && cell_slot(window, cell, &slot)) {
-                add_cursor(page, window, i, (SelectSquare){slot, cell_square(cell).row});
-            }
+    for (int i = UI_SELECT_SEATS - 1; i >= 0; i--) {
+        const int cell = cursor_cell(state, i);
+        int slot = 0;
+        if (cell >= 0 && cell != CELL_RANDOM && cell_slot(window, cell, &slot)) {
+            const int row = cell_square(cell).row;
+            add_ring_picture(page, window, (SelectSquare){slot, row}, cursor_frame(i, square_cells(0, row)));
         }
     }
 }
@@ -1199,7 +1193,7 @@ static void place_characters(const UI_SelectState *state) {
  * @return The root.
  */
 static const MwuiNode *select_build_character(void *state, int *focus_id) {
-    enum { UNDER_PANELS = 13 };
+    enum { UNDER_PANELS = 14 };
     static MwuiNode press, pages[UNDER_PANELS + UI_SELECT_SEATS];
     static MwuiNode root;
     UI_SelectState *select = state;
@@ -1221,19 +1215,20 @@ static const MwuiNode *select_build_character(void *state, int *focus_id) {
     }
     aim_panels(select);
     pages[0] = Rack_Glass(fit);
-    pages[1] = build_grid(s_slots.shown > 0 ? s_sides : 0, ring_aside());
-    pages[2] = build_ring(select, window);
-    pages[3] = build_tabs(window);
-    pages[4] = build_dark_grid(fit);
-    Rack_Consoles(fit, &pages[5]);
-    pages[7] = build_seats(select, fresh);
-    pages[8] = build_category(select, 0);
-    pages[9] = build_category(select, 1);
-    pages[10] = build_pins(select, window);
+    pages[1] = build_random(select);
+    pages[2] = build_grid(s_slots.shown > 0 ? s_sides : 0, ring_aside());
+    pages[3] = build_ring(select, window);
+    pages[4] = build_tabs(window);
+    pages[5] = build_dark_grid(fit);
+    Rack_Consoles(fit, &pages[6]);
+    pages[8] = build_seats(select, fresh);
+    pages[9] = build_category(select, 0);
+    pages[10] = build_category(select, 1);
+    pages[11] = build_pins(select, window);
     /* the options input turns the category with the straps off too */
     press = ConsoleStrap_Press(UI_SELECT_ID_CATEGORY, 0);
-    pages[11] = (MwuiNode){.kind = MWUI_PAGE, .children = &press, .child_count = select->category_straps ? 0 : 1};
-    pages[12] = build_dark_bays(fit);
+    pages[12] = (MwuiNode){.kind = MWUI_PAGE, .children = &press, .child_count = select->category_straps ? 0 : 1};
+    pages[13] = build_dark_bays(fit);
     for (int seat = 0; seat < UI_SELECT_SEATS; seat++) {
         pages[UNDER_PANELS + seat] = build_panel(select, seat, fit);
     }

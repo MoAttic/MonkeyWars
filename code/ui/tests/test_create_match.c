@@ -85,6 +85,9 @@ static struct {
         int alpha;
     } square[MAX_SQUARES]; /* the quads of the empty squares of character select, in draw order */
     int squares;
+    /* the numbers of the first quads of the question mark, a cursor, an empty square and a pack portrait, 0 for none */
+    int random_at, cursor_at, square_at, portrait_at;
+    int randoms; /* the quads of the question mark */
     MoTechViewport viewport; /* what the renderer clips to, empty for the whole target */
     MwuiRect words;          /* the box around every letter whose middle lies in s_words_in */
     int letters;             /* how many they are */
@@ -229,6 +232,7 @@ static void keep_portrait(const MoTechQuad *quad) {
     if (icon >= sizeof s_icons)
         return;
     const size_t i = icon / sizeof s_icons[0];
+    s_drawn.portrait_at = s_drawn.portrait_at == 0 ? s_drawn.quads : s_drawn.portrait_at;
     const bool next = s_drawn.tile.number == s_drawn.quads - 1, alike = s_drawn.tile.alpha == quad->color.a;
     s_drawn.backed[i] = next && alike && same_box(s_drawn.tile.at, at, 0.0f);
     s_drawn.icon_alpha = quad->color.a;
@@ -281,6 +285,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         cover(&s_drawn.rock, quad);
     if (quad->image->rgba == s_square)
         keep_square(quad);
+    s_drawn.square_at = quad->image->rgba == s_square && s_drawn.square_at == 0 ? s_drawn.quads : s_drawn.square_at;
     for (int side = 0; side < 2; side++) {
         if (quad->image->rgba == s_veil[side])
             cover(&s_drawn.veil[side], quad);
@@ -299,6 +304,12 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     if (at < sizeof s_pictures) {
         const size_t i = at / sizeof s_pictures[0];
         s_drawn.picture[i]++;
+        if (i == (size_t)strtol(UI_ART_PORTRAIT_RANDOM, nullptr, 10)) {
+            s_drawn.random_at = s_drawn.random_at == 0 ? s_drawn.quads : s_drawn.random_at;
+            s_drawn.randoms++;
+        }
+        if (i == (size_t)strtol(UI_ART_INK_CURSOR, nullptr, 10))
+            s_drawn.cursor_at = s_drawn.cursor_at == 0 ? s_drawn.quads : s_drawn.cursor_at;
         const bool steel = i == (size_t)strtol(UI_ART_CONSOLE_LEFT, nullptr, 10) || i == (size_t)strtol(UI_ART_CONSOLE_RIGHT, nullptr, 10);
         s_drawn.steel_at = steel && s_drawn.steel_at == 0 ? s_drawn.quads : s_drawn.steel_at;
         s_drawn.part[i] = quad->color.a;
@@ -1502,6 +1513,24 @@ static bool square_near(float x, float y) {
     return false;
 }
 
+/** The pack portraits seen on their way across the question mark. */
+static int s_crossed;
+
+/**
+ * Checks that the question mark stands in its place, drawn once and before everything that slides and the steel, so all of that
+ * lies in front of it.
+ * @param w Window width.
+ * @param h Window height.
+ */
+static void check_random_behind(float w, float h) {
+    const MwuiCells cells = {91 + 34 * SELECT_RANDOM_COLUMN + 2, 8 + 34 * SELECT_RANDOM_ROW + 2, 30, 30};
+    Test_Check(s_drawn.randoms == 1 && same_box(s_drawn.span[picture_of(UI_ART_PORTRAIT_RANDOM)], square_of(cells, SIDE_MIDDLE, w, h), 1.01f),
+               "the question mark stands still");
+    Test_Check(s_drawn.random_at < s_drawn.square_at, "the squares and their borders are drawn over the question mark");
+    Test_Check(s_drawn.random_at < s_drawn.portrait_at, "and so are the fighters");
+    Test_Check(s_drawn.random_at < s_drawn.steel_at, "and the steel");
+}
+
 /**
  * Checks one frame of a slide: the squares cover the glass from edge to edge, and each whole portrait stands in the middle of one.
  * @param w Window width.
@@ -1517,14 +1546,22 @@ static bool check_slide_frame(float w, float h) {
         Test_Check(i >= 0 && s_drawn.square[i].at.x1 > x && s_drawn.square[i].at.x1 <= end, "no bare glass shows during a slide");
         x = s_drawn.square[i].at.x1;
     }
+    check_random_behind(w, h);
+    const MwuiRect middle = square_of((MwuiCells){91 + 34 * SELECT_RANDOM_COLUMN, 8 + 34 * SELECT_RANDOM_ROW, 34, 34}, SIDE_MIDDLE, w, h);
     int whole = 0;
     for (int i = 0; i < CAST; i++) {
         const MwuiRect at = s_drawn.icon[i];
-        const float x = at.x0 - 2.0f * cell;
+        const float x = at.x0 - 2.0f * cell, y = 0.5f * (at.y0 + at.y1);
+        Test_Check(at.x1 - at.x0 <= 30.0f * cell + 1.01f, "a fighter is one picture, also on its way past the question mark");
         if (fabsf(at.x1 - at.x0 - 30.0f * cell) > 1.01f || x < start)
             continue;
+        /* past the question mark a portrait crosses two squares while its own crosses one */
+        if (y > middle.y0 && y < middle.y1 && fabsf(x - middle.x0) < 34.0f * cell - 1.01f) {
+            s_crossed++;
+            continue;
+        }
         whole++;
-        Test_Check(square_near(x, 0.5f * (at.y0 + at.y1)), "the square of a portrait moves with it");
+        Test_Check(square_near(x, y), "the square of a portrait moves with it");
     }
     Test_Check(whole >= SELECT_RING_ROWS, "whole portraits are on the glass during a slide");
     return !square_near(home.x0, home.y0);
@@ -1550,6 +1587,7 @@ static void check_grid_slides(const UI_Assets *assets) {
             UI_SelectStateGet()->ring.turn += turns[t];
             Test_Check(UI_ScreenRefresh(UI_SELECT_OWNER_CHARACTER) == MOTECH_OK, "the ring turns");
             int off = 0;
+            s_crossed = 0;
             for (int frame = 0; frame < frames; frame++) {
                 memset(&s_drawn, 0, sizeof s_drawn);
                 Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "a frame of the slide draws");
@@ -1557,12 +1595,29 @@ static void check_grid_slides(const UI_Assets *assets) {
                 Test_Check(UI_SelectStep(MENU_STEP) == MOTECH_OK, "the ring slides on");
             }
             Test_Check(off >= 3, "the squares leave their places on the way");
+            Test_Check(s_crossed > 0, "a fighter crosses the question mark in front of it");
             settle_ring();
             show_at(assets, w, h);
             Test_Check(!check_slide_frame(w, h), "and stand at them again");
             check_squares(w, h);
         }
     }
+    memset(&s_game, 0, sizeof s_game);
+}
+
+/**
+ * The cursor on the question mark stands behind the grid with it.
+ * @param assets The assets.
+ */
+static void check_random_cursor(const UI_Assets *assets) {
+    cast_game(CAST);
+    s_game.cursor[0] = UI_SELECT_ID_CHARACTER_RANDOM;
+    open_page(UI_SELECT_OWNER_CHARACTER);
+    show_at(assets, 1920.0f, 1080.0f);
+    settle_ring();
+    show_at(assets, 1920.0f, 1080.0f);
+    check_random_behind(1920.0f, 1080.0f);
+    Test_Check(s_drawn.cursor_at > s_drawn.random_at && s_drawn.cursor_at < s_drawn.square_at, "its cursor is drawn under the squares");
     memset(&s_game, 0, sizeof s_game);
 }
 
@@ -3123,6 +3178,7 @@ int main(int argc, char **argv) {
             check_categories(assets);
             check_shift_sound(assets);
             check_grid_slides(assets);
+            check_random_cursor(assets);
             check_ring_chrome(assets);
             check_cast_light(assets);
             check_unlock_square(assets);

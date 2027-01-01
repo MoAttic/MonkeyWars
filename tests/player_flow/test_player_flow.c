@@ -595,13 +595,13 @@ static void trials(void) {
     back_to(HEADCOUNT_SCREEN, 2);
     back_to(TRIALS_OWNER_SUBMENU, 2);
 
-    /* The question of a saved player stands between Player Select and the map, and leads back to it. */
+    /* The question of a saved player stands between Player Select and the map, and GO BACK on it leads to the main menu. */
     enter(PLAYER_FLOW_TRIAL);
     choose(1, 0);
     press(HEADCOUNT_ID_CONTINUE);
     (void)UI_ScreenClose(PLAYER_SELECT_OWNER);
     (void)UI_ScreenOpen(TITLE_OWNER_NEW_GAME);
-    back_to(PLAYER_SELECT_OWNER, 2);
+    back_to(TITLE_OWNER_MAIN, 1);
 }
 
 /** The modes keep apart: what one chose is not what another opens on. */

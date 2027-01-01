@@ -331,6 +331,10 @@ static void test_new_game(void) {
         reset_world();
         assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &outs[i]) == MOTECH_OK);
         assert(selections == 0 && closed_count == 1 && opened_count == 1 && opened[0] == TITLE_OWNER_MAIN);
+        reset_world();
+        menu_top = TITLE_OWNER_MAIN; /* it lay under the page */
+        assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &outs[i]) == MOTECH_OK);
+        assert(closed_count == 1 && closed[0] == TITLE_OWNER_NEW_GAME && opened_count == 0);
     }
     puts("ok: new game or continue");
 }

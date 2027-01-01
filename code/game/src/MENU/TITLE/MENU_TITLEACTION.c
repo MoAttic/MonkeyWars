@@ -209,9 +209,9 @@ static int title_leave_new_game(int (*open)(void)) {
     return MOTECH_OK;
 }
 
-/** Opens the main menu in the place of the new game page. */
+/** Shows the main menu in the place of the new game page, which has closed. It lies under the page already, save after a match. */
 static int title_open_main(void) {
-    return UI_ScreenOpen(TITLE_OWNER_MAIN);
+    return UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_MAIN ? MOTECH_OK : UI_ScreenOpen(TITLE_OWNER_MAIN);
 }
 
 /** Tells whether the chosen Trial keeps a run on a map. The new game page shows only once there is one. */

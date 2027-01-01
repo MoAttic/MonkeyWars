@@ -184,7 +184,7 @@ static void bring_back(SharedPlayer *player) {
     if (player->view != NULL || player->health != 0 || player->actionState != FALLEN) {
         return;
     }
-    if (Game_TimerStep(&player->lapSeconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / 30.0f)) {
+    if (Game_TimerStep(&player->lapSeconds, (float)g_tickSeconds, 1.0f / 30.0f)) {
         player->lapTimer++;
     }
     const bool pressed = player->lapTimer > PRESS_FRAMES && player->actionFlags != 0;

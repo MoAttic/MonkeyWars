@@ -562,7 +562,7 @@ static void players_take_turns(void)
     TEST_CHECK(slots_like(&STEEL_SLOT_HUMAN) == 1 && slots_like(&STEEL_SLOT_HUMAN_DIM) == 1 && slots_like(&STEEL_SLOT_HUMAN_DARK) == 2);
     TEST_CHECK(row_of(1) == 1 && step(1, MWUI_DIR_UP) == 1 && !PlayerSelect_Can(1, 0) && press(1, 0) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(PlayerSelect_Focus(0) == 0 && press(1, 1) == MOTECH_OK && PlayerSelect_Active() == 2 && row_of(2) == PLAYER_ROW_CREATE);
-    TEST_CHECK(g_localPlayerProfiles[0].owner == 0 && g_localPlayerProfiles[1].owner == 1 && g_localPlayerProfiles[1].player == 1);
+    TEST_CHECK(g_localPlayerProfiles[0].owner == 0 && g_localPlayerProfiles[1].owner == 1 && g_localPlayerProfiles[1].player == PAK_SHARED_SLOT);
 
     /* Back opens the turn before again on the name it took, which nobody holds then. */
     TEST_CHECK(back(2) == MOTECH_OK && PlayerSelect_Active() == 1 && row_of(1) == 1 && PlayerSelect_Can(1, 1) && !PlayerSelect_Can(1, 0));
@@ -577,7 +577,7 @@ static void players_take_turns(void)
     TEST_CHECK(press(2, PLAYER_ROW_CREATE) == MOTECH_OK && press(2, PLAYER_ROW_LETTER) == MOTECH_OK && PlayerSelect_Active() == 3);
     TEST_CHECK(!PlayerSelect_AllReady() && press(3, PLAYER_ROW_CONTINUE) == MOTECH_ERR_NOT_FOUND && !PlayerSelect_Can(3, 2));
     TEST_CHECK(press(3, PLAYER_ROW_CREATE) == MOTECH_OK && press(3, PLAYER_ROW_DONE) == MOTECH_OK && is_up() && PlayerSelect_AllReady());
-    TEST_CHECK(g_localPlayerProfiles[2].owner == 2 && g_localPlayerProfiles[3].owner == 3 && g_localPlayerProfiles[3].player == 3);
+    TEST_CHECK(g_localPlayerProfiles[2].owner == 2 && g_localPlayerProfiles[3].owner == 3 && g_localPlayerProfiles[3].player == PAK_SHARED_SLOT);
 
     /* Everyone is ready, so every player has the cursor, and nobody who does not play. */
     TEST_CHECK(slots_like(&STEEL_SLOT_HUMAN) == 4 && shows("ALPHA") == 1 && shows("BETA") == 1 && shows("SHARED") == 0 && shows("PLAYER 4") == 0);

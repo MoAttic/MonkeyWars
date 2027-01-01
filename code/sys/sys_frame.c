@@ -310,9 +310,11 @@ static void open_failed(bool offscreen, const char *what, const char *cause, con
     (void)fprintf(stderr, "frame: %s: %s\n", what, cause);
     if (offscreen)
         return;
+    const char *const gap = need ? "\n\n" : "";
+    const char *const advice = need ? need : "";
     char message[768];
     const int length = snprintf(message, sizeof message, "MonkeyWars could not start: %s.\n\n%s%s%s",
-                                what, cause, need ? "\n\n" : "", need ? need : "");
+                                what, cause, gap, advice);
     if (length < 0) {
         (void)fprintf(stderr, "frame: cannot write the error dialog text\n");
         return;

@@ -56,6 +56,8 @@ static void check_costumes(void) {
     Test_Check(previous > 0, "all achievements unlock costumes");
 }
 
+enum { STARTERS = 4 };
+
 static int count_open(void) {
     bool open[ROSTER];
     Menu_OpenCharacters(open);
@@ -76,6 +78,28 @@ static bool character_open(int character) {
     }
     Test_Check(false, "the roster names the character");
     return false;
+}
+
+/** The starters are open to a new profile and to an empty seat in every play mode, and nobody else is. */
+static void check_starters(void) {
+    static const int starters[] = {0, 1, 5, 7};
+    static const u8 modes[] = {MODE_MATCH, MODE_ONE_PLAYER, MODE_TWO_PLAYER};
+    Fixture_Boot(0);
+    for (int seated = 0; seated < 2; seated++) {
+        if (seated) {
+            Fixture_Seat(0, 0);
+        }
+        for (size_t m = 0; m < sizeof modes / sizeof modes[0]; m++) {
+            g_gameSettings.controllerMode = modes[m];
+            for (size_t i = 0; i < sizeof starters / sizeof starters[0]; i++) {
+                Test_Check(character_open(starters[i]), "a starter is open in every play mode");
+            }
+            Test_Check(count_open() == STARTERS, "and every other character is earned");
+        }
+    }
+    for (int seat = 0; seat < STARTERS; seat++) {
+        Test_Check(character_open(Menu_FirstFighter(seat)), "a seat opens on a character it may choose");
+    }
 }
 
 static void check_characters(void) {
@@ -109,10 +133,10 @@ static void check_characters(void) {
 
     /* A profile with no player counts for nobody. */
     g_localPlayerProfiles[0].player = -1;
-    Test_Check(count_open() == 0, "an empty seat unlocks no character");
+    Test_Check(count_open() == STARTERS, "an empty seat unlocks no character beside the starters");
     Fixture_Option("g_unlockAllWeapons", true);
     Fixture_Option("g_unlockAllTrials", true);
-    Test_Check(count_open() == 0, "the switches of the weapons and the trials unlock no character");
+    Test_Check(count_open() == STARTERS, "the switches of the weapons and the trials unlock no character");
     Fixture_Options(false, false);
     Fixture_Option("g_unlockAllCharacters", true);
     Test_Check(count_open() == ROSTER - 4,
@@ -120,11 +144,11 @@ static void check_characters(void) {
     g_gameSettings.controllerMode = MODE_MATCH;
     Test_Check(count_open() == ROSTER, "a match opens the whole roster with the switch");
     Fixture_Options(false, false);
-    Test_Check(count_open() == 1 && !character_open(0), "a match always offers one character");
+    Test_Check(count_open() == STARTERS, "a match offers the starters");
     g_gameSettings.flags = 0x8000000u;
     Test_Check(count_open() == ROSTER, "the all characters cheat opens the roster");
     g_gameSettings.controllerMode = MODE_ONE_PLAYER;
-    Test_Check(count_open() == 0, "the cheat does not open a one player trial");
+    Test_Check(count_open() == STARTERS, "the cheat does not open a one player trial");
 }
 
 static void check_weapon_sets(void) {
@@ -286,6 +310,7 @@ static void check_cheats(void) {
 void Test_Unlocks(void) {
     check_ranks();
     check_costumes();
+    check_starters();
     check_characters();
     check_weapon_sets();
     check_medals();

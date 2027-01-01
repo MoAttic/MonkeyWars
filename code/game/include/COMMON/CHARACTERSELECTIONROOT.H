@@ -109,7 +109,7 @@ int Menu_TurnStep(s32 fighter, s32 way);
 int Menu_TakeChoiceBack(s32 fighter);
 
 /**
- * Tells which characters the profiles unlocked for the play mode in force.
+ * Tells which characters are open in the play mode in force: the four starters in every one, and those the profiles unlocked.
  * @param open Receives one answer for each of the seventeen rows of the roster table.
  */
 void Menu_OpenCharacters(bool open[]);

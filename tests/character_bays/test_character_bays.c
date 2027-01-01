@@ -710,11 +710,11 @@ static void check_random(void) {
     }
     s_select.category = SELECT_CATEGORY_ALL;
 
-    s_open = 1u << 0U | 1u << 5U; /* and the second row, which is always open */
+    s_open = 1u << 10U; /* and the four starters, which are always open */
     memset(shown, 0, sizeof shown);
     (void)watch(&menu, 4 * FIGHTERS, shown);
     for (int i = 1; i < FIGHTERS; i++) {
-        const bool open = i == 1 || i == 5 || i == UI_SELECT_ROSTER;
+        const bool open = i == 1 || i == 5 || i == 7 || i == 10 || i == UI_SELECT_ROSTER;
         Test_Check((shown[i] > 0) == open, "a locked fighter never comes up");
     }
 

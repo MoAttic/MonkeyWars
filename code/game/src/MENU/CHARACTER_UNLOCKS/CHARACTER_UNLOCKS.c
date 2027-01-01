@@ -82,8 +82,9 @@ static void clear_fill(void) {
     }
 }
 
-/** The roster row of the character that every play mode with pack characters keeps open. */
-static constexpr s32 SELECT_ROW_ALWAYS_OPEN = 1;
+/** The starters, by the corner that opens on each: Turok, the Mantid Drone, the Elite Guard and Adon. They stand around the question mark
+ * and are open in every play mode, so no seat opens on a character it may not choose. */
+static const s32 k_starters[SELECT_CORNERS] = {0, 1, 7, 5};
 
 /**
  * Shows a fighter in the bay of a seat.
@@ -565,7 +566,7 @@ static bool offers_as_match(void) {
 }
 
 /**
- * Works out which of the seventeen characters the profiles unlocked for the current trial kind.
+ * Works out which of the seventeen characters are open in the current trial kind: the starters and those the profiles unlocked.
  * @param bits Receives one bit per roster row.
  */
 static void character_unlock_bits(u8 bits[4]) {
@@ -596,8 +597,8 @@ static void character_unlock_bits(u8 bits[4]) {
         Defs_SetBitValue(bits, 13, 0);
         Defs_SetBitValue(bits, 14, 0);
     }
-    if (offers_as_match()) {
-        Defs_SetBitValue(bits, SELECT_ROW_ALWAYS_OPEN, 1);
+    for (i = 0; i < SELECT_CORNERS; i++) {
+        Defs_SetBitValue(bits, Fighter_RosterRow(k_starters[i]), 1);
     }
     for (i = 0; i < UI_SELECT_ROSTER; i++) {
         const bool open = Defs_TestBit(bits, i) != 0;
@@ -686,9 +687,7 @@ static s32 fighter_of_campaign(s32 character) {
 }
 
 s32 Menu_FirstFighter(s32 player) {
-    /* the characters the four panels of the cartridge open on */
-    static const s32 corner[SELECT_CORNERS] = {0, 1, 7, 5};
-    return fighter_of_campaign(corner[player % SELECT_CORNERS]);
+    return fighter_of_campaign(k_starters[player % SELECT_CORNERS]);
 }
 
 bool Menu_SeatIsBot(s32 player) {
@@ -757,7 +756,7 @@ void Menu_LeaveHiddenCharacters(void) {
         if (entry == nullptr || entry->number < PACK_CHARACTER_FIRST || offered(entry->number)) {
             continue;
         }
-        const int status = stand_on(entry, player, fighter_of_campaign(Fighter_OfCell(SELECT_ROW_ALWAYS_OPEN)));
+        const int status = stand_on(entry, player, Menu_FirstFighter(player));
         if (status != MOTECH_OK) {
             G_Fatal("no preview model for the character of player %d: status %d", (int)player, status);
         }

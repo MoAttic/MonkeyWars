@@ -52,7 +52,10 @@ where it lives.
 
 - Trials flow from Character Select through the trial catalog to a result.
   See `docs/Runner.md` and `tests/trials_whoosh`.
-- Arena, character and cheat unlocks follow the cartridge profile.
+- Arena, character and cheat unlocks follow the cartridge profile, with one change:
+  the four starters (Turok, Mantid Drone, Adon and Elite Guard) are open in every
+  play mode. The cartridge hid the Mantid Drone in the one player Trial until a
+  ladder was finished with Adon.
 
 ## Canonical game font
 

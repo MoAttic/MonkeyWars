@@ -28,11 +28,32 @@ static const char *const names[SYS_GLES3_PROGRAMS] = {
     [SYS_GLES3_LIT_WEAPON_SOLID] = "lit_weapon_solid",
     [SYS_GLES3_LIT_COMBINER_WEAPON] = "lit_combiner_weapon",
     [SYS_GLES3_LIT_COMBINER_WEAPON_SOLID] = "lit_combiner_weapon_solid",
+    [SYS_GLES3_LIT_PREVIEW] = "lit_preview",
+    [SYS_GLES3_LIT_PREVIEW_SOLID] = "lit_preview_solid",
+    [SYS_GLES3_LIT_COMBINER_PREVIEW] = "lit_combiner_preview",
+    [SYS_GLES3_LIT_COMBINER_PREVIEW_SOLID] = "lit_combiner_preview_solid",
+    [SYS_GLES3_LIT_RIG] = "lit_rig",
+    [SYS_GLES3_LIT_RIG_SOLID] = "lit_rig_solid",
+    [SYS_GLES3_LIT_COMBINER_RIG] = "lit_combiner_rig",
+    [SYS_GLES3_LIT_COMBINER_RIG_SOLID] = "lit_combiner_rig_solid",
+    [SYS_GLES3_LIT_RIG_WEAPON] = "lit_rig_weapon",
+    [SYS_GLES3_LIT_RIG_WEAPON_SOLID] = "lit_rig_weapon_solid",
+    [SYS_GLES3_LIT_COMBINER_RIG_WEAPON] = "lit_combiner_rig_weapon",
+    [SYS_GLES3_LIT_COMBINER_RIG_WEAPON_SOLID] = "lit_combiner_rig_weapon_solid",
+    [SYS_GLES3_LIT_SELF] = "lit_self",
+    [SYS_GLES3_LIT_SELF_SOLID] = "lit_self_solid",
+    [SYS_GLES3_LIT_COMBINER_SELF] = "lit_combiner_self",
+    [SYS_GLES3_LIT_COMBINER_SELF_SOLID] = "lit_combiner_self_solid",
+    [SYS_GLES3_LIT_THING] = "lit_thing",
+    [SYS_GLES3_LIT_THING_SOLID] = "lit_thing_solid",
+    [SYS_GLES3_LIT_COMBINER_THING] = "lit_combiner_thing",
+    [SYS_GLES3_LIT_COMBINER_THING_SOLID] = "lit_combiner_thing_solid",
     [SYS_GLES3_QUIET_WALL_SOLID] = "quiet_wall_solid", [SYS_GLES3_FLAT] = "flat"};
 
 /** The program of a draw with a combiner, an alpha compare and lights of a shadow tier, or none. */
 static SysGles3Program program_of(uint32_t combiner, uint32_t compare, const R_LightSet *lights) {
-    const Sys_GpuBatchPlan plan = {.state = {.combiner_mode = combiner, .alpha_compare = compare}};
+    const Sys_GpuBatchPlan plan = {.state = {.combiner_mode = combiner, .alpha_compare = compare},
+                                   .role = lights ? SYS_ROLE_LOOSE : SYS_ROLE_NONE};
     return Sys_Gles3ProgramOf(&plan, lights);
 }
 
@@ -69,6 +90,20 @@ static void rules(void) {
     Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_LIT_BODY_SOLID, "a body of a level");
     wall.role = SYS_ROLE_WEAPON;
     Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_LIT_WEAPON_SOLID, "the weapon in the hand");
+    /* No lit draw runs a program that holds every role, and no two kinds of draw share one. */
+    bool taken[SYS_GLES3_PROGRAMS] = {false};
+    for (int role = SYS_ROLE_NONE + 1; role < SYS_ROLES; ++role)
+        for (int kind = 0; kind < 4; ++kind) {
+            const Sys_GpuBatchPlan draw = {.state = {.combiner_mode = kind & 1 ? R_COMBINER_GUEST : R_COMBINER_MODULATE,
+                                                     .alpha_compare = kind & 2 ? drops : none},
+                                           .role = (Sys_GpuRole)role};
+            const SysGles3Program program = Sys_Gles3ProgramOf(&draw, &level);
+            const char *const head = Sys_Gles3Head(program);
+            Test_Check(strstr(head, "RW_ROLE ") != nullptr || strstr(head, "RW_VARIANT 8") != nullptr, "a lit program names its role");
+            Test_Check((strstr(head, "RW_KEEPS_ALL") != nullptr) == ((kind & 2) == 0), "and keeps every pixel when the draw does");
+            Test_Check(!taken[program] || role == SYS_ROLE_QUIET_WALL, "one program for each kind of draw");
+            taken[program] = true;
+        }
     for (int program = 0; program < SYS_GLES3_PROGRAMS; ++program)
         Test_Check(strncmp(Sys_Gles3Head((SysGles3Program)program), SYS_GLES3_VERSION, strlen(SYS_GLES3_VERSION)) == 0,
                    "the version line stands first");

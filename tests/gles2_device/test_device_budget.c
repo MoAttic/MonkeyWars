@@ -188,8 +188,8 @@ static unsigned char *draw_wall(const R_LightSet *set) {
 typedef enum Taker { TAKER_WALL, TAKER_BODY, TAKER_WEAPON, TAKERS } Taker;
 
 /**
- * A wall, a body or the weapon of a level, alone and outside of play. Its picture is freed with Sys_FreeCapture. The program that
- * holds all takes a mapped pass with relief, and relief under an even light scales a colour by one, so both draw the same.
+ * A wall, a body or the weapon of a level, alone and outside of play. Its picture is freed with Sys_FreeCapture. Relief makes a body
+ * a thing, whose program works out what it is, so both draw the same. A wall is always a wall and the weapon the weapon.
  */
 static unsigned char *draw_taker(const R_LightSet *set, Taker taker, uint32_t combiner, bool whole) {
     static const float black[4] = {0, 0, 0, 1};
@@ -210,7 +210,7 @@ static unsigned char *draw_taker(const R_LightSet *set, Taker taker, uint32_t co
     for (size_t i = 0; i < 3; ++i)
         pass.lighting.ambient[i] = 0.5f;
     const Sys_GpuRole role = Sys_GpuRoleOf(set, &pass, &bumpy, 2);
-    Test_Check((role == SYS_ROLE_ANY) == whole, "the pass takes the program that the test means");
+    Test_Check((role == SYS_ROLE_THING) == (whole && taker == TAKER_BODY), "the pass takes the program that the test means");
     R_Begin(&list, black);
     unsigned char *rgb = nullptr;
     uint32_t width = 0, height = 0;
@@ -220,7 +220,7 @@ static unsigned char *draw_taker(const R_LightSet *set, Taker taker, uint32_t co
     return rgb;
 }
 
-/** Each split program draws what the one that holds all does, under a sun with a shadow and a lamp. */
+/** The program of a body draws what that of a thing does, and each is lit, under a sun with a shadow and a lamp. */
 static void split_programs(const R_LightSet *set) {
     static const char *const names[TAKERS] = {"wall", "body", "weapon"};
     static const uint32_t combiners[2] = {R_COMBINER_MODULATE, R_COMBINER_GUEST};
@@ -237,7 +237,7 @@ static void split_programs(const R_LightSet *set) {
                 high = SDL_max(high, value);
             }
             (void)printf("%s, combiner %u: apart %d, from %d to %d\n", names[taker], combiners[i], most, low, high);
-            Test_Check(most <= 1, "a split program draws what the whole one does");
+            Test_Check(most <= 1, "both programs draw the same");
             Test_Check(high > low + 10, "the lights shade the surface");
             Sys_FreeCapture(split);
             Sys_FreeCapture(whole);

@@ -10,7 +10,7 @@
 
 #include "sys_gpu_body.h"
 
-/** The mesh programs. SOLID marks the ones that keep every pixel. The glyph, the edge smoothing and the flat body always do. */
+/** The mesh programs. LIT without a role is a draw that no level lights. SOLID marks the ones that keep every pixel. The glyph, the edge smoothing and the flat body always do. */
 typedef enum SysGles3Program {
     SYS_GLES3_PLAIN = 0,
     SYS_GLES3_PLAIN_SOLID,
@@ -34,6 +34,26 @@ typedef enum SysGles3Program {
     SYS_GLES3_LIT_WEAPON_SOLID,
     SYS_GLES3_LIT_COMBINER_WEAPON,
     SYS_GLES3_LIT_COMBINER_WEAPON_SOLID,
+    SYS_GLES3_LIT_PREVIEW,
+    SYS_GLES3_LIT_PREVIEW_SOLID,
+    SYS_GLES3_LIT_COMBINER_PREVIEW,
+    SYS_GLES3_LIT_COMBINER_PREVIEW_SOLID,
+    SYS_GLES3_LIT_RIG,
+    SYS_GLES3_LIT_RIG_SOLID,
+    SYS_GLES3_LIT_COMBINER_RIG,
+    SYS_GLES3_LIT_COMBINER_RIG_SOLID,
+    SYS_GLES3_LIT_RIG_WEAPON,
+    SYS_GLES3_LIT_RIG_WEAPON_SOLID,
+    SYS_GLES3_LIT_COMBINER_RIG_WEAPON,
+    SYS_GLES3_LIT_COMBINER_RIG_WEAPON_SOLID,
+    SYS_GLES3_LIT_SELF,
+    SYS_GLES3_LIT_SELF_SOLID,
+    SYS_GLES3_LIT_COMBINER_SELF,
+    SYS_GLES3_LIT_COMBINER_SELF_SOLID,
+    SYS_GLES3_LIT_THING,
+    SYS_GLES3_LIT_THING_SOLID,
+    SYS_GLES3_LIT_COMBINER_THING,
+    SYS_GLES3_LIT_COMBINER_THING_SOLID,
     SYS_GLES3_QUIET_WALL,
     SYS_GLES3_QUIET_WALL_SOLID,
     SYS_GLES3_FLAT,
@@ -57,10 +77,10 @@ static inline const char *Sys_Gles3Head(SysGles3Program program) {
         [SYS_GLES3_COMBINER_SOLID] = SYS_GLES3_VERSION "#define RW_VARIANT 4\n#define RW_KEEPS_ALL 1\n",
         [SYS_GLES3_GLYPH] = SYS_GLES3_VERSION "#define RW_VARIANT 2\n",
         [SYS_GLES3_FXAA] = SYS_GLES3_VERSION "#define RW_VARIANT 5\n",
-        [SYS_GLES3_LIT] = SYS_GLES3_VERSION "#define RW_VARIANT 3\n",
-        [SYS_GLES3_LIT_SOLID] = SYS_GLES3_VERSION "#define RW_VARIANT 3\n#define RW_KEEPS_ALL 1\n",
-        [SYS_GLES3_LIT_COMBINER] = SYS_GLES3_VERSION "#define RW_VARIANT 7\n",
-        [SYS_GLES3_LIT_COMBINER_SOLID] = SYS_GLES3_VERSION "#define RW_VARIANT 7\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT] = SYS_GLES3_VERSION "#define RW_VARIANT 3\n#define RW_ROLE 4\n",
+        [SYS_GLES3_LIT_SOLID] = SYS_GLES3_VERSION "#define RW_VARIANT 3\n#define RW_ROLE 4\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_COMBINER] = SYS_GLES3_VERSION "#define RW_VARIANT 7\n#define RW_ROLE 4\n",
+        [SYS_GLES3_LIT_COMBINER_SOLID] = SYS_GLES3_VERSION "#define RW_VARIANT 7\n#define RW_ROLE 4\n#define RW_KEEPS_ALL 1\n",
         [SYS_GLES3_LIT_WALL] = SYS_GLES3_VERSION
             "#define RW_VARIANT 3\n#define RW_ROLE 1\n",
         [SYS_GLES3_LIT_WALL_SOLID] = SYS_GLES3_VERSION
@@ -85,6 +105,46 @@ static inline const char *Sys_Gles3Head(SysGles3Program program) {
             "#define RW_VARIANT 7\n#define RW_ROLE 3\n",
         [SYS_GLES3_LIT_COMBINER_WEAPON_SOLID] = SYS_GLES3_VERSION
             "#define RW_VARIANT 7\n#define RW_ROLE 3\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_PREVIEW] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 3\n#define RW_ROLE 5\n",
+        [SYS_GLES3_LIT_PREVIEW_SOLID] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 3\n#define RW_ROLE 5\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_COMBINER_PREVIEW] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 7\n#define RW_ROLE 5\n",
+        [SYS_GLES3_LIT_COMBINER_PREVIEW_SOLID] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 7\n#define RW_ROLE 5\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_RIG] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 3\n#define RW_ROLE 6\n",
+        [SYS_GLES3_LIT_RIG_SOLID] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 3\n#define RW_ROLE 6\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_COMBINER_RIG] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 7\n#define RW_ROLE 6\n",
+        [SYS_GLES3_LIT_COMBINER_RIG_SOLID] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 7\n#define RW_ROLE 6\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_RIG_WEAPON] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 3\n#define RW_ROLE 9\n",
+        [SYS_GLES3_LIT_RIG_WEAPON_SOLID] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 3\n#define RW_ROLE 9\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_COMBINER_RIG_WEAPON] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 7\n#define RW_ROLE 9\n",
+        [SYS_GLES3_LIT_COMBINER_RIG_WEAPON_SOLID] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 7\n#define RW_ROLE 9\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_SELF] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 3\n#define RW_ROLE 7\n",
+        [SYS_GLES3_LIT_SELF_SOLID] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 3\n#define RW_ROLE 7\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_COMBINER_SELF] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 7\n#define RW_ROLE 7\n",
+        [SYS_GLES3_LIT_COMBINER_SELF_SOLID] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 7\n#define RW_ROLE 7\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_THING] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 3\n#define RW_ROLE 8\n",
+        [SYS_GLES3_LIT_THING_SOLID] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 3\n#define RW_ROLE 8\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_LIT_COMBINER_THING] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 7\n#define RW_ROLE 8\n",
+        [SYS_GLES3_LIT_COMBINER_THING_SOLID] = SYS_GLES3_VERSION
+            "#define RW_VARIANT 7\n#define RW_ROLE 8\n#define RW_KEEPS_ALL 1\n",
         [SYS_GLES3_QUIET_WALL] = SYS_GLES3_VERSION "#define RW_VARIANT 8\n",
         [SYS_GLES3_QUIET_WALL_SOLID] = SYS_GLES3_VERSION "#define RW_VARIANT 8\n#define RW_KEEPS_ALL 1\n",
         [SYS_GLES3_FLAT] = SYS_GLES3_VERSION "#define RW_VARIANT 6\n"};
@@ -92,23 +152,19 @@ static inline const char *Sys_Gles3Head(SysGles3Program program) {
 }
 
 /**
- * Picks the program of a draw. A wall, a body and the weapon in the hand of a level with a light profile have lit programs of
- * their own, and so has a wall that no light reaches.
- * @param plan Plan of the batch.
+ * Picks the program of a draw. Every lit draw has a role, and each role has lit programs of its own. A program that took any of them
+ * would hold more values than a phone GPU has registers.
+ * @param plan Plan of the batch, with a role when it is lit.
  * @param lights The lights of the pass, or NULL when it is not lit.
  * @return The program.
  */
 static inline SysGles3Program Sys_Gles3ProgramOf(const Sys_GpuBatchPlan *plan, const R_LightSet *lights) {
-    /* The program of each body for a draw that drops pixels, and for one that keeps them all. */
+    /* The program of each body without lights, for a draw that drops pixels and for one that keeps them all. */
     static const SysGles3Program programs[SYS_BODY_COUNT][2] = {
-        [SYS_BODY_LIT_PROGRAM] = {SYS_GLES3_LIT_COMBINER, SYS_GLES3_LIT_COMBINER_SOLID},
         [SYS_BODY_PLAIN] = {SYS_GLES3_PLAIN, SYS_GLES3_PLAIN_SOLID},
         [SYS_BODY_PROGRAM] = {SYS_GLES3_COMBINER, SYS_GLES3_COMBINER_SOLID},
         [SYS_BODY_GLYPH] = {SYS_GLES3_GLYPH, SYS_GLES3_GLYPH},
         [SYS_BODY_FXAA] = {SYS_GLES3_FXAA, SYS_GLES3_FXAA},
-        [SYS_BODY_LIT_LOW] = {SYS_GLES3_LIT, SYS_GLES3_LIT_SOLID},
-        [SYS_BODY_LIT_MEDIUM] = {SYS_GLES3_LIT, SYS_GLES3_LIT_SOLID},
-        [SYS_BODY_LIT_HIGH] = {SYS_GLES3_LIT, SYS_GLES3_LIT_SOLID},
         [SYS_BODY_FLAT] = {SYS_GLES3_FLAT, SYS_GLES3_FLAT}};
     const bool solid = Sys_GpuKeepsAll(plan);
     /* The lit programs of each role: for the plain combiners, then for a combiner program. */
@@ -119,13 +175,24 @@ static inline SysGles3Program Sys_Gles3ProgramOf(const Sys_GpuBatchPlan *plan, c
                            {SYS_GLES3_LIT_COMBINER_BODY, SYS_GLES3_LIT_COMBINER_BODY_SOLID}},
         [SYS_ROLE_WEAPON] = {{SYS_GLES3_LIT_WEAPON, SYS_GLES3_LIT_WEAPON_SOLID},
                              {SYS_GLES3_LIT_COMBINER_WEAPON, SYS_GLES3_LIT_COMBINER_WEAPON_SOLID}},
+        [SYS_ROLE_LOOSE] = {{SYS_GLES3_LIT, SYS_GLES3_LIT_SOLID}, {SYS_GLES3_LIT_COMBINER, SYS_GLES3_LIT_COMBINER_SOLID}},
+        [SYS_ROLE_PREVIEW] = {{SYS_GLES3_LIT_PREVIEW, SYS_GLES3_LIT_PREVIEW_SOLID},
+            {SYS_GLES3_LIT_COMBINER_PREVIEW, SYS_GLES3_LIT_COMBINER_PREVIEW_SOLID}},
+        [SYS_ROLE_RIG] = {{SYS_GLES3_LIT_RIG, SYS_GLES3_LIT_RIG_SOLID},
+            {SYS_GLES3_LIT_COMBINER_RIG, SYS_GLES3_LIT_COMBINER_RIG_SOLID}},
+        [SYS_ROLE_RIG_WEAPON] = {{SYS_GLES3_LIT_RIG_WEAPON, SYS_GLES3_LIT_RIG_WEAPON_SOLID},
+            {SYS_GLES3_LIT_COMBINER_RIG_WEAPON, SYS_GLES3_LIT_COMBINER_RIG_WEAPON_SOLID}},
+        [SYS_ROLE_SELF] = {{SYS_GLES3_LIT_SELF, SYS_GLES3_LIT_SELF_SOLID},
+            {SYS_GLES3_LIT_COMBINER_SELF, SYS_GLES3_LIT_COMBINER_SELF_SOLID}},
+        [SYS_ROLE_THING] = {{SYS_GLES3_LIT_THING, SYS_GLES3_LIT_THING_SOLID},
+            {SYS_GLES3_LIT_COMBINER_THING, SYS_GLES3_LIT_COMBINER_THING_SOLID}},
         [SYS_ROLE_QUIET_WALL] = {{SYS_GLES3_QUIET_WALL, SYS_GLES3_QUIET_WALL_SOLID},
                                  {SYS_GLES3_QUIET_WALL, SYS_GLES3_QUIET_WALL_SOLID}}};
-    if (plan->role != SYS_ROLE_ANY) {
+    if (lights) {
         const size_t program = plan->state.combiner_mode > R_COMBINER_DECAL ? 1 : 0;
         return lit[plan->role][program][solid ? 1 : 0];
     }
-    return programs[Sys_GpuBodyOf(plan, lights)][solid ? 1 : 0];
+    return programs[Sys_GpuBodyOf(plan, NULL)][solid ? 1 : 0];
 }
 
 #endif

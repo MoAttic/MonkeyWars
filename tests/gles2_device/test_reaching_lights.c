@@ -123,24 +123,24 @@ static void rules(void) {
     set.linear = true;
 }
 
-/** What each batch of a level is, and that a pass with a look or a light of its own takes the program that holds all. */
+/** What each lit batch is, in a level with and without a light profile and outside of one. */
 static void roles(void) {
     const R_Material plain = {0}, mapped = {.normal_map = 1};
     const R_Pass before = pass;
     Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_BODY, "a fighter");
-    Test_Check(Sys_GpuRoleOf(nullptr, &pass, &plain, 0) == SYS_ROLE_ANY, "a draw without lights");
+    Test_Check(Sys_GpuRoleOf(nullptr, &pass, &plain, 0) == SYS_ROLE_NONE, "a draw without lights");
     pass.pickup = true;
-    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_ANY, "a pickup");
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_THING, "a pickup");
     pass = before;
     pass.self_lit = true;
-    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 0) == SYS_ROLE_ANY, "a self lit surface");
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 0) == SYS_ROLE_SELF, "a self lit surface");
     pass = before;
     pass.relief = true;
     Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_BODY, "relief asks for nothing without a map");
-    Test_Check(Sys_GpuRoleOf(&set, &pass, &mapped, 3) == SYS_ROLE_ANY, "relief under a map");
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &mapped, 3) == SYS_ROLE_THING, "relief under a map");
     pass = before;
     pass.body = false;
-    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_ANY, "a thing that is no body");
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_THING, "a thing that is no body");
     pass.weapon_pass = true;
     Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_WEAPON, "the weapon in the hand");
     pass.weapon_pass = false;
@@ -148,8 +148,23 @@ static void roles(void) {
     Test_Check(Sys_GpuRoleOf(&set, &pass, &mapped, 3) == SYS_ROLE_WALL, "a wall with a map");
     Test_Check(Sys_GpuRoleOf(&set, &pass, &mapped, 0) == SYS_ROLE_QUIET_WALL, "a wall that no light reaches");
     set.linear = false;
-    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_ANY, "a level without a light profile");
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_RIG, "a level without a light profile");
+    pass.baked = false;
+    pass.weapon_pass = true;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_RIG_WEAPON, "the weapon in such a level");
     set.linear = true;
+    pass = before;
+    pass.rig = false;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &mapped, 3) == SYS_ROLE_LOOSE, "a draw that no level lights");
+    pass.own_shadow = 1;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_PREVIEW, "a preview that shades itself");
+    pass.own_shadow = 0;
+    pass.relief = true;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &mapped, 0) == SYS_ROLE_PREVIEW, "a preview with relief");
+    pass.relief = false;
+    pass.lighting.enabled = true;
+    pass.lighting.rim = 0.5f;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 0) == SYS_ROLE_PREVIEW, "a preview with a light behind it");
     pass = before;
 }
 

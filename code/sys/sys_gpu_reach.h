@@ -113,10 +113,24 @@ static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, 
 }
 
 /**
- * What a lit batch is, for a device that holds a program for each. SYS_ROLE_ANY is every other batch. A quiet wall shows its bake
- * and nothing else: no light reaches it, so its normal changes no pixel.
+ * What a lit batch is, for a device that holds a program for each. SYS_ROLE_NONE is a batch that is not lit. A quiet wall shows its
+ * bake and nothing else: no light reaches it, so its normal changes no pixel. A level with a light profile has walls, bodies, the
+ * weapon in the hand and things, such as a pickup.
  */
-typedef enum Sys_GpuRole { SYS_ROLE_ANY = 0, SYS_ROLE_WALL, SYS_ROLE_BODY, SYS_ROLE_WEAPON, SYS_ROLE_QUIET_WALL, SYS_ROLES } Sys_GpuRole;
+typedef enum Sys_GpuRole {
+    SYS_ROLE_NONE = 0,
+    SYS_ROLE_WALL,
+    SYS_ROLE_BODY,
+    SYS_ROLE_WEAPON,
+    SYS_ROLE_QUIET_WALL,
+    SYS_ROLE_LOOSE,   /* no level lights it: the lights of the frame add to the shade in its colours */
+    SYS_ROLE_PREVIEW, /* the same with a light of its own, one behind it or relief */
+    SYS_ROLE_RIG,     /* in a level without a light profile */
+    SYS_ROLE_RIG_WEAPON,
+    SYS_ROLE_SELF,    /* a self lit surface of a level */
+    SYS_ROLE_THING,
+    SYS_ROLES
+} Sys_GpuRole;
 
 /**
  * Tells whether a batch asks for a light of its own, for a light behind it or for the looks of a pickup or a self lit surface.
@@ -132,27 +146,31 @@ static inline bool Sys_GpuOwnLook(const R_Pass *pass, const R_Material *material
 }
 
 /**
- * Tells what a batch of a level with a light profile is. A batch whose pass asks for a light of its own, for a light behind it or
- * for the looks of a pickup or a self lit surface is any batch.
+ * Tells what a lit batch is. A light of its own, a light behind it and relief are of a pass that no level lights (own_shadow_ok in
+ * r_main.c and pass_own in r_model.c), or of a self lit one. A mapped surface that the level lights takes its map in that light.
  * @param set Light set of the pass, or NULL.
  * @param pass The pass.
  * @param material Material of the batch.
  * @param reaching How many lights reach it.
- * @return Its role.
+ * @return Its role, SYS_ROLE_NONE without a light set.
  */
 static inline Sys_GpuRole Sys_GpuRoleOf(const R_LightSet *set, const R_Pass *pass, const R_Material *material, uint32_t reaching) {
-    const bool profiled = set && set->linear && pass->rig;
-    if (!profiled || Sys_GpuOwnLook(pass, material))
-        return SYS_ROLE_ANY;
-    /* A pass is one of the three, and one that says it is two is any batch. */
-    const int parts = (int)pass->baked + (int)pass->body + (int)pass->weapon_pass;
-    if (parts != 1)
-        return SYS_ROLE_ANY;
-    if (pass->body)
-        return SYS_ROLE_BODY;
+    if (!set)
+        return SYS_ROLE_NONE;
+    const bool relief = pass->relief && material->normal_map != 0;
+    if (!pass->rig) {
+        const bool rimmed = pass->lighting.enabled && pass->lighting.rim > 0.0f;
+        return pass->own_shadow != 0 || relief || rimmed ? SYS_ROLE_PREVIEW : SYS_ROLE_LOOSE;
+    }
+    if (pass->self_lit)
+        return SYS_ROLE_SELF;
+    if (!set->linear)
+        return pass->weapon_pass ? SYS_ROLE_RIG_WEAPON : SYS_ROLE_RIG;
+    if (pass->baked)
+        return reaching != 0 ? SYS_ROLE_WALL : SYS_ROLE_QUIET_WALL;
     if (pass->weapon_pass)
         return SYS_ROLE_WEAPON;
-    return reaching != 0 ? SYS_ROLE_WALL : SYS_ROLE_QUIET_WALL;
+    return pass->body && !pass->pickup && !relief ? SYS_ROLE_BODY : SYS_ROLE_THING;
 }
 
 #endif

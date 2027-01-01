@@ -29,9 +29,10 @@ takes `--version` and the key folder in `RAGE_ANDROID_KEY_DIR`, and writes
 `--out` names another.
 
 `--profile --abis arm64-v8a` builds the APK with the profiler of MoTech. It times every function of the game and the engine, so
-no code needs a log to show where the time goes. `tools/android/phone.sh profile SECONDS` starts it on the phone, pulls
-`calls.txt`, `spans.jsonl`, `metrics.txt` and `trace.json`, prints the longest nested calls, and fails when the run breaks the
-frame or render budget.
+no code needs a log to show where the time goes. `tools/android/phone.sh profile SECONDS` records the running
+game on the phone, pulls `calls.txt`, `spans.jsonl`, `metrics.txt` and `trace.json`, prints the longest nested calls, and fails
+when the run breaks the frame or render budget. The timing of every function makes the frames slower, so take frame times from
+a release APK.
 
 Install the APK on the selected test device.
 

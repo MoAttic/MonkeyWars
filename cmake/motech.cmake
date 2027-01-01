@@ -25,9 +25,12 @@ function(rage_profiler_time library)
     endif()
 endfunction()
 
-# rage_profiler_attach(<target>): builds the profiler start into a program and times the functions of the program itself.
+# rage_profiler_attach(<target>): builds the profiler start into a program and times the functions of the program itself. On
+# Android the switch of the plugin starts a run.
 function(rage_profiler_attach target)
-    target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/sys_profiler.c")
+    if(NOT ANDROID)
+        target_sources(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code/sys/sys_profiler.c")
+    endif()
     motech_profiler_time(${target})
 endfunction()
 

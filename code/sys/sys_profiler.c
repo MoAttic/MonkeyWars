@@ -1,11 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Starts and stops the engine profiler plugin. Only a build with MOTECH_PROFILE compiles this unit. */
+/* Starts and stops the engine profiler plugin. Only a desktop build with MOTECH_PROFILE compiles this unit. */
 #include "sys/sys_profiler.h"
 #include "qcommon/com_note.h"
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_filesystem.h>
-#include <SDL3/SDL_system.h>
 #include <SDL3/SDL_time.h>
 #include <stdio.h>
 
@@ -36,13 +35,6 @@ int Sys_ProfilerStart(const char *user_dir, const char *version) {
         (void)fprintf(stderr, "profiler: no clock: %s\n", SDL_GetError());
         return MOTECH_ERR_IO;
     }
-#ifdef SDL_PLATFORM_ANDROID
-    user_dir = SDL_GetAndroidExternalStoragePath();
-    if (!user_dir) {
-        (void)fprintf(stderr, "profiler: no shared storage: %s\n", SDL_GetError());
-        return MOTECH_ERR_IO;
-    }
-#endif
     /* A run needs a folder of its own, so it takes its start time in nanoseconds as its name. */
     char folder[PATH_CAP];
     const int length = snprintf(folder, sizeof folder, "%s/profile/%lld", user_dir, (long long)now);

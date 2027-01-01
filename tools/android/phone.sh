@@ -7,7 +7,7 @@
 # code, the main Wireless debugging screen shows a different IP:PORT):
 #   tools/android/phone.sh pair IP:PAIRPORT CODE && tools/android/phone.sh connect IP:CONNECTPORT && tools/android/phone.sh check
 #   tools/android/phone.sh install    (then pick the ROM in the app; then) tools/android/phone.sh shot
-#   tools/android/phone.sh profile 60    (an APK of android_build --profile: play for that time, then read the verdict)
+#   tools/android/phone.sh profile 60    (an APK of android_build --profile: go into a match first, then read the calls)
 # The ROM is never pushed: the app's system file picker is how it gets on the phone.
 set -eu
 . "$(dirname "$0")/lib.sh"
@@ -34,27 +34,36 @@ do_connect() {
   mkdir -p "$root"; echo "$1" > "$serial_file"
 }
 
-# profile: starts the game, lets it run, ends it so that it writes its totals, pulls the run and judges it. Android gives a
-# closing game a second, less than a few slow frames take, so the game goes to the back first and has nothing left to draw. The line of name=value pairs is the point of the chart.
+# profile: records the game for some seconds with the switch of MoTech's profiler, while it runs on. It starts the game when it is
+# not running, so a match is recorded alone by going into it first. The switch writes the totals once it is turned off, which
+# takes a while on a phone, and tells the log when they are there. Every function is timed, so the frames are slower than those
+# of a release: read where the time goes here, and the frame times from a release APK.
 app=org.monkeywars.game
-runs=/sdcard/Android/data/$app/files/profile
+runs=/storage/emulated/0/Android/data/$app/files/profile
+switch=debug.motech.profile
+ended() { adb_run logcat -d -s MoTechProfile:I | grep -c ' is in ' || true; }
 do_profile() {
   case $1 in '' | *[!0-9]*) die "usage: phone.sh profile SECONDS" 2 ;; esac
   mkdir -p "$OUT/profile"
-  adb_run shell am force-stop "$app"
+  adb_run shell setprop "$switch" off
   adb_run shell rm -rf "$runs"
-  adb_run shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 > /dev/null
+  adb_run shell mkdir -p "${runs%/*}" # the switch makes the last folder alone
+  [ -n "$(adb_line pidof "$app" || true)" ] || adb_run shell monkey -p "$app" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+  before=$(ended)
+  adb_run shell setprop "$switch" "$runs"
   sleep "$1"
-  task=$(adb_run shell am stack list | tr -d '\r' | sed -n "s|.*taskId=\([0-9]*\): $app/.*|\1|p" | head -n 1)
-  [ -n "$task" ] || die "profile: $app is not running any more, see its crash report" 3
-  adb_run shell input keyevent KEYCODE_HOME
-  sleep 2
-  adb_run shell am stack remove "$task"
-  sleep 3
+  [ -n "$(adb_line pidof "$app" || true)" ] || die "profile: $app is not running any more, see its crash report" 3
+  adb_run shell setprop "$switch" off
+  waited=0
+  while [ "$(ended)" -le "$before" ]; do
+    [ "$waited" -lt 120 ] || die "profile: the run did not write its totals in $waited seconds" 3
+    sleep 2
+    waited=$((waited + 2))
+  done
   adb_run pull "$runs/." "$OUT/profile"
   run=$(ls -d "$OUT"/profile/*/ | tail -n 1)
   adb_line getprop ro.product.model
-  sed -n 1,40p "$run/calls.txt"
+  sed -n 1,60p "$run/calls.txt"
   awk -f "$(dirname "$0")/profile_budget.awk" "$run/spans.jsonl" "$run/metrics.txt"
 }
 

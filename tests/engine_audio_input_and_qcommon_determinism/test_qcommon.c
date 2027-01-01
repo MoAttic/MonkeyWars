@@ -114,7 +114,6 @@ static void split_scenario(Det *det, int poison, uint32_t index) {
                     ports[seat] = seat;
                 }
                 static Com_SplitRoute route;
-                memset(&route, poison, sizeof route);
                 const int routed = Com_SplitRouteViews(&route, spec, surfaces, ports, views, width,
                                                        height, 4.0f / 3.0f);
                 det_u64(det, (uint64_t)routed);

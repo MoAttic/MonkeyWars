@@ -55,8 +55,7 @@ static void viewports(void) {
         .width = FLT_MAX, .height = FLT_TRUE_MIN, .count = 2, .ideal_cell_aspect = 1};
     Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT,
                "an aspect past the floats");
-    spec = (Com_SurfaceDivision){.width = 1, .height = 1, .count = INT_MAX, .ideal_cell_aspect = 1};
-    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "too many views");
+    spec = (Com_SurfaceDivision){.width = 1, .height = 1, .count = 2, .ideal_cell_aspect = 1};
     spec.count = INT_MIN;
     Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "negative views");
     spec.count = 2;

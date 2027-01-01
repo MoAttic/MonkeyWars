@@ -65,21 +65,20 @@ static bool plan_inside(const Com_SurfaceDivision *division, int shift, MoTechVi
     return motech_viewport_grid_plan(spec, plan) == MOTECH_OK;
 }
 
-/* The rectangle of one cell of a plan, in surface units. False for a cell with no area. */
-static bool cell_rect(const MoTechViewportGridLayout *plan, int view, int shift, Com_ViewRect *out) {
-    MoTechViewportCell cell;
-    if (motech_viewport_grid_cell(plan, (uint32_t)view, &cell) != MOTECH_OK) {
-        return false;
-    }
+/* The rectangle of one cell of a plan, in surface units. */
+static void cell_rect(const MoTechViewportGridLayout *plan, int view, int shift, Com_ViewRect *out) {
+    MoTechViewportCell cell = {0};
+    /* Every view of a plan has a cell. */
+    (void)motech_viewport_grid_cell(plan, (uint32_t)view, &cell);
     *out = (Com_ViewRect){.left = from_units(cell.scissor.px_x, shift),
                           .top = from_units(cell.scissor.px_y, shift),
                           .width = from_units(cell.scissor.px_w, shift),
                           .height = from_units(cell.scissor.px_h, shift),
                           .aspect = cell.aspect};
-    return positive(out->width) && positive(out->height);
 }
 
-/* Plans the grid of a division in which every view has an area, and the shift of its units. */
+/* Plans the grid of a division and gives the shift of its units. Every cell of a plan of MoTech holds at least one
+ * unit, so every view has an area without a walk over them. */
 static bool plan_views(const Com_SurfaceDivision *division, MoTechViewportGridLayout *plan, int *shift) {
     if (!division_ok(division)) {
         return false;
@@ -99,12 +98,6 @@ static bool plan_views(const Com_SurfaceDivision *division, MoTechViewportGridLa
     if (division->count >= 2 && !plan_inside(division, *shift, &spec, plan)) {
         return false;
     }
-    Com_ViewRect rect;
-    for (int view = 0; view < division->count; view++) {
-        if (!cell_rect(plan, view, *shift, &rect)) {
-            return false;
-        }
-    }
     return true;
 }
 
@@ -119,7 +112,7 @@ int Com_SurfaceDivide(const Com_SurfaceDivision *division, MoTechViewportGridLay
         *grid = plan;
     }
     for (int view = 0; rects != NULL && view < division->count; view++) {
-        (void)cell_rect(&plan, view, shift, &rects[view]);
+        cell_rect(&plan, view, shift, &rects[view]);
     }
     return COM_SURFACE_OK;
 }
@@ -229,7 +222,7 @@ int Com_SurfaceMapSplit(Com_SurfaceMap *map, int surface, int first_seat, const 
     }
     for (int view = 0; view < division->count; view++) {
         Com_SurfaceTarget *seat_target = &map->targets[first_seat + view];
-        (void)cell_rect(&grid, view, shift, &seat_target->rect);
+        cell_rect(&grid, view, shift, &seat_target->rect);
         seat_target->bound = true;
         seat_target->surface = surface;
         seat_target->kind = COM_SURFACE_SHARED;

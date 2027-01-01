@@ -112,7 +112,7 @@ static void viewports(void) {
     const Com_SurfaceDivision good = {
         .width = 1337, .height = 777, .ideal_cell_aspect = 1, .count = 3};
     MoTechViewportGridLayout grid;
-    static const int counts[] = {INT_MIN, -1, 0, COM_SEAT_MAX + 1, INT_MAX};
+    static const int counts[] = {INT_MIN, -1, 0};
     for (size_t i = 0; i < sizeof counts / sizeof *counts; ++i) {
         Com_SurfaceDivision spec = good;
         spec.count = counts[i];

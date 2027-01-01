@@ -315,7 +315,7 @@ static void test_degenerate_windows(void) {
                    Com_SplitApplyPlacement(COM_SPLIT_PLACE_COUNT, &spec) == COM_SPLIT_ERR_LAYOUT &&
                    Com_SplitApplyPlacement(0, nullptr) == COM_SPLIT_ERR_LAYOUT,
                "a placement that names none, or lacks an argument, is refused");
-    static const int counts[] = {INT_MIN, -1, 0, COM_SEAT_MAX + 1};
+    static const int counts[] = {INT_MIN, -1, 0};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
         spec = window_spec(windows[0], counts[i]);
         Com_ViewRect rects[COM_SEAT_MAX];

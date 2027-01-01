@@ -68,7 +68,9 @@ static struct ScreenMessageOwner *build_owner(Run run, int views) {
     state->active.head = &s_views[0];
     state->word34 = 0;
     state->word38 = 0;
+    List_InitializeIntrusive(&state->rendering.objects, 0, sizeof(void *));
     for (int i = 0; i < views; i++) {
+        List_InitializeIntrusive(&s_views[i].objects, 0, sizeof(void *));
         s_views[i].next = i + 1 < views ? &s_views[i + 1] : nullptr;
         s_views[i].floorSurface = (s32)(1u << (unsigned)i);
         for (int b = 0; b < 2; b++) {

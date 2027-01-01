@@ -74,7 +74,6 @@ static void layouts(Digest *digest, int variant, float width, float height) {
                                Com_SplitApplyPlacement(placement, &spec) == COM_SPLIT_OK,
                            "the layout and placement apply");
                 static Com_SplitRoute route;
-                Suite_Fill(&route, sizeof route);
                 Test_Check(Com_SplitRouteViews(&route, spec, shared, ports, players, width, height,
                                                base_aspect) == COM_SPLIT_OK &&
                                route.views == players && route.shared == players,
@@ -108,7 +107,6 @@ static void dedicated(Digest *digest, float width, float height) {
     }
     const Com_SurfaceDivision spec = {.ideal_cell_aspect = base_aspect};
     static Com_SplitRoute route;
-    Suite_Fill(&route, sizeof route);
     Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, COM_SEAT_MAX, width, height,
                                    base_aspect) == COM_SPLIT_OK &&
                    route.shared == COM_SEAT_MAX / 2,

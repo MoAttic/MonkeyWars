@@ -56,7 +56,7 @@ static void press_on(MwuiNav *nav, int id)
 }
 
 /**
- * Puts the pointer on the row a wheel turned, which takes the focus when it is a plain one.
+ * Puts the pointer on the row a wheel turned, which takes the focus when it is a plain one and the wheel does not scroll the page.
  * @param nav the navigation
  * @param id the row id
  * @param focuses true for a row that takes the focus from the pointer
@@ -518,11 +518,14 @@ static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const 
     case MOTECH_GESTURE_TURN:
         *out = press_selector(nav, boxes, count, theme, scale, on, event->point);
         break;
-    case MOTECH_GESTURE_WHEEL_TURN:
-        wheel_on(nav, id, focuses);
-        if (takes_wheel(find(boxes, count, id)))
+    case MOTECH_GESTURE_WHEEL_TURN: {
+        const bool turns = takes_wheel(find(boxes, count, id));
+        /* Over any other row of an upright page the wheel scrolls the page under the pointer, so the cursor stays. */
+        wheel_on(nav, id, focuses && (turns || boxes[0].node->scrolls != MWUI_SCROLLS_UPRIGHT));
+        if (turns)
             *out = act(MWUI_ACT_ADJUST, id, gesture->turn);
         break;
+    }
     case MOTECH_GESTURE_BACK:
         *out = secondary_on(nav, boxes, count, on);
         break;

@@ -17,7 +17,7 @@ set_source_files_properties(${ovlscene_fixes_units} PROPERTIES
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_property(SOURCE "${game}/OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c"
         "${game}/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c"
-        APPEND PROPERTY COMPILE_OPTIONS "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/call_site_fortify.h")
+        APPEND PROPERTY COMPILE_OPTIONS -include "${CMAKE_CURRENT_SOURCE_DIR}/call_site_fortify.h")
 endif()
 add_executable(test_ovlscene_preview_and_actors_fixes test_ovlscene_preview_and_actors_fixes.c
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c" ${ovlscene_fixes_units})

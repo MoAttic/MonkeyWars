@@ -758,7 +758,7 @@ void IN_SdlEvent(const SDL_Event *event)
     if (!event)
         return;
     screen_tapped(event);
-    if (IN_TouchEvent(event))
+    if (IN_TapEvent(event) || IN_TouchEvent(event))
         return;
     switch (event->type) {
     case SDL_EVENT_KEY_DOWN:

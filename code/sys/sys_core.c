@@ -179,6 +179,8 @@ bool Sys_Init(const Sys_Config *config) {
         if (!SDL_GetHint(SDL_HINT_AUDIO_DRIVER))
             (void)SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
     }
+    /* No menu takes a touch as a click: the support screen reads its fingers itself. */
+    (void)SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     SDL_InitFlags flags = config->headless ? 0 : SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD;
     Com_Note("Sys_Init: SDL_Init begin headless=%s flags=0x%x", config->headless ? "true" : "false", (unsigned)flags);
     if (!SDL_Init(flags))

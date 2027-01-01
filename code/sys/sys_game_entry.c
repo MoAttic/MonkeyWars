@@ -2590,6 +2590,8 @@ static void menu_poll_inputs(void) {
         return;
     }
     const bool taking_input = UI_SceneActive() && !console_is_open();
+    /* The support screen is the one menu that takes a finger. */
+    IN_TapMenu(taking_input && UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_SUPPORT);
     const bool opening = taking_input && !menu_was_taking_input;
     menu_was_taking_input = taking_input;
     name_page_poll();

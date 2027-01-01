@@ -4,7 +4,9 @@
  */
 #include "in_plugin.h"
 
+#include <SDL3/SDL_events.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_video.h>
 #include <stdio.h>
 
 #include "in_actions.h"
@@ -43,6 +45,9 @@ static bool any_button_pending;
 static MoTechPointerEvent pointer_queue[IN_POINTER_QUEUE];
 static size_t pointer_count;
 static uint64_t pointer_serial;
+/* Whether the support screen takes taps, and the finger of the tap in progress. */
+static bool tap_on, tap_held;
+static uint64_t tap_finger;
 
 /**
  * Does nothing. A bound key runs its statement as a console command when pressed, and the held state of the
@@ -183,11 +188,9 @@ static void frame_begin(void)
  * @param button The button of a press or release.
  * @param wheel The signed wheel notches of a wheel event, else 0.
  */
-static void pointer_push(MoTechPointerEventKind kind, MoTechPointerButton button, int wheel)
+static void pointer_push_at(MoTechPointerEventKind kind, MoTechPointerButton button, int wheel, MoTechPointerPoint point)
 {
-    float x = 0.0f, y = 0.0f;
-    (void)SDL_GetMouseState(&x, &y);
-    const MoTechPointerEvent event = {.serial = ++pointer_serial, .kind = kind, .button = button, .point = {x, y}, .wheel = wheel};
+    const MoTechPointerEvent event = {.serial = ++pointer_serial, .kind = kind, .button = button, .point = point, .wheel = wheel};
     if (kind == MOTECH_POINTER_MOVE && pointer_count > 0 && pointer_queue[pointer_count - 1].kind == MOTECH_POINTER_MOVE) {
         pointer_queue[pointer_count - 1] = event;
         return;
@@ -197,6 +200,55 @@ static void pointer_push(MoTechPointerEventKind kind, MoTechPointerButton button
         return;
     }
     pointer_queue[pointer_count++] = event;
+}
+
+/**
+ * Queues one pointer event where the mouse is.
+ * @param kind The event kind.
+ * @param button The button of a press or release.
+ * @param wheel The signed wheel notches of a wheel event, else 0.
+ */
+static void pointer_push(MoTechPointerEventKind kind, MoTechPointerButton button, int wheel)
+{
+    MoTechPointerPoint point = {0.0f, 0.0f};
+    (void)SDL_GetMouseState(&point.x, &point.y);
+    pointer_push_at(kind, button, wheel, point);
+}
+
+void IN_TapMenu(bool on)
+{
+    tap_on = on;
+    tap_held = tap_held && on;
+}
+
+bool IN_TapFinger(uint64_t finger, MoTechPointerPoint point, MoTechPointerEventKind kind)
+{
+    if (!tap_on)
+        return false;
+    const bool press = kind == MOTECH_POINTER_PRESS;
+    const bool mine = press ? !tap_held : tap_held && tap_finger == finger;
+    if (mine) {
+        tap_held = press;
+        tap_finger = finger;
+        pointer_push_at(kind, MOTECH_POINTER_PRIMARY, 0, point);
+    }
+    return true;
+}
+
+bool IN_TapEvent(const union SDL_Event *event)
+{
+    if (!tap_on || !event)
+        return false;
+    const bool down = event->type == SDL_EVENT_FINGER_DOWN;
+    const bool canceled = event->type == SDL_EVENT_FINGER_CANCELED;
+    if (!down && !canceled && event->type != SDL_EVENT_FINGER_UP)
+        return false;
+    MoTechPointerPoint point = {-1.0f, -1.0f};
+    SDL_Window *window = canceled ? nullptr : SDL_GetWindowFromID(event->tfinger.windowID);
+    int width = 0, height = 0;
+    if (window && SDL_GetWindowSize(window, &width, &height))
+        point = (MoTechPointerPoint){event->tfinger.x * (float)width, event->tfinger.y * (float)height};
+    return IN_TapFinger(event->tfinger.fingerID, point, down ? MOTECH_POINTER_PRESS : MOTECH_POINTER_RELEASE);
 }
 
 /**

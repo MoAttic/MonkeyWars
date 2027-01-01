@@ -80,7 +80,6 @@ static void route_stderr_to_logcat(void) {
 }
 
 static int run_game(int argc, char **argv) {
-    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     const int result = Sys_Main(argc, argv);
     SDL_Log("game: exit %d", result);
     return result;

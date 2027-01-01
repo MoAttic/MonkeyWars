@@ -6,6 +6,7 @@
 #include <stdlib.h>
 
 #include "in_actions.h"
+#include "in_plugin.h"
 #include "in_sdl.h"
 #include "in_test_support.h"
 #include "in_touch.h"
@@ -259,11 +260,38 @@ static int each_size(const TestMatrixSize *size, void *user)
 }
 
 /**
+ * Taps reach the menu pointer on the support screen alone: off, a finger queues nothing. On, one finger presses where it
+ * goes down and releases where it comes up, and a second finger does nothing.
+ */
+static void support_taps(void)
+{
+    MoTechPointerEvent out[IN_POINTER_QUEUE];
+    const MoTechPointerPoint down = {10.0f, 20.0f}, up = {30.0f, 40.0f};
+    (void)IN_DrainPointerEvents(out, IN_POINTER_QUEUE);
+    IN_TapMenu(false);
+    TEST_CHECK(!IN_TapFinger(1, down, MOTECH_POINTER_PRESS) && !IN_TapFinger(1, down, MOTECH_POINTER_RELEASE));
+    TEST_CHECK(!IN_TapEvent(&(SDL_Event){.type = SDL_EVENT_FINGER_DOWN}));
+    TEST_CHECK(IN_DrainPointerEvents(out, IN_POINTER_QUEUE) == 0);
+    IN_TapMenu(true);
+    TEST_CHECK(IN_TapFinger(1, down, MOTECH_POINTER_PRESS) && IN_TapFinger(2, up, MOTECH_POINTER_PRESS));
+    TEST_CHECK(IN_TapFinger(2, up, MOTECH_POINTER_RELEASE) && IN_TapFinger(1, up, MOTECH_POINTER_RELEASE));
+    TEST_CHECK(IN_DrainPointerEvents(out, IN_POINTER_QUEUE) == 2);
+    TEST_CHECK(out[0].kind == MOTECH_POINTER_PRESS && out[0].point.x == down.x && out[0].point.y == down.y);
+    TEST_CHECK(out[1].kind == MOTECH_POINTER_RELEASE && out[1].point.x == up.x && out[1].point.y == up.y);
+    TEST_CHECK(IN_TapEvent(&(SDL_Event){.type = SDL_EVENT_FINGER_DOWN}));
+    TEST_CHECK(IN_TapEvent(&(SDL_Event){.type = SDL_EVENT_FINGER_CANCELED}));
+    TEST_CHECK(IN_DrainPointerEvents(out, IN_POINTER_QUEUE) == 2 && out[1].point.x < 0.0f);
+    TEST_CHECK(!IN_TapEvent(&(SDL_Event){.type = SDL_EVENT_KEY_DOWN}));
+    IN_TapMenu(false);
+}
+
+/**
  * Runs the bridge tests.
  * @return Zero when every check held.
  */
 int main(void)
 {
+    support_taps();
     registry = motech_cvar_registry_create();
     TEST_CHECK(registry && IN_TuneRegister(registry) == MOTECH_OK);
     TEST_CHECK(IN_TuneGet(0, IN_TUNE_TOUCH) == 0);

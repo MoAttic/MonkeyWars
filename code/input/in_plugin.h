@@ -105,6 +105,30 @@ enum { IN_POINTER_QUEUE = 64 };
  */
 size_t IN_DrainPointerEvents(MoTechPointerEvent *out, size_t capacity);
 
+/**
+ * Lets finger taps press rows through the menu pointer, or shuts that again. Only the support screen turns it on, so every
+ * other menu stays without touch. Shutting it forgets a tap in progress.
+ * @param on True while the support screen is the top menu.
+ */
+void IN_TapMenu(bool on);
+
+/**
+ * Takes one finger of a tap on the support screen. A finger that goes down queues a primary press at its point and the same
+ * finger coming up queues the release there, so a row is pressed only when both lie on it. One finger taps at a time.
+ * @param finger Finger id.
+ * @param point Position in window units.
+ * @param kind MOTECH_POINTER_PRESS when the finger goes down and MOTECH_POINTER_RELEASE when it comes up.
+ * @return True when taps are on, whether or not this finger queued an event.
+ */
+bool IN_TapFinger(uint64_t finger, MoTechPointerPoint point, MoTechPointerEventKind kind);
+
+/**
+ * Takes one SDL event when it is a finger event and taps are on. A canceled finger comes up off the window, on no row.
+ * @param event The event as SDL delivered it.
+ * @return True for a finger event while taps are on, false for any other event.
+ */
+bool IN_TapEvent(const union SDL_Event *event);
+
 /** What a key types into a text entry. */
 typedef enum IN_TypedKey { IN_TYPED_CHAR, IN_TYPED_BACKSPACE, IN_TYPED_CONFIRM, IN_TYPED_CANCEL } IN_TypedKey;
 

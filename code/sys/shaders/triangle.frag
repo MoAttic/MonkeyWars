@@ -64,9 +64,9 @@ RW_VARYING_IN(2) vec2 vertex_clip;
 RW_VARYING_IN(3) float vertex_fog;
 RW_VARYING_IN(4) vec3 vertex_world;
 RW_VARYING_IN(5) vec3 vertex_normal;
-RW_SAMPLER(2, 0) sampler2D color_texture;
+RW_SAMPLER(2, 0) mediump sampler2D color_texture;
 /* The image that the one of the surface fades into (fade.x). */
-RW_SAMPLER(2, 5) sampler2D next_texture;
+RW_SAMPLER(2, 5) mediump sampler2D next_texture;
 #if RW_HAS_SURFACE
 /* The depth of the solid surfaces of the scene, of the size of the target, for a draw that fades near them (soft). */
 RW_SAMPLER(2, 7) sampler2D scene_depth;
@@ -196,23 +196,25 @@ float motech_light_visibility(int light) {
 RW_FRAG_OUT
 #if RW_HAS_SURFACE
 /* The legacy three point filter, as the interpreter has it. The sampler is by point when this runs. */
-vec4 three_point_tap(sampler2D image, vec2 coord, vec2 off, vec2 size) { return RW_SAMPLE(image, coord - off / size); }
-vec4 filter3point(sampler2D image, vec2 size, vec2 coord) {
+mediump vec4 three_point_tap(mediump sampler2D image, vec2 coord, vec2 off, vec2 size) { return RW_SAMPLE(image, coord - off / size); }
+mediump vec4 filter3point(mediump sampler2D image, vec2 size, vec2 coord) {
     vec2 offset = fract(coord * size - vec2(0.5));
     offset -= step(1.0, offset.x + offset.y);
-    vec4 c0 = three_point_tap(image, coord, offset, size);
-    vec4 c1 = three_point_tap(image, coord, vec2(offset.x - sign(offset.x), offset.y), size);
-    vec4 c2 = three_point_tap(image, coord, vec2(offset.x, offset.y - sign(offset.y)), size);
-    return c0 + abs(offset.x) * (c1 - c0) + abs(offset.y) * (c2 - c0);
+    mediump vec4 c0 = three_point_tap(image, coord, offset, size);
+    mediump vec4 c1 = three_point_tap(image, coord, vec2(offset.x - sign(offset.x), offset.y), size);
+    mediump vec4 c2 = three_point_tap(image, coord, vec2(offset.x, offset.y - sign(offset.y)), size);
+    mediump vec2 share = abs(offset);
+    return c0 + share.x * (c1 - c0) + share.y * (c2 - c0);
 }
 /* The texel of the surface, faded into that of the next image. Colour and alpha mix alike and before the combiner, so a
  * texture that holds only a shape in its alpha, or only a brightness, fades as one that holds a picture. */
 vec4 surface_texel(vec2 coord) {
     bool three_point = RW_STATE_HARD > 0.5;
-    vec4 here = three_point ? filter3point(color_texture, RW_IMAGE_SIZE, coord) : RW_SAMPLE(color_texture, coord);
+    mediump vec4 here = three_point ? filter3point(color_texture, RW_IMAGE_SIZE, coord) : RW_SAMPLE(color_texture, coord);
     if (RW_STATE_FADE <= 0.0) return here;
-    vec4 next = three_point ? filter3point(next_texture, RW_NEXT_SIZE, coord) : RW_SAMPLE(next_texture, coord);
-    return mix(here, next, RW_STATE_FADE);
+    mediump vec4 next = three_point ? filter3point(next_texture, RW_NEXT_SIZE, coord) : RW_SAMPLE(next_texture, coord);
+    mediump float share = RW_STATE_FADE;
+    return mix(here, next, share);
 }
 #endif
 #if RW_HAS_GLYPH
@@ -544,8 +546,8 @@ vec3 weapon_floor(vec3 color, vec3 tex) {
     return mix(least + color * color / (4.0 * least), color, step(2.0 * least, color));
 }
 /* The piecewise sRGB curve, both ways. */
-vec3 to_linear(vec3 c) { return mix(c / 12.92, pow((c + vec3(0.055)) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
-vec3 to_screen(vec3 c) {
+mediump vec3 to_linear(mediump vec3 c) { return mix(c / 12.92, pow((c + vec3(0.055)) / 1.055, vec3(2.4)), step(vec3(0.04045), c)); }
+mediump vec3 to_screen(mediump vec3 c) {
     c = clamp(c, 0.0, 1.0);
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - vec3(0.055), step(vec3(0.0031308), c));
 }
@@ -803,10 +805,10 @@ vec3 rig_weapon(vec3 light, vec4 tex, vec3 shaded) {
 }
 #endif
 /* What lit_surface gives a baked wall that no light reaches. */
-vec3 quiet_wall(vec4 tex, vec3 shaded) {
-    vec3 stored = textureLod(bake_light, vertex_color.rg, 0.0).rgb;
+mediump vec3 quiet_wall(mediump vec4 tex, mediump vec3 shaded) {
+    mediump vec3 stored = textureLod(bake_light, vertex_color.rg, 0.0).rgb;
     vec3 around = stored * stored * material.level.z;
-    vec3 albedo = material.combiner.x < 0.5 ? tex.rgb : shaded;
+    mediump vec3 albedo = material.combiner.x < 0.5 ? tex.rgb : shaded;
     albedo = to_linear(mix(albedo, material.tint.rgb, material.tint.a));
     return to_screen(motech_light_bend(albedo * around * material.level.y, material.rig_ground.w));
 }
@@ -815,8 +817,8 @@ vec3 quiet_wall(vec4 tex, vec3 shaded) {
 /* The legacy combiner, whose selectors the host has resolved for the draw (motech/combiner.h). */
 vec4 motech_combine_at(int row) { return material.forms[row]; }
 /* MOTECH_COMBINER */
-vec4 combine_modes(vec4 tex, vec4 shade) {
-    vec4 comb = motech_combine(0, tex, shade, vec4(0.0));
+mediump vec4 combine_modes(mediump vec4 tex, mediump vec4 shade) {
+    mediump vec4 comb = motech_combine(0, tex, shade, vec4(0.0));
     return RW_STATE_TWO_CYCLE > 0.5 ? motech_combine(10, tex, shade, comb) : comb;
 }
 #elif RW_HAS_PROGRAM
@@ -855,7 +857,7 @@ vec4 combine_cycle(vec4 rgb, vec4 alpha, vec4 tex, vec4 shade, vec4 comb) {
               combine_alpha_input(int(alpha.w), tex, shade, comb);
     return clamp(vec4(color, a), 0.0, 1.0);
 }
-vec4 combine_modes(vec4 tex, vec4 shade) {
+mediump vec4 combine_modes(mediump vec4 tex, mediump vec4 shade) {
     vec4 comb = combine_cycle(RW_STATE_COLOR_1, RW_STATE_ALPHA_1, tex, shade, vec4(0.0));
     if (RW_STATE_TWO_CYCLE > 0.5) comb = combine_cycle(RW_STATE_COLOR_2, RW_STATE_ALPHA_2, tex, shade, comb);
     return comb;
@@ -894,7 +896,7 @@ void main() {
 #else
 void main() {
 #if RW_ROLE > 0 && RW_ROLE < 4
-    vec3 light = role_light();
+    mediump vec3 light = role_light();
 #elif RW_ROLE == 9
     vec3 light = rig_weapon_light();
 #elif RW_HAS_LIGHTS && RW_VARIANT != 8
@@ -922,16 +924,16 @@ void main() {
 #if RW_HAS_LIGHTS && RW_VARIANT != 8 && RW_ROLE == 0
     vec4 tex = kept_texel;
 #else
-    vec4 tex = surface_texel(vertex_uv * RW_STATE_SHIFT);
+    mediump vec4 tex = surface_texel(vertex_uv * RW_STATE_SHIFT);
 #endif
-    vec4 shade = vertex_color;
+    mediump vec4 shade = vertex_color;
 #if RW_HAS_LIGHTS
     /* A baked wall keeps its place in the images in the red and green of its vertex colour. That place is no shade: the bake
      * is its light, so every combiner reads a white shade. Or a colour mixed by program, as a liquid's, loses a channel by
      * where it happens to lie in the images. */
     if (material.level.x > 0.5 && is_baked()) shade.rgb = vec3(1.0);
 #endif
-    vec4 shaded;
+    mediump vec4 shaded;
     if (RW_STATE_COMBINER < 0.5) {
         shaded = tex * shade;
     } else if (RW_STATE_COMBINER < 1.5) {
@@ -950,11 +952,13 @@ void main() {
     shaded.rgb = mix(shaded.rgb, material.tint.rgb, RW_STATE_TINT);
 #if RW_HAS_COMPARE
     if (RW_STATE_COMPARE > 0.5) {
+        /* Rounded as the alpha is, or a surface whose alpha is the cutoff itself would drop as a whole. */
+        mediump float cutoff = material.parameters.x;
         if (RW_STATE_COMPARE < 1.5) {
-            if (shaded.a < material.parameters.x)
+            if (shaded.a < cutoff)
                 discard;
         } else if (RW_STATE_COMPARE < 2.5) {
-            if (shaded.a >= material.parameters.x)
+            if (shaded.a >= cutoff)
                 discard;
         } else if (shaded.a < pixel_noise()) {
             discard;
@@ -967,7 +971,7 @@ void main() {
     shaded.rgb = rig_weapon(light, tex, shaded.rgb);
 #elif RW_ROLE > 0 && RW_ROLE < 4
     /* A colour that no texture gives takes the tint once more, as in lit_surface. */
-    vec3 albedo = mix(shaded.rgb, material.tint.rgb, RW_STATE_COMBINER < 0.5 ? 0.0 : material.tint.a);
+    mediump vec3 albedo = mix(shaded.rgb, material.tint.rgb, RW_STATE_COMBINER < 0.5 ? 0.0 : material.tint.a);
     shaded.rgb = to_screen(motech_light_bend(to_linear(albedo) * light, surface_ceiling()));
 #elif RW_HAS_LIGHTS
     if (takes_light) shaded.rgb = lit_surface(path, light, tex, shaded.rgb);
@@ -978,7 +982,7 @@ void main() {
 #endif
     /* One fog for both lighting modes. The host states the mode, the colour and the range (Sys_GpuFogUniforms). */
     if (RW_STATE_FOG > 0.5) {
-        float factor;
+        mediump float factor;
         if (RW_STATE_FOG > 1.5 && RW_STATE_FOG < 2.5) {
             factor = clamp(vertex_fog, 0.0, 1.0);
         } else {

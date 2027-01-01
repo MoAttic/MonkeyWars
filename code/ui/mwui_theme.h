@@ -56,7 +56,8 @@ typedef enum {
     MWUI_COLOR_PAUSE_TINT,     /* black over the whole target of a pause screen, at the measured native alpha */
     MWUI_COLOR_PAUSE_TEXT,     /* the tint of a pause row, white: the gold is in the archive glyphs */
     MWUI_COLOR_PAUSE_TEXT_DISABLED, /* the tint 0xE8DABC at alpha 160 of a pause row the game switched off */
-    MWUI_COLOR_GOLD,           /* the gold of the lines and tick boxes the archive draws as fills. Never a line around an option */
+    MWUI_COLOR_PAUSE_FOCUS,    /* the transparent white box under the focused pause row */
+    MWUI_COLOR_GOLD,        /* the gold of the lines and tick boxes the archive draws as fills. Never a line around an option */
     MWUI_COLOR_GLASS_TEXT,       /* the words of a row of glass */
     MWUI_COLOR_GLASS_TEXT_FOCUS, /* the words of the focused row of glass */
     MWUI_COLOR_GLASS_TEXT_DISABLED, /* the words of a row of glass the screen greys */

@@ -54,6 +54,7 @@ static const MwuiTheme k_shared = {
             /* The gold of the pause text is in the archive glyph bitmaps, so the tint is white. */
             [MWUI_COLOR_PAUSE_TEXT] = 0xFFFFFFFFu,
             [MWUI_COLOR_PAUSE_TEXT_DISABLED] = 0xA0E8DABCu,
+            [MWUI_COLOR_PAUSE_FOCUS] = 0x15FFFFFFu,
             [MWUI_COLOR_GOLD] = 0xFFEE9C00u,
             /* The words of the glass: the amber of the original, lighter and less yellow, so the low rows read over the stone. */
             [MWUI_COLOR_GLASS_TEXT] = 0xFFA67E46u,
@@ -144,7 +145,7 @@ static const char *const k_color_names[MWUI_COLOR_COUNT] = {"text", "text_focus"
                                                             "text_subtle", "backdrop_dim", "rim", "fade",
                                                             "row", "row_focus", "row_disabled",
                                                             "pause_tint", "pause_text", "pause_text_disabled",
-                                                            "gold", "glass_text", "glass_text_focus",
+                                                            "pause_focus", "gold", "glass_text", "glass_text_focus",
                                                             "glass_text_disabled", "refusal"};
 
 /* A skin with a pack path names it once: every earlier skin with the same path is reported. */

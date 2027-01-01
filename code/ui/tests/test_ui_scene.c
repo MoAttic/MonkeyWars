@@ -1624,7 +1624,9 @@ static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, co
     int bar_at = -1, first_glyph = -1, white = 0, dim = 0;
     for (int i = 0; i < rec.count; ++i) {
         const Draw *d = &rec.log[i];
-        if (d->pixels == skin_px[MWUI_SKIN_BUTTON_FOCUS] && near(d->dst.x, row.x0 * 640.0f, 0.5f) && near(d->dst.y, row.y0 * 480.0f, 0.5f))
+        static const uint8_t box[4] = {255, 255, 255, 0x15};
+        if (d->pixels == nullptr && memcmp(d->color, box, 4) == 0 && near(d->dst.x, row.x0 * 640.0f, 0.5f) &&
+            near(d->dst.y, row.y0 * 480.0f, 0.5f))
             bar_at = i;
         if (d->pixels == white_px) {
             first_glyph = first_glyph < 0 ? i : first_glyph;
@@ -1636,9 +1638,9 @@ static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, co
                d->color[3] == (uint8_t)(theme->color[MWUI_COLOR_PAUSE_TEXT_DISABLED] >> 24u);
     }
     Test_Check(white == 2 * (int)strlen("GOBACK") && dim > 0, "two rows read from the white bank and the disabled one dim");
-    Test_Check(bar_at >= 0 && bar_at < first_glyph, "the focused row has the yellow background under its words");
-    Test_Check(drawn(skin_px[MWUI_SKIN_BUTTON]) == 0 && drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) == 1 && drawn(skin_px[MWUI_SKIN_FOCUS_BAR]) > 0,
-               "and no other pause row wears anything");
+    Test_Check(bar_at >= 0 && bar_at < first_glyph, "the focused row has a transparent white box under its words");
+    Test_Check(drawn(skin_px[MWUI_SKIN_BUTTON]) == 0 && drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) == 0 && drawn(skin_px[MWUI_SKIN_FOCUS_BAR]) == 0,
+               "and no pause row wears a yellow skin");
     UI_SceneClearAll();
 }
 

@@ -59,6 +59,7 @@ typedef struct Recorder {
     MoTechRect backing;      /* the last backing slice's rectangle */
     int dim_glyphs;          /* glyph quads that are not white at alpha 255 */
     int highlights;          /* rows with the yellow background */
+    int white_boxes;         /* flat quads of transparent white, the hover box of a pause row */
     int sweep_quads;         /* pictures of the match start wipe */
     int black_quads;         /* flat opaque black quads that cover the whole target */
     bool cover_last;         /* the newest draw belongs to the wipe */
@@ -185,6 +186,8 @@ static int r_quad(void *self, const MoTechQuad *q)
         if (q->color.r == (uint8_t)(tint >> 16u) && q->color.g == (uint8_t)(tint >> 8u) && q->color.b == (uint8_t)tint &&
             q->color.a == (uint8_t)(tint >> 24u))
             ++r->tint_quads;
+    } else if (q->image == nullptr) {
+        r->white_boxes += q->color.r == 255 && q->color.g == 255 && q->color.b == 255 && q->color.a == 0x15;
     }
     return MOTECH_OK;
 }
@@ -825,8 +828,8 @@ int main(void)
                 draw_frame_at(w, h);
                 Test_Check(rec.tint_quads == 1, "the pause tint covers the whole target once");
                 Test_Check(rec.rock_quads == 0, "a pause screen never draws the rock");
-                Test_Check(rec.slices == 2 && rec.backing_slices == 1 && rec.highlights == 1,
-                           "the one backing and the yellow background of the focused row are drawn: no frame and no button");
+                Test_Check(rec.slices == 1 && rec.backing_slices == 1 && rec.highlights == 0,
+                           "the only skin drawn is the one backing: no frame, yellow background or button");
                 Test_Check(rec.dim_glyphs == 0, "every pause word draws white at full alpha");
                 UI_SceneRow rows[16];
                 const int count = UI_SceneRows(UI_LAYER_MENU, rows, 16);
@@ -848,6 +851,7 @@ int main(void)
                                    fabsf(rec.backing.x + rec.backing.w - (x1 + pad.x * scale)) <= tol &&
                                    fabsf(rec.backing.y + rec.backing.h - (y1 + pad.y * scale)) <= tol,
                                "the root's backing is its rows box plus the pad, to the pixel");
+                    Test_Check(rec.white_boxes == 1, "the focused row has one transparent white box under its words");
                 }
             }
         }

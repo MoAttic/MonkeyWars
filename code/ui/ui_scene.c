@@ -3721,8 +3721,8 @@ static int draw_round_bar(const Paint *paint, const MoTechRendererApi *r, const 
 }
 
 /**
- * Draws the highlight of a row: the yellow background and the light over it, which pulse together. Every row that has a highlight, with
- * a skin, bare, in glass or on the pause menu, shows this one or the bar with round ends, and none has a line around it.
+ * Draws the highlight of a row. On a pause scene it is a transparent white box that stands still. Elsewhere it is the yellow background
+ * and the light over it, which pulse together, or the bar with round ends. None has a line around it.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -3730,9 +3730,14 @@ static int draw_round_bar(const Paint *paint, const MoTechRendererApi *r, const 
  */
 static int draw_highlight(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box)
 {
+    const MwuiTheme *theme = paint->scene->theme;
+    if (paint->scene->backdrop == UI_BACKDROP_PAUSE) {
+        MoTechColor white = color_of(theme->color[MWUI_COLOR_PAUSE_FOCUS]);
+        white.a = blend_alpha(white.a, box->node);
+        return draw_solid(r, box->rect, white);
+    }
     if (box->node->round)
         return draw_round_bar(paint, r, box);
-    const MwuiTheme *theme = paint->scene->theme;
     const uint8_t alpha = blend_alpha(paint->pulse, box->node);
     const int status = draw_skin(paint->assets, r, theme, MWUI_SKIN_FOCUS_BAR, box->rect, paint->scale, alpha);
     if (status != MOTECH_OK)

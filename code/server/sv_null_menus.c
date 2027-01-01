@@ -388,46 +388,7 @@ int UI_ScreenImageRemove(const char *key) {
 }
 
 /**
- * Tells that no mod pack showcase is open.
- *
- * @param out Not written.
- * @return False.
- */
-bool PackScreen_Shown(PackScreenShown *out) {
-    (void)out;
-    return false;
-}
-
-/**
- * Keeps no plan picture.
- *
- * @param level Not read.
- * @param stands Not read.
- * @return False.
- */
-bool PackScreen_PlanStands(uint32_t level, bool stands) {
-    (void)level;
-    (void)stands;
-    return false;
-}
-
-/**
- * Refuses the place of the weapon of the showcase.
- *
- * @param target_w Not read.
- * @param target_h Not read.
- * @param out Not written.
- * @return MOTECH_ERR_UNSUPPORTED.
- */
-int PackScreen_WeaponPicture(float target_w, float target_h, MwuiRect *out) {
-    (void)target_w;
-    (void)target_h;
-    (void)out;
-    return MOTECH_ERR_UNSUPPORTED;
-}
-
-/**
- * Refuses a row of the showcase.
+ * Refuses a row of the page of a content pack.
  *
  * @param action Not read.
  * @return MOTECH_ERR_UNSUPPORTED.

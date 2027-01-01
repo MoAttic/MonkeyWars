@@ -1424,10 +1424,6 @@ static bool view_of(int node_id, BayView *out) {
         *out = (BayView){.widen = &k_honors_widen, .cells = s_state.career_bay, .hold = MWUI_HOLD_LEFT};
         return true;
     }
-    if (UI_SelectIdPlace(node_id, UI_SELECT_ID_PACK_VIEW, SELECT_CORNERS) >= 0) { /* under the title of the pack, in a bay that keeps its width */
-        *out = BayView_Console((MwuiCells){18, 29, 66, 65}, true, false);
-        return true;
-    }
     return WeaponSelect_View(node_id, out);
 }
 

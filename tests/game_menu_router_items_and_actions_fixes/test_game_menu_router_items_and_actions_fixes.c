@@ -27,6 +27,7 @@
 #include "motech/status.h"
 #include "ui/binding_menu.h"
 #include "ui/screens/options_rows.h"
+#include "ui/screens/pack_screen.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/players_state.h"
 #include "ui/screens/select_corners.h"
@@ -35,6 +36,12 @@
 #include "ui/ui_screen.h"
 
 #include "../test_check.h"
+
+/** Takes the actions of the page of a content pack, which no check here sends. */
+int PackScreen_Action(const MwuiAction *action) {
+    (void)action;
+    return MOTECH_OK;
+}
 
 extern void Items_SetDefaultPlayerName(unsigned char *record);
 extern void Batch_InitEntryBatch(void *batch, int *entries, int count);

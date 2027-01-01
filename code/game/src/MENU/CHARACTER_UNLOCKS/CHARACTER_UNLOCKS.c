@@ -163,12 +163,6 @@ void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
     s_tree_view = UI_SELECT_ID_TREE_VIEW;
 }
 
-void Menu_ShowPackFighter(BayFighter fighter) {
-    s_tree_fighters[0] = fighter;
-    s_tree_fighters[1] = (BayFighter){0};
-    s_tree_view = UI_SELECT_ID_PACK_VIEW;
-}
-
 void Menu_ShowCareerFighter(BayFighter fighter) {
     s_tree_fighters[0] = fighter;
     s_tree_fighters[1] = (BayFighter){0};

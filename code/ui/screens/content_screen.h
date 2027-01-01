@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Content Options, the page under Options for what the game plays with. Its selector turns between two tabs: Mods &
- *         Expansions, whose rows are those of expansions_screen.h, and Controller Pak, which shows the pak in the controller of
+ * @module Content Options, the page under Options for what the game plays with. Its selector turns between two tabs: Content
+ *         Packs, whose rows are those of expansions_screen.h, and Controller Pak, which shows the pak in the controller of
  *         each player, plugs another one of the shelf, copies one in from anywhere and unplugs it.
  */
 #ifndef UI_SCREENS_CONTENT_SCREEN_H
@@ -20,7 +20,7 @@ extern "C" {
 /** Screen owner id registered in screens.h and linked from Options (20001). */
 #define CONTENT_SCREEN_OWNER 20035
 
-/** The rows of the page. EXPANSIONS_ROW_REFRESH comes before them and the packs, EXPANSIONS_ROW_PACK and on, after them. */
+/** The rows of the page. EXPANSIONS_ROW_RAGE_WARS comes before them and the packs, EXPANSIONS_ROW_PACK and on, after them. */
 enum {
     CONTENT_ROW_BACK = 2,
     CONTENT_ROW_TAB,

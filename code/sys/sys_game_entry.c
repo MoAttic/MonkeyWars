@@ -1254,7 +1254,7 @@ static bool console_match_in_play(void) {
     return Runner_MatchInPlay() != 0;
 }
 
-/** Tells the pack command whether the top of the menu is a page the showcase may open over. */
+/** Tells the pack command whether the top of the menu is a page that of a pack may open over. */
 static bool console_at_menu(void) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     return top == TITLE_OWNER_MAIN || top == TITLE_OWNER_PRESS || top == PACK_SCREEN_OWNER;
@@ -1441,7 +1441,7 @@ static void drop_reads(void) {
 
 static int register_pack_cues(void);
 
-/** Takes a turn of the Mods & Expansions tab or of the console: the next frame reloads the packs. */
+/** Takes a turn of the Content Packs tab or of the console: the next frame reloads the packs. */
 static void packs_turned(void *user) {
     (void)user;
     SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
@@ -1495,9 +1495,9 @@ static int hot_reload_vfs(const char *fs_game) {
     /* Content Options was built before the remount and lists what was mounted then. */
     if (UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER && UI_ScreenRefresh(CONTENT_SCREEN_OWNER) != MOTECH_OK)
         (void)fprintf(stderr, "vfs: Content Options did not refresh\n");
-    /* The showcase was built from the pack as it was. */
+    /* The page of a pack was built from the pack as it was. */
     if (UI_ScreenTop(UI_LAYER_MENU) == PACK_SCREEN_OWNER && UI_ScreenClose(PACK_SCREEN_OWNER) != MOTECH_OK)
-        (void)fprintf(stderr, "vfs: the showcase did not close\n");
+        (void)fprintf(stderr, "vfs: the page of the pack did not close\n");
     (void)fprintf(stderr, "vfs: live hot-reload complete (mod=%s)\n", active_fs_game[0] ? active_fs_game : "vanilla");
     return MOTECH_OK;
 }
@@ -1799,25 +1799,6 @@ static bool live_start(void) {
     return true;
 }
 
-typedef struct {
-    uint64_t last_ns, cost_ns; /* when the last frame ended and what it took */
-    char caption[SYS_BOOT_TEXT_MAX + 1];
-} BackdropProgressState;
-
-static void backdrop_progress_cb(float frac, const char *stage, void *ctx) {
-    BackdropProgressState *st = (BackdropProgressState *)ctx;
-    const uint64_t now = Sys_Nanoseconds();
-    if (!sys_boot_frame_due(now, st->last_ns, st->cost_ns))
-        return;
-    UI_ProgressOverlaySet(true, frac, st->caption);
-    UI_ProgressOverlayLive(stage, now / 1000000u);
-    /* Pump one UI frame over the live rock backdrop so extraction animates smoothly over the menu! */
-    SDL_PumpEvents();
-    (void)motech_engine_advance(engine, 0.0);
-    st->last_ns = Sys_Nanoseconds();
-    st->cost_ns = st->last_ns > now ? st->last_ns - now : 0;
-}
-
 /**
  * Makes the file pickers follow the com_noDialog cvar as it stands now.
  */
@@ -1873,23 +1854,7 @@ static int pak_settings_save(void) {
     return motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
 }
 
-/** Builds the game packs of the ROMs put into the roms folder since the launch, as the launch does, behind the loading bar.
- * Example mods wait for the next launch. */
-static void import_pending_roms(void) {
-    const InstPackImporter importer = inst_ragewars_importer(&inst_game);
-    const char *extra = extra_rom_dir();
-    if (!inst_inbox_has_pending(user_dir, extra, &importer, 1))
-        return;
-    BackdropProgressState prog = {0};
-    Com_Text(prog.caption, sizeof prog.caption, "Extracting");
-    UI_ProgressOverlaySet(true, 0.0f, prog.caption);
-    InstInboxResult res = {0};
-    if (inst_inbox_process(user_dir, extra, &importer, 1, backdrop_progress_cb, &prog, &res) != 0)
-        (void)fprintf(stderr, "%s: %s\n", inst_game.game, res.error);
-    UI_ProgressOverlaySet(false, 0.0f, nullptr);
-}
-
-/** Reads a row of the Mods & Expansions tab. A match keeps its packs, so no row turns while one plays. */
+/** Reads a row of the Content Packs tab. A match keeps its packs, so no row turns while one plays. */
 static bool expansions_entry(void *ctx, size_t index, ExpansionsEntry *out) {
     (void)ctx;
     Pack_ShelfEntry entry;
@@ -1899,11 +1864,18 @@ static bool expansions_entry(void *ctx, size_t index, ExpansionsEntry *out) {
     return true;
 }
 
-/** Opens the showcase of the pack of a row of the tab. A mod, a pack that is off and one with nothing to show have none. */
+/** Opens the page of the pack or mod of a row of the tab. The mods follow the additive packs, as Pack_ShelfAt lists them, and the
+ * first choice of the mod list is the game with no mod. */
 static bool expansions_open(void *ctx, size_t index) {
     (void)ctx;
     const Pack_Additive *pack = Pack_AdditiveAt(index);
-    return pack && PackScreen_Open(pack->id, PACK_PART_COUNT, nullptr) == MOTECH_OK;
+    return PackScreen_Open(pack ? pack->id : Mods_Id((int)(index - Pack_AdditiveCount()) + 1)) == MOTECH_OK;
+}
+
+/** Opens the page of Rage Wars. */
+static bool expansions_open_rage_wars(void *ctx) {
+    (void)ctx;
+    return PackScreen_Open(PACK_RAGE_WARS_ID) == MOTECH_OK;
 }
 
 /** Turns a pack or mod and saves the choice. The settings it writes make the next frame reload the packs. */
@@ -1913,13 +1885,7 @@ static void expansions_turn(void *ctx, size_t index, bool on) {
     if (status == MOTECH_OK)
         status = motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
     if (status != MOTECH_OK)
-        (void)fprintf(stderr, "mods screen: the choice is not kept: %s\n", motech_status_name(status));
-}
-
-static void expansions_refresh(void *ctx) {
-    (void)ctx;
-    import_pending_roms();
-    SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS); /* the next frame remounts, which takes the new packs */
+        (void)fprintf(stderr, "content packs: the choice is not kept: %s\n", motech_status_name(status));
 }
 
 static void menu_poll_inputs(void);
@@ -2246,8 +2212,8 @@ static int bind_assets(void) {
     const ExpansionsHooks exp_hooks = {
         .entry = expansions_entry,
         .open = expansions_open,
+        .open_rage_wars = expansions_open_rage_wars,
         .turn = expansions_turn,
-        .refresh = expansions_refresh,
         .ctx = nullptr,
     };
     Expansions_Bind(&exp_hooks);

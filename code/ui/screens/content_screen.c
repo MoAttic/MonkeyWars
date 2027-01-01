@@ -146,7 +146,7 @@ const char *Content_Words(void *state, const char *key)
     /* The page is the port's own: the cartridge has no words for it but GO BACK. */
     const struct {
         const char *key, *words;
-    } lines[] = {{"content.tab", s_tab == TAB_PAK ? "CONTROLLER PAK" : "MODS & EXPANSIONS"},
+    } lines[] = {{"content.tab", s_tab == TAB_PAK ? "CONTROLLER PAK" : "CONTENT PACKS"},
                  {"content.back", RomText(ROM_TEXT_GO_BACK)},
                  {"pak.player", s_player_line},
                  {"pak.caption", "PAK:"},

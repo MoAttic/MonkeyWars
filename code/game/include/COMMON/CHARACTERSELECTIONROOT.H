@@ -253,12 +253,6 @@ typedef struct BayFighter {
 void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower);
 
 /**
- * Sets the fighter Menu_DrawCharacterPreviews draws in the upper bay of the mod pack showcase, in the place of those above.
- * @param fighter The fighter.
- */
-void Menu_ShowPackFighter(BayFighter fighter);
-
-/**
  * Sets the fighter Menu_DrawCharacterPreviews draws in the window of CAREER STATS, in the place of those above.
  * @param fighter The fighter.
  */

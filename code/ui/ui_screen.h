@@ -195,7 +195,7 @@ void UI_ScreensResults(void);
 void UI_ScreensPak(void);
 /** Registers Content Options (owner 20035). */
 void UI_ScreensContent(void);
-/** Registers the showcase of a mod pack (owner 20052). */
+/** Registers the page of a content pack (owner 20052). */
 void UI_ScreensPack(void);
 
 #ifdef __cplusplus

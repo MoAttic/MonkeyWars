@@ -1,22 +1,22 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The three parts of a pack as the showcase screen and the pack command show them: its
- * characters, weapons and levels, in the order of their menus. Header only, so a program that shows
- * none links nothing for it.
+ * @module The three parts of a content pack as its page and the pack command count them: its characters, weapons and levels.
+ * Header only, so a program that counts none links nothing for it.
  */
 #ifndef PACK_PARTS_H
 #define PACK_PARTS_H
 
 #include <stddef.h>
-#include <string.h>
 
 #include "assets/pack_additive.h"
+#include "qcommon/com_game.h"
+#include "qcommon/com_matchspec.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/** The parts, in the order the showcase screen stands them. */
+/** The parts, in the order the page lists them. */
 typedef enum Pack_Part {
     PACK_PART_CHARACTERS,
     PACK_PART_WEAPONS,
@@ -24,44 +24,27 @@ typedef enum Pack_Part {
     PACK_PART_COUNT
 } Pack_Part;
 
-/** Names a part as the console types it. */
-static inline const char *Pack_PartName(Pack_Part part) {
-    static const char *const names[PACK_PART_COUNT] = {"characters", "weapons", "levels"};
-    return names[part];
-}
+/** Rage Wars among the content packs. It is the game itself, so it is no additive pack and is always on. */
+#define PACK_RAGE_WARS_ID COM_GAME_RAGEWARS
+#define PACK_RAGE_WARS_TITLE "Rage Wars"
 
-/** Gives the list an unlock step names for a part. */
-static inline Pack_List Pack_PartList(Pack_Part part) {
-    static const Pack_List lists[PACK_PART_COUNT] = {PACK_LIST_CHARACTERS, PACK_LIST_WEAPONS,
-                                                     PACK_LIST_ARENAS};
-    return lists[part];
-}
+/** What the cartridge holds. Two of its character ids, 15 and 16, have no row in the roster. */
+enum {
+    PACK_RAGE_WARS_CHARACTERS = COM_MATCH_CHARACTERS - 2,
+    PACK_RAGE_WARS_WEAPONS = COM_MATCH_WEAPONS,
+    PACK_RAGE_WARS_LEVELS = COM_MATCH_LEVELS
+};
 
-/** Counts the entries of a part, the ones no page shows among them. */
+/** Counts the entries of a part, the ones no page counts among them. */
 static inline size_t Pack_PartTotal(const Pack_Additive *pack, Pack_Part part) {
     if (part == PACK_PART_CHARACTERS)
         return pack->character_count;
     return part == PACK_PART_WEAPONS ? pack->weapon_count : pack->arena_count;
 }
 
-/** Gives the id of the entry at a place below Pack_PartTotal. */
-static inline const char *Pack_PartId(const Pack_Additive *pack, Pack_Part part, size_t at) {
-    if (part == PACK_PART_CHARACTERS)
-        return pack->characters[at].id;
-    return part == PACK_PART_WEAPONS ? pack->weapons[at].id : pack->arenas[at].id;
-}
-
-/** Gives the title of the entry at a place below Pack_PartTotal. */
-static inline const char *Pack_PartTitle(const Pack_Additive *pack, Pack_Part part, size_t at) {
-    if (part == PACK_PART_CHARACTERS)
-        return pack->characters[at].title;
-    return part == PACK_PART_WEAPONS ? pack->weapons[at].title : pack->arenas[at].title;
-}
-
 /**
- * Tells whether the entry at a place stands in the grid and the counts. An entry that did not load
- * and a boss body do not. A pack that is off hides all its entries, so there only the failed ones
- * and the bosses stay out.
+ * Tells whether the entry at a place counts. An entry that did not load and a boss body do not. A pack
+ * that is off hides all its entries, so there only the failed ones and the bosses stay out.
  */
 static inline bool Pack_PartShown(const Pack_Additive *pack, Pack_Part part, size_t at) {
     bool failed, hidden, boss = false;
@@ -86,35 +69,6 @@ static inline size_t Pack_PartCount(const Pack_Additive *pack, Pack_Part part) {
     for (size_t i = 0; i < Pack_PartTotal(pack, part); ++i)
         count += Pack_PartShown(pack, part, i);
     return count;
-}
-
-/** Gives the place of the shown entry nth of a part, or Pack_PartTotal past the last one. */
-static inline size_t Pack_PartAt(const Pack_Additive *pack, Pack_Part part, size_t nth) {
-    size_t at = 0;
-    for (; at < Pack_PartTotal(pack, part); ++at)
-        if (Pack_PartShown(pack, part, at) && nth-- == 0)
-            break;
-    return at;
-}
-
-/** Finds which shown entry of a part has an id. -1 for none, also for one that is not shown. */
-static inline int Pack_PartFind(const Pack_Additive *pack, Pack_Part part, const char *id) {
-    int nth = 0;
-    for (size_t i = 0; i < Pack_PartTotal(pack, part); ++i) {
-        if (!Pack_PartShown(pack, part, i))
-            continue;
-        if (strcmp(Pack_PartId(pack, part, i), id) == 0)
-            return nth;
-        ++nth;
-    }
-    return -1;
-}
-
-/** Tells whether a pack has any entry to show. */
-static inline bool Pack_HasShowcase(const Pack_Additive *pack) {
-    return Pack_PartCount(pack, PACK_PART_CHARACTERS) + Pack_PartCount(pack, PACK_PART_WEAPONS) +
-               Pack_PartCount(pack, PACK_PART_LEVELS) >
-           0;
 }
 
 #ifdef __cplusplus

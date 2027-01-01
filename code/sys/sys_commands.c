@@ -588,12 +588,11 @@ static void say_command(MoTechConsole *console, void *user, int argc, const char
         net_refused(console, argv[0], error);
 }
 
-/** Prints every pack with its id, its title and the counts of its three parts. */
+/** Prints Rage Wars and every additive pack with its id, its title and the counts of its three parts. */
 static void pack_list(MoTechConsole *console) {
-    const size_t count = pack_ops->count();
-    if (count == 0)
-        say(console, "pack: no packs installed");
-    for (size_t i = 0; i < count; ++i) {
+    say(console, "%s  %s  %d characters, %d weapons, %d levels", PACK_RAGE_WARS_ID, PACK_RAGE_WARS_TITLE,
+        PACK_RAGE_WARS_CHARACTERS, PACK_RAGE_WARS_WEAPONS, PACK_RAGE_WARS_LEVELS);
+    for (size_t i = 0; i < pack_ops->count(); ++i) {
         const Pack_Additive *pack = pack_ops->at(i);
         say(console, "%s  %s  %zu characters, %zu weapons, %zu levels%s", pack->id, pack->title,
             Pack_PartCount(pack, PACK_PART_CHARACTERS), Pack_PartCount(pack, PACK_PART_WEAPONS),
@@ -602,98 +601,35 @@ static void pack_list(MoTechConsole *console) {
 }
 
 /**
- * Finds the pack a command names and says why it cannot be opened.
+ * Opens the page of a pack.
  *
  * @param console Console that ran the command.
  * @param id The id, exact.
- * @return The pack, nullptr for one that is unknown or off.
  */
-static const Pack_Additive *pack_named(MoTechConsole *console, const char *id) {
-    for (size_t i = 0; i < pack_ops->count(); ++i) {
-        const Pack_Additive *pack = pack_ops->at(i);
-        if (strcmp(pack->id, id) != 0)
-            continue;
-        if (!pack->off)
-            return pack;
-        say(console, "pack: %s is off. Turn it on in Content Options", pack->id);
-        return nullptr;
-    }
-    say(console, "pack: no pack \"%s\". Type pack for the list", id);
-    return nullptr;
-}
-
-/**
- * Finds the part a command names, the first one for none, and says why the pack cannot open on it.
- *
- * @param console Console that ran the command.
- * @param pack The pack.
- * @param word The word of the part, nullptr for none.
- * @param part Receives the part, PACK_PART_COUNT for none.
- * @return False after a refusal.
- */
-static bool pack_part(MoTechConsole *console, const Pack_Additive *pack, const char *word,
-                      Pack_Part *part) {
-    *part = PACK_PART_COUNT;
-    if (!word) {
-        if (Pack_HasShowcase(pack))
-            return true;
-        say(console, "pack: %s has nothing to show", pack->id);
-        return false;
-    }
-    for (int i = 0; i < PACK_PART_COUNT; ++i)
-        if (!strcmp(word, Pack_PartName((Pack_Part)i)))
-            *part = (Pack_Part)i;
-    if (*part == PACK_PART_COUNT) {
-        say(console, "pack: \"%s\" is not characters, weapons or levels", word);
-        return false;
-    }
-    if (Pack_PartCount(pack, *part) == 0) {
-        say(console, "pack: %s has no %s", pack->id, Pack_PartName(*part));
-        return false;
-    }
-    return true;
-}
-
-/**
- * Opens the showcase of a pack on the part and the entry a command names.
- *
- * @param console Console that ran the command.
- * @param argc Argument count, at least 2.
- * @param argv Arguments: <id> [characters|weapons|levels] [entry].
- */
-static void pack_show(MoTechConsole *console, int argc, const char *const *argv) {
-    static const char *const one[PACK_PART_COUNT] = {"character", "weapon", "level"};
-    const Pack_Additive *pack = pack_named(console, argv[1]);
-    Pack_Part part = PACK_PART_COUNT;
-    if (!pack || !pack_part(console, pack, argc > 2 ? argv[2] : nullptr, &part))
-        return;
-    const char *entry = argc > 3 ? argv[3] : nullptr;
-    if (entry && part < PACK_PART_COUNT && Pack_PartFind(pack, part, entry) < 0) {
-        say(console, "pack: %s has no %s \"%s\"", pack->id, one[part], entry);
-        return;
-    }
+static void pack_show(MoTechConsole *console, const char *id) {
     if (!pack_ops->at_menu()) {
         say(console, "pack: go to the main menu first");
         return;
     }
-    const int status = pack_ops->open(pack->id, part, entry);
-    if (status != MOTECH_OK)
+    const int status = pack_ops->open(id);
+    if (status == MOTECH_ERR_NOT_FOUND)
+        say(console, "pack: no pack \"%s\". Type pack for the list", id);
+    else if (status != MOTECH_OK)
         say(console, "pack: the screen did not open: %s", motech_status_name(status));
 }
 
 /**
- * The pack command: lists the mod packs, or opens the showcase of one at a part and an entry. It takes
- * exact ids alone.
+ * The pack command: lists the content packs, or opens the page of one, on or off. It takes exact ids alone.
  *
  * @param console Console that ran it.
  * @param user Unused.
  * @param argc Argument count.
- * @param argv Arguments: [<id> [characters|weapons|levels] [entry]].
+ * @param argv Arguments: [<id>].
  */
 static void pack_command(MoTechConsole *console, void *user, int argc, const char *const *argv) {
     (void)user;
-    if (argc > 4)
-        say(console, "usage: pack [<id> [characters|weapons|levels] [entry]]");
+    if (argc > 2)
+        say(console, "usage: pack [<id>]");
     else if (!pack_ops)
         say(console, "pack: no game is running");
     else if (pack_ops->match_in_play())
@@ -701,7 +637,7 @@ static void pack_command(MoTechConsole *console, void *user, int argc, const cha
     else if (argc == 1)
         pack_list(console);
     else
-        pack_show(console, argc, argv);
+        pack_show(console, argv[1]);
 }
 
 static const struct {
@@ -792,7 +728,7 @@ static const struct {
     {"net_players", net_players_command, nullptr, "net_players : every fighter and who drives it"},
     {"net_kick", net_kick_command, nullptr, "net_kick <slot|peer> : send a machine out of the match"},
     {"say", say_command, nullptr, "say <text> : talk to everyone in the match"},
-    {"pack", pack_command, nullptr, "pack [<id> [characters|weapons|levels] [entry]] : list the mod packs or open one"},
+    {"pack", pack_command, nullptr, "pack [<id>] : list the content packs or open the page of one"},
 };
 #define OWN_COMMANDS (sizeof own_commands / sizeof own_commands[0])
 

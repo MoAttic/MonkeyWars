@@ -112,7 +112,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {20047, "Trial map quit", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20048, "Map select", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {20049, "Items of a run", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
-        {20052, "Mod pack", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
+        {20052, "Content pack", BACKDROP_ROCK, PAUSE_PAGE, NEEDS_SOLID_BACKDROP, MWUI_CN, 0},
         {20053, "Honors", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20054, "Player awards", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {20055, "Career stats", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},

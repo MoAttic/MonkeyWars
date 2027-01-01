@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Mods & Expansions tab: one row for each installed pack or mod with its ON or OFF, then REFRESH. A press on a row
- * opens the showcase of its pack and left and right switch it. */
+/* The Content Packs tab: RAGE WARS, then one row for each installed pack or mod with its ON or OFF. A press on a row opens the
+ * page of its pack, and left and right switch a pack or mod. */
 #include "ui/screens/expansions_screen.h"
 
 #include <stdio.h>
@@ -10,7 +10,7 @@
 #include "qcommon/com_letters.h"
 #include "ui/ui_scene.h"
 
-/* The most rows of one column. A longer list takes more columns, so REFRESH and GO BACK stay on the screen. The columns
+/* The most rows of one column. A longer list takes more columns, so RAGE WARS and GO BACK stay on the screen. The columns
  * share the characters of one line, since the frame refuses words drawn under a quarter of their width. */
 enum { EXP_COLUMN_ROWS = 8, EXP_LINE_CHARS = 48, EXP_NAME_CHARS_MIN = 4, EXP_CAPTION_BYTES = EXP_LINE_CHARS * (int)COM_UTF8_MOST + 3 };
 
@@ -35,7 +35,7 @@ static void reserve(size_t count) {
     if (rows)
         s_rows = rows;
     if (!captions || !rows) {
-        (void)fprintf(stderr, "mods screen: no memory for %zu rows\n", count);
+        (void)fprintf(stderr, "content packs: no memory for %zu rows\n", count);
         abort();
     }
     s_room = count;
@@ -85,6 +85,7 @@ int Expansions_Rows(MwuiNode *out, int *lines) {
     const size_t columns = column_count(count);
     int nodes = 0;
     *lines = 1;
+    out[nodes++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXPANSIONS_ROW_RAGE_WARS, .text_key = "exp.rage_wars"};
     if (count) {
         MwuiNode list = {.kind = MWUI_VBOX, .children = s_rows, .child_count = (int)count};
         if (columns > 1) {
@@ -94,7 +95,6 @@ int Expansions_Rows(MwuiNode *out, int *lines) {
         out[nodes++] = list;
         *lines += (int)((count + columns - 1) / columns);
     }
-    out[nodes++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXPANSIONS_ROW_REFRESH, .text_key = "exp.refresh"};
     return nodes;
 }
 
@@ -110,7 +110,7 @@ const char *Expansions_Words(const char *key) {
         return "ON";
     if (strcmp(key, "exp.off") == 0)
         return "OFF";
-    return strcmp(key, "exp.refresh") == 0 ? "REFRESH" : nullptr;
+    return strcmp(key, "exp.rage_wars") == 0 ? "RAGE WARS" : nullptr;
 }
 
 /* Turns the pack of a row to the other state. A greyed row and one that is gone take nothing. */
@@ -126,26 +126,25 @@ static bool turn_row(int id) {
     return true;
 }
 
-/** Opens the showcase of the pack of a row. A row with none to show sounds the refusal. */
-static void open_row(int id) {
-    const size_t place = (size_t)(id - EXPANSIONS_ROW_PACK);
+/** Opens the page of Rage Wars, or that of the pack or mod of a row. */
+static bool open_page(int id) {
+    if (id == EXPANSIONS_ROW_RAGE_WARS)
+        return s_hooks.open_rage_wars && s_hooks.open_rage_wars(s_hooks.ctx);
+    return s_hooks.open && s_hooks.open(s_hooks.ctx, (size_t)(id - EXPANSIONS_ROW_PACK));
+}
+
+/** Tells whether a press on a row opens a page now. Rage Wars always does, and a greyed pack and one that is gone do not. */
+static bool opens(int id) {
     ExpansionsEntry entry;
-    if (!Expansions_Holds(id) || !read_entry(place, &entry) || entry.fixed)
-        return;
-    if (!s_hooks.open || !s_hooks.open(s_hooks.ctx, place))
-        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_REFUSE);
+    if (id == EXPANSIONS_ROW_RAGE_WARS)
+        return true;
+    return Expansions_Holds(id) && read_entry((size_t)(id - EXPANSIONS_ROW_PACK), &entry) && !entry.fixed;
 }
 
 bool Expansions_Act(const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_ADJUST && turn_row(action->id))
-        return true;
-    if (action->kind == MWUI_ACT_ACTIVATE && action->id >= EXPANSIONS_ROW_PACK) {
-        open_row(action->id);
-        return false;
-    }
-    if (action->kind != MWUI_ACT_ACTIVATE || action->id != EXPANSIONS_ROW_REFRESH)
-        return false;
-    if (s_hooks.refresh)
-        s_hooks.refresh(s_hooks.ctx);
-    return true;
+    if (action->kind == MWUI_ACT_ADJUST)
+        return turn_row(action->id);
+    if (action->kind == MWUI_ACT_ACTIVATE && opens(action->id) && !open_page(action->id))
+        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_REFUSE);
+    return false;
 }

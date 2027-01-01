@@ -39,7 +39,7 @@ static int content_action(int owner, const MwuiAction *action) {
     return G_MenuContentAction(action);
 }
 
-/** Hands an action to the showcase of a mod pack, which is one screen. */
+/** Hands an action to the page of a content pack, which is one screen. */
 static int pack_action(int owner, const MwuiAction *action) {
     (void)owner;
     return PackScreen_Action(action);

@@ -47,12 +47,12 @@ typedef bool (*SysViewFn)(void *context, int value, char *error, size_t capacity
  * The calls of the pack command. A unit test fakes them.
  */
 typedef struct SysPackOps {
-    size_t (*count)(void);                      /* the accepted packs */
+    size_t (*count)(void);                      /* the additive packs */
     const Pack_Additive *(*at)(size_t index);   /* one of them */
     bool (*match_in_play)(void);
-    bool (*at_menu)(void); /* the main menu, Press Any Button or an open showcase is on top */
-    /* Opens the showcase of a pack on an entry. PACK_PART_COUNT and nullptr stand for the first ones. A MoTechStatus. */
-    int (*open)(const char *id, Pack_Part part, const char *entry);
+    bool (*at_menu)(void); /* the main menu, Press Any Button or the page of a pack is on top */
+    /* Opens the page of Rage Wars, a pack or a mod. MOTECH_ERR_NOT_FOUND for an id that names none. */
+    int (*open)(const char *id);
 } SysPackOps;
 
 /**
@@ -69,7 +69,7 @@ typedef struct SysCommandHooks {
     void *award_context;
     const SysCheatOps *cheats;          /* the cartridge cheats */
     struct NetService *net;             /* the network play, nullptr says no game is running */
-    const SysPackOps *packs;            /* the mod packs and their showcase, nullptr says no game is running */
+    const SysPackOps *packs;            /* the content packs and their page, nullptr says no game is running */
 } SysCommandHooks;
 
 /** Session cvar that launches the trial of an arena id when set, "" otherwise. */

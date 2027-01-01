@@ -94,7 +94,8 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_sys
         GLOB code/sys/*.c code/qcommon/*.c code/debug/*.c
         EXCLUDE "code/sys/sys_(video|gpu|input|audio)[^/]*$" "code/sys/sys_(game_entry|profiler)\\.c$" "${qcommon_assets}"
-        LINK ${sdl_target} shimmy shimmy_runtime motech_netudp Threads::Threads)
+            "code/qcommon/com_note\\.c$"
+        LINK rage_note ${sdl_target} shimmy shimmy_runtime motech_netudp Threads::Threads)
     rage_identity(rw_sys)
     # The session log and the crash capture use GNU calls (memfd_create, pipe2 and their like).
     set_source_files_properties(code/sys/sys_crash.c code/sys/sys_process.c PROPERTIES COMPILE_DEFINITIONS "_GNU_SOURCE=")
@@ -152,11 +153,11 @@ function(rage_define_slices sdl_target)
     endif()
     rage_slice_library(rw_renderer
         GLOB code/renderer/*.c code/sys/sys_video*.c ${gpu_backend}
-        LINK ${sdl_target} shimmy motech_decal ${gpu_shows} Threads::Threads ${RAGE_GLESV2})
+        LINK rage_note ${sdl_target} shimmy motech_decal ${gpu_shows} Threads::Threads ${RAGE_GLESV2})
     rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c LINK ${sdl_target})
     rage_slice_library(rw_input
         GLOB code/input/*.c code/client/*.c code/sys/sys_input.c
-        LINK ${sdl_target} rw_ui)
+        LINK rage_note ${sdl_target} rw_ui)
     # The update check's socket calls need the POSIX declarations under strict C23.
     set_source_files_properties("${PROJECT_SOURCE_DIR}/code/client/cl_update_http.c"
         PROPERTIES COMPILE_DEFINITIONS _POSIX_C_SOURCE=200809L)
@@ -166,11 +167,12 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_game
         GLOB code/game/src/*.c code/game/*.c
         EXCLUDE "code/game/src/.*/(tests|TESTS)/"
+        LINK rage_note
         RECURSE GNU)
     rage_slice_library(rw_level GLOB code/level/*.c)
     rage_slice_library(rw_fighter GLOB code/fighter/*.c LINK motech_animation motech_physics motech_character_blend)
     rage_slice_library(rw_trials GLOB code/trials/*.c)
-    rage_slice_library(rw_modes GLOB code/modes/*.c LINK motech_gamemode)
+    rage_slice_library(rw_modes GLOB code/modes/*.c LINK rage_note motech_gamemode)
     rage_slice_library(rw_net GLOB code/net/*.c LINK motech_netudp)
     # The bridge reads the records of the game. -idirafter makes their older headers system headers.
     target_compile_options(rw_modes PRIVATE -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")

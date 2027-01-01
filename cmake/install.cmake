@@ -143,6 +143,12 @@ endif()
 # SHA-256 and uncompressed .pk3 reader are shared by the installer and the engine.
 add_library(rage_sha256 STATIC code/qcommon/com_sha256.c)
 target_include_directories(rage_sha256 PUBLIC code)
+# The notes of a run (code/qcommon/com_note.h). Every library that writes one links it.
+add_library(rage_note STATIC code/qcommon/com_note.c)
+target_compile_features(rage_note PUBLIC c_std_23)
+target_include_directories(rage_note PUBLIC code)
+rw_warnings(rage_note)
+rage_safety(rage_note)
 add_library(rage_pk3 STATIC code/assets/pack_pk3.c)
 target_compile_features(rage_pk3 PUBLIC c_std_23)
 target_include_directories(rage_pk3 PUBLIC code)
@@ -287,7 +293,6 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_tiles.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_walls.c
     ${CMAKE_CURRENT_SOURCE_DIR}/code/qcommon/com_json.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/code/qcommon/com_note.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_assets.c "${installer_m_c}")
 # The tracked light of the levels (code/assets/light), 7.5 MB. Only the game carries it, by the property RAGE_LIGHT_FILES. Every other
 # program links an empty list, and its import makes no light pack.
@@ -319,7 +324,7 @@ function(install_library name facts)
     target_include_directories(${name} PUBLIC "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}")
     # The skin renderer and the theme table include their headers bare, as the skin_gen tool builds them.
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/ui" "${PROJECT_SOURCE_DIR}/code/assets/ui/gen")
-    target_link_libraries(${name} PUBLIC rage_sha256 rage_pk3 motech_pack motech_installer motech_character moa_example_mods shimmy
+    target_link_libraries(${name} PUBLIC rage_sha256 rage_note rage_pk3 motech_pack motech_installer motech_character moa_example_mods shimmy
         Threads::Threads
         "$<IF:$<BOOL:$<TARGET_PROPERTY:RAGE_BUILD_VERSION>>,rage_build_version,rage_test_version>"
         "$<IF:$<BOOL:$<TARGET_PROPERTY:RAGE_LIGHT_FILES>>,rage_light_files,rage_light_none>")

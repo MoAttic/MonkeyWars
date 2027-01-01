@@ -44,7 +44,6 @@ add_library(${units} STATIC support.c ${original_units}
     "${PROJECT_SOURCE_DIR}/tests/plain_match/no_packs.c" "${PROJECT_SOURCE_DIR}/code/assets/pack_cast.c"
     "${PROJECT_SOURCE_DIR}/code/assets/pack_unlock.c"
     "${PROJECT_SOURCE_DIR}/code/client/cl_quick_match.c"
-    "${PROJECT_SOURCE_DIR}/code/qcommon/com_note.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/mode_words.c"
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c")
 target_compile_features(${units} PUBLIC c_std_23)

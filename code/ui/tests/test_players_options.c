@@ -4,7 +4,8 @@
  * @brief A device page draws every row word at one text size for the keyboard and for a gamepad: a label never
  *        shrinks to fit its row and no row leaves the picture, at any window shape. On the bindings page a bound keycap under
  *        the cursor or the pointer stands on a yellow background with a soft light behind it, as NONE stands on that background.
- *        The names of the bindings are drawn in the ink of the glass over its soft shadow, as every other word of the page.
+ *        The names of the bindings are drawn in the ink of the glass over its soft shadow, as every other word of the page, and
+ *        all of them at the full size of those words, whole in their column, at 16:9 and at 4:3.
  */
 #include <math.h>
 #include <stdio.h>
@@ -27,6 +28,12 @@
 /* A cell of 24 by 24 with a glyph ink of 9, a letter spacing of 2 and a line height of 39 draws a glyph at 0.62 of the row
  * with an advance of about 0.28 of the row, the proportion the page width was sized for. */
 enum { CELL_W = 24, CELL_H = 24, INK_W = 9, LINE_HEIGHT = 39, LETTER_SPACING = 2, MAX_QUADS = 4096 };
+
+/* The font the names of the bindings are sized with. A glyph 16 wide with a spacing of 2 on a line as tall as its cell puts
+ * PREVIOUS WEAPON, the longest name, at 153 design units at the full height of a row. A capture of the game with the archive's
+ * own font measured it at 135 to 151: it drew at 23 of 37 to 40 pixels in a column of 86 units at 16:9, and at 17 of 27 to 29
+ * at 4:3. */
+enum { NAME_INK_W = 16, NAMES_ALL = 28 };
 
 typedef struct Recorder {
     int count;
@@ -319,7 +326,7 @@ static int s_letter_count;
 static int letters_quad(void *self, const MoTechQuad *q)
 {
     (void)self;
-    if (q->src.w != (float)INK_W || q->src.h != (float)CELL_H)
+    if (q->src.w != (float)NAME_INK_W || q->src.h != (float)CELL_H)
         return MOTECH_OK;
     Test_Check(s_letter_count < MAX_QUADS, "the letters of the page fit the list");
     s_letters[s_letter_count++] = (Letter){q->image, q->color, q->dst};
@@ -335,9 +342,17 @@ static int letters_of(const char *name)
     return count;
 }
 
+/** Tells whether a letter stands on the line of a row. */
+static bool on_row(const Letter *letter, MoTechRect row)
+{
+    const float middle = letter->at.y + 0.5f * letter->at.h;
+    return middle >= row.y && middle <= row.y + row.h;
+}
+
 /**
  * Checks the names of one tab of the bindings page as it was drawn: each is the ink of the glass in its idle color over eight soft
- * copies, flush left under the others and as large as every other word. None is drawn in the sprite font.
+ * copies, flush left under the others, as large as the words of GO BACK and whole between the edge of the panel and its first
+ * keycap. None is drawn in the sprite font.
  * @param assets the assets
  * @param theme the theme
  * @param w the width of the picture
@@ -350,25 +365,29 @@ static int wrong_names(const UI_Assets *assets, const MwuiTheme *theme, float w,
     const uint32_t idle = theme->color[MWUI_COLOR_GLASS_TEXT];
     IN_BindRow rows[IN_BINDING_PAGE_ROWS];
     const int listed = IN_CategoryRows(Players_Category(), rows);
+    const MoTechRect back = row_at(PLAYERS_ID_BACK, w, h);
     float size = 0.0f, flush = -1.0f;
     for (int i = 0; i < s_letter_count; ++i)
-        size = s_letters[i].image == ink ? fmaxf(size, s_letters[i].at.h) : size;
+        if (s_letters[i].image == ink && on_row(&s_letters[i], back))
+            size = fmaxf(size, s_letters[i].at.h);
+    Test_Check(size > 0.0f, "GO BACK is drawn in the ink of the glass");
     int wrong = 0;
     for (int row = 0; row < listed; ++row) {
         const MoTechRect cell = row_at(PLAYERS_ID_ROW_FIRST + row * PLAYERS_SLOTS, w, h);
         int faces = 0, shadows = 0, others = 0;
-        float first = INFINITY, low = INFINITY;
+        float first = INFINITY, last = 0.0f, low = INFINITY, high = 0.0f;
         for (int i = 0; i < s_letter_count; ++i) {
             const Letter *letter = &s_letters[i];
-            const float middle = letter->at.y + 0.5f * letter->at.h;
-            if (letter->at.x >= cell.x || middle < cell.y || middle > cell.y + cell.h)
+            if (letter->at.x >= cell.x || !on_row(letter, cell))
                 continue;
             const MoTechColor c = letter->color;
             const uint32_t argb = (uint32_t)c.a << 24u | (uint32_t)c.r << 16u | (uint32_t)c.g << 8u | (uint32_t)c.b;
             if (letter->image == ink && argb == idle) {
                 ++faces;
                 first = fminf(first, letter->at.x);
+                last = fmaxf(last, letter->at.x + letter->at.w);
                 low = fminf(low, letter->at.h);
+                high = fmaxf(high, letter->at.h);
             } else if (letter->image == ink && (argb & 0xFFFFFFu) == 0u && c.a < 255) {
                 ++shadows;
             } else {
@@ -379,10 +398,16 @@ static int wrong_names(const UI_Assets *assets, const MwuiTheme *theme, float w,
         const int letters = letters_of(name);
         flush = flush < 0.0f ? first : flush;
         const bool glass = faces == letters && shadows == 8 * letters && others == 0;
-        if (glass && fabsf(first - flush) <= 1.0f && size - low <= 1.01f)
+        /* Both edges of a glyph round to a pixel, so two rows of one size part by one pixel at most. */
+        const bool full = fabsf(low - size) <= 1.01f && fabsf(high - size) <= 1.01f;
+        const bool whole = first >= back.x && last <= cell.x;
+        if (glass && fabsf(first - flush) <= 1.0f && full && whole)
             continue;
-        (void)fprintf(stderr, "%s: %d letters, %d in ink, %d soft copies, %d in another font or color\n", name, letters, faces, shadows,
-                      others);
+        (void)fprintf(stderr,
+                      "%.0fx%.0f %s: %d letters, %d in ink, %d soft copies, %d in another font or color, %.0f high of %.0f, "
+                      "from %.0f to %.0f in %.0f to %.0f\n",
+                      (double)w, (double)h, name, letters, faces, shadows, others, (double)low, (double)size, (double)first,
+                      (double)last, (double)back.x, (double)cell.x);
         ++wrong;
     }
     return wrong;
@@ -395,11 +420,15 @@ static int wrong_names(const UI_Assets *assets, const MwuiTheme *theme, float w,
  */
 static void check_names(const UI_Assets *assets, const MwuiTheme *theme)
 {
-    static const float sizes[][2] = {{1920.0f, 1080.0f}, {1280.0f, 720.0f}, {1024.0f, 768.0f}, {3840.0f, 2160.0f}};
+    /* Three pictures at 16:9 and three at 4:3. */
+    static const float sizes[][2] = {{1920.0f, 1080.0f}, {1280.0f, 720.0f}, {3840.0f, 2160.0f},
+                                     {1024.0f, 768.0f},  {1440.0f, 1080.0f}, {640.0f, 480.0f}};
     const MoTechRendererApi api = {&s_letters, r_begin, r_clear, r_viewport, r_camera, letters_quad,
                                    r_slice,    r_mesh,  r_end,   r_read,     r_reload};
-    int wrong = 0;
+    int wrong = 0, names = 0;
     for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {
+        IN_BindRow rows[IN_BINDING_PAGE_ROWS];
+        names += IN_CategoryRows(Players_Category(), rows);
         int focus = PLAYERS_ID_BACK;
         const MwuiNode *root = g_def->build(g_def->state, &focus);
         Test_Check(root != nullptr, "the bindings page builds");
@@ -418,7 +447,47 @@ static void check_names(const UI_Assets *assets, const MwuiTheme *theme)
         Players_CategoryTurn(1);
     }
     UI_SceneClearAll();
-    Test_Check(wrong == 0, "every name of a binding has the ink and the soft shadow of the glass");
+    Test_Check(names == NAMES_ALL, "the six tabs list every name");
+    Test_Check(wrong == 0, "every name of a binding has the ink and the soft shadow of the glass at its full size, whole");
+}
+
+/**
+ * Checks the steps of the cursor from the keys on every tab, at 16:9 and at 4:3: left from a primary key leads nowhere, although
+ * the key stands right of the middle of the page, and up and down keep to its column, out to the tabs and to the reset.
+ * @param theme the theme
+ */
+static void check_steps(const MwuiTheme *theme)
+{
+    static const float sizes[][2] = {{1920.0f, 1080.0f}, {1024.0f, 768.0f}};
+    for (int tab = 0; tab < IN_BIND_CATEGORY_COUNT; ++tab) {
+        IN_BindRow rows[IN_BINDING_PAGE_ROWS];
+        const int listed = IN_CategoryRows(Players_Category(), rows);
+        int focus = PLAYERS_ID_BACK;
+        const MwuiNode *root = g_def->build(g_def->state, &focus);
+        Test_Check(root != nullptr, "the bindings page builds");
+        for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
+            const float w = sizes[s][0], h = sizes[s][1];
+            MwuiBox boxes[UI_SCENE_MAX_BOXES];
+            const int count = mwui_layout(root, theme, (MwuiRect){0.0f, 0.0f, w, h},
+                                          fminf(w / theme->design_w, h / theme->design_h), boxes, UI_SCENE_MAX_BOXES);
+            Test_Check(count > 0, "the bindings page lays out");
+            const int first = PLAYERS_ID_ROW_FIRST, last = first + (listed - 1) * PLAYERS_SLOTS;
+            for (int key = first; key <= last; key += PLAYERS_SLOTS) {
+                Test_Check(mwui_focus_step(boxes, count, key, MWUI_DIR_LEFT) == key, "left from a primary key leads nowhere");
+                Test_Check(mwui_focus_step(boxes, count, key, MWUI_DIR_RIGHT) == key + 1, "right of it is the secondary key");
+                Test_Check(mwui_focus_step(boxes, count, key + 1, MWUI_DIR_LEFT) == key, "and left leads back");
+                Test_Check(mwui_focus_step(boxes, count, key, MWUI_DIR_UP) ==
+                               (key == first ? PLAYERS_ID_TABS : key - PLAYERS_SLOTS),
+                           "up goes to the key above, from the first row to the tabs");
+                Test_Check(mwui_focus_step(boxes, count, key, MWUI_DIR_DOWN) ==
+                               (key == last ? PLAYERS_ID_RESET : key + PLAYERS_SLOTS),
+                           "down goes to the key below, from the last row to the reset");
+            }
+            Test_Check(mwui_focus_step(boxes, count, PLAYERS_ID_TABS, MWUI_DIR_DOWN) == first, "the tabs lead down to a primary key");
+            Test_Check(mwui_focus_step(boxes, count, PLAYERS_ID_RESET, MWUI_DIR_UP) == last, "and the reset up to one");
+        }
+        Players_CategoryTurn(1);
+    }
 }
 
 /**
@@ -434,6 +503,27 @@ static void check_margin(int actions)
     const MwuiNode *gap = &root->children[root->child_count - 1 - actions];
     Test_Check(back->id == PLAYERS_ID_BACK && gap->kind == MWUI_SPACER && gap->min_h >= MWUI_ACTIONS_GAP,
                "a bottom margin stands above the actions");
+}
+
+/**
+ * Wraps the borrowed pictures and a font record as assets, with the two arrows beside a tab row, which are pictures of the archive.
+ * @param skins one picture per skin
+ * @param banks the font atlases
+ * @param metrics the font record
+ * @param art one picture per wallpaper art
+ * @return the assets
+ */
+static UI_Assets *borrow_assets(const MoTechImage skins[], const MoTechImage *const banks[], const UI_FontMetrics *metrics,
+                                const MoTechImage art[])
+{
+    static uint8_t arrow_px[4 * 10 * 4];
+    static const MoTechImage arrow = {4, 10, arrow_px};
+    UI_Assets *assets = nullptr;
+    Test_Check(UI_AssetsBorrow(skins, banks, metrics, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
+    Test_Check(UI_AssetsAddImage(assets, UI_ART_ARROW_LEFT, &arrow) == MOTECH_OK &&
+                   UI_AssetsAddImage(assets, UI_ART_ARROW_RIGHT, &arrow) == MOTECH_OK,
+               "the assets hold the two arrows");
+    return assets;
 }
 
 int main(void)
@@ -458,14 +548,11 @@ int main(void)
         Test_Check(skin_px[i] != nullptr, "skin pixels");
         skins[i] = (MoTechImage){(uint32_t)spec->width, (uint32_t)spec->height, skin_px[i]};
     }
-    UI_Assets *assets = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, banks, &metrics, art, &assets) == MOTECH_OK && assets, "assets wrap borrowed images");
-    /* The arrows beside a tab row are pictures of the archive. */
-    static uint8_t arrow_px[4 * 10 * 4];
-    static const MoTechImage arrow = {4, 10, arrow_px};
-    Test_Check(UI_AssetsAddImage(assets, UI_ART_ARROW_LEFT, &arrow) == MOTECH_OK &&
-                   UI_AssetsAddImage(assets, UI_ART_ARROW_RIGHT, &arrow) == MOTECH_OK,
-               "the assets hold the two arrows");
+    UI_Assets *assets = borrow_assets(skins, banks, &metrics, art);
+    UI_FontMetrics name_metrics;
+    ui_test_metrics_fill(&name_metrics, NAME_INK_W, CELL_H);
+    name_metrics.letter_spacing = LETTER_SPACING;
+    UI_Assets *name_assets = borrow_assets(skins, banks, &name_metrics, art);
 
     UI_ScreensPlayers();
     g_def = Players_ScreenDef(PLAYERS_SCREEN_KEYBOARD);
@@ -488,9 +575,11 @@ int main(void)
     g_def = Players_ScreenDef(PLAYERS_SCREEN_BINDINGS);
     Test_Check(g_def != nullptr, "the bindings page is registered");
     check_bindings(assets, theme);
-    check_names(assets, theme);
+    check_names(name_assets, theme);
+    check_steps(theme);
     SteelPack_Unload();
     UI_SceneClearAll();
+    UI_AssetsFree(name_assets);
     UI_AssetsFree(assets);
     for (int i = 0; i < MWUI_SKIN_COUNT; i++)
         free(skin_px[i]);

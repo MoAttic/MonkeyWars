@@ -46,10 +46,11 @@ enum {
     SCREEN_COUNT = 6
 };
 
-/* The columns of a bindings row. The two outer ones are as wide as each other, so the primary keys stand in the middle of the
- * page and left from them leads nowhere. */
-#define BIND_SIDE_W 86.0f
-#define BIND_MIDDLE_W 68.0f
+/* The columns of a bindings row: the name of the binding, its primary key and its secondary key. The name takes all that the
+ * theme's widest panel leaves beside the two keys, so every name draws at the full size of its words. */
+#define BIND_LABEL_W 166.0f
+#define BIND_PRIMARY_W 68.0f
+#define BIND_SECONDARY_W 86.0f
 
 /** Display words of the fixed keys. A row with rom_id 0 is a port word: the cartridge has no such string. */
 static const struct {
@@ -628,9 +629,9 @@ static const MwuiNode reset_rows[] = {
 static const MwuiNode reset_root = {.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, MWUI_CHILDREN(reset_rows)};
 
 static const MwuiNode bind_header[BIND_CELLS] = {
-    {.kind = MWUI_SPACER, .min_w = BIND_SIDE_W},
-    {.kind = MWUI_LABEL, .text_key = "bind.primary", .min_w = BIND_MIDDLE_W},
-    {.kind = MWUI_LABEL, .text_key = "bind.secondary", .min_w = BIND_SIDE_W},
+    {.kind = MWUI_SPACER, .min_w = BIND_LABEL_W},
+    {.kind = MWUI_LABEL, .text_key = "bind.primary", .min_w = BIND_PRIMARY_W},
+    {.kind = MWUI_LABEL, .text_key = "bind.secondary", .min_w = BIND_SECONDARY_W},
 };
 
 /* The room under the player or the tab selector of a page. */
@@ -645,6 +646,9 @@ static char device_keys[DEVICE_ROWS_MAX][2][20];
 static MwuiNode bind_nodes[BIND_NODES];
 static MwuiNode bind_cells[IN_BINDING_PAGE_ROWS][BIND_CELLS];
 static char bind_keys[IN_BINDING_PAGE_ROWS][BIND_CELLS][20];
+/* The neighbours of each primary key. It stands right of the middle of the page, so the nearest row to its left would be one of
+ * the full width ones: left from it leads nowhere. */
+static MwuiStep bind_steps[IN_BINDING_PAGE_ROWS];
 static MwuiNode select_root, device_root, bind_root;
 
 /**
@@ -786,14 +790,19 @@ static const MwuiNode *build_bindings(void)
         MwuiNode *cells = bind_cells[row];
         if (!Com_Format(bind_keys[row][0], sizeof bind_keys[row][0], "bind.row.%d", row))
             return nullptr;
-        cells[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = bind_keys[row][0], .min_w = BIND_SIDE_W, .lead = 1};
+        cells[0] = (MwuiNode){.kind = MWUI_LABEL, .text_key = bind_keys[row][0], .min_w = BIND_LABEL_W, .lead = 1};
         for (int slot = 0; slot < PLAYERS_SLOTS; ++slot) {
             const int cell = row * PLAYERS_SLOTS + slot;
             if (!Com_Format(bind_keys[row][1 + slot], sizeof bind_keys[row][1 + slot], "bind.cell.%d", cell))
                 return nullptr;
             cells[1 + slot] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_ROW_FIRST + cell,
-                                         .text_key = bind_keys[row][1 + slot], .min_w = slot ? BIND_SIDE_W : BIND_MIDDLE_W};
+                                         .text_key = bind_keys[row][1 + slot], .min_w = slot ? BIND_SECONDARY_W : BIND_PRIMARY_W};
         }
+        const int primary = PLAYERS_ID_ROW_FIRST + row * PLAYERS_SLOTS;
+        bind_steps[row] = (MwuiStep){.right = primary + 1,
+                                     .up = row > 0 ? primary - PLAYERS_SLOTS : PLAYERS_ID_TABS,
+                                     .down = row + 1 < listed ? primary + PLAYERS_SLOTS : PLAYERS_ID_RESET};
+        cells[1].step = &bind_steps[row];
         bind_nodes[count++] = (MwuiNode){.kind = MWUI_HBOX, .children = cells, .child_count = BIND_CELLS};
     }
     const float missing = (float)(IN_BINDING_PAGE_ROWS - listed);

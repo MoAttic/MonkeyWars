@@ -22,9 +22,6 @@ typedef struct PreviewPoint {
 /** The most bones a bust may have. */
 enum { PREVIEW_BONES = 256 };
 
-/** The heads a bay of the cartridge is tall, as it frames a fighter of a common build. */
-#define PREVIEW_HEADS 2.4f
-
 /** A bust as the camera sees it. The triangles are the indices, three at a time. A point none of them uses counts for nothing. */
 typedef struct PreviewMesh {
     const PreviewPoint *points;
@@ -34,12 +31,12 @@ typedef struct PreviewMesh {
 
 /** What the framing needs to know of a bust. */
 typedef struct PreviewShape {
-    float top;    /* the top of the head, with its horns, hat or crest */
+    float top;    /* the top of the head, with its horns, hat or crest and what stands over it */
     float chin;   /* the lower end of the head */
     float floor;  /* where the bust ends */
     float middle; /* the middle of the head across */
     float width;  /* the width of the head */
-    float left, right; /* the sides of the bust as far down as a bay shows it */
+    float left, right; /* the sides of the bust down to its floor */
 } PreviewShape;
 
 /**

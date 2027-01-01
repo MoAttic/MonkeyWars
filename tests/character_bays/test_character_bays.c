@@ -331,7 +331,8 @@ static void reset(void) {
 
 /** Gives a model the loader never saw the shape of a bust, with a head of a size. */
 static void frame(ModelPreview *model, float head) {
-    model->shape = (PreviewShape){.top = 0.1f, .chin = 0.1f + 0.1f * head, .floor = 0.5f, .middle = 0.17f, .width = 0.06f * head};
+    model->shape = (PreviewShape){.top = 0.1f, .chin = 0.1f + 0.1f * head, .floor = 0.5f, .middle = 0.17f, .width = 0.06f * head,
+                                   .left = 0.17f - 0.1f * head, .right = 0.17f + 0.1f * head};
 }
 
 /** Tells whether a light covers the whole bay of a corner, to its edges. */

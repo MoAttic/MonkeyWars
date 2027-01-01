@@ -196,17 +196,16 @@ static bool read_edges(const PreviewMesh *bust, float left, float right, float *
 }
 
 /**
- * Finds the sides of a bust as far down as a bay shows it.
+ * Finds the sides of a bust down to its floor.
  * @param bust The bust.
  * @param shape The shape, whose sides it writes.
  */
 static void find_sides(const PreviewMesh *bust, PreviewShape *shape) {
-    const float end = fminf(shape->floor, shape->top + PREVIEW_HEADS * (shape->chin - shape->top));
     shape->left = shape->middle - 0.5f * shape->width;
     shape->right = shape->middle + 0.5f * shape->width;
     for (uint32_t i = 0; i < bust->index_count; ++i) {
         const PreviewPoint *point = corner(bust, i);
-        if (point->y <= end) {
+        if (point->y <= shape->floor) {
             shape->left = fminf(shape->left, point->x);
             shape->right = fmaxf(shape->right, point->x);
         }
@@ -265,6 +264,8 @@ int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, Previ
     const bool headless = !stands || shape.top - edge > OVER * (shape.floor - edge);
     if (headless && !take_band(bust, axis, panel, &shape))
         return MOTECH_ERR_NOT_FOUND;
+    if (!headless)
+        shape.top = fminf(shape.top, edge); /* the hump of one who leans forward stands a little over his head */
     if (!PreviewShape_HasSize(&shape))
         return MOTECH_ERR_NOT_FOUND;
     find_sides(bust, &shape);

@@ -572,7 +572,8 @@ bool Preview_Measure(ModelPreview *self, const PreviewBay *bay) {
     const f32 axis = 0.5f * (bay->panel.x0 + bay->panel.x1), panel = bay->panel.x1 - bay->panel.x0;
     Seam_MixFloat(axis);
     Seam_MixFloat(panel);
-    self->shape = (PreviewShape){.top = 0.1f, .chin = 0.2f, .floor = 0.5f, .middle = axis, .width = 0.5f * panel};
+    self->shape = (PreviewShape){.top = 0.1f, .chin = 0.2f, .floor = 0.5f, .middle = axis, .width = 0.5f * panel,
+                                  .left = axis - panel, .right = axis + panel};
     self->measured = true;
     return true;
 }

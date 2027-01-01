@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_preview_shape.c
- * @brief The bust of any fighter is framed by its head: a common build, a short bust, a head wider than the bay, a head under a
- * raised weapon, a small head over long legs, a body with no head of its own and a whole body with legs, in the narrow bay
- * of the cartridge, in the wide one and between them.
+ * @brief The bust of any fighter is framed by its whole silhouette: a common build, a tall, a short and a wide bust, a flat swarm, a
+ * head under a raised weapon, a small head over long legs, one who leans forward, a body with no head of its own and a whole body
+ * with legs, in narrow and wide bays of 4:3 and 16:9 pages and between them.
  */
 #include <math.h>
 #include <string.h>
@@ -72,7 +72,7 @@ static int place(const PreviewShape *shape, float aspect, PreviewFrame *frame)
     return status;
 }
 
-/** Tells how much closer a fighter stands in a bay of a shape. */
+/** Tells how much closer a pack character stands in a bay of a shape. */
 static float closer(float aspect)
 {
     PreviewBay bay;
@@ -103,15 +103,25 @@ static bool near(float a, float b)
     return fabsf(a - b) < 1e-3f;
 }
 
-/** Checks what holds for every bust: the end of it never shows, and the free room over the head is there. */
+/** The sides of a bay that stay free beside a whole silhouette, and the heads the closest bay is tall. */
+static constexpr float SIDE = 0.03f, LEAST_HEADS = 1.25f;
+
+/**
+ * Checks what holds for every bust: the same room is over each of them, the end of it never shows, so no bare floor does, and it is
+ * cut at its sides only where the bay already shows its whole height.
+ */
 static void check_always(const PreviewShape *shape, PreviewFrame frame, float aspect, const char *what)
 {
-    Test_Check(frame.y + 0.5f * frame.height <= shape->floor - RIM * (shape->floor - shape->top) + 1e-4f, what);
-    Test_Check(shape->top - (frame.y - 0.5f * frame.height) >= SKY * frame.height - 1e-4f, what);
+    const float end = shape->floor - RIM * (shape->floor - shape->top), bottom = frame.y + 0.5f * frame.height;
+    const float half = 0.5f * frame.height * aspect;
+    const bool whole = shape->left >= frame.x - half - 1e-4f && shape->right <= frame.x + half + 1e-4f;
+    Test_Check(near(shape->top - (frame.y - 0.5f * frame.height), SKY * frame.height), what);
+    Test_Check(bottom <= end + 1e-4f, what);
+    Test_Check(whole || near(bottom, end), what);
     Test_Check(fabsf(frame.x - shape->middle) <= 0.5f * fmaxf(frame.height * aspect - shape->width, 0.0f) + 1e-4f, what);
 }
 
-/** A common build: the bay is 2.4 heads tall, and the jaw is a part of the head. */
+/** A common build: the jaw is a part of the head, and the shoulders are wider than a narrow bay can show, so it shows him to his end. */
 static void check_common(void)
 {
     Boxes bust = {0};
@@ -122,9 +132,24 @@ static void check_common(void)
     const PreviewFrame frame = frame_of(&bust, NARROW, &shape);
     Test_Check(near(shape.top, 0.18f) && near(shape.chin, 0.30f) && near(shape.floor, 0.70f), "the head is found on the torso");
     Test_Check(near(shape.width, 0.07f) && near(shape.middle, AXIS + 0.015f), "the jaw widens the head");
-    Test_Check(near(frame.height, 2.4f * 0.12f), "a bay is 2.4 heads tall");
-    Test_Check(near(shape.top - (frame.y - 0.5f * frame.height), SKY * frame.height), "with the room over the head and no more");
+    Test_Check(near(frame.height, 0.96f * 0.52f / 0.91f), "a narrow bay shows the whole height of him under the room over his head");
     check_always(&shape, frame, NARROW, "a common build keeps the rules");
+}
+
+/** A tall bust shows both its sides, in a narrow bay too, and no more of its height than that needs. */
+static void check_tall(void)
+{
+    Boxes bust = {0};
+    PreviewShape shape;
+    add(&bust, TORSO, 0.0f, 0.30f, 0.30f, 1.30f);
+    add(&bust, HEAD, 0.0f, 0.10f, 0.18f, 0.30f);
+    static const float aspects[] = {NARROW, 1.5f * NARROW, 2.0f * NARROW, 2.0f};
+    for (size_t i = 0; i < sizeof aspects / sizeof aspects[0]; ++i) {
+        const PreviewFrame frame = frame_of(&bust, aspects[i], &shape);
+        Test_Check(near(frame.height * aspects[i], 0.30f / (1.0f - 2.0f * SIDE)),
+                   "the whole silhouette is in the bay with the room beside it");
+        check_always(&shape, frame, aspects[i], "a tall bust keeps the rules");
+    }
 }
 
 /** A bust that ends soon stands on the floor of the bay, whatever the width of the bay. */
@@ -136,71 +161,107 @@ static void check_short(void)
     add(&bust, HEAD, 0.0f, 0.10f, 0.18f, 0.30f);
     const PreviewFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 2.0f * NARROW, &shape);
     Test_Check(near(narrow.y + 0.5f * narrow.height, 0.36f - RIM * 0.18f), "a short bust stands on the floor, its ragged end under it");
-    Test_Check(wide.height < narrow.height && near(wide.height, 1.25f * 0.12f), "a wider bay moves in on its sides, as far as its head allows");
+    Test_Check(wide.height < narrow.height && near(wide.height, LEAST_HEADS * 0.12f),
+               "a wider bay moves in on its sides, as far as its head allows");
     check_always(&shape, narrow, NARROW, "a short bust keeps the rules");
     check_always(&shape, wide, 2.0f * NARROW, "and in a wider bay");
 }
 
-/** A head wider than the bay loses a little at each side, only where the bay would else stand empty. */
-static void check_wide_head(void)
+/** A bust much wider than it is tall fills a narrow bay from the room over it to the floor. It neither lies at the foot of a black bay
+ * nor floats in the middle of one, and a bay with the room for its sides shows them. */
+static void check_flat(void)
 {
     Boxes bust = {0};
     PreviewShape shape;
     add(&bust, TORSO, 0.0f, 0.10f, 0.30f, 0.34f);
     add(&bust, HEAD, 0.0f, 0.40f, 0.18f, 0.30f);
     const PreviewFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 8.0f * NARROW, &shape);
-    Test_Check(near(narrow.height * NARROW, 0.7f * shape.width), "at most 15 percent goes at each side");
-    Test_Check(wide.height * 8.0f * NARROW >= shape.width, "a bay with the room for it shows the whole head");
-    Test_Check(near(narrow.y, shape.top + 0.5f * 0.96f * (shape.floor - shape.top)), "and one that leaves most of the bay empty stands in its middle");
-
-    Boxes tall = {0};
-    add(&tall, TORSO, 0.0f, 0.10f, 0.30f, 0.60f);
-    add(&tall, HEAD, 0.0f, 0.18f, 0.18f, 0.30f);
-    const PreviewFrame whole = frame_of(&tall, NARROW, &shape);
-    Test_Check(whole.height * NARROW >= shape.width, "a head that leaves less than a third of the bay empty loses nothing");
+    Test_Check(near(narrow.height, 0.96f * (shape.floor - shape.top) / 0.91f) && near(narrow.x, shape.middle),
+               "a narrow bay shows its whole height and its middle");
+    Test_Check(wide.height * 8.0f * NARROW >= shape.width, "a bay with the room for it shows all of it");
+    check_always(&shape, narrow, NARROW, "a flat bust keeps the rules");
+    check_always(&shape, wide, 8.0f * NARROW, "and in a bay wide enough for it");
 }
 
 /** The bay of the pause and of the narrow select pages, 34 by 79 cells of the menu. */
 static constexpr float CELLS = 34.0f / 79.0f;
 
-/** Fighters of the cartridge as the narrow bay showed them in the captures of all 17, in heights of that bay. */
-static void check_fighters(void)
+/** All 17 fighters of the cartridge as the camera of the menu saw their busts in the running game, in heights of its picture. The last
+ * one is a swarm, twice as wide as it is tall. */
+static const PreviewShape k_cast[] = {
+    {.top = 0.0637f, .chin = 0.2684f, .floor = 0.5261f, .middle = 0.1713f, .width = 0.1552f, .left = 0.0036f, .right = 0.3318f},
+    {.top = 0.0866f, .chin = 0.2403f, .floor = 0.5358f, .middle = 0.1686f, .width = 0.1627f, .left = -0.2845f, .right = 0.4674f},
+    {.top = 0.0705f, .chin = 0.2589f, .floor = 0.4972f, .middle = 0.1666f, .width = 0.1353f, .left = -0.0565f, .right = 0.3792f},
+    {.top = 0.0693f, .chin = 0.2429f, .floor = 0.4738f, .middle = 0.1682f, .width = 0.1739f, .left = -0.1173f, .right = 0.4378f},
+    {.top = -0.0197f, .chin = 0.4224f, .floor = 0.4239f, .middle = 0.1412f, .width = 0.4319f, .left = -0.0748f, .right = 0.3571f},
+    {.top = 0.0549f, .chin = 0.2517f, .floor = 0.5353f, .middle = 0.1726f, .width = 0.1205f, .left = -0.0469f, .right = 0.3877f},
+    {.top = 0.0651f, .chin = 0.3456f, .floor = 0.7522f, .middle = 0.1744f, .width = 0.1973f, .left = -0.1283f, .right = 0.4817f},
+    {.top = 0.0294f, .chin = 0.2965f, .floor = 0.5210f, .middle = 0.1597f, .width = 0.2756f, .left = -0.3311f, .right = 0.5645f},
+    {.top = 0.0738f, .chin = 0.2368f, .floor = 0.5026f, .middle = 0.1743f, .width = 0.3203f, .left = -0.0184f, .right = 0.3961f},
+    {.top = 0.0166f, .chin = 0.3618f, .floor = 0.5341f, .middle = 0.1760f, .width = 0.4303f, .left = -0.0391f, .right = 0.3912f},
+    {.top = 0.0727f, .chin = 0.2122f, .floor = 0.5361f, .middle = 0.1730f, .width = 0.2658f, .left = -0.1630f, .right = 0.5073f},
+    {.top = 0.0435f, .chin = 0.2423f, .floor = 0.5594f, .middle = 0.1583f, .width = 0.1624f, .left = -0.2436f, .right = 0.4200f},
+    {.top = 0.0642f, .chin = 0.2650f, .floor = 0.5954f, .middle = 0.1878f, .width = 0.1313f, .left = -0.0973f, .right = 0.3773f},
+    {.top = 0.0520f, .chin = 0.2236f, .floor = 0.5800f, .middle = 0.1793f, .width = 0.1928f, .left = -0.0594f, .right = 0.4173f},
+    {.top = 0.0126f, .chin = 0.2908f, .floor = 1.2679f, .middle = 0.1624f, .width = 0.2543f, .left = -0.1104f, .right = 0.4124f},
+    {.top = 0.0837f, .chin = 0.2988f, .floor = 0.9088f, .middle = 0.1677f, .width = 0.1330f, .left = -0.0233f, .right = 0.2831f},
+    {.top = 0.0501f, .chin = 0.3732f, .floor = 0.3843f, .middle = 0.1522f, .width = 0.5855f, .left = -0.1406f, .right = 0.4449f},
+};
+enum { CAST = sizeof k_cast / sizeof k_cast[0] };
+static_assert(CAST == 17, "every fighter of the cartridge is here");
+
+/** Gives the share of the width of a fighter a frame shows. */
+static float shown_of(const PreviewShape *shape, PreviewFrame frame, float aspect)
+{
+    const float half = 0.5f * frame.height * aspect;
+    return (fminf(shape->right, frame.x + half) - fmaxf(shape->left, frame.x - half)) / (shape->right - shape->left);
+}
+
+/** The bays of the pages, in target pixels: each fighter has the same room over him in all of them, nothing bare under him, and his
+ * sides cut only where his bust is too short for the bay. */
+static void check_cast(void)
 {
     static const struct {
+        MoTechViewportSize target;
+        float width, height;
+        float least; /* the least share of the width of a fighter but the swarm it shows */
         const char *name;
-        PreviewShape shape;
-        bool fills; /* the bust reaches from the top of the bay to its floor */
-    } fighters[] = {
-        {"Mantid Drone", {.top = 0.03f, .chin = 0.44f, .floor = 1.30f, .middle = 0.22f, .width = 0.42f}, true},
-        {"Mantid Soldier", {.top = 0.34f, .chin = 0.90f, .floor = 1.03f, .middle = 0.22f, .width = 0.63f}, false},
-        {"Oblivion Spawn", {.top = 0.36f, .chin = 0.67f, .floor = 1.03f, .middle = 0.22f, .width = 0.63f}, false},
-        {"Symbiont", {.top = 0.05f, .chin = 0.47f, .floor = 1.50f, .middle = 0.22f, .width = 0.42f}, true},
-        {"Mantid Mites", {.top = 0.68f, .chin = 0.98f, .floor = 1.01f, .middle = 0.22f, .width = 0.63f}, false},
+    } bays[] = {
+        {{1440, 1080}, 164.0f, 381.0f, 0.24f, "a skinny bay at 4:3"},
+        {{1920, 1080}, 164.0f, 381.0f, 0.24f, "a skinny bay at 16:9"},
+        {{1440, 1080}, 250.0f, 381.0f, 0.37f, "a bay between the two at 4:3"},
+        {{1920, 1080}, 330.0f, 372.0f, 0.50f, "a wide bay at 16:9"},
+        {{1440, 1080}, 640.0f, 372.0f, 0.95f, "a stacked bay at 4:3"},
+        {{1920, 1080}, 1200.0f, 372.0f, 1.0f, "a stacked bay at 16:9"},
     };
-    for (size_t i = 0; i < sizeof fighters / sizeof fighters[0]; ++i) {
-        const PreviewShape *shape = &fighters[i].shape;
-        PreviewFrame frame = {0};
-        Test_Check(place(shape, CELLS, &frame) == MOTECH_OK, fighters[i].name);
-        const float over = (shape->top - (frame.y - 0.5f * frame.height)) / frame.height;
-        const float chin = (shape->chin - (frame.y - 0.5f * frame.height)) / frame.height;
-        Test_Check(near(frame.x, shape->middle), "the head stands in the middle of the bay");
-        Test_Check(over >= SKY - 1e-4f && over <= 0.37f && chin < 0.96f, "its top and its chin are in the bay, and it never lies at its foot");
-        Test_Check(!fighters[i].fills || near(over, SKY), "a bust that fills the bay keeps the room over its head and no more");
-        Test_Check(frame.height * CELLS >= 0.7f * shape->width - 1e-4f, "no side of the head loses more than 15 percent");
+    for (size_t b = 0; b < sizeof bays / sizeof bays[0]; ++b) {
+        const float aspect = bays[b].width / bays[b].height;
+        for (size_t i = 0; i < CAST; ++i) {
+            static const MwuiRect panel = {18, 15, 52, 94};
+            PreviewBay bay;
+            const MwuiRect box = {100.0f, 50.0f, 100.0f + bays[b].width, 50.0f + bays[b].height};
+            Test_Check(PreviewBay_Open(bays[b].target, box, panel, &bay) == MOTECH_OK &&
+                           PreviewBay_Show(&bay, &(PreviewSubject){.bust = &k_cast[i]}) == MOTECH_OK,
+                       bays[b].name);
+            check_always(&k_cast[i], bay.frame, aspect, bays[b].name);
+            Test_Check(i == CAST - 1 || shown_of(&k_cast[i], bay.frame, aspect) >= bays[b].least - 1e-3f, bays[b].name);
+        }
     }
 }
 
-/** A bay that slides open moves the frame with no jump, also where the head leaves the floor. */
+/** A bay that slides open moves the frame of no fighter with a jump. */
 static void check_slide(void)
 {
-    const PreviewShape mites = {.top = 0.68f, .chin = 0.98f, .floor = 1.01f, .middle = 0.22f, .width = 0.63f};
-    PreviewFrame before = {0};
-    for (int step = 0; step <= 200; ++step) {
-        PreviewFrame frame = {0};
-        Test_Check(place(&mites, CELLS * (1.0f + (float)step / 200.0f), &frame) == MOTECH_OK, "every width has a frame");
-        const float over = (mites.top - frame.y) / frame.height, last = step ? (mites.top - before.y) / before.height : over;
-        Test_Check(fabsf(over - last) < 0.01f, "the head moves by less than a hundredth of the bay a step");
-        before = frame;
+    for (size_t i = 0; i < CAST; ++i) {
+        PreviewFrame before = {0};
+        for (int step = 0; step <= 200; ++step) {
+            PreviewFrame frame = {0};
+            Test_Check(place(&k_cast[i], CELLS * (1.0f + (float)step / 200.0f), &frame) == MOTECH_OK, "every width has a frame");
+            Test_Check(step == 0 || (fabsf(frame.height - before.height) < 0.01f * before.height &&
+                                     fabsf(frame.x - before.x) < 0.01f * before.height),
+                       "the bay moves by less than a hundredth a step");
+            before = frame;
+        }
     }
 }
 
@@ -227,20 +288,18 @@ static void add_drone(Boxes *bust)
 
 /**
  * The second player of a Trial stands in the lower bay, whose seat tilts its fighter, so his long legs are in the picture too and
- * his head is 3.5 percent of all that shows. It is the head all the same. With the torso and its blades taken for one he stood
- * small under a bay left a third empty.
+ * his head is 3.5 percent of all that shows. It is the head all the same.
  */
 static void check_legs(void)
 {
     Boxes lower = {0}, upper = {0};
     PreviewShape shape;
     add_drone(&lower);
-    add(&lower, LEGS, -0.30f, 0.28f, 1.045f, 1.855f);
-    add(&lower, LEGS, 0.30f, 0.28f, 1.045f, 1.855f);
+    add(&lower, LEGS, -0.30f, 0.28f, 1.055f, 1.855f);
+    add(&lower, LEGS, 0.30f, 0.28f, 1.055f, 1.855f);
     const PreviewFrame narrow = frame_of(&lower, CELLS, &shape), wide = frame_of(&lower, 2.0f * CELLS, &shape);
     Test_Check(near(shape.top, 0.570f) && near(shape.width, 0.135f) && near(shape.chin, 0.716f), "the head ends where it does");
-    Test_Check(near(shape.top - (narrow.y - 0.5f * narrow.height), SKY * narrow.height), "the lower bay keeps the room over the head and no more");
-    Test_Check(shape.width > 0.8f * narrow.height * CELLS, "and the head fills it from side to side");
+    Test_Check(near(shape.left, AXIS - 0.18f) && near(shape.right, AXIS + 0.18f), "and the legs under his floor do not widen him");
     check_always(&shape, narrow, CELLS, "long legs keep the rules");
     check_always(&shape, wide, 2.0f * CELLS, "and in a wide bay");
 
@@ -274,15 +333,28 @@ static void check_horns(void)
     check_always(&shape, frame, NARROW, "horns keep the rules");
 }
 
+/** One who leans forward has his hump a little over his head, and the room is over the hump. */
+static void check_hump(void)
+{
+    Boxes bust = {0};
+    PreviewShape shape;
+    add(&bust, TORSO, 0.0f, 0.34f, 0.16f, 0.60f);
+    add(&bust, HEAD, 0.0f, 0.10f, 0.18f, 0.32f);
+    const PreviewFrame narrow = frame_of(&bust, NARROW, &shape);
+    Test_Check(near(shape.top, 0.16f) && near(shape.chin, 0.32f), "the top is what stands highest over the head");
+    check_always(&shape, narrow, NARROW, "one who leans forward keeps the rules");
+    check_always(&shape, frame_of(&bust, 2.0f * NARROW, &shape), 2.0f * NARROW, "and in a wide bay");
+}
+
 /** A bust that leans to one side stands in the middle of a bay that nearly holds it, and by its head in a narrower one. */
 static void check_lean(void)
 {
     Boxes bust = {0};
     PreviewShape shape;
-    add(&bust, TORSO, -0.03f, 0.19f, 0.30f, 0.70f);
+    add(&bust, TORSO, -0.03f, 0.34f, 0.30f, 0.70f);
     add(&bust, HEAD, 0.0f, 0.06f, 0.18f, 0.30f);
     const PreviewFrame narrow = frame_of(&bust, NARROW, &shape), wide = frame_of(&bust, 2.0f * NARROW, &shape);
-    Test_Check(near(shape.left, AXIS - 0.125f) && near(shape.right, AXIS + 0.065f), "the sides of the bust are found");
+    Test_Check(near(shape.left, AXIS - 0.20f) && near(shape.right, AXIS + 0.14f), "the sides of the bust are found");
     Test_Check(near(narrow.x, AXIS), "a bay it is far too wide for stands on the head");
     Test_Check(near(wide.x, AXIS - 0.03f), "a bay that holds it stands on the whole");
     check_always(&shape, wide, 2.0f * NARROW, "and the head stays inside");
@@ -300,50 +372,22 @@ static void check_headless(void)
     check_always(&shape, frame, NARROW, "a body with no head keeps the rules");
 }
 
-/** A fighter fills a wide bay as he fills the narrow one of the cartridge: his head keeps its share of the surface of the bay, a
- * bust as wide as shoulders reaches both sides, and little of the bay stays bare over a low one. */
+/** A wide bay shows the whole silhouette of a common build and of a slim one, no smaller than it has to. */
 static void check_wide(void)
 {
     static constexpr float CLASSIC = 35.0f / 79.0f;
-    Test_Check(near(closer(CELLS), 1.0f) && near(closer(CLASSIC), 1.0f), "the four bays of the cartridge are as it framed them");
+    Test_Check(near(closer(CELLS), 1.0f) && near(closer(CLASSIC), 1.0f), "the four bays of the cartridge move in on no pack character");
     Test_Check(near(closer(2.0f * CLASSIC), sqrtf(2.0f)) && near(closer(9.0f), sqrtf(2.0f)),
                "twice the width is the root of two closer, and no bay moves in further");
-
-    Boxes bust = {0};
-    PreviewShape shape;
-    add(&bust, TORSO, 0.0f, 0.22f, 0.30f, 0.70f);
-    add(&bust, HEAD, 0.0f, 0.09f, 0.18f, 0.30f);
-    const PreviewFrame narrow = frame_of(&bust, CLASSIC, &shape), wide = frame_of(&bust, 2.0f * CLASSIC, &shape);
-    const float head = shape.width * (shape.chin - shape.top);
-    Test_Check(near(head / (narrow.height * narrow.height * CLASSIC), head / (wide.height * wide.height * 2.0f * CLASSIC)),
-               "the head keeps its share of the bay");
-    const float half = 0.5f * wide.height * 2.0f * CLASSIC;
-    /* As large as the bay is tall he would leave a sixth of it black beside him. */
-    Test_Check(shape.right - shape.left < 2.0f * CLASSIC * narrow.height && shape.left <= wide.x - half + 0.01f &&
-                   shape.right >= wide.x + half - 0.01f,
-               "and the shoulders reach both sides");
-    check_always(&shape, wide, 2.0f * CLASSIC, "a wide bay keeps the rules");
-
-    Boxes slim = {0}; /* a long head on shoulders that would end before the sides of the bay */
-    add(&slim, TORSO, 0.0f, 0.24f, 0.36f, 0.56f);
-    add(&slim, HEAD, 0.0f, 0.09f, 0.18f, 0.36f);
-    const PreviewFrame close = frame_of(&slim, 2.0f * CLASSIC, &shape);
-    Test_Check(near(close.height * 2.0f * CLASSIC, shape.right - shape.left), "a slim bust reaches both sides exactly");
-    check_always(&shape, close, 2.0f * CLASSIC, "and keeps the rules");
-
-    static const struct {
+    static const float shoulders[] = {0.22f, 0.24f, 0.40f};
+    for (size_t i = 0; i < sizeof shoulders / sizeof shoulders[0]; ++i) {
+        Boxes bust = {0};
         PreviewShape shape;
-        float bare; /* the most of the bay over the head */
-        const char *name;
-    } low[] = {{{.top = 0.36f, .chin = 0.67f, .floor = 1.03f, .middle = 0.22f, .width = 0.63f}, 0.14f, "Oblivion Spawn"},
-               {{.top = 0.68f, .chin = 0.98f, .floor = 1.01f, .middle = 0.22f, .width = 0.63f}, 0.29f, "Mantid Mites"}};
-    for (size_t i = 0; i < sizeof low / sizeof low[0]; ++i) {
-        PreviewFrame frame = {0};
-        const float aspect = 2.0f * CELLS;
-        Test_Check(place(&low[i].shape, aspect, &frame) == MOTECH_OK, low[i].name);
-        const float over = (low[i].shape.top - (frame.y - 0.5f * frame.height)) / frame.height;
-        Test_Check(over >= SKY - 1e-4f && over <= low[i].bare, "a wide low fighter leaves little of the bay bare");
-        Test_Check(frame.height * aspect >= 0.6f * low[i].shape.width - 1e-4f, "and no side of the head loses more than a fifth");
+        add(&bust, TORSO, 0.0f, shoulders[i], 0.30f, 0.70f);
+        add(&bust, HEAD, 0.0f, 0.09f, 0.18f, 0.30f);
+        const PreviewFrame wide = frame_of(&bust, 2.0f * CLASSIC, &shape);
+        Test_Check(near(wide.height * 2.0f * CLASSIC, shoulders[i] / (1.0f - 2.0f * SIDE)), "both shoulders are in the bay and fill it");
+        check_always(&shape, wide, 2.0f * CLASSIC, "a wide bay keeps the rules");
     }
 }
 
@@ -396,11 +440,12 @@ static void check_refusals(void)
     Test_Check(PreviewShape_Measure(&good_mesh, AXIS, PANEL, &shape) == MOTECH_ERR_INVALID, "a point at no place is refused");
     Test_Check(shape.top == kept.top && shape.width == kept.width, "a refusal writes nothing");
 
-    const PreviewShape good = {.top = 0.1f, .chin = 0.2f, .floor = 0.4f, .middle = AXIS, .width = 0.1f};
+    const PreviewShape good = {.top = 0.1f, .chin = 0.2f, .floor = 0.4f, .middle = AXIS, .width = 0.1f, .left = 0.1f, .right = 0.3f};
     PreviewFrame frame = {7.0f, 7.0f, 7.0f};
-    const PreviewShape flat = {.top = 0.1f, .chin = 0.1f, .floor = 0.4f, .middle = AXIS, .width = 0.1f};
+    const PreviewShape flat = {.top = 0.1f, .chin = 0.1f, .floor = 0.4f, .middle = AXIS, .width = 0.1f, .left = 0.1f, .right = 0.3f};
+    const PreviewShape no_sides = {.top = 0.1f, .chin = 0.2f, .floor = 0.4f, .middle = AXIS, .width = 0.1f};
     Test_Check(place(&good, 0.0f, &frame) == MOTECH_ERR_INVALID && place(&good, NAN, &frame) == MOTECH_ERR_INVALID &&
-                   place(&flat, NARROW, &frame) == MOTECH_ERR_INVALID &&
+                   place(&flat, NARROW, &frame) == MOTECH_ERR_INVALID && place(&no_sides, NARROW, &frame) == MOTECH_ERR_INVALID &&
                    frame.height == 7.0f,
                "a bay or a bust with no shape is refused");
 }
@@ -412,14 +457,16 @@ static void check_refusals(void)
 int main(void)
 {
     check_common();
+    check_tall();
     check_short();
-    check_wide_head();
-    check_fighters();
+    check_flat();
+    check_cast();
     check_slide();
     check_weapon();
     check_legs();
     check_brow();
     check_horns();
+    check_hump();
     check_lean();
     check_headless();
     check_wide();

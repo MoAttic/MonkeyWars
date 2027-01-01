@@ -24,18 +24,8 @@ extern "C" {
 #define PREVIEW_GRID_ROWS 222.0f
 #define PREVIEW_PICTURE (4.0f / 3.0f)
 
-/** The two widths of a bay: the one of the cartridge, and twice that. A bay that slides open is between them. */
-typedef enum PreviewBayWidth { PREVIEW_BAY_NARROW, PREVIEW_BAY_WIDE, PREVIEW_BAY_WIDTHS } PreviewBayWidth;
-
 /** The seats whose bays the mission tree and the pause show, the upper one and the lower one. */
 typedef enum PreviewBaySeat { PREVIEW_BAY_UPPER = 0, PREVIEW_BAY_LOWER = 2 } PreviewBaySeat;
-
-/** How a bay of one width frames a fighter. */
-typedef struct PreviewBayRule {
-    float across; /* its width, in widths of a bay of the cartridge as tall */
-    float trim;   /* the most each side of a head may lose, as a share of the head */
-    float bare;   /* the share of the bay that may stay empty before a head loses anything */
-} PreviewBayRule;
 
 /** The part of the picture a bay shows. */
 typedef struct PreviewFrame {
@@ -48,7 +38,7 @@ typedef struct PreviewBay {
     MoTechViewportSize target;
     MoTechViewportRect box; /* in target pixels */
     MwuiRect panel;         /* the panel of the cartridge for this seat, in picture heights */
-    PreviewBayRule rule;    /* narrow, wide or between them */
+    float across;           /* its width, in widths of a bay of the cartridge as tall, from 1 to 2 */
     PreviewFrame frame;     /* what it shows */
     MoTechSubViewportFit fit; /* how the camera is laid over the target to show it */
 } PreviewBay;
@@ -74,7 +64,7 @@ typedef struct PreviewStand {
 } PreviewStand;
 
 /**
- * Opens a bay: finds its rule from the shape of its box. It shows nothing yet.
+ * Opens a bay: finds how wide it is from the shape of its box. It shows nothing yet.
  * @param target The target.
  * @param box The box of the bay, in target pixels.
  * @param panel The panel of the cartridge for its seat, in cells of the menu grid.
@@ -93,16 +83,16 @@ typedef struct PreviewStand {
 [[nodiscard]] int PreviewBay_OpenPage(MoTechViewportSize target, MwuiRect box, PreviewBay *out);
 
 /**
- * Tells how much larger a fighter stands in a bay than in one of the cartridge as tall. The cartridge fills its narrow bays from
- * side to side. A head grows by the root of what a bay is wider, so it keeps its share of the surface of the bay and the
- * shoulders run past both sides.
+ * Tells how much larger a pack character stands in a bay than in one of the cartridge as tall. A head grows by the root of what
+ * a bay is wider, so it keeps its share of the surface of the bay.
  * @param bay The bay.
  * @return 1 for a narrow bay, the root of two for a wide one.
  */
 [[nodiscard]] float PreviewBay_Closer(const PreviewBay *bay);
 
 /**
- * Shows a fighter in a bay. The size of a bust comes from its head, the whole head is in the bay, and the cut edge a bust ends in
+ * Shows a fighter in a bay. A bust shows its whole silhouette where it is tall enough for that, and else its whole height, so only
+ * a bust too short for the shape of the bay is cut at its sides. The same room is over every bust, and the cut edge it ends in
  * never shows. A pack character is shown in the part of its panel around the head.
  * @param bay The open bay, which receives the frame and the fit.
  * @param subject The fighter.

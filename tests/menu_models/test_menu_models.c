@@ -419,12 +419,17 @@ void Cinema_ResetViewport(void) {
     s_lower_bay = false;
 }
 
-/** Tells whether the camera covers the square of a page, as the page cuts it out. */
-static bool over_square(int id) {
+/** Tells whether the camera covers the square of a page with narrow or wide bays, as the page cuts it out. */
+static bool over_square_of(int id, bool narrow) {
     MwuiRect square;
-    Test_Check(UI_ArenaViewportRect(id, true, (float)s_width, (float)s_height, &square) == MOTECH_OK, "the page has the square");
+    Test_Check(UI_ArenaViewportRect(id, narrow, (float)s_width, (float)s_height, &square) == MOTECH_OK, "the page has the square");
     const BayUnits want = BayView_Cover(square, BayView_Scale((float)s_width, (float)s_height, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight));
     return s_view.left == want.left && s_view.top == want.top && s_view.width == want.width && s_view.height == want.height;
+}
+
+/** Tells whether the camera covers the square of a page with narrow bays. */
+static bool over_square(int id) {
+    return over_square_of(id, true);
 }
 
 /** Tells whether the arena covers a share of the width of the window, and less than a unit of the reference screen more on each side. */
@@ -936,7 +941,38 @@ static void check_map_views(void) {
     Menu_StepArenaView();
 }
 
-/** The page of a content pack has no bays. Over the options of a map and of a paused match it takes the fighters, the arena and the
+/** A match has a larger reference screen than the menus, which get theirs back some frames after a map has opened. The arena fills its
+ * square on each of them, in every window and on every page that shows one. */
+static void check_reference_screen(void) {
+    static const s32 screens[][2] = {{480, 360}, {284, 222}, {480, 240}, {284, 222}};
+    static const uint32_t windows[][2] = {{3140, 2074}, {1920, 1080}, {1440, 1080}, {2560, 1080}};
+    static const struct {
+        int page, square;
+        bool narrow;
+    } pages[] = {{TRIALS_OWNER_CATALOG, MAP_PREVIEW_VIEW, true},
+                 {TRIALS_OWNER_MATCHUP, TRIALS_ID_VIEW_MATCHUP, true},
+                 {MATCH_SCREEN_MAPS, MAP_PREVIEW_VIEW, false}};
+    const s32 width = g_hudReferenceViewportWidth, height = g_hudReferenceViewportHeight;
+    for (size_t w = 0; w < sizeof windows / sizeof windows[0]; w++) {
+        s_width = windows[w][0];
+        s_height = windows[w][1];
+        for (size_t p = 0; p < sizeof pages / sizeof pages[0]; p++) {
+            s_top = pages[p].page;
+            for (size_t i = 0; i < sizeof screens / sizeof screens[0]; i++) {
+                g_hudReferenceViewportWidth = screens[i][0];
+                g_hudReferenceViewportHeight = screens[i][1];
+                Menu_StepArenaView();
+                Test_Check(over_square_of(pages[p].square, pages[p].narrow), "the arena fills its square on the reference screen in use");
+            }
+        }
+    }
+    g_hudReferenceViewportWidth = width;
+    g_hudReferenceViewportHeight = height;
+    s_top = -1;
+    Menu_StepArenaView();
+}
+
+/** The page of a content pack has no bays.Over the options of a map and of a paused match it takes the fighters, the arena and the
  * flight down, and the options bring them back. */
 static void check_pack_page(void) {
     s_top = -1;
@@ -1350,6 +1386,7 @@ int main(void) {
     check_arena();
     check_trial_drawer();
     check_map_views();
+    check_reference_screen();
     check_pack_page();
     check_career();
     check_pause();

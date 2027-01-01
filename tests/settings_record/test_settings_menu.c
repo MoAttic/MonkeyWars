@@ -2,13 +2,17 @@
 /* The real menu, screen, preview and simple object units over the real records: the reset of the
  * options opens every row in g_gameSettings.unlockedLevels, the chosen video mode lands in
  * g_gameSettings.resolution and the pause of the match stops the simple objects. */
+#include "CINEMA/CINEMA.H"
 #include "COMMON/ACTORRECAT5E0.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/WORLD.H"
+#include "FRONTEND/SCREEN.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
 #include "motech/cvar.h"
 #include "motech/engine.h"
@@ -52,6 +56,50 @@ static void check_video_mode(void)
     g_gameSettings.resolution = 9;
     Frontend_UpdateScreenMode();
     Test_Check(g_gameSettings.resolution == 9, "a mode already chosen leaves the saved one");
+}
+
+/** Tells whether the camera and the record of the sequence both have a viewport. */
+static bool shows_in(const GameplayCamera *camera, int width, int height, int left, int top)
+{
+    const Shared_MenuContext *record = g_cinemaSequenceState;
+    const s32 *kept = &record->loopBounds[1];
+    const bool recorded = kept[0] == width && kept[1] == height && kept[2] == left && kept[3] == top;
+    const bool sized = camera->viewWidth == (f32)width && camera->viewHeight == (f32)height;
+    return recorded && sized && camera->viewLeft == (f32)left && camera->viewTop == (f32)top;
+}
+
+/** A camera sequence keeps its share of the screen when the video mode changes the reference screen under it. */
+static void check_sequence_viewport(void)
+{
+    enum { MENU, MATCH };
+    static GameplayCamera camera;
+    Shared_MenuContext *record = g_cinemaSequenceState;
+    g_gameSession.players->active.head = &camera;
+    record->sequenceStarted = 1;
+
+    Frontend_ApplyScreenModeValue(MATCH);
+    Cinema_ResetViewport();
+    Frontend_ApplyScreenModeValue(MENU);
+    Test_Check(shows_in(&camera, 284, 222, 0, 0), "a flight over the whole screen fills the smaller one");
+    Frontend_ApplyScreenModeValue(MATCH);
+    Test_Check(shows_in(&camera, 480, 360, 0, 0), "and the larger one");
+
+    Cinema_SetViewport(120, 60, 240, 180);
+    Frontend_ApplyScreenModeValue(MATCH);
+    Test_Check(shows_in(&camera, 120, 60, 240, 180), "the same mode again moves no window");
+    Frontend_ApplyScreenModeValue(MENU);
+    Test_Check(shows_in(&camera, 71, 37, 142, 111), "a flight in a window keeps its share of the screen");
+
+    Frontend_ApplyScreenModeValue(MATCH);
+    Cinema_SetViewport(480, 360, 0, 0);
+    Cinema_SuspendViewport();
+    Frontend_ApplyScreenModeValue(MENU);
+    Test_Check(shows_in(&camera, 1, 1, 284, 222), "a covered flight stays off the screen");
+    Cinema_ResumeViewport();
+    Test_Check(shows_in(&camera, 284, 222, 0, 0), "and comes back over the whole of it");
+
+    record->sequenceStarted = 0;
+    g_gameSession.players->active.head = nullptr;
 }
 
 /** The preview of a level starts from the option flags of the record. */
@@ -106,6 +154,7 @@ int main(void)
     Sys_EngineBind(engine);
     check_option_reset();
     check_video_mode();
+    check_sequence_viewport();
     check_preview();
     check_pause();
     Sys_EngineBind(nullptr);

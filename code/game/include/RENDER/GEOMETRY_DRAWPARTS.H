@@ -18,6 +18,20 @@ enum {
 };
 
 /**
+ * Tells which sweep a part belongs to.
+ * @param flags Flag word of the part.
+ * @param solid True when nothing shows through the draw.
+ * @return 1 for an intensity part, 2 for a translucent part of a draw that is not solid, 0 otherwise.
+ */
+static inline int Geometry_PartSweep(uint32_t flags, bool solid) {
+    if (flags & (uint32_t)GEOMETRY_PART_INTENSITY)
+        return 1;
+    if (!solid && (flags & (uint32_t)GEOMETRY_PART_TRANSLUCENT))
+        return 2;
+    return 0;
+}
+
+/**
  * Chooses whether a part is drawn.
  * @param mode Byte 6 mode selector of the part.
  * @param part Part index.

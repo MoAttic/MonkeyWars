@@ -46,20 +46,6 @@ void Geometry_BlendCurrent(GeometryDraw *draw) {
 }
 
 /**
- * Tells which sweep a part belongs to.
- * @param flags Flag word of the part.
- * @param solid True when nothing shows through the draw.
- * @return 1 for an intensity part, 2 for a translucent part of a draw that is not solid, 0 otherwise.
- */
-static int sweep_of(uint32_t flags, bool solid) {
-    if (flags & (uint32_t)GEOMETRY_PART_INTENSITY)
-        return 1;
-    if (!solid && (flags & (uint32_t)GEOMETRY_PART_TRANSLUCENT))
-        return 2;
-    return 0;
-}
-
-/**
  * Draws one sweep of the parts of a model key.
  * @param key Cartridge source key of a loaded model.
  * @param draw Look and placement of the draw.
@@ -68,18 +54,22 @@ static int sweep_of(uint32_t flags, bool solid) {
  * @param context Filter context.
  */
 void Geometry_DrawKeySweep(uint32_t key, const GeometryDraw *draw, int sweep, GeometryPartFilter filter, void *context) {
-    const Pack_Model *pack = Geometry_ModelPack(key);
+    GeometryOpenModel model;
+    Geometry_ModelOpen(key, &model);
+    if ((((uint32_t)model.sweeps[draw->solid] >> (uint32_t)sweep) & 1u) == 0)
+        return;
+    const Pack_Model *pack = model.pack;
     GeometryDraw local = *draw;
     if (sweep == 1) {
         local.blend = R_BLEND_ALPHA;
         local.blend_forced = true;
     }
     for (uint32_t part = 0; part < pack->part_count; ++part) {
-        if (sweep_of(pack->parts[part].flags, draw->solid) != sweep)
+        if (Geometry_PartSweep(pack->parts[part].flags, draw->solid) != sweep)
             continue;
         if (filter != NULL && !filter(pack->parts[part].mode, part, context))
             continue;
-        if (Geometry_ModelDrawPart(key, part, &local) < 0)
+        if (Geometry_ModelDrawPart(&model, part, &local) < 0)
             G_Fatal("Geometry: R_ModelDraw refused part %u of model key %u", part, key);
     }
 }

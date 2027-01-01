@@ -244,14 +244,24 @@ uint32_t Geometry_ModelBlockKey(const void *pack) {
 }
 
 /**
- * Notes which body a drawn part casts a shadow for.
+ * Opens the one model of the test, whose part belongs to the first sweep.
  * @param key Not read.
+ * @param open Receives the model.
+ */
+void Geometry_ModelOpen(uint32_t key, GeometryOpenModel *open) {
+    (void)key;
+    *open = (GeometryOpenModel){.pack = &s_model, .sweeps = {1, 1}};
+}
+
+/**
+ * Notes which body a drawn part casts a shadow for.
+ * @param open Not read.
  * @param part Not read.
  * @param draw The draw, with its caster.
  * @return MOTECH_OK.
  */
-int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw) {
-    (void)key;
+int Geometry_ModelDrawPart(GeometryOpenModel *open, uint32_t part, const GeometryDraw *draw) {
+    (void)open;
     (void)part;
     Test_Check(s_draws < sizeof s_casters / sizeof s_casters[0], "no more draws than parts");
     s_casters[s_draws++] = draw->caster;

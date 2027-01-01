@@ -141,14 +141,30 @@ const struct Pack_Model *Geometry_ModelPack(uint32_t key);
  */
 uint32_t Geometry_ModelPartFlags(uint32_t key, uint32_t part);
 
+/** A model looked up for the parts of one draw. It lasts until the next model is opened. */
+typedef struct GeometryOpenModel {
+    struct GeometryEntry *entry;
+    const struct Pack_Model *pack;
+    uint8_t sweeps[2];   /* one bit for each sweep that has a part (Geometry_PartSweep), of a draw that is not solid and of a solid one */
+    float (*bones)[16];  /* the bones of the draw once its first part showed, else null */
+} GeometryOpenModel;
+
 /**
- * Draws one part of a loaded model through R_ModelDraw.
+ * Looks a loaded model up. Stops the game when it is not loaded.
  * @param key Cartridge source key of a loaded model.
+ * @param open Receives the model.
+ */
+void Geometry_ModelOpen(uint32_t key, GeometryOpenModel *open);
+
+/**
+ * Draws one part of an open model through R_ModelDraw. The first part that shows reads the bones and publishes them as poses
+ * of the owner, and the others take the same ones.
+ * @param open The model.
  * @param part Part index.
- * @param draw Placement, lighting and colours.
+ * @param draw Placement, lighting and colours. Every part of an open model has the same placement and owner.
  * @return MOTECH_OK or a negative MoTechStatus code.
  */
-int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw);
+int Geometry_ModelDrawPart(GeometryOpenModel *open, uint32_t part, const GeometryDraw *draw);
 
 /**
  * Hands the walls of a placed level prop to the light of the level. Stops the game when they are refused.

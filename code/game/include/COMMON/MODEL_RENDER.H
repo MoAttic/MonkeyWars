@@ -18,6 +18,9 @@ void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, 
 struct R_ModelState;
 bool Geometry_ModelLook(uint32_t key, uint32_t part, struct LitModel *lit, int32_t variation, uint32_t bake,
                         uint32_t *handle, struct R_ModelState *look);
+/* A number that changes when Geometry_ModelLook may give another look for the same arguments, fill and alpha of the fill. A
+ * flickering variation changes without it. */
+uint32_t Geometry_LookStamp(void);
 /* Calls released before a model that Geometry_ModelLook gave a handle of goes. */
 void Geometry_ModelsWatch(void (*released)(void));
 #endif

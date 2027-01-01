@@ -61,6 +61,7 @@ typedef struct GeometryEntry {
     void *attachments;
     uint32_t attachment_bytes;
     bool watched; /* Geometry_ModelLook gave its handle away */
+    uint8_t sweeps[2]; /* as in GeometryOpenModel */
 } GeometryEntry;
 
 /** One load job: the object and variant to read and where the result goes. */
@@ -190,6 +191,17 @@ void Geometry_ModelKeyRegister(uint32_t key, uint32_t object_index) {
 }
 
 /**
+ * Notes which sweeps of a draw have a part of a model.
+ * @param entry Entry whose pack is there.
+ */
+static void sweeps_note(GeometryEntry *entry) {
+    entry->sweeps[0] = entry->sweeps[1] = 0;
+    for (uint32_t part = 0; part < entry->pack.part_count; ++part)
+        for (int solid = 0; solid < 2; ++solid)
+            entry->sweeps[solid] |= (uint8_t)(1u << (uint32_t)Geometry_PartSweep(entry->pack.parts[part].flags, solid != 0));
+}
+
+/**
  * Sys_Jobs body: reads one model from the pack.
  * @param context A GeometryLoadJob.
  */
@@ -245,6 +257,7 @@ void Geometry_ModelLoad(uint32_t key) {
     if (entry->flicker == NULL)
         G_Fatal("Geometry_ModelLoad: out of memory for %u materials", job.model.material_count);
     entry->pack = job.model;
+    sweeps_note(entry);
     entry->loaded = true;
     pthread_mutex_unlock(&s_lock);
 }
@@ -263,6 +276,7 @@ void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, Pack_Model *model) 
     entry->handle = handle;
     entry->flicker = flicker;
     entry->pack = *model;
+    sweeps_note(entry);
     entry->loaded = true;
     pthread_mutex_unlock(&s_lock);
     *model = (Pack_Model){0};
@@ -622,6 +636,39 @@ static void part_draw_state(GeometryEntry *entry, uint32_t key, uint32_t part, c
     state->vertex_light_count = draw->lit->count;
 }
 
+/** What Geometry_ModelLook reads of the moment but for the fill and its alpha. */
+typedef struct LookMoment {
+    R_ImagePlay play;
+    float fill_color[3];
+    uint8_t ambient[3], diffuse[3], direction[3];
+    uint8_t color[3], alpha;
+    bool monochrome, color_override, alpha_override;
+} LookMoment;
+
+uint32_t Geometry_LookStamp(void) {
+    static LookMoment last;
+    static uint32_t stamp;
+    LookMoment now;
+    GeometryTint tint;
+    memset(&now, 0, sizeof now); /* its padding is compared too */
+    Geometry_TintCurrent(&tint);
+    now.play = s_play;
+    memcpy(now.fill_color, tint.fill_color, sizeof now.fill_color);
+    memcpy(now.ambient, g_playerModelLighting[0].ambient, sizeof now.ambient);
+    memcpy(now.diffuse, g_playerModelLighting[0].diffuse, sizeof now.diffuse);
+    memcpy(now.direction, g_sceneLightDirection, sizeof now.direction);
+    memcpy(now.color, tint.color, sizeof now.color);
+    now.alpha = tint.alpha;
+    now.monochrome = tint.monochrome;
+    now.color_override = tint.color_override;
+    now.alpha_override = tint.alpha_override;
+    if (stamp == 0 || memcmp(&now, &last, sizeof now) != 0) {
+        memcpy(&last, &now, sizeof last);
+        stamp = stamp == UINT32_MAX ? 1u : stamp + 1u;
+    }
+    return stamp;
+}
+
 bool Geometry_ModelLook(uint32_t key, uint32_t part, struct LitModel *lit, int32_t variation, uint32_t bake,
                         uint32_t *handle, R_ModelState *look) {
     GeometryEntry *entry = loaded_entry(key);
@@ -686,18 +733,16 @@ static void pose_bones(const GeometryDraw *draw, uint64_t owner, uint32_t wanted
     }
 }
 
-/**
- * Draws one part of a loaded model through R_ModelDraw.
- * @param key Cartridge source key of a loaded model.
- * @param part Part index.
- * @param draw Placement, lighting and colours.
- * @return MOTECH_OK or a negative MoTechStatus code.
- */
-int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw) {
+void Geometry_ModelOpen(uint32_t key, GeometryOpenModel *open) {
     GeometryEntry *entry = loaded_entry(key);
-    Pack_Model *pack = &entry->pack;
+    *open = (GeometryOpenModel){.entry = entry, .pack = &entry->pack, .sweeps = {entry->sweeps[0], entry->sweeps[1]}};
+}
+
+int Geometry_ModelDrawPart(GeometryOpenModel *open, uint32_t part, const GeometryDraw *draw) {
+    GeometryEntry *entry = open->entry;
+    const Pack_Model *pack = &entry->pack;
     if (part >= pack->part_count)
-        G_Fatal("Geometry: model key %u has no part %u", key, part);
+        G_Fatal("Geometry: model key %u has no part %u", entry->key, part);
     GeometryLook look;
     if (draw->look != NULL)
         look = *draw->look;
@@ -705,11 +750,13 @@ int Geometry_ModelDrawPart(uint32_t key, uint32_t part, const GeometryDraw *draw
         return MOTECH_OK;
 
     R_ModelState state = {0};
-    part_draw_state(entry, key, part, draw, &look, &state);
+    part_draw_state(entry, entry->key, part, draw, &look, &state);
     const uint32_t wanted = draw->bones && pack->bone_count != 0 ? pack->bone_count : 1u;
-    BoneMatrix *bones = bone_scratch(wanted);
-    pose_bones(draw, state.owner, wanted, bones);
-    return R_ModelDraw(entry->handle, part, (const float (*)[16])bones, wanted, &state);
+    if (open->bones == NULL) {
+        open->bones = bone_scratch(wanted);
+        pose_bones(draw, state.owner, wanted, open->bones);
+    }
+    return R_ModelDraw(entry->handle, part, (const float (*)[16])open->bones, wanted, &state);
 }
 
 /**

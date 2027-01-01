@@ -137,7 +137,9 @@ static uint64_t draw(const void *thing, uint32_t key, const float pose[16]) {
     memcpy(record, pose, sizeof record);
     const GeometryDraw geometry = {.matrix = record, .lights = light, .look = &look};
     Geometry_PoseOwner(thing);
-    Test_Check(Geometry_ModelDrawPart(key, 0, &geometry) == MOTECH_OK && s_drawn.owner != 0, "the draw has an owner");
+    GeometryOpenModel model;
+    Geometry_ModelOpen(key, &model);
+    Test_Check(Geometry_ModelDrawPart(&model, 0, &geometry) == MOTECH_OK && s_drawn.owner != 0, "the draw has an owner");
     Geometry_PoseOwner(nullptr);
     return s_drawn.owner;
 }

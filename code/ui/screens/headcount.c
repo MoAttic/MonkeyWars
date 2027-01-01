@@ -145,8 +145,8 @@ void Headcount_Reopen(HeadcountChoice *choice) {
  * @return True when it is.
  */
 bool Headcount_ShowsBots(const HeadcountChoice *choice) {
-    const bool ready = choice->step == HEADCOUNT_STEP_READY;
-    return choice->step == HEADCOUNT_STEP_BOTS || (ready && most_bots(&choice->limits, choice->count.humans) > 0);
+    const bool locked = choice->step == HEADCOUNT_STEP_READY && most_bots(&choice->limits, choice->count.humans) > 0;
+    return locked || choice->step == HEADCOUNT_STEP_BOTS;
 }
 
 /**

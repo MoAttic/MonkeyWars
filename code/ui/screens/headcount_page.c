@@ -307,7 +307,8 @@ static const MwuiNode *build(void *state, int *focus_id) {
     steps[0] = (MwuiStep){.down = on != 0 ? on : HEADCOUNT_ID_BACK};
     steps[1] = (MwuiStep){.up = ready ? 0 : row, .down = HEADCOUNT_ID_BACK};
     steps[2] = (MwuiStep){.up = on != 0 ? on : row};
-    const bool on_button = *focus_id == HEADCOUNT_ID_BACK || (on != 0 && *focus_id == on);
+    const bool on_way = on != 0 && *focus_id == on;
+    const bool on_button = on_way || *focus_id == HEADCOUNT_ID_BACK;
     if (!on_button || choice->step != s_step) {
         *focus_id = row;
     }

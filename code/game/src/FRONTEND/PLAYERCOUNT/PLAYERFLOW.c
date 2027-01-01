@@ -266,7 +266,8 @@ static int undo(void) {
  */
 static Wish wish_of(HeadcountChoice *choice, const MwuiAction *action) {
     const bool pressed = action->kind == MWUI_ACT_ACTIVATE;
-    if (action->kind == MWUI_ACT_BACK || (pressed && action->id == HEADCOUNT_ID_BACK)) {
+    const bool on_back = pressed && action->id == HEADCOUNT_ID_BACK;
+    if (on_back || action->kind == MWUI_ACT_BACK) {
         return WISH_BACK;
     }
     if (s_confirming > 0.0) {

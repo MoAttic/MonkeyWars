@@ -7,6 +7,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "../../assets/pack_arsenal.h"
 #include "../mwui_theme.h"
 #include "../screens/bay_view.h"
 #include "../screens/console_frame.h"

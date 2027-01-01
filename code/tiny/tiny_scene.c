@@ -84,6 +84,7 @@ struct TinyScene {
     size_t hud_bytes;
     float view[16], lens[16];
     R_FogState haze;
+    uint32_t texture_filter;
     R_Build build;
     R_CommandList list;
 };
@@ -369,7 +370,8 @@ static void set_lens(TinyScene *scene) {
 }
 
 /** Fills an empty scene. */
-static bool fill_scene(TinyScene *scene) {
+static bool fill_scene(TinyScene *scene, const TinySceneSpec *spec) {
+    scene->texture_filter = spec->texture_filter;
     for (size_t i = 0; i < LOOKS; i++) {
         scene->looks[i] = make_material(&looks[i]);
         if (scene->looks[i] == R_MATERIAL_NONE)
@@ -378,14 +380,14 @@ static bool fill_scene(TinyScene *scene) {
     set_lens(scene);
     scene->hud_bytes = R_DrawQuadsBytes(BARS);
     scene->hud = aligned_alloc(16, scene->hud_bytes);
-    return scene->hud != nullptr && R_FogSetLevel(R_FOG_LEVEL_LINEAR) && make_meshes(scene);
+    return scene->hud != nullptr && R_FogSetLevel(spec->fog_level) && make_meshes(scene);
 }
 
-TinyScene *Tiny_SceneCreate(void) {
+TinyScene *Tiny_SceneCreate(const TinySceneSpec *spec) {
     TinyScene *scene = calloc(1, sizeof *scene);
     if (scene == nullptr)
         return nullptr;
-    if (!fill_scene(scene)) {
+    if (!fill_scene(scene, spec)) {
         Tiny_SceneDestroy(scene);
         return nullptr;
     }
@@ -603,6 +605,6 @@ const R_CommandList *Tiny_SceneFrame(TinyScene *scene, uint32_t frame, uint32_t 
         return nullptr;
     R_BeginKeep(&scene->list, SKY);
     const bool built = R_BuildPasses(&scene->list, &scene->build, scene->order, scene->count, width,
-                                     height, SKY, R_TEXFILTER_HARDWARE);
+                                     height, SKY, scene->texture_filter);
     return built ? &scene->list : nullptr;
 }

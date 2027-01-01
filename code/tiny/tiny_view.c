@@ -2,29 +2,28 @@
 #include "tiny/tiny_view.h"
 
 #include <math.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
-/** The pixels of a row that are worked on together. Perspective is exact at both ends of them. */
-enum { CHUNK = 16 };
-/** What changes over a triangle: the depth, one over w, and the rest divided by w. */
-enum { AT_DEPTH, AT_INVERSE, AT_U, AT_V, AT_RED, AT_GREEN, AT_BLUE, AT_ALPHA, VALUES };
-/** The color channels of a pixel. */
-enum { RED, GREEN, BLUE, ALPHA, CHANNELS };
-/** The corners of a triangle, and the most that a cut at the near plane leaves. */
-enum { CORNERS = 3, CUT_CORNERS = 4 };
-/** One whole in the fixed point of a color factor, and the brightest channel. */
-enum { WHOLE = 256, BRIGHT = 255 };
-/** The bits after the point of a texture place and of a color on its way over a chunk. */
-enum { PLACE_BITS = 16, FACTOR_BITS = 8 };
+#include "tiny/tiny_raster.h"
+
+/* A picture is drawn in two halves. The first one walks the list once and leaves layers: a clear,
+ * or the triangles of a batch on the screen. The second one splits the rows into bands, one for
+ * each part of the work of the threads. A band runs every layer for its own rows, so no two threads
+ * write one pixel. Solid layers that follow each other are drawn from the nearest to the farthest,
+ * which hides the most before it is colored. */
+
+/** The most corners that a cut at the near plane leaves. */
+enum { CUT_CORNERS = 4 };
+/** A thread that is done early takes another band, and a band this size stays in its cache. */
+enum { BANDS_A_THREAD = 4, BAND_PIXELS = 32768 };
+/** One triangle out of this many is measured. */
+enum { TRIANGLES_A_MEASURE = 7 };
 
 static constexpr uint32_t OPAQUE_ALPHA = 0xFF000000u;
-/** Two channels of a pixel with room for eight bits above each. */
-static constexpr uint32_t PAIR = 0x00FF00FFu;
 /** A w below this lies at the eye. */
 static constexpr float LEAST_W = 1e-6f;
-/** The farthest texture place, in texels, that fits its fixed point. */
-static constexpr float FAR_PLACE = 8192.0f;
 
 /** A vertex after the matrix. */
 typedef struct Point {
@@ -33,77 +32,96 @@ typedef struct Point {
     float color[CHANNELS];
 } Point;
 
-/** The pixels of a chunk on their way to the picture. Each step works on all CHUNK lanes, so the
- * compiler can take several at once. */
-typedef struct Chunk {
-    uint32_t count;       /* lanes inside the triangle, from the left */
-    uint32_t live[CHUNK]; /* all bits for a pixel that shows, no bit for one that does not */
-    float depth[CHUNK];
-    uint32_t texel[CHUNK];
-    uint16_t color[CHANNELS][CHUNK];
-} Chunk;
+/** One step of the picture: a clear, or the triangles of a batch. */
+typedef struct Layer {
+    Paint paint;
+    size_t first, count;  /* its triangles */
+    uint32_t top, bottom; /* the rows they reach */
+    float farthest;       /* the largest depth of a corner */
+    size_t place;         /* in the list */
+    uint32_t clear_flags; /* R_ClearFlags, 0 for a batch */
+    uint32_t clear_color;
+    float clear_depth;
+    bool solid; /* hides what lies behind it */
+    bool screen;
+} Layer;
+
+/** The depth of the band that a thread draws. It is small, so it stays near the processor. */
+typedef struct Scratch {
+    atomic_bool taken;
+    float *depth;
+    uint8_t *owner;
+} Scratch;
 
 struct TinyView {
     uint32_t width, height;
     uint32_t *pixels;
-    float *depth;
+    MoTechWorkers workers;
+    uint32_t bands;
+    Scratch *scratch; /* one for each thread */
     Point *points;
     size_t point_room;
-    size_t triangles;
-    Chunk chunk; /* the one being drawn */
+    Triangle *triangles;
+    size_t triangle_count, triangle_room;
+    Layer *layers;
+    size_t layer_count, layer_room;
+    StageTimer timer;
+    StageTimer *band_timers; /* one for each band */
+    TinyStages stages;
 };
 
-/** A corner on the screen. */
-typedef struct Corner {
-    float x, y;
-    float value[VALUES];
-} Corner;
+/** The bands that the rows of a picture are split into. */
+static uint32_t band_count(const TinyViewSpec *spec) {
+    const uint32_t lent = spec->workers.threads * BANDS_A_THREAD;
+    const uint32_t sized = spec->width * spec->height / BAND_PIXELS + 1u;
+    const uint32_t bands = lent > sized ? lent : sized;
+    return bands < spec->height ? bands : spec->height;
+}
 
-/** A texture with what its sampler needs. */
-typedef struct Image {
-    const uint8_t *texels;
-    uint32_t width, height;
-    bool clamp_u, clamp_v, smooth;
-} Image;
+/** Gives every thread room for the depth of the largest band. */
+static bool make_scratch(TinyView *view) {
+    view->scratch = calloc(view->workers.threads, sizeof *view->scratch);
+    if (view->scratch == nullptr)
+        return false;
+    const size_t count = (size_t)view->width * (view->height / view->bands + 1u);
+    for (size_t i = 0; i < view->workers.threads; i++) {
+        Scratch *scratch = &view->scratch[i];
+        scratch->depth = calloc(count, sizeof *scratch->depth);
+        scratch->owner = calloc(count, sizeof *scratch->owner);
+        if (scratch->depth == nullptr || scratch->owner == nullptr)
+            return false;
+    }
+    return true;
+}
 
-/** The fog of a pass. The factor grows from 0 at near_at to 1 after a depth of one over scale. */
-typedef struct Fog {
-    bool on;
-    float near_at, scale;
-    uint16_t color[CHANNELS];
-} Fog;
+/** Takes a scratch that no other thread has. There is one for each of them. */
+static Scratch *take_scratch(const TinyView *view) {
+    size_t i = 0;
+    while (atomic_exchange(&view->scratch[i].taken, true))
+        i = (i + 1u) % view->workers.threads;
+    return &view->scratch[i];
+}
 
-/** Everything that stays the same over a batch. */
-typedef struct Paint {
-    TinyView *view;
-    Image image;
-    Fog fog;
-    uint32_t left, top, right, bottom; /* the pixels that may change */
-    float view_x, view_y, half_width, half_height;
-    float depth_low, depth_range;
-    uint32_t cull, blend;
-    uint16_t cut; /* the least alpha that shows, 0 for no cut */
-    bool textured, depth_test, depth_write;
-} Paint;
-
-/** A triangle on the screen: its corners from the top down and how its values change. */
-typedef struct Slope {
-    const Corner *from;
-    float across[VALUES], down[VALUES];
-} Slope;
-
-TinyView *Tiny_ViewCreate(uint32_t width, uint32_t height) {
-    const bool sized = width > 0 && height > 0;
-    if (!sized || width > TINY_VIEW_EDGE || height > TINY_VIEW_EDGE)
+TinyView *Tiny_ViewCreate(const TinyViewSpec *spec) {
+    const bool sized = spec->width > 0 && spec->height > 0;
+    if (!sized || spec->width > TINY_VIEW_EDGE || spec->height > TINY_VIEW_EDGE)
+        return nullptr;
+    const MoTechWorkers *workers = &spec->workers;
+    if (!workers->run || workers->threads < 1 || workers->threads > MOTECH_WORKERS_MOST)
         return nullptr;
     TinyView *view = calloc(1, sizeof *view);
     if (view == nullptr)
         return nullptr;
-    const size_t count = (size_t)width * height;
-    *view = (TinyView){.width = width, .height = height};
+    const size_t count = (size_t)spec->width * spec->height;
+    view->workers = *workers;
+    view->bands = band_count(spec);
+    view->timer = (StageTimer){.now_ns = spec->now_ns};
+    view->width = spec->width;
+    view->height = spec->height;
     view->pixels = calloc(count, sizeof *view->pixels);
-    view->depth = calloc(count, sizeof *view->depth);
-    if (view->pixels == nullptr || view->depth == nullptr) {
+    view->band_timers = calloc(view->bands, sizeof *view->band_timers);
+    const bool drawn = view->pixels != nullptr && view->band_timers != nullptr;
+    if (!drawn || !make_scratch(view)) {
         Tiny_ViewDestroy(view);
         return nullptr;
     }
@@ -113,9 +131,16 @@ TinyView *Tiny_ViewCreate(uint32_t width, uint32_t height) {
 void Tiny_ViewDestroy(TinyView *view) {
     if (view == nullptr)
         return;
+    for (size_t i = 0; view->scratch != nullptr && i < view->workers.threads; i++) {
+        free(view->scratch[i].depth);
+        free(view->scratch[i].owner);
+    }
+    free(view->scratch);
     free(view->pixels);
-    free(view->depth);
+    free(view->band_timers);
     free(view->points);
+    free(view->triangles);
+    free(view->layers);
     free(view);
 }
 
@@ -124,7 +149,36 @@ const uint32_t *Tiny_ViewPixels(const TinyView *view) {
 }
 
 size_t Tiny_ViewTriangles(const TinyView *view) {
-    return view->triangles;
+    return view->triangle_count;
+}
+
+const TinyStages *Tiny_ViewStages(const TinyView *view) {
+    return &view->stages;
+}
+
+/** Gives a list room for more entries. Returns the list, or nullptr without memory, which leaves
+ * the old list as it was. */
+static void *grown(void *list, size_t *room, size_t count, size_t size) {
+    if (list != nullptr && count <= *room)
+        return list;
+    const size_t doubled = count > *room * 2u ? count : *room * 2u;
+    const size_t wanted = doubled > 0 ? doubled : 1u;
+    void *larger = realloc(list, wanted * size);
+    if (larger != nullptr)
+        *room = wanted;
+    return larger;
+}
+
+/** Adds an empty layer to the picture. Returns nullptr without memory. */
+static Layer *add_layer(TinyView *view) {
+    Layer *layers =
+        grown(view->layers, &view->layer_room, view->layer_count + 1u, sizeof *view->layers);
+    if (layers == nullptr)
+        return nullptr;
+    view->layers = layers;
+    Layer *layer = &view->layers[view->layer_count++];
+    *layer = (Layer){.first = view->triangle_count, .place = view->layer_count};
+    return layer;
 }
 
 /** A share from 0 to 1 as a whole number up to a largest one. */
@@ -138,19 +192,20 @@ static uint32_t pack_pixel(uint32_t red, uint32_t green, uint32_t blue) {
     return red | green << 8u | blue << 16u | OPAQUE_ALPHA;
 }
 
-/** Clears what a pass asks for, over the whole picture. */
-static void clear_view(TinyView *view, const R_Pass *pass) {
-    const size_t count = (size_t)view->width * view->height;
-    if ((pass->clear_flags & R_CLEAR_COLOR) != 0) {
-        const uint32_t color = pack_pixel(fixed_share(pass->clear_color[RED], BRIGHT),
-                                          fixed_share(pass->clear_color[GREEN], BRIGHT),
-                                          fixed_share(pass->clear_color[BLUE], BRIGHT));
-        for (size_t i = 0; i < count; i++)
-            view->pixels[i] = color;
-    }
-    if ((pass->clear_flags & R_CLEAR_DEPTH) != 0)
-        for (size_t i = 0; i < count; i++)
-            view->depth[i] = pass->clear_depth;
+/** Adds the layer that clears what a pass asks for, over the whole picture. */
+static bool add_clear(TinyView *view, const R_Pass *pass) {
+    if ((pass->clear_flags & R_CLEAR_ALL) == 0)
+        return true;
+    Layer *layer = add_layer(view);
+    if (layer == nullptr)
+        return false;
+    layer->bottom = view->height;
+    layer->clear_flags = pass->clear_flags;
+    layer->clear_depth = pass->clear_depth;
+    layer->clear_color = pack_pixel(fixed_share(pass->clear_color[RED], BRIGHT),
+                                    fixed_share(pass->clear_color[GREEN], BRIGHT),
+                                    fixed_share(pass->clear_color[BLUE], BRIGHT));
+    return true;
 }
 
 /** True for a texture side that a mask repeats and that the fixed point of a place holds. */
@@ -180,6 +235,8 @@ static bool read_image(Image *image, const R_Pass *pass, const R_Batch *batch,
                      .smooth = !point};
     if (!point && pass->texture_filter != R_TEXFILTER_HARDWARE)
         return false;
+    while (image->row_bits < 31u && 1u << image->row_bits < image->width)
+        image->row_bits++;
     const bool wrapped = wrap_ok(sampler->wrap_u) && wrap_ok(sampler->wrap_v);
     return wrapped && side_ok(texture->width) && side_ok(texture->height);
 }
@@ -189,8 +246,9 @@ static bool read_fog(Fog *fog, const R_FogState *state) {
     *fog = (Fog){.on = state->enabled};
     if (!state->enabled)
         return true;
-    if (state->mode != R_FOG_LINEAR_DEPTH || state->mix == R_FOG_MIX_ALPHA)
+    if (state->mode == R_FOG_VERTEX_FACTOR || state->mix == R_FOG_MIX_ALPHA)
         return false;
+    fog->soft = state->mode == R_FOG_ENHANCED;
     fog->near_at = state->near_plane;
     fog->scale = 1.0f / (state->far_plane - state->near_plane);
     if (state->mix == R_FOG_MIX_COLOR)
@@ -226,8 +284,7 @@ static void narrow(uint32_t *low, uint32_t *high, int64_t start, int64_t end) {
 }
 
 /** Sets where a pass stands on the screen. */
-static void place_pass(Paint *paint, const R_Pass *pass) {
-    const TinyView *view = paint->view;
+static void place_pass(Paint *paint, const TinyView *view, const R_Pass *pass) {
     R_Viewport at = {0.0f, 0.0f, (float)view->width, (float)view->height, 0.0f, 1.0f, true};
     if (pass->viewport.enabled)
         at = pass->viewport;
@@ -262,6 +319,7 @@ static bool read_state(Paint *paint, const R_Pass *pass, const R_Batch *batch) {
     paint->cut = 0;
     if (state->alpha_compare == R_ALPHA_COMPARE_THRESHOLD)
         paint->cut = fixed_share(state->alpha_cutoff, BRIGHT);
+    paint->reads_alpha = paint->cut > 0 || paint->blend != R_BLEND_NONE;
     paint->textured = state->combiner_mode == R_COMBINER_MODULATE;
     return !paint->textured || read_image(&paint->image, pass, batch, &state->sampler);
 }
@@ -269,13 +327,11 @@ static bool read_state(Paint *paint, const R_Pass *pass, const R_Batch *batch) {
 /** Moves every vertex of a mesh through the matrix of its pass. */
 static bool move_points(TinyView *view, const R_Pass *pass) {
     const size_t count = pass->mesh.vertex_count;
-    if (count > view->point_room) {
-        Point *grown = realloc(view->points, count * sizeof *grown);
-        if (grown == nullptr)
-            return false;
-        view->points = grown;
-        view->point_room = count;
-    }
+    Point *points = grown(view->points, &view->point_room, count, sizeof *view->points);
+    if (points == nullptr)
+        return false;
+    view->points = points;
+    stage_start(&view->timer, 1);
     const float *m = pass->projection.matrix;
     for (size_t i = 0; i < count; i++) {
         const R_Vertex *from = &pass->mesh.vertices[i];
@@ -286,6 +342,7 @@ static bool move_points(TinyView *view, const R_Pass *pass) {
         memcpy(to->uv, from->uv, sizeof to->uv);
         memcpy(to->color, from->color, sizeof to->color);
     }
+    stage_end(&view->timer, TINY_STAGE_TRANSFORM);
     return true;
 }
 
@@ -347,245 +404,6 @@ static bool to_screen(const Paint *paint, const Point *point, Corner *out) {
     return true;
 }
 
-/** The first pixel whose middle lies at or past an edge, held to a range. */
-static uint32_t pixel_at(float edge, uint32_t low, uint32_t high) {
-    const float pixel = ceilf(edge - 0.5f);
-    if (!(pixel > (float)low))
-        return low;
-    return pixel < (float)high ? (uint32_t)pixel : high;
-}
-
-/** Where an edge crosses a height. The corners of an edge come from the top down. */
-static float cross_at(const Corner *a, const Corner *b, float y) {
-    return a->x + (y - a->y) * (b->x - a->x) / (b->y - a->y);
-}
-
-/** Copies lanes of four bytes. */
-static void copy_lanes(void *to, const void *from, uint32_t count) {
-    if (count == CHUNK)
-        memcpy(to, from, CHUNK * sizeof(uint32_t)); /* a fixed size needs no call */
-    else
-        memcpy(to, from, count * sizeof(uint32_t));
-}
-
-/** Tests the depth of a chunk. False when no pixel of it shows. */
-static bool test_depth(const Paint *paint, Chunk *chunk, const float *stored, const float line[2]) {
-    float there[CHUNK];
-    copy_lanes(there, stored, chunk->count);
-    const uint32_t open = paint->depth_test ? 0u : UINT32_MAX;
-    const int32_t count = (int32_t)chunk->count;
-    uint32_t any = 0;
-    for (int32_t i = 0; i < CHUNK; i++) {
-        const float depth = line[0] + line[1] * (float)i;
-        const uint32_t nearer = depth < there[i] ? UINT32_MAX : 0u;
-        const uint32_t inside = i < count ? UINT32_MAX : 0u;
-        chunk->depth[i] = depth;
-        chunk->live[i] = (nearer | open) & inside;
-        any |= chunk->live[i];
-    }
-    return any != 0;
-}
-
-/** One texel of an image. */
-static uint32_t texel_of(const Image *image, uint32_t x, uint32_t y) {
-    uint32_t texel = 0;
-    memcpy(&texel, image->texels + ((size_t)y * image->width + x) * sizeof texel, sizeof texel);
-    return texel;
-}
-
-/** A texel number inside an image side. */
-static uint32_t wrap_texel(int32_t at, uint32_t side, bool clamped) {
-    if (!clamped)
-        return (uint32_t)at & (side - 1u);
-    if (at < 0)
-        return 0;
-    return (uint32_t)at < side ? (uint32_t)at : side - 1u;
-}
-
-/** The channels of a pixel, each with room for eight bits above it. */
-static uint64_t spread(uint32_t pixel) {
-    return (uint64_t)(pixel >> 8u & PAIR) << 32u | (pixel & PAIR);
-}
-
-/** The nearest texel, or the mix of the four around a place in fixed point. */
-static uint32_t sample(const Image *image, int32_t u, int32_t v) {
-    const uint32_t x = wrap_texel(u >> PLACE_BITS, image->width, image->clamp_u);
-    const uint32_t y = wrap_texel(v >> PLACE_BITS, image->height, image->clamp_v);
-    if (!image->smooth)
-        return texel_of(image, x, y);
-    const uint32_t right = wrap_texel((u >> PLACE_BITS) + 1, image->width, image->clamp_u);
-    const uint32_t below = wrap_texel((v >> PLACE_BITS) + 1, image->height, image->clamp_v);
-    const uint32_t across = (uint32_t)u >> (PLACE_BITS - FACTOR_BITS) & (WHOLE - 1u);
-    const uint32_t down = (uint32_t)v >> (PLACE_BITS - FACTOR_BITS) & (WHOLE - 1u);
-    /* The four weights add up to WHOLE, so no channel runs into the next one. */
-    const uint32_t both = across * down >> FACTOR_BITS;
-    const uint64_t sum = spread(texel_of(image, x, y)) * (WHOLE - across - down + both) +
-                         spread(texel_of(image, right, y)) * (across - both) +
-                         spread(texel_of(image, x, below)) * (down - both) +
-                         spread(texel_of(image, right, below)) * both;
-    return ((uint32_t)(sum >> 8u) & PAIR) | ((uint32_t)(sum >> 32u) & ~PAIR);
-}
-
-/** A texture place in fixed point, half a texel back for the mix of four. */
-static int32_t place_of(const Image *image, float coord, uint32_t side) {
-    const float texels = coord * (float)side - (image->smooth ? 0.5f : 0.0f);
-    return (int32_t)(fminf(fmaxf(texels, -FAR_PLACE), FAR_PLACE) * (float)(1 << PLACE_BITS));
-}
-
-/** Reads the texels of the live pixels between two texture places. */
-static void fetch_texels(const Paint *paint, Chunk *chunk, const float first[VALUES],
-                         const float last[VALUES]) {
-    const Image *image = &paint->image;
-    const int32_t gaps = chunk->count > 1u ? (int32_t)chunk->count - 1 : 1;
-    int32_t u = place_of(image, first[AT_U], image->width);
-    int32_t v = place_of(image, first[AT_V], image->height);
-    const int32_t step_u = (place_of(image, last[AT_U], image->width) - u) / gaps;
-    const int32_t step_v = (place_of(image, last[AT_V], image->height) - v) / gaps;
-    for (uint32_t i = 0; i < CHUNK; i++) {
-        if (chunk->live[i] != 0)
-            chunk->texel[i] = sample(image, u, v);
-        u += step_u;
-        v += step_v;
-    }
-}
-
-/** A share held from 0 to 1. */
-static float hold_share(float share) {
-    const float low = share > 0.0f ? share : 0.0f;
-    return low < 1.0f ? low : 1.0f;
-}
-
-/** Sets one channel of a chunk: the texel times the color of the surface. */
-static void shade_channel(Chunk *chunk, uint32_t channel, float first, float last) {
-    /* One whole of a factor on its way over the chunk. Sixteen bits hold it. */
-    enum { LINE_BITS = 7, LINE_WHOLE = WHOLE << LINE_BITS };
-    const int32_t gaps = chunk->count > 1u ? (int32_t)chunk->count - 1 : 1;
-    const int32_t start = (int32_t)(hold_share(first) * (float)LINE_WHOLE);
-    const int32_t step = ((int32_t)(hold_share(last) * (float)LINE_WHOLE) - start) / gaps;
-    const uint32_t shift = channel * 8u;
-    uint16_t *out = chunk->color[channel];
-    uint16_t factor[CHUNK];
-    for (uint32_t i = 0; i < CHUNK; i++) /* a lane outside the triangle may wrap and is not shown */
-        factor[i] = (uint16_t)((uint16_t)((uint32_t)start + (uint32_t)step * i) >> LINE_BITS);
-    for (uint32_t i = 0; i < CHUNK; i++) {
-        const uint16_t texel = (uint16_t)(chunk->texel[i] >> shift & BRIGHT);
-        out[i] = (uint16_t)((uint16_t)((uint32_t)texel * factor[i]) >> 8u);
-    }
-}
-
-/** Takes the pixels whose alpha is too low out of a chunk. */
-static void cut_alpha(const Paint *paint, Chunk *chunk) {
-    for (uint32_t i = 0; i < CHUNK; i++)
-        chunk->live[i] &= chunk->color[ALPHA][i] >= paint->cut ? UINT32_MAX : 0u;
-}
-
-/** Mixes the fog into a chunk, by the depth of each pixel. */
-static void mix_fog(const Fog *fog, Chunk *chunk) {
-    uint16_t share[CHUNK];
-    for (uint32_t i = 0; i < CHUNK; i++) {
-        const float factor = hold_share((chunk->depth[i] - fog->near_at) * fog->scale);
-        share[i] = (uint16_t)(int32_t)(factor * (float)WHOLE + 0.5f);
-    }
-    for (size_t c = RED; c <= BLUE; c++) {
-        uint16_t *out = chunk->color[c];
-        const uint32_t haze = fog->color[c];
-        for (uint32_t i = 0; i < CHUNK; i++) {
-            const uint16_t kept = (uint16_t)((uint32_t)out[i] * (WHOLE - (uint32_t)share[i]));
-            const uint16_t added = (uint16_t)(haze * share[i]);
-            out[i] = (uint16_t)((uint16_t)(kept + added) >> 8u);
-        }
-    }
-}
-
-/** Blends the colors of a chunk over the pixels under them. */
-static void blend_chunk(uint32_t blend, Chunk *chunk, const uint32_t under[CHUNK]) {
-    const uint32_t light = blend == R_BLEND_ADDITIVE ? UINT32_MAX : 0u;
-    uint16_t share[CHUNK];
-    for (uint32_t i = 0; i < CHUNK; i++) /* alpha 255 counts as one whole */
-        share[i] = (uint16_t)(chunk->color[ALPHA][i] + (chunk->color[ALPHA][i] >> 7u));
-    for (uint32_t c = RED; c <= BLUE; c++) {
-        uint16_t *out = chunk->color[c];
-        for (uint32_t i = 0; i < CHUNK; i++) {
-            const uint32_t rest = WHOLE - (share[i] & ~light);
-            const uint16_t kept = (uint16_t)((under[i] >> (c * 8u) & BRIGHT) * rest);
-            const uint16_t added = (uint16_t)((uint32_t)out[i] * share[i]);
-            const uint16_t sum = (uint16_t)((kept >> 8u) + (added >> 8u));
-            out[i] = sum < BRIGHT ? sum : BRIGHT;
-        }
-    }
-}
-
-/** Writes the live pixels of a chunk and their depth. */
-static void store_chunk(const Paint *paint, Chunk *chunk, size_t at) {
-    uint32_t pixels[CHUNK];
-    copy_lanes(pixels, paint->view->pixels + at, chunk->count);
-    if (paint->blend != R_BLEND_NONE)
-        blend_chunk(paint->blend, chunk, pixels);
-    for (uint32_t i = 0; i < CHUNK; i++) {
-        const uint32_t over =
-            pack_pixel(chunk->color[RED][i], chunk->color[GREEN][i], chunk->color[BLUE][i]);
-        pixels[i] = (over & chunk->live[i]) | (pixels[i] & ~chunk->live[i]);
-    }
-    copy_lanes(paint->view->pixels + at, pixels, chunk->count);
-    if (!paint->depth_write)
-        return;
-    float depth[CHUNK];
-    copy_lanes(depth, paint->view->depth + at, chunk->count);
-    for (uint32_t i = 0; i < CHUNK; i++)
-        depth[i] = chunk->live[i] != 0 ? chunk->depth[i] : depth[i];
-    copy_lanes(paint->view->depth + at, depth, chunk->count);
-}
-
-/** The values of a pixel after the division by w. */
-static void divide(const float at[VALUES], float out[VALUES]) {
-    const float w = 1.0f / fmaxf(at[AT_INVERSE], LEAST_W);
-    for (size_t i = AT_U; i < VALUES; i++)
-        out[i] = at[i] * w;
-}
-
-/** Draws up to CHUNK pixels of a row. */
-static void draw_chunk(const Paint *paint, const Slope *slope, const float at[VALUES], size_t pixel,
-                       uint32_t count) {
-    Chunk *chunk = &paint->view->chunk;
-    chunk->count = count;
-    const float line[2] = {at[AT_DEPTH], slope->across[AT_DEPTH]};
-    if (!test_depth(paint, chunk, paint->view->depth + pixel, line))
-        return;
-    float end[VALUES];
-    for (size_t i = 0; i < VALUES; i++)
-        end[i] = at[i] + slope->across[i] * (float)(count - 1u);
-    float first[VALUES] = {0};
-    float last[VALUES] = {0};
-    divide(at, first);
-    divide(end, last);
-    if (paint->textured)
-        fetch_texels(paint, chunk, first, last);
-    else
-        memset(chunk->texel, BRIGHT, sizeof chunk->texel);
-    for (uint32_t c = RED; c < CHANNELS; c++)
-        shade_channel(chunk, c, first[AT_RED + c], last[AT_RED + c]);
-    if (paint->cut > 0)
-        cut_alpha(paint, chunk);
-    if (paint->fog.on)
-        mix_fog(&paint->fog, chunk);
-    store_chunk(paint, chunk, pixel);
-}
-
-/** Draws the pixels of a row between two edges. */
-static void draw_row(const Paint *paint, const Slope *slope, uint32_t y, const float edges[2]) {
-    const uint32_t start = pixel_at(fminf(edges[0], edges[1]), paint->left, paint->right);
-    const uint32_t end = pixel_at(fmaxf(edges[0], edges[1]), paint->left, paint->right);
-    const size_t row = (size_t)y * paint->view->width;
-    const float down = (float)y + 0.5f - slope->from->y;
-    for (uint32_t x = start; x < end; x += CHUNK) {
-        const float across = (float)x + 0.5f - slope->from->x;
-        float at[VALUES];
-        for (size_t i = 0; i < VALUES; i++)
-            at[i] = slope->from->value[i] + slope->across[i] * across + slope->down[i] * down;
-        draw_chunk(paint, slope, at, row + x, end - x < CHUNK ? end - x : CHUNK);
-    }
-}
-
 /** Puts three corners in order from the top down. */
 static void sort_down(const Corner *order[CORNERS]) {
     for (size_t pass = 0; pass + 1u < CORNERS; pass++)
@@ -607,83 +425,219 @@ static bool culled(const Paint *paint, float area) {
     return (area < 0.0f) == (paint->cull == R_CULL_FRONT);
 }
 
-/** Draws a triangle of the screen. */
-static void draw_screen(const Paint *paint, const Corner *a, const Corner *b, const Corner *c) {
+/** True when the light of a triangle is a gray at every corner. */
+static bool is_gray(const Point corner[CORNERS]) {
+    bool gray = true;
+    for (size_t i = 0; i < CORNERS; i++) {
+        const float *color = corner[i].color;
+        gray = gray && color[RED] == color[GREEN] && color[GREEN] == color[BLUE];
+    }
+    return gray;
+}
+
+/** Adds a triangle of the screen to a layer. */
+static void add_screen(TinyView *view, Layer *layer, const Corner *const corner[CORNERS],
+                       bool gray) {
+    const Corner *a = corner[0];
+    const Corner *b = corner[1];
+    const Corner *c = corner[2];
     const float ab[2] = {b->x - a->x, b->y - a->y};
     const float ac[2] = {c->x - a->x, c->y - a->y};
     const float area = ab[0] * ac[1] - ac[0] * ab[1];
-    if (culled(paint, area))
+    if (culled(&layer->paint, area))
         return;
-    paint->view->triangles++;
-    Slope slope = {.from = a};
+    Triangle *out = &view->triangles[view->triangle_count++];
+    *out = (Triangle){.from = *a, .gray = gray};
     for (size_t i = 0; i < VALUES; i++) {
         const float to_b = b->value[i] - a->value[i];
         const float to_c = c->value[i] - a->value[i];
-        slope.across[i] = (to_b * ac[1] - to_c * ab[1]) / area;
-        slope.down[i] = (to_c * ab[0] - to_b * ac[0]) / area;
+        out->across[i] = (to_b * ac[1] - to_c * ab[1]) / area;
+        out->down[i] = (to_c * ab[0] - to_b * ac[0]) / area;
     }
     const Corner *order[CORNERS] = {a, b, c};
     sort_down(order);
-    const uint32_t end = pixel_at(order[2]->y, paint->top, paint->bottom);
-    for (uint32_t y = pixel_at(order[0]->y, paint->top, paint->bottom); y < end; y++) {
-        const float middle = (float)y + 0.5f;
-        const bool upper = middle < order[1]->y;
-        const float edges[2] = {cross_at(order[0], order[2], middle),
-                                upper ? cross_at(order[0], order[1], middle)
-                                      : cross_at(order[1], order[2], middle)};
-        draw_row(paint, &slope, y, edges);
+    for (size_t i = 0; i < CORNERS; i++) {
+        out->order[i][0] = order[i]->x;
+        out->order[i][1] = order[i]->y;
+        layer->farthest = fmaxf(layer->farthest, order[i]->value[AT_DEPTH]);
     }
+    out->top = Tiny_PixelAt(order[0]->y, layer->paint.top, layer->paint.bottom);
+    out->bottom = Tiny_PixelAt(order[2]->y, layer->paint.top, layer->paint.bottom);
+    layer->top = out->top < layer->top ? out->top : layer->top;
+    layer->bottom = out->bottom > layer->bottom ? out->bottom : layer->bottom;
 }
 
-/** Draws a triangle of moved points. */
-static void draw_triangle(const Paint *paint, const Point corner[CORNERS]) {
-    if (outside(corner))
-        return;
-    Point cut[CUT_CORNERS];
-    const size_t count = cut_near(corner, cut);
+/** Adds a triangle of moved points to a layer. */
+static void add_triangle(TinyView *view, Layer *layer, const Point corner[CORNERS]) {
+    stage_start(&view->timer, TRIANGLES_A_MEASURE);
+    const bool hidden = outside(corner);
     Corner screen[CUT_CORNERS];
-    for (size_t i = 0; i < count; i++)
-        if (!to_screen(paint, &cut[i], &screen[i]))
-            return;
+    size_t count = 0;
+    if (!hidden) {
+        Point left[CUT_CORNERS];
+        count = cut_near(corner, left);
+        for (size_t i = 0; i < count; i++)
+            if (!to_screen(&layer->paint, &left[i], &screen[i]))
+                count = 0;
+    }
+    stage_end(&view->timer, TINY_STAGE_CLIP);
+    const bool gray = is_gray(corner);
     for (size_t i = 2; i < count; i++)
-        draw_screen(paint, &screen[0], &screen[i - 1u], &screen[i]);
+        add_screen(view, layer, (const Corner *[CORNERS]){&screen[0], &screen[i - 1u], &screen[i]},
+                   gray);
+    stage_end(&view->timer, TINY_STAGE_SETUP);
 }
 
-/** Draws the triangles of a batch. */
-static void draw_batch(const Paint *paint, const R_Mesh *mesh, const R_Batch *batch) {
-    const uint32_t *index = mesh->indices + batch->first_index;
-    const Point *points = paint->view->points;
+/** Adds the layer of a batch. False for a state this picture does not draw and without memory. */
+static bool add_batch(TinyView *view, const Paint *paint, const R_Pass *pass,
+                      const R_Batch *batch) {
+    /* The cut at the near plane makes two triangles of one at most. */
+    Triangle *triangles =
+        grown(view->triangles, &view->triangle_room,
+              view->triangle_count + batch->index_count / CORNERS * 2u, sizeof *view->triangles);
+    if (triangles == nullptr)
+        return false;
+    view->triangles = triangles;
+    Layer *layer = add_layer(view);
+    if (layer == nullptr)
+        return false;
+    layer->paint = *paint;
+    layer->top = view->height;
+    if (!read_state(&layer->paint, pass, batch))
+        return false;
+    layer->solid = layer->paint.blend == R_BLEND_NONE && layer->paint.depth_write;
+    layer->screen = !layer->paint.depth_test;
+    view->timer.screen = layer->screen;
+    const uint32_t *index = pass->mesh.indices + batch->first_index;
+    const Point *points = view->points;
     for (size_t i = 0; i + CORNERS <= batch->index_count; i += CORNERS) {
         const Point corner[CORNERS] = {points[index[i]], points[index[i + 1u]],
                                        points[index[i + 2u]]};
-        draw_triangle(paint, corner);
+        add_triangle(view, layer, corner);
     }
-}
-
-/** Draws one pass. False for a state this picture does not draw and without memory. */
-static bool draw_pass(TinyView *view, const R_Pass *pass) {
-    clear_view(view, pass);
-    if (!pass->has_mesh)
-        return true;
-    Paint paint = {.view = view};
-    if (!pass_ok(pass) || !read_fog(&paint.fog, &pass->fog) || !move_points(view, pass))
-        return false;
-    place_pass(&paint, pass);
-    for (size_t i = 0; i < pass->mesh.batch_count; i++) {
-        if (!read_state(&paint, pass, &pass->mesh.batches[i]))
-            return false;
-        draw_batch(&paint, &pass->mesh, &pass->mesh.batches[i]);
-    }
+    view->timer.screen = false;
+    layer->count = view->triangle_count - layer->first;
     return true;
 }
 
+/** Adds the layers of a pass. False for a state this picture does not draw and without memory. */
+static bool add_pass(TinyView *view, const R_Pass *pass) {
+    if (!add_clear(view, pass))
+        return false;
+    if (!pass->has_mesh)
+        return true;
+    Paint paint = {0};
+    if (!pass_ok(pass) || !read_fog(&paint.fog, &pass->fog) || !move_points(view, pass))
+        return false;
+    place_pass(&paint, view, pass);
+    for (size_t i = 0; i < pass->mesh.batch_count; i++)
+        if (!add_batch(view, &paint, pass, &pass->mesh.batches[i]))
+            return false;
+    return true;
+}
+
+/** Orders layers by how far they reach, and two alike as the list has them. */
+static int nearest_first(const void *a, const void *b) {
+    const Layer *left = a;
+    const Layer *right = b;
+    if (left->farthest != right->farthest)
+        return left->farthest < right->farthest ? -1 : 1;
+    return (left->place > right->place) - (left->place < right->place);
+}
+
+/** Sorts every run of solid layers. A layer without a number keeps its place, and so does a picture
+ * with more layers than a number of eight bits tells apart. */
+static void sort_layers(TinyView *view) {
+    if (view->layer_count > UINT8_MAX)
+        return;
+    size_t start = 0;
+    while (start < view->layer_count) {
+        size_t end = start;
+        while (end < view->layer_count && view->layers[end].solid)
+            end++;
+        if (end - start > 1u) {
+            for (size_t i = start; i < end; i++)
+                view->layers[i].paint.number = (uint8_t)view->layers[i].place;
+            qsort(&view->layers[start], end - start, sizeof *view->layers, nearest_first);
+        }
+        start = end > start ? end : start + 1u;
+    }
+}
+
+/** Sets the depth of a band. */
+static void fill_depth(const Canvas *canvas, size_t count, float depth) {
+    for (size_t i = 0; i < count; i++)
+        canvas->depth[i] = depth;
+}
+
+/** Clears a band of so many pixels. */
+static void clear_band(const Canvas *canvas, size_t count, const Layer *layer) {
+    uint32_t *pixels = canvas->pixels + canvas->start;
+    if ((layer->clear_flags & R_CLEAR_COLOR) != 0)
+        for (size_t i = 0; i < count; i++)
+            pixels[i] = layer->clear_color;
+    if ((layer->clear_flags & R_CLEAR_DEPTH) != 0)
+        fill_depth(canvas, count, layer->clear_depth);
+}
+
+/** Draws every layer in the rows of one band. */
+static void draw_band(void *context, uint32_t part) {
+    const TinyView *view = context;
+    const uint32_t first = (uint32_t)((uint64_t)view->height * part / view->bands);
+    const uint32_t last = (uint32_t)((uint64_t)view->height * (part + 1u) / view->bands);
+    const size_t count = (size_t)(last - first) * view->width;
+    Scratch *scratch = take_scratch(view);
+    const Canvas canvas = {.width = view->width,
+                           .pixels = view->pixels,
+                           .start = (size_t)first * view->width,
+                           .depth = scratch->depth,
+                           .owner = scratch->owner};
+    StageTimer timer = {.now_ns = view->timer.now_ns};
+    stage_start(&timer, 1);
+    fill_depth(&canvas, count, 1.0f);
+    memset(canvas.owner, 0, count);
+    stage_end(&timer, TINY_STAGE_CLEAR);
+    for (size_t i = 0; i < view->layer_count; i++) {
+        const Layer *layer = &view->layers[i];
+        if (layer->top >= last || layer->bottom <= first)
+            continue;
+        timer.screen = layer->screen;
+        if (layer->clear_flags != 0) {
+            stage_start(&timer, 1);
+            clear_band(&canvas, count, layer);
+            stage_end(&timer, TINY_STAGE_CLEAR);
+        }
+        const Triangle *triangles = view->triangles + layer->first;
+        for (size_t t = 0; t < layer->count; t++)
+            if (triangles[t].top < last && triangles[t].bottom > first)
+                Tiny_RasterTriangle(&canvas, &layer->paint, &triangles[t], first, last, &timer);
+    }
+    view->band_timers[part] = timer;
+    atomic_store(&scratch->taken, false);
+}
+
+/** Adds the times of the bands to those of the first half. */
+static void add_stages(TinyView *view) {
+    view->stages = view->timer.stages;
+    for (size_t band = 0; band < view->bands; band++)
+        for (size_t i = 0; i < TINY_STAGES; i++) {
+            view->stages.ns[i] += view->band_timers[band].stages.ns[i];
+            view->stages.reads[i] += view->band_timers[band].stages.reads[i];
+        }
+}
+
 bool Tiny_ViewDraw(TinyView *view, const R_CommandList *list) {
-    view->triangles = 0;
+    view->triangle_count = 0;
+    view->layer_count = 0;
+    view->timer.stages = (TinyStages){0};
     const bool scaled = list->world_width != 0 || list->world_height != 0;
     if (scaled || !R_Validate(list))
         return false;
     for (size_t i = 0; i < list->pass_count; i++)
-        if (!draw_pass(view, &list->passes[i]))
+        if (!add_pass(view, &list->passes[i]))
             return false;
+    sort_layers(view);
+    view->workers.run(view->workers.self, draw_band, view, view->bands);
+    add_stages(view);
     return true;
 }

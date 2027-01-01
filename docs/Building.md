@@ -121,14 +121,19 @@ bilinear texture filter. `r_aaMethod` still smooths edges. On a build machine wi
 
 ### The Tiny benchmark
 
-`monkeywars_tiny_bench` draws a fixed arena on one thread of the processor, with no cartridge, window or GPU. The renderer of
+`monkeywars_tiny_bench` draws a fixed arena on the processor alone, with no cartridge, window or GPU. The renderer of
 the game builds each frame and `code/tiny` draws it. Only the benchmark does this. The game still needs a GPU.
 
 ```sh
 cmake --build build/linux-x86_64-release --target monkeywars_tiny_bench
 build/linux-x86_64-release/monkeywars_tiny_bench --width 640 --height 360
+build/linux-x86_64-release/monkeywars_tiny_bench --threads 1 --stages on
 sh ci/tiny.sh
 ```
+
+It uses every core it may run on, and `--threads` sets another number. The pictures are the same on any number of threads.
+`--stages on` prints the processor time of each step, from the corners to the HUD. `--filter nearest` takes one texel in
+place of a mix of four. `--fog` takes `off`, `original` or `enhanced`.
 
 `ci/tiny.sh` cross builds the benchmark for 64-bit ARM Linux, starts it under `qemu-aarch64` and holds it to 256 MiB.
 `RAGE_ARM64_SYSROOT` names the folder of the unpacked arm64 packages.

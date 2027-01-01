@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "tiny/tiny_bench.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <sys/resource.h>
 #include <time.h>
 
 #include "qcommon/com_hash.h"
-#include "tiny/tiny_scene.h"
-#include "tiny/tiny_view.h"
+#include "tiny/tiny_pool.h"
 
 static constexpr double NS_A_MS = 1e6;
 static constexpr double NS_A_SECOND = 1e9;
@@ -87,9 +87,11 @@ bool Tiny_Sum(uint64_t *frame_ns, size_t count, TinyNumbers *out) {
 typedef struct Work {
     const TinyRun *run;
     const TinyHost *host;
+    TinyPool *pool;
     TinyScene *scene;
     TinyView *view;
     uint64_t *frame_ns;
+    double read_ns; /* what a read of the clock takes */
 } Work;
 
 /** Takes the picture into the hash of a run. */
@@ -111,10 +113,43 @@ static uint64_t time_frame(const Work *work, uint32_t frame) {
     return spent > 0 ? spent : 1u;
 }
 
+/** Adds the stages of the last picture, in nanoseconds, to a sum. */
+static void add_stages(const Work *work, TinyStages *sum) {
+    const TinyStages *stages = Tiny_ViewStages(work->view);
+    for (size_t i = 0; i < TINY_STAGES; i++) {
+        sum->ns[i] += stages->ns[i];
+        sum->reads[i] += stages->reads[i];
+    }
+}
+
+/** Measures a read of the clock. */
+static double time_read(const TinyHost *host) {
+    enum { READS = 1024 };
+    const uint64_t start = host->now_ns();
+    for (size_t i = 1; i < READS; i++)
+        (void)host->now_ns();
+    return (double)(host->now_ns() - start) / (double)READS;
+}
+
+/** Takes the reads of the clock out of the stages. A read also holds up the work around it, so the
+ * stages are then brought down to the processor time of the frames when they go over it. */
+static void fit_stages(const Work *work, const TinyStages *stages, uint64_t cpu, TinyNumbers *out) {
+    double total = 0.0;
+    for (size_t i = 0; i < TINY_STAGES; i++) {
+        const double reads = work->read_ns * (double)stages->reads[i];
+        out->stage_ms[i] = fmax((double)stages->ns[i] - reads, 0.0);
+        total += out->stage_ms[i];
+    }
+    const double scale = total > (double)cpu ? (double)cpu / total : 1.0;
+    for (size_t i = 0; i < TINY_STAGES; i++)
+        out->stage_ms[i] *= scale / (double)out->frames / NS_A_MS;
+}
+
 /** Draws every frame of a run. */
 static bool draw_frames(const Work *work, TinyResult *out) {
     const TinyRun *run = work->run;
     uint64_t cpu = 0;
+    TinyStages stages = {0};
     for (uint32_t frame = 0; frame < run->frames; frame++) {
         const uint64_t cpu_start = work->host->cpu_ns();
         const uint64_t spent = time_frame(work, frame);
@@ -123,6 +158,7 @@ static bool draw_frames(const Work *work, TinyResult *out) {
         if (frame >= run->warm) {
             cpu += work->host->cpu_ns() - cpu_start;
             work->frame_ns[frame - run->warm] = spent;
+            add_stages(work, &stages);
         }
         if (frame == 0 || frame + 1u == run->frames)
             hash_picture(work, out);
@@ -132,6 +168,7 @@ static bool draw_frames(const Work *work, TinyResult *out) {
         return false;
     out->triangles = Tiny_ViewTriangles(work->view);
     out->numbers.cpu_ms = (double)cpu / (double)count / NS_A_MS;
+    fit_stages(work, &stages, cpu, &out->numbers);
     const uint64_t peak = work->host->peak_bytes();
     out->numbers.peak_mib = (double)peak / BYTES_A_MIB;
     out->numbers.load = work->host->load();
@@ -142,11 +179,20 @@ bool Tiny_Bench(const TinyRun *run, const TinyHost *host, const TinySink *sink, 
     *out = (TinyResult){.pictures = COM_FNV64_OFFSET};
     if (run->frames <= run->warm)
         return false;
-    Work work = {.run = run, .host = host};
-    work.view = Tiny_ViewCreate(run->width, run->height);
-    if (work.view == nullptr)
+    Work work = {.run = run, .host = host, .pool = Tiny_PoolCreate(run->threads)};
+    if (work.pool == nullptr)
         return false;
-    work.scene = Tiny_SceneCreate();
+    if (run->stages)
+        work.read_ns = time_read(host);
+    work.view = Tiny_ViewCreate(&(TinyViewSpec){.width = run->width,
+                                                .height = run->height,
+                                                .workers = Tiny_PoolWorkers(work.pool),
+                                                .now_ns = run->stages ? host->now_ns : nullptr});
+    if (work.view == nullptr) {
+        Tiny_PoolDestroy(work.pool);
+        return false;
+    }
+    work.scene = Tiny_SceneCreate(&run->scene);
     work.frame_ns = calloc(run->frames - run->warm, sizeof *work.frame_ns);
     bool done = work.scene != nullptr && work.frame_ns != nullptr && draw_frames(&work, out);
     if (done && sink != nullptr)
@@ -154,14 +200,26 @@ bool Tiny_Bench(const TinyRun *run, const TinyHost *host, const TinySink *sink, 
     free(work.frame_ns);
     Tiny_SceneDestroy(work.scene);
     Tiny_ViewDestroy(work.view);
+    Tiny_PoolDestroy(work.pool);
     return done;
+}
+
+/** Prints the line of the stages. */
+static bool report_stages(FILE *stream, const TinyNumbers *numbers) {
+    static const char *const names[TINY_STAGES] = {"clear",  "transform", "clip", "setup", "depth",
+                                                   "sample", "shade",     "fog",  "blend", "hud"};
+    bool written = fprintf(stream, "stages_ms:") > 0;
+    for (size_t i = 0; i < TINY_STAGES; i++)
+        written = fprintf(stream, " %s=%.3f", names[i], numbers->stage_ms[i]) > 0 && written;
+    return fprintf(stream, "\n") > 0 && written;
 }
 
 bool Tiny_Report(FILE *stream, const TinyRun *run, const TinyResult *result) {
     const TinyNumbers *n = &result->numbers;
     const int scene = fprintf(
-        stream, "tiny: renderer=software output=%ux%u threads=1 triangles=%zu pictures=%016llx\n",
-        run->width, run->height, result->triangles, (unsigned long long)result->pictures);
+        stream, "tiny: renderer=software output=%ux%u threads=%u triangles=%zu pictures=%016llx\n",
+        run->width, run->height, run->threads, result->triangles,
+        (unsigned long long)result->pictures);
     const int numbers =
         fprintf(stream,
                 "benchmark: frames=%zu min_fps=%.2f average_fps=%.2f low1_fps=%.2f "
@@ -169,5 +227,6 @@ bool Tiny_Report(FILE *stream, const TinyRun *run, const TinyResult *result) {
                 "peak_ram_mib=%.2f load=%.2f\n",
                 n->frames, n->least_fps, n->average_fps, n->low_fps, n->p50_ms, n->p95_ms,
                 n->p99_ms, n->cpu_ms, n->peak_mib, n->load);
-    return scene > 0 && numbers > 0;
+    const bool staged = !run->stages || report_stages(stream, n);
+    return scene > 0 && numbers > 0 && staged;
 }

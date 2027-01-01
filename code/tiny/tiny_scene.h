@@ -12,15 +12,23 @@
 
 #include "renderer/r_public.h"
 
+/** How a scene is drawn. */
+typedef struct TinySceneSpec {
+    uint32_t
+        texture_filter; /* R_TEXFILTER_HARDWARE mixes four texels, R_TEXFILTER_POINT takes one */
+    int fog_level;      /* R_FOG_LEVEL_OFF, R_FOG_LEVEL_LINEAR or R_FOG_LEVEL_ENHANCED */
+} TinySceneSpec;
+
 /** The scene. Made by Tiny_SceneCreate and freed by Tiny_SceneDestroy. */
 typedef struct TinyScene TinyScene;
 
 /**
  * Makes the meshes, the textures and the materials. Only one scene may live at a time, since the
  * registry of the renderer is one for the process.
- * @return The scene, nullptr without memory.
+ * @param spec How it is drawn.
+ * @return The scene, nullptr for a fog level that is none and without memory.
  */
-[[nodiscard]] TinyScene *Tiny_SceneCreate(void);
+[[nodiscard]] TinyScene *Tiny_SceneCreate(const TinySceneSpec *spec);
 
 /**
  * Frees a scene and empties the registry of the renderer.

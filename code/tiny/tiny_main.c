@@ -1,14 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* motech:cartridge-boundary this program names the size of its picture */
 /* The Tiny benchmark.
- * usage: monkeywars_tiny_bench [--frames N] [--warm N] [--width N] [--height N] [--picture FILE]
- * It prints what it measured. --picture writes the last picture as a PPM file. */
+ * usage: monkeywars_tiny_bench [--frames N] [--warm N] [--width N] [--height N] [--threads N]
+ *            [--filter linear|nearest] [--fog off|original|enhanced] [--stages on|off] [--picture
+ * FILE] It prints what it measured. It draws on every core it may run on, unless --threads names a
+ * number.
+ * --stages prints the processor time of each step. --picture writes the last picture as a PPM file.
+ */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "tiny/tiny_bench.h"
+#include "tiny/tiny_pool.h"
 
 /** The options of the program. */
 typedef struct Options {
@@ -29,7 +34,42 @@ static bool read_number(const char *text, uint32_t *out) {
     return true;
 }
 
-/** Reads one option. False for a name or a number that is none. */
+/** A word of an option and what it stands for. */
+typedef struct Word {
+    const char *option, *word;
+    int value;
+} Word;
+
+/** Finds the word that an option is given. Returns nullptr for one that it does not take. */
+static const Word *find_word(const char *option, const char *word) {
+    static const Word words[] = {{"--filter", "linear", R_TEXFILTER_HARDWARE},
+                                 {"--filter", "nearest", R_TEXFILTER_POINT},
+                                 {"--fog", "off", R_FOG_LEVEL_OFF},
+                                 {"--fog", "original", R_FOG_LEVEL_LINEAR},
+                                 {"--fog", "enhanced", R_FOG_LEVEL_ENHANCED},
+                                 {"--stages", "off", false},
+                                 {"--stages", "on", true}};
+    for (size_t i = 0; i < sizeof words / sizeof words[0]; i++)
+        if (strcmp(option, words[i].option) == 0 && strcmp(word, words[i].word) == 0)
+            return &words[i];
+    return nullptr;
+}
+
+/** Reads an option that takes one of a few words. */
+static bool read_word(TinyRun *run, const char *name, const char *text) {
+    const Word *word = find_word(name, text);
+    if (word == nullptr)
+        return false;
+    if (strcmp(name, "--filter") == 0)
+        run->scene.texture_filter = (uint32_t)word->value;
+    else if (strcmp(name, "--fog") == 0)
+        run->scene.fog_level = word->value;
+    else
+        run->stages = word->value != 0;
+    return true;
+}
+
+/** Reads one option. False for a name or a value that is none. */
 static bool read_option(Options *options, const char *name, const char *text) {
     if (strcmp(name, "--picture") == 0) {
         options->picture = text;
@@ -41,11 +81,12 @@ static bool read_option(Options *options, const char *name, const char *text) {
     } numbers[] = {{"--frames", &options->run.frames},
                    {"--warm", &options->run.warm},
                    {"--width", &options->run.width},
-                   {"--height", &options->run.height}};
+                   {"--height", &options->run.height},
+                   {"--threads", &options->run.threads}};
     for (size_t i = 0; i < sizeof numbers / sizeof numbers[0]; i++)
         if (strcmp(name, numbers[i].name) == 0)
             return read_number(text, numbers[i].value);
-    return false;
+    return read_word(&options->run, name, text);
 }
 
 /** Writes a picture as a PPM file to the path that self names. */
@@ -63,14 +104,21 @@ static bool write_picture(void *self, const uint32_t *pixels, uint32_t width, ui
 }
 
 int main(int argc, char **argv) {
-    Options options = {.run = {.frames = 720, .warm = 60, .width = 1920, .height = 1080}};
+    Options options = {.run = {.frames = 720,
+                               .warm = 60,
+                               .width = 1920,
+                               .height = 1080,
+                               .threads = Tiny_PoolCores(),
+                               .scene = {.texture_filter = R_TEXFILTER_HARDWARE,
+                                         .fog_level = R_FOG_LEVEL_LINEAR}}};
     bool read = argc % 2 == 1;
     for (int i = 1; read && i < argc; i += 2)
         read = read_option(&options, argv[i], argv[i + 1]);
     if (!read) {
         (void)fprintf(
             stderr, "usage: monkeywars_tiny_bench [--frames N] [--warm N] [--width N] [--height N] "
-                    "[--picture FILE]\n");
+                    "[--threads N] [--filter linear|nearest] [--fog off|original|enhanced] "
+                    "[--stages on|off] [--picture FILE]\n");
         return 2;
     }
     char path[4096] = "";

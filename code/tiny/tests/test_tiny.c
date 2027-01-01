@@ -6,6 +6,7 @@
 
 #include "test_check.h"
 #include "tiny/tiny_bench.h"
+#include "tiny/tiny_pool.h"
 #include "tiny/tiny_view.h"
 
 enum { SIDE = 64 };
@@ -25,6 +26,11 @@ static uint64_t fake_peak(void) {
 }
 static double fake_load(void) {
     return 1.5;
+}
+/* Each read takes longer than the one before, so every stage takes more than a read does. */
+static uint64_t slow_now(void) {
+    static uint64_t reads;
+    return now += ++reads;
 }
 static const TinyHost host = {fake_now, fake_cpu, fake_peak, fake_load};
 
@@ -48,10 +54,11 @@ static void check_sum(void) {
     Test_Check(!Tiny_Sum(frames, 0, &n), "no frame gives no numbers");
 }
 
-/* One triangle over the left upper half of the picture, at a depth and in a color. */
+/* One triangle over the left upper half of the picture, at a depth and in a color, with room for a
+ * second one. */
 typedef struct {
-    R_Vertex vertices[3];
-    uint32_t indices[3];
+    R_Vertex vertices[6];
+    uint32_t indices[6];
     R_Material material;
     R_Batch batch;
     R_DrawState state;
@@ -59,7 +66,7 @@ typedef struct {
 } Shot;
 
 static void make_shot(Shot *shot, float depth, float red, float green) {
-    *shot = (Shot){.indices = {0, 1, 2},
+    *shot = (Shot){.indices = {0, 1, 2, 3, 4, 5},
                    .batch = {.index_count = 3},
                    .material = {.texture_index = R_TEXTURE_NONE}};
     static const float corners[3][2] = {{-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, 1.0f}};
@@ -88,10 +95,8 @@ static bool draw_shots(TinyView *view, Shot *const *shots, size_t count) {
     R_Begin(&list, black);
     bool drawn = true;
     for (size_t i = 0; i < count; i++) {
-        if (i == 0) {
-            shots[i]->pass.clear_flags = R_CLEAR_ALL;
-            memcpy(shots[i]->pass.clear_color, black, sizeof black);
-        }
+        shots[i]->pass.clear_flags = i == 0 ? R_CLEAR_ALL : 0;
+        memcpy(shots[i]->pass.clear_color, black, sizeof black);
         drawn = drawn && R_SubmitPass(&list, &shots[i]->pass);
     }
     drawn = drawn && Tiny_ViewDraw(view, &list);
@@ -139,6 +144,92 @@ static void check_blend_and_fog(TinyView *view) {
     Test_Check(!draw_shots(view, (Shot *[]){&under}, 1), "a blend that is not drawn is refused");
 }
 
+/* The fog that code/sys/shaders/fog_depth.glsl gives a depth, and one pixel of a white surface in
+ * red fog under it. */
+static double fog_share(int level, double depth, double near_at, double far_at) {
+    const double line = fmin(fmax((depth - near_at) / (far_at - near_at), 0.0), 1.0);
+    if (level == R_FOG_LEVEL_OFF)
+        return 0.0;
+    const double soft = line * line * (3.0 - 2.0 * line);
+    return level == R_FOG_LEVEL_ENHANCED ? line + 0.65 * (soft - line) : line;
+}
+
+static void check_fog_levels(TinyView *view) {
+    static constexpr float START = 0.4f, END = 0.8f;
+    static constexpr uint32_t WHITE = 0xFFFFFFFFu;
+    static const int levels[] = {R_FOG_LEVEL_OFF, R_FOG_LEVEL_LINEAR, R_FOG_LEVEL_ENHANCED};
+    const R_FogState fog = {.enabled = true,
+                            .mode = R_FOG_LINEAR_DEPTH,
+                            .near_plane = START,
+                            .far_plane = END,
+                            .color = {1, 0, 0, 1}};
+    Shot shot;
+    make_shot(&shot, 0.0f, 1.0f, 1.0f);
+    for (size_t i = 0; i < 3u; i++)
+        shot.vertices[i].color[2] = 1.0f;
+    shot.vertices[2].position[2] = 1.0f; /* the depth grows from 0 at the left to 1 at the right */
+    const uint32_t *pixels = Tiny_ViewPixels(view);
+    for (size_t i = 0; i < sizeof levels / sizeof levels[0]; i++) {
+        Test_Check(R_FogSetLevel(levels[i]), "the fog level is set");
+        shot.pass.fog = R_FogResolve(&fog);
+        Test_Check(draw_shots(view, (Shot *[]){&shot}, 1), "every fog level draws");
+        for (size_t x = 0; x + 1u < SIDE; x++) {
+            const double depth = ((double)x + 0.5) / SIDE;
+            const double left = 255.0 * (1.0 - fog_share(levels[i], depth, START, END));
+            Test_Check(fabs((double)(pixels[x] >> 8u & 0xFFu) - left) <= 2.0,
+                       "a pixel takes the fog of its level");
+            Test_Check((pixels[x] & 0xFFu) >= 254u, "the fog brings its color");
+            Test_Check(depth > START || pixels[x] == WHITE, "no fog stands before its start");
+        }
+    }
+}
+
+/* Solid layers are drawn from the nearest on. A surface that ties with a later one still shows. */
+static void check_order(TinyView *view) {
+    const uint32_t *pixels = Tiny_ViewPixels(view);
+    Shot first, second;
+    make_shot(&first, 0.5f, 1.0f, 0.0f);
+    make_shot(&second, 0.5f, 0.0f, 1.0f);
+    static const float corners[3][2] = {{1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}};
+    for (size_t i = 0; i < 3u; i++)
+        first.vertices[3u + i] =
+            (R_Vertex){.position = {corners[i][0], corners[i][1], 0.9f}, .color = {1, 0, 0, 1}};
+    first.pass.mesh.vertex_count = first.pass.mesh.index_count = 6;
+    first.batch.index_count = 6;
+    Test_Check(draw_shots(view, (Shot *[]){&first, &second}, 2), "two layers at one depth draw");
+    Test_Check(pixels[0] == RED && pixels[SIDE - 2] == RED, "the first one shows");
+    Test_Check(pixels[SIDE * SIDE - 1] == RED, "what reaches farther is drawn too");
+    Test_Check(draw_shots(view, (Shot *[]){&second, &first}, 2) && pixels[0] == GREEN,
+               "the other way around the other one shows");
+    second.vertices[0].position[2] = second.vertices[1].position[2] = 0.25f;
+    second.vertices[2].position[2] = 0.25f;
+    Test_Check(draw_shots(view, (Shot *[]){&first, &second}, 2) && pixels[0] == GREEN,
+               "a nearer one shows wherever it stands in the list");
+}
+
+static void count_part(void *context, uint32_t part) {
+    uint32_t *calls = context;
+    calls[part]++;
+}
+
+static void check_pool(void) {
+    enum { PARTS = 64, RUNS = 50 };
+    Test_Check(Tiny_PoolCores() >= 1, "a process runs on a core");
+    Test_Check(Tiny_PoolCreate(0) == nullptr &&
+                   Tiny_PoolCreate(MOTECH_WORKERS_MOST + 1u) == nullptr,
+               "a pool has a thread and not too many");
+    TinyPool *pool = Tiny_PoolCreate(4);
+    Test_Check(pool != nullptr, "a pool starts");
+    const MoTechWorkers workers = Tiny_PoolWorkers(pool);
+    Test_Check(workers.threads == 4, "the caller is one of its threads");
+    uint32_t calls[PARTS] = {0};
+    for (size_t i = 0; i < RUNS; i++)
+        workers.run(workers.self, count_part, calls, PARTS);
+    for (size_t i = 0; i < PARTS; i++)
+        Test_Check(calls[i] == RUNS, "a run does each part once");
+    Tiny_PoolDestroy(pool);
+}
+
 static void check_texture(TinyView *view) {
     /* A near corner behind the eye is cut off, and the texture repeats its four texels. */
     static const uint32_t texels[4] = {RED, GREEN, GREEN, RED};
@@ -163,8 +254,39 @@ static void check_texture(TinyView *view) {
                "the rest of it stays as two triangles");
 }
 
+/* The nearest texel of a pattern of two by two has no mixed color. */
+static void check_filter(TinyView *view) {
+    static const uint32_t texels[4] = {RED, GREEN, GREEN, RED};
+    uint8_t bytes[sizeof texels];
+    memcpy(bytes, texels, sizeof bytes);
+    const R_Texture texture = {.width = 2, .height = 2, .rgba8 = bytes};
+    Shot shot;
+    make_shot(&shot, 0.5f, 1.0f, 1.0f);
+    shot.material.texture_index = 0;
+    shot.state = R_DrawStateFromMaterial(&shot.material);
+    shot.state.sampler.filter = R_FILTER_LINEAR;
+    shot.pass.mesh.textures = &texture;
+    shot.pass.mesh.texture_count = 1;
+    shot.vertices[2].uv[0] = 1.0f;
+    shot.vertices[1].uv[1] = 1.0f;
+    const uint32_t *pixels = Tiny_ViewPixels(view);
+    size_t mixed[2] = {0};
+    for (size_t pass = 0; pass < 2u; pass++) {
+        shot.pass.texture_filter = pass == 0 ? R_TEXFILTER_HARDWARE : R_TEXFILTER_POINT;
+        Test_Check(draw_shots(view, (Shot *[]){&shot}, 1), "both filters draw");
+        for (size_t x = 0; x + 1u < SIDE; x++)
+            mixed[pass] += pixels[x] != RED && pixels[x] != GREEN;
+    }
+    Test_Check(mixed[0] > SIDE / 4 && mixed[1] == 0, "the nearest texel is taken as it is");
+}
+
 static void check_run(void) {
-    const TinyRun run = {.frames = 3, .warm = 1, .width = 160, .height = 90};
+    const TinyRun run = {.frames = 3,
+                         .warm = 1,
+                         .width = 160,
+                         .height = 90,
+                         .threads = 1,
+                         .scene = {.fog_level = R_FOG_LEVEL_LINEAR}};
     TinyResult first, again;
     Test_Check(Tiny_Bench(&run, &host, nullptr, &first), "the scene runs");
     Test_Check(Tiny_Bench(&run, &host, nullptr, &again), "it runs again");
@@ -175,21 +297,80 @@ static void check_run(void) {
     Test_Check(near(first.numbers.cpu_ms, 8.0) && near(first.numbers.peak_mib, 32.0),
                "the clocks are read");
     Test_Check(near(first.numbers.load, 1.5), "the load is read");
-    const TinyRun empty = {.frames = 1, .warm = 1, .width = 160, .height = 90};
+    const TinyRun empty = {.frames = 1, .warm = 1, .width = 160, .height = 90, .threads = 1};
     Test_Check(!Tiny_Bench(&empty, &host, nullptr, &again),
                "a run without a measured frame is refused");
-    const TinyRun flat = {.frames = 2, .warm = 1, .width = 160, .height = 0};
+    const TinyRun flat = {.frames = 2, .warm = 1, .width = 160, .height = 0, .threads = 1};
     Test_Check(!Tiny_Bench(&flat, &host, nullptr, &again), "a picture without a side is refused");
+    const TinyRun idle = {.frames = 2, .warm = 1, .width = 160, .height = 90};
+    Test_Check(!Tiny_Bench(&idle, &host, nullptr, &again), "a run without a thread is refused");
+}
+
+/* The bands and the stages change no pixel, at any fog level and with both filters. */
+static void check_threads(void) {
+    uint64_t seen[3] = {0};
+    for (int fog = R_FOG_LEVEL_OFF; fog <= R_FOG_LEVEL_ENHANCED; fog++)
+        for (size_t point = 0; point < 2u; point++) {
+            TinyRun run = {
+                .frames = 2,
+                .warm = 1,
+                .width = 320,
+                .height = 180,
+                .threads = 1,
+                .scene = {.texture_filter = point == 0 ? R_TEXFILTER_HARDWARE : R_TEXFILTER_POINT,
+                          .fog_level = fog}};
+            TinyResult alone, shared;
+            Test_Check(Tiny_Bench(&run, &host, nullptr, &alone), "one thread draws the scene");
+            for (run.threads = 2; run.threads <= 8; run.threads += 3) {
+                Test_Check(Tiny_Bench(&run, &host, nullptr, &shared), "more threads draw it");
+                Test_Check(shared.pictures == alone.pictures && shared.triangles == alone.triangles,
+                           "the picture is the same on any number of threads");
+            }
+            if (point == 0)
+                seen[fog] = alone.pictures;
+        }
+    Test_Check(seen[0] != seen[1] && seen[1] != seen[2] && seen[0] != seen[2],
+               "each fog level has a picture of its own");
+}
+
+static void check_stages(void) {
+    const TinyHost slow = {slow_now, fake_cpu, fake_peak, fake_load};
+    TinyRun run = {.frames = 3,
+                   .warm = 1,
+                   .width = 160,
+                   .height = 90,
+                   .threads = 1,
+                   .scene = {.fog_level = R_FOG_LEVEL_LINEAR}};
+    TinyResult quiet, staged;
+    Test_Check(Tiny_Bench(&run, &slow, nullptr, &quiet), "a run without stages");
+    run.stages = true;
+    Test_Check(Tiny_Bench(&run, &slow, nullptr, &staged), "a run with stages");
+    Test_Check(quiet.pictures == staged.pictures, "the measure changes no pixel");
+    for (size_t i = 0; i < TINY_STAGES; i++)
+        Test_Check(quiet.numbers.stage_ms[i] == 0.0 && staged.numbers.stage_ms[i] > 0.0,
+                   "every stage is measured, and only when asked for");
 }
 
 int main(void) {
     check_sum();
-    TinyView *view = Tiny_ViewCreate(SIDE, SIDE);
+    check_pool();
+    TinyPool *pool = Tiny_PoolCreate(2);
+    Test_Check(pool != nullptr, "two threads start");
+    TinyViewSpec spec = {.width = SIDE, .height = SIDE, .workers = Tiny_PoolWorkers(pool)};
+    TinyView *view = Tiny_ViewCreate(&spec);
     Test_Check(view != nullptr, "a picture is made");
+    spec.workers.threads = 0;
+    Test_Check(Tiny_ViewCreate(&spec) == nullptr, "a picture without threads is refused");
     check_picture(view);
     check_blend_and_fog(view);
+    check_fog_levels(view);
+    check_order(view);
     check_texture(view);
+    check_filter(view);
     Tiny_ViewDestroy(view);
+    Tiny_PoolDestroy(pool);
     check_run();
+    check_threads();
+    check_stages();
     return 0;
 }

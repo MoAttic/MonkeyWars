@@ -41,7 +41,8 @@ static unsigned cell_of(const UI_Font *font, uint32_t letter)
     if (letter < UI_FONT_FIRST + UI_FONT_COUNT)
         return letter < UI_FONT_FIRST ? UI_FONT_COUNT : letter - UI_FONT_FIRST;
     const unsigned slot = letter == COM_U_GRAVE ? COM_SLOT_U_GRAVE : Com_SlotOf(letter);
-    if (slot == 0 || !font || !has_accents(font) || font->metrics.widths[slot - UI_FONT_FIRST] <= 0)
+    const bool accented = slot != 0 && font && has_accents(font);
+    if (!accented || font->metrics.widths[slot - UI_FONT_FIRST] <= 0)
         return UI_FONT_COUNT;
     return slot - UI_FONT_FIRST;
 }

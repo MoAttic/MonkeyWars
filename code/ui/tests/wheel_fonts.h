@@ -53,8 +53,8 @@ static inline WheelFont wheel_font_bind(bool accents)
     /* The pages are built again at a turn, so each picture of the archive they name stands in as one dot. */
     for (int record = 1; record < WHEEL_PICTURES; ++record) {
         char key[8];
-        (void)snprintf(key, sizeof key, "%04d", record);
-        if (UI_AssetsAddImage(font.assets, key, &dot) != MOTECH_OK) {
+        const int length = snprintf(key, sizeof key, "%04d", record);
+        if (length != 4 || UI_AssetsAddImage(font.assets, key, &dot) != MOTECH_OK) {
             (void)fprintf(stderr, "FAIL: the fixture picture %s does not bind\n", key);
             exit(EXIT_FAILURE);
         }

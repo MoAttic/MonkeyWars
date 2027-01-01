@@ -155,5 +155,6 @@ void Test_Progression(void);
 void Test_Unlocks(void);
 void Test_Persistence(void);
 void Test_Determinism(void);
+void Test_HiddenModes(void);
 
 #endif

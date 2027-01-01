@@ -245,7 +245,6 @@ void G_PauseSnapshot(PauseView *view)
     view->skip_row = s_skip_row;
     view->notice = s_notice;
     memcpy(view->place, "WATER TEMPLE", sizeof "WATER TEMPLE");
-    view->fighters = 1;
 }
 
 static MoTechRendererApi g_api;

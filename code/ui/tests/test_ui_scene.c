@@ -3124,62 +3124,6 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
 }
 
 /**
- * Checks the matchup: ENTER MATCH is its one row and always has the yellow background behind its words, which stay inside it. The game clips each
- * fighter and the arena to their windows, and nothing is drawn over the arena.
- * @param assets the assets
- * @param api the renderer
- */
-static void check_matchup(const UI_Assets *assets, const MoTechRendererApi *api)
-{
-    static const float windows[][2] = {{640, 480}, {1440, 1080}, {1080, 1920}, {1280, 1024}, {1920, 1200}, {1920, 1080}, {2560, 1080}};
-    const UI_Font *font = UI_AssetsPromptFont(assets);
-    UI_ScreenReset();
-    UI_SceneClearAll();
-    UI_SelectStateGet()->bays = UI_SELECT_BAYS_MATCHUP;
-    Test_Check(UI_ScreenOpen(TRIALS_OWNER_MATCHUP) == MOTECH_OK, "the matchup opens");
-    for (int step = 0; step < 2 * STEPS_IN; ++step)
-        UI_SceneStep(MENU_STEP, nullptr);
-    for (size_t s = 0; s < sizeof windows / sizeof windows[0]; ++s) {
-        const float w = windows[s][0], h = windows[s][1];
-        UI_SceneRow rows[UI_SCENE_MAX_BOXES], row;
-        int takes = 0;
-        reset(-1);
-        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "it draws in every window");
-        const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
-        for (int i = 0; i < count; ++i)
-            takes += rows[i].focusable;
-        Test_Check(takes == 1 && UI_SceneFocus(UI_LAYER_MENU) == MATCHUP_ID_ENTER && row_of(UI_LAYER_MENU, MATCHUP_ID_ENTER, &row), "ENTER MATCH is its one row");
-        const MwuiRect enter = {row.x0 * w, row.y0 * h, row.x1 * w, row.y1 * h};
-        const uint8_t *yellow = UI_AssetsSkin(assets, MWUI_SKIN_FOCUS_BAR)->rgba;
-        const MwuiRect lit = drawn_box(yellow);
-        const Inked ink = inked_at(font, enter);
-        Test_Check(near(lit.x0, enter.x0, 1.0f) && near(lit.x1, enter.x1, 1.0f) && near(lit.y0, enter.y0, 1.0f) && near(lit.y1, enter.y1, 1.0f),
-                   "with the yellow background behind it");
-        Test_Check(ink.glyphs == 10 && ink.box.x0 > enter.x0 && ink.box.x1 < enter.x1, "and its words inside");
-        for (int corner = 0; corner < MATCHUP_CORNERS; ++corner) {
-            MwuiRect game;
-            Test_Check(row_of(UI_LAYER_MENU, MATCHUP_ID_FIGHTER + corner, &row) && UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + corner, w, h, &game) == MOTECH_OK &&
-                           near(row.x0 * w, game.x0, 0.5f) && near(row.x1 * w, game.x1, 0.5f) && near(row.y0 * h, game.y0, 0.5f) && near(row.y1 * h, game.y1, 0.5f),
-                       "each fighter stands in the window the game draws it in");
-        }
-        MwuiRect arena;
-        Test_Check(row_of(UI_LAYER_MENU, TRIALS_ID_VIEW_MATCHUP, &row) && UI_ArenaViewportRect(TRIALS_ID_VIEW_MATCHUP, true, w, h, &arena) == MOTECH_OK &&
-                       near(row.x0 * w, arena.x0, 0.5f) && near(row.x1 * w, arena.x1, 0.5f) && near(row.y0 * h, arena.y0, 0.5f) && near(row.y1 * h, arena.y1, 0.5f),
-                   "and so does the arena");
-        for (int i = 0; i < rec.count; ++i) {
-            const MoTechRect at = rec.log[i].dst;
-            const bool over = at.x + at.w > arena.x0 + 1.0f && at.x < arena.x1 - 1.0f && at.y + at.h > arena.y0 + 1.0f && at.y < arena.y1 - 1.0f;
-            const bool backdrop = rec.log[i].viewport.width != 0, steel = rec.log[i].pixels == UI_AssetsImage(assets, UI_ART_CONSOLE_LEFT)->rgba ||
-                                                                          rec.log[i].pixels == UI_AssetsImage(assets, UI_ART_CONSOLE_RIGHT)->rgba;
-            Test_Check(!over || backdrop || steel, "nothing is drawn over the arena");
-        }
-    }
-    UI_SelectStateGet()->bays = UI_SELECT_BAYS_RACKED;
-    UI_ScreenReset();
-    UI_SceneClearAll();
-}
-
-/**
  * Opens a notice, draws it in a window and finds its prompt, the one row it has.
  * @param assets the assets
  * @param api the renderer
@@ -3518,6 +3462,62 @@ static void check_trial_button_words(const MoTechImage skins[MWUI_SKIN_COUNT], c
     UI_ScreenReset();
     UI_SceneClearAll();
     UI_AssetsFree(assets);
+}
+
+/**
+ * Checks the matchup: ENTER MATCH is its one row and always has the yellow background behind its words, which stay inside it. The game clips each
+ * fighter and the arena to their windows, and nothing is drawn over the arena.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_matchup(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const float windows[][2] = {{640, 480}, {1440, 1080}, {1080, 1920}, {1280, 1024}, {1920, 1200}, {1920, 1080}, {2560, 1080}};
+    const UI_Font *font = UI_AssetsPromptFont(assets);
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    UI_SelectStateGet()->bays = UI_SELECT_BAYS_MATCHUP;
+    Test_Check(UI_ScreenOpen(TRIALS_OWNER_MATCHUP) == MOTECH_OK, "the matchup opens");
+    for (int step = 0; step < 2 * STEPS_IN; ++step)
+        UI_SceneStep(MENU_STEP, nullptr);
+    for (size_t s = 0; s < sizeof windows / sizeof windows[0]; ++s) {
+        const float w = windows[s][0], h = windows[s][1];
+        UI_SceneRow rows[UI_SCENE_MAX_BOXES], row;
+        int takes = 0;
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "it draws in every window");
+        const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+        for (int i = 0; i < count; ++i)
+            takes += rows[i].focusable;
+        Test_Check(takes == 1 && UI_SceneFocus(UI_LAYER_MENU) == MATCHUP_ID_ENTER && row_of(UI_LAYER_MENU, MATCHUP_ID_ENTER, &row), "ENTER MATCH is its one row");
+        const MwuiRect enter = {row.x0 * w, row.y0 * h, row.x1 * w, row.y1 * h};
+        const uint8_t *yellow = UI_AssetsSkin(assets, MWUI_SKIN_FOCUS_BAR)->rgba;
+        const MwuiRect lit = drawn_box(yellow);
+        const Inked ink = inked_at(font, enter);
+        Test_Check(near(lit.x0, enter.x0, 1.0f) && near(lit.x1, enter.x1, 1.0f) && near(lit.y0, enter.y0, 1.0f) && near(lit.y1, enter.y1, 1.0f),
+                   "with the yellow background behind it");
+        Test_Check(ink.glyphs == 10 && ink.box.x0 > enter.x0 && ink.box.x1 < enter.x1, "and its words inside");
+        for (int corner = 0; corner < MATCHUP_CORNERS; ++corner) {
+            MwuiRect game;
+            Test_Check(row_of(UI_LAYER_MENU, MATCHUP_ID_FIGHTER + corner, &row) && UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + corner, w, h, &game) == MOTECH_OK &&
+                           near(row.x0 * w, game.x0, 0.5f) && near(row.x1 * w, game.x1, 0.5f) && near(row.y0 * h, game.y0, 0.5f) && near(row.y1 * h, game.y1, 0.5f),
+                       "each fighter stands in the window the game draws it in");
+        }
+        MwuiRect arena;
+        Test_Check(row_of(UI_LAYER_MENU, TRIALS_ID_VIEW_MATCHUP, &row) && UI_ArenaViewportRect(TRIALS_ID_VIEW_MATCHUP, true, w, h, &arena) == MOTECH_OK &&
+                       near(row.x0 * w, arena.x0, 0.5f) && near(row.x1 * w, arena.x1, 0.5f) && near(row.y0 * h, arena.y0, 0.5f) && near(row.y1 * h, arena.y1, 0.5f),
+                   "and so does the arena");
+        for (int i = 0; i < rec.count; ++i) {
+            const MoTechRect at = rec.log[i].dst;
+            const bool over = at.x + at.w > arena.x0 + 1.0f && at.x < arena.x1 - 1.0f && at.y + at.h > arena.y0 + 1.0f && at.y < arena.y1 - 1.0f;
+            const bool backdrop = rec.log[i].viewport.width != 0, steel = rec.log[i].pixels == UI_AssetsImage(assets, UI_ART_CONSOLE_LEFT)->rgba ||
+                                                                          rec.log[i].pixels == UI_AssetsImage(assets, UI_ART_CONSOLE_RIGHT)->rgba;
+            Test_Check(!over || backdrop || steel, "nothing is drawn over the arena");
+        }
+    }
+    UI_SelectStateGet()->bays = UI_SELECT_BAYS_RACKED;
+    UI_ScreenReset();
+    UI_SceneClearAll();
 }
 
 /** What a page with a console looks like. */

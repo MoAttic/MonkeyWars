@@ -280,7 +280,7 @@ static void refused_state(void) {
         .laps = INT_MAX, .players = INT_MIN, .count = INT_MAX};
     (void)open_alone(PAUSE_SCREEN_MATCH);
     for (int notice = PAUSE_NOTICE_ARENA; notice <= PAUSE_NOTICE_GAUNTLET; ++notice) {
-        g_pause = (PauseView){.notice = notice, .fighters = 1};
+        g_pause = (PauseView){.notice = notice};
         Test_Check(on_a_row(open_alone(PAUSE_SCREEN_START)), "each notice has its prompt row");
     }
     g_pause = (PauseView){0};

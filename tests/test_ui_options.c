@@ -191,7 +191,7 @@ static void put(MoTechCvarRegistry *cvars, const char *name, const char *value) 
  * @return The status of the action.
  */
 static int turn(int owner, int id, int delta) {
-    return G_MenuOptionsAction(owner, &(MwuiAction){MWUI_ACT_ADJUST, id, delta, 0, 0});
+    return G_MenuOptionsAction(owner, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = delta});
 }
 
 /**
@@ -643,7 +643,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
     int id = 0, focus = 0;
     Test_Check(!row_named(20001, "RESET TO N64 EXPERIENCE", &id), "the root has no reset");
     row_named(20005, "RESET TO N64 EXPERIENCE", &id);
-    Test_Check(G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20005, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id, .delta = 0}) == MOTECH_OK &&
                    s_opened == OPT_PAGE_N64_RESET && s_controls_resets == 0,
                "the reset asks and changes nothing");
     const OptPage *question = Options_PageFind(OPT_PAGE_N64_RESET);
@@ -658,21 +658,21 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
     s_closed = 0;
     row_named(OPT_PAGE_N64_RESET, "CANCEL", &focus);
     put(cvars, "r_fog", "2");
-    Test_Check(G_MenuOptionsAction(OPT_PAGE_N64_RESET, &(MwuiAction){MWUI_ACT_ACTIVATE, focus, 0, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(OPT_PAGE_N64_RESET, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = focus, .delta = 0}) == MOTECH_OK &&
                    s_closed == OPT_PAGE_N64_RESET && s_controls_resets == 0,
                "CANCEL closes the question");
     holds(cvars, "r_fog", "2");
 
     /* Controls that are not reset leave every setting as it is. */
     s_controls_refused = true;
-    Test_Check(G_MenuOptionsAction(OPT_PAGE_N64_RESET, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_ERR_CONTRACT,
+    Test_Check(G_MenuOptionsAction(OPT_PAGE_N64_RESET, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id, .delta = 0}) == MOTECH_ERR_CONTRACT,
                "refused controls refuse the reset");
     s_controls_refused = false;
     holds(cvars, "r_fog", "2");
 
     s_closed = 0;
     s_controls_resets = 0;
-    Test_Check(G_MenuOptionsAction(OPT_PAGE_N64_RESET, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(OPT_PAGE_N64_RESET, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK &&
                    s_controls_resets == 0,
                "a turn is no answer");
     put(cvars, "g_gibs", "3");
@@ -681,7 +681,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
     put(cvars, "g_blood", "2");
     put(cvars, HEADCOUNT_MOST_CVAR, "16");
     put(cvars, MOTECH_CVAR_S_SPATIAL, "0");
-    Test_Check(G_MenuOptionsAction(OPT_PAGE_N64_RESET, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(OPT_PAGE_N64_RESET, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id, .delta = 0}) == MOTECH_OK &&
                    s_closed == OPT_PAGE_N64_RESET && s_controls_resets == 1 && s_mirrored == yes,
                "YES resets, reaches the running match and closes the question");
     for (size_t i = 0; i < sizeof want / sizeof want[0]; ++i)
@@ -834,7 +834,7 @@ static void check_cheats_page(void) {
     s_locked = 0;
 
     row_named(20032, "CREDITS", &id);
-    Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id, .delta = 0}) == MOTECH_OK &&
                    s_opened == OPT_PAGE_CREDITS,
                "CREDITS opens the credits");
     focus = 0;
@@ -877,7 +877,7 @@ static void check_smp_turns(MoTechCvarRegistry *cvars, bool threaded, int id, co
     bool state = threaded;
     for (int i = 0; i < 2; ++i) {
         state = !state;
-        Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){kinds[i], id, -1, 0, 0}) == MOTECH_OK, "r_smp turns");
+        Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = kinds[i], .id = id, .delta = -1}) == MOTECH_OK, "r_smp turns");
         holds(cvars, SYS_CVAR_SMP, values[state]);
         reads(row, shown[state]);
         Com_ThreadingSettings settings;
@@ -1182,14 +1182,14 @@ static void check_menus(bool threaded) {
                "the frame counter starts off on the HUD tab");
     Test_Check(!row_named(20002, "ENHANCED MENUS:", &(int){0}) && !row_named(20002, "SMOOTH MENU FILTER:", &(int){0}),
                "the menus have one look");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK, "accept turns the row");
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id, .delta = 0}) == MOTECH_OK, "accept turns the row");
     holds(cvars, "r_showFps", "1");
     Test_Check(s_refreshed == 1, "a turned row refreshes its page once");
 
     /* A range clamps at its end and formats percent when marked. */
     const OptRow *gamma = row_named(20002, "BRIGHTNESS:", &id);
     for (int i = 0; i < 12; ++i)
-        Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK, "a range turns");
+        Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK, "a range turns");
     Test_Check(!strcmp(motech_cvar_find(cvars, "r_brightness")->string, "100"), "the brightness clamps at 100");
     Test_Check(Options_RowValue(gamma, text, sizeof text) == MOTECH_OK && !strcmp(text, "100%"),
                "the brightness displays a percent sign");
@@ -1231,7 +1231,7 @@ static void check_menus(bool threaded) {
     }
 
     /* Switch to GRAPHICS tab and check brightness, the lights and r_smp. */
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, OPT_TAB_ID, 1, 0, 0}) == MOTECH_OK,
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = OPT_TAB_ID, .delta = 1}) == MOTECH_OK,
                "video tab switches to GRAPHICS");
     focus = OPT_TAB_ID;
     vid_tree = Options_PageBuild(video, &focus);
@@ -1249,20 +1249,20 @@ static void check_menus(bool threaded) {
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "2"),
                "fog starts ENHANCED with r_fog 2");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
                "fog wraps to OFF");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "ORIGINAL") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "1"),
                "fog steps to ORIGINAL");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "2"),
                "fog steps to ENHANCED");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK &&
-                   G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = -1}) == MOTECH_OK &&
+                   G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = -1}) == MOTECH_OK &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"),
                "fog steps back to OFF");
 
@@ -1273,12 +1273,12 @@ static void check_menus(bool threaded) {
                    Options_RowValue(particles, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED") &&
                    !strcmp(motech_cvar_find(cvars, "r_particles")->string, "1"),
                "particles starts ENHANCED with r_particles 1");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK &&
                    Options_RowValue(particles, text, sizeof text) == MOTECH_OK && !strcmp(text, "ORIGINAL") &&
                    !strcmp(motech_cvar_find(cvars, "r_particles")->string, "0"),
                "particles steps to ORIGINAL without touching r_fog");
     Test_Check(!strcmp(motech_cvar_find(cvars, "r_fog")->string, "0"), "changing particles leaves r_fog unchanged");
-    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
+    Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK &&
                    Options_RowValue(particles, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED") &&
                    !strcmp(motech_cvar_find(cvars, "r_particles")->string, "1"),
                "particles steps back to ENHANCED");
@@ -1291,7 +1291,7 @@ static void check_menus(bool threaded) {
     Test_Check(detail && !strcmp(detail->cvar, "g_weaponModels") && !row_named(20005, "WEAPON MODELS:", &models_id),
                "one weapon row turns g_weaponModels");
     for (int i = 0; i < 3; ++i) {
-        Test_Check(i == 0 || G_MenuOptionsAction(20002, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK,
+        Test_Check(i == 0 || G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK,
                    "model detail steps");
         Test_Check(!strcmp(motech_cvar_find(cvars, "g_weaponModels")->string, weapon_values[i]),
                    "model detail counts 0, 1, 2");
@@ -1348,48 +1348,48 @@ static void check_menus(bool threaded) {
 
     /* Cheats go through the hooks, links open their screen, back closes through a save. */
     row_named(20032, "UNLIMITED AMMO:", &id);
-    Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_cheats[2] == 1,
+    Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id, .delta = 0}) == MOTECH_OK && s_cheats[2] == 1,
                "a cheat turns on");
     row_named(20001, "VIDEO OPTIONS", &id);
-    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK && s_opened == 20002,
+    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id, .delta = 0}) == MOTECH_OK && s_opened == 20002,
                "video opens");
-    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_ACTIVATE, 99, 0, 0, 0}) == MOTECH_ERR_INVALID,
+    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = 99, .delta = 0}) == MOTECH_ERR_INVALID,
                "a row that does not exist is refused");
-    Test_Check(G_MenuOptionsAction(7, &(MwuiAction){MWUI_ACT_ACTIVATE, 1, 0, 0, 0}) == MOTECH_ERR_NOT_FOUND,
+    Test_Check(G_MenuOptionsAction(7, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = 1, .delta = 0}) == MOTECH_ERR_NOT_FOUND,
                "another owner is not an options screen");
-    Test_Check(G_MenuOptionsAction(7, &(MwuiAction){MWUI_ACT_BACK, 0, 0, 0, 0}) == MOTECH_ERR_NOT_FOUND && s_closed == 0,
+    Test_Check(G_MenuOptionsAction(7, &(MwuiAction){.kind = MWUI_ACT_BACK, .id = 0, .delta = 0}) == MOTECH_ERR_NOT_FOUND && s_closed == 0,
                "back on another owner closes nothing");
 
     /* A turned music volume is heard in the song that plays: it sounds no tick and starts, fades and restarts nothing. */
     row_named(20028, "MUSIC VOLUME:", &id);
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.5") == MOTECH_OK, "music volume sets");
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_cues == 0 && s_tracks == 0,
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK && s_cues == 0 && s_tracks == 0,
                "the music volume turns with no tick and no song");
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.05") == MOTECH_OK, "music volume lowers");
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK && s_fades == 0,
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = -1}) == MOTECH_OK && s_fades == 0,
                "and at zero the song is let be, silent");
 
     /* The same page opens over a paused match: the level is stored and the menu track never starts there. */
     s_paused = true;
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK && s_tracks == 0 &&
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK && s_tracks == 0 &&
                    s_fades == 0 && s_cues == 0 && strcmp(motech_cvar_find(cvars, MOTECH_CVAR_S_MUSICVOLUME)->string, "0") != 0,
                "music over a paused match changes its level and starts no menu track");
     s_closed = s_swept_back = 0;
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_BACK, 0, 0, 0, 0}) == MOTECH_OK && s_closed == 20028 &&
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){.kind = MWUI_ACT_BACK, .id = 0, .delta = 0}) == MOTECH_OK && s_closed == 20028 &&
                    s_swept_back == 0,
                "a page under Options returns with no sweep");
     s_closed = 0;
-    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){MWUI_ACT_BACK, 0, 0, 0, 0}) == MOTECH_OK && s_closed == 0 &&
+    Test_Check(G_MenuOptionsAction(20001, &(MwuiAction){.kind = MWUI_ACT_BACK, .id = 0, .delta = 0}) == MOTECH_OK && s_closed == 0 &&
                    s_swept_back == 20001,
                "Options over a paused match leaves behind the sweep");
     s_paused = false;
     row_named(20028, "SOUND EFFECTS:", &id);
-    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){MWUI_ACT_ADJUST, id, -1, 0, 0}) == MOTECH_OK && s_cues == 0 && s_tracks == 0,
+    Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = -1}) == MOTECH_OK && s_cues == 0 && s_tracks == 0,
                "a volume of the effects turns and leaves its sound to the page");
     Test_Check(say_of(20028, "SOUND EFFECTS:") == MWUI_SAY_LEVEL && say_of(20028, "MUSIC VOLUME:") == MWUI_SAY_KIND,
                "the page hears a volume of the effects, as on the cartridge, and not the music's");
     const OptRow *blood_row = row_named(20005, "BLOOD COLOR:", &id);
-    Test_Check(blood_row && G_MenuOptionsAction(20005, &(MwuiAction){MWUI_ACT_ADJUST, id, 1, 0, 0}) == MOTECH_OK &&
+    Test_Check(blood_row && G_MenuOptionsAction(20005, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK &&
                    s_mirrored == blood_row,
                "a turned row reaches the setting of the running match");
 

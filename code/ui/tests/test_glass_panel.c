@@ -16,7 +16,7 @@
 static constexpr double TICK = 1.0 / 60.0;
 enum { TICKS = 10, ROW = 141, TAKE = 151 };
 /** A bay as wide as those of character select, which widens with the window. */
-static const BayView k_bay = {.cells = {232.0f, 128.0f, 70.0f, 79.0f}, .grow = {-1.0f, 1.0f}, .hold = MWUI_HOLD_RIGHT};
+static const BayView k_bay = {.cells = {232.0f, 128.0f, 70.0f, 79.0f}, .grow = {.x = -1.0f, .w = 1.0f}, .hold = MWUI_HOLD_RIGHT};
 static const GlassPanelRow k_skin = {.heading = "head.skin", .value = "=2 OF 3"}, k_level = {.heading = "head.level", .value = "=HARD"};
 
 /** Moves a panel by some ticks and counts those that moved it. */

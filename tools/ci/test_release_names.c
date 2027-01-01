@@ -30,15 +30,11 @@ static void expect(int status, const char *text, const char *const *words) {
     expect(status, text, (const char *const[]){__VA_ARGS__, nullptr})
 
 static void tags(void) {
-    static const char *const releases[] = {"v1.2.3", "v0.0.0", "v10.20.30-beta.1"};
-    for (size_t i = 0; i < sizeof releases / sizeof *releases; i++) {
-        EXPECT(0, "false\n", "prerelease", releases[i]);
-    }
-    EXPECT(0, "true\n", "prerelease", "nightly");
-    EXPECT(0, "true\n", "prerelease", "nightly-20260101");
-    EXPECT(0, "true\n", "prerelease", "nightly-20240229");
+    EXPECT(0, "0.0.0\n", "version", "v0.0.0");
+    EXPECT(0, "10.20.30-beta.1\n", "version", "v10.20.30-beta.1");
     EXPECT(0, "1.2.3-beta.1\n", "version", "v1.2.3-beta.1");
     EXPECT(0, "nightly\n", "version", "nightly");
+    EXPECT(0, "nightly-20240229\n", "version", "nightly-20240229");
     EXPECT(0, "MonkeyWars 1.2.3\n", "title", "v1.2.3");
     EXPECT(0, "MonkeyWars nightly-20260101\n", "title", "nightly-20260101");
     static const char *const refused[] = {"1.2.3",        "v1.2",         "v01.2.3",
@@ -47,11 +43,13 @@ static void tags(void) {
     for (size_t i = 0; i < sizeof refused / sizeof *refused; i++) {
         EXPECT(2, "is not a release tag", "version", refused[i]);
     }
-    EXPECT(2, "names no real date", "prerelease", "nightly-20250229");
-    EXPECT(2, "names no real date", "prerelease", "nightly-20261301");
+    EXPECT(2, "names no real date", "version", "nightly-20250229");
+    EXPECT(2, "names no real date", "version", "nightly-20261301");
     EXPECT(2, "usage:", "version");
     EXPECT(2, "usage:", "version", "v1.2.3", "v1.2.4");
     EXPECT(2, "usage:", "publish", "v1.2.3");
+    /* Every release is published as latest, so no verb tells one apart. */
+    EXPECT(2, "usage:", "prerelease", "v1.2.3");
 }
 
 #define LINUX "MonkeyWars-1.0.0-linux-x86_64.tar.gz"

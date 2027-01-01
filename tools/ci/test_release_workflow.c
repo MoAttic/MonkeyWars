@@ -268,20 +268,27 @@ static void release_jobs(void) {
 }
 
 static void release_triggers(void) {
-    /* A newer push waits behind the running release and never cancels it or one waiting. A push
-     * to main publishes the rolling nightly, and only nightly tags are prereleases. */
+    /* One release runs at a time. A newer push waits behind it and never cancels it or one waiting.
+     * A push to main publishes the next patch of the project version as the latest release, and a
+     * push with no product commit since the previous release publishes nothing. */
     static const char *const lines[] = {
+        "^    branches: \\[main\\]$",
+        "^    tags: \\['v\\*'\\]$",
+        "^  workflow_dispatch:$",
+        "^  group: release-main$",
         "^  cancel-in-progress: false$",
         "^  queue: max$",
-        "^    branches: \\[main\\]$",
-        "release_tag=\"nightly\"",
-        "git rev-list --count HEAD",
+        "release_tag=\"v\\$\\{base\\}\\.\\$\\(\\(patch \\+ 1\\)\\)\"",
+        "release_tag=\"v\\$\\{base\\}\\.0\"",
+        "gh release list --exclude-pre-releases --limit 1 ",
+        "range=\"\\$\\{prev_tag\\}\\.\\.HEAD\"",
+        "gh release create \"\\$RELEASE_TAG\" --target \"\\$GITHUB_SHA\" --latest ",
         "^  GIT_CONFIG_KEY_0: safe\\.directory$",
-        "kind=\\(--prerelease --latest=false\\)",
-        "gh release delete nightly --yes --cleanup-tag",
     };
     for (size_t i = 0; i < sizeof lines / sizeof *lines; i++)
         need(RELEASE_WORKFLOW, lines[i], lines[i]);
+    refuse(RELEASE_WORKFLOW, "[Nn]ightly", "a rolling nightly release");
+    refuse(RELEASE_WORKFLOW, "--prerelease|PRERELEASE|outputs\\.prerelease", "a prerelease path");
     refuse(REQUIREMENTS, "^publish apt gh( |$)", "the Debian gh in the publish role");
 }
 

@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  # One release at a time on every ref, so two runs never pick the same next version.
+  group: release-main
   cancel-in-progress: false
   # Without this a newer push cancels the run already waiting, so that commit is never released.
   queue: max
@@ -43,7 +44,6 @@ jobs:
       prev_tag: ${{ steps.tag.outputs.prev_tag }}
       single_release: ${{ steps.tag.outputs.single_release }}
       package_version: ${{ steps.tag.outputs.package_version }}
-      prerelease: ${{ steps.tag.outputs.prerelease }}
     steps:
       - name: Install base tools
         run: |
@@ -93,8 +93,6 @@ jobs:
             release_tag="$INPUT_TAG"
           elif [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ -n "${GITHUB_REF_NAME:-}" ]; then
             release_tag="${GITHUB_REF_NAME}"
-          elif [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${GITHUB_REF:-}" = "refs/heads/main" ]; then
-            release_tag="nightly"
           elif [ "$single_release" = "true" ]; then
             release_tag="v${base}.0"
           else
@@ -115,12 +113,7 @@ jobs:
           fi
           clang-23 -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/release_names.c -o "$RUNNER_TEMP/release_names"
           version=$("$RUNNER_TEMP/release_names" version "$release_tag")
-          prerelease=$("$RUNNER_TEMP/release_names" prerelease "$release_tag")
-          # A prerelease never removes the other releases.
-          if [ "$prerelease" = "true" ]; then
-            single_release="false"
-          fi
-          if [ "$release_tag" != "nightly" ] && [ "$single_release" != "true" ] &&[ "${GITHUB_REF_TYPE:-}" != "tag" ] && git rev-parse -q --verify "refs/tags/${release_tag}" >/dev/null; then
+          if [ "$single_release" != "true" ] && [ "${GITHUB_REF_TYPE:-}" != "tag" ] && git rev-parse -q --verify "refs/tags/${release_tag}" >/dev/null; then
             echo "Release tag ${release_tag} already exists" >&2
             exit 1
           fi
@@ -132,9 +125,11 @@ jobs:
           case "$release_tag" in
             v*) package_version="$version" ;;
             *)
-              # A nightly counts every commit of main, so each one ranks above the one before it.
               full_base=$(sed -n 's/^project([A-Za-z]* VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-              package_version="${full_base}+$(git rev-list --count HEAD).g$(git rev-parse --short=7 HEAD)"
+              versions=$(mktemp)
+              cmake -DSOURCE="$PWD" -DVERSION="$full_base" -DOUT="$versions" -P cmake/package_version.cmake
+              package_version=$(sed -n 's/^version=//p' "$versions")
+              rm -f -- "$versions"
               ;;
           esac
           echo "release_tag=$release_tag" >> "$GITHUB_OUTPUT"
@@ -142,11 +137,14 @@ jobs:
           echo "prev_tag=$prev_tag" >> "$GITHUB_OUTPUT"
           echo "single_release=$single_release" >> "$GITHUB_OUTPUT"
           echo "package_version=$package_version" >> "$GITHUB_OUTPUT"
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
           should_release="true"
-          # A main push with no product change since the last nightly keeps that nightly.
-          if [ "$release_tag" = "nightly" ] && [ "${GITHUB_EVENT_NAME:-}" = "push" ] && git rev-parse -q --verify refs/tags/nightly >/dev/null; then
-            subjects=$(git log --no-merges --format=%s refs/tags/nightly..HEAD)
+          # A push with no product change since the previous release publishes nothing.
+          if [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${GITHUB_REF_TYPE:-}" != "tag" ] && [ "$single_release" != "true" ]; then
+            if [ -n "$prev_tag" ] && git rev-parse --verify -q "${prev_tag}^{commit}" >/dev/null 2>&1; then
+              range="${prev_tag}..HEAD"
+            else
+              range="HEAD~1..HEAD"
+            fi
             has_product_commit=0
             while IFS= read -r subj; do
               [ -n "$subj" ] || continue
@@ -163,7 +161,7 @@ jobs:
               fi
               has_product_commit=1
               break
-            done <<< "$subjects"
+            done < <(git log --no-merges --format=%s "$range" 2>/dev/null || git log -1 --format=%s HEAD)
             if [ "$has_product_commit" -eq 0 ]; then
               should_release="false"
             fi
@@ -769,14 +767,9 @@ jobs:
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
           PREV_TAG: ${{ needs.prepare.outputs.prev_tag }}
           SINGLE_RELEASE: ${{ needs.prepare.outputs.single_release }}
-          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
         shell: bash
         run: |
           set -euo pipefail
-          # The notes of the rolling nightly end at HEAD, not at the tag of the last nightly.
-          if [ "$RELEASE_TAG" = "nightly" ] && git rev-parse -q --verify refs/tags/nightly >/dev/null; then
-            git tag -d nightly
-          fi
           "$CLANG" -std=c23 -D_XOPEN_SOURCE=700 -I cmake/tools -I code tools/ci/release_names.c -o "$RUNNER_TEMP/release_names"
           sh tools/ci/release_notes.sh \
             --markdown \
@@ -800,18 +793,7 @@ jobs:
               gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${old_tag}" || true
             done < <(gh api --paginate "repos/${GITHUB_REPOSITORY}/tags" --jq '.[].name')
           fi
-          if [ "$PRERELEASE" = "true" ]; then
-            kind=(--prerelease --latest=false)
-          else
-            kind=(--latest)
-          fi
-          if [ "$RELEASE_TAG" = "nightly" ]; then
-            existing=$(gh release list --limit 100 --json tagName --jq '.[] | select(.tagName == "nightly") | .tagName')
-            if [ -n "$existing" ]; then
-              gh release delete nightly --yes --cleanup-tag
-            fi
-          fi
-          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" "${kind[@]}" \
+          gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --latest \
             --title "MonkeyWars ${RELEASE_VERSION}" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             dist/MonkeyWars-*.zip dist/MonkeyWars-*.tar.gz dist/MonkeyWars-*.AppImage dist/MonkeyWars-*.apk \

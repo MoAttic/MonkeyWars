@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Hosted release names of MonkeyWars under Playbook Releases.
  *
- * Tags: vMAJOR.MINOR.PATCH and vMAJOR.MINOR.PATCH-CHANNEL.N publish with Prerelease false. nightly
- * and nightly-YYYYMMDD publish with Prerelease true, so a nightly never becomes the latest release.
- * The title is the product and the tag without its v. Assets are
+ * Tags: vMAJOR.MINOR.PATCH, vMAJOR.MINOR.PATCH-CHANNEL.N, nightly and nightly-YYYYMMDD. Every one
+ * publishes as a full release and the latest. The title is the product and the tag without its v.
+ * Assets are
  * <Product>-<Version>-<Platform>-<Arch>.<Extension>. Portable: windows-x64.zip,
  * linux-x86_64.tar.gz, linux-x86_64.AppImage, android-universal.apk. Standalone Shimmy setup:
  * windows-x86_64.exe and linux-x86_64.run. A release may carry both kinds.
  *
- *   release_names version|prerelease|title TAG
+ *   release_names version|title TAG
  *   release_names check-set VERSION NAME...
  *
  * check-set prints "platform<TAB>arch<TAB>name" of every asset in byte order. A refusal exits 2. */
@@ -33,7 +33,7 @@ typedef struct {
 static const char *const platforms[] = {"linux", "windows", "android"};
 
 static int usage(void) {
-    (void)fputs("usage: release_names version|prerelease|title TAG | check-set VERSION NAME...\n",
+    (void)fputs("usage: release_names version|title TAG | check-set VERSION NAME...\n",
                 stderr);
     return REFUSED;
 }
@@ -92,15 +92,13 @@ static bool real_date(const char *text) {
     return day <= days[month - 1] + (month == 2 && leap ? 1 : 0);
 }
 
-/** Reads a tag into its version and whether it is a prerelease. */
-static bool read_tag(const char *tag, const char **version, bool *prerelease) {
+/** Reads a tag into its version. */
+static bool read_tag(const char *tag, const char **version) {
     if (version_tag(tag)) {
         *version = tag + 1;
-        *prerelease = false;
         return true;
     }
     *version = tag;
-    *prerelease = true;
     if (strcmp(tag, "nightly") == 0)
         return true;
     if (strncmp(tag, "nightly-", 8) == 0 && strlen(tag + 8) == 8 &&
@@ -316,17 +314,13 @@ int main(int argc, char **argv) {
     }
     const bool wants_version = strcmp(argv[1], "version") == 0;
     const bool wants_title = strcmp(argv[1], "title") == 0;
-    const bool unknown = !wants_version && !wants_title && strcmp(argv[1], "prerelease") != 0;
-    if (argc != 3 || unknown)
+    if (argc != 3 || (!wants_version && !wants_title))
         return usage();
     const char *version = nullptr;
-    bool prerelease = false;
-    if (!read_tag(argv[2], &version, &prerelease))
+    if (!read_tag(argv[2], &version))
         return REFUSED;
-    const char *answer = version;
-    if (!wants_version && !wants_title)
-        answer = prerelease ? "true" : "false";
-    Host_Require(printf("%s%s\n", wants_title ? PRODUCT " " : "", answer) > 0 && fflush(stdout) == 0,
+    Host_Require(printf("%s%s\n", wants_title ? PRODUCT " " : "", version) > 0 &&
+                     fflush(stdout) == 0,
                  "the answer");
     return EXIT_SUCCESS;
 }

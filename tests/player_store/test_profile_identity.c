@@ -109,6 +109,40 @@ static uint64_t still_clock(void)
     return 1;
 }
 
+static int s_ticks;
+
+static uint64_t counting_clock(void)
+{
+    s_ticks++;
+    return 1;
+}
+
+/** The identity of the profile of a place, as the pak holds it. */
+static uint32_t identity_of(int place)
+{
+    uint8_t record[IN_PAKFMT_PROFILE_BYTES];
+    Test_Check(Pak_PlayerRead(PAK_SHARED_SLOT, place, record) == MOTECH_OK, "the profile is on the pak");
+    return ((uint32_t)record[GAP_TIMES] << 24u) | ((uint32_t)record[GAP_TIMES + 1] << 16u) | ((uint32_t)record[GAP_END] << 8u) |
+           record[GAP_END + 1];
+}
+
+/** With no clock given, the time of day is back, and each new profile gets an identity of its own that is not zero. */
+static void the_time_of_day_gives_identities(void)
+{
+    static const char *const names[] = {"ALPHA", "BETA", "GAMMA"};
+    uint32_t identity[sizeof names / sizeof names[0]];
+    Pak_SetClock(counting_clock);
+    Pak_SetClock(nullptr);
+    new_pak();
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+        identity[i] = identity_of(create(names[i]));
+        Test_Check(identity[i] != 0, "an identity is not zero");
+        for (size_t other = 0; other < i; other++)
+            Test_Check(identity[i] != identity[other], "no two profiles share an identity");
+    }
+    Test_Check(s_ticks == 0, "the clock that was taken away is not read");
+}
+
 /** A new profile in the place of a deleted one starts with nothing, also under the same name and with a clock that stands. */
 static void a_new_profile_starts_empty(void)
 {
@@ -207,7 +241,8 @@ int main(int argc, char **argv)
         void (*run)(void);
     } cases[] = {{"delete", a_new_profile_starts_empty},
                  {"rename", a_renamed_profile_keeps_its_records},
-                 {"cartridge", a_cartridge_profile_is_identified_once}};
+                 {"cartridge", a_cartridge_profile_is_identified_once},
+                 {"clock", the_time_of_day_gives_identities}};
     size_t at = 0;
     while (at < sizeof cases / sizeof cases[0] && (argc != 2 || strcmp(argv[1], cases[at].name) != 0)) {
         at++;

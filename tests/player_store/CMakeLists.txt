@@ -27,7 +27,7 @@ target_compile_options(test_profile_identity PRIVATE -w -Werror=incompatible-poi
 target_link_libraries(test_profile_identity PRIVATE rw_engine)
 # The test chooses the mod that is played, so its own call wins over that of the packs.
 target_link_options(test_profile_identity PRIVATE -Wl,--allow-multiple-definition)
-foreach(case delete rename cartridge)
+foreach(case delete rename cartridge clock)
     add_test(NAME profile_identity_${case} COMMAND test_profile_identity ${case})
     set_tests_properties(profile_identity_${case} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()

@@ -2,10 +2,20 @@
 /**
  * @module The players of a Controller Pak. See pak_card.h.
  */
+#ifndef _POSIX_C_SOURCE
+#define _POSIX_C_SOURCE 200809L /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp) */
+#endif
 #include "ui/screens/pak_card.h"
 
 #include <string.h>
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#else
 #include <time.h>
+#endif
 
 #include "input/in_pak.h"
 #include "motech/status.h"
@@ -448,9 +458,16 @@ static bool identified(const uint8_t *record)
  */
 static uint64_t time_of_day(void)
 {
+#if defined(_WIN32)
+    FILETIME now;
+    GetSystemTimeAsFileTime(&now); /* counts of 100 ns since 1601 */
+    const uint64_t counts = ((uint64_t)now.dwHighDateTime << 32u) | now.dwLowDateTime;
+    return (counts - 116444736000000000ULL) * 100u;
+#else
     struct timespec now = {0};
-    (void)timespec_get(&now, TIME_UTC);
+    (void)clock_gettime(CLOCK_REALTIME, &now);
     return (uint64_t)now.tv_sec * 1000000000u + (uint64_t)now.tv_nsec;
+#endif
 }
 
 static PakClockFn identity_clock = time_of_day;

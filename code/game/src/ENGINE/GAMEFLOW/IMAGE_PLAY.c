@@ -41,6 +41,8 @@ R_ImagePlay Image_PlayMoved(f32 place, f32 moved, s32 *first) {
  * @return The clock of the play as Image_PlayMoved gives it.
  */
 R_ImagePlay Image_PlayCounted(s32 count, s32 step, f32 since, s32 *first) {
-    const f32 passed = (f32)(G_FrameClockPassed(1.0) - G_FrameClockPassed(0.0));
+    /* Rounded as Image_PlayMoved rounds its span, or a turn by two images comes out a hair over the fastest that fades. */
+    const f32 begun = (f32)G_FrameClockPassed(0.0);
+    const f32 passed = (f32)G_FrameClockPassed(1.0) - begun;
     return Image_PlayMoved((f32)count + (f32)step * since, (f32)step * passed, first);
 }

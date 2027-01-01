@@ -1936,6 +1936,41 @@ static void test_solid_preview(void) {
 }
 
 /**
+ * A cutout part keeps its cut while it is drawn as it is. A draw that blends, as a fade does, drops no more than the clear
+ * texels, so the part fades instead of vanishing halfway.
+ */
+static void test_cutout_fades(void) {
+    Fixture f;
+    fixture_init(&f);
+    f.materials[0].alpha_mode = R_ALPHA_MASK;
+    f.materials[0].alpha_cutoff = 0.5f;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    view_with(0, 0.0f, 0.0f);
+    float bones[2][16];
+    translation(bones[0], 0.0f, 0.0f, 0.0f);
+    translation(bones[1], 0.0f, 0.0f, 0.0f);
+    static const struct {
+        R_BlendMode blend;
+        float cutoff;
+        const char *what;
+    } rows[] = {{R_BLEND_NONE, 0.5f, "a cutout part cuts at its own cutoff"},
+                {R_BLEND_ALPHA, 1.0f / 255.0f, "a fading cutout part cuts its clear texels alone"}};
+    for (size_t i = 0; i < sizeof rows / sizeof *rows; ++i) {
+        R_ModelState state = plain_state(0);
+        state.blend = rows[i].blend;
+        R_FramePacket packet = {0};
+        frame_open();
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &state) == MOTECH_OK, "a cutout part draws");
+        frame_close(&packet);
+        const R_DrawState *drawn = packet.list.passes->draw_states;
+        Test_Check(drawn->alpha_compare == R_ALPHA_COMPARE_THRESHOLD && near(drawn->alpha_cutoff, rows[i].cutoff),
+                   rows[i].what);
+        R_FramePacketFree(&packet);
+    }
+    R_ModelRelease(model);
+}
+
+/**
  * The body of a shooter names the lights it fired, no other body does, and a light on the weapon alone lifts its limit.
  */
 static void test_own_shots(void) {
@@ -3986,6 +4021,7 @@ static void run(bool smp) {
     test_light_behind();
     test_outline_settings();
     test_solid_preview();
+    test_cutout_fades();
     test_level_light();
     test_shadows_of_many_lamps();
     test_level_light_needs_its_bake();

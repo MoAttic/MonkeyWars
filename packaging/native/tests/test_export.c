@@ -413,6 +413,9 @@ static int variation_of(const char *json, size_t index, char out[INST_GLB_IMAGE_
     return 0;
 }
 
+/* The material flag word of the part of the synthetic model. */
+static uint16_t model_flags = 0x0548;
+
 /**
  * Builds one model frame of the synthetic world: a triangle on two bones.
  * @param out Receives the frame, an uncompressed section directory of six sections.
@@ -431,7 +434,7 @@ static size_t model_frame(uint8_t *out)
         r[12] = 1, r[13] = 2, r[14] = 3, r[15] = 255;
     }
     const uint8_t commands[] = {0x40, 0x01, 0x20, 0x03, 0x80, 0x22, 0x00};
-    const uint8_t material[24] = {0, 0, 0, 1, 0, 0, 0x05, 0x48, 0, 0, 8, 0};
+    const uint8_t material[24] = {0, 0, 0, 1, 0, 0, (uint8_t)(model_flags >> 8), (uint8_t)model_flags, 0, 0, 8, 0};
     const uint8_t *part_sections[2] = {material, commands};
     const size_t part_sizes[2] = {24, sizeof commands};
     uint8_t part[64], meshes[128], parts[28], nodes[120], baked[8 + 3 * 4], tail[8];
@@ -1117,6 +1120,36 @@ static void synthetic_exports(void)
     damaged[group0 + 8] ^= 0xFF; /* the second bundle's offset in the model directory */
     Test_Check(inst_cart_world_convert(damaged, size, &refused_world) == -1 && errno == EILSEQ, "a damaged directory is refused");
     inst_cart_world_free(&refused_world);
+}
+
+/**
+ * A part the cartridge draws with its clear texels open (flag 0x80, TEX_EDGE) is a cutout, a translucent one stays
+ * translucent and any other is opaque. A cutout drawn as opaque shows its clear texels as a solid black quad.
+ */
+static void model_alpha(void)
+{
+    static const struct {
+        uint16_t flags;
+        const char *alpha;
+        const char *what;
+    } rows[] = {{0x0048, "\"alphaMode\":\"OPAQUE\"", "a plain part is opaque"},
+                {0x00C8, "\"alphaMode\":\"MASK\",\"alphaCutoff\":0.5", "flag 0x80 makes a cutout material"},
+                {0x01C8, "\"alphaMode\":\"BLEND\"", "a translucent part with flag 0x80 stays translucent"}};
+    static uint8_t world[1 << 16];
+    for (size_t i = 0; i < sizeof rows / sizeof *rows; ++i) {
+        model_flags = rows[i].flags;
+        const size_t size = synthetic_world(world);
+        uint8_t *glb = nullptr;
+        size_t glb_size = 0, bin_size;
+        char *json;
+        const uint8_t *bin;
+        Test_Check(!inst_model_build(world, size, 0, &glb, &glb_size), "a model of each alpha");
+        glb_open(glb, glb_size, &json, &bin, &bin_size);
+        Test_Check(strstr(json, rows[i].alpha) != nullptr, rows[i].what);
+        free(json);
+        free(glb);
+    }
+    model_flags = 0x0548;
 }
 
 /** The skins render at the pack's sizes, and a world or ROM without the pictures is refused. */
@@ -1860,6 +1893,7 @@ static void synthetic_checks(void)
     cue_table();
     hostile_audio_slice();
     synthetic_exports();
+    model_alpha();
     synthetic_ui();
     cursor_export();
     synthetic_archive();

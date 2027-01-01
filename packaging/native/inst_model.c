@@ -20,7 +20,7 @@ enum { RECORD_BYTES = 16, VERTEX_HEADER = 8, BAKED_HEADER = 8, MATERIAL_BYTES = 
 enum { VARIATIONS_MAX = 4096 };
 
 /* The cartridge's part flag bits the importer reads here. The addressing and scale bits are in inst_model_uv.h. */
-enum { FLAG_TRANSLUCENT = 0x700 };
+enum { FLAG_TRANSLUCENT = 0x700, FLAG_CUTOUT = 0x80 };
 
 /** One added vertex: the record it copies, the record whose texture point it takes, its bone and its place on that bone. */
 typedef struct {
@@ -541,6 +541,8 @@ static int add_part(Mesh *m, const uint8_t *world, size_t size, const uint8_t *m
     if (flags & FLAG_TRANSLUCENT) {
         a->alpha = INST_GLB_BLEND;
         a->blend_mode = 1; /* R_BLEND_ALPHA */
+    } else if (flags & FLAG_CUTOUT) {
+        a->alpha = INST_GLB_MASK; /* the cartridge draws it as TEX_EDGE */
     }
     if (texture != TEXTURE_GROUP_NONE && texture_info(world, size, (size_t)texture, a, &shape)) return -1;
     const uint32_t eff_scale_s = inst_uv_scale(flags, scale_s, shape.shift_s);

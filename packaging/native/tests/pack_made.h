@@ -10,10 +10,10 @@
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_zip.h"
 
-#define PACK_US_REV1 "ragewars-us-rev1-recipe-4"
-#define PACK_US "ragewars-us-recipe-4"
-#define PACK_EU "ragewars-eu-recipe-4"
-#define PACK_DE "ragewars-de-recipe-4"
+#define PACK_US_REV1 "ragewars-us-rev1-recipe-5"
+#define PACK_US "ragewars-us-recipe-5"
+#define PACK_EU "ragewars-eu-recipe-5"
+#define PACK_DE "ragewars-de-recipe-5"
 
 static inline void pack_made_path(char out[INST_PATH], const char *user, const char *edition)
 {

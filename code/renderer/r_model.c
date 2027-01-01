@@ -3278,7 +3278,7 @@ static uint32_t blend_of(const R_ModelState *s, uint32_t material) {
 
 /**
  * Sets how a draw blends, mixes its colours and writes depth. A blend turned solid closes the surface: it cuts out what is
- * clear.
+ * clear. A cutout that a draw blends cuts out no more than that, so it fades.
  *
  * @param s Draw state of the caller.
  * @param material Blend of the material.
@@ -3296,7 +3296,7 @@ static void surface_set(const R_ModelState *s, uint32_t material, bool textured,
     mix_set(s, textured, ds);
     if (s->solid)
         ds->prim_color[3] = 1.0f;
-    if (closed) {
+    if (closed || (asks && ds->alpha_compare == R_ALPHA_COMPARE_THRESHOLD)) {
         ds->alpha_compare = R_ALPHA_COMPARE_THRESHOLD;
         ds->alpha_cutoff = 1.0f / 255.0f;
     }

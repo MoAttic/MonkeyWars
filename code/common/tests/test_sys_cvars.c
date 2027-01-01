@@ -3,14 +3,19 @@
  * cvar unchanged, and the threading cvars read back as the settings of the worker pool. */
 #include "audio/s_mixer.h"
 #include "motech/audio_options.h"
+#include "motech/config.h"
+#include "motech/console.h"
 #include "motech/cvar.h"
 #include "motech/engine.h"
+#include "motech/fs.h"
 #include "qcommon/com_seat.h"
 #include "qcommon/com_threads.h"
 #include "sys/sys_cvars.h"
 #include "test_check.h"
 
+#include <ctype.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 /**
@@ -52,6 +57,33 @@ static void check_engine_seed(void) {
                    !takes(registry, MOTECH_CVAR_G_RNGSEED, ""),
                "a seed outside 0 to 18446744073709551615 is refused");
     motech_engine_destroy(engine);
+}
+
+/** A fresh install saves no setting of The Netherscape, so no stored value can hold it back once an update opens it. */
+static void check_saved_settings(void) {
+    static const char root[] = "sys_cvars_saved"; /* under the build folder the test runs in */
+    const MoTechFs *fs = motech_fs_host();
+    Test_Check(fs->remove_all(fs->self, root) != MOTECH_ERR_INVALID && motech_fs_mkdirs(fs, root) == MOTECH_OK, "work folder");
+    MoTechCvarRegistry *registry = motech_cvar_registry_create();
+    MoTechConsole *console = motech_console_create(registry);
+    MoTechConfig *config = motech_config_create(console, registry, root);
+    Test_Check(config != nullptr && Sys_CvarsRegister(registry) == MOTECH_OK, "the settings stand");
+
+    char *text = nullptr;
+    Test_Check(motech_config_save(config, "config.cfg") == MOTECH_OK &&
+                   motech_config_read_file(config, "config.cfg", &text) == MOTECH_OK && text != nullptr,
+               "the settings are saved and read back");
+    Test_Check(strstr(text, MOTECH_CVAR_S_VOLUME) != nullptr, "the file holds the settings of the table");
+    for (char *at = text; *at; ++at) {
+        *at = (char)tolower((unsigned char)*at);
+    }
+    Test_Check(strstr(text, "nether") == nullptr, "no line of it names The Netherscape");
+
+    free(text);
+    Test_Check(fs->remove_all(fs->self, root) == MOTECH_OK, "clean");
+    motech_config_destroy(config);
+    motech_console_destroy(console);
+    motech_cvar_registry_destroy(registry);
 }
 
 /**
@@ -273,5 +305,6 @@ int main(void) {
     Test_Check(!Com_ThreadingSettingsRead(bare, &settings), "unregistered threading cvars are refused");
     motech_cvar_registry_destroy(bare);
     motech_cvar_registry_destroy(registry);
+    check_saved_settings();
     return 0;
 }

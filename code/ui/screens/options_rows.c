@@ -31,7 +31,7 @@ static const char *const k_bodies_values[] = {"0", "10", "30", "60", "300", "600
 static const char *const k_gibs[] = {"OFF", "ORIGINAL", "HIGH", "EXTREME", nullptr};
 /* A horizontal split puts one view over the other, a vertical one puts them side by side. */
 static const char *const k_two_player[] = {"HORIZONTAL", "VERTICAL", nullptr};
-static const char *const k_orientation[] = {"AUTO", "SYSTEM", "LANDSCAPE", "0", "90", "180", "270", nullptr};
+static const char *const k_orientation[] = {"AUTO ROTATE","SYSTEM", "LANDSCAPE", "0", "90", "180", "270", nullptr};
 static const char *const k_orientation_values[] = {"auto", "system", "landscape", "0", "90", "180", "270", nullptr};
 static const char *const k_two_player_values[] = {"1", "0", nullptr};
 static const char *const k_three_player[] = {"LEFT", "CENTER", "RIGHT", nullptr};

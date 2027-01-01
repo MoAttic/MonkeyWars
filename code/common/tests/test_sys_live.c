@@ -66,6 +66,7 @@ static void test_every_cvar_owner(void) {
         {"r_windowHeight", SYS_LIVE_DISPLAY},
         {"r_aspectRatio", SYS_LIVE_DISPLAY},      {"r_display", SYS_LIVE_DISPLAY},
         {"r_vsync", SYS_LIVE_PRESENTATION},       {"r_vrr", SYS_LIVE_PRESENTATION},
+        {"r_orientation", SYS_LIVE_PRESENTATION},
         {"r_fpsUnlock", SYS_LIVE_PRESENTATION},   {"r_fpsCap", SYS_LIVE_PRESENTATION},
         {"r_brightness", SYS_LIVE_GRAPHICS},      {"r_textureFilter", SYS_LIVE_GRAPHICS},
         {"r_aaMethod", SYS_LIVE_GRAPHICS},        {"r_oledCare", SYS_LIVE_GRAPHICS},
@@ -321,7 +322,7 @@ static void test_domain_lists(void) {
     static const char *const strange[] = {"r_fov0", "r_fov01", "r_fov-1", "r_fov1x", "r_fov99999999999", "r_hudCorners1"};
     for (size_t i = 0; i < sizeof strange / sizeof *strange; ++i)
         Test_Check(!SysLive_DomainOf(strange[i], &owner), strange[i]);
-    Test_Check(total == 29 + COM_SEAT_MAX, "twenty nine cvars are owned, and a field of view for every seat");
+    Test_Check(total == 30 + COM_SEAT_MAX, "thirty cvars are owned, and a field of view for every seat");
     motech_cvar_registry_destroy(registry);
 }
 

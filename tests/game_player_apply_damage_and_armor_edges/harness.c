@@ -5,6 +5,7 @@
 
 #include <stdalign.h>
 
+#include "PORT/DEPARTURE_FLASH.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/GAME_AUDIO.H"
 
@@ -12,6 +13,7 @@ extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor, struct Des
                                        struct CDamageInfo_t *damageInfo);
 
 Log g_log;
+const char *g_teleport_message;
 SharedPlayer g_players[PLAYERS];
 
 static ControllerProfile s_controllers[PLAYERS];
@@ -44,9 +46,12 @@ bool G_SoundPlaying(uint32_t cue) {
     return false;
 }
 uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
-    (void)cue;
-    (void)position;
     (void)owner;
+    if (cue == 560) {
+        ++g_log.departure_sounds;
+        g_log.departure_sound_at = position;
+        return 1;
+    }
     ++g_log.hit_sounds;
     return 1;
 }
@@ -64,8 +69,9 @@ s32 Player_SetPlayerState(SharedPlayer *player, void *context, s32 state) {
     return 1;
 }
 void Player_PlacePlayerAtSpawnPoint(SharedPlayer *player, s32 model, s32 scale, s32 reset) {
-    (void)player;
     (void)scale;
+    /* The respawn moves the body, so a cue that reads the position afterwards stands in the wrong place. */
+    player->actor.position0 = (CVector3){9000.0f, 9000.0f, 9000.0f};
     ++g_log.places;
     g_log.last_place_model = model;
     g_log.last_place_reset = reset;
@@ -78,9 +84,20 @@ CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, Gameplay
                                       u8 *text) {
     (void)owner;
     (void)view;
-    (void)text;
+    if (g_teleport_message != NULL && strcmp((const char *)text, g_teleport_message) == 0) {
+        ++g_log.teleport_messages;
+    }
     ++g_log.messages;
     return NULL;
+}
+void Particle_SpawnDepartureFlash(CVector3 at, f32 size) {
+    ++g_log.sparks;
+    g_log.spark_at = at;
+    g_log.spark_size = size;
+}
+f32 Gobjinst_GetActorHeight(void *actor) {
+    (void)actor;
+    return (f32)ACTOR_HEIGHT;
 }
 void Gsky_PostScaledScreenMessage(void *owner, void *view, char *text, f32 size) {
     (void)owner;

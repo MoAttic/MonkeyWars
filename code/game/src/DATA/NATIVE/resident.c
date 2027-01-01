@@ -492,6 +492,7 @@ void *g_pickupReactionThirtyTwoText = GAME_TEXT("Invisibility...");
 void *g_pickupReactionSixtyFourText = GAME_TEXT("Life Force Vampire...");
 void *g_pickupReactionOneTwentyEightText = GAME_TEXT("Speed Burst...");
 void *g_pickupReactionTwoFiftySixText = GAME_TEXT("Teleportation...");
+void *g_pickupTeleportedText = GAME_TEXT("Teleported to safety...(?)");
 void *g_pickupReactionFiveTwelveText = GAME_TEXT("Massive Damage...");
 void *g_pickupReactionOneThousandTwentyFourText = GAME_TEXT("Invunerability...");
 void *g_pickupReactionTwoThousandFortyEightText = GAME_TEXT("Bullet Shield...");

@@ -1,3 +1,4 @@
+#include "PORT/DEPARTURE_FLASH.H"
 #include "PORT/NET_SEAM.H"
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/GAME_AUDIO.H"
@@ -6,6 +7,7 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/ACTOR_CALLS.H"
+#include "COMMON/ACTOR_HEIGHT_CALL.H"
 #include "COMMON/COPY_ACTOR_POSITION_CALL.H"
 #include "COMMON/GAME_SYSTEM_CALLS.H"
 #include "COMMON/GEOMETRY_CALLS.H"
@@ -384,6 +386,7 @@ void Playerai_HandlePlayerDeath(struct SharedPlayer *player, void *attacker, s32
 
 extern f32 g_playerDamageRumbleScale, g_playerDamageRumbleMaximum;
 extern unsigned char * g_playerHealthDropMessage;
+extern void *g_pickupTeleportedText;
 
 /* Whether nothing can hurt the player now. */
 static bool damage_ignored(SharedPlayer *player, s32 kind) {
@@ -399,7 +402,22 @@ static bool damage_ignored(SharedPlayer *player, s32 kind) {
     return player->actionState < 2;
 }
 
-/* Changes the weapon of a player whose health drops through one of the fractions of its maximum. */
+/* Carries a player off to a spawn point. The place it left sounds and flashes, and the player it saved is told. */
+static void teleport_to_safety(SharedPlayer *player) {
+    enum { SOUND_TELEPORT_ENTER = 560 };
+    const CVector3 left = player->actor.position0;
+    const f32 height = Gobjinst_GetActorHeight(&player->actor);
+    CVector3 chest = left;
+    chest.y += height * 0.65f;
+    G_SoundAt(SOUND_TELEPORT_ENTER, left, -1);
+    Particle_SpawnDepartureFlash(chest, height);
+    Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 1);
+    if (player->view != 0) {
+        Camera_PostScreenMessage(g_gameSession.players, player->view, (u8 *)g_pickupTeleportedText);
+    }
+}
+
+/* Carries off a player whose health drops through one of the fractions of its maximum. */
 static void respawn_on_threshold(SharedPlayer *player, s32 amount) {
     s32 health = player->health - amount;
     if (health < 0) {
@@ -409,7 +427,7 @@ static void respawn_on_threshold(SharedPlayer *player, s32 amount) {
     for (s32 threshold = 2; threshold < 5; threshold++) {
         step = step - step / 2;
         if (step < player->health && health < step && health > 0) {
-            Player_PlacePlayerAtSpawnPoint(player, player->currentItem, 0, 1);
+            teleport_to_safety(player);
             return;
         }
     }
@@ -493,7 +511,7 @@ static void feel_hit(SharedPlayer *player, s32 amount, s32 oldHealth) {
 
 /* Applies damage to a player: ignored while the game is paused, the player is protected or the damage
  * source is not allowed; scales the amount by one fifth with armour (0x80C); when the health stays above
- * zero and drops through half of the maximum it respawns the weapon (Player_PlacePlayerAtSpawnPoint); lowers the health
+ * zero and drops through half of the maximum the Teleportation power carries the player off; lowers the health
  * (with a flash sound at random), starts the knock-back and the hit effect scaled by the damage, and on death
  * reports the kill through Playerai_HandlePlayerDeath. */
 /* Exact for us and us-rev1; de/eu/eu-x add extra checks (0x1450, 0x94) and keep their asm. */

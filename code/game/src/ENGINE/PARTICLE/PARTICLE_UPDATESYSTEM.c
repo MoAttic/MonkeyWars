@@ -19,6 +19,9 @@
 #include "SYSTEM/EVENTS_DELIVERCONTACTEFFECT.H"
 #include "COMMON/WORLD.H"
 #include "ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.H"
+#include "PORT/DEPARTURE_FLASH.H"
+#include "ENGINE/GRAPHU64/GRAPHU64_PACKFIXEDMATRIX.H"
+#include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 extern char g_actorParticleScene;
 
 /* Sets an actor's field 0x14C to 1 when something is near it: a world object from g_world_AchieveUpdateresultsscreen whose field 0x174 is positive within 256 units, a player from the g_transientPlayerList list other than the actor's owner whose field 0x5E4 is positive within 256 units, or another actor of type 0xC or 0x22 from the given list within 512 units (all compared as squared distances). */
@@ -157,8 +160,24 @@ static bool retire_particle(EffectSystem *world, Shared_Particle *p) {
     return true;
 }
 
+/* The parts of a departure flash are counted here, which also tells them apart from the effect they are made of. */
+static s32 s_departure_parts;
+
+/* A departure flash plays one frame each tick and ends. It moves nowhere, touches nothing and fires no events. */
+static void step_departure_flash(EffectSystem *world, Shared_Particle *p, f32 frameStep) {
+    p->time += frameStep;
+    p->frame = p->time;
+    if (p->time >= (f32)p->life) {
+        retire_particle(world, p);
+    }
+}
+
 /* Steps one marked particle. Tells whether it may still react to others. */
 static bool step_particle(EffectSystem *world, Shared_Particle *p, f32 frameStep) {
+    if (p->ownerId == &s_departure_parts) {
+        step_departure_flash(world, p, frameStep);
+        return false;
+    }
     if (p->time < (f32)p->life && p->life != 1 && !((u32)p->flags & 0x1000U)) {
         if (!Scene_StepVolumeHolds(&p->inst.pos) && p->inst.type != 1054) {
             return retire_particle(world, p);
@@ -514,3 +533,28 @@ void Particle_RetireOwnedActors(EffectSystem *world, void *owner) {
 #if defined(__has_include)
 #endif
 /* end of guest layout checks */
+
+void Particle_SpawnDepartureFlash(CVector3 at, f32 size) {
+    /* Effect 1001 is also an explosion of the Tek Crossbow, so its parts are taken out of the world the particles
+     * live in: 8 ticks of a fifteenth of a second, which is about half a second. */
+    enum { EFFECT_SPARK = 1001, SPARK_TICKS = 8, SPAWN_ONCE = 1, SPAWN_MUTED = 0x200000 };
+    static LevelActor place; /* a place in the world and nobody in it */
+    EffectSystem *const world = &g_world.batchSlotPool;
+    CVector3 up = {0.0f, 1.0f, 0.0f};
+    const CVector3 still = {0.0f, 0.0f, 0.0f};
+    place.position0 = at;
+    (void)Particle_SpawnEffectGroup(world, &place, NULL, &s_departure_parts, NULL, EFFECT_SPARK, still,
+                                    Graphu64_BuildDirectionQuaternion(&up), at, 0, -1, SPAWN_ONCE | SPAWN_MUTED);
+    for (s32 list = 0; list < 3; list++) {
+        for (Shared_Particle *p = (Shared_Particle *)world->lists[list].head; p != NULL; p = (Shared_Particle *)p->next) {
+            if (p->ownerId != &s_departure_parts || p->inst.type != EFFECT_SPARK) {
+                continue;
+            }
+            p->inst.type = 0; /* the network counts no part of it as an effect that hurts */
+            p->inst.pos = p->prevPos = at;
+            p->size.x = p->size.y = size;
+            p->time = p->frame = 0.0f;
+            p->life = SPARK_TICKS;
+        }
+    }
+}

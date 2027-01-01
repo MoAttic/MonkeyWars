@@ -6,5 +6,6 @@ int main(void) {
     Test_Lethal();
     Test_Hazards();
     Test_Determinism();
+    Test_Teleport();
     return 0;
 }

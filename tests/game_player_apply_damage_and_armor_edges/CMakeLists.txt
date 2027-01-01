@@ -4,7 +4,7 @@ if(NOT TARGET rw_engine)
     return()
 endif()
 add_executable(test_player_damage_edges harness.c test_main.c test_protection.c test_lethal.c test_hazards.c
-    test_determinism.c)
+    test_determinism.c test_teleport.c)
 rw_warnings(test_player_damage_edges)
 target_include_directories(test_player_damage_edges PRIVATE "${PROJECT_SOURCE_DIR}/code"
     "${PROJECT_SOURCE_DIR}/tests")

@@ -32,7 +32,8 @@ enum {
     PLAYER_ACTOR = 0x300000,
     LETHAL_HIT = 0x3E700,
     DEATH_CUE = 530,
-    STANDING = 2
+    STANDING = 2,
+    ACTOR_HEIGHT = 200
 };
 
 typedef struct Log {
@@ -44,7 +45,13 @@ typedef struct Log {
     f32 last_rumble;
     int flashes, last_intensity, last_delay;
     int hit_sounds;
+    int departure_sounds, sparks, teleport_messages;
+    CVector3 departure_sound_at, spark_at;
+    f32 spark_size;
 } Log;
+
+/** The message whose posts the log counts apart, or NULL. */
+extern const char *g_teleport_message;
 
 extern Log g_log;
 extern SharedPlayer g_players[PLAYERS];
@@ -66,4 +73,5 @@ void Test_Protection(void);
 void Test_Lethal(void);
 void Test_Hazards(void);
 void Test_Determinism(void);
+void Test_Teleport(void);
 #endif

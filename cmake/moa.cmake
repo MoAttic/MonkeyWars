@@ -21,7 +21,7 @@ if(rage_moa_server MATCHES "^(https?|ssh)://|^[^/]+@[^/]+:" AND NOT rage_moa_ser
     rage_dep(MoAExampleMods "${rage_moa_server}/MoAExampleMods.git" 8bb3fdcd2ec6e9917978bea80a6e1931d22447aa
         EXCLUDE_FROM_ALL)
 else()
-    rage_dep(MoAExampleMods https://github.com/MoAttic/MoAExampleMods.git 8d57becadb5e77549de006bcc6ce83aee8c31633
+    rage_dep(MoAExampleMods https://github.com/MoAttic/MoAExampleMods.git 6ee02998a875dec7cc1c7f74040fc4c3d4824701
         EXCLUDE_FROM_ALL)
 endif()
 # A pack holds characters alone.

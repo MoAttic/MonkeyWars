@@ -45,7 +45,7 @@ s32 CCollision_ApplyMotionResponse(ActorMotion *motion);
 
 
 
-extern s32 g_collisionNoDetachSettingsSecond;
+extern struct CCollisionInfo2_t g_collisionNoDetachSettingsSecond;
 
 
 extern float k_collisionUpNormalY_de;

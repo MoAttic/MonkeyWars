@@ -7,7 +7,7 @@
 #include "AI/PLAYER/PLAYERAI_UPDATEWALKINGMOVEMENT.H"
 
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
-extern void Player_UpdateViewAngles(SharedPlayer *,LevelActor *,char *, f32);
+extern void Player_UpdateViewAngles(SharedPlayer *,LevelActor *,void *, f32);
 extern f32 g_playerWalkingCrouchThreshold,g_playerWalkingCrouchReleaseThreshold,g_playerWalkingJumpDelayLimit,g_playerWalkingStepSpeedThreshold,g_playerWalkingStepInterval,g_playerWalkAnimationSwapTime,g_playerWalkFireFA0Duration,g_playerWalkFire1004Duration,g_playerWalkFire5E5BDuration,g_playerWalkFire5E56Duration,g_playerWalkFire5E5CDuration,g_playerWalkFire5E57Duration,g_playerWalkFire5E59Duration,g_playerWalkFire5E54Duration,g_playerWalkFire5E5ADuration,g_playerWalkFire5E55Duration;
 /* Tells whether a walk ends. The cartridge swaps the walk and the stand on every step of a flyover. Each swap starts the
  * clip again, so at a higher step rate no one would be seen to run. The walk stays instead. */
@@ -119,9 +119,9 @@ void Playerai_UpdateWalkingMovement(struct SharedPlayer *playerContext, struct L
     Player_EaseOwnerHeightEffect(playerContext, frameStep);
     Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.25f, frameStep);
     if (player->crouch > g_playerWalkingCrouchThreshold) {
-        Player_UpdateViewAngles(player, body, &g_playerGroundViewAngleParameters, frameStep);
+        Player_UpdateViewAngles(player, body, g_playerGroundViewAngleParameters, frameStep);
     } else {
-        Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
+        Player_UpdateViewAngles(player, body, g_playerAirViewAngleParameters, frameStep);
     }
     if (player->crouch > g_playerWalkingCrouchReleaseThreshold) {
         Player_UpdateGroundThrustAndBoost(player, body, &g_playerGroundMovementParameters, frameStep);

@@ -43,7 +43,7 @@ extern void Graphu64_AddVec3(CVector3 *, CVector3 *, CVector3 *);
 
 extern void Player_UpdateWeaponSwayAndBob(SharedPlayer *, LevelActor *, f32);
 
-extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *, f32);
+extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, void *, f32);
 
 static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
     if (player->zoomed != 0 || 11.25f < player->jumpDelay || ((u32)body->motionState & 0xC0000u)) {
@@ -209,9 +209,9 @@ void Player_UpdateStandingState(SharedPlayer *player, LevelActor *body, f32 fram
     heading = body->yaw;
     crouching = 5.12f < player->crouch;
     if (crouching) {
-        Player_UpdateViewAngles(player, body, &g_playerGroundViewAngleParameters, frameStep);
+        Player_UpdateViewAngles(player, body, g_playerGroundViewAngleParameters, frameStep);
     } else {
-        Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
+        Player_UpdateViewAngles(player, body, g_playerAirViewAngleParameters, frameStep);
     }
     heading = body->yaw - heading;
     heading = Player_TurnForAnimation(player, heading);    if (try_jump(player, body)) {

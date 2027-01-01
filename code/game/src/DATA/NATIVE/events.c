@@ -1,7 +1,8 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
+#include "COMMON/PACKEDMESHMATERIAL.H"
 
-int g_geometryOverrideMaterial[7];
+MeshMaterial g_geometryOverrideMaterial;
 int g_sessionOptionResetMode;
 
 SpawnChoice g_spawnChoiceTableZero[] = {

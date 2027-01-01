@@ -466,11 +466,7 @@ extern void * g_slotSelectionTextReferenceShared4;
 extern void *g_resultsFourPlayerHeadingText;
 extern void *g_resultsThreePlayerHeadingText;
 extern void *g_captureFlagVictimFollowupMessage;
-#if defined(VERSION_EU) || defined(VERSION_EU_X)
 extern void *g_optionFlagsChangedMessageText[];
-#else
-extern void *g_optionFlagsChangedMessageText;
-#endif
 extern void * g_defaultPlayerNameOne;
 extern void * g_defaultPlayerNameTwo;
 extern void * g_defaultPlayerNameThree;

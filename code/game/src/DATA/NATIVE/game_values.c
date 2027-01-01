@@ -361,9 +361,6 @@ float g_defaultModelParticleScale = 1.0f;
 f32 g_inactiveCollisionShapeShadowRadius = 256.0f;
 f32 g_hiddenStaticObjectShadowRadius = 81.9199982f;
 float g_defaultActorShadowRadius = 61.4399986f;
-char g_simpleObjectModelResourceTagData[4] = {
-    '\x3d', '\xcc', '\xcc', '\xcd',
-};
 char s_litVerticesText[] = "lit vertices";
 float g_simpleObjectScaleTransitionTiming[2] = {
     0.0666666701f, 0.75f,

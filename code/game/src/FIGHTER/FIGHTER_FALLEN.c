@@ -72,7 +72,7 @@ extern void TextLoad_ResetTextureCache(void);
 extern s32 g_playerSpecialModelIds[3];
 extern s32 Player_GetMaxHealth(void *player);
 extern CQuatern Graphu64_BuildDirectionQuaternion(f32 *direction);
-extern char g_actorParticleScene;
+extern struct RibbonWorld g_actorParticleScene;
 
 enum {
     SEATS = COM_SEAT_MAX,
@@ -777,7 +777,7 @@ void Fighter_WoundFallen(const Shared_Particle *shot, CVector3 place, float heal
                            .origin = metres(place),
                            .speed = part_speed(force.speed, &tier)};
     if (wounds.marks && G_OptionInt("g_blood") == BLOOD_LEVEL_HIGH) /* as on the living, onto the level behind */
-        Fx_SpatterBlood((RibbonWorld *)(void *)&g_actorParticleScene, place,
+        Fx_SpatterBlood(&g_actorParticleScene, place,
                         (CVector3){blow.direction.x, blow.direction.y, blow.direction.z}, wounds.oil);
     wound_fallen(at, &blow, metres(place), health);
 }
@@ -1012,7 +1012,7 @@ static void mark(const Wounds *wounds, const MoTechRayHit *hit, float scale) {
     if (!wounds->marks || scale <= 0.0f)
         return;
     /* A place whose level holds too many triangles for a mark takes none. */
-    (void)Fx_LayMark((RibbonWorld *)(void *)&g_actorParticleScene, units(hit->point), normal, Fx_BloodKind(wounds->oil), scale,
+    (void)Fx_LayMark(&g_actorParticleScene, units(hit->point), normal, Fx_BloodKind(wounds->oil), scale,
                      Fx_BloodInk(wounds->oil));
 }
 

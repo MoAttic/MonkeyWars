@@ -5,6 +5,7 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
+#include "COMMON/CCOLLISIONINFO2_T.H"
 #include "TYPES.H"
 #include "AI/PLAYER/PLAYER_WADING_STATE.H"
 
@@ -17,12 +18,12 @@
    0x10 in shallow enough ground that allows it releases the player into mode 5, and otherwise the
    animation at 0x86C follows the vertical speed and a moving player plays the tuning's step sound
    whenever the step timer at 0x11C4 passes 11.25. Adapted from Player_UpdateFloatingState with the jump check as
-   an inline function and the g_globalGameplayFlags flags read as an array. */
+   an inline function. */
 
 
-extern s32 g_globalGameplayFlags[];
+extern CCollisionInfo2_t g_globalGameplayFlags;
 extern void Graphu64_EaseValueToward(f32 *value, f32 target, f32 rate, f32 frameStep);
-extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *, f32);
+extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, void *, f32);
 
 static inline s32 try_jump(SharedPlayer *player, LevelActor *body) {
     if (player->zoomed != 0 || 11.25f < player->jumpDelay || ((u32)body->motionState & 0xC0000u)) {
@@ -45,7 +46,7 @@ void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body, f32 frameS
         player->actionState = 10;
     }
     Graphu64_EaseValueToward(&player->strideRoll, 0.0f, 0.25f, frameStep);
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
+    Player_UpdateViewAngles(player, body, g_playerAirViewAngleParameters, frameStep);
     Player_UpdateGroundThrustAndBoost(player, body, &g_playerClimbMovementParameters, frameStep);
     if (!((u32)body->motionState & 0x2000u)) {
         Player_SetPlayerState(player, body, 3);
@@ -53,9 +54,9 @@ void Player_UpdateWadingState(SharedPlayer *player, LevelActor *body, f32 frameS
     }
     if (player->pitch * 57.295776f < -40.0f && player->liftInput > 0.0f) {
         player->movementPosition.y -= 10.24f;
-        g_globalGameplayFlags[0] = (s32)((u32)g_globalGameplayFlags[0] | 0x100000u);
+        g_globalGameplayFlags.dwFlags |= 0x100000u;
     } else {
-        g_globalGameplayFlags[0] = (s32)((u32)g_globalGameplayFlags[0] & ~0x100000u);
+        g_globalGameplayFlags.dwFlags &= ~0x100000u;
     }
     player->sway[0] = sinf(player->stateTime * 0.06981318f) * 0.043633237f;
     player->sway[1] = sinf(player->stateTime * 0.08726647496f) * 0.043633237f;

@@ -148,7 +148,7 @@ typedef struct OwnerStaticInstanceDrawDistanceFadedModel OwnerStaticInstanceDraw
 
 
 extern char g_simpObjectIndexText[];
-extern char s_litVerticesText;
+extern char s_litVerticesText[];
 
 
 #line 192

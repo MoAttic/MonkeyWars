@@ -29,7 +29,7 @@ extern void Player_UpdateViewAngles(void *, void *, void *, f32);
 extern void Player_UpdateFlyingThrustAndBoost(void *, void *, void *, f32);
 
 
-extern f32 g_playerRoundEndWaitConstants;
+extern f32 g_playerRoundEndWaitConstants[2];
 
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 
@@ -89,7 +89,7 @@ void Player_UpdateFloatPose(struct SharedPlayer *playerState, LevelActor *actor,
     } else {
         player->actionState = 14;
     }
-    Player_UpdateViewAngles(player, actor, &g_playerFloatViewAngleParameters, frameStep);
+    Player_UpdateViewAngles(player, actor, g_playerFloatViewAngleParameters, frameStep);
     Player_UpdateFlyingThrustAndBoost(player, actor, &g_playerFloatMovementParameters, frameStep);
     busy = 0;
     if (player->animationId == 4420) {
@@ -118,7 +118,7 @@ void Player_ResetMovementInput(struct SharedPlayer *motionPlayerState, LevelActo
   f32 *movementScale;
   SharedPlayer *player;
   player = (SharedPlayer *) motionPlayerState;
-  roundEndMovementScale = (f32) g_playerRoundEndWaitConstants;
+  roundEndMovementScale = g_playerRoundEndWaitConstants[0];
   player->movementSpeed = 0;
   movementScale = &player->strideSign;
   player->sideSpeed = 0;

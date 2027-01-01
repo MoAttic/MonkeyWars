@@ -393,8 +393,8 @@ void InitializeEffectSlot(struct EffectSlot *effectSlot) {
     effectSlot->state = 0;
 }
 
-extern char g_primaryCollisionContext;
-extern char g_secondaryCollisionContext;
+extern struct CCollisionInfo2_t g_primaryCollisionContext;
+extern struct CCollisionInfo2_t g_secondaryCollisionContext;
 
 /* The definition (UNICOL.c) takes the target as one record. Three float arguments travel in three registers on a 64 bit
    host and the record in two, so the callee read the target shifted by one member. */

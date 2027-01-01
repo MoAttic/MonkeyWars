@@ -1,5 +1,4 @@
 #include "COMMON/LEVEL_ACTOR.H"
-extern char g_sceneCollisionStorage[];
 #include <stddef.h>
 #include "COMMON/OBJRECAT18V6.H"
 #include "SYSTEM/TIMED_EFFECT_AND_ITEM_MENU_VIEWS.H"
@@ -373,10 +372,10 @@ s32 ItemMenu_IsRestorableAddress(u32 address) {
     if (in_region(address, (uintptr_t)&g_gameSettings, offsetof(Shared_Game, state))) {
         return 0;
     }
-    if (in_region(address, (uintptr_t)&g_worldSnapshotNoteData, 22528)) {
+    if (in_region(address, (uintptr_t)g_worldSnapshotNoteData, sizeof g_worldSnapshotNoteData)) {
         return 0;
     }
-    if (in_region(address, (uintptr_t)&g_sceneCollisionStorage, 0x5000)) {
+    if (in_region(address, (uintptr_t)g_sceneCollisionStorage, sizeof g_sceneCollisionStorage)) {
         return 0;
     }
     /* The counters count as protected through their last byte, one past the range of the others. */

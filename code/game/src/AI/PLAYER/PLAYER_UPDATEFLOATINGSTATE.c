@@ -19,7 +19,7 @@
    the sound timer at 0x11C4 passes 45, restarting it at a random value below 15. */
 
 
-extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, char *, f32);
+extern void Player_UpdateViewAngles(SharedPlayer *, LevelActor *, void *, f32);
 
 extern void Player_UpdateFlyingThrustAndBoost(SharedPlayer *, LevelActor *, Tuning *, f32);
 
@@ -31,7 +31,7 @@ void Player_UpdateFloatingState(SharedPlayer *player, LevelActor *body, f32 fram
     } else {
         player->actionState = 12;
     }
-    Player_UpdateViewAngles(player, body, &g_playerSwimViewAngleParameters, frameStep);
+    Player_UpdateViewAngles(player, body, g_playerSwimViewAngleParameters, frameStep);
     player->sway[0] = 2.0f * sinf(player->stateTime * 0.06981318f) * 0.017453294f;
     player->sway[1] = 2.0f * sinf(player->stateTime * 0.08726647496f) * 0.017453294f;
     player->sway[2] = 2.0f * sinf(player->stateTime * 0.10471976548f) * 0.017453294f;

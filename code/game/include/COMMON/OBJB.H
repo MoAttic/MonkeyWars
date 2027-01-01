@@ -147,11 +147,11 @@ struct Shared_World;
 extern void **Cache_RequestWordCountedResource(s32,void **,s32,const void *,s32);
 extern void Scene_RelocateParticleEffectData(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 extern void Scene_ScaleDefinitionFields(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
-extern char g_sceneDirectoryResourceTag;
-extern char g_objectTypesText;
-extern char g_sceneGeometryResourceTag;
-extern char g_sceneSectionTwelveResourceTag;
-extern char g_sceneSectionFifteenResourceTag;
+extern char g_sceneDirectoryResourceTag[];
+extern char g_objectTypesText[];
+extern char g_sceneGeometryResourceTag[];
+extern char g_sceneSectionTwelveResourceTag[];
+extern char g_sceneSectionFifteenResourceTag[];
 
 extern const char g_constructMapObjectIndex[];
 extern u8 g_constructMapSimpModelsIndex[];

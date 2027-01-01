@@ -61,7 +61,7 @@ s32 OnScreen_StartFirstStatusBar(void *storage, void *owner, void *target) {
     bar->enabled = owner != 0;
     bar->label = target;
     bar->target = 100;
-    return OnScreen_StartMoverScript(bar, &g_firstStatusBarMoverScript);
+    return OnScreen_StartMoverScript(bar, (s32 *)g_firstStatusBarMoverScript);
 }
 
 void OnScreen_StartSecondStatusBar(void *storage, void *owner, void *target) {
@@ -69,7 +69,7 @@ void OnScreen_StartSecondStatusBar(void *storage, void *owner, void *target) {
     bar->enabled = owner != 0;
     bar->label = target;
     bar->target = 100;
-    OnScreen_StartMoverScript(bar, &g_secondStatusBarMoverScript);
+    OnScreen_StartMoverScript(bar, (s32 *)g_secondStatusBarMoverScript);
 }
 
 void OnScreen_SetFirstBarTarget(char *object, int value) {

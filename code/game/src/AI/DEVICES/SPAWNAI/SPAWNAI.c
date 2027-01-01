@@ -289,7 +289,7 @@ void SpawnAI_InitializeActorDispatch(struct LevelActor *levelActor, struct Dest 
     Dest *state = actorMotionState;
     BreakableDefinition *inner = ((BreakableDefinition *)(actor->definition));
 
-    ((state->table) = (&g_spawnActorDispatchTable));
+    ((state->table) = (g_spawnActorDispatchTable));
     ((state->enter) = (&SpawnAI_InvokeActiveActorCallback));
     if ((actor->type == 1604) ||
         ((u32)inner->flags & 8U) != 0U) {

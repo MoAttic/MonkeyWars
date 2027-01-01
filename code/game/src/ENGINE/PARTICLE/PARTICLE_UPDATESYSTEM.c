@@ -22,7 +22,7 @@
 #include "PORT/DEPARTURE_FLASH.H"
 #include "ENGINE/GRAPHU64/GRAPHU64_PACKFIXEDMATRIX.H"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
-extern char g_actorParticleScene;
+extern struct RibbonWorld g_actorParticleScene;
 
 /* Sets an actor's field 0x14C to 1 when something is near it: a world object from g_world_AchieveUpdateresultsscreen whose field 0x174 is positive within 256 units, a player from the g_transientPlayerList list other than the actor's owner whose field 0x5E4 is positive within 256 units, or another actor of type 0xC or 0x22 from the given list within 512 units (all compared as squared distances). */
 
@@ -451,7 +451,7 @@ static void draw_listed_particle(Shared_Particle *node, GameplayCamera *view, Pa
     if (!node->activeSwooshes || built) return;
     if (!visible) build_for_pass(node, pass);
     if (!((u32)((EffectEntry *)(node->desc))->flags & 0x10000U)) {
-        Fx_AddParticleRibbonSamples((struct RibbonWorld *)(void *)&g_actorParticleScene, node, &node->mtx[g_lightingBufferIndex]);
+        Fx_AddParticleRibbonSamples(&g_actorParticleScene, node, &node->mtx[g_lightingBufferIndex]);
     }
 }
 

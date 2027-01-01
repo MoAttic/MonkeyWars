@@ -119,7 +119,7 @@ void Playerai_UpdateTargetFacing(struct SharedPlayer *player, struct LevelActor 
     f32 *position;
     f32 comparisonAngle;
 
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
+    Player_UpdateViewAngles(player, body, g_playerAirViewAngleParameters, frameStep);
     if (((SharedPlayer *)player)->marker != 0) {
         (void)Playerai_ComputeAimRotation(player, &aimTarget, &aimWords);
         if (aimTarget != 0) {

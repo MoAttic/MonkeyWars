@@ -17,6 +17,7 @@
 #include "COMMON/TRIPLE.H"
 #include "TYPES.H"
 #include "COMMON/FIXED_STEP.H"
+#include "COMMON/CCOLLISIONINFO2_T.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "AI/PLAYER/PLAYER_JUMP_AND_LEAP_STATES.H"
 extern s32 Player_SetPlayerState(void *, void *, s32);
@@ -46,7 +47,7 @@ extern s32 InstHdr_GetActorMotionState(void *levelActor);
 extern f32 InstHdr_GetShadowGroundHeight(void *object, s32 mode);
 
 
-extern int g_globalGameplayFlags;
+extern CCollisionInfo2_t g_globalGameplayFlags;
 
 void Player_StartMovingOnStickInput(struct SharedPlayer *player, struct LevelActor *bodyActor) {
     if ((player->movementSpeed != 0.0f) || (player->sideSpeed != 0.0f)) {
@@ -62,7 +63,7 @@ void Player_UpdateGroundMoveState(struct SharedPlayer *player, struct LevelActor
     Player_EaseOwnerHeightEffect(player, frameStep);
     zero = 0.0f;
     Graphu64_EaseValueToward(&player->strideRoll, zero, 0.25f, frameStep);
-    Player_UpdateViewAngles(player, bodyActor, &g_playerGroundViewAngleParameters, frameStep);
+    Player_UpdateViewAngles(player, bodyActor, g_playerGroundViewAngleParameters, frameStep);
     Player_UpdateGroundThrustAndBoost(player, bodyActor, &g_playerGroundMovementParameters, frameStep);
     if (!((u32)player->inputFlags & 0x10u)) {
         Player_SetPlayerState(player, bodyActor, 2);
@@ -178,7 +179,7 @@ finish:
 void Player_UpdateJumpAirMotion(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
 
     Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f, frameStep);
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
+    Player_UpdateViewAngles(player, body, g_playerAirViewAngleParameters, frameStep);
     if (!((u32)((SharedPlayer *)player)->previousTimer & 0x8000u)) {
         Player_UpdateGroundThrustAndBoost(player, body, &g_playerJumpMovementParameters, frameStep);
     }
@@ -231,7 +232,7 @@ void Player_UpdateLateralLeap(struct SharedPlayer *player, LevelActor *actor, f3
 void Player_UpdateLeapMotion(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
     Graphu64_EaseValueToward(&((SharedPlayer *)player)->strideRoll, 0.0f, 0.25f, frameStep);
 #line 240
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
+    Player_UpdateViewAngles(player, body, g_playerAirViewAngleParameters, frameStep);
     Player_UpdateGroundThrustAndBoost(player, body, &g_playerLeapMovementParameters, frameStep);
     if ((((LevelActor *)(body)))->position1.y <= 0.0f) {
         if (InstHdr_GetActorMotionState(body) != 0) {
@@ -244,6 +245,5 @@ void Player_UpdateLeapMotion(struct SharedPlayer *player, struct LevelActor *bod
 void Player_ClearGlobalFlagBit(struct SharedPlayer *unusedSharedPlayer, struct LevelActor *unusedBodyActor) {
     (void)unusedSharedPlayer;
     (void)unusedBodyActor;
-    int *p = &g_globalGameplayFlags;
-    *p = (int)((u32)*p & 0xFFEFFFFFu);
+    g_globalGameplayFlags.dwFlags &= 0xFFEFFFFFu;
 }

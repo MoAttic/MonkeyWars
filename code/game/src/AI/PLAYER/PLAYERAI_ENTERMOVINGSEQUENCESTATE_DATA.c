@@ -32,7 +32,7 @@ void Playerai_UpdateTravelSequence(SharedPlayer *player, struct LevelActor *body
     f32 yaw, targetYaw, alternate, duration, t;
     CVector3 pos;
     ModelBlend *travel;
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
+    Player_UpdateViewAngles(player, body, g_playerAirViewAngleParameters, frameStep);
     travel = (ModelBlend *)player->effectModel;
     if (travel != 0) {
         player->modelState += frameStep;

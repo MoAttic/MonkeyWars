@@ -52,7 +52,7 @@ void **Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variantIndex)
     if (variantIndex != actor->resourceHandle) {
         resource = (void **)Cache_RequestResource(0, (u32)actor->animationKey,
                                  (u32)actor->animationKey, (u32)actor->resourceAlignment,
-                                 0, 0, 0, &s_animModelIndexText, 1);
+                                 0, 0, 0, s_animModelIndexText, 1);
         if (resource != 0) {
             const s32 variantCount = *(s32 *)((void *)(*(void **)resource));
             if (variantCount <= 0) {
@@ -72,7 +72,7 @@ void **Gobjinst_RequestAnimatedModelVariant(LevelActor *actor, s32 variantIndex)
     if (actor->resourceState != 0) {
         return (void **)Cache_RequestResource(0, (u32)actor->resourceState,
                              (u32)actor->resourceState, (u32)actor->resourceWindow,
-                             0, 0, (void *)&Geometry_ExpandExtendedModel, &s_animatedModelText, 0);
+                             0, 0, (void *)&Geometry_ExpandExtendedModel, s_animatedModelText, 0);
     }
     return 0;
 }

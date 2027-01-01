@@ -13,8 +13,8 @@ extern void Fx_UpdateEffectLists(void *owner);
 extern void OnScreen_InitMover(void *mover, s16 x, s16 y);
 extern unsigned char g_hudPrimaryByteLookupSource[];
 extern unsigned char g_hudSecondaryByteLookupSource[];
-extern s32 g_hudFirstPanelMoverScript;
-extern s32 g_hudSecondPanelMoverScript;
+extern u32 g_hudFirstPanelMoverScript[4];
+extern u32 g_hudSecondPanelMoverScript[4];
 
 
 #include "COMMON/OBJRECAT18V6.H"
@@ -68,10 +68,10 @@ void Hud_StartPanelMovers(void *storage) {
     Hud *panel = storage;
     panel->bars[0].enabled = 0;
     OnScreen_InitMover(&panel->bars[0], 0, -40);
-    OnScreen_StartMoverScript(&panel->bars[0], &g_hudFirstPanelMoverScript);
+    OnScreen_StartMoverScript(&panel->bars[0], (s32 *)g_hudFirstPanelMoverScript);
     panel->bars[1].enabled = 0;
     OnScreen_InitMover(&panel->bars[1], 0, -20);
-    OnScreen_StartMoverScript(&panel->bars[1], &g_hudSecondPanelMoverScript);
+    OnScreen_StartMoverScript(&panel->bars[1], (s32 *)g_hudSecondPanelMoverScript);
 }
 #if defined(__has_include)
 #endif

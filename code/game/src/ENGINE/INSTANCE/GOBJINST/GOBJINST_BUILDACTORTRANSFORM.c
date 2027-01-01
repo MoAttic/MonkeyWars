@@ -142,7 +142,7 @@ s32 Gobjinst_BuildAnimatedPose(void *actorStorage, s32 resourceRequestMode)
   result = 0;
   if ((u32)(((struct LevelActor *)(actorStorage))->flags) & 0x40000U)
   {
-    resource = Cache_RequestResource(0, (u32)((struct LevelActor *)(actorStorage))->resource, (u32)((struct LevelActor *)(actorStorage))->resource, (u32)((struct LevelActor *)(actorStorage))->resourceFlags, 0, 0, 0, (&g_actorAnimatedModelResourceTuning) + 4, (u32)resourceRequestMode);
+    resource = Cache_RequestResource(0, (u32)((struct LevelActor *)(actorStorage))->resource, (u32)((struct LevelActor *)(actorStorage))->resource, (u32)((struct LevelActor *)(actorStorage))->resourceFlags, 0, 0, 0, (g_actorAnimatedModelResourceTuning) + 4, (u32)resourceRequestMode);
     if (resource == 0)
     {
       return result;

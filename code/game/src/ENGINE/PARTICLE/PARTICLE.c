@@ -155,7 +155,6 @@ static bool ends_in_fallen(Shared_Particle *particle) {
 }
 
 static constexpr u32 BLOOD_COLOURED = 0x2000000U; /* a descriptor flag: it takes the blood colour */
-extern char g_actorParticleScene;
 
 static constexpr u32 MACHINE_BLOOD = 2U; /* a flag of a particle: its blood is that of a machine */
 
@@ -173,12 +172,12 @@ static void lay_mark(const Shared_Particle *particle, const EffectEntry *desc) {
         kind = Fx_BloodKind(oil);
         color = Fx_BloodInk(oil);
     }
-    (void)Fx_SpawnImpactMark((RibbonWorld *)(void *)&g_actorParticleScene, g_currentActorInstance.origin,
+    (void)Fx_SpawnImpactMark(&g_actorParticleScene, g_currentActorInstance.origin,
                              g_currentActorInstance.normal, kind, color);
     if (kind == R_DECAL_BULLET) {
         const R_SmokeProfile *dust = R_Smoke_ImpactProfileFor((unsigned)particle->inst.type);
         if (dust != NULL) {
-            Fx_SpawnWeaponSmoke((RibbonWorld *)(void *)&g_actorParticleScene, g_currentActorInstance.origin, dust);
+            Fx_SpawnWeaponSmoke(&g_actorParticleScene, g_currentActorInstance.origin, dust);
         }
     }
 }
@@ -460,7 +459,7 @@ static void leave_smoke(const Shared_Particle *particle, f32 frameStep) {
     const R_SmokeProfile *profile = particle->time < frameStep ? R_Smoke_ProfileFor((unsigned)particle->inst.type) : NULL;
 
     if (profile != NULL) {
-        Fx_SpawnWeaponSmoke((RibbonWorld *)(void *)&g_actorParticleScene, particle->inst.pos, profile);
+        Fx_SpawnWeaponSmoke(&g_actorParticleScene, particle->inst.pos, profile);
     }
 }
 
@@ -635,7 +634,6 @@ void Particle_AnswerLevelHit(Shared_Particle *particle) {
     }
 }
 
-extern char g_actorParticleScene;
 extern s32 Barrel_GetImpactSlot(void *);
 extern void Particle_UpdateMatrix(void *);
 extern void Fx_DetachParticleSwooshes(void *, void *);
@@ -857,7 +855,7 @@ static void spatter(const Shared_Particle *particle, const LevelActor *struck, b
         return;
     }
     const bool oil = BITS_HAS(particle->flags, MACHINE_BLOOD) || Fighter_BleedsOil(struck->behavior.animation);
-    Fx_SpatterBlood((RibbonWorld *)(void *)&g_actorParticleScene, g_currentActorInstance.origin, g_currentActorInstance.direction, oil);
+    Fx_SpatterBlood(&g_actorParticleScene, g_currentActorInstance.origin, g_currentActorInstance.direction, oil);
 }
 
 void Particle_HitTarget(void *particle) {

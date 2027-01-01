@@ -127,7 +127,7 @@ void **Simpinst_RequestModelVariant(StaticObject *staticObject, s32 modelVariant
     if (modelVariant != staticObject->animation) {
         resource = (void **)Cache_RequestResource(0, (u32)staticObject->animationKey,
                                 (u32)staticObject->animationKey, 24,
-                                0, 0, 0, &g_simpleObjectModelResourceTagData + 4, 1);
+                                0, 0, 0, g_simpObjectIndexText, 1);
         if (resource != 0) {
             key = GetDirectoryEntry(((s32 *)(*(void **)resource)), staticObject->animationKey, 1);
             Cache_ReleaseResource(0, (void *)resource);

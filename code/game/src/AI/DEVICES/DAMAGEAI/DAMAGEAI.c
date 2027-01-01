@@ -92,7 +92,7 @@ extern s32 Rumble_TestActorStateBit(void *, void *);
 
 /** Initialize the dest record's vtable-like fields from source's flag byte. */
 void DamageAI_InitializeDispatch(LevelActor *source, Dest *dest) {
-    dest->table = &g_damageDispatchTable;
+    dest->table = g_damageDispatchTable;
     dest->enter = DamageAI_InvokeOwnerCallback;
     dest->draw = Device_DrawSpawnedModel;
     dest->hit = DamageAI_ApplyHitEuropeanExtended;
@@ -165,7 +165,7 @@ void DamageAI_ActivateActor(LevelActor *actor, Dest *activationContext) {
         }
         Barrel_SpawnFlaggedEffects((struct SharedPlayer *)actor, (s32 *)activationContext, 4, rec->primaryEffectMask, rec->secondaryEffectMask);
         /* Fx_RecycleOwnerParticles unlinks the walker by the object pointer. */
-        Fx_RecycleOwnerParticles((struct RibbonWorld *)(void *)&g_actorParticleScene, actor);
+        Fx_RecycleOwnerParticles(&g_actorParticleScene, actor);
 #line 288
         if (pFlag->mode != mode) {
             goto block_10;

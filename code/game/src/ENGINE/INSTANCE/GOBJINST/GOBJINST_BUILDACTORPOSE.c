@@ -48,7 +48,7 @@ struct Shared_PoseFlags {
 };
 typedef f32 PoseMatrix[4][4];
 
-extern char g_actorRotationBlendAndResourceTuning;
+extern char g_actorRotationBlendAndResourceTuning[8];
 
 
 extern s32 g_gameFrameCounter;
@@ -617,7 +617,7 @@ static void finish_pose(PoseBuild *build, s32 kind, uint32_t modelKey) {
     settle_eye(actor, kind, &build->mtx[1]);
     send_attachment_effects(build, modelKey);
     if (actor->state13B && !s_shadowOnly && !s_forPicture) {
-        Fx_AddActorRibbonSamples((RibbonWorld *)(void *)&g_actorParticleScene, actor, (char *)&build->mtx[1]);
+        Fx_AddActorRibbonSamples(&g_actorParticleScene, actor, (char *)&build->mtx[1]);
     }
     if (!((u32)actor->flags & 8U)) {
         CVector3 pos = actor->position0;
@@ -708,7 +708,7 @@ s32 Gobjinst_BuildActorPose(LevelActor *actor, void *modelPack, void *model) {
     if (actor->animationMatrices == 0) {
         return 0;
     }
-    void **mem = (void **)Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, (u32)((actor->stateE6 * 4) + 15) & ~7U, 4, 0, 0, &g_actorRotationBlendAndResourceTuning + 4, 0);
+    void **mem = (void **)Cache_RequestResource(0, (u32)actor->resourceKey, (u32)actor->resourceKey, (u32)((actor->stateE6 * 4) + 15) & ~7U, 4, 0, 0, g_actorRotationBlendAndResourceTuning + 4, 0);
     if (mem != 0) {
         if (pose_parts(&build, mem, modelPack, model, modelKey)) {
             ret = 1;

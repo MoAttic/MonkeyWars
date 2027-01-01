@@ -12,7 +12,7 @@
 #include "SYSTEM/LIST.H"
 #include "TYPES.H"
 
-extern ScreenMessageSubstitutionSource g_screenMessageSubstitutionSource;
+extern char g_screenMessageSubstitutionSource[];
 extern s32 g_hudReferenceViewportWidth;
 
 /* Moves the owner's oldest message node, cleared, to the end of the camera's list. Returns null when none is left. */
@@ -60,7 +60,7 @@ static inline CCameraText *camera_post_lines(struct ScreenMessageOwner *owner, G
     if (pool == 0) {
         return message;
     }
-    if (ScreenMessage_UsesSubstitution(text, &g_screenMessageSubstitutionSource)) {
+    if (ScreenMessage_UsesSubstitution(text, (const ScreenMessageSubstitutionSource *)(const void *)g_screenMessageSubstitutionSource)) {
         text = (u8 *)(g_screenMessageSubstitutionReplacement);
     }
     u8 *line = text;

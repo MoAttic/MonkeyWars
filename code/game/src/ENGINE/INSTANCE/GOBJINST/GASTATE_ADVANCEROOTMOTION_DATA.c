@@ -41,7 +41,7 @@ extern void *Gastate_GetAnimationPoseSection(void *);
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
 
-extern char g_actorRotationBlendAndResourceTuning;
+extern char g_actorRotationBlendAndResourceTuning[8];
 
 /* Fires the effect events of an object's animation that fall within a frame window: only for the object's
  * own animation at 0x104 or an object flagged 0x4000000; each event whose frame lies in [from, to) is
@@ -214,7 +214,7 @@ void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep) {
     }
     void **resource = (void **)Cache_RequestResource(0, (u32)mover->resourceKey, (u32)mover->resourceKey,
         (u32)((mover->stateE6 * 4) + 15) & ~7U, 4, 0, 0,
-        &g_actorRotationBlendAndResourceTuning + 4, 0);
+        g_actorRotationBlendAndResourceTuning + 4, 0);
     if (resource == 0)
         return;
     advance_tracks(mover, resource, frameStep);

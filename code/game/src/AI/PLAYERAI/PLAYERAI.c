@@ -220,7 +220,7 @@ void Playerai_DrawAnimatedSprite(Shared_Effect *object, void *camera) {
     Geometry_SetPrimitiveAlphaOverride(0, 32);
 }
 
-extern void *g_tagKillerMessage, *g_tagVictimMessage, *g_captureFlagKillerMessage, *g_captureFlagKillerFollowupMessage;
+extern void *g_tagKillerMessage, *g_tagVictimMessage, *g_captureFlagKillerMessage[3], *g_captureFlagKillerFollowupMessage;
 static inline char *reactionText(void *text, Shared_Game *settings) { (void)settings; return ((char *)(*(void **)text)); }
 extern void CopyString(char *,const char *);
 #include "COMMON/KILL_LINE.H"
@@ -255,7 +255,7 @@ static void showKillFollowup(SharedPlayer *player, void *text) {
 }
 
 static void showCaptureFlagKill(SharedPlayer *a, SharedPlayer *b) {
-    showKillLineAbout(a, (void *)&g_captureFlagKillerMessage, b);
+    showKillLineAbout(a, (void *)g_captureFlagKillerMessage, b);
     nextMessage(&a->messageNext);
     showKillFollowup(a, (void *)&g_captureFlagKillerFollowupMessage);
     nextMessage(&a->messageNext);

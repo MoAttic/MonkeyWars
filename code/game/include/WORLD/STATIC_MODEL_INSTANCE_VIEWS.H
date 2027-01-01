@@ -50,7 +50,6 @@ struct StaticObject {
     s32 scene;
 };
 
-extern char g_simpleObjectModelResourceTagData;
 extern char g_simpModelText[];
 extern char g_simpModelsIndexText[];
 

@@ -205,7 +205,6 @@ extern void Ovlgame_InitializeSceneEffectPool(struct CAnimPool *animationPool);
 struct EntryBlock;
 struct EffectSystem;
 struct RibbonWorld;
-extern char g_actorParticleScene;
 extern void Batch_InitEntryBatch(struct EntryBlock *batch, s32 *entries, s32 count);
 extern void Batch_InitSlotPool(struct EffectSystem *pool, void *resource);
 extern void Scene_LoadSceneLight(Shared_World *scene);
@@ -292,7 +291,7 @@ static void reset_scene_pools(Shared_World *world) {
     Batch_InitSlotPool(&world->batchSlotPool, *(void **)(world->slotPoolDefinition));
     Effect_InitEffectPool(&world->system11778);
     Ovlgame_InitializeSceneEffectPool(&world->effectPool[0]);
-    Hud_InitializeWorldActorPools((struct RibbonWorld *)(void *)&g_actorParticleScene);
+    Hud_InitializeWorldActorPools(&g_actorParticleScene);
     CCollision_Initialize();
     Ovlgame_InitializeDynamicLightPool(&world->resources.dynamicLightPool);
     Hud_StartPanelMovers(&g_gameSession.hud);

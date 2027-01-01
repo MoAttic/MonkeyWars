@@ -54,8 +54,6 @@ enum {
     ROOT_BLOODLUST_WEAPON_DATA = 23
 };
 
-extern char g_sceneCollisionStorage;
-
 /**
  * Stops the game unless a root pack table lies inside its section: the section count, that many offsets and the total
  * size, none of them backwards or past the section.
@@ -92,9 +90,9 @@ void Scene_RefreshPackTables(Shared_World *world) {
     const s32 levelDirectoryKey = Cache_SectionKey(root, ROOT_LEVELS_INDEX);
     void *directory;
     world->resourceBank = levelDirectoryKey;
-    Cache_RequestWordCountedResourcePinned(0, &directory, levelDirectoryKey, &g_sceneDirectoryResourceTag);
+    Cache_RequestWordCountedResourcePinned(0, &directory, levelDirectoryKey, g_sceneDirectoryResourceTag);
     world->resourceDirectory = directory;
-    world->actorDefinitions = *(void **)Cache_RequestSection(root, ROOT_SCENE_GEOMETRY, world, (void *)&Scene_ScaleDefinitionFields, &g_sceneGeometryResourceTag);
+    world->actorDefinitions = *(void **)Cache_RequestSection(root, ROOT_SCENE_GEOMETRY, world, (void *)&Scene_ScaleDefinitionFields, g_sceneGeometryResourceTag);
     world->noteCount = Cache_SectionSize(root, ROOT_SECTION_SIX);
     checkRootTable(root->root_data[ROOT_SECTION_SIX], world->noteCount, ROOT_SECTION_SIX);
     checkRootTable(root->root_data[ROOT_SECTION_SEVEN], Cache_SectionSize(root, ROOT_SECTION_SEVEN), ROOT_SECTION_SEVEN);
@@ -148,7 +146,7 @@ void Scene_LoadSceneResources(Shared_World *sceneToLoad, s32 cartridgeBankKey) {
     world->resourceBank = levelDirectoryKey;
     {
         void *tmp;
-        Cache_RequestWordCountedResourcePinned(0, &tmp, levelDirectoryKey, &g_sceneDirectoryResourceTag);
+        Cache_RequestWordCountedResourcePinned(0, &tmp, levelDirectoryKey, g_sceneDirectoryResourceTag);
         ((world->resourceDirectory) = (tmp));
     }
     textureDirectoryKey = Cache_SectionKey(root, ROOT_TEXTURES_INDEX);
@@ -158,7 +156,7 @@ void Scene_LoadSceneResources(Shared_World *sceneToLoad, s32 cartridgeBankKey) {
         Cache_RequestWordCountedResourcePinned(0, &tmp, textureDirectoryKey, &g_textureSetsIndex);
         ((world->textureDirectory) = (tmp));
     }
-    world->modelIds = *(void **)Cache_RequestSection(root, ROOT_OBJECT_TYPES, sceneToLoad, (void *)&CResource_UnpackRequest, &g_objectTypesText);
+    world->modelIds = *(void **)Cache_RequestSection(root, ROOT_OBJECT_TYPES, sceneToLoad, (void *)&CResource_UnpackRequest, g_objectTypesText);
     objectDirectoryKey = Cache_SectionKey(root, ROOT_OBJECTS_INDEX);
     world->indexedBank = objectDirectoryKey;
     {
@@ -166,9 +164,9 @@ void Scene_LoadSceneResources(Shared_World *sceneToLoad, s32 cartridgeBankKey) {
         Cache_RequestWordCountedResourcePinned(0, &tmp, objectDirectoryKey, &g_objectsIndex);
         ((world->indexedDirectory) = (tmp));
     }
-    world->actorDefinitions = *(void **)Cache_RequestSection(root, ROOT_SCENE_GEOMETRY, sceneToLoad, (void *)&Scene_ScaleDefinitionFields, &g_sceneGeometryResourceTag);
+    world->actorDefinitions = *(void **)Cache_RequestSection(root, ROOT_SCENE_GEOMETRY, sceneToLoad, (void *)&Scene_ScaleDefinitionFields, g_sceneGeometryResourceTag);
     ((world->slotPoolDefinition) = ((void *)Cache_RequestSection(root, ROOT_PARTICLE_EFFECTS, sceneToLoad, (void *)&Scene_RelocateParticleEffectData, &g_particleEffects)));
-    world->lookupTable = *(void **)Cache_RequestSection(root, ROOT_OBJECT_TYPES_EXTRA, sceneToLoad, (void *)&CResource_UnpackRequest, &g_objectTypesText);
+    world->lookupTable = *(void **)Cache_RequestSection(root, ROOT_OBJECT_TYPES_EXTRA, sceneToLoad, (void *)&CResource_UnpackRequest, g_objectTypesText);
     binaryDirectoryKey = Cache_SectionKey(root, ROOT_BINARIES_INDEX);
     world->lookupBank = binaryDirectoryKey;
     {
@@ -177,7 +175,7 @@ void Scene_LoadSceneResources(Shared_World *sceneToLoad, s32 cartridgeBankKey) {
         ((world->lookupDirectory) = (tmp));
     }
     world->objectSections = *(void **)Cache_RequestSection(root, ROOT_PARTICLE_SWOOSHES, sceneToLoad, (void *)&CResource_UnpackRequest, &g_particleSwooshes);
-    sectionTwelveData = *(void **)Cache_RequestSection(root, ROOT_SECTION_TWELVE, sceneToLoad, (void *)&CResource_UnpackRequest, &g_sceneSectionTwelveResourceTag);
+    sectionTwelveData = *(void **)Cache_RequestSection(root, ROOT_SECTION_TWELVE, sceneToLoad, (void *)&CResource_UnpackRequest, g_sceneSectionTwelveResourceTag);
     world->records = sectionTwelveData;
     world->noteCount = Cache_SectionSize(root, ROOT_SECTION_SIX);
     /* Root sections six and seven are pack tables the scene reads in place: the level bit sets and the secondary levels. */
@@ -190,7 +188,7 @@ void Scene_LoadSceneResources(Shared_World *sceneToLoad, s32 cartridgeBankKey) {
     world->placedObjectTable = *(void **)warpDestinationsResource;
     world->stridedRecords = *(void **)Cache_RequestSection(root, ROOT_CURVES, sceneToLoad, (void *)&CResource_UnpackRequest, &g_curves);
     world->rumbleLabels = *(void **)Cache_RequestSection(root, ROOT_RUMBLE_LABELS, sceneToLoad, (void *)&CResource_UnpackRequest, &g_rumbleLabels);
-    world->sectionFifteenData = *(void **)Cache_RequestSection(root, ROOT_SECTION_FIFTEEN, sceneToLoad, (void *)&CResource_UnpackRequest, &g_sceneSectionFifteenResourceTag);
+    world->sectionFifteenData = *(void **)Cache_RequestSection(root, ROOT_SECTION_FIFTEEN, sceneToLoad, (void *)&CResource_UnpackRequest, g_sceneSectionFifteenResourceTag);
     world->resourceKindTable = *(void **)Cache_RequestSection(root, ROOT_GRAPHICSET_TYPES, sceneToLoad, (void *)&CResource_UnpackRequest, &g_graphicsetType);
     graphicsetDirectoryKey = Cache_SectionKey(root, ROOT_SPRITES_INDEX);
     world->resourceKindBank = graphicsetDirectoryKey;

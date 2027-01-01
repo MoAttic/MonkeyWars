@@ -85,7 +85,7 @@ void Playerai_UpdateRoundEndWait(SharedPlayer *player, struct LevelActor *unused
 }
 
 void Playerai_UpdateRoundEndViewAngles(struct SharedPlayer *player, struct LevelActor *body, f32 frameStep) {
-    Player_UpdateViewAngles(player, body, &g_playerAirViewAngleParameters, frameStep);
+    Player_UpdateViewAngles(player, body, g_playerAirViewAngleParameters, frameStep);
 }
 
 void Playerai_UpdateShortSequenceWait(struct SharedPlayer *player, struct LevelActor *unusedBodyActor, f32 frameStep) {

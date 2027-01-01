@@ -103,7 +103,7 @@ void Action_ResolveBreakableHit(LevelActor *breakableHitContext, Dest *hitState)
 
 void Action_SetEnterHandler(struct LevelActor *unused0, Dest *dispatchState) {
     (void)unused0;
-    ((dispatchState->table) = (&g_actionEnterDispatchTable));
+    ((dispatchState->table) = (g_actionEnterDispatchTable));
 #line 140
     ((dispatchState->enter) = (&Action_InvokeOwnerCallback));
 #line 141
@@ -136,7 +136,7 @@ void Action_ActivateActorAndClearMotion(struct LevelActor *actor, Dest *motionSt
     Rumble_SetActorStateBit(flag, actor, 1);
     Link_DispatchActorLinks(actor, 0x4000, actor);
     motionState->cueTimer = 0;
-    Fx_RecycleOwnerParticles((struct RibbonWorld *)(void *)&g_actorParticleScene, actor);
+    Fx_RecycleOwnerParticles(&g_actorParticleScene, actor);
 #line 173
     if (flag->mode != 4) {
         Events_DispatchCallback(actor, actor, 6,
@@ -153,7 +153,7 @@ void Action_DeactivateBreakable(LevelActor *breakableHitContext, struct Dest *un
     flag = &g_world;
     Rumble_SetActorStateBit(flag, breakableHitContext, 0);
     Link_DispatchActorLinks(breakableHitContext, 0x8000, breakableHitContext);
-    Fx_RecycleOwnerParticles((struct RibbonWorld *)(void *)&g_actorParticleScene, breakableHitContext);
+    Fx_RecycleOwnerParticles(&g_actorParticleScene, breakableHitContext);
 #line 189
     if (flag->mode != 4) {
         Events_DispatchCallback(breakableHitContext, breakableHitContext, 7,

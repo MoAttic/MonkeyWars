@@ -329,7 +329,7 @@ void Graphu64_NormalizeEdgeHorizontal(GeometryEdge *o)
     const f32 lengthSquared = (o->direction.x * o->direction.x) +
                               (o->direction.z * o->direction.z);
 
-    set_unit_direction(o, lengthSquared, *(f32 *)(void *)&g_horizontalEdgeNormalizeScale);
+    set_unit_direction(o, lengthSquared, g_horizontalEdgeNormalizeScale);
 }
 
 void Graphu64_NormalizeEdgeDirection(GeometryEdge *o)
@@ -452,15 +452,15 @@ void Graphu64_BuildLookAtMatrix(float mf[4][4], float xEye, float yEye, float zE
 
 CVector3 *Graphu64_GetCachedSurfaceNormal(CVector3 *out, Node75 *node) {
     if (node == 0) {
-        ((CVector3 *)&g_cachedSurfaceNormal)->x = 0;
-        ((CVector3 *)&g_cachedSurfaceNormal)->z = 0;
-        ((CVector3 *)&g_cachedSurfaceNormal)->y = g_cachedSurfaceDefaultNormalY;
+        g_cachedSurfaceNormal.x = 0;
+        g_cachedSurfaceNormal.z = 0;
+        g_cachedSurfaceNormal.y = g_cachedSurfaceDefaultNormalY;
     } else if ((void *)node != g_cachedSurfaceNormalNode) {
 #line 522
-        cross_edges((CVector3 *)&g_cachedSurfaceNormal, node);
-        Graphu64_NormalizeVec3((f32 *)((CVector3 *)&g_cachedSurfaceNormal));
+        cross_edges(&g_cachedSurfaceNormal, node);
+        Graphu64_NormalizeVec3((f32 *)&g_cachedSurfaceNormal);
     }
-    *out = *(CVector3 *)&g_cachedSurfaceNormal;
+    *out = g_cachedSurfaceNormal;
     g_cachedSurfaceNormalNode = node;
 #line 527
     return out;

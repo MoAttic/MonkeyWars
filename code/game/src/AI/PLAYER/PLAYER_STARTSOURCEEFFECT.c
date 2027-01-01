@@ -18,7 +18,7 @@
     each resource from a per-language table. */
 
 extern void *g_playerSourceEffectStartMessage;
-extern void *g_playerSourceEffectFinalMessage;
+extern void *g_playerSourceEffectFinalMessage[16];
 
 
 
@@ -66,6 +66,6 @@ void Player_StartSourceEffect(void *actor, void *effectSource) {
 #line 107
     Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(state->view)), payload);
 #line 111
-    Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(state->view)), ((void *)(g_playerSourceEffectFinalMessage)));
+    Camera_PostScreenMessage(g_gameSession.players, ((struct GameplayCamera *)(state->view)), g_playerSourceEffectFinalMessage[0]);
 #line 123
 }

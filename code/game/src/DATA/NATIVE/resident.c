@@ -354,9 +354,7 @@ u32 g_resourceHashSlotCount = 0;
 u8 g_controllerPresenceBits[4] = {
     0, 0, 0, 0,
 };
-u8 g_connectedControllerProfileCount[2] = {
-    0, 0,
-};
+u8 g_connectedControllerProfileCount = 0;
 int g_frontendTransitionCountdown = 0;
 s32 g_pointLightSavedBufferOffset = 0;
 u8 g_savedPlayerModelLighting[4] = {
@@ -400,9 +398,7 @@ int (*g_stdioWriteCallback)(void);
 MemoryStreamBuffer g_stdioResourceStream;
 int g_frontendModeOneState = 1;
 struct StatePair g_frontendTimerState = {0.0f, 1};
-u32 g_particleQuadDisplayListState[2] = {
-    0x00000000, 0x00000000,
-};
+s32 g_particleQuadDisplayListState = 0;
 unsigned char g_hudSecondaryByteLookupSource[236] = {
     95, 0, 65, 1, 66, 2, 67, 3,
     68, 4, 69, 5, 70, 6, 71, 7,

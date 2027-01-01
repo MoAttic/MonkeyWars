@@ -63,7 +63,7 @@ void Gobjinst_LoadModel(void *actorStorage, s32 *modelDirectory, s32 directoryBa
         ((LevelActor *)actorStorage)->resourceKey = GetDirectoryEntry(entry, key, 2);
         resource2 = (void **)Cache_RequestResource(0, (u32)((LevelActor *)actorStorage)->resource,
                                  (u32)((LevelActor *)actorStorage)->resource, (u32)((LevelActor *)actorStorage)->resourceFlags,
-                                 0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
+                                 0, 0, 0, g_gameObjectResetAnimInfoText, 1);
         if (resource2 != 0) {
             node = ((void *)(*(void **)resource2));
 #line 62
@@ -124,7 +124,7 @@ void Gobjinst_PrefetchModel(void *modelDirectory, s32 directoryBank, s32 modelIn
         pins[(*pinCount)++] = (void *)found;
     }
     resource = LocatePackSection(entry, key, 0, &resourceFlags);
-    resource2 = (void **)Cache_RequestResource(0, (u32)resource, (u32)resource, (u32)resourceFlags, 0, 0, 0, &g_gameObjectResetAnimInfoText, 1);
+    resource2 = (void **)Cache_RequestResource(0, (u32)resource, (u32)resource, (u32)resourceFlags, 0, 0, 0, g_gameObjectResetAnimInfoText, 1);
     if (resource2 != 0) {
         pins[(*pinCount)++] = (void *)resource2;
     }

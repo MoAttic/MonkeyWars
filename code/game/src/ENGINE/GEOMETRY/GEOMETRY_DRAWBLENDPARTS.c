@@ -81,7 +81,7 @@ void Geometry_InitializeModelRenderState(void) {
     char local[64];
     Geometry_InvalidateMaterialKeys();
     Graphu64_BuildScaleMatrix(local, g_geometryInitialScale, g_geometryInitialScale, g_geometryInitialScale);
-    GraphU64_PackFixedMatrix(local, &g_geometryInitialScaleMatrix);
+    GraphU64_PackFixedMatrix(local, g_geometryInitialScaleMatrix);
 }
 
 /**

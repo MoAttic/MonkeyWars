@@ -72,7 +72,7 @@ u8 g_fontGlyphLookup[256];
 u8 g_fontAlternateGlyphLookup[256];
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 GameState g_gameStateBlock;
-u32 g_mode4TextureEffectState[16];
+s32 g_mode4TextureEffectState;
 IntrusiveList g_cameraShakeEffectList;
 
 int g_frontendEntryState;

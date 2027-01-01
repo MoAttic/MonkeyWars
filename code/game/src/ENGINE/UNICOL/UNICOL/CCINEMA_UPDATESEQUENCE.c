@@ -39,9 +39,6 @@ extern void Cache_ReleaseResource(void *cache, void *resource);
 
 extern struct MemoryUsageStats g_activeSequenceTargetFound;
 
-extern char g_nearestPlacedObjectResult;
-
-
 extern void Playerai_ResetControllerMotion(void *);
 
 extern void Gsky_ActivateAllMessagePools(struct ScreenMessageOwner *owner);
@@ -107,7 +104,7 @@ void CCinema_EnterSequenceScene(void) {
             origin.w[0] = 0;
             origin.w[1] = 0;
             origin.w[2] = 0;
-            found = Scene_FindNearestPlacedObject(table, &origin, target, &g_nearestPlacedObjectResult);
+            found = Scene_FindNearestPlacedObject(table, &origin, target, g_nearestPlacedObjectResult);
             g_world.selectionValues[0] = found;
             g_activeSequenceTargetFound.value = found != 0;
             Scene_LoadLevelResources(table, target, found != 0);

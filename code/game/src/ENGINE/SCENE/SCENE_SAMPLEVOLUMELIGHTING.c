@@ -407,7 +407,7 @@ extern float g_frameElapsedTime;
 
 #include "COMMON/MENU_MATCH_GLOBALS.H"
 
-extern void *g_optionFlagsChangedMessageText;
+extern void *g_optionFlagsChangedMessageText[];
 extern void Track_RequestCameraRefresh(void), Track_RequestTrackByKey(s32);
 extern s32 IsModeThirteen(void);
 extern void Scene_LoadLevelResources(void *, s32, s32);
@@ -438,7 +438,7 @@ void Scene_UpdateSelectionTransition(Shared_World *scene)
             /* The notice compares the word Scene_InitPreview kept at the round start, so a round that changes no option
              * shows none. */
             if (scene->previewStart != settings->unlockedLevels && IsModeThirteen()) {
-                Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, ((u8 *)(g_optionFlagsChangedMessageText)), 4.0f);
+                Gsky_PostScaledScreenMessage(g_gameSession.players, &g_gameSession.players->rendering, ((u8 *)(g_optionFlagsChangedMessageText[0])), 4.0f);
                 scene->previewStart = settings->unlockedLevels;
             }
         } else {
@@ -478,7 +478,7 @@ extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 
 extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
-extern void *g_characterPreviewTextReferenceShared1, *g_characterPreviewTextReferenceShared2, *g_characterPreviewTextReferenceShared3, *g_characterPreviewTextReferenceShared4, *g_characterPreviewTextReferenceShared5, *g_slotSelectionTextReferenceShared4;
+extern void *g_characterPreviewTextReferenceShared1[12], *g_characterPreviewTextReferenceShared2, *g_characterPreviewTextReferenceShared3, *g_characterPreviewTextReferenceShared4, *g_characterPreviewTextReferenceShared5, *g_slotSelectionTextReferenceShared4;
 extern void Cinema_AddMessage(const char *);
 #include "SCENE/CACHE_REQUESTRESOURCE.H"
 
@@ -628,7 +628,7 @@ void Scene_GoalLine(const LevelGoal *levelGoal, const struct Preset *preset, s32
             break;
         case 9:
             write_line(goal, size, "defeat both %s and %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared3, g_characterPreviewTextReferenceEu3),
-                             RESULTS_TEXT(g_characterPreviewTextReferenceShared1, g_characterPreviewTextReferenceEu1));
+                             RESULTS_TEXT(g_characterPreviewTextReferenceShared1[0], g_characterPreviewTextReferenceEu1));
             break;
         case 22:
             write_line(goal, size, "defeat %s", RESULTS_TEXT(g_characterPreviewTextReferenceShared4, g_characterPreviewTextReferenceShared7));

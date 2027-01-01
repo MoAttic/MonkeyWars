@@ -222,7 +222,7 @@ void MovingAI_InitializeMotionDispatch(LevelActor *actor, Dest *motionState) {
     s32 flags;
     s32 flags2;
 
-    ((motionState->table) = (&g_movingMotionDispatchTable));
+    ((motionState->table) = (g_movingMotionDispatchTable));
     ((motionState->enter) = (&MovingAI_InvokeOwnerCallback));
     flags = (s32)((u32)actor->flags | 0x01000000U | 0x02000000U);
     flags2 = (s32)((u32)flags | 0x20000U);

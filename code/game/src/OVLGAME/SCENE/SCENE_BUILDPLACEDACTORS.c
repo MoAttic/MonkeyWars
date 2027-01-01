@@ -324,11 +324,11 @@ void Scene_LoadPreviewBufferA(Shared_World *previewToLoad) {
         }
         /* The section may be shorter than the buffer: the rest of the buffer is zero. */
         bufferSize = Cache_SectionSize(Cache_RootSections(), 6);
-        if (bufferSize < 0 || bufferSize > 22528) {
-            bufferSize = 22528;
+        if (bufferSize < 0 || (size_t)bufferSize > sizeof g_worldSnapshotNoteData) {
+            bufferSize = (s32)sizeof g_worldSnapshotNoteData;
         }
-        memcpy(&g_worldSnapshotNoteData, ((const void *)(*persistentDataResource)), (size_t)bufferSize);
-        memset(&g_worldSnapshotNoteData + bufferSize, 0, (size_t)(22528 - bufferSize));
+        memcpy(g_worldSnapshotNoteData, ((const void *)(*persistentDataResource)), (size_t)bufferSize);
+        memset((u8 *)g_worldSnapshotNoteData + bufferSize, 0, sizeof g_worldSnapshotNoteData - (size_t)bufferSize);
 #line 332
         Cache_ReleaseResource(0, (void *)persistentDataResource);
     }

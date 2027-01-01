@@ -25,7 +25,7 @@ extern void Cache_ReleaseResource(void *, void *);
 extern void CResource_UnpackRequest(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 extern char g_gamePersistentData[];
-extern char g_sceneCollisionStorage[];
+extern u64 g_sceneCollisionStorage[0x5000 / 8];
 extern int Control_IsSnapshotActive(void);
 
 void Scene_LoadPreviewBufferB(Shared_World *state) {
@@ -37,9 +37,9 @@ void Scene_LoadPreviewBufferB(Shared_World *state) {
   if(resource==0)G_Fatal("the persistent data at %#x of %d bytes did not load",(unsigned)Cache_SectionKey(Cache_RootSections(), 7),(int)Cache_SectionSize(Cache_RootSections(), 7));
   /* The section may be shorter than the buffer: the rest of the buffer is zero. */
   size=Cache_SectionSize(Cache_RootSections(), 7);
-  if(size<0 || size>0x5000)size=0x5000;
+  if(size<0 || (size_t)size>sizeof g_sceneCollisionStorage)size=(s32)sizeof g_sceneCollisionStorage;
   memcpy(g_sceneCollisionStorage,((const void *)(*resource)),(size_t)size);
-  memset(g_sceneCollisionStorage+size,0,(size_t)(0x5000-size));
+  memset((u8 *)g_sceneCollisionStorage+size,0,sizeof g_sceneCollisionStorage-(size_t)size);
 #line 30
   Cache_ReleaseResource(0,(void *)resource);
  }

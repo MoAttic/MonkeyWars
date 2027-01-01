@@ -200,7 +200,7 @@ void Actionai_CopyTrackBytes(LevelActor *owner, Dest *event) {
 }
 
 void Actionai_InitBreakableMotion(LevelActor *actor, Dest *motionState) {
-    ((motionState->table) = (&g_actionMotionDispatchTable));
+    ((motionState->table) = (g_actionMotionDispatchTable));
 #line 229
     ((motionState->enter) = (&Actionai_CopyTrackBytes));
 #line 230
@@ -297,7 +297,7 @@ void Action_SetBreakableState(struct LevelActor *actor, struct Dest *unusedBehav
     if (g_actionStateTransitionPending == 0) {
         Link_DispatchActorLinks(actor, 0x80000, actor);
     }
-    Fx_RecycleOwnerParticles((struct RibbonWorld *)(void *)&g_actorParticleScene, actor);
+    Fx_RecycleOwnerParticles(&g_actorParticleScene, actor);
 #line 312
     if (pFlag->mode != 4) {
         hitFlags = (s32)((u32)((LevelActor *)actor)->flags | 0x08000000U);

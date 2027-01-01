@@ -128,7 +128,7 @@ extern s32 g_creditsReturnToFrontend;
 
 extern void *g_matchResult5014TextDe;
 
-extern char g_triggeredMotionDispatchTable;
+extern uintptr_t g_triggeredMotionDispatchTable[84];
 
 extern ScalarFloatView g_controllerEffectTimeRetreatScale;
 
@@ -138,7 +138,7 @@ extern ScalarFloatView g_directionVerticalThreshold;
 
 extern ImageTableEntry g_animationEventEffectDescriptors[];
 
-extern char g_playerGroundViewAngleParameters;
+extern f32 g_playerGroundViewAngleParameters[6];
 
 
 extern void *g_matchResult5019TextDe;
@@ -181,7 +181,7 @@ extern s32 g_toggleListSetLabel[];
 extern void Polytrak2_RebuildExpandedAnimationResource(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
 
-extern char g_geometryInitialScaleMatrix;
+extern float g_geometryInitialScaleMatrix[16];
 
 extern int g_profileRank4LocalizedTitles[];
 
@@ -208,7 +208,7 @@ extern void *g_matchResult5015TextDe;
 extern s32 g_actionStateTransitionPending;
 
 
-extern int g_messageBufferAllocationLabelStorage;
+extern int g_messageBufferAllocationLabelStorage[4];
 
 
 extern f32 g_playerMatchCountdownSpriteOffsets[];
@@ -271,7 +271,7 @@ extern char g_initialOpenDialogMenuResource[];
 
 extern char Track_SolveSplineSecondDerivatives;
 
-extern int g_cachedSurfaceNormal;
+extern CVector3 g_cachedSurfaceNormal;
 
 
 extern IntrusiveList g_resourcesByAddress;
@@ -319,12 +319,12 @@ extern f32 g_regionEdgeCrossDefaultUp;
 extern s32 g_playerSequenceWindowEnabled;
 
 
-extern char g_damageDispatchTable;
+extern uintptr_t g_damageDispatchTable[60];
 
 
 extern f32 g_playerDamageTimerConstants[2];
 
-extern char g_geometryMaterialIntensityTexture;
+extern u8 g_geometryMaterialIntensityTexture[256];
 
 extern f32 k_screenMessageValueDecreaseMarker;
 
@@ -454,7 +454,7 @@ extern const f32 g_hudFlashCornerOffsets[2][4];
 extern s32 g_frontendKeepCurrentVideoModeOnce;
 
 
-extern char s_frontendResourceOpenMode;
+extern char s_frontendResourceOpenMode[];
 
 extern ScalarFloatView g_simpleObjectScaleTransitionTarget;
 
@@ -509,7 +509,7 @@ extern f32 g_ribbonNodeTransformDecayConstants[];
 
 
 
-extern char g_playerFloatMovementParameters;
+extern Tuning g_playerFloatMovementParameters;
 
 
 extern int g_textureCacheResource;
@@ -526,7 +526,7 @@ extern s32 g_playerSpecialModelIds[3];
 extern void *g_matchResult5022TextDe;
 
 
-extern char g_playerFloatViewAngleParameters;
+extern f32 g_playerFloatViewAngleParameters[6];
 
 extern f32 g_navigationFarthestDistanceAndArrivalLimits[];
 
@@ -543,7 +543,7 @@ extern ScalarFloatView g_playerDamageTimerFrameScale;
 
 extern f32 g_playerJumpLandingHeightLimits[2];
 
-extern char g_playerSwimViewAngleParameters;
+extern f32 g_playerSwimViewAngleParameters[6];
 
 extern void *g_matchResult5016TextDe;
 
@@ -588,13 +588,13 @@ extern NodeGeometryGroupModelInstances g_materialGroups[];
 
 extern char g_sceneResourceRequestSpareDe[];
 
-extern char g_playerAirViewAngleParameters;
+extern f32 g_playerAirViewAngleParameters[6];
 
 
 
 extern void DamageAI_InvokeOwnerCallback(struct LevelActor *levelActor, struct Dest *behavior);
 
-extern char g_nearestPlacedObjectResult;
+extern u32 g_nearestPlacedObjectResult[5];
 
 
 struct EmacRecord {
@@ -611,7 +611,7 @@ struct EmacRecord {
 extern void Actionai_CopyTrackBytes(struct LevelActor *levelActor, struct Dest *behavior);
 
 
-extern char g_actorParticleScene;
+extern struct RibbonWorld g_actorParticleScene;
 
 extern int g_frontendScreenModePaletteTwo;
 
@@ -639,7 +639,7 @@ extern unsigned int g_texturePaletteOverrideEnabled;
 extern CheatCode g_encodedCheatDefinitions[];
 
 
-extern char g_gameObjectResetAnimInfoText;
+extern char g_gameObjectResetAnimInfoText[];
 
 
 
@@ -677,7 +677,7 @@ extern int g_profileRank19LocalizedTitles[];
 
 extern void *g_matchResult5052TextDe;
 
-extern char g_actionMotionDispatchTable;
+extern uintptr_t g_actionMotionDispatchTable[67];
 
 extern void *g_frontendResourceScreenFlags;
 
@@ -701,7 +701,7 @@ extern f32 g_playerOwnerHeightEffectTuning[];
 
 extern SineTable g_actorMatrixWobbleSamples;
 
-extern s32 g_secondStatusBarMoverScript;
+extern u32 g_secondStatusBarMoverScript[12];
 
 extern s32 g_modelBatchPass;
 
@@ -721,13 +721,13 @@ extern s32 g_pointLightBufferOffset;
 
 extern char *g_matchResult5015TextEu[];
 
-extern char g_horizontalEdgeNormalizeScale;
+extern float g_horizontalEdgeNormalizeScale;
 
 
 #include "GFX/TEXT/ONSCREEN_GETFONTTEXTURE.H"
 
 
-extern s32 g_matchSetupMenuResource;
+extern unsigned char g_matchSetupMenuResource[176];
 
 
 extern void *g_matchResult5053TextDe;
@@ -758,7 +758,7 @@ extern s32 g_resourceSlotActivity[];
 extern s32 g_controllerAudioThreadId;
 
 
-extern int g_spawnActorDispatchTable;
+extern uintptr_t g_spawnActorDispatchTable[41];
 
 
 extern float g_trackSmoothInterpolationConstants[2];
@@ -793,7 +793,7 @@ extern float g_regionUpQuaternionConstants[];
 
 extern void *g_matchResult5004TextDe;
 
-extern s32 g_movingMotionDispatchTable;
+extern uintptr_t g_movingMotionDispatchTable[44];
 
 extern struct AiBehaviourTable g_playerDefaultBehaviorTable;
 
@@ -813,7 +813,8 @@ struct StateFlags;
 extern struct StateFlags g_equipmentSecondaryWidgetIds[][19];
 
 
-extern char g_worldSnapshotNoteData;
+extern u64 g_worldSnapshotNoteData[22528 / 8];
+extern u64 g_sceneCollisionStorage[0x5000 / 8];
 
 extern void *g_matchResult5024TextDe;
 
@@ -866,7 +867,7 @@ extern char *g_matchResult5005TextEuX[];
 
 extern int g_profileRank10LocalizedTitles[];
 
-extern char g_simpPartModelsIndexText;
+extern char g_simpPartModelsIndexText[];
 
 extern s32 g_barrelSecondaryFlagSoundTable[];
 
@@ -886,7 +887,6 @@ extern struct ScalarPair g_movementHealthRegenerationTuning;
 extern char g_profileStatisticsNumberFormat[];
 
 
-extern char g_simpleObjectModelResourceTagData;
 
 
 extern void *g_matchResult5020TextDe;
@@ -931,10 +931,10 @@ extern s32 g_menuSavedAudioSelection;
 
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
 
-extern char g_actionEnterDispatchTable;
+extern uintptr_t g_actionEnterDispatchTable[40];
 
 
-extern char g_actorAnimatedModelResourceTuning;
+extern char g_actorAnimatedModelResourceTuning[];
 
 
 extern s32 g_artsendTextureViewerEntryTable;
@@ -956,7 +956,7 @@ extern signed char g_geometryMaterialLightDirection[3];
 extern u8 g_imageLowBoostNibbleRemap[];
 
 
-extern s32 g_firstStatusBarMoverScript;
+extern u32 g_firstStatusBarMoverScript[5];
 
 
 extern float g_playerReactionReserveApproachRate;
@@ -966,7 +966,7 @@ struct UnitVtx;
 
 extern f32 g_particleYawMatrixScratch[16];
 
-extern char g_sceneLevelNameRequestTagDe;
+extern char g_sceneLevelNameRequestTagDe[4];
 
 
 extern float g_maskedImageRectangleCoordinateScale;
@@ -984,7 +984,7 @@ extern float fabsf(float);
 extern unsigned char g_primitiveAlphaOverrideEnabled;
 
 
-extern char g_playerLeapMovementParameters;
+extern Tuning g_playerLeapMovementParameters;
 
 extern void *g_matchResult5011TextDe;
 
@@ -1165,7 +1165,7 @@ extern s32 g_creditsControllerButtons;
 
 extern f32 g_playerCrouchDepthAndMinimumFall[];
 
-extern char s_particleModelResourceTag;
+extern char s_particleModelResourceTag[];
 
 
 extern f32 g_playerActionBlendTargetAndMinimumStep[2];
@@ -1216,7 +1216,7 @@ extern s32 g_pakProfileControllerPort;
 extern f32 g_staticObjectOpaqueAlpha;
 
 
-extern char g_particleQuadRenderRestoreList;
+extern u32 g_particleQuadRenderRestoreList[24];
 
 extern void Playerai_AdvanceCurrentRunEndState(void);
 

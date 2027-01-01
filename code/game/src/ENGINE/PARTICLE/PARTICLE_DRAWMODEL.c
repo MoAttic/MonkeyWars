@@ -19,11 +19,6 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 extern void Cache_ReleaseResource(void *cache, void *resource);
 
-extern char s_particleModelResourceTag;
-
-extern char g_simpPartModelsIndexText;
-
-
 #include "RENDER/GEOMETRY_MODEL.H"
 
 
@@ -57,13 +52,13 @@ static bool particle_is_placed_mine(const Shared_Particle *particle) {
  */
 static void particle_model_section(s32 model, s32 *section, s32 *size) {
     void *modelTable;
-    void **resource = (void **)Cache_RequestResource(0, (u32)model, (u32)model, 24, 0, 0, 0, &s_particleModelResourceTag, 1);
+    void **resource = (void **)Cache_RequestResource(0, (u32)model, (u32)model, 24, 0, 0, 0, s_particleModelResourceTag, 1);
     if (resource == 0) {
         return;
     }
     const s32 key = GetDirectoryEntry(((s32 *)(*(void **)resource)), model, 1);
     Cache_ReleaseResource(0, (void *)resource);
-    void *found = (void *)Cache_RequestWordCountedResource(0, &modelTable, key, &g_simpPartModelsIndexText, 1);
+    void *found = (void *)Cache_RequestWordCountedResource(0, &modelTable, key, g_simpPartModelsIndexText, 1);
     if (found != 0) {
         *section = LocatePackSection(modelTable, key, 0, size);
         Geometry_ModelKeyRegisterIndexedVariant((uint32_t)*section, model, 0);

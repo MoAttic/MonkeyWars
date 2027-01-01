@@ -93,8 +93,10 @@ rage_test_layer(slice tests/gles2_device device_pictures_desktop device_pictures
     device_pictures_same_gles2 device_pictures_same_gles3)
 # Three seconds of mouse motion stepped by the microsecond, twice for every rate of the matrix.
 rage_test_layer(slice code/input/tests in_test_look_math)
-rage_test_layer(slice tests/add_content add_content_host add_content_overlay)
+rage_test_layer(slice tests/add_content add_content_host add_content_overlay add_content_matrix)
 # The tests that read a real ROM (RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
+# Ten lives of an install, each with its setup, upgrade and uninstall.
+rage_test_layer(slice tests/install install_matrix)
 rage_test_layer(slice tests/install install_game2 install_module install_catalog_real)
 rage_test_layer(slice packaging/native/tests pack_world pack_export_rom pack_multi_rom_real)
 rage_test_layer(slice code/assets/tests assets_test_particle_sounds_rom
@@ -123,7 +125,7 @@ rage_test_layer("slice;sanitize" code/assets/tests assets_test_pack_moa_weapon)
 # A sweep of the reach of every joint, and an arena walked through the real loop at four rates.
 rage_test_layer("slice;sanitize" code/fighter/tests fighter_unit_doll_reach)
 rage_test_layer("slice;sanitize" tests/motion_smoothness motion_smoothness)
-# Two attract matches of every mode, sixteen players in each.
+# Attract matches of every mode with one to sixteen views, every seat taken.
 rage_test_layer("slice;sanitize" tests/attract_soak attract_soak)
 # Minutes of falls through the real physics, and a world full of bodies.
 rage_test_layer("slice;sanitize" code/fighter/tests fighter_unit_fighter_doll fighter_unit_gib_ground fighter_unit_ragdoll_ceiling

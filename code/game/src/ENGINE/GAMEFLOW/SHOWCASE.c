@@ -146,6 +146,7 @@ static const char *pass_view(const Com_ViewAsk *ask) {
  */
 static void say_refused(const char *name, const char *reason) {
     char line[96];
+    /* invariant: every command name and reason is a short text of this file */
     if (snprintf(line, sizeof line, "%s: %s", name, reason) >= (int)sizeof line)
         G_Fatal("the refusal does not fit its line: %s", reason);
     motech_console_print(motech_engine_console(Sys_Engine()), line);
@@ -311,6 +312,7 @@ static bool viewports_fit(int count, char *error, size_t capacity) {
             return true;
         written = snprintf(error, capacity, "this match takes %d to %d cameras", least, most);
     }
+    /* invariant: snprintf formats two small integers or fixed words */
     if (written < 0)
         G_Fatal("the camera count refusal could not be written");
     return false;
@@ -325,11 +327,13 @@ static void add_camera(void) {
                 continue;
             ((Shared_PlayerSettingsRecord *)player->record)->watched = 1;
             player->view = Pools_RecycleModel(g_gameSession.players);
+            /* invariant: the pool holds a camera for every seat and the count is checked against the fighters */
             if (!player->view)
                 G_Fatal("the camera pool has none for slot %d", slot_of(player) + 1);
             return;
         }
     }
+    /* invariant: every person has a camera, so a count up to the fighters leaves a bot without one */
     G_Fatal("no bot is left to take a camera");
 }
 
@@ -344,6 +348,7 @@ static void drop_camera(void) {
                 last = player;
         }
     }
+    /* invariant: a count is never below the persons, so a camera above it is a bot's */
     if (!last)
         G_Fatal("no bot camera is left to drop");
     Pools_ReleaseCamera(g_gameSession.players, (GameplayCamera *)last->view);
@@ -380,6 +385,7 @@ void G_ShowcaseViewportsFollow(void) {
     }
     ++s_viewCut;
     (void)printf("showcase: %d cameras at frame %u\n", count, (unsigned)s_clock.frame);
+    /* invariant: stdout of a running game takes its log lines */
     if (fflush(stdout) != 0)
         G_Fatal("the showcase could not write its log");
 }

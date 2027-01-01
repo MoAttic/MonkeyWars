@@ -22,7 +22,8 @@
 /* Side of the square installer M the descriptor, window icons and dialog headers carry. */
 #define INST_SHIMMY_ICON_SIZE 256
 
-/* User data an upgrade keeps and only Remove Everything removes, relative to the install folder. */
+/* User data an upgrade keeps and only Remove Everything removes, relative to the install folder. The ROM and disc images
+ * of the player stay even then: the descriptor's is_player_image names them. */
 extern const char *const inst_shimmy_preserved[];
 extern const size_t inst_shimmy_preserved_count;
 

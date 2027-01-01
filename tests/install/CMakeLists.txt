@@ -69,6 +69,12 @@ add_test(NAME install_glow_icon COMMAND test_glow_icon "${RAGE_GLOW_ICON_PNG}")
 set_tests_properties(install_glow_icon PROPERTIES LABELS "install;unit" TIMEOUT 60)
 # The test empties its own work folder, so it needs no other test before it and passes on every repeat.
 set_tests_properties(install_module PROPERTIES LABELS install TIMEOUT 180)
+# Remove Everything over the descriptor of this build keeps the ROM and disc images of the player.
+add_executable(test_player_images test_player_images.c)
+target_link_libraries(test_player_images PRIVATE rage_install)
+rw_warnings(test_player_images)
+add_test(NAME install_player_images COMMAND test_player_images "${scratch}/player_images")
+set_tests_properties(install_player_images PROPERTIES LABELS "install;unit" TIMEOUT 60)
 if(UNIX AND NOT ANDROID)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_executable(test_x11_backend test_x11_backend.c)

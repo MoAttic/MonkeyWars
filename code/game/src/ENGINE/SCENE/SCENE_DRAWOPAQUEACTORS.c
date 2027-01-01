@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #line 1
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
@@ -13,6 +14,20 @@
 #include "ENGINE/SCENE_MODEL_RECORD.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "COMMON/SCENE_CALLS.H"
+#include "PORT/GAME_FAIL.H"
+
+void Scene_KeepDrawable(Shared_World *scene, void *instance) {
+    if (scene->drawableCount == scene->drawableCapacity) {
+        const s32 grown = scene->drawableCapacity ? scene->drawableCapacity * 2 : 64;
+        void **moved = realloc((void *)scene->drawables, (size_t)grown * sizeof *moved);
+        if (moved == NULL) {
+            G_Fatal("Scene_KeepDrawable: out of memory for %d instances", (int)grown);
+        }
+        scene->drawables = moved;
+        scene->drawableCapacity = grown;
+    }
+    scene->drawables[scene->drawableCount++] = instance;
+}
 
 char *Scene_GetLinkedResourceSection(void *world, s32 resourceId) {
     return GetPackSection((((void *)(((Shared_World *)world)->objectSections))), resourceId);
@@ -33,7 +48,6 @@ void Scene_DrawOpaqueActors(Shared_World *scene, void *camera) {
     LevelActor *object;
     s32 count;
     s32 i;
-    s32 late;
 
     Geometry_BeginModelBatch();
     count = scene->registeredCount;
@@ -42,11 +56,7 @@ void Scene_DrawOpaqueActors(Shared_World *scene, void *camera) {
         for (i = 0; i < count; i++) {
             object = ((LevelActor *)(gobjects[i]));
             if ((u32)object->flags & 4u) {
-                late = scene->drawableCount;
-                if (late != 64) {
-                    ((scene->drawables[late]) = (object));
-                    scene->drawableCount = late + 1;
-                }
+                Scene_KeepDrawable(scene, object);
             } else {
                 Gobjinst_DrawVisibleCachedActor(object, camera);
             }

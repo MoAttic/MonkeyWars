@@ -1,6 +1,5 @@
 #include "PORT/VALUE_BITS.H"
 #include "COMMON/FIXED_STEP.H"
-#include "COMMON/MODEL_RENDER.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
@@ -23,13 +22,6 @@ extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 extern f32 g_staticObjectFadeThresholdAndAlpha[];
 
 /* Draws an owner model with timed descriptor selection and fade setup/reset; a named descriptor-slot reference preserves reload scheduling. */
-
-extern void *Statinst_AcquireGeometry(PlacedProp *owner,s32 index);
-#include "LIGHTING/LIT_MODEL.H"
-extern LitModel *Statinst_RequestLight(PlacedProp *owner, void **geometry);
-
-
-struct LitModel;
 
 static inline int select_key(StaticModelAnimationDescriptor *descriptor, u32 timer) {
  int key;
@@ -58,6 +50,19 @@ extern s32 LocatePackSection(s32 *, s32, s32, s32 *);
     Events_DeliverContactEffect(a, b, c, d, *(CVector3 *)&(position), VALUE_BITS(ContactEffectStyle, args))
 #line 61
 
+/* A prop fades by one eighth each time this much game time passed, at any tick rate and for any number of views. */
+static s32 fade_step(void) {
+    static const float period = 1.0f / 30.0f;
+    static float seconds;
+    static s32 frame = -1;
+    static s32 step;
+    if (frame != g_gameFrameCounter) {
+        frame = g_gameFrameCounter;
+        step = Game_TimerStep(&seconds, (float)g_tickSeconds, period) ? 1 : 0;
+    }
+    return step;
+}
+
 s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
     PlacedProp *owner = prop;
     GameplayCamera *camera = (GameplayCamera *)cameraAddress;
@@ -70,7 +75,7 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
     u16 updatedRenderFlags;
     u8 next_timer;
     StaticModelAnimationDescriptor *descriptor;
-    const s32 fadeStep = Game_AuthoredFrameDue() ? 1 : 0; /* the fade counts authored frames */
+    const s32 fadeStep = fade_step();
 
     Graphu64_SubtractVectors(&cameraOffset, &camera->position,
                   &owner->position);
@@ -126,74 +131,20 @@ block_20:
     return 1;
 }
 
-void Statinst_DrawDistanceFadedModel(PlacedProp *owner) {
-    StaticModelAnimationDescriptor *descriptor;
-    s32 variation;
-    s32 key;
-    void *instance;
-    f32 alpha;
-
-    if ((u32)owner->flags & 0x40U) {
-        return;
-    }
-    descriptor = ((StaticModelAnimationDescriptor *)(owner->model));
-#line 146
-    variation = (s32)descriptor->variation;
-    key = select_key(descriptor, (u32)owner->animationTimer);
+/* Gives the model a prop shows at its distance and fade, or -1 for a prop that shows none. A fading prop is drawn with
+ * the fill, at the alpha given here. */
+s32 Statinst_FadedModel(PlacedProp *owner, bool *faded, f32 *alpha) {
+    StaticModelAnimationDescriptor *descriptor = (StaticModelAnimationDescriptor *)(owner->model);
+    s32 key = select_key(descriptor, (u32)owner->animationTimer);
+    *faded = key == -1 || owner->fade < 8;
+    *alpha = *faded ? (f32)(owner->fade << 5U) : g_staticObjectFadeThresholdAndAlpha[1];
     if (key == -1) {
         if (owner->fade <= 0) {
-            return;
+            return -1;
         }
-        g_menuModelFillEnabled = 1;
-        g_menuModelFillColor[3] = (f32)(owner->fade << 5U);
-        key = (s32)((StaticModelAnimationDescriptor *)(owner->model))->key;
-#line 155
-    } else {
-        if (owner->fade < 8) {
-            g_menuModelFillEnabled = 1;
-            alpha = (f32)(owner->fade << 5U);
-        } else {
-            alpha = g_staticObjectFadeThresholdAndAlpha[1];
-            g_menuModelFillEnabled = 0;
-        }
-        g_menuModelFillColor[3] = alpha;
+        key = (s32)descriptor->key;
     }
-    instance = Statinst_AcquireGeometry(owner, key);
-    if (instance != 0) {
-        LitModel *light = Statinst_RequestLight(owner, (void **)instance);
-        if (g_menuModelFillEnabled != 0) {
-            Geometry_DrawLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
-        } else {
-            Geometry_QueueLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
-        }
-        Cache_UnlockResource(0, instance);
-        owner->colorFrame = (u8)g_gameFrameCounter;
-    }
-    g_menuModelFillEnabled = 0;
-    g_menuModelFillColor[3] = g_staticObjectOpaqueAlpha;
-}
-
-void Statinst_DrawModel(PlacedProp *owner) {
-    s32 variation;
-    void *instance;
-
-    if ((u32)owner->flags & 0x40U) {
-        return;
-    }
-    variation = (s32)((struct StaticModelAnimationDescriptor *)(owner->model))->variation;
-#line 208
-    instance = Statinst_AcquireGeometry(owner, ((struct StaticModelAnimationDescriptor *)(owner->model))->key);
-    if (instance == 0) {
-        return;
-    }
-    LitModel *light = Statinst_RequestLight(owner, (void **)instance);
-    if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
-    } else {
-        Geometry_QueueLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
-    }
-    Cache_UnlockResource(0, instance);
-    owner->colorFrame = (u8)g_gameFrameCounter;
+    return key;
 }
 
 void Statinst_DispatchAttachmentEvents(void *object, s32 all) {

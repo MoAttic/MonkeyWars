@@ -100,7 +100,8 @@ typedef struct Shared_World {
     void *model64D[4];
     s32 model64DCount;
     s32 drawableCount;
-    void *drawables[64];
+    s32 drawableCapacity;
+    void **drawables; /* what the pass after the opaque ones draws, grown by Scene_KeepDrawable */
     s32 recordCount;
     s32 alternateRecordCount;
     void *recordIndex;
@@ -155,6 +156,8 @@ typedef struct Shared_World {
     void *list; /* 0x1B620 */
 } Shared_World;
 extern Shared_World g_world;
+/* Keeps an instance for the pass after the opaque ones, however many a view sees. */
+void Scene_KeepDrawable(Shared_World *scene, void *instance);
 #if defined(__has_include)
 #endif
 #endif

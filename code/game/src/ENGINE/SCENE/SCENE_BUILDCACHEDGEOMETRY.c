@@ -31,6 +31,11 @@
 #include "PORT/GAME_FAIL.H"
 #include "level/level_draw.h"
 #include "renderer/r_level_light.h"
+#include "renderer/r_world.h"
+#include "COMMON/MODEL_RENDER.H"
+#include "LIGHTING/LIT_MODEL.H"
+#include "RENDER/GEOMETRY_MODEL.H"
+#include "qcommon/com_opaque.h"
 #include "ENGINE/SCENE/SCENE_BUILDCACHEDGEOMETRY.H"
 extern void Statinst_GiveWalls(PlacedProp *owner);
 #include "motech/status.h"
@@ -165,11 +170,19 @@ extern struct CacheResourceBlockView *Cache_AllocateResource(s32, s32, u32, cons
 extern s32 Statinst_GetPropModelIndex(PlacedProp *object);
 extern signed char Statinst_GetPropGeometryIndex(PlacedProp *object);
 extern DraftStreamHandle **Statinst_CollectPropResources(PlacedProp *object, s32 model, s32 index, DraftStreamHandle **nextResource);
-extern void Statinst_DrawModel(PlacedProp *object);
+extern LitModel *Statinst_RequestLight(PlacedProp *owner, void **geometry);
+extern s32 Statinst_FadedModel(PlacedProp *owner, bool *faded, f32 *alpha);
+extern s32 g_gameFrameCounter;
+extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
+extern s32 g_gameLoopFrameCount;
+extern s32 g_geometryFogEffectEnabled;
+extern s32 Visdata_TestBoxAgainstFrustum(void *planes, void *bounds);
 extern DraftStreamHandle *Statinst_AcquireGeometry(PlacedProp *object, s32 index);
 extern void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
 /* The resource list keeps its last slot for the null that ends it. */
 enum { CACHED_RESOURCE_SLOTS = 3000 };
+
+static void forget_world(void);
 
 static void requireResourceSlot(void *const *list, void *const *next) {
     if (next - list >= CACHED_RESOURCE_SLOTS - 1) {
@@ -210,6 +223,8 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     s32 *cache;
     s32 firstX;
     s32 size;
+    /* The world holds the props of the level that is left. */
+    forget_world();
     nextResource = resources;
     nextProp = props;
     firstX = 0;
@@ -292,10 +307,213 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     memcpy(GetPackSection(((void *)(world->geometryCache)), 0), (const void *)resources, (size_t)resourceBytes);
     memcpy(GetPackSection(((void *)(world->geometryCache)), 1), (const void *)props, (size_t)propBytes);
 }
+/* Whether a box reaches into the box a camera sees and into its frustum. */
+static bool box_in_view(CVector3 *min, const CVector3 *max, const GameplayCamera *camera) {
+    const bool across = spans_meet(min->x, max->x, camera->clipBounds[0].x, camera->clipBounds[1].x) &&
+                        spans_meet(min->z, max->z, camera->clipBounds[0].z, camera->clipBounds[1].z);
+    /* min and max are consecutive CVector3 members, which is the Box the frustum test takes. */
+    return across && spans_meet(min->y, max->y, camera->clipBounds[0].y, camera->clipBounds[1].y) &&
+           Visdata_TestBoxAgainstFrustum((void *)camera->clipPlanes, min);
+}
+/* Gives the viewport, scissor, fog and clock the camera solved for its view. False for a view that covers no pixel, as
+ * every view of the dedicated server does. */
+static bool solved_view(R_ModelState *state) {
+    const CameraViewState *active = Camera_ActiveViewState();
+    if (active == NULL) {
+        return false;
+    }
+    state->view = active->viewport;
+    state->scissor = active->scissor;
+    if (g_geometryFogEffectEnabled != 0) {
+        state->fog = active->fog;
+    }
+    state->clock = (uint32_t)g_gameLoopFrameCount;
+    return true;
+}
+/* The static world of renderer/r_world.h holds one prop for each part of a prop model, added the first time the part
+ * shows. A level prop is named by its model and placement, so a sector that streams in again finds its parts. */
+typedef struct WorldModel {
+    uint32_t key;
+    unsigned char transform[64];
+    uint32_t first; /* its first part in s_parts */
+    uint32_t count;
+} WorldModel;
+typedef struct WorldPart {
+    uint32_t id;    /* the number R_WorldAdd gave, or UINT32_MAX before */
+    uint32_t view;  /* the last view that saw it */
+    bool shown;
+} WorldPart;
+typedef struct WorldLook {
+    uint32_t part;
+    R_ModelState look;
+} WorldLook;
+
+static WorldModel *s_world_models;
+static size_t s_world_model_count, s_world_model_room;
+static uint32_t *s_world_slots; /* a model by hash, its index plus one, at most half full */
+static size_t s_world_slot_count;
+static WorldPart *s_parts;
+static size_t s_part_count, s_part_room;
+static WorldLook *s_looks; /* what the view being built shows */
+static size_t s_look_count, s_look_room;
+static uint32_t s_added;
+static uint32_t s_view;
+static const void *s_world_level;
+
+static void forget_world(void) {
+    R_WorldForget();
+    s_world_model_count = s_part_count = s_look_count = 0;
+    s_added = 0;
+    if (s_world_slot_count != 0) {
+        memset(s_world_slots, 0, s_world_slot_count * sizeof *s_world_slots);
+    }
+}
+
+static void *with_room(void *list, size_t *room, size_t wanted, size_t size) {
+    if (wanted <= *room) {
+        return list;
+    }
+    size_t grown = *room ? *room : 64u;
+    while (grown < wanted) {
+        grown *= 2u;
+    }
+    void *moved = realloc(list, grown * size);
+    if (moved == NULL) {
+        G_Fatal("the static world: out of memory for %zu entries", grown);
+    }
+    *room = grown;
+    return moved;
+}
+
+static size_t model_slot(uint32_t key, const unsigned char *transform) {
+    uint32_t hash = 2166136261u ^ key;
+    for (s32 i = 0; i < 64; i++) {
+        hash = (hash ^ transform[i]) * 16777619u;
+    }
+    size_t at = hash & (s_world_slot_count - 1u);
+    while (s_world_slots[at] != 0) {
+        const WorldModel *held = &s_world_models[s_world_slots[at] - 1u];
+        if (held->key == key && memcmp(held->transform, transform, sizeof held->transform) == 0) {
+            break;
+        }
+        at = (at + 1u) & (s_world_slot_count - 1u);
+    }
+    return at;
+}
+
+static const WorldModel *world_model(uint32_t key, const unsigned char *transform) {
+    if ((s_world_model_count + 1u) * 2u > s_world_slot_count) {
+        const size_t grown = s_world_slot_count ? s_world_slot_count * 2u : 1024u;
+        free(s_world_slots);
+        s_world_slots = calloc(grown, sizeof *s_world_slots);
+        if (s_world_slots == NULL) {
+            G_Fatal("the static world: out of memory for %zu slots", grown);
+        }
+        s_world_slot_count = grown;
+        for (size_t i = 0; i < s_world_model_count; i++) {
+            s_world_slots[model_slot(s_world_models[i].key, s_world_models[i].transform)] = (uint32_t)i + 1u;
+        }
+    }
+    const size_t at = model_slot(key, transform);
+    if (s_world_slots[at] != 0) {
+        return &s_world_models[s_world_slots[at] - 1u];
+    }
+    s_world_models = with_room(s_world_models, &s_world_model_room, s_world_model_count + 1u, sizeof *s_world_models);
+    WorldModel *model = &s_world_models[s_world_model_count];
+    *model = (WorldModel){.key = key, .first = (uint32_t)s_part_count, .count = Geometry_ModelPartCount(key)};
+    memcpy(model->transform, transform, sizeof model->transform);
+    s_parts = with_room(s_parts, &s_part_room, s_part_count + model->count, sizeof *s_parts);
+    for (uint32_t part = 0; part < model->count; part++) {
+        s_parts[s_part_count++] = (WorldPart){.id = UINT32_MAX};
+    }
+    s_world_slots[at] = (uint32_t)++s_world_model_count;
+    return model;
+}
+
+/* Puts the parts of one prop model into the world and, for a prop in view, notes how this view draws them. */
+static void world_prop(PlacedProp *prop, s32 variant, bool faded, f32 alpha, bool seen) {
+    const StaticModelAnimationDescriptor *descriptor = (const StaticModelAnimationDescriptor *)(prop->model);
+    void **instance = (void **)Statinst_AcquireGeometry(prop, variant);
+    if (instance == NULL) {
+        return;
+    }
+    LitModel *light = Statinst_RequestLight(prop, instance);
+    const uint32_t key = Geometry_ModelBlockKey(*instance);
+    const WorldModel *model = world_model(key, (const unsigned char *)prop->transform);
+    g_menuModelFillEnabled = faded;
+    g_menuModelFillColor[3] = alpha;
+    for (uint32_t part = 0; part < model->count; part++) {
+        R_ModelHandle handle;
+        WorldLook pending = {.part = model->first + part};
+        if (!Geometry_ModelLook(key, part, light, descriptor->variation, prop->bake, &handle, &pending.look)) {
+            continue;
+        }
+        WorldPart *held = &s_parts[pending.part];
+        if (held->id == UINT32_MAX) {
+            float world[16];
+            Graphu64_UnpackFixedMatrix(world, Com_Opaque(prop->transform));
+            const int status = R_WorldAdd(handle, part, world, &pending.look, &held->id);
+            if (status != MOTECH_OK) {
+                G_Fatal("a prop did not enter the static world, status %d", status);
+            }
+            held->shown = true;
+            s_added++;
+        }
+        if (seen) {
+            held->view = s_view;
+            s_looks = with_room(s_looks, &s_look_room, s_look_count + 1u, sizeof *s_looks);
+            s_looks[s_look_count++] = pending;
+        }
+    }
+    g_menuModelFillEnabled = 0;
+    g_menuModelFillColor[3] = g_staticObjectOpaqueAlpha;
+    Cache_UnlockResource(0, (void *)instance);
+    prop->colorFrame = (u8)g_gameFrameCounter;
+}
+
+/* Starts the props of one view. The world of another level is forgotten. */
+static void world_open(const Shared_World *world) {
+    if (s_world_level != (const void *)world->sceneIndexData || (s_added != 0 && !R_WorldBuilt())) {
+        forget_world();
+        s_world_level = (const void *)world->sceneIndexData;
+    }
+    s_look_count = 0;
+    s_view++;
+}
+
+/* Shows what the view saw, hides what it did not and draws the world. */
+static void world_close(void) {
+    if (s_added == 0) {
+        return;
+    }
+    Geometry_ModelsWatch(forget_world);
+    int status = R_WorldBuilt() ? MOTECH_OK : R_WorldBuild();
+    for (size_t i = 0; status == MOTECH_OK && i < s_look_count; i++) {
+        WorldPart *held = &s_parts[s_looks[i].part];
+        status = R_WorldShade(held->id, &s_looks[i].look);
+        if (status == MOTECH_OK) {
+            status = R_WorldShow(held->id, &s_looks[i].look);
+        }
+        held->shown = true;
+    }
+    for (size_t i = 0; status == MOTECH_OK && i < s_part_count; i++) {
+        WorldPart *held = &s_parts[i];
+        if (held->id != UINT32_MAX && held->shown && held->view != s_view) {
+            status = R_WorldShow(held->id, NULL);
+            held->shown = false;
+        }
+    }
+    R_ModelState frame = {0};
+    if (status == MOTECH_OK && solved_view(&frame)) {
+        status = R_WorldDraw(&frame);
+    }
+    if (status != MOTECH_OK) {
+        G_Fatal("the static world did not draw, status %d", status);
+    }
+}
+
 void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
-    (void)camera;
-    PlacedProp *object;
-    s32 pass;
+    const GameplayCamera *viewer = camera;
     if (scene->geometryHandle == 0) {
         Cache_DrainAndCompactResources(0);
         Scene_BuildCachedGeometry(scene);
@@ -303,20 +521,21 @@ void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
             return;
         }
     }
-    /* The props draw natively each frame: opaque ones first, then the flagged pass. */
-    for (pass = 0; pass < 2; pass++) {
-        void **gobjects = (void **)GetPackSection(((void *)(scene->geometryCache)), 1);
-        Geometry_BeginModelBatch();
-        while (((uintptr_t)(*gobjects)) != 0) {
-            object = ((PlacedProp *)(*gobjects++));
-            /* A wall whose model was still on the way when the level was built is handed over here. */
-            Statinst_GiveWalls(object);
-            if (pass == 0 ? !((u32)object->flags & 4U) : ((u32)object->flags & 4U) != 0u) {
-                Statinst_DrawModel(object);
-            }
+    void **props = (void **)GetPackSection(((void *)(scene->geometryCache)), 1);
+    world_open(scene);
+    /* The first view of a level puts every prop in, so one upload serves the match. */
+    const bool first = s_added == 0;
+    for (s32 i = 0; props[i] != NULL; i++) {
+        PlacedProp *prop = props[i];
+        /* A wall whose model was still on the way when the level was built is handed over here. */
+        Statinst_GiveWalls(prop);
+        const bool seen = box_in_view(&prop->min, &prop->max, viewer);
+        if (seen || first) {
+            const StaticModelAnimationDescriptor *descriptor = (const StaticModelAnimationDescriptor *)(prop->model);
+            world_prop(prop, descriptor->key, false, g_staticObjectOpaqueAlpha, seen);
         }
-        Geometry_FlushModelBatch();
     }
+    world_close();
 }
 extern void Cache_ReleaseResource(void *cacheContext, void *resource);
 /* One sector of the world: its model resource, its x/z extent and its cell in the streaming grid. */
@@ -334,14 +553,10 @@ typedef struct ScenePropSection {
     PlacedProp props[];
 } ScenePropSection;
 extern s32 g_textureVariationBypassEnabled;
-extern s32 g_gameLoopFrameCount;
-extern s32 g_geometryFogEffectEnabled;
 extern SharedPlayer *Gsky_FindScreenMessage(GameplayCamera *camera);
 extern s32 Visdata_TestVisibilityGridBit(void *grid, s32 x, s32 z, s32 index);
-extern s32 Visdata_TestBoxAgainstFrustum(void *planes, void *bounds);
 extern void Statinst_RegisterGeometryResources(PlacedProp *prop);
 extern s32 Statinst_UpdateDistanceFade(PlacedProp *prop, GameplayCamera *camera);
-extern void Statinst_DrawDistanceFadedModel(PlacedProp *prop);
 extern void Simpinst_RegisterModelVariantResources(StaticObject *object, void *camera);
 extern void Simple_DrawCachedModel(StaticObject *object);
 static __inline__ s32 SceneFindShip(SceneModelIdTable *table) {
@@ -407,17 +622,10 @@ void Scene_QueueEventProps(Shared_World *world) {
  * dedicated server. */
 static void Scene_DrawPackArena(const GameplayCamera *camera) {
     const Level *level = Level_InPlay();
-    const CameraViewState *active = Camera_ActiveViewState();
     R_ModelState state = {0};
-    if (level == NULL || active == NULL) {
+    if (level == NULL || !solved_view(&state)) {
         return;
     }
-    state.view = active->viewport;
-    state.scissor = active->scissor;
-    if (g_geometryFogEffectEnabled != 0) {
-        state.fog = active->fog;
-    }
-    state.clock = (uint32_t)g_gameLoopFrameCount;
     const int status = LevelDraw_View(level, camera->viewProjection, camera->farPlane, &state);
     if (status != MOTECH_OK) {
         G_Fatal("%s did not draw, status %d", Level_ArenaOf(level)->name, status);
@@ -429,30 +637,18 @@ static bool sector_in_view(const WorldSector *sector, const GameplayCamera *came
     return spans_meet(bounds->m_MinX, bounds->m_MaxX, camera->clipBounds[0].x, camera->clipBounds[1].x) &&
            spans_meet(bounds->m_MinZ, bounds->m_MaxZ, camera->clipBounds[0].z, camera->clipBounds[1].z);
 }
-/* Whether a box reaches into the box a camera sees. */
-static bool box_in_view(const CVector3 *min, const CVector3 *max, const GameplayCamera *camera) {
-    const bool across = spans_meet(min->x, max->x, camera->clipBounds[0].x, camera->clipBounds[1].x) &&
-                        spans_meet(min->z, max->z, camera->clipBounds[0].z, camera->clipBounds[1].z);
-    return across && spans_meet(min->y, max->y, camera->clipBounds[0].y, camera->clipBounds[1].y);
-}
-/* Keeps an instance for the pass after the opaque ones. The list drops what it has no room for. */
-static void keep_drawable(Shared_World *scene, void *instance) {
-    if (scene->drawableCount != 64) {
-        scene->drawables[scene->drawableCount++] = instance;
-    }
-}
 /* Draws a prop the camera sees and marks one it does not see. */
-static void draw_prop(Shared_World *scene, PlacedProp *prop, GameplayCamera *camera) {
-    /* min and max are consecutive CVector3 members, which is the Box the frustum test takes. */
-    if (!box_in_view(&prop->min, &prop->max, camera) || !Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &prop->min)) {
+static void draw_prop(PlacedProp *prop, GameplayCamera *camera) {
+    if (!box_in_view(&prop->min, &prop->max, camera)) {
         prop->flags = (u16)((u32)prop->flags | 0x200U);
         return;
     }
     if (Statinst_UpdateDistanceFade(prop, camera)) {
-        if ((u32)prop->flags & 4U) {
-            keep_drawable(scene, prop);
-        } else {
-            Statinst_DrawDistanceFadedModel(prop);
+        bool faded;
+        f32 alpha;
+        const s32 variant = Statinst_FadedModel(prop, &faded, &alpha);
+        if (variant != -1) {
+            world_prop(prop, variant, faded, alpha, true);
         }
     }
     prop->flags = (u16)((u32)prop->flags & ~0x200U);
@@ -474,7 +670,7 @@ static void draw_sector_props(Shared_World *scene, const WorldSector *sector, Sc
         }
         if (scene->visibilityRegionPresent == 0 ||
             Visdata_TestVisibilityGridBit(scene->visibilityRegionGrid, sector->ids[0], sector->ids[1], i) != 0) {
-            draw_prop(scene, prop, camera);
+            draw_prop(prop, camera);
         }
     }
 }
@@ -484,8 +680,7 @@ static bool static_in_view(StaticObject *instance, GameplayCamera *camera) {
         ((u32)instance->flags & 3U) != 2u || !((u32)camera->floorSurface & (u32)instance->scene)) {
         return false;
     }
-    return box_in_view(&instance->bounds.min, &instance->bounds.max, camera) &&
-           Visdata_TestBoxAgainstFrustum(camera->clipPlanes, &instance->bounds);
+    return box_in_view(&instance->bounds.min, &instance->bounds.max, camera);
 }
 /* Draws the simple instances of a sector. */
 static void draw_sector_statics(Shared_World *scene, const WorldSector *sector, SceneStaticSection *section, GameplayCamera *camera) {
@@ -499,7 +694,7 @@ static void draw_sector_statics(Shared_World *scene, const WorldSector *sector, 
             continue;
         }
         if ((u32)statics[i].flags & 0x20U) {
-            keep_drawable(scene, &statics[i]);
+            Scene_KeepDrawable(scene, &statics[i]);
         } else {
             Simple_DrawCachedModel(&statics[i]);
         }
@@ -513,6 +708,7 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
         return;
     }
     Geometry_BeginModelBatch();
+    world_open(world);
     /* An entry of the scene index is a cell of the streaming grid, row by row. */
     const s32 gridColumns =
         ((DraftStreamTable *)GetPackSection(((void *)(world->gridBoundsAndSections)), 0))->count;
@@ -527,6 +723,7 @@ void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *camera) {
         draw_sector_props(world, sector, GetPackSection(model, 0), sector->ids[0] + sector->ids[1] * gridColumns, camera);
         draw_sector_statics(world, sector, GetPackSection(model, 1), camera);
     }
+    world_close();
     Geometry_FlushModelBatch();
     if (world->visibilityRegionPresent != 0) {
         Cache_UnlockResource(NULL, ((struct CacheResourceNode *)(world->visibilityRegion)));

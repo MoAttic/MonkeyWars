@@ -1,5 +1,7 @@
 #ifndef COMMON_MODEL_RENDER_H
 #define COMMON_MODEL_RENDER_H
+#include <stdbool.h>
+#include <stdint.h>
 #include "TYPES.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
 /* Resource render entry points: matrices and lighting are caller-owned buffers. variation is the texture variation. */
@@ -8,10 +10,12 @@ void Geometry_DrawTintedModelParts(void **resource, void *owner, void *matrix, s
 /* lit is the light of the placed model (Lighting_RequestLitModel), or null for a model its light record lights. */
 struct LitModel;
 void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation);
-/* A placed level prop, drawn at once or queued for the next flush. Its corners are welded to the level lattice
- * (renderer/r_weld.h), so neighbouring props meet with no seam. */
-void Geometry_DrawPickupModel(void **resource, void *matrix, void *lights, s32 variation);
-void Geometry_DrawLevelModel(void **resource, void *matrix, struct LitModel *lit, s32 variation, u32 bake);
-void Geometry_QueueLevelModel(void **resource, void *matrix, struct LitModel *lit, s32 variation, u32 bake);
 void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 variation);
+/* The renderer's handle of a loaded model and the state one part of a still level prop is drawn with under the fill in
+ * force, for the world of renderer/r_world.h. False when the part does not show. */
+struct R_ModelState;
+bool Geometry_ModelLook(uint32_t key, uint32_t part, struct LitModel *lit, int32_t variation, uint32_t bake,
+                        uint32_t *handle, struct R_ModelState *look);
+/* Calls released before a model that Geometry_ModelLook gave a handle of goes. */
+void Geometry_ModelsWatch(void (*released)(void));
 #endif

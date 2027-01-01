@@ -28,6 +28,7 @@
 #include "renderer/r_rig.h"
 #include "renderer/r_shots.h"
 #include "renderer/r_smoke.h"
+#include "renderer/r_world.h"
 
 /** The one handle every registration gets. It is no sentinel of a texture, a material or a model.
  */
@@ -526,6 +527,90 @@ int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake) 
     (void)world;
     (void)bake;
     return MOTECH_OK;
+}
+
+static bool s_world_built;
+
+/**
+ * Takes a part of a still prop of the level and keeps nothing of it.
+ *
+ * @param model Not read.
+ * @param part Not read.
+ * @param world Not read.
+ * @param look Not read.
+ * @param prop Receives 0.
+ * @return MOTECH_OK.
+ */
+int R_WorldAdd(R_ModelHandle model, uint32_t part, const float world[16], const R_ModelState *look, uint32_t *prop) {
+    (void)model;
+    (void)part;
+    (void)world;
+    (void)look;
+    *prop = 0;
+    return MOTECH_OK;
+}
+
+/**
+ * Notes that the level was built, which has no mesh here.
+ *
+ * @return MOTECH_OK.
+ */
+int R_WorldBuild(void) {
+    s_world_built = true;
+    return MOTECH_OK;
+}
+
+/**
+ * Tells whether R_WorldBuild ran since the last R_WorldForget.
+ *
+ * @return True for a built world.
+ */
+bool R_WorldBuilt(void) {
+    return s_world_built;
+}
+
+/**
+ * Takes the light of a prop.
+ *
+ * @param prop Not read.
+ * @param light Not read.
+ * @return MOTECH_OK.
+ */
+int R_WorldShade(uint32_t prop, const R_ModelState *light) {
+    (void)prop;
+    (void)light;
+    return MOTECH_OK;
+}
+
+/**
+ * Takes how the next draws show a prop.
+ *
+ * @param prop Not read.
+ * @param look Not read.
+ * @return MOTECH_OK.
+ */
+int R_WorldShow(uint32_t prop, const R_ModelState *look) {
+    (void)prop;
+    (void)look;
+    return MOTECH_OK;
+}
+
+/**
+ * Takes the draw of the world.
+ *
+ * @param frame Not read.
+ * @return MOTECH_OK.
+ */
+int R_WorldDraw(const R_ModelState *frame) {
+    (void)frame;
+    return MOTECH_OK;
+}
+
+/**
+ * Forgets that the level was built.
+ */
+void R_WorldForget(void) {
+    s_world_built = false;
 }
 
 /**

@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "CAMERA/CAMERA_VIEW.H"
+#include "COMMON/MODEL_RENDER.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "LIGHTING/LIT_MODEL.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
@@ -59,6 +60,7 @@ typedef struct GeometryEntry {
     uint32_t hitbox_bytes;
     void *attachments;
     uint32_t attachment_bytes;
+    bool watched; /* Geometry_ModelLook gave its handle away */
 } GeometryEntry;
 
 /** One load job: the object and variant to read and where the result goes. */
@@ -76,6 +78,11 @@ static size_t s_capacity;
 static GeometryEntry **s_slots; /* the entries by key, open addressing, at most half full */
 static size_t s_slot_count;     /* a power of two */
 static MoTechVfs *s_vfs;
+static void (*s_released)(void);
+
+void Geometry_ModelsWatch(void (*released)(void)) {
+    s_released = released;
+}
 
 /**
  * Binds the virtual file system that Pack_ModelLoad reads models from.
@@ -265,6 +272,9 @@ void Geometry_ModelDrop(uint32_t key) {
     pthread_mutex_lock(&s_lock);
     GeometryEntry *entry = find_entry(key);
     if (entry != NULL && entry->loaded) {
+        if (entry->watched && s_released != NULL)
+            s_released();
+        entry->watched = false;
         R_ModelRelease(entry->handle);
         entry->handle = R_MODEL_INVALID;
         Pack_ModelFree(&entry->pack);
@@ -288,6 +298,8 @@ bool Geometry_ModelHeld(uint32_t key) {
  * Releases every loaded model and its renderer handle.
  */
 void Geometry_ModelsRelease(void) {
+    if (s_released != NULL)
+        s_released();
     pthread_mutex_lock(&s_lock);
     for (size_t i = 0; i < s_count; ++i) {
         GeometryEntry *entry = s_entries[i];
@@ -608,6 +620,24 @@ static void part_draw_state(GeometryEntry *entry, uint32_t key, uint32_t part, c
         G_Fatal("Geometry: the light of model key %u was given to model key %u", draw->lit->model, key);
     state->vertex_light = (const uint8_t (*)[3])LitModel_Colors(draw->lit);
     state->vertex_light_count = draw->lit->count;
+}
+
+bool Geometry_ModelLook(uint32_t key, uint32_t part, struct LitModel *lit, int32_t variation, uint32_t bake,
+                        uint32_t *handle, R_ModelState *look) {
+    GeometryEntry *entry = loaded_entry(key);
+    const Pack_Model *pack = &entry->pack;
+    if (part >= pack->part_count)
+        G_Fatal("Geometry: model key %u has no part %u", key, part);
+    GeometryLook of_part;
+    if (!part_look(pack, &pack->parts[part], &of_part))
+        return false;
+    GeometryDraw draw = {.lit = lit, .variation = variation, .level = true, .bake = bake};
+    Geometry_BlendCurrent(&draw);
+    *look = (R_ModelState){0};
+    part_draw_state(entry, key, part, &draw, &of_part, look);
+    *handle = entry->handle;
+    entry->watched = true;
+    return true;
 }
 
 /** One unpacked bone matrix. */

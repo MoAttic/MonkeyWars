@@ -1,4 +1,3 @@
-#include "COMMON/MODEL_RENDER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/MANAGER.H"
@@ -25,9 +24,6 @@ extern void Cache_UnlockResource(void *cache, void *resource);
 
 extern void Statinst_BuildLitGeometryResource(uintptr_t argument, struct ResourceLoadRequest *loadRequest);
 
-void Statinst_DrawDistanceFadedModel(void *);
-
-void Statinst_DrawModel(void *);
 
 
 extern void Cache_TouchResourceByKey(s32 cache, s32 resourceKey);
@@ -80,14 +76,6 @@ signed char Statinst_GetPropGeometryIndex(struct PlacedProp *object) {
     void *linked = ((void *)(object->model));
 #line 83
     return ((struct ResourceFadeDefinition *)linked)->nearValue;
-}
-
-void Statinst_DrawForGameMode(void *owner) {
-    if (g_gameSettings.local != 0) {
-        Statinst_DrawModel(owner);
-        return;
-    }
-    Statinst_DrawDistanceFadedModel(owner);
 }
 
 void Statinst_RefreshResourceUsage(void *resourceBinding) {
@@ -156,24 +144,6 @@ void Statinst_GiveWalls(PlacedProp *owner) {
         return; /* its model is still on the way, so a later frame asks again */
     Geometry_LevelWallsAdd(Geometry_ModelBlockKey(*instance), owner->transform, owner->bake);
     Cache_UnlockResource(0, (void *)instance);
-}
-
-void Statinst_DrawGeometryVariant(PlacedProp *owner, s32 unused, s32 variation, s32 key) {
-    void *instance;
-    (void)unused;
-
-    instance = Statinst_AcquireGeometry(owner, key);
-    if (instance == 0) {
-        return;
-    }
-    LitModel *light = Statinst_RequestLight(owner, (void **)instance);
-    if (g_menuModelFillEnabled != 0) {
-        Geometry_DrawLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
-    } else {
-        Geometry_QueueLevelModel((void **)instance, owner->transform, light, variation, owner->bake);
-    }
-    Cache_UnlockResource(0, instance);
-    owner->colorFrame = (u8)g_gameFrameCounter;
 }
 
 /** Select one of two signed bytes according to a doubled nested count. */

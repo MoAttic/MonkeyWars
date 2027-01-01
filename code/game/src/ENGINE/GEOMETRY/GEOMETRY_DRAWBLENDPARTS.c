@@ -133,10 +133,6 @@ void Geometry_DrawPickupModel(void **resource, void *matrix, void *lights, s32 v
                                            .caster = (uint64_t)(uintptr_t)matrix});
 }
 
-void Geometry_DrawLevelModel(void **resource, void *matrix, struct LitModel *lit, s32 variation, u32 bake) {
-    draw_resource(resource, (GeometryDraw){.matrix = matrix, .lit = lit, .variation = variation, .level = true, .bake = bake});
-}
-
 /**
  * Queues a model resource for the next flush. The caster is the body it belongs to, the same in every view, or 0.
  */
@@ -144,10 +140,6 @@ void Geometry_QueueModelInstance(void **resource, void *matrix, s32 segment, voi
                                  s32 variation, uint64_t caster) {
     Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, segment, lights, lit, variation, false,
                       caster, 0);
-}
-
-void Geometry_QueueLevelModel(void **resource, void *matrix, struct LitModel *lit, s32 variation, u32 bake) {
-    Geometry_QueueKey(Geometry_ModelBlockKey(*resource), matrix, 0, NULL, lit, variation, true, 0, bake);
 }
 
 extern void Geometry_QueueModelById(s32 modelIndex, void *matrix, void *lights, s32 textures, s32 variation, s32 direct);

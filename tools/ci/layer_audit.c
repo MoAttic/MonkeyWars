@@ -235,7 +235,7 @@ static bool has_any(const Row *row, const char *const labels[], size_t count) {
 
 /** 1. One layer per test. */
 static void check_layers(void) {
-    static const char *const others[] = {"e2e", "iface", "image", "permutation"};
+    static const char *const others[] = {"e2e", "image", "permutation"};
     for (size_t i = 0; i < row_count; i++) {
         const Row *row = &rows[i];
         const bool fast = has(row, "unit") || has(row, "install");

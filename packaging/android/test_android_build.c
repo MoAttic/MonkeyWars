@@ -357,7 +357,7 @@ static void shimmy_gets_the_facts(void) {
           "EXTRACTOR_", "DATA_DIR", "DATA_MARKER_FILE", "LOGO_PNG", "SUPPORT_URL");
     HOLDS("packaging/android/android.cmake", "code/sys/android/android_entry.c");
     LACKS("packaging/android/android.cmake", "sys_video_gles.c", "android_main.c", "rom_pick",
-          "tests/iface", "RAGE_ANDROID_GAME");
+          "RAGE_ANDROID_GAME");
     Test_Check(absent("code/sys/android/sys_video_gles.c"), "one video body");
     HOLDS("cmake/slices.cmake", "sys_gpu_gles3.c");
     HOLDS("cmake/shaders.cmake", "prologue_es3.glsl");

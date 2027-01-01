@@ -56,8 +56,8 @@ static void collect(int pattern, const char *text, Names *names) {
 }
 
 static bool gates(const char *labels, size_t length) {
-    static const char *const known[] = {"unit",  "iface", "install",    "image",
-                                        "slice", "audit", "permutation"};
+    static const char *const known[] = {"unit",  "install", "image",
+                                        "slice", "audit",   "permutation"};
     char list[LABEL_ROOM * 4];
     Test_Check(Com_Format(list, sizeof list, "%.*s", (int)length, labels),
                "the text fits its buffer");
@@ -178,8 +178,7 @@ static void walk(const char *folder) {
 
 /** The gate runs exactly these labels. */
 static void check_gate_labels(void) {
-    static const char *const wanted[] = {"audit",   "e2e",   "iface", "image",
-                                         "install", "slice", "unit"};
+    static const char *const wanted[] = {"audit", "e2e", "image", "install", "slice", "unit"};
     enum { WANTED = sizeof wanted / sizeof wanted[0] };
     bool seen[WANTED] = {false};
     char *rest = nullptr;

@@ -1,25 +1,9 @@
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
-#include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 
 int g_geometryOverrideMaterial[7];
 int g_sessionOptionResetMode;
 
-char g_debugVariableLabelBuffer[64];
-char g_debugVariableValueBuffer[42];
-
-/* The width and height words are the little endian float bytes of the former byte initializers. */
-struct TextBoundsFont g_menuFontStyles[] = {
-    {0, 24.0f, 24.0f, 1.0f, 1.0f, 1, 255, 255, 200, 86, 71, 47, 0},
-    {1, 11.0f, 10.0f, 0.899999976f, 1.0f, 1, 255, 255, 200, 86, 71, 47, 0},
-    {0, 0x1.ccccceP+3f, 16.8f, 0.600000024f, 0.600000024f, 1, 255, 255, 200, 86, 71, 47, 0},
-    {1, 9.0f, 7.5f, 0.75f, 0.75f, 1, 255, 255, 200, 86, 71, 47, 0},
-    {0, 0x1.ccccceP+3f, 16.8f, 0.600000024f, 0.600000024f, 0, 255, 255, 200, 86, 71, 47, 0},
-    {0, 6.0f, 8.4f, 0.25f, 0.25f, 1, 255, 255, 200, 86, 71, 47, 0},
-    {0, 19.2f, 24.0f, 0.800000012f, 1.0f, 1, 255, 255, 200, 86, 71, 47, 0},
-    {2, 8.0f, 8.0f, 1.0f, 1.0f, 1, 255, 255, 200, 255, 255, 200, 0},
-    {1, 9.0f, 10.0f, 0.75f, 1.0f, 1, 255, 255, 200, 86, 71, 47, 0},
-};
 SpawnChoice g_spawnChoiceTableZero[] = {
     {-1, 0},
     {-1, 0},

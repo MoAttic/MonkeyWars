@@ -657,7 +657,6 @@ extern void Triggered_DrawAnimatedVariants(struct LevelActor *levelActor,
                                            struct Dest *behavior,
                                            struct ActorRenderSettings *settings);
 
-extern s32 g_multiplayerItemRenderState;
 
 extern void *g_matchResult5006TextEu[];
 
@@ -1425,11 +1424,7 @@ typedef struct StyleNextState StyleNextState;
 struct SceneActorMatchDescriptor;
 typedef struct SceneActorMatchDescriptor SceneActorMatchDescriptor;
 
-struct TextBoundsFont;
-typedef struct TextBoundsFont TextBoundsFont;
 
-struct TextBoundsRecord23;
-typedef struct TextBoundsRecord23 TextBoundsRecord23;
 
 struct TextBoundsText;
 typedef struct TextBoundsText TextBoundsText;
@@ -2040,8 +2035,6 @@ struct StyleNextState {
 #line 4610
     char text[1];
 };
-struct TextBoundsFont;
-struct TextBoundsRecord23;
 struct TextBoundsText;
 struct TextBoundsText {
     s32 value;

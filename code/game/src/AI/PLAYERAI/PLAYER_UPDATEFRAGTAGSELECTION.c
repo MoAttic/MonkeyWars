@@ -148,11 +148,11 @@ void Player_DrawFragTagAssignmentIcon(const void *view) {
     }
 }
 
-/* Queues the monkey icon for the player's view while the view shows no message. */
+/* Queues the monkey icon for the player's view while no overlay is over it. */
 static void FragTag_ShowIcon(const SharedPlayer *player) {
     GameplayCamera *view = ((GameplayCamera *)(player->view));
 
-    if (view != 0 && view->messageList.list.count == 0) {
+    if (view != 0 && !PlayerOverlay_Up(&view->overlay)) {
         FragTag_QueueAssignmentIcon(view);
     }
 }
@@ -489,15 +489,13 @@ extern int Player_GetPlayerIndex(CPlayerPool *,SharedPlayer *);
 
 /* Ends a match when its conditions are met, unless a menu or pause is up (Cinema_IsSequenceActive,
    Cinema_IsSequenceInWindow), the match is locked at 0x1C of the rules g_matchRoundCounters or the game g_matchEndingTeamWheelClose disallows
-   it at 0xCC9: outside a cutscene (Menu_CountLiveNodes_PlayerUpdatefragtagselection) the time limit at 0x14 of the rules counts down by
+   it at 0xCC9: outside a cutscene the time limit at 0x14 of the rules counts down by
    the frame time while Playerai_CountActivePlayers says the clock runs and ends the match when it expires (clearing
    humanWon at 0xA8 of the rules in trial kind 3); outside a cutscene a side at the goal of the match (G_MatchReached)
    ends it while 0x54 is clear; and when g_gameSettings.counters.enabled asks, it counts
    the active players among the first eight and how many of them are out, ending the match once all
    are out, directly or, when a mode 14 player takes part, only after the rules' round count at 0x9C
    reaches 3, marking humanWon. */
-
-extern s32 Menu_CountLiveNodes(void *head);
 
 extern s32 Playerai_CountActivePlayers(CPlayerPool *);
 
@@ -605,15 +603,8 @@ static void end_when_bosses_out(CPlayerPool *world, CGameStatus *rules) {
     Playerai_EndRound(world);
 }
 
-static bool match_has_messages(GameSessionState *game) {
-    return Menu_CountLiveNodes((void *)&game->messages.list.head) != 0;
-}
-
-/* Ends a round that a limit of the match has decided, once no message is left to read. */
+/* Ends a round that a limit of the match has decided. */
 static void end_at_limits(CPlayerPool *world, const CGameStatus *rules, Com_SeatMask people) {
-    if (match_has_messages(&g_gameSession.match)) {
-        return;
-    }
     (void)Playerai_ZeroLimitWins(world);
     if (g_gameSession.simFrozen == 0 && G_MatchReached(people) && rules->elapsed == 0) {
         Playerai_EndRound(world);
@@ -633,12 +624,11 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
         return;
     }
     const Com_SeatMask people = people_of(world);
-    GameSessionState *game = &g_gameSession.match;
-    if (!match_has_messages(game) && rules->timeLimit > 0.0f && g_gameSession.simFrozen == 0) {
+    if (rules->timeLimit > 0.0f && g_gameSession.simFrozen == 0) {
         tick_match_clock(world, rules, people);
     }
     const bool running = rules->elapsed == 0 && g_gameSession.simFrozen == 0;
-    if (running && !match_has_messages(game) && Runner_TakeRoundEnd(RUNNER_END_WIN)) {
+    if (running && Runner_TakeRoundEnd(RUNNER_END_WIN)) {
         rules->humanWon = 1;
         Playerai_EndRound(world);
         return;
@@ -692,7 +682,7 @@ void Playerai_StopInactivePlayerSounds(char *game) {
             /* The players and their cameras have moved in this step. */
             Playerai_MoveAttachedSounds(actor);
             const GameplayCamera *owner = ((const GameplayCamera *)(actor->view));
-            if (owner == 0 || owner->messageList.list.count == 0) {
+            if (owner == 0 || !PlayerOverlay_Up(&owner->overlay)) {
                 update_held_weapon(actor);
             }
         }

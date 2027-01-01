@@ -13,6 +13,7 @@
 #include "motech/status.h"
 #include "ui/screens.h"
 #include "ui/screens/cover_screens.h"
+#include "ui/screens/match_overlay.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/select_state.h"
@@ -265,6 +266,22 @@ void UI_SceneModelBound(int layer, const UI_ModelBound *model) {
     (void)layer;
     (void)model;
 }
+
+/**
+ * Takes what a match says over the view of a player, which nobody sees on a server.
+ *
+ * @param overlay Not read.
+ * @param view Not read.
+ * @return True, as the game takes a refusal for a fault.
+ */
+bool MatchOverlay_Show(const MatchOverlay *overlay, const MatchOverlayView *view) {
+    (void)overlay;
+    (void)view;
+    return true;
+}
+
+/** Has no overlay to take down. */
+void MatchOverlay_Clear(void) {}
 
 /**
  * Gives the match setup the menus and the game share.

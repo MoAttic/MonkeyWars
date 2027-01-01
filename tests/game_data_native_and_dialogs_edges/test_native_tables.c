@@ -10,7 +10,6 @@
 #include "COMMON/SESSION_CALLBACKS.H"
 #include "COMMON/SHAREDCALLBACK5.H"
 #include "COMMON/WEAPON_RECORD.H"
-#include "MENU/BUILD/DIALOGS.H"
 #include "test_check.h"
 
 #include <string.h>
@@ -39,27 +38,6 @@ extern struct ArenaCatalogueEntry g_scenarioCatalogueWidgetPairs[];
 extern WeaponRecord *g_weaponInfoByType[];
 extern struct JoinName g_joinPlayerNamesDefault[];
 extern FrontendVideoDimensions g_frontendRegionVideoModes[2][5];
-
-static void check_dialog(const MenuBuildDefinition *dialog, int count) {
-    Test_Check(dialog->count == count && dialog->items != nullptr && dialog->draw != nullptr,
-               "a dialog has its rows");
-    for (int i = 0; i < count; ++i) {
-        Test_Check(dialog->items[i].draw != nullptr, "every row draws");
-        Test_Check(dialog->items[i].resource != 0, "every row has a resource");
-    }
-}
-
-static void check_dialogs(void) {
-    check_dialog(&g_playerDeathDialog, 3);
-    Test_Check(g_playerDeathDialog.items[2].confirm != nullptr, "a dead player can respawn");
-    Test_Check(g_playerDeathDialog.items[1].update != nullptr, "the line of a death is written while the dialog is up");
-    check_dialog(&g_playerRespawnCountDialog_de, 3);
-    Test_Check(g_playerRespawnCountDialog_de.items[1].confirm != nullptr &&
-                   g_playerRespawnCountDialog_de.items[2].confirm != nullptr,
-               "both answers of the question act");
-    check_dialog(&g_playerRespawnDialog, 2);
-    Test_Check(g_playerRespawnDialog.hold != nullptr, "the timed dialog ends by itself");
-}
 
 static void check_dispatch(void) {
     /* The modes with nothing to do at a step, one bit for each mode. Modes 15, 18 and 19 are not in use. */
@@ -168,7 +146,6 @@ static void check_video(void) {
 }
 
 int main(void) {
-    check_dialogs();
     check_dispatch();
     check_stages();
     check_catalogues();

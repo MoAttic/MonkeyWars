@@ -129,7 +129,7 @@ static void test_chicken_is_no_player(int weapon)
 
     build_scene(weapon);
     memset(&chicken, 0, sizeof chicken);
-    shielded.messageList.list.count = 1;
+    shielded.overlay.kind = PLAYER_OVERLAY_KILLED;
     place(&chicken.record, &character, ahead, 100);
     chicken.record.actor.behavior.attachmentPosition = ahead;
     chicken.record.view = &shielded;

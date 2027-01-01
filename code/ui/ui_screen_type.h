@@ -84,6 +84,9 @@ extern const UI_ScreenType UI_SCREEN_NOTICE_STEEL;
 /** A full screen sweep over a page change. The game sounds its whoosh as it starts the sweep. */
 extern const UI_ScreenType UI_SCREEN_COVER;
 
+/** What a match says over the view of one player. The game tells how far it is in, and it makes no sound of its own. */
+extern const UI_ScreenType UI_SCREEN_OVERLAY;
+
 /**
  * Tests a declaration.
  * @param type The type.

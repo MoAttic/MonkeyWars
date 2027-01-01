@@ -133,10 +133,6 @@ int Runner_TakeRoundEnd(int kind) {
     s_runner_end = taken ? RUNNER_END_NONE : s_runner_end;
     return taken;
 }
-s32 Menu_CountLiveNodes(void *head) {
-    (void)head;
-    return 0;
-}
 s32 Playerai_CountActivePlayers(char *object);
 s32 Playerai_CountActivePlayers(char *object) {
     (void)object;

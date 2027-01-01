@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The pen advance of a line of game text: the real line measure over the real cartridge advance table.
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
-set(glyph_advance_units "${game}/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c" "${game}/MENU/PAK/MENU/MENU_CREATEMENUFROMTEMPLATE.c")
+set(glyph_advance_units "${game}/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c" "${game}/ONSCRN/GLYPH_ADVANCE.c")
 set_source_files_properties(${glyph_advance_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

@@ -26,7 +26,6 @@
 #include "COMMON/TEXTLAYERMETRICS.H"
 #include "COMMON/VECTOR4F.H"
 #include "GFX/OVERLAY_SCRIPT_AND_TEXT_TABLE_VIEWS.H"
-#include "MENU/MENU_BUILD_STATE.H"
 #include "ONSCRN/HUD_DRAW.H"
 #include "TYPES.H"
 #include "input/in_pakfmt.h"
@@ -48,10 +47,6 @@ extern void *g_cinemaSequenceState;
 extern s32 g_hudReferenceViewportWidth;
 extern s32 g_hudReferenceViewportHeight;
 
-extern s32 Menu_AdjustValue(MenuBuildState *menu, s32 value, s32 step, s32 minimum, s32 maximum,
-                            s32 wrap);
-extern s32 Menu_StepValue(MenuBuildState *menu, s32 value, s32 step, s32 minimum, s32 maximum,
-                          s32 wrap);
 extern void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input);
 extern void ItemMenu_DrawEntries(ToggleMenu *menu, SharedPlayer *player);
 extern void OnScreen_UpdateMoverScript(COverlay *mover);
@@ -62,8 +57,6 @@ extern s32 Random_AddStageOpponent(u8 *request);
 extern void Join_ResetJoinRequestEntries(void);
 extern void ItemMenu_ResetEntries(CItemMenu *menu);
 extern void Track_DrawLetterboxBands(void);
-extern void OnScreen_DrawBevelBox(s32 x0, s32 y0, s32 x1, s32 y1, s32 border, s32 invert, s32 red,
-                                  s32 green, s32 blue, s32 alpha);
 extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
 extern s32 Join_GetJoinRequestRank(void);
 extern s32 ItemMenu_SetEntry(char *menu, s32 value, s32 key, s32 image, s32 frame, f32 restore,
@@ -320,26 +313,6 @@ static void records_poison(void) {
  * -------------------------------------------------------------------------------------------------------
  */
 
-static void case_spinners(void) {
-    static const u32 buttons[] = {0, 0x20000, 0x200, 2, 0x40000, 0x100, 1, 0x60002};
-    static const s32 ranges[][4] = {{0, 1, 0, 1}, {5, 1, 0, 9}, {-3, 2, -3, 3}, {100, 25, 0, 100}};
-    MenuBuildState menu;
-    memset(&menu, s_poison, sizeof menu);
-    menu.input = &g_combinedControllerProfile;
-    menu.selectionPlayer = nullptr;
-    for (size_t step = 0; step < 64; step++) {
-        g_combinedControllerProfile.buttonState = buttons[step % 8u];
-        g_combinedControllerProfile.pressedButtons = step % 5u == 0 ? 0x8000u : 0;
-        for (size_t r = 0; r < sizeof ranges / sizeof ranges[0]; r++) {
-            const s32 *range = ranges[r];
-            for (int wrap = 0; wrap < 2; wrap++) {
-                MIX(Menu_AdjustValue(&menu, range[0], range[1], range[2], range[3], wrap));
-                MIX(Menu_StepValue(&menu, range[0], range[1], range[2], range[3], wrap));
-            }
-        }
-    }
-}
-
 static void mix_item_menu(const CItemMenu *menu) {
     MIX(menu->active);
     MIX(menu->m_ModePos);
@@ -428,8 +401,6 @@ static void case_hud_shapes(void) {
         for (size_t i = 0; i < sizeof insets / sizeof insets[0]; i++) {
             Track_DrawLetterboxBorder(insets[i]);
         }
-        OnScreen_DrawBevelBox(-5, -7, w, h, 2, 0, 200, 100, 30, 255);
-        OnScreen_DrawBevelBox(w / 4, h / 4, w / 2 + 3, h / 2 + 3, 1, 1, 10, 130, 250, 128);
         Hud_Fill(-1.0f, -1.0f, (float)w, (float)h, 1, 2, 3, 0);
         g_cinemaSequenceState = nullptr;
         Hud_FrameDiscard();
@@ -771,7 +742,6 @@ static const struct {
     const char *name;
     void (*run)(void);
 } CASES[] = {
-    {"spinners", case_spinners},
     {"item menu", case_item_menu},
     {"hud shapes", case_hud_shapes},
     {"hud images", case_hud_images},

@@ -13,11 +13,6 @@ typedef struct PakPreview PakPreview;
 struct PakPreview;
 
 
-struct MenuBuildState;
-
-
-s32 Timer_UpdateOwnerChannelLabel(struct LayeredText *field, struct MenuBuildState *holder);
-
 extern s32 Control_PeekPakChange(s32);
 
 extern void Note_ProbeStatus(s32);

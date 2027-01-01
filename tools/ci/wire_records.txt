@@ -141,7 +141,6 @@ PlayerRangedPitchLimits code/game/include/COMMON/PLAYER_ACTION_AND_POSE_VIEWS.H
 PlayerSequenceResourceView code/game/include/COMMON/MULTIPLAYEROPTIONS.H
 PresetTable code/game/include/ACHIEVE/PRESET_AND_WEAPON_UNLOCK_VIEWS.H
 PreviewActorDefinition code/game/include/FRONTEND/FRONTEND_DRAWMODELPREVIEW.H
-PreviewWidget code/game/include/COMMON/TEXTLAYERMETRICS.H
 PropGeometry code/game/include/COMMON/PROPGEOMETRY.H
 Rec5324 code/game/include/COMMON/ANIMATIONTRIGGERDEFINITION.H
 ResourceSmpFlickerCreateFlickerWidget code/game/include/COMMON/ITEMRECAT20V1.H
@@ -149,7 +148,6 @@ Shared_PickupDef code/game/include/COMMON/GAMEPLAY_MOVEMENT.H
 Shared_ReactionFlags code/game/include/COMMON/GAMEPLAY_REACTIONS.H
 Shared_Surface code/game/include/COMMON/GAMEPLAY_MOVEMENT.H
 StaticModelAnimationDescriptor code/game/include/COMMON/PROPGEOMETRY.H
-TextBoundsRecord23 code/game/include/MENU/OPTION_AND_TEXT_LAYER_VIEWS.H
 TexturedRibbonResourceView code/game/include/RENDER/LINKED_DRAWTEXTUREDRIBBON.H
 TrackOverlayIdEntry code/game/include/COMMON/ENTRYRECAT8V4.H
 TrackOverlayNamedEntry code/game/include/COMMON/ENTRYRECAT8V4.H

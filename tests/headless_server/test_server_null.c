@@ -27,6 +27,7 @@
 #include "test_check.h"
 #include "ui/menu_transition.h"
 #include "ui/screens/cover_screens.h"
+#include "ui/screens/match_overlay.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/title_state.h"
 #include "ui/screens/trials_screens.h"
@@ -208,6 +209,10 @@ static void check_screens(void) {
     Test_Check(UI_SceneNextStage(UI_LAYER_MENU) == UI_STAGE_MOVING,
                "no page asks for the models of its bays");
     Test_Check(UI_SceneOwner(UI_LAYER_MENU) == -1, "and none is drawn");
+    const MatchOverlay over = {.kind = MATCH_OVERLAY_GAME_OVER, .share = 1.0f};
+    const MatchOverlayView view = {.box = {0.0f, 0.0f, 1.0f, 1.0f}, .target_w = 1.0f, .target_h = 1.0f};
+    Test_Check(MatchOverlay_Show(&over, &view) && !UI_SceneActive(), "the overlay of a view is taken and nobody sees it");
+    MatchOverlay_Clear();
 }
 
 /** The covers of the sweeps stand on a layer of their own, as in the game. The sweeps are the ones of the game. */

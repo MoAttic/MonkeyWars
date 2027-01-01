@@ -12,7 +12,7 @@ target_link_libraries(test_controller_setup PRIVATE rw_engine)
 add_test(NAME controller_setup COMMAND test_controller_setup)
 set_tests_properties(controller_setup PROPERTIES LABELS unit TIMEOUT 10)
 
-# The bounds the menu code holds on cursors, notes, keyframes and measured boxes.
+# The bounds the menu code holds on notes and keyframes.
 add_executable(test_menu_bounds test_menu_bounds.c)
 rw_warnings(test_menu_bounds)
 target_compile_features(test_menu_bounds PRIVATE c_std_23)

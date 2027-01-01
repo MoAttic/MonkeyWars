@@ -136,13 +136,6 @@ int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, f
                const uint8_t rgba[4]);
 
 /**
- * Scales everything drawn in the open view about its middle, until Hud_PanelEnd or the next call.
- * @param scale Above 0 and at most 1, anything else is fatal.
- * @return The scale before.
- */
-float Hud_ContentScaleSet(float scale);
-
-/**
  * Returns the ratio of vertical to horizontal HUD viewport scale (1.0 on 4:3, 0.75 on 16:9). Multiplying a reference
  * text width by this factor converts it to the reference X span occupied by unstretched HUD text.
  * @return Positive scale ratio.

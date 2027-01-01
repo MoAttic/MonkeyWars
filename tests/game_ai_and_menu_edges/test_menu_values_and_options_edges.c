@@ -1,13 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Edge cases of the option reads over the real cvar table and a clock the test drives, and the bounds and terminators of
- * the resident menu, steering, video and dialog data. */
-#include "COMMON/CONTROLLER_MENU_OPERATIONS.H"
+ * the resident menu, steering and video data. */
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/NODERECAT2A8.H"
-#include "MENU/BUILD/DIALOGS.H"
-#include "MENU/PAK/pak_menu_entries.H"
-#include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
-#include "OVLGAME/MENU_HANDLESESSIONOPTIONPAGE.H"
 #include "PORT/CENSORED_EFFECTS.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "test_check.h"
@@ -48,50 +43,6 @@ _Noreturn void G_Fatal(const char *format, ...) {
     (void)vfprintf(stderr, format, args);
     va_end(args);
     exit(EXIT_FAILURE);
-}
-
-/* The handlers the dialog tables name. The test reads the tables and runs none of them. */
-void Menu_DrawMenuOptionSprite(struct MenuBuildEntry *entry, struct CItemInfo_t *placed, struct CItemInfo_t *bounds,
-                               struct MenuBuildState *menu) {
-    (void)entry, (void)placed, (void)bounds, (void)menu;
-}
-void Menu_DrawMenuItemLabel(struct MenuBuildEntry *entry, struct CItemInfo_t *placed, struct CItemInfo_t *bounds,
-                            struct MenuBuildState *menu) {
-    (void)entry, (void)placed, (void)bounds, (void)menu;
-}
-void Player_DrawPulsingMenuSprite(struct MenuBuildEntry *entry, struct CItemInfo_t *placed, struct CItemInfo_t *bounds,
-                                  struct MenuBuildState *menu) {
-    (void)entry, (void)placed, (void)bounds, (void)menu;
-}
-int Player_RespawnItemPlayer(struct MenuBuildEntry *entry, struct MenuBuildState *menu, struct MessageList *list) {
-    (void)entry, (void)menu, (void)list;
-    return 0;
-}
-int Menu_ForwardRulesLock(struct MenuBuildEntry *entry, struct MenuBuildState *menu, struct MessageList *list) {
-    (void)entry, (void)menu, (void)list;
-    return 1;
-}
-int Menu_HandleSessionOptionPage(struct MenuBuildEntry *entry, struct MenuBuildState *menu, struct MessageList *list) {
-    (void)entry, (void)menu, (void)list;
-    return 2;
-}
-void Multi_DecreaseGameOverTimer(struct MenuBuildEntry *entry, struct MenuBuildState *menu, struct MessageList *list) {
-    (void)entry, (void)menu, (void)list;
-}
-void Player_FormatPlayerPartnerStatus(struct MenuBuildEntry *entry, struct MenuBuildState *menu, struct MessageList *list) {
-    (void)entry, (void)menu, (void)list;
-}
-void Player_ConfigurePlayerMenuFlags(struct MenuBuildState *menu, struct MessageList *list) {
-    (void)menu, (void)list;
-}
-void Menu_DrawMenuEntries(struct MenuBuildState *menu, struct MessageList *list) { (void)menu, (void)list; }
-int Player_UpdatePlayerRespawnDelay(struct MenuBuildState *menu, struct MessageList *list) {
-    (void)menu, (void)list;
-    return 0;
-}
-int Multi_CompleteGameOverDelay(struct MenuBuildState *menu, struct MessageList *list) {
-    (void)menu, (void)list;
-    return 1;
 }
 
 static void set_option(const char *name, const char *value) {
@@ -233,27 +184,6 @@ static void test_video(void) {
     }
 }
 
-static const char *item_text(const MenuBuildItem *item) {
-    return *(const char *const *)item->resource; // the label resource is the address of its text pointer
-}
-
-static void test_dialogs(void) {
-    const MenuBuildDefinition *const dialog = &g_playerDeathDialog;
-
-    Test_Check(dialog->count == 3 && dialog->initialize == Player_ConfigurePlayerMenuFlags, "the death dialog");
-    Test_Check(dialog->draw == Menu_DrawMenuEntries && dialog->hold == Player_UpdatePlayerRespawnDelay, "it draws and waits");
-    Test_Check(dialog->items[2].confirm == Player_RespawnItemPlayer, "its last item respawns");
-    Test_Check(dialog->items[1].update == Player_FormatPlayerPartnerStatus && item_text(&dialog->items[1])[0] == '\0',
-               "its line is written while it is up and starts empty");
-    const MenuBuildItem *answers = g_playerRespawnCountDialog_de.items;
-    Test_Check(g_playerRespawnCountDialog_de.count == 3, "the continue dialog");
-    Test_Check(strcmp(item_text(&answers[1]), "yes") == 0 && answers[1].confirm == Menu_ForwardRulesLock, "yes");
-    Test_Check(strcmp(item_text(&answers[2]), "no") == 0 && answers[2].confirm == Menu_HandleSessionOptionPage, "no");
-    Test_Check(g_playerRespawnDialog.count == 2 && g_playerRespawnDialog.hold == Multi_CompleteGameOverDelay,
-               "the game over dialog waits");
-    Test_Check(item_text(&g_playerRespawnDialog.items[1])[0] == '\0', "its timer label starts empty");
-}
-
 int main(void) {
     s_engine = motech_engine_create(nullptr);
     Test_Check(s_engine != nullptr, "the engine is created");
@@ -265,7 +195,6 @@ int main(void) {
     test_menu_values();
     test_steering();
     test_video();
-    test_dialogs();
     motech_engine_destroy(s_engine);
     puts("menu values and options edges: pass");
     return 0;

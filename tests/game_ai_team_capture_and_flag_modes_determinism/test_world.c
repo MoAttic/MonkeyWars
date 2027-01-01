@@ -547,10 +547,6 @@ int Runner_TakeRoundEnd(int kind) {
     (void)kind;
     return 0;
 }
-s32 Menu_CountLiveNodes(void *head) {
-    (void)head;
-    return 0;
-}
 void Match_StartMatchTransition(GameSession *session, s32 resource) {
     (void)session;
     (void)resource;

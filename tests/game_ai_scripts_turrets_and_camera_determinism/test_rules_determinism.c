@@ -7,7 +7,8 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "PORT/PLAYER_OVERLAY.H"
 #include "determinism.h"
 
 extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
@@ -19,8 +20,6 @@ extern s32 Achieve_AwardMilestoneCompletion(s32 player);
 extern void Achieve_AwardAllMilestoneAchievement(s32 player, s32 *award);
 extern s32 Achieve_CountEarnedAchievements(s32 player);
 extern void Achieve_MarkLevelPlayed(s32 player);
-extern void Multi_DecreaseGameOverTimer(struct MenuBuildEntry *entry, struct MenuBuildState *menu,
-                                        struct MessageList *list);
 extern s32 g_playerCountedShots[];
 extern float g_frameElapsedTime;
 
@@ -81,12 +80,18 @@ static void records(const DetConfig *config, Digest *digest) {
 
 /** The game over countdown ticks down to zero at the rate and then resets the match once. */
 static void countdown(const DetConfig *config, Digest *digest) {
+    static GameplayCamera camera;
+    static struct ControllerProfile pad;
+    static SharedPlayer player;
+
     fresh(config);
     g_gameSettings.counters.m_GameOverTimer = 60.0f + (float)(config->width % 120);
+    player.controller = &pad;
+    PlayerOverlay_Open(&camera, PLAYER_OVERLAY_GAME_OVER, &player);
     int ticks = 0;
-    while (!Multi_CompleteGameOverDelay(nullptr, nullptr)) {
+    while (resets == 0) {
         Test_Check(ticks < 200000, "the countdown ends");
-        Multi_DecreaseGameOverTimer(nullptr, nullptr, nullptr);
+        PlayerOverlay_Update(&camera);
         Digest_F32(digest, g_gameSettings.counters.m_GameOverTimer);
         ++ticks;
     }

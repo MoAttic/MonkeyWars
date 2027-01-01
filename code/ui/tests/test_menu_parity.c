@@ -116,6 +116,7 @@ static void check_screen_types(void)
         {&UI_SCREEN_DIALOG, &MENU_ANIM_SPRING_IN, &MENU_ANIM_FOLD_OUT, 3703, 0, 3702, 3700, 3713, 3708},
         {&UI_SCREEN_NOTICE_STEEL, &MENU_ANIM_DOORS_IN, &MENU_ANIM_DOORS_OUT, 3704, 3705, 3715, 3700, 3713, 3708},
         {&UI_SCREEN_COVER, &MENU_ANIM_STILL, &MENU_ANIM_STILL, 0, 0, 0, 0, 0, 0},
+        {&UI_SCREEN_OVERLAY, &MENU_ANIM_STILL, &MENU_ANIM_STILL, 0, 0, 0, 0, 0, 0},
     };
     for (size_t i = 0; i < sizeof types / sizeof types[0]; i++) {
         const UI_ScreenType *type = types[i].type;

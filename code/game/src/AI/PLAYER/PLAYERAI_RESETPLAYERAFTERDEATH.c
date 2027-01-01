@@ -7,19 +7,17 @@
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAMEPLAY_MOVEMENT.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
-#include "MENU/BUILD/DIALOGS.H"
-#include "MENU/PAK/MENU_CREATEMENUFROMTEMPLATE.H"
+#include "PORT/PLAYER_OVERLAY.H"
 #include "TYPES.H"
 #include "COMMON/INTEGERSTATE244.H"
 #include "AI/PLAYER/PLAYERAI_RESETPLAYERAFTERDEATH.H"
 
 /* Handles a player's death: stops the body's motion at 0x1C to 0x24 and runs Player_ReleaseObjectHandles_PlayeraiResetplayerafterdeath; in a
-   local match (g_gameSettings.local) a player with a view, a person or a watched bot, gets the death dialog on it,
+   local match (g_gameSettings.local) a player with a view, a person or a watched bot, gets the killed by overlay on it,
    and when g_gameSettings.counters.enabled asks and the player is out of a team game, once
    every active player among the first eight is out the team is revived through Player_PlacePlayerForRound (every
    active player in mode 2 when the mode 14 leader is down, and the leader in modes below 3); in
-   multiplayer the view shows the respawn menu, g_playerRespawnCountDialog when the player has a respawn count at 0x5EA
-   or g_playerRespawnDialog otherwise. */
+   multiplayer the view asks a player with lives left to continue and tells any other that the game is over. */
 
 
 
@@ -75,10 +73,9 @@ static void revive_team_when_out(void) {
 }
 
 static void end_single_player_life(SharedPlayer *player) {
-    /* a person elsewhere and a bot nobody watches have no dialog here */
+    /* a person elsewhere and a bot nobody watches have no overlay here */
     if (player->view != NULL) {
-        Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerDeathDialog,
-                        ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
+        PlayerOverlay_Open(player->view, PLAYER_OVERLAY_KILLED, player);
     }
     const Shared_PlayerSettingsRecord *record = player->record;
     const bool teammate = record->controlMode == 0 && record->active != 0;
@@ -95,11 +92,7 @@ void Playerai_ResetPlayerAfterDeath(SharedPlayer *player, LevelActor *body) {
     if (g_gameSettings.local != 0) {
         end_single_player_life(player);
     } else if (((uintptr_t)(player->view))!= 0) {
-        if (player->runType != 0) {
-            Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnCountDialog_de, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
-        } else {
-            Menu_OpenDialog(&((struct GameplayCamera *)(player->view))->messageList, &g_playerRespawnDialog, ((intptr_t)(player)), ((intptr_t)(player->controller)), 0);
-        }
+        PlayerOverlay_Open(player->view, player->runType != 0 ? PLAYER_OVERLAY_CONTINUE : PLAYER_OVERLAY_GAME_OVER, player);
     }
 }
 

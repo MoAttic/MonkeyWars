@@ -119,6 +119,8 @@ const UI_ScreenType UI_SCREEN_NOTICE_STEEL = {.name = "notice steel",
                                               UI_LIST_SOUNDS};
 const UI_ScreenType UI_SCREEN_COVER = {
     .name = "cover", UI_SLOTS(cover_slots), .in_anim = &MENU_ANIM_STILL, .out_anim = &MENU_ANIM_STILL};
+const UI_ScreenType UI_SCREEN_OVERLAY = {
+    .name = "overlay", UI_SLOTS(dialog_slots), .in_anim = &MENU_ANIM_STILL, .out_anim = &MENU_ANIM_STILL};
 
 /**
  * Tells whether every border of a frame has a size that is a number and not negative.

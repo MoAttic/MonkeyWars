@@ -1,16 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The debug value text, the game over timer and the track helpers against odd tick rates, numbers
- * that are no number and odd screen sizes. */
+/* The track helpers against numbers that are no number and odd screen sizes. */
 #include "COMMON/ENTRYRECAT8V4.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
-#include "COMMON/SHARED_DEBUGFIELD.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
-#include "MENU/MENU_BUILD_STATE.H"
 #include "MENU/PAK_DIRECTORY_VIEWS.H"
 #include "MENU/TRACK_EVALUATETRACKCOLOR.H"
 #include "MENU/TRACK_EVALUATETRACKOPACITY.H"
@@ -25,104 +22,11 @@
 
 extern s32 g_hudReferenceViewportWidth;
 extern float g_frameElapsedTime;
-extern char *Menu_GetDynamicItemText(MenuBuildEntry *widget);
-extern void Multi_DecreaseGameOverTimer(struct MenuBuildEntry *entry, struct MenuBuildState *menu,
-                                        struct MessageList *list);
-extern s32 Multi_CompleteGameOverDelay(struct MenuBuildState *menu, struct MessageList *list);
 extern CVector3 Track_EvaluateCameraSpline(SplineNode *nodes, s32 count, f32 w);
 extern void Track_DrawLetterboxBorder(s32 inset);
 extern int Menu_IsTrackRequestItem(PakDirectoryEntryKindView *rec);
 
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
-
-static union {
-    f32 f;
-    s8 s8_value;
-    s16 s16_value;
-    s32 s32_value;
-    u8 u8_value;
-    u16 u16_value;
-    u32 u32_value;
-} s_value;
-
-static void *read_value(void) {
-    return &s_value;
-}
-
-static void *read_nothing(void) {
-    return NULL;
-}
-
-/** The debug row formats any type, value and scale into its two fixed buffers. */
-static void check_dynamic_text(void) {
-    static const float scales[] = {1.0f, 0.0f, -0.0f, FLT_MIN, FLT_MAX, INFINITY, NAN};
-    static const float values[] = {0.0f, -FLT_MAX, FLT_MAX, INFINITY, -INFINITY, NAN};
-    static const u32 types[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 1337, UINT32_MAX};
-    static char name[421];
-    Shared_DebugField field = {0};
-    MenuBuildEntry entry = {0};
-
-    memset(name, '%', sizeof name - 1);
-    Test_Check(Menu_GetDynamicItemText(NULL)[0] == 0, "no row, no text");
-    Test_Check(Menu_GetDynamicItemText(&entry)[0] == 0, "no descriptor, no text");
-    entry.resource = (intptr_t)&field;
-    Test_Check(Menu_GetDynamicItemText(&entry)[0] == 0, "no reader, no text");
-    field.get = (void *)read_nothing;
-    Test_Check(Menu_GetDynamicItemText(&entry)[0] == 0, "no value, no text");
-    field.get = (void *)read_value;
-    for (int named = 0; named < 2; ++named) {
-        field.name = named ? name : NULL;
-        for (size_t t = 0; t < COUNT_OF(types); ++t) {
-            for (size_t s = 0; s < COUNT_OF(scales); ++s) {
-                for (size_t v = 0; v < COUNT_OF(values); ++v) {
-                    field.type = types[t];
-                    field.scale = scales[s];
-                    s_value.f = values[v];
-                    Test_Check(strlen(Menu_GetDynamicItemText(&entry)) < 64,
-                               "the label ends inside its buffer");
-                }
-            }
-        }
-    }
-    Test_Check(strlen(Menu_GetDynamicItemText(&entry)) == 63, "an overlong name is cut");
-    field.name = NULL;
-    field.scale = 1.0f;
-    field.type = 8;
-    s_value.u32_value = UINT32_MAX;
-    Test_Check(strstr(Menu_GetDynamicItemText(&entry), "4294967296.00") != NULL,
-               "the widest unsigned value");
-    field.type = 3;
-    s_value.s8_value = INT8_MIN;
-    Test_Check(strstr(Menu_GetDynamicItemText(&entry), "-128.00") != NULL,
-               "a signed byte keeps its sign");
-}
-
-/** The game over timer counts down at any tick rate and stops at zero. */
-static void check_game_over_timer(void) {
-    static const float rates[] = {1.0f, 37.0f, 984.0f};
-    const float step = g_frameElapsedTime;
-
-    for (size_t r = 0; r < COUNT_OF(rates); ++r) {
-        g_frameElapsedTime = 1.0f / rates[r];
-        g_gameSettings.counters.m_GameOverTimer = 1.0f;
-        for (int i = 0; i < (int)rates[r] + 2; ++i) {
-            Multi_DecreaseGameOverTimer(NULL, NULL, NULL);
-            Test_Check(g_gameSettings.counters.m_GameOverTimer >= 0.0f,
-                       "the timer never passes zero");
-        }
-        Test_Check(g_gameSettings.counters.m_GameOverTimer == 0.0f,
-                   "one second of ticks ends the delay");
-    }
-    g_frameElapsedTime = INFINITY;
-    g_gameSettings.counters.m_GameOverTimer = FLT_MAX;
-    Multi_DecreaseGameOverTimer(NULL, NULL, NULL);
-    Test_Check(g_gameSettings.counters.m_GameOverTimer == 0.0f, "an endless tick ends the delay");
-    g_gameSettings.counters.m_GameOverTimer = INFINITY;
-    g_frameElapsedTime = 1.0f;
-    Test_Check(Multi_CompleteGameOverDelay(NULL, NULL) == 0, "a running timer completes nothing");
-    g_gameSettings.counters.m_GameOverTimer = 0.0f;
-    g_frameElapsedTime = step;
-}
 
 /** A spline of no, one or several nodes at any weight. */
 static void check_spline(void) {
@@ -230,8 +134,6 @@ static void check_borders_and_requests(void) {
 }
 
 int main(void) {
-    check_dynamic_text();
-    check_game_over_timer();
     check_spline();
     check_tracks();
     check_borders_and_requests();

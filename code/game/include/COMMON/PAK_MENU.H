@@ -5,8 +5,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 /* Controller Pak menu items are 0x28-byte records. */
-struct MenuBuildState;
-void Snapshot_MarkSaveNotes(struct MenuBuildState *menu);
 #if defined(__has_include)
 #endif
 #endif

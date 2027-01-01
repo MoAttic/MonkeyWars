@@ -26,8 +26,6 @@ void Gsky_InitializeMessageEntryPool(void *);                            /* exte
 extern void Pool_InitEntryPool(void *storage);
 extern void Camera_UpdateViewProjectionAndEffects(void *);
 void Graphu64_IdentityMatrix(void *);                            /* extern */
-void Menu_InitMenuMessageList(void *);                    /* extern */
-extern void Menu_ClearMenuItemList(MessageList *list);
 extern void Gsky_ActivateMessagePool(struct ScreenMessageOwner *owner, GameplayCamera *pool);
 
 
@@ -95,7 +93,7 @@ void Pools_InitializeGameplayCamera(GameplayCamera *camera) {
         ((GameplayCamera *)camera)->viewports[viewportIndex].vtrans[2] = 0;
         ((GameplayCamera *)camera)->viewports[viewportIndex].vtrans[3] = 0;
     }
-    Menu_InitMenuMessageList(((void *)&((GameplayCamera *)camera)->messageList));
+    camera->overlay = (PlayerOverlay){0};
     Graphu64_IdentityMatrix(((GameplayCamera *)camera)->faceScreen);
     Graphu64_IdentityMatrix(((GameplayCamera *)camera)->faceScreenUpright);
     camera->fadeEnabled = 0;
@@ -198,7 +196,7 @@ void *Pools_RecycleModel(void *state) {
 }
 
 void Pools_ReleaseCamera(struct ScreenMessageOwner *owner, GameplayCamera *camera) {
-    Menu_ClearMenuItemList(&camera->messageList);
+    PlayerOverlay_Clear(camera);
     while (camera->objects.tail != 0) {
         Gsky_ActivateMessagePool(owner, camera);
     }

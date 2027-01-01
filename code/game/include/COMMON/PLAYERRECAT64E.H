@@ -5,8 +5,6 @@
 #include "COMMON/AIPROFILE.H"
 
 
-extern char g_debugVariableValueBuffer[];
-extern char g_debugVariableLabelBuffer[];
 #if defined(__has_include)
 #endif
 #endif

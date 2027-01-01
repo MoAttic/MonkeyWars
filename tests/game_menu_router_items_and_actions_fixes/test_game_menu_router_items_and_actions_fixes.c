@@ -315,9 +315,6 @@ void Gsky_ResetFadeState(void *camera) {
 void Gsky_InitializeMessageEntryPool(void *camera) {
     (void)camera;
 }
-void Menu_InitMenuMessageList(void *list) {
-    (void)list;
-}
 void List_InitializeIntrusive(void *list, s32 next, s32 previous) {
     (void)list;
     (void)next;

@@ -90,8 +90,6 @@ extern void Player_UpdatePlayerCamera(SharedPlayer *, SharedPlayer *);
 
 extern s32 Control_IsStartPressed(struct ControllerProfile *);
 
-extern s32 Menu_CountLiveNodes(void *head);
-
 extern void Playerai_UpdateRoundLimits(CPlayerPool *);
 extern void Player_UpdateFragTagSelection(CPlayerPool *);
 extern void Player_ReleaseWaitingPlayer(CPlayerPool *);
@@ -146,7 +144,7 @@ static bool spare_start(const CPlayerPool *world) {
 
 /**
  * Tells whether the pause bay may open for a player: the match runs, nothing covers it and the player lives. Nobody waits for a
- * watched bot to come back, so the death dialog over its view holds no pause up.
+ * watched bot to come back, so the overlay over its view holds no pause up.
  * @param player The player whose bay it is.
  * @param watched Whether bots alone play.
  * @return true when it may.
@@ -154,10 +152,9 @@ static bool spare_start(const CPlayerPool *world) {
 static bool may_pause(const SharedPlayer *player, bool watched) {
     const struct GameplayCamera *const camera = (const struct GameplayCamera *)player->view;
     const bool held = g_netSeam != NULL /* no one stops a network match */ || G_FrontendActive();
-    const bool written = menu_sweep_stage(MENU_COVER_RESULTS) != MENU_SWEEP_IDLE ||
-                         Menu_CountLiveNodes(&g_gameSession.match.messages) != 0;
+    const bool written = menu_sweep_stage(MENU_COVER_RESULTS) != MENU_SWEEP_IDLE;
     const bool runs = g_gameSettings.counters.state == 0 || g_gameSettings.local == 0;
-    const bool covered = !watched && camera != NULL && camera->messageList.list.count != 0;
+    const bool covered = !watched && camera != NULL && PlayerOverlay_Up(&camera->overlay);
     const bool shown = camera != NULL && !covered;
     const bool lives = watched || player->health != 0;
     if (held || written) {

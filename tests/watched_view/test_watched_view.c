@@ -16,7 +16,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "MENU/BUILD/DIALOGS.H"
+#include "PORT/PLAYER_OVERLAY.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_FALLEN.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
@@ -34,9 +34,10 @@ static GameplayCamera s_cameras[PLAYERS];
 static _Alignas(16) unsigned char s_definition[1024];
 
 static struct {
-    int dialogs;
-    const void *list, *dialog;
-    intptr_t player;
+    int overlays;
+    const GameplayCamera *camera;
+    PlayerOverlayKind kind;
+    const SharedPlayer *player;
     int lines;
     const void *views[LINES];
     char text[LINES][LINE_SIZE];
@@ -45,13 +46,11 @@ static struct {
     float tint[5];
 } s_seen;
 
-void *Menu_OpenDialog(void *owner, MenuBuildDefinition *dialog, intptr_t player, intptr_t controller, intptr_t extra) {
-    (void)controller, (void)extra;
-    s_seen.dialogs++;
-    s_seen.list = owner;
-    s_seen.dialog = dialog;
+void PlayerOverlay_Open(GameplayCamera *camera, PlayerOverlayKind kind, SharedPlayer *player) {
+    s_seen.overlays++;
+    s_seen.camera = camera;
+    s_seen.kind = kind;
     s_seen.player = player;
-    return NULL;
 }
 
 void Gsky_PostScaledScreenMessage(void *owner, void *view, char *text, f32 size) {
@@ -127,7 +126,7 @@ static void kill(const char *const *killer_lines, const char *const *victim_line
     }
 }
 
-/** The lines of a kill. A fall without a role has none for anyone: the names under the score and the death dialog tell of it. */
+/** The lines of a kill. A fall without a role has none for anyone: the names under the score and the killed by overlay tell of it. */
 static void check_kill_lines(Watch watch) {
     static const char *const none[] = {NULL};
     static const char *const tagged[] = {"tagged by MO", NULL};
@@ -147,19 +146,25 @@ static void check_kill_lines(Watch watch) {
     }
 }
 
-/** The death dialog opens in the view of the player that fell, whatever its seat. */
+/** The killed by overlay opens in the view of the player that fell, whatever its seat. */
 static void check_death(Watch watch, int index) {
     LevelActor body = {0};
     seat(ROLES_NONE, watch);
     s_players[VICTIM].playerIndex = index;
     Playerai_ResetPlayerAfterDeath(&s_players[VICTIM], &body);
     if (watch == UNSEEN_BOT) {
-        Test_Check(s_seen.dialogs == 0, "a bot nobody watches opens no dialog");
+        Test_Check(s_seen.overlays == 0, "a bot nobody watches opens no overlay");
         return;
     }
-    Test_Check(s_seen.dialogs == 1 && s_seen.dialog == &g_playerDeathDialog, "the death dialog opens once");
-    Test_Check(s_seen.list == &s_cameras[VICTIM].messageList && s_seen.player == (intptr_t)&s_players[VICTIM],
-               "it opens in the view of the player that fell");
+    Test_Check(s_seen.overlays == 1 && s_seen.kind == PLAYER_OVERLAY_KILLED, "the killed by overlay opens once");
+    Test_Check(s_seen.camera == &s_cameras[VICTIM] && s_seen.player == &s_players[VICTIM], "it opens in the view of the player that fell");
+    for (int lives = 0; lives < 2; lives++) {
+        g_gameSettings.local = 0;
+        s_players[VICTIM].runType = (s16)lives;
+        Playerai_ResetPlayerAfterDeath(&s_players[VICTIM], &body);
+        Test_Check(s_seen.overlays == 2 + lives && s_seen.kind == (lives ? PLAYER_OVERLAY_CONTINUE : PLAYER_OVERLAY_GAME_OVER),
+                   "a match with lives asks a player who has one to continue and ends for any other");
+    }
 }
 
 /** The tint of a stunned body: blue, or green for the other stun, and as strong for everyone. */

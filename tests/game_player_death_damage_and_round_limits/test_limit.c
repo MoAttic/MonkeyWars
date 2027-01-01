@@ -29,7 +29,6 @@ static SharedPlayer g_players[SEATS];
 static Shared_PlayerSettingsRecord *const g_records = g_gameSettings.playerSettings;
 static int g_cinema;
 static int g_cinemaWindow;
-static int g_menuNodes;
 static int g_activePlayers;
 static int g_runnerRequest;
 static int g_fragTagToggle;
@@ -39,10 +38,6 @@ s32 Cinema_IsSequenceActive(void) {
 }
 s32 Cinema_IsSequenceInWindow(void) {
     return g_cinemaWindow;
-}
-s32 Menu_CountLiveNodes(void *head) {
-    (void)head;
-    return g_menuNodes;
 }
 s32 Playerai_CountActivePlayers(CPlayerPool *pool) {
     (void)pool;
@@ -124,7 +119,7 @@ static void Prepare(int poison, int hz) {
     g_gameSettings.controllerMode = 0;
     g_gameSession.simFrozen = 0;
     g_frameElapsedTime = 1.0f / (float)hz;
-    g_cinema = g_cinemaWindow = g_menuNodes = g_fragTagToggle = 0;
+    g_cinema = g_cinemaWindow = g_fragTagToggle = 0;
     g_activePlayers = 1;
     g_runnerRequest = RUNNER_END_NONE;
     for (int i = 0; i < SEATS; ++i) {
@@ -294,15 +289,14 @@ static void RunClock(int poison, int hz) {
     }
 
     /* Each of these holds the clock. */
-    for (int hold = 0; hold < 6; ++hold) {
+    for (int hold = 0; hold < 5; ++hold) {
         Prepare(poison, hz);
         g_gameSettings.counters.timeLimit = (float)SECONDS;
         g_cinema = hold == 0;
         g_cinemaWindow = hold == 1;
-        g_menuNodes = hold == 2;
-        g_gameSession.simFrozen = hold == 3;
-        g_activePlayers = hold != 4;
-        g_gameSettings.local = hold != 5;
+        g_gameSession.simFrozen = hold == 2;
+        g_activePlayers = hold != 3;
+        g_gameSettings.local = hold != 4;
         Playerai_UpdateRoundLimits(Pool());
         Test_Check(g_gameSettings.counters.timeLimit == (float)SECONDS &&
                        !g_gameSettings.counters.elapsed,
@@ -325,12 +319,11 @@ static void RunScoreEnds(int poison, int hz) {
     Test_Check(Trace_Count(CALL_END) == 1, "a reached limit ends the round");
     Observe();
 
-    for (int hold = 0; hold < 4; ++hold) {
-        Begin(poison, hz, hold == 2 ? ROLES_FRAG_TAG : ROLES_NONE, 0, LIMIT);
+    for (int hold = 0; hold < 3; ++hold) {
+        Begin(poison, hz, hold == 1 ? ROLES_FRAG_TAG : ROLES_NONE, 0, LIMIT);
         Test_SeatTotal(0, LIMIT, 0);
-        g_menuNodes = hold == 0;
-        g_gameSession.simFrozen = hold == 1;
-        g_cinema = hold == 3;
+        g_gameSession.simFrozen = hold == 0;
+        g_cinema = hold == 2;
         Playerai_UpdateRoundLimits(Pool());
         Test_Check(Trace_Count(CALL_END) == 0, "the score waits");
         Observe();

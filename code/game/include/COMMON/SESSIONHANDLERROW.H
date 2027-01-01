@@ -37,7 +37,6 @@ typedef struct FrameCallback {
 } FrameCallback;
 extern s32 Cinema_GetSequenceRequest(void);
 extern u32 Cinema_GetPlaybackPauseState(void);
-extern s32 Menu_CountLiveNodes(void *head);
 struct GameSession;
 extern void AdvanceGameClock(struct GameSession *);
 extern void Track_RequestCameraRefresh(void);

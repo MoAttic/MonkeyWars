@@ -80,6 +80,7 @@ int watch_sequence(void) { return s_flyover; }
 int UI_ScreenTop(int layer) { return -1; }
 void UI_FadeBuilt(uint8_t alpha) {}
 void UI_BootNoticeSet(bool shown) {}
+void MatchOverlay_Clear(void) {}
 UI_SceneStage UI_SceneNextStage(int layer) { return UI_STAGE_MOVING; }
 bool UI_SceneSettled(int layer) { return false; }
 int UI_SceneOwner(int layer) { return -1; }

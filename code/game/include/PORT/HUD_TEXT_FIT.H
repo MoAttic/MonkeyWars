@@ -5,9 +5,6 @@
  * both axes, and a line that would cross an edge moves inside it. Header only so the solve is tested apart from the game.
  */
 
-/** The share of the screen a view has across and down below which its menus shrink: a quarter shows a menu whole. */
-#define HUD_MENU_AUTHORED_SHARE 0.5f
-
 /** Where a line stands in its view and how far it shrinks, 0 for a view with no room for it. */
 typedef struct HudTextFit {
     float x, y;
@@ -43,21 +40,6 @@ static inline HudTextFit Hud_FitLineIn(float viewWidth, float viewHeight, float 
     fit.x = hud_held(x, across - width * fit.shrink);
     fit.y = hud_held(y, down - height * fit.shrink);
     return fit;
-}
-
-/**
- * Gives the scale of the menus of one view. A menu is authored for a view of a quarter of the screen or more, so a smaller
- * view shows it shrunk by the share it lacks, on both axes.
- * @param viewWidth Width of the view in reference pixels.
- * @param viewHeight Height of the view in reference pixels.
- * @param referenceWidth Width of the reference viewport.
- * @param referenceHeight Height of the reference viewport.
- * @return The scale, above 0 and at most 1.
- */
-static inline float Hud_MenuScale(float viewWidth, float viewHeight, float referenceWidth, float referenceHeight) {
-    const float across = viewWidth / referenceWidth, down = viewHeight / referenceHeight;
-    const float scale = (across < down ? across : down) / HUD_MENU_AUTHORED_SHARE;
-    return scale < 1.0f ? scale : 1.0f;
 }
 
 #endif

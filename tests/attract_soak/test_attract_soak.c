@@ -21,7 +21,6 @@
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/LEVEL_PLACEMENT.H"
 #include "COMMON/LONE/RUNTIME_HEAP.H"
-#include "COMMON/MENU_ITEM_METRICS.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
 #include "COMMON/OBJECTRECAT28.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
@@ -40,7 +39,6 @@
 #include "ENGINE/CACHE/CACHE/CACHE_INITIALIZERESOURCECACHE.H"
 #include "LEVEL/ACTION_UPDATEBREAKABLEPROXIMITY.H"
 #include "MENU/ITEMS/POOLS/POOLS.H"
-#include "MENU/MENU_BUILD_STATE.H"
 #include "OVLGAME/OVLGAME_INITIALIZEPLAYERPOOL.H"
 #include "OVLGAME/PLAYER/PLAYER_STARTPLAYERANIMATION.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
@@ -57,7 +55,6 @@
 
 extern float g_frameElapsedTime;
 extern void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active);
-extern MenuEntryDrawCallback Menu_DrawMenuModel;
 
 enum { SLOTS = SOAK_SLOTS, TAG_SLOT = SLOTS - 1 };
 static const int k_views[] = {1, 2, 3, 4, 8, 16}; /* the views of each match of a mode */
@@ -180,27 +177,6 @@ static void change_characters(void) {
     }
 }
 
-/** Draws every character in the preview of a menu. */
-static void draw_menu(void) {
-    static struct {
-        s32 kind, model, variant;
-        CVector3 offset, scale;
-        f32 turn;
-    } wanted = {.model = SOAK_FIGHTER_CLASS, .scale = {1.0f, 1.0f, 1.0f}};
-    static GameplayCamera screen = {.viewWidth = 320.0f, .viewHeight = 240.0f};
-    for (int slot = 0; slot < SLOTS; ++slot) {
-        static MenuCharacterPreviewState preview;
-        memset(&preview, 0, sizeof preview);
-        preview.active = 1;
-        wanted.variant = slot;
-        MenuBuildEntry entry = {.resource = (intptr_t)&wanted, .extra = &preview};
-        MenuBuildState menu = {.context = &screen, .openA = 1.0f, .openB = 1.0f};
-        CItemInfo cursor = {0}, bounds = {0};
-        Menu_DrawMenuModel(&entry, &cursor, &bounds, &menu);
-        Test_Check(preview.actor.type == model_of(slot), "the menu shows the model of a character");
-    }
-}
-
 int main(void) {
     static bool shown[MODES_KIND_FIRST][SLOTS];
     MoTechEngine *engine = Soak_ArenaOpen();
@@ -224,7 +200,6 @@ int main(void) {
         }
     }
     change_characters();
-    draw_menu();
     Soak_ArenaClose(engine);
     (void)printf("attract_soak: %d modes, %d characters each\n", (int)MODES_KIND_FIRST, SLOTS);
     return 0;

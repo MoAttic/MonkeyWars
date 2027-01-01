@@ -27,7 +27,7 @@ static inline s32 Weapons_TargetShielded(const LevelActor *target) {
         return 0;
     }
     const GameplayCamera *view = ((const SharedPlayer *)target)->view;
-    return view != NULL && view->messageList.list.count != 0;
+    return view != NULL && PlayerOverlay_Up(&view->overlay);
 }
 /* Whether a unit that is a player can be locked by weapon eighteen. */
 static s32 can_lock_marked_player(SharedPlayer *attacker, LevelActor *target) {

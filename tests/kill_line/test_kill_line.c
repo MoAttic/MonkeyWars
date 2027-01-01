@@ -69,7 +69,7 @@ static int source_has(const char *path, const char *needle)
     return found;
 }
 
-/* Matches Menu_GetGlyphAdvance in code/game/src/MENU/PAK/MENU/MENU_CREATEMENUFROMTEMPLATE.c. */
+/* Matches Menu_GetGlyphAdvance in code/game/src/ONSCRN/GLYPH_ADVANCE.c. */
 typedef struct {
     float scale;
     float special_advance;
@@ -370,7 +370,7 @@ static void check_partner_status_lines(void)
                 Test_Check((unsigned char)out[g] == 0x5a, "no status buffer overrun");
             assert_no_gap_in_line(out);
 
-            /* Also verify the exact two-step path used in Player_FormatPlayerPartnerStatus. */
+            /* Also verify the exact two-step path used for the line of the killed by overlay. */
             Player_CopyTrimmedName(clean, sizeof clean, k_fighters[n]);
             Com_Text(via_sprintf, sizeof via_sprintf, named_formats[f], clean);
             Player_CollapseKillSpaces(via_sprintf);

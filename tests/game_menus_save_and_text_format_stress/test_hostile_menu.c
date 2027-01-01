@@ -1,18 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The menu cursor, spinners, sliders, line lengths, layout and option routers
- * against indices outside their tables, the ends of their types, short text buffers, numbers that
- * are no number and odd screen sizes. */
-#include "COMMON/GAMEPLAY_CAMERA.H"
+/* The default names, cheats, character selection and option routers against indices outside their tables
+ * and levels that are no number. */
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "COMMON/PROFILE_FIELDS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "COMMON/TEXTLAYERMETRICS.H"
 #include "MENU/ITEMS/GAME_AND_PLAYER_OPTIONS.H"
-#include "MENU/MENU_BUILD_STATE.H"
-#include "MENU/OPTION_AND_TEXT_LAYER_VIEWS.H"
 #include "PORT/CHEATS.H"
 #include "PORT/MENU_SEAM.H"
 #include "motech/status.h"
@@ -27,12 +22,6 @@
 
 extern int G_MenuOptionsSetLevel(int owner, int id, float level);
 extern s32 g_hudReferenceViewportWidth;
-extern void Menu_MoveMenuCursor(MenuBuildState *menu, u8 dir);
-extern s32 Menu_UpdateMenuEntries(MenuBuildState *menu, MessageList *list);
-extern void Menu_MeasureMenuText(MenuBuildEntry *text, CItemInfo *metrics);
-extern s32 Menu_AdjustValue(MenuBuildState *menu, s32 value, s32 step, s32 minimum, s32 maximum,
-                            s32 wrap);
-extern int Menu_CountLineChars(MenuBuildEntry *item);
 extern void Items_SetDefaultPlayerName(u8 *record);
 extern s32 Menu_CountCostumes(s32 player, s32 key);
 extern bool Menu_PlayerIsChoosing(s32 player);
@@ -45,148 +34,6 @@ extern s32 Menu_CountPendingCharacterSelections(void);
 extern void *g_characterSelectionMenu;
 
 #define COUNT_OF(array) (sizeof(array) / sizeof((array)[0]))
-
-enum { ENTRIES = 3 };
-static const u32 PICKABLE = 0x1800000u, PAD_LEFT = 2u, PAD_RIGHT = 1u;
-
-static int confirm_refuses(MenuBuildEntry *entry, MenuBuildState *menu, MessageList *list) {
-    return 0;
-}
-
-/** A menu of three entries with the step bytes of every direction at one value. */
-static void build_menu(MenuBuildState *menu, MenuBuildEntry *entries, MenuBuildItem *item,
-                       u32 flags, s8 step) {
-    memset(menu, 0, sizeof *menu);
-    memset(entries, 0, ENTRIES * sizeof *entries);
-    for (int i = 0; i < ENTRIES; ++i) {
-        entries[i].flags = flags;
-        entries[i].definition = item;
-        entries[i].red = entries[i].green = entries[i].blue = entries[i].alpha = (u8)step;
-    }
-    menu->entries = entries;
-    menu->count = ENTRIES;
-}
-
-/** The cursor stays inside its table whatever the step bytes, the direction and the start say. */
-static void check_cursor(void) {
-    static const s8 steps[] = {INT8_MIN, -3, -1, 0, 1, 3, INT8_MAX};
-    static const s16 starts[] = {INT16_MIN, -1, ENTRIES, INT16_MAX};
-    MenuBuildState menu;
-    MenuBuildEntry *entries = malloc(ENTRIES * sizeof *entries);
-    if (!entries)
-        abort();
-    MenuBuildItem item = {0};
-
-    item.confirm = confirm_refuses;
-    for (size_t s = 0; s < COUNT_OF(steps); ++s) {
-        for (int dir = 0; dir <= UINT8_MAX; ++dir) {
-            build_menu(&menu, entries, &item, PICKABLE | 0x3C0000u, steps[s]);
-            menu.selected = 1;
-            Menu_MoveMenuCursor(&menu, (u8)dir);
-            Test_Check(menu.selected >= 0 && menu.selected < ENTRIES,
-                       "the cursor stays in the table");
-            if (dir < 16 || dir > 19)
-                Test_Check(menu.selected == 1, "no such direction moves nothing");
-        }
-        build_menu(&menu, entries, &item, 0, steps[s]);
-        menu.selected = 2;
-        Menu_MoveMenuCursor(&menu, 18);
-        Test_Check(menu.selected == 2, "a menu with nothing to pick keeps its cursor");
-    }
-    build_menu(&menu, entries, &item, PICKABLE, 1);
-    for (size_t i = 0; i < COUNT_OF(starts); ++i) {
-        menu.selected = starts[i];
-        Menu_MoveMenuCursor(&menu, 19);
-        Test_Check(menu.selected == starts[i], "a cursor outside the table is left alone");
-    }
-    menu.count = 0;
-    menu.selected = 0;
-    Menu_MoveMenuCursor(&menu, 19);
-    menu.count = INT_MIN;
-    Menu_MoveMenuCursor(&menu, 19);
-    Test_Check(menu.selected == 0, "an empty menu has no step");
-    free(entries);
-}
-
-/** A tick over a cursor outside the table does nothing, and the slider stops at both ends. */
-static void check_update_and_slider(void) {
-    MenuBuildState menu;
-    MenuBuildEntry *entries = malloc(ENTRIES * sizeof *entries);
-    if (!entries)
-        abort();
-    MenuBuildItem item = {0};
-    MenuBuildDefinition definition = {0};
-    static struct ControllerProfile pad;
-    static const s16 outside[] = {INT16_MIN, -1, ENTRIES, INT16_MAX};
-
-    build_menu(&menu, entries, &item, 0, 0);
-    menu.definition = &definition;
-    menu.input = &pad;
-    for (size_t i = 0; i < COUNT_OF(outside); ++i) {
-        menu.selected = outside[i];
-        Test_Check(Menu_UpdateMenuEntries(&menu, NULL) == 0 && menu.fade == 0.0f,
-                   "no entry, no tick");
-    }
-    menu.selected = 0;
-    entries[0].type = 2;
-    menu.state = 2;
-    pad.buttons = (s32)PAD_LEFT;
-    for (int i = 0; i < 4; ++i)
-        Menu_UpdateMenuEntries(&menu, NULL);
-    Test_Check(entries[0].selection == 0, "the slider stops at zero");
-    entries[0].selection = 254;
-    pad.buttons = (s32)PAD_RIGHT;
-    for (int i = 0; i < 4; ++i)
-        Menu_UpdateMenuEntries(&menu, NULL);
-    Test_Check(entries[0].selection == 255, "the slider stops at its last step");
-    pad.buttons = -1;
-    pad.buttonState = UINT32_MAX;
-    menu.state = INT16_MIN;
-    Test_Check(Menu_UpdateMenuEntries(&menu, NULL) == 0, "an unknown state takes no input");
-    pad.buttons = 0;
-    pad.buttonState = 0;
-    free(entries);
-}
-
-/** The spinner clamps and wraps at the ends of the word. */
-static void check_spinner(void) {
-    static struct ControllerProfile pad;
-    MenuBuildState menu = {0};
-
-    menu.input = &pad;
-    Test_Check(Menu_AdjustValue(&menu, INT_MAX, 1, INT_MIN, 7, 0) == 7, "above the range clamps");
-    Test_Check(Menu_AdjustValue(&menu, INT_MIN, 1, -7, INT_MAX, 0) == -7, "below the range clamps");
-    Test_Check(Menu_AdjustValue(&menu, INT_MAX, 1, 0, 15, 1) == 0, "above the range wraps");
-    Test_Check(Menu_AdjustValue(&menu, INT_MIN, 1, 0, 15, 1) == 15, "below the range wraps");
-    pad.buttonState = PAD_RIGHT;
-    Test_Check(Menu_AdjustValue(&menu, 15, 1, 0, 15, 1) == 0, "one step past the last wraps");
-    pad.buttonState = PAD_LEFT;
-    Test_Check(Menu_AdjustValue(&menu, 0, 1, 0, 15, 0) == 0, "one step before the first clamps");
-    pad.buttonState = 0;
-}
-
-/** A label row over a heap line of exactly its bytes. */
-static char *line_field(MenuBuildEntry *row, char **slot, const char *text) {
-    memset(row, 0, sizeof *row);
-    *slot = malloc(strlen(text) + 1);
-    if (!*slot)
-        abort();
-    memcpy(*slot, text, strlen(text) + 1);
-    row->resource = (intptr_t)slot;
-    return *slot;
-}
-
-/** The line length stops at the end of the first line, and a missing line has none. */
-static void check_line_length(void) {
-    MenuBuildEntry row;
-    char *line;
-    char *two_lines = line_field(&row, &line, "ab\ncd");
-
-    Test_Check(Menu_CountLineChars(&row) == 2, "the first line only");
-    free(two_lines);
-    line = NULL;
-    Test_Check(Menu_CountLineChars(&row) == 0, "a missing line is empty");
-}
 
 /** A default name over a kind byte of any value. */
 static void check_default_names(void) {
@@ -248,58 +95,6 @@ static void check_indices(void) {
                "an unknown character still has a costume");
 }
 
-/** Layout of the box, image font and unknown kinds on odd screens, with boxes and views no screen
- * holds. */
-static void check_layout(void) {
-    static const s32 sizes[][2] = {{0, 0}, {1, 1}, {1337, 777}, {419, 1999}, {20000, 10984}};
-    static const f32 views[] = {0.0f, 1.0f, -1.0f, 1.0e30f, FLT_MAX, INFINITY, -INFINITY, NAN};
-    static const s32 extents[] = {INT_MIN, -1, 0, 1, INT_MAX};
-    GameplayCamera *camera = calloc(1, sizeof *camera);
-    if (!camera)
-        abort();
-    MenuBuildState menu = {0};
-    TextBoundsRecord23 box = {0};
-    const s32 width = g_hudReferenceViewportWidth, height = g_hudReferenceViewportHeight;
-
-    menu.owner = &camera->messageList;
-    for (size_t s = 0; s < COUNT_OF(sizes); ++s) {
-        g_hudReferenceViewportWidth = sizes[s][0];
-        g_hudReferenceViewportHeight = sizes[s][1];
-        for (size_t v = 0; v < COUNT_OF(views); ++v) {
-            for (size_t e = 0; e < COUNT_OF(extents); ++e) {
-                MenuBuildEntry entry = {0};
-                CItemInfo metrics = {0};
-
-                camera->viewWidth = camera->viewHeight = views[v];
-                box.width = box.height = extents[e];
-                entry.type = 3;
-                entry.menu = &menu;
-                entry.resource = (intptr_t)&box;
-                entry.x = INT16_MIN;
-                entry.y = INT16_MAX;
-                Menu_MeasureMenuText(&entry, &metrics);
-                Test_Check(metrics.left == INT16_MIN * sizes[s][0] / 284,
-                           "the left edge follows the screen");
-                Test_Check(metrics.m_Top == INT16_MAX * sizes[s][1] / 222,
-                           "the top edge follows the screen");
-                if (isnan(views[v]))
-                    Test_Check(metrics.width == 0 && metrics.height == 0,
-                               "a view that is no number has no extent");
-                entry.type = INT16_MIN;
-                Menu_MeasureMenuText(&entry, &metrics);
-                Test_Check(metrics.width == 1 && metrics.height == 1,
-                           "an unknown kind measures one pixel");
-                entry.type = 4;
-                entry.flags = 0x3FE0u;
-                Menu_MeasureMenuText(&entry, &metrics);
-            }
-        }
-    }
-    g_hudReferenceViewportWidth = width;
-    g_hudReferenceViewportHeight = height;
-    free(camera);
-}
-
 /** The option pages refuse a missing action, an unknown page, a row outside the page and a level
  * that is no number. */
 static void check_option_router(void) {
@@ -342,13 +137,8 @@ static void check_option_router(void) {
 }
 
 int main(void) {
-    check_cursor();
-    check_update_and_slider();
-    check_spinner();
-    check_line_length();
     check_default_names();
     check_indices();
-    check_layout();
     check_option_router();
     return 0;
 }

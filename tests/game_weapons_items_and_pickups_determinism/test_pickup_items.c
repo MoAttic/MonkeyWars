@@ -2,7 +2,8 @@
 /* Pickups: every row of the real tables taken and refused, spawned and placed pickups collected
  * once, the wait before a dead player returns and what a new round takes away. */
 #include "COMMON/RESULTS.H"
-#include "MENU/MENU_BUILD_STATE.H"
+#include "COMMON/GAMEPLAY_CAMERA.H"
+#include "PORT/PLAYER_OVERLAY.H"
 #include "fixture.h"
 
 #include <stddef.h>
@@ -10,7 +11,6 @@
 extern s32 Pickup_CanCollect(void *prop, SharedPlayer *actor);
 extern s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id);
 extern void Pickup_TryCollectActor(void *actor, void *pickup);
-extern s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unused);
 extern void Player_ResetRespawnedPlayer(SharedPlayer *player);
 extern void Player_ResetPlayerWeapons(SharedPlayer *player);
 extern void Playerai_StartDamageTimer(void *player, f32 target, f32 rate, void *source, int tag);
@@ -160,27 +160,30 @@ static void check_collect_once(Det *det, u8 fill) {
 
 /** Counts the frames until a dead player returns. */
 static void check_respawn(Det *det) {
-    static MenuBuildState menu;
+    static GameplayCamera camera;
     SharedPlayer *player = &g_fixPlayers[1];
     int frames = 0;
 
-    memset(&menu, 0, sizeof menu);
-    menu.selectionPlayer = player;
-    menu.input = &g_fixPads[1];
+    memset(&camera, 0, sizeof camera);
     player->health = 0;
     player->lapTimer = 0;
-    while (frames < 1000 && !Player_UpdatePlayerRespawnDelay(&menu, nullptr)) {
+    PlayerOverlay_Open(&camera, PLAYER_OVERLAY_KILLED, player);
+    while (frames < 1000 && Stub_Count(STUB_PLACE_PLAYER) == 0) {
+        PlayerOverlay_Update(&camera);
         frames++;
     }
-    Test_Check(frames == RESPAWN_FRAMES - 1 && Stub_Count(STUB_PLACE_PLAYER) == 1,
-               "a dead player returns on frame 76");
+    Test_Check(frames == RESPAWN_FRAMES, "a dead player returns on frame 76");
     Det_Int(det, frames);
 
     player->health = FIX_MAX_HEALTH;
-    Test_Check(!Player_UpdatePlayerRespawnDelay(&menu, nullptr), "a living player is not placed");
-    menu.state = 2;
+    PlayerOverlay_Open(&camera, PLAYER_OVERLAY_KILLED, player);
+    for (int frame = 0; frame < 10; frame++) {
+        PlayerOverlay_Update(&camera);
+    }
+    Test_Check(Stub_Count(STUB_PLACE_PLAYER) == 1 && PlayerOverlay_Covers(&camera.overlay), "a living player is not placed");
     g_fixPads[1].pressedButtons = 0xFFFFFFFFu;
-    Test_Check(Player_UpdatePlayerRespawnDelay(&menu, nullptr) == 1,
+    PlayerOverlay_Update(&camera);
+    Test_Check(Stub_Count(STUB_PLACE_PLAYER) == 2 && !PlayerOverlay_Covers(&camera.overlay),
                "a button returns a player at once");
     g_fixPads[1].pressedButtons = 0u;
     Det_Int(det, Stub_Count(STUB_PLACE_PLAYER));

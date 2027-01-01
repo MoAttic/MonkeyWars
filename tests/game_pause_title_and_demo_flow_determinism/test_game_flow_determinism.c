@@ -247,6 +247,7 @@ void UI_BootNoticeSet(bool active) {
     s_notice.shown = active;
 }
 
+void MatchOverlay_Clear(void) {}
 void UI_FadeBuilt(uint8_t alpha) {
     mix_value(&s_flow_hash, alpha);
     Test_Check(s_notice.shown == (g_gameSession.mode == MODE_NOTICE), "the port notice shows in its own mode alone");
@@ -981,7 +982,7 @@ static void any_pad_pauses_bots_alone(void) {
         for (int pad = 0; pad < IN_PLAYERS; pad++) {
             const int health = s_players[WATCHED].health;
             s_players[WATCHED].health = pad % 2 ? 0 : health;
-            s_cameras[WATCHED].messageList.list.count = pad % 2;
+            s_cameras[WATCHED].overlay.kind = pad % 2 ? PLAYER_OVERLAY_KILLED : PLAYER_OVERLAY_NONE;
             s_log[0] = '\0';
             press_start(1u << (unsigned)pad);
             Test_Check(G_MatchPaused() && count_of("o1 ") == 1 && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT &&
@@ -990,7 +991,7 @@ static void any_pad_pauses_bots_alone(void) {
             Test_Check(act_pause(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0) == MOTECH_OK && !G_MatchPaused(),
                        "Back resumes");
             s_players[WATCHED].health = health;
-            s_cameras[WATCHED].messageList.list.count = 0;
+            s_cameras[WATCHED].overlay.kind = PLAYER_OVERLAY_NONE;
             steps(8);
         }
     }
@@ -1088,11 +1089,11 @@ static void pause_is_refused(void) {
     in_match(0xA5);
     s_log[0] = '\0';
     s_players[0].health = 0;
-    s_cameras[1].messageList.list.count = 1;
+    s_cameras[1].overlay.kind = PLAYER_OVERLAY_KILLED;
     s_players[2].view = nullptr;
     press_start(7);
     Test_Check(!G_MatchPaused() && count_of("o1 ") == 0,
-               "a dead player, a player with a message and a player with no view cannot pause");
+               "a dead player, a player with an overlay and a player with no view cannot pause");
     g_gameSettings.local = 1;
     g_gameSettings.counters.state = 1;
     press_start(8);

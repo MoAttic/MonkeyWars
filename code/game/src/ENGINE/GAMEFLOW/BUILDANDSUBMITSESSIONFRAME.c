@@ -40,6 +40,7 @@
 #include "COMMON/CHARACTERSELECTIONROOT.H"
 #include "MENU/HONORS_MODELS.H"
 #include "MENU/MENU_MODELS.H"
+#include "ui/screens/match_overlay.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/honors_screens.h"
 #include "ui/ui_boot_notice.h"
@@ -192,6 +193,7 @@ void BuildAndSubmitSessionFrame(GameSession *world) {
     TextLoad_ResetTextureCache();
     Geometry_InitializeModelRenderState();
     Hud_FrameOpen();
+    MatchOverlay_Clear(); /* each view of the match shows its own again in the frame that draws it */
     Defs_ToggleSavedFlag();
     Control_TrackControllerPakChanges();
     Camera_UpdateViewportLayoutAndBounds(g_gameSession.players);

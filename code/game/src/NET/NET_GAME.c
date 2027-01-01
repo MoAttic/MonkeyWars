@@ -51,8 +51,8 @@ enum {
     PLACES = 512, /* the steps whose own places are kept, over 2 seconds at the fastest tick rate */
     HELD = 16,   /* from this action state on a fighter dies, lies, is stunned or waits, and its input moves nothing */
     FALLEN = 18, /* the action state of a dead fighter that waits for its return */
-    RETURN_FRAMES = 76, /* the wait of the death dialog in authored frames, after which a fighter returns by itself */
-    PRESS_FRAMES = 20   /* about the time that dialog takes to open. A press after it returns the fighter at once */
+    RETURN_FRAMES = 76, /* the wait of the killed by overlay in authored frames, after which a fighter returns by itself */
+    PRESS_FRAMES = 20   /* about the time that overlay takes to open. A press after it returns the fighter at once */
 };
 
 /* A shadow lets a fighter walk by its own code and pulls it to the host: whole past this distance, else a share an authored frame. */
@@ -179,7 +179,7 @@ static void play_shown(SharedPlayer *player, const Fighter *fighter) {
     player->strafe = walks ? (shown->velocity[2] * sinf(yaw) - shown->velocity[0] * cosf(yaw)) / speed : 0.0f;
 }
 
-/* Returns a dead person of another machine. The death dialog does it for a person here and the bot code for a bot. */
+/* Returns a dead person of another machine. The killed by overlay does it for a person here and the bot code for a bot. */
 static void bring_back(SharedPlayer *player) {
     if (player->view != NULL || player->health != 0 || player->actionState != FALLEN) {
         return;

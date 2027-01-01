@@ -36,10 +36,6 @@ struct PakCancelActionView {
 struct FrontendVideoDimensions;
 typedef struct FrontendVideoDimensions FrontendVideoDimensions;
 
-struct MenuBuildState;
-#if defined(VERSION_DE) || defined(VERSION_US) || defined(VERSION_US_REV1)
-s32 Pak_FormatOperationChannelLabel(struct LayeredText *field, struct MenuBuildState *holder);
-#endif
 #if defined(__has_include)
 #endif
 #endif

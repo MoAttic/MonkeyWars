@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The multiplayer timers and variable text, and the match qualification, achievement counts and
+/* The match qualification, achievement counts and
  * screen after the results, at the bounds of their seats, scores, modes and levels. */
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -10,8 +10,6 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/PLAYERRECAT64E.H"
 #include "COMMON/EFFECTRENDER.H"
-#include "COMMON/SHARED_DEBUGFIELD.H"
-#include "MENU/MENU_BUILD_STATE.H"
 #include "ACHIEVE/ACHIEVE.H"
 #include "ACHIEVE/achieve_match_setup.H"
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
@@ -25,24 +23,14 @@
 #include <stdint.h>
 #include <string.h>
 
-extern s32 Multi_CompleteGameOverDelay(void *menu, void *list);
-extern void Multi_DecreaseGameOverTimer(void *entry, void *menu, void *list);
-extern char *Menu_GetDynamicItemText(MenuBuildEntry *widget);
 extern s32 Achieve_CountEarnedAchievements(s32 index);
 extern void Match_UpdateMatchCounters(s32 playerIndex, s32 counterIndex);
 extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
 
 enum { SEATS = 4, MATCH_SEATS = 8 };
 
-static int s_resets;
 static int s_opened;
 static int s_character_opens;
-
-void Match_ResetMatchControllerState(void *session)
-{
-    (void)session;
-    s_resets++;
-}
 
 int UI_ScreenTop(int layer)
 {
@@ -60,66 +48,6 @@ int G_MenuOpenCharacterSelect(void)
 {
     s_character_opens++;
     return MOTECH_OK;
-}
-
-static void check_game_over_timer(void)
-{
-    memset(&g_gameSettings, 0, sizeof g_gameSettings);
-    s_resets = 0;
-    g_gameSettings.counters.m_GameOverTimer = 0.001f;
-    Test_Check(Multi_CompleteGameOverDelay(nullptr, nullptr) == 0 && s_resets == 0, "a running timer waits");
-    g_frameElapsedTime = 1000.0f;
-    Multi_DecreaseGameOverTimer(nullptr, nullptr, nullptr);
-    Test_Check(g_gameSettings.counters.m_GameOverTimer == 0.0f, "the timer stops at zero");
-    Test_Check(Multi_CompleteGameOverDelay(nullptr, nullptr) == 1 && s_resets == 1, "zero completes the delay");
-    g_gameSettings.counters.m_GameOverTimer = -1.0f;
-    Test_Check(Multi_CompleteGameOverDelay(nullptr, nullptr) == 1 && s_resets == 2, "a negative timer is over");
-}
-
-static const void *s_value;
-
-static void *read_value(void)
-{
-    return (void *)s_value;
-}
-
-static void check_variable_text(void)
-{
-    static const f32 real = -2.5f;
-    static const s8 byte_low = INT8_MIN;
-    static const s16 half_low = INT16_MIN;
-    static const s32 word = 0;
-    static const u8 byte_high = UINT8_MAX;
-    static const u16 half_high = UINT16_MAX;
-    static const u32 large = 1000000U;
-    static const struct { u32 type; const void *value; const char *text; } rows[] = {
-        {0, &real, "-2.50"},      {1, &word, "0.00"},          {3, &byte_low, "-128.00"},
-        {4, &half_low, "-32768.00"}, {6, &byte_high, "255.00"}, {7, &half_high, "65535.00"},
-        {8, &large, "1000000.00"}, {9, &large, "0.00"},        {UINT32_MAX, &large, "0.00"},
-    };
-    static Shared_DebugField field;
-    static MenuBuildEntry widget;
-
-    memset(&field, 0, sizeof field);
-    memset(&widget, 0, sizeof widget);
-    widget.resource = (intptr_t)&field;
-    field.scale = 1.0f;
-    field.get = (void *)read_value;
-    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
-        field.type = rows[i].type;
-        s_value = rows[i].value;
-        Test_Check(strcmp(Menu_GetDynamicItemText(&widget), rows[i].text) == 0, "each value type formats its value");
-    }
-    field.type = 0;
-    field.scale = 2.0f;
-    s_value = &real;
-    Test_Check(strcmp(Menu_GetDynamicItemText(&widget), "-1.25") == 0,
-               "the value is divided by the scale");
-    s_value = nullptr;
-    Test_Check(Menu_GetDynamicItemText(&widget)[0] == '\0', "no value gives no text");
-    field.get = nullptr;
-    Test_Check(Menu_GetDynamicItemText(&widget)[0] == '\0', "no reader gives no text");
-    Test_Check(Menu_GetDynamicItemText(nullptr)[0] == '\0', "no widget gives no text");
 }
 
 /** Whether two records hold the same bytes, padding included: a refused call must write none of them. */
@@ -230,8 +158,6 @@ static void check_post_result_screen(void)
  */
 int main(void)
 {
-    check_game_over_timer();
-    check_variable_text();
     check_match_qualifies();
     check_match_counters();
     check_achievement_counts();

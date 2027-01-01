@@ -31,8 +31,7 @@ static int same_bits(float a, float b) {
 int main(void) {
     static const char *const sources[] = {
         "code/game/src/ENGINE/GAMEFLOW/DRAWCREDITSLINES.c",
-        "code/game/src/MENU/ITEMS/PLAYER/PLAYER_DRAWPULSINGMENUSPRITE.c",
-        "code/game/src/MENU/PAK/MENU/MENU_DRAWSTYLEDMENUTEXT.c",
+        "code/game/src/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDIMAGE.c",
     };
     static const char *const reciprocals[] = { "0.0028169013f", "0.0035211267f", "0.0045045046f" };
     size_t s, r;

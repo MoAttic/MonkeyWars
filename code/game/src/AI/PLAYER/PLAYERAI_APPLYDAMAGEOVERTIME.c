@@ -42,13 +42,13 @@ extern int use_hd_actor_weapon_models(int computer, int player_weapon_class_mode
 extern void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused);
 extern void G_LevelThingsKill(SharedPlayer *player);
 
-/** Report whether the nested pointer's word at 0x564 is nonzero. */
+/** Report whether an overlay is over the view of a player. */
 int Playerai_HasActiveView(void *object) {
     SharedPlayer *object_record = object;
     GameplayCamera *nested = ((GameplayCamera *)(object_record->view));
 #line 48
     if (nested != 0) {
-        return nested->messageList.list.count != 0;
+        return PlayerOverlay_Up(&nested->overlay);
     }
     return 0;
 }

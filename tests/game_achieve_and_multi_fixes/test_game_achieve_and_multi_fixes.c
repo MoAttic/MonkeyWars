@@ -10,8 +10,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
-#include "MENU/MENU_BUILD_STATE.H"
-#include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
 #include "motech/status.h"
 #include "test_check.h"
 
@@ -25,13 +23,6 @@ extern s32 g_playerCountedShots[];
 
 enum { PLAYERS = 4, TRIALS = 36, WIN_CAP = 99999 };
 
-static int s_resets;
-
-/** Stands in for the reset of the match. */
-void Match_ResetMatchControllerState(void *session) {
-    (void)session;
-    s_resets++;
-}
 
 /** Stands in for the level data of the pack: no level has any. */
 void *Scene_GetBlLevelData(void *table, s32 key) {
@@ -122,27 +113,6 @@ static void check_trials(void) {
                "a seat without a profile has a rank title");
 }
 
-/** A delay of two seconds of game time ends after two seconds of frames, whatever their rate. */
-static void check_rate(int hz) {
-    reset();
-    s_resets = 0;
-    g_frameElapsedTime = (float)GAME_TIME_UNITS_PER_SECOND / (float)hz;
-    g_gameSettings.counters.m_GameOverTimer = 2.0f * (float)GAME_TIME_UNITS_PER_SECOND;
-    for (int frame = 0; frame < (2 * hz) - 1; frame++) {
-        Multi_DecreaseGameOverTimer(nullptr, nullptr, nullptr);
-    }
-    if (hz > 1) {
-        Test_Check(Multi_CompleteGameOverDelay(nullptr, nullptr) == 0,
-                   "the match waits for the delay");
-    }
-    for (int frame = 0; frame < 2; frame++) {
-        Multi_DecreaseGameOverTimer(nullptr, nullptr, nullptr);
-    }
-    Test_Check(g_gameSettings.counters.m_GameOverTimer == 0.0f, "the delay stops at zero");
-    Test_Check(Multi_CompleteGameOverDelay(nullptr, nullptr) == 1 && s_resets == 1,
-               "the match resets after the delay");
-}
-
 /**
  * Runs the checks.
  *
@@ -161,9 +131,6 @@ int main(int argc, char **argv) {
             groups[i].check();
         }
     }
-    check_rate(1);
-    check_rate(37);
-    check_rate(984);
     puts("game achieve and multi fixes: ok");
     return 0;
 }

@@ -116,12 +116,6 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
 }
 
 /* 802A8A94.CPP */
-static inline void rectangle(s32 x0,s32 y0,s32 x1,s32 y1,s32 r,s32 g,s32 b,s32 a) {
-    if (x0 < 0) x0 = 0;
-    if (y0 < 0) y0 = 0;
-    Hud_ArtFill((f32)x0, (f32)y0, (f32)x1, (f32)y1, (u8)r, (u8)g, (u8)b, (u8)a);
-}
-
 extern void *Scene_StartWorldEffect(void *world, s32 effectId, s32 flags, s32 extra);
 
 extern void Text_DrawTileGridF(void *handle, s32 index, f32 initialX, f32 initialY, f32 scaleX, f32 scaleY, s32 scaled, u32, int, int);
@@ -261,22 +255,6 @@ void OnScreen_UpdateMoverScript(COverlay *m) {
     while (step_mover(m, bottom, right)) {
         m->state = 2;
     }
-}
-
-void OnScreen_DrawBevelBox(s32 x0,s32 y0,s32 x1,s32 y1,s32 border,s32 invert,s32 red,s32 green,s32 blue,s32 alpha) {
-    const u8 color[4] = {(u8)red, (u8)green, (u8)blue, (u8)alpha};
-    const u8 r=color[0],g=color[1],b=color[2],a=color[3];
-    const s32 lightR=(s32)(invert ? (u32)r>>1U : (u32)r<<1U);
-    const s32 lightG=(s32)(invert ? (u32)g>>1U : (u32)g<<1U);
-    const s32 lightB=(s32)(invert ? (u32)b>>1U : (u32)b<<1U);
-    const s32 darkR=(s32)(invert ? (u32)r<<1U : (u32)r>>1U);
-    const s32 darkG=(s32)(invert ? (u32)g<<1U : (u32)g>>1U);
-    const s32 darkB=(s32)(invert ? (u32)b<<1U : (u32)b>>1U);
-    rectangle(x0,y0,x1,y1,r,g,b,a);
-    rectangle(x0,y0,x1,y0+border,lightR,lightG,lightB,a);
-    rectangle(x1-border,y0,x1,y1,lightR,lightG,lightB,a);
-    rectangle(x0,y1-border,x1,y1,darkR,darkG,darkB,a);
-    rectangle(x0,y0,x0+border,y1,darkR,darkG,darkB,a);
 }
 
 /* Writes the decimal digits of a number, lowest first and the sign as digit 10 last. Returns their count. */

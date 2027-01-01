@@ -31,7 +31,7 @@ void G_PauseReason(MoTechPauseReason reason, bool active);
 void G_PauseSession(MoTechPauseSession session);
 
 /**
- * Stops or runs the match clock for the game's own rules: an in game dialog and the match start
+ * Stops or runs the match clock for the game's own rules: the match start
  * notice. It is no pause of the player, so it holds no sound.
  * @param held Whether the clock is held.
  */

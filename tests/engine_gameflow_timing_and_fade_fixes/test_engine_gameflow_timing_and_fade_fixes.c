@@ -225,9 +225,7 @@ void TextLoad_ResetTextureCache(void) {}
 int G_FrontendActive(void) {
     return 1;
 }
-s32 Menu_CountLiveNodes(void *head) {
-    return 0;
-}
+void MatchOverlay_Clear(void) {}
 void AdvanceGameClock(GameSession *session) {}
 void Capture_FrameBuilt(int, float, int, int) {}
 int Capture_StillDue(void) { return 0; }

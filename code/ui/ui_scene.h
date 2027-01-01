@@ -7,6 +7,7 @@
 #include "motech/render.h"
 #include "menu_transition.h"
 #include "mwui_input.h"
+#include "qcommon/com_seat.h"
 #include "ui_assets.h"
 #include "ui_screen_type.h"
 
@@ -24,6 +25,10 @@
  * still screen is up and gone at once, a page in consoles slides its sides as doors with the middle hidden until they shut, and
  * any other scene scales its panels about their own centre. A page with no console and no panel folds whole by the same curves:
  * its glass as a pane, its rows about the middle of the picture, and the parts that stay stand. The wallpaper never scales.
+ *
+ * Under the layers lies one scene for each view of a split screen: what a match says to the player of that view. It is solved for
+ * its view as a layer is for the target, and nothing of it leaves the view. It takes no input and has no run of its own: the game
+ * sets it for every frame it builds, with how far it is in.
  */
 
 /**
@@ -87,6 +92,15 @@ enum {
     UI_LAYER_COUNT
 };
 
+/** The views that can hold a scene, one for each seat of a match. */
+constexpr int UI_SCENE_VIEWS = COM_SEAT_MAX;
+
+/** Where the scene of a view stands: the view as shares of the target, and how far the scene is in, 0 to 1. */
+typedef struct UI_ViewPlace {
+    MwuiRect box;
+    float share;
+} UI_ViewPlace;
+
 /** Most boxes of one scene. */
 constexpr int UI_SCENE_MAX_BOXES = MWUI_HIT_MAX_BOXES;
 
@@ -128,6 +142,24 @@ void UI_SceneClear(int layer);
  * @invariant Safe when no scene is up.
  */
 void UI_SceneClearAll(void);
+
+/**
+ * Sets the scene of one view of a split screen.
+ * @behavior Replaces the scene of that view. Its alpha is that of its nodes times the share of the place.
+ * @param view the view
+ * @param scene the scene, which shows the row of its focus_id as the chosen one
+ * @param place where the view stands and how far the scene is in
+ * @return false for a view out of range, a scene UI_SceneSet would refuse, one with a backdrop or a window, a view that leaves the
+ *         target or has no area, and a share outside 0 to 1
+ * @invariant UI_SceneActive and the input of the menus never see it.
+ */
+bool UI_SceneViewSet(int view, const UI_Scene *scene, const UI_ViewPlace *place);
+
+/**
+ * Takes the scene of every view down at once.
+ * @invariant Leaves the layers alone. Safe when no view holds a scene.
+ */
+void UI_SceneViewsClear(void);
 
 /**
  * Drops the pointer from every layer, for a pad that took over from it.
@@ -360,6 +392,15 @@ typedef struct UI_SceneRow {
 int UI_SceneRows(int layer, UI_SceneRow *out, int capacity);
 
 /**
+ * The nodes of the scene of a view that carry an id, as UI_SceneRows lists those of a layer.
+ * @param view the view
+ * @param out receives the rows, as fractions of the window
+ * @param capacity how many out holds
+ * @return the row count, 0 for a view with no scene, or -1 as UI_SceneRows
+ */
+int UI_SceneViewRows(int view, UI_SceneRow *out, int capacity);
+
+/**
  * The focused row.
  * @behavior Returns the id of the focused node of a layer's scene, 0 for none.
  * @invariant Reads the engine's own focus. A layer out of range answers 0.
@@ -407,9 +448,9 @@ void UI_SceneModelBound(int layer, const UI_ModelBound *model);
 
 /**
  * Draws the scenes.
- * @behavior Emits the backdrop, the skins, the bars, the images, the keycaps and the words of each layer's scene from the
- *           HUD up through the renderer table, inside a begin_frame and end_frame the caller owns. A scene with a window
- *           viewport shows the 3D there, so no scene below it draws.
+ * @behavior Emits the scenes of the views, each cut to its view, and then the backdrop, the skins, the bars, the images, the
+ *           keycaps and the words of each layer's scene from the HUD up through the renderer table, inside a begin_frame and
+ *           end_frame the caller owns. A scene with a window viewport shows the 3D there, so no scene below it draws.
  * @invariant Returns MOTECH_OK for no scene. A missing skin, image, word or glyph is the error of the call, nothing is
  *            substituted.
  */

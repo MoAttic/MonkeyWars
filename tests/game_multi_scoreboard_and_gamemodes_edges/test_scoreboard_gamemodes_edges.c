@@ -15,8 +15,6 @@
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
-#include "MENU/MENU_BUILD_STATE.H"
-#include "MULTI/MULTI_COMPLETEGAMEOVERDELAY.H"
 #include "input/in_players.h"
 #include "motech/status.h"
 #include "test_check.h"
@@ -57,7 +55,7 @@ static bool same_bytes(const void *first, const void *second, size_t size) {
 
 /* Stand-ins for the screens, the card, the fill and the label length. */
 
-static int s_opened, s_closed, s_resets, s_saves, s_line_chars = 4;
+static int s_opened, s_closed, s_saves;
 static int s_save_status[PROFILES];
 
 int UI_ScreenTop(int layer) {
@@ -75,14 +73,6 @@ int UI_ScreenOpen(int screen) {
 int G_MenuOpenCharacterSelect(void) {
     s_opened = SCREEN_CHARACTER;
     return MOTECH_OK;
-}
-void Match_ResetMatchControllerState(void *session) {
-    (void)session;
-    s_resets++;
-}
-int Menu_CountLineChars(MenuBuildEntry *item) {
-    (void)item;
-    return s_line_chars;
 }
 int Pak_PlayerSave(int slot, int profile, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
     (void)profile;
@@ -482,42 +472,6 @@ static void save_refusals(void) {
                "no card, a fresh profile or a bot saves nothing");
 }
 
-static void game_over(void) {
-    static const int rates[] = {1, 37, 60, 984};
-    static const f32 delays[] = {0.5f, 1.0f, 3.0f, 7.5f};
-    for (size_t r = 0; r < COUNT_OF(rates); r++) {
-        for (size_t d = 0; d < COUNT_OF(delays); d++) {
-            g_frameElapsedTime = 1.0f / (f32)rates[r];
-            g_gameSettings.counters.m_GameOverTimer = delays[d];
-            s_resets = 0;
-            int frames = 0;
-            while (!Multi_CompleteGameOverDelay(nullptr, nullptr)) {
-                const f32 before = g_gameSettings.counters.m_GameOverTimer;
-                Multi_DecreaseGameOverTimer(nullptr, nullptr, nullptr);
-                Test_Check(g_gameSettings.counters.m_GameOverTimer < before, "the delay runs down");
-                Test_Check(++frames < 10000, "the delay ends");
-            }
-            const f32 want = ceilf(delays[d] * (f32)rates[r]);
-            Test_Check(fabsf((f32)frames - want) <= 1.0f,
-                       "the delay lasts the same time at every rate");
-            Test_Check(g_gameSettings.counters.m_GameOverTimer == 0.0f && s_resets == 1,
-                       "the match resets once");
-        }
-    }
-    static const struct {
-        f32 timer, step;
-    } jumps[] = {
-        {3.0f, INFINITY}, {3.0f, FLT_MAX}, {-1.0f, 0.0f}, {-FLT_MAX, FLT_MAX}, {0.0f, 1.0f}};
-    for (size_t i = 0; i < COUNT_OF(jumps); i++) {
-        g_gameSettings.counters.m_GameOverTimer = jumps[i].timer;
-        g_frameElapsedTime = jumps[i].step;
-        Multi_DecreaseGameOverTimer(nullptr, nullptr, nullptr);
-        Test_Check(g_gameSettings.counters.m_GameOverTimer == 0.0f, "an overshoot stops at zero");
-        Test_Check(Multi_CompleteGameOverDelay(nullptr, nullptr) == 1,
-                   "an overshoot ends the delay");
-    }
-}
-
 /** Draws the letterbox of a screen and checks that the bands and the outline stay on it. */
 static void letterbox_of(s32 width, s32 height, f32 aspect, f32 time, s32 want_inset) {
     static Shared_MenuContext cinema;
@@ -587,7 +541,7 @@ int main(int argc, char **argv) {
         {"medal_clock", medal_clock},   {"counters", counters},
         {"rank_titles", rank_titles},   {"result_text", result_text},
         {"post_results", post_results}, {"save_refusals", save_refusals},
-        {"game_over", game_over},       {"letterbox", letterbox},
+        {"letterbox", letterbox},
     };
     for (size_t i = 0; argc == 2 && i < COUNT_OF(cases); i++) {
         if (strcmp(argv[1], cases[i].name) == 0) {

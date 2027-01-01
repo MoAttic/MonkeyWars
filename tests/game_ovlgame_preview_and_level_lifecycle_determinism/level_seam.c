@@ -193,10 +193,6 @@ void Gsky_SetGameplayMode(void *camera, short mode) {
     Seam_NoteInt(mode);
 }
 
-void Menu_InitMenuMessageList(void *list) {
-    Seam_NoteInt(list != NULL);
-}
-
 void Gsky_InitializeMessageEntryPool(void *camera) {
     Seam_NoteInt(camera != NULL);
 }

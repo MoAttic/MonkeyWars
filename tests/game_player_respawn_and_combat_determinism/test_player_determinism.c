@@ -363,7 +363,7 @@ static CPlayerPool *start(const Scenario *scenario, int poison) {
     for (int i = 0; i < 22; i++)
         g_weaponInfoByType[i] = &s_weapon;
     for (int i = 0; i < MAX_PLAYERS; i++) {
-        s_cameras[i].messageList.list.count = 0;
+        s_cameras[i].overlay.kind = PLAYER_OVERLAY_NONE;
         s_cameras[i].fadeEnabled = 0;
         s_cameras[i].position.x = scenario->width / (float)(i + 1);
         s_cameras[i].position.y = 1.0F;

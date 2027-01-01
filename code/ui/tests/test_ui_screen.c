@@ -586,7 +586,7 @@ static void check_screen_types(void)
                                           &UI_SCREEN_FIGHTERS, &UI_SCREEN_RACKS, &UI_SCREEN_MAP,     &UI_SCREEN_MEDALS,
                                           &UI_SCREEN_CAREER,
                                           &UI_SCREEN_MAIN, &UI_SCREEN_OPTIONS_STEEL, &UI_SCREEN_PAUSE_DIALOG,
-                                          &UI_SCREEN_NOTICE_STEEL};
+                                          &UI_SCREEN_NOTICE_STEEL, &UI_SCREEN_OVERLAY};
     MoTechRect cells[MOTECH_UI_REGION_COUNT];
     for (size_t i = 0; i < sizeof types / sizeof types[0]; ++i)
         Test_Check(UI_ScreenTypeCheck(types[i]) == MOTECH_OK &&

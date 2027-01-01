@@ -382,7 +382,6 @@ u32 g_gameFrameCounter = 0;
 s32 g_lightingBufferIndex = 0;
 u32 g_gameLoopFrameCount = 0;
 int g_sessionUpdateCount = 0;
-f32 literals_Scene_GetPlatformRoutePoint = 1.0f;
 f32 g_roundTimerStep = 1.0f;
 float g_particleSimulationTimeScale = 1.0f;
 float g_skyRotorSpinScale = 1.0f;
@@ -582,12 +581,6 @@ char g_formatUppercaseHexDigits[] = "0123456789ABCDEF";
 const u8 g_formatPercentText[2] = {
     0, 0,
 };
-const f32 g_pakMenuAnimationLimits[4] = {
-    1.0f, 0.400000006f, 1.0f, 0.400000006f,
-};
-float g_menuPanelOpenRate = 0.400000006f;
-float g_menuPanelOpenLimit = 1.0f;
-float g_menuPanelCloseRate = 0.400000006f;
 s32 g_cinemaPlaybackFlag = 1;
 s32 g_controllerPakProbeActive = 0;
 void *g_controllerPakNoteLists;

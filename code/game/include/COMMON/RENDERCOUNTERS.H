@@ -4,7 +4,7 @@
 /* The session clock and round counters at g_matchRoundCounters. */
 typedef struct CGameStatus_t {
     f32 m_GameTimeFifteenth, m_GameTimeSeconds, m_GameTimeMinutes, m_GameTimeHours; /* +0..+C: AdvanceGameClock */
-    f32 m_GameOverTimer; /* +0x10: Multi_DecreaseGameOverTimer counts it down by g_frameElapsedTime */
+    f32 m_GameOverTimer; /* +0x10: the game over overlay counts it down by g_frameElapsedTime */
     f32 timeLimit;
     s32 mode;
     s32 elapsed;

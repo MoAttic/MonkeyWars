@@ -40,8 +40,6 @@ extern void Camera_DrawViewportBorder(GameplayCamera *view);
 extern void OnScreen_DrawSpriteNumber(s32 value, f32 x, f32 y, f32 size, f32 scaleY, s32 scaled,
                                       s32 rightAlign, s32 minDigits, u32 rgba);
 extern void OnScreen_FillRectangle(s32 x0, s32 y0, s32 x1, s32 y1, u8 r, u8 g, u8 b, u8 a);
-extern void OnScreen_DrawBevelBox(s32 x0, s32 y0, s32 x1, s32 y1, s32 border, s32 invert, s32 red,
-                                  s32 green, s32 blue, s32 alpha);
 extern void OnScreen_DrawMaskedTileGrid(u16 *grid, s16 x0, s32 y);
 extern void OnScreen_DrawScaledMaskedTileGrid(u16 *grid, f32 x0, f32 y, f32 sx, f32 sy);
 extern void Pickup_DrawIntensityTileGrid(u16 *grid, s16 x0, s32 y);
@@ -404,15 +402,10 @@ static void check_grids(void) {
     OnScreen_FillRectangle(-5, -7, 20, 30, 1, 2, 3, 255);
     OnScreen_FillRectangle(10, 10, 20, 20, 1, 2, 3, 0); /* clear: not drawn */
     OnScreen_FillRectangle(30, 10, 30, 20, 1, 2, 3, 9); /* no width: not drawn */
-    OnScreen_DrawBevelBox(10, 10, 50, 40, 2, 0, 200, 100, 3, 128);
     direct_close();
-    Test_Check(count_kind(HUD_RECORD_FILL) == 6, "one fill and the five of the bevel");
+    Test_Check(count_kind(HUD_RECORD_FILL) == 1, "a clear fill and one with no width draw nothing");
     Test_Check(box_is(nth(HUD_RECORD_FILL, 0), 0, 0, 20, 30),
                "a fill is clamped to the top left corner");
-    const HudRecord *light = nth(HUD_RECORD_FILL, 2);
-    Test_Check(light->rgba[0] == 144 && light->rgba[1] == 200 && light->rgba[2] == 6 &&
-                   light->rgba[3] == 128,
-               "the light edge doubles its byte and wraps, as the cartridge does");
 
     direct_open(480, 360);
     OnScreen_DrawSpriteNumber(-105, 100.0f, 50.0f, 1.0f, 1.0f, 1, 0, 0, 0xffffff80u);

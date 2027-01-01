@@ -31,7 +31,7 @@ static MoTechEngine *engine;
 static SharedPlayer players[PLAYERS]; /* the bots of slots 4 to 7, then a human in slot 0 */
 enum { VIEWS = 2 };
 static GameplayCamera cameras[VIEWS];
-static int cleared_messages, cleared_fades;
+static int cleared_overlays, cleared_fades;
 static CCameraText lines[16]; /* the lines posted to the player views, in order */
 static const GameplayCamera *line_views[sizeof lines / sizeof lines[0]]; /* the view of each */
 static int posted;
@@ -49,9 +49,9 @@ int Cinema_IsSequenceActive(void) {
 int Cinema_IsSequenceInWindow(void) {
     return 0;
 }
-void Menu_ClearMenuItemList(MessageList *list) {
-    Test_Check(list == &cameras[0].messageList, "the dialogs of the passed camera are freed");
-    ++cleared_messages;
+void PlayerOverlay_Clear(GameplayCamera *camera) {
+    Test_Check(camera == &cameras[0], "the overlay of the passed camera is taken down");
+    ++cleared_overlays;
 }
 void Gsky_ResetFadeState(void *camera) {
     Test_Check(camera == (void *)&cameras[0], "the fades of the passed camera are cleared");
@@ -215,7 +215,7 @@ static void check_steps(void) {
     Test_Check(G_ShowcaseViewStep(1, error, sizeof error) && G_ShowcaseViewStep(1, error, sizeof error), "two presses in a frame");
     G_ShowcaseFrame();
     follows(4, "count as two");
-    Test_Check(G_ShowcaseViewCut() - cuts == 6 && cleared_messages == 6 && cleared_fades == 6, "every pass is one cut");
+    Test_Check(G_ShowcaseViewCut() - cuts == 6 && cleared_overlays == 6 && cleared_fades == 6, "every pass is one cut");
     last[0] = '\0';
     step(3);
     follows(4, "a full round ends where it began");

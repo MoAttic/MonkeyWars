@@ -7,7 +7,7 @@
 #include "COMMON/LENS_FLARE.H"
 #include "COMMON/APPROACHLOCATION.H"
 #include "COMMON/GLOBALS.H"
-#include "COMMON/SHARED_DEBUGFIELD.H"
+#include "COMMON/SHARED_MENUSELECTION.H"
 #include "COMMON/MENU_SETUP_VERSIONS.H"
 #include "COMMON/MENU_UI_PROVIDERS.H"
 extern float k_turretQuaternionAngleScale;
@@ -519,11 +519,6 @@ extern float g_resultPreviewLowerCameraScale;
 extern float g_fourPlayerBadgeAngularVelocity;
 extern float g_fourPlayerBadgeUpperY;
 extern float g_fourPlayerBadgeLowerY;
-extern float g_menuTextDefaultScale;
-extern float g_menuPanelOpenRate;
-extern float g_menuPanelOpenLimit;
-extern float g_menuPanelCloseRate;
-extern const float g_menuCenterFraction;
 extern int g_combineBoundImagePixelType;
 extern int g_resultAchievementBadgeImages[];
 #endif

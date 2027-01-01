@@ -57,8 +57,6 @@ static float s_originY;
 static bool s_fitOpen;
 /* The open pass is one view of a split screen, whose lines are fitted into it. */
 static bool s_splitPane;
-/* The scale of the content of the open view about its middle, Hud_ContentScaleSet. */
-static float s_content = 1.0f;
 
 /**
  * Converts a full-screen reference X coordinate into open-panel target pixels.
@@ -66,7 +64,7 @@ static float s_content = 1.0f;
  * @return Panel-local target pixel X.
  */
 static float toViewX(float x) {
-    return ((x - s_panelLeft) * s_content + s_panelWidth * (1.0f - s_content) * 0.5f) * s_scaleX;
+    return (x - s_panelLeft) * s_scaleX;
 }
 
 /**
@@ -76,7 +74,7 @@ static float toViewX(float x) {
  */
 static float toViewY(float y) {
     return Hud_FitPad(s_panelHeight, s_scaleY, s_unitY, s_row) +
-           ((y - s_panelTop) * s_content + s_panelHeight * (1.0f - s_content) * 0.5f) * s_unitY;
+           (y - s_panelTop) * s_unitY;
 }
 
 /**
@@ -85,7 +83,7 @@ static float toViewY(float y) {
  * @return Panel-local target pixel Y.
  */
 static float toSceneY(float y) {
-    return ((y - s_panelTop) * s_content + s_panelHeight * (1.0f - s_content) * 0.5f) * s_scaleY;
+    return (y - s_panelTop) * s_scaleY;
 }
 
 /**
@@ -168,7 +166,6 @@ void Hud_FrameOpen(void) {
     s_targetH = targetH;
     s_fitOpen = false;
     s_splitPane = false;
-    s_content = 1.0f;
     s_originX = 0.0f;
     s_originY = 0.0f;
     s_scaleX = (float)targetW / (float)g_hudReferenceViewportWidth;
@@ -284,18 +281,7 @@ void Hud_PanelEnd(int views) {
     }
     passClose();
     s_splitPane = false;
-    s_content = 1.0f;
     passOpen(0, 0.0f, 0.0f, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
-}
-
-float Hud_ContentScaleSet(float scale) {
-    const float before = s_content;
-    if (!(scale > 0.0f) || scale > 1.0f) {
-        /* invariant: a caller scales a view by Hud_MenuScale of a view with an area, by 1 or by the scale before */
-        G_Fatal("the content of a view is scaled by %f, outside 0 to 1", (double)scale);
-    }
-    s_content = scale;
-    return before;
 }
 
 void Hud_FitBegin(uint32_t contentWidth, uint32_t contentHeight) {
@@ -412,7 +398,7 @@ float Hud_PanelWidth(void) {
     if (!s_passOpen) {
         G_Fatal("the width of a HUD pass is asked with no pass open");
     }
-    return s_panelWidth / s_content;
+    return s_panelWidth;
 }
 
 /**
@@ -451,7 +437,7 @@ static int lineFit(const char *utf8, float shadow, float at[2], float scale[2]) 
 int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, float shadow, bool isShadow,
                const uint8_t rgba[4]) {
     float at[2] = {toViewX(x), toViewY(y)};
-    float scale[2] = {scaleX * s_unitY * s_content, scaleY * s_unitY * s_content};
+    float scale[2] = {scaleX * s_unitY, scaleY * s_unitY};
     if (s_splitPane) {
         const int status = lineFit(utf8, shadow, at, scale);
         if (status != MOTECH_OK) {

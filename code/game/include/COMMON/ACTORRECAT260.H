@@ -6,7 +6,6 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
-#include "MENU/MENU_BUILD_STATE.H"
 
 
 struct MenuRules;

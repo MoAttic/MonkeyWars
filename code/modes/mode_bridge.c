@@ -221,9 +221,8 @@ bool G_GameModeFrame(CPlayerPool *world) {
         Playerai_EndRound(world);
         return true;
     }
-    /* The match waits for a message on the screen, for the pause and for the flight over the arena. */
-    if (Menu_CountLiveNodes((void *)&g_gameSession.match.messages.list.head) != 0 || g_gameSession.simFrozen != 0 ||
-        Playerai_CountActivePlayers((char *)world) == 0) {
+    /* The match waits for the pause and for the flight over the arena. */
+    if (g_gameSession.simFrozen != 0 || Playerai_CountActivePlayers((char *)world) == 0) {
         return true;
     }
     ModeHostSeat seats[MODE_HOST_SEATS];

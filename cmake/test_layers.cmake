@@ -91,6 +91,8 @@ rage_test_layer(slice tests/smp_parity smp_parity_vulkan smp_switch_vulkan smp_p
     smp_parity_gles2 smp_switch_gles2 smp_shown_vulkan smp_shown_gles)
 rage_test_layer(slice tests/gles2_device device_pictures_desktop device_pictures_gles2 device_pictures_gles3
     device_pictures_same_gles2 device_pictures_same_gles3)
+# Every line at every place in every view of 1 to 16, on three frames.
+rage_test_layer(slice tests/split_text_fit split_text_fit)
 # Three seconds of mouse motion stepped by the microsecond, twice for every rate of the matrix.
 rage_test_layer(slice code/input/tests in_test_look_math)
 rage_test_layer(slice tests/add_content add_content_host add_content_overlay add_content_matrix)

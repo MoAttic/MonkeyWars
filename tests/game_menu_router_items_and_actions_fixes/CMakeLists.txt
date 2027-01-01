@@ -22,7 +22,6 @@ set(units
     "${PROJECT_SOURCE_DIR}/code/ui/screens/support_state.c"
     "${menu}/OPTIONSCENE/OPTIONSCENE.c"
     "${menu}/ITEMS/GAME/ITEMS_SETDEFAULTPLAYERNAME.c"
-    "${menu}/ITEMS/BOUND/BOUND.c"
     "${menu}/ITEMS/BATCH/BATCH.c"
     "${menu}/ITEMS/POOLS/POOLS.c"
     "${menu}/ITEMS/SCENE/SCENE.c")

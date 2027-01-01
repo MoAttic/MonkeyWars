@@ -86,6 +86,15 @@ static double g_step;                       /* the length of the newest step */
 /** The static of each layer's panes. A scene that installs rests it, and its random stream runs on. */
 static MwuiFlicker g_static[UI_LAYER_COUNT];
 
+/** The scene of one view of a split screen. */
+typedef struct ViewScene {
+    UI_Scene scene;
+    UI_ViewPlace place;
+    bool have;
+} ViewScene;
+
+static ViewScene g_view[UI_SCENE_VIEWS];
+
 /** The random stream the panes of the lowest layer start from, each layer above one further. */
 #define STATIC_SEED 0x9E3779B9u
 
@@ -128,6 +137,21 @@ static bool scene_valid(const UI_Scene *scene)
     if ((scene->root->chrome != 0) != (scene->type->in_anim->frame == MENU_FRAME_STEEL))
         return false;
     return scene->design_w > 0.0f && scene->design_h > 0.0f;
+}
+
+/**
+ * Tells whether a tree holds a window on the 3D under the menus.
+ * @return true for a tree with a window viewport
+ * @param node the root of the tree
+ */
+static bool has_window(const MwuiNode *node)
+{
+    if (node->kind == MWUI_VIEWPORT && node->window)
+        return true;
+    for (int i = 0; i < node->child_count; ++i)
+        if (has_window(&node->children[i]))
+            return true;
+    return false;
 }
 
 /**
@@ -677,11 +701,45 @@ void UI_SceneClear(int layer)
 }
 
 /**
- * Forgets every layer and the events not yet reported.
+ * Tells whether a scene can stand in a view.
+ * @param place where it would stand
+ * @return true for a part of the target with an area and a share from 0 to 1
+ */
+static bool place_valid(const UI_ViewPlace *place)
+{
+    if (!place || !has_area(place->box))
+        return false;
+    const bool starts = place->box.x0 >= 0.0f && place->box.y0 >= 0.0f;
+    const bool ends = place->box.x1 <= 1.0f && place->box.y1 <= 1.0f;
+    return starts && ends && place->share >= 0.0f && place->share <= 1.0f;
+}
+
+bool UI_SceneViewSet(int view, const UI_Scene *scene, const UI_ViewPlace *place)
+{
+    if (view < 0 || view >= UI_SCENE_VIEWS || !place_valid(place))
+        return false;
+    if (!scene_valid(scene) || scene->backdrop != UI_BACKDROP_CLEAR || has_window(scene->root))
+        return false;
+    pthread_mutex_lock(&g_lock);
+    g_view[view] = (ViewScene){.scene = *scene, .place = *place, .have = true};
+    pthread_mutex_unlock(&g_lock);
+    return true;
+}
+
+void UI_SceneViewsClear(void)
+{
+    pthread_mutex_lock(&g_lock);
+    memset(g_view, 0, sizeof g_view);
+    pthread_mutex_unlock(&g_lock);
+}
+
+/**
+ * Forgets every layer and every view and the events not yet reported.
  */
 void UI_SceneClearAll(void)
 {
     pthread_mutex_lock(&g_lock);
+    memset(g_view, 0, sizeof g_view);
     memset(g_layer, 0, sizeof g_layer);
     memset(g_static, 0, sizeof g_static);
     g_sounds.count = 0;
@@ -1299,6 +1357,44 @@ static MwuiRect arrow_share(const MwuiBox *boxes, int n, const MwuiTheme *theme,
 }
 
 /**
+ * Lists the nodes of a scene that carry an id, in tree order. The lock is held.
+ * @param scene the scene
+ * @param target_w the width it is solved for
+ * @param target_h the height it is solved for
+ * @param out receives the rows, as fractions of the window for a scene that has the whole of it
+ * @param capacity how many out holds
+ * @return the row count, or -1 for a tree that does not solve or a capacity too small
+ */
+static int rows_locked(const UI_Scene *scene, float target_w, float target_h, UI_SceneRow *out, int capacity)
+{
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    int n = 0, rows = 0;
+    float scale = 0.0f;
+    if (solve_scene(scene, target_w, target_h, boxes, &n, &scale) != 1)
+        return -1;
+    for (int i = 0; i < n; ++i) {
+        if (boxes[i].node->id <= 0)
+            continue;
+        if (rows >= capacity)
+            return -1;
+        const MwuiTheme *theme = scene->theme;
+        out[rows++] = (UI_SceneRow){.id = boxes[i].node->id,
+                                    .kind = boxes[i].node->kind,
+                                    .x0 = boxes[i].rect.x0 / g_target_w,
+                                    .y0 = boxes[i].rect.y0 / g_target_h,
+                                    .x1 = boxes[i].rect.x1 / g_target_w,
+                                    .y1 = boxes[i].rect.y1 / g_target_h,
+                                    .focusable = boxes[i].focusable != 0,
+                                    .wheels = boxes[i].node->wheels != 0,
+                                    .press = boxes[i].node->press,
+                                    .back = arrow_share(boxes, n, theme, scale, &boxes[i], false),
+                                    .on = arrow_share(boxes, n, theme, scale, &boxes[i], true),
+                                    .picks = boxes[i].node->picks != 0};
+    }
+    return rows;
+}
+
+/**
  * Writes one row per node with an id, as window fractions, in tree order.
  * @param layer the layer
  * @param out the rows
@@ -1310,35 +1406,42 @@ int UI_SceneRows(int layer, UI_SceneRow *out, int capacity)
     if (!layer_known(layer) || !out || capacity < 0)
         return -1;
     pthread_mutex_lock(&g_lock);
-    MwuiBox boxes[UI_SCENE_MAX_BOXES];
-    int n = 0;
-    float scale = 0.0f;
+    const bool held = g_layer[layer].have && g_target_w > 0.0f;
+    const int rows = held ? rows_locked(&g_layer[layer].scene, g_target_w, g_target_h, out, capacity) : 0;
+    pthread_mutex_unlock(&g_lock);
+    return rows;
+}
+
+/**
+ * Finds the pixels of a view. Two views that share an edge share the pixel edge.
+ * @param box the view as shares of the target
+ * @param target_w the target w
+ * @param target_h the target h
+ * @return the view in whole target pixels
+ */
+static MoTechViewport view_pixels(MwuiRect box, float target_w, float target_h)
+{
+    const int32_t x0 = (int32_t)lroundf(box.x0 * target_w), y0 = (int32_t)lroundf(box.y0 * target_h);
+    const int32_t x1 = (int32_t)lroundf(box.x1 * target_w), y1 = (int32_t)lroundf(box.y1 * target_h);
+    return (MoTechViewport){x0, y0, x1 - x0, y1 - y0};
+}
+
+int UI_SceneViewRows(int view, UI_SceneRow *out, int capacity)
+{
+    if (view < 0 || view >= UI_SCENE_VIEWS || !out || capacity < 0)
+        return -1;
+    pthread_mutex_lock(&g_lock);
+    const ViewScene *held = &g_view[view];
     int rows = 0;
-    if (g_layer[layer].have && g_target_w > 0.0f) {
-        if (solve_scene(&g_layer[layer].scene, g_target_w, g_target_h, boxes, &n, &scale) != 1) {
-            rows = -1;
-        } else {
-            for (int i = 0; i < n && rows >= 0; ++i) {
-                if (boxes[i].node->id <= 0)
-                    continue;
-                if (rows >= capacity) {
-                    rows = -1;
-                    break;
-                }
-                const MwuiTheme *theme = g_layer[layer].scene.theme;
-                out[rows++] = (UI_SceneRow){.id = boxes[i].node->id,
-                                            .kind = boxes[i].node->kind,
-                                            .x0 = boxes[i].rect.x0 / g_target_w,
-                                            .y0 = boxes[i].rect.y0 / g_target_h,
-                                            .x1 = boxes[i].rect.x1 / g_target_w,
-                                            .y1 = boxes[i].rect.y1 / g_target_h,
-                                            .focusable = boxes[i].focusable != 0,
-                                            .wheels = boxes[i].node->wheels != 0,
-                                            .press = boxes[i].node->press,
-                                            .back = arrow_share(boxes, n, theme, scale, &boxes[i], false),
-                                            .on = arrow_share(boxes, n, theme, scale, &boxes[i], true),
-                                            .picks = boxes[i].node->picks != 0};
-            }
+    if (held->have && g_target_w > 0.0f) {
+        const MoTechViewport at = view_pixels(held->place.box, g_target_w, g_target_h);
+        rows = rows_locked(&held->scene, (float)at.width, (float)at.height, out, capacity);
+        const float across = (float)at.x / g_target_w, down = (float)at.y / g_target_h;
+        for (int i = 0; i < rows; ++i) {
+            out[i].x0 += across;
+            out[i].x1 += across;
+            out[i].y0 += down;
+            out[i].y1 += down;
         }
     }
     pthread_mutex_unlock(&g_lock);
@@ -1912,6 +2015,19 @@ static int cut_windows(PixelBox target, const PixelBox *windows, int count,
 }
 
 /**
+ * Lets the draws that follow land on the whole target again.
+ * @return a MoTechStatus
+ * @param r the renderer
+ */
+static int uncut(const MoTechRendererApi *r)
+{
+    const MoTechCamera still = {0.0f, 0.0f, 1.0f};
+    const int viewport = r->set_viewport(r->self, (MoTechViewport){0, 0, 0, 0});
+    const int looked = r->set_camera(r->self, &still);
+    return viewport != MOTECH_OK ? viewport : looked;
+}
+
+/**
  * Draws the wallpaper and leaves the window viewports of the tree open. The one picture is drawn once through each box
  * around the windows, so it is the same at every pixel it covers.
  * @return a MoTechStatus, MOTECH_ERR_CONTRACT for a tree with more windows than WINDOWS_MAX
@@ -1946,12 +2062,8 @@ static int draw_wallpaper_open(const UI_Assets *assets, const MoTechRendererApi 
         if (status == MOTECH_OK)
             status = draw_wallpaper(assets, r, scene->theme, scene->backdrop, world_live, whole);
     }
-    const MoTechCamera still = {0.0f, 0.0f, 1.0f};
-    const int viewport = r->set_viewport(r->self, (MoTechViewport){0, 0, 0, 0});
-    const int looked = r->set_camera(r->self, &still);
-    if (status != MOTECH_OK)
-        return status;
-    return viewport != MOTECH_OK ? viewport : looked;
+    const int whole_again = uncut(r);
+    return status != MOTECH_OK ? status : whole_again;
 }
 
 /** What every part of one scene is drawn with. */
@@ -4249,23 +4361,42 @@ static int emit_scene(const Paint *given, const MoTechRendererApi *r, bool world
 }
 
 /**
- * Tells whether a tree holds a window on the 3D under the menus.
- * @return true for a tree with a window viewport
- * @param node the root of the tree
+ * Draws the scene of one view, cut to the view, whose corner is the origin of its draws. All of it takes the alpha of its share.
+ * @return a MoTechStatus
+ * @param shared what every scene of the frame is drawn with
+ * @param r the renderer
+ * @param view the scene and its place
  */
-static bool has_window(const MwuiNode *node)
+static int emit_view(const Paint *shared, const MoTechRendererApi *r, const ViewScene *view)
 {
-    if (node->kind == MWUI_VIEWPORT && node->window)
-        return true;
-    for (int i = 0; i < node->child_count; ++i)
-        if (has_window(&node->children[i]))
-            return true;
-    return false;
+    const MoTechViewport at = view_pixels(view->place.box, shared->whole.x1, shared->whole.y1);
+    if (at.width <= 0 || at.height <= 0 || !(view->place.share > 0.0f))
+        return MOTECH_OK;
+    const Frame frame = {.scene = view->scene,
+                         .view = {.pose = menu_anim_pose(&MENU_ANIM_STILL, 0.0), .visible = true},
+                         .moves = MENU_FRAME_STILL,
+                         .late = 1.0f,
+                         .shown = true};
+    Paint paint = *shared;
+    paint.frame = &frame;
+    paint.scene = &frame.scene;
+    paint.whole = (MwuiRect){0.0f, 0.0f, (float)at.width, (float)at.height};
+    FoldedPane pane;
+    fold_open(&pane, r, (MenuScale){1.0f, 1.0f}, paint.whole);
+    pane.share = view->place.share;
+    const MoTechCamera corner = {0.0f, 0.0f, 1.0f};
+    int status = r->set_viewport(r->self, at);
+    if (status == MOTECH_OK)
+        status = r->set_camera(r->self, &corner);
+    if (status == MOTECH_OK)
+        status = emit_scene(&paint, &pane.through, false);
+    const int whole_again = uncut(r);
+    return status != MOTECH_OK ? status : whole_again;
 }
 
 /**
- * Draws every layer's scene from the HUD up through the renderer table, inside a begin_frame and end_frame the caller
- * owns. No scene draws nothing and is not an error.
+ * Draws the scene of every view and then every layer's scene from the HUD up through the renderer table, inside a begin_frame and
+ * end_frame the caller owns. No scene draws nothing and is not an error.
  * @param assets the assets
  * @param renderer the renderer
  * @param target_w the target w
@@ -4279,13 +4410,18 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     if (!(target_w > 0.0f) || !(target_h > 0.0f))
         return MOTECH_ERR_INVALID;
     Frame frame[UI_LAYER_COUNT];
+    ViewScene views[UI_SCENE_VIEWS];
     int first = 0; /* a scene with a window hides the scenes below it, or they would stand in the window */
+    bool windowed = false;
     pthread_mutex_lock(&g_lock);
     for (int l = 0; l < UI_LAYER_COUNT; ++l) {
         frame[l] = frame_locked(l);
-        if (frame[l].shown && has_window(frame[l].scene.root))
+        if (frame[l].shown && has_window(frame[l].scene.root)) {
             first = l;
+            windowed = true;
+        }
     }
+    memcpy(views, g_view, sizeof views);
     const bool world_live = g_world_live;
     const double turn = (g_pulse - menu_lag()) / k_pulse_seconds;
     g_target_w = target_w;
@@ -4302,6 +4438,11 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
                    .pulse = (uint8_t)lroundf(255.0f * swing / k_swing_high),
                    .lit = (uint8_t)lroundf(120.0f + 130.0f * rise),
                    .glow = (200.0f + 55.0f * rise) / 255.0f};
+    for (int v = 0; !windowed && v < UI_SCENE_VIEWS; ++v) {
+        const int status = views[v].have ? emit_view(&paint, renderer, &views[v]) : MOTECH_OK;
+        if (status != MOTECH_OK)
+            return status;
+    }
     for (int l = first; l < UI_LAYER_COUNT; ++l) {
         if (!frame[l].shown)
             continue;

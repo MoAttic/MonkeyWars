@@ -6,7 +6,7 @@
 #include "COMMON/LENS_FLARE.H"
 #include "COMMON/APPROACHLOCATION.H"
 #include "COMMON/GLOBALS.H"
-#include "COMMON/SHARED_DEBUGFIELD.H"
+#include "COMMON/SHARED_MENUSELECTION.H"
 #include "COMMON/MENU_SETUP_VERSIONS.H"
 #include "COMMON/MENU_UI_PROVIDERS.H"
 extern const float g_playerDamageStunIncrement[4];

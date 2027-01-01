@@ -952,7 +952,6 @@ static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *
     return &weaponProjections[g_lightingBufferIndex][camera->index];
 }
 
-void Menu_UpdateDialogList(void *);
 void Sky_UpdateSceneEffects(void *scene, void *host);                  /* extern */
 
 extern s32 g_lightingBufferIndex;
@@ -1354,7 +1353,7 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     BuildYawMatrix(camera->faceScreenUpright, camera->cached.y);
     camera_build_hud_projection(camera);
     Sky_UpdateSceneEffects(&camera->sceneEffects, camera);
-    Menu_UpdateDialogList(&camera->messageList);
+    PlayerOverlay_Update(camera);
     camera_update_floor_surface(camera);
 }
 
@@ -1860,7 +1859,6 @@ const float k_CameraHalfWords[1] = {
 extern s32 g_hudReferenceViewportWidth;
 extern s32 g_lightingBufferIndex;
 extern float g_frameElapsedTime;
-extern void Menu_DispatchMenuListCallback(void *);
 extern s32 Cinema_IsSequenceInWindow(void);
 /* While the views are being framed anew the whole screen is cleared before they draw. */
 static void camera_advance_framing_transition(const struct ScreenMessageOwner *cameras) {
@@ -1886,7 +1884,7 @@ static bool camera_shows_frame_rate(const struct ScreenMessageOwner *cameras) {
     return cameras->active.count != 0 && !menuState && g_gameSettings.counters.state == 0;
 }
 
-/* Per-frame race update: clears three per-frame flags of the race's own racer, passes the race's first word to Cache_MarkResourceInUse, runs the 30-frame flash timer (restarted while g_gameSession.simFrozen is set or in mode 3) and while it runs clears the screen with a full-screen viewport, scissor and fill before Geometry_InvalidateMaterialKeys, then updates every racer in the list until it ends or Cinema_IsSequenceActive or Cinema_IsSequenceInWindow reports, updates the race's own racer, hands the list to Playerai_DrawViewMatchCountdown when the replay flag of g_playerViewRenderContext is set, and passes the own racer's block at 0x554 to Menu_DispatchMenuListCallback. */
+/* Per-frame race update: clears three per-frame flags of the race's own racer, passes the race's first word to Cache_MarkResourceInUse, runs the 30-frame flash timer (restarted while g_gameSession.simFrozen is set or in mode 3) and while it runs clears the screen with a full-screen viewport, scissor and fill before Geometry_InvalidateMaterialKeys, then updates every racer in the list until it ends or Cinema_IsSequenceActive or Cinema_IsSequenceInWindow reports, updates the race's own racer and hands the list to Playerai_DrawViewMatchCountdown when the replay flag of g_playerViewRenderContext is set. The overlay of each view goes to the menus, which draw it over the view. */
 void Camera_DrawActiveViews(void *owner, void *world)
 {
     struct ScreenMessageOwner *cameras = owner;
@@ -1907,7 +1905,8 @@ void Camera_DrawActiveViews(void *owner, void *world)
 #line 1829
         Camera_DrawViewportOverlays((GameplayCamera *) racer);
         Camera_DrawAndAdvanceMessages(owner, racer);
-        HUD_PANEL_MENU_SCALE(cameras->active.count, racer->viewWidth, racer->viewHeight, g_hudReferenceViewportWidth, g_hudReferenceViewportHeight); Menu_DispatchMenuListCallback(&racer->messageList); HUD_PANEL_END(cameras->active.count);
+        HUD_PANEL_END(cameras->active.count);
+        PlayerOverlay_Show(racer);
         const bool sequence = Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0;
         if (Com_SplitDivides(cameras->active.count, sequence)) {
             HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewTop, racer->viewWidth, racer->viewHeight); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
@@ -1931,7 +1930,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
             Playerai_DrawViewMatchCountdown((void *)g_gameSession.menu, racer);
         }
     }
-    HUD_DRAW_FRAME_RATE(camera_shows_frame_rate(cameras)); Menu_DispatchMenuListCallback(&self->messageList);
+    HUD_DRAW_FRAME_RATE(camera_shows_frame_rate(cameras));
     s_activePlayer = -1;
 }
 

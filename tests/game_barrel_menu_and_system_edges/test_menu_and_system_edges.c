@@ -1,25 +1,21 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The screen stack refuses an empty close and a ninth screen, a definition without a name is
- * refused, a menu tree solves in any window, and the dynamic menu label stays inside its buffer.
+ * refused, and a menu tree solves in any window.
  * The real game library runs. SYSTEM holds only data. */
 #include "COMMON/ITEMRECAT20V1.H"
-#include "COMMON/SHARED_DEBUGFIELD.H"
-#include "MENU/MENU_BUILD_STATE.H"
 #include "test_check.h"
 #include "ui/ui_screen.h"
 
 #include <math.h>
 #include <string.h>
 
-extern char *Menu_GetDynamicItemText(MenuBuildEntry *widget);
 
 enum {
     FIRST_OWNER = 31000,
     LAYER_DEPTH = 8,
     SCREENS = LAYER_DEPTH + 1,
     ROWS = 3,
-    BOXES = 16,
-    LABEL_BYTES = 64
+    BOXES = 16
 };
 
 static const MwuiNode k_rows[ROWS] = {
@@ -140,48 +136,10 @@ static void test_viewports(void) {
                "a short box list is refused");
 }
 
-static s32 g_number = -2147483647;
-
-static void *number(void) {
-    return &g_number;
-}
-
-static void *no_number(void) {
-    return nullptr;
-}
-
-static void test_dynamic_label(void) {
-    static char long_name[512];
-    Shared_DebugField field = {.name = long_name, .type = 2, .scale = 1.0f, .get = number};
-    MenuBuildEntry widget = {0};
-    memset(long_name, 'L', sizeof long_name - 1);
-
-    Test_Check(Menu_GetDynamicItemText(nullptr)[0] == '\0', "no widget has no label");
-    Test_Check(Menu_GetDynamicItemText(&widget)[0] == '\0', "no field has no label");
-    widget.resource = (intptr_t)&field;
-    Test_Check(strlen(Menu_GetDynamicItemText(&widget)) == LABEL_BYTES - 1,
-               "an overlong name is cut to the label");
-    field.name = "";
-    Test_Check(strlen(Menu_GetDynamicItemText(&widget)) < LABEL_BYTES,
-               "an empty name still formats");
-    field.name = nullptr;
-    field.scale = 0.0f;
-    Test_Check(strlen(Menu_GetDynamicItemText(&widget)) < LABEL_BYTES,
-               "a zero scale stays inside the label");
-    field.scale = 1.0e-30f;
-    Test_Check(strlen(Menu_GetDynamicItemText(&widget)) < LABEL_BYTES,
-               "a huge value stays inside the label");
-    field.get = no_number;
-    Test_Check(Menu_GetDynamicItemText(&widget)[0] == '\0', "no value has no label");
-    field.get = nullptr;
-    Test_Check(Menu_GetDynamicItemText(&widget)[0] == '\0', "no reader has no label");
-}
-
 int main(void) {
     test_definitions();
     test_stack();
     test_viewports();
-    test_dynamic_label();
     puts("menu_and_system_edges: ok");
     return 0;
 }

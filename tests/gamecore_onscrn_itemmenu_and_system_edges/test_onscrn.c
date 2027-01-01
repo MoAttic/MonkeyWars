@@ -88,7 +88,6 @@ void OnScreen_SetFirstBarTarget(char *object, int value);
 void OnScreen_SetSecondBarTarget(void *object, int value);
 void OnScreen_DrawStatusBar(Hud *hud, s32 which);
 void OnScreen_DrawStatusBars(void *hud);
-void OnScreen_DrawBevelBox(s32, s32, s32, s32, s32, s32, s32, s32, s32, s32);
 void OnScreen_DrawSpriteNumber(s32, f32, f32, f32, f32, s32, s32, s32, u32);
 s32 OnScreen_DrawSpriteResource(s32, s32, f32, f32, f32, f32, s32, u32);
 void OnScreen_DrawFlareSpriteNative(s32, s16, s16, f32, f32, const u8 env[4]);
@@ -234,17 +233,6 @@ static void status_bars(void) {
     Test_Check(g_record.fills == 0, "an unknown gauge, a cinema or another mode draws nothing");
     OnScreen_DrawStatusBars(&hud);
     Test_Check(g_record.fills == 1, "only the enabled bar draws");
-
-    Test_Reset();
-    OnScreen_DrawBevelBox(-100, -100, -1, -1, 4, 0, 255, 255, 255, 255);
-    Test_Check(g_record.fills == 0, "a box left of the screen draws nothing");
-    OnScreen_DrawBevelBox(10, 10, 20, 20, 2, 0, 200, 100, 50, 255);
-    Test_Check(g_record.fills == 5 && g_record.color[0] == 100 && g_record.color[1] == 50,
-               "a box is a face and four shaded edges");
-    OnScreen_DrawBevelBox(10, 10, 20, 20, 0, 1, -1, INT32_MIN, INT32_MAX, 257);
-    Test_Check(g_record.fills == 6 && g_record.color[0] == 255 && g_record.color[1] == 0 &&
-                   g_record.color[3] == 1,
-               "a box with no border is its face, with colours and alpha taken by their low byte");
     Test_FrameEnd();
 }
 

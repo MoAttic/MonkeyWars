@@ -33,7 +33,7 @@ struct GameSession {
     s32 rumbleHeld;  /* no motor may run */
     s32 selector;
     s32 selectionActive;
-    GameSessionState match; /* match.messages is the in-game menu list */
+    GameSessionState match;
 };
 extern GameSession g_gameSession;
 #if defined(__has_include)

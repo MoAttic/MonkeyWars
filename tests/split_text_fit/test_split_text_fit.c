@@ -141,18 +141,13 @@ static void check_view(const Com_ViewRect *rect) {
                     }
 }
 
-/** The kill counter stays in its view and the menus shrink only past four players. */
-static void check_counters(const Com_ViewRect *rect, int views, float square) {
+/** The kill counter stays in its view. */
+static void check_counters(const Com_ViewRect *rect, float square) {
     const HudCounterView view = {rect->left, rect->top, rect->width, rect->height, REFERENCE_W, REFERENCE_H, square};
     const HudScorePlace score = Hud_ScorePlace(&view, -82.0f, 16.0f);
     const float end = score.x + (48.0f + 2.0f * 13.0f) * score.across;
     Test_Check(score.x >= rect->left && end <= rect->left + rect->width, "the kills stay in their view");
     Test_Check(score.y >= rect->top && score.y < rect->top + rect->height, "the kills stay at the top of their view");
-    const float menu = Hud_MenuScale(rect->width, rect->height, REFERENCE_W, REFERENCE_H);
-    Test_Check(views > 4 ? menu < 0.75f : menu > 0.98f, "menus shrink for more than four players");
-    Test_Check(menu * REFERENCE_W * HUD_MENU_AUTHORED_SHARE <= rect->width + 0.01f &&
-                   menu * REFERENCE_H * HUD_MENU_AUTHORED_SHARE <= rect->height + 0.01f,
-               "the authored quarter of a menu fits the view");
 }
 
 static void check_split(int views, int layout, int placement, uint32_t width, uint32_t height) {
@@ -173,10 +168,7 @@ static void check_split(int views, int layout, int placement, uint32_t width, ui
         Hud_PanelBegin(views, i, r->left, r->top, r->width, r->height);
         if (views > 1) {
             check_view(r);
-            /* A menu of the view is drawn shrunk about its middle. */
-            (void)Hud_ContentScaleSet(Hud_MenuScale(r->width, r->height, REFERENCE_W, REFERENCE_H));
-            check_view(r);
-            check_counters(r, views, Hud_TextAspectScale());
+            check_counters(r, Hud_TextAspectScale());
         } else {
             draw("A", -100.0f, 50.0f, 0, 1.0f);
             Test_Check(s_lines[1].x < 0.0f, "one view leaves text sliding in from off screen where it is");

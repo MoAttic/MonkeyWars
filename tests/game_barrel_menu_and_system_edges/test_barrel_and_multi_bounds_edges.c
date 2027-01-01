@@ -14,7 +14,6 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/WORLD.H"
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
-#include "MENU/MENU_BUILD_STATE.H"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
 
@@ -38,8 +37,6 @@ extern int ScenarioSetup_GetCategoryEntryCount(int index);
 extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
 extern s32 Achieve_MatchQualifies(void);
 extern void Frontend_AwardMatchAchievements(s32 player, s32 *awarded);
-extern s32 Multi_CompleteGameOverDelay(void *menu, void *list);
-extern void Multi_DecreaseGameOverTimer(void *entry, void *menu, void *list);
 
 static const f32 PI = 3.141593f;
 static const f32 RATES[] = {1.0f, 37.0f, 60.0f, 984.0f};
@@ -303,26 +300,6 @@ static void test_match_counts(void) {
     }
 }
 
-static void test_game_over_timer(void) {
-    const f32 saved = g_frameElapsedTime;
-
-    for (size_t i = 0; i < sizeof RATES / sizeof RATES[0]; ++i) {
-        g_frameElapsedTime = 60.0f / RATES[i];
-        g_gameSettings.counters.m_GameOverTimer = 90.0f;
-        Test_Check(Multi_CompleteGameOverDelay(nullptr, nullptr) == 0,
-                   "a running delay is not complete");
-        int ticks = 0;
-        while (g_gameSettings.counters.m_GameOverTimer > 0.0f && ticks < 20000) {
-            Multi_DecreaseGameOverTimer(nullptr, nullptr, nullptr);
-            ++ticks;
-        }
-        Test_Check(g_gameSettings.counters.m_GameOverTimer == 0.0f, "the delay stops at zero");
-        Test_Check(abs(ticks - (int)ceilf(90.0f / g_frameElapsedTime)) <= 1,
-                   "the delay lasts the same at every rate");
-    }
-    g_frameElapsedTime = saved;
-}
-
 int main(void) {
     Com_RngReseed(7);
     thinker.words[0] = 1;
@@ -337,7 +314,6 @@ int main(void) {
     test_weighted_picker();
     test_arena_bounds();
     test_match_counts();
-    test_game_over_timer();
     puts("barrel_and_multi_bounds_edges: ok");
     return 0;
 }

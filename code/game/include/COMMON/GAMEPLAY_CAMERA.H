@@ -9,6 +9,7 @@
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/TEXTLAYERMETRICS.H"
 #include "COMMON/SESSION_STATE.H"
+#include "PORT/PLAYER_OVERLAY.H"
 /* Camera records and callback ABI. */
 typedef struct CameraRuntimeMode CameraRuntimeMode;
 struct CameraRuntimeMode {
@@ -141,7 +142,7 @@ struct GameplayCamera {
     s8 fadeMode; /* 0x54A */
     s8 fadeRed, fadeGreen, fadeBlue;
     s8 fadeStart, fadeEnd, fadeStep, fadeState;
-    MessageList messageList; /* 0x554 */
+    PlayerOverlay overlay; /* what the match says over this view */
     struct Scene sceneEffects;
     IntrusiveList objects;
     f32 faceScreen[16]; /* 0xE54: billboard rotation facing the screen (m_mfFaceScreen) */

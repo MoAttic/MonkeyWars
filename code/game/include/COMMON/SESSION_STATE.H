@@ -3,11 +3,6 @@
 #define COMMON_SESSION_STATE_H
 #include "TYPES.H"
 
-typedef struct MessageList {
-    IntrusiveList list;
-    s16 rotation;
-} MessageList;
-
 typedef struct RosterEntry {
     u8 active;
     u8 team;
@@ -41,7 +36,6 @@ struct GameRules {
 struct GameSessionState;
 typedef struct GameSessionState GameSessionState;
 struct GameSessionState {
-    MessageList messages;
     Settings580 settings;
     GameRules rules[1];
 };

@@ -17,8 +17,7 @@ set_tests_properties(region_and_nav_edges PROPERTIES LABELS unit TIMEOUT 10)
 
 # The option and data units are built alone, so the test owns the clock and the engine they read.
 set(native "${PROJECT_SOURCE_DIR}/code/game/src/DATA/NATIVE")
-set(edges_units "${native}/options.c" "${native}/menu_values.c" "${native}/steering.c" "${native}/video.c"
-    "${native}/dialogs.c")
+set(edges_units "${native}/options.c" "${native}/menu_values.c" "${native}/steering.c" "${native}/video.c")
 set_source_files_properties(${edges_units} PROPERTIES COMPILE_OPTIONS "-w")
 add_executable(test_menu_values_and_options_edges test_menu_values_and_options_edges.c ${edges_units}
     "${PROJECT_SOURCE_DIR}/code/sys/sys_cvars.c")

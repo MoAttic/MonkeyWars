@@ -204,7 +204,6 @@ void Weapon_InitializeChargeForWeaponFive(struct LevelActor *levelActor, struct 
 }
 
 /* 80231F5C_8.CPP */
-extern s32 Menu_CountLiveNodes(void *head);
 extern short Playerai_GetWeaponAmmo(void *actor, int weaponId);
 
 _Static_assert(WEAPON_IMAGE_CYCLE == R_VARIATION_CYCLE, "a weapon that names no image runs through them all");
@@ -238,10 +237,8 @@ void Weapon_DrawWeaponLookupModel(struct LevelActor *actorStorage,
     if (resource == 0) {
         return;
     }
-    if (g_gameSettings.local != 0) {
-        if (Menu_CountLiveNodes((char *)&((GameplayCamera *)resource)->messageList) != 0) {
-            return;
-        }
+    if (g_gameSettings.local != 0 && PlayerOverlay_Covers(&((const GameplayCamera *)resource)->overlay)) {
+        return;
     }
     state = ((SharedPlayer *)actor)->selectedWeapon;
     one = 1;

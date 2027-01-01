@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The native file pickers and the first run screen loop: while com_noDialog refuses them they return false at once and
  * never reach the OS dialog, a path that does not fit is refused, and a quit during a dialog stays on the event queue
- * while a late answer is still safe. The install screen lists the supported versions one a line and takes the window out of
- * fullscreen before the picker can open. The SDL dialog call is wrapped, so no desktop portal is needed. */
+ * while a late answer is still safe. A dialog left open past the hang watchdog's limit is no hang. The install screen
+ * lists the supported versions one a line and takes the window out of fullscreen before the picker can open. The SDL
+ * dialog call is wrapped, so no desktop portal is needed. */
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_dialog.h>
 #include <stdio.h>
@@ -10,6 +11,7 @@
 
 #include "packaging/native/inst.h"
 #include "qcommon/com_format.h"
+#include "sys/sys_crash.h"
 #include "sys/sys_first_run.h"
 #include "sys/sys_prepack.h"
 #include "sys/sys_public.h"
@@ -20,12 +22,24 @@ static const char *answer;
 static bool answer_late;
 static SDL_DialogFileCallback late_callback;
 static void *late_userdata;
+static bool answer_slow;
+static SDL_Thread *slow_thread;
+/* Longer than the one second hang limit the slow dialog runs under. */
+enum { SLOW_ANSWER_MS = 2000 };
 
 static void check(bool ok, const char *what) {
     if (!ok) {
         (void)fprintf(stderr, "FAIL: %s\n", what);
         ++failures;
     }
+}
+
+static int SDLCALL answer_slowly(void *unused) {
+    (void)unused;
+    SDL_Delay(SLOW_ANSWER_MS);
+    const char *const picked[] = {"/tmp/pick.z64", nullptr};
+    late_callback(late_userdata, picked, -1);
+    return 0;
 }
 
 /* The wrapped SDL call: counts the dialogs and answers like a user who picked answer, or cancelled when it is null. A
@@ -46,6 +60,13 @@ void fake_dialog(SDL_DialogFileCallback callback, void *userdata, SDL_Window *wi
         late_userdata = userdata;
         SDL_Event quit = {.type = SDL_EVENT_QUIT};
         check(SDL_PushEvent(&quit), "the quit is queued");
+        return;
+    }
+    if (answer_slow) {
+        late_callback = callback;
+        late_userdata = userdata;
+        slow_thread = SDL_CreateThread(answer_slowly, "slow-answer", nullptr);
+        check(slow_thread != nullptr, "the slow answer starts");
         return;
     }
     const char *const picked[] = {answer, nullptr};
@@ -144,6 +165,18 @@ static void quit_during_a_dialog(void) {
     SDL_FlushEvents(SDL_EVENT_FIRST, SDL_EVENT_LAST);
 }
 
+/* The real watchdog: a dialog that outlasts its limit would end this process with SIGABRT. */
+static void slow_dialog_is_no_hang(void) {
+    char path[256];
+    answer_slow = true;
+    Sys_CrashWatchHangs(1, nullptr);
+    Sys_CrashFrame();
+    check(Sys_PickRomDialog(path, sizeof path) && !strcmp(path, "/tmp/pick.z64"), "a slow pick is returned");
+    Sys_CrashWatchHangs(0, nullptr);
+    answer_slow = false;
+    SDL_WaitThread(slow_thread, nullptr);
+}
+
 static const InstDump dumps[] = {
     {.label = "USA v1.1", .cart = "NRWE", .revision = 1, .supported = true},
     {.label = "USA v1.0", .cart = "NRWE", .revision = 0, .supported = true},
@@ -201,6 +234,7 @@ int main(void) {
     pickers();
     long_paths();
     quit_during_a_dialog();
+    slow_dialog_is_no_hang();
     catalog_names();
     first_run_loop();
     SDL_Quit();

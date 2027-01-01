@@ -67,10 +67,6 @@ bool TrialDrawer_Shows(void) {
     return s_drawer.out || s_drawer.at < s_drawer.takes;
 }
 
-bool TrialDrawer_Stands(void) {
-    return s_drawer.out && s_drawer.at >= s_drawer.takes;
-}
-
 float TrialDrawer_Shift(void) {
     return TRIAL_DRAWER_TRAVEL * (1.0f - share_out());
 }

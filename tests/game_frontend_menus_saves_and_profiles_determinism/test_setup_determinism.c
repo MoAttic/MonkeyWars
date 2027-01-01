@@ -186,6 +186,10 @@ int G_PauseOpenMatchStart(void) {
     det_text(s_det, "match start");
     return MOTECH_OK;
 }
+int G_PauseOpenMatchup(void) {
+    det_text(s_det, "match start");
+    return MOTECH_OK;
+}
 
 /* No engine runs, a match may seat a warrior in every seat, and every other option the pages read is off. */
 MoTechEngine *Sys_Engine(void) {

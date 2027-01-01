@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A game with no Trials run, for the tests that run the menus or a match and link none of code/game/src/TRIALS. The play mode of a run
  * is never set there, so none of these is reached but the reads that ask whether a run exists. A test with NO_RUN_BEGINS starts one
- * itself, and one with NO_RUN_MAP says who stands on the map of a run and in which arena. */
+ * itself, and one with NO_RUN_MAP says who stands on the map of a run and in its matchup and in which arena. No other test has a matchup. */
+#include "PORT/TRIAL_MATCHUP.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "motech/status.h"
@@ -12,6 +13,12 @@ TrialsRun *TrialsFlow_Run(void) {
 }
 int TrialsFlow_Level(void) {
     return -1;
+}
+void Matchup_Seat(void) {}
+void Matchup_Leave(void) {}
+const struct Shared_PlayerSettingsRecord *Matchup_Fighter(int corner) {
+    (void)corner;
+    return nullptr;
 }
 #endif
 int TrialsFlow_NewRun(void) {
@@ -100,6 +107,9 @@ int TrialsFlow_LeaveMatch(void) {
     return TRIALS_OWNER_SUBMENU;
 }
 Preset *TrialsMatch_Start(void) {
+    return nullptr;
+}
+Preset *TrialsMatch_Look(void) {
     return nullptr;
 }
 void TrialsMatch_SeatOthers(void) {

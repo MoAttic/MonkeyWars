@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module A list of eight Trials, more than the page shows at once and the last of them disabled, and the map of a run, for the tests
+ * @module A matchup of two players with two rivals, a list of eight Trials, more than the page shows at once and the last of them disabled, and the map of a run, for the tests
  * that draw the real Trials pages with no game behind them.
  * Include it in one source file of a test.
  */
@@ -8,7 +8,13 @@
 #define FAKE_TRIALS_H
 
 #include "../code/ui/screens/trial_map.h"
+#include "../code/ui/screens/trial_matchup.h"
 #include "../code/ui/screens/trials_screens.h"
+
+int G_TrialMatchup(TrialMatchup *matchup) {
+    *matchup = (TrialMatchup){.side = {{2, {{"TUROK", 35, 1, true}, {"MANTID DRONE", 36, 2, true}}}, {2, {{"JUGGERNAUT", 37, 0, true}, {"LORD OF THE DEAD", 38, 0, true}}}}};
+    return 0;
+}
 
 int G_TrialsList(TrialsList *list) {
     *list = (TrialsList){.count = 8};

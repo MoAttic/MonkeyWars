@@ -15,7 +15,7 @@
 #include "qcommon/com_format.h"
 
 /** The slots of a rack, and the pages that can wear the console: every options page and every player page. */
-enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 * CONSOLE_FIGHTER_NODES, ROOT_PAGES = CONSOLE_FRAME_PAGES + 3 };
+enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = CONSOLE_CREW_NODES + 1, ROOT_PAGES = CONSOLE_FRAME_PAGES + 3 };
 
 /** One page on the glass. A page that closes and the one that follows it are drawn at once, so each keeps its own nodes. */
 typedef struct WrappedPage {
@@ -31,9 +31,9 @@ typedef struct WrappedPage {
 
 static ConsoleFrame s_frame;
 static WrappedPage s_wrapped[WRAPPED_PAGES];
-/** The image keys of the archive pictures the bays show, by record, and those of the pack weapons in the slots of both racks. */
+/** The image keys of the archive pictures the bays show, by record, and those of the pack weapons in the slots of the rack. */
 static char s_keys[256][8];
-static char s_arms_keys[2][RACK_SLOTS][16];
+static char s_arms_keys[RACK_SLOTS][16];
 /** The glass of the page and the steel around it. */
 static const MwuiNode k_glass[] = {PAGE_SETUP_GLASS};
 /** The narrow bar. */
@@ -118,52 +118,74 @@ int ConsoleFrame_BayParts(MwuiNode *out, int count, const MwuiNode *parts, int p
     return count;
 }
 
-int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, int badges) {
-    static const char *const plates[2][RACK_SLOTS] = {UI_ART_PLATES_LEFT_UPPER, UI_ART_PLATES_LEFT_LOWER};
-    static const float edges[2][RACK_SLOTS + 1] = {{13, 27, 40, 53, 67, 81, 95}, {126, 139, 153, 166, 180, 194, 208}};
-    const float *edge = edges[lower];
+int ConsoleFrame_Rack(MwuiNode *out, int count, const int *badge, int badges) {
+    static const char *const plates[RACK_SLOTS] = UI_ART_PLATES_LEFT_UPPER;
+    static const float edge[RACK_SLOTS + 1] = {13, 27, 40, 53, 67, 81, 95};
 
-    const MwuiCells rack = lower ? (MwuiCells){52, 126, 33, 81} : (MwuiCells){52, 13, 33, 83};
-    out[count++] = rack_picture(lower ? UI_ART_RACK_LEFT_LOWER : UI_ART_RACK_LEFT_UPPER, rack);
+    out[count++] = rack_picture(UI_ART_RACK_LEFT_UPPER, (MwuiCells){52, 13, 33, 83});
     for (int slot = 0; slot < RACK_SLOTS; slot++) {
         const bool item = slot < badges && slot < CONSOLE_FRAME_BADGES;
         const char *key = item ? record_key(badge[slot]) : nullptr;
         if (item && badge[slot] >= PACK_PICTURE_FIRST && badge[slot] <= PACK_PICTURE_LAST) {
-            UI_BadgeKey(badge[slot], s_arms_keys[lower][slot]);
-            key = s_arms_keys[lower][slot];
+            UI_BadgeKey(badge[slot], s_arms_keys[slot]);
+            key = s_arms_keys[slot];
         }
         out[count++] = item ? rack_picture(key, (MwuiCells){57, edge[slot] + 2, 26, 10})
-                            : rack_picture(plates[lower][slot], (MwuiCells){52, edge[slot], 33, edge[slot + 1] - edge[slot]});
+                            : rack_picture(plates[slot], (MwuiCells){52, edge[slot], 33, edge[slot + 1] - edge[slot]});
     }
     return count;
 }
 
-int ConsoleFrame_Fighter(MwuiNode *out, int count, const ConsoleFighter *fighter) {
-    static const MwuiCells racked[2] = {CONSOLE_BAY_FIGHTER, CONSOLE_BAY_SECOND}, wide[2] = {CONSOLE_BAY_WIDE, CONSOLE_BAY_WIDE_SECOND};
-    const int player = fighter->lower ? 1 : 0;
-    if (!fighter->wide) {
-        out[count++] = ConsoleFrame_Bay(fighter->id, racked[player]);
-        return ConsoleFrame_Rack(out, count, fighter->lower, fighter->loadout->badge, fighter->loadout->badges);
+/** Adds the window on a fighter with no rack. It keeps its width in every shape of the page. */
+static void add_plain_bay(MwuiNode *out, int *count, const ConsoleCrew *crew, int player, MwuiCells bay) {
+    out[*count] = ConsoleFrame_Bay(crew->id[player], bay);
+    out[*count].grow = (MwuiGrow){0};
+    out[(*count)++].floats = crew->floats;
+}
+
+/** Adds the number of a player over the window. */
+static void add_number(MwuiNode *out, int *count, int player, MwuiCells bay) {
+    SeatBadge_Build(bay, false, Seat_Colour((uint32_t)player), player + 1, &out[*count]);
+    *count += SEAT_BADGE_NODES;
+}
+
+int ConsoleFrame_Crew(MwuiNode out[CONSOLE_CREW_NODES], const ConsoleCrew *crew) {
+    static const MwuiCells racked = CONSOLE_BAY_FIGHTER, wide = CONSOLE_BAY_WIDE;
+    static const MwuiCells shared[CONSOLE_FRAME_FIGHTERS] = {CONSOLE_BAY_SHARED, CONSOLE_BAY_SHARED_SECOND};
+    static constexpr float LINE = 0.5f; /* the cells of the line between two fighters */
+    enum { LINE_RGB = 0x8A919C };
+    static_assert(CONSOLE_CREW_NODES == CONSOLE_FRAME_FIGHTERS * (1 + SEAT_BADGE_NODES) + 1 && CONSOLE_CREW_NODES >= 1 + CONSOLE_RACK_NODES,
+                  "two fighters and a fighter beside a rack both fit");
+    int count = 0;
+    if (crew->fighters == CONSOLE_FRAME_FIGHTERS) {
+        for (int i = 0; i < CONSOLE_FRAME_FIGHTERS; i++) {
+            add_plain_bay(out, &count, crew, i, shared[i]);
+        }
+        for (int i = 0; i < CONSOLE_FRAME_FIGHTERS; i++) {
+            add_number(out, &count, i, shared[i]);
+        }
+        out[count++] = (MwuiNode){.kind = MWUI_FILL, .rgb = LINE_RGB, .cells = {shared[1].x - 0.5f * LINE, shared[1].y, LINE, shared[1].h}};
+        return count;
     }
-    static_assert(1 + SEAT_BADGE_NODES <= CONSOLE_FIGHTER_NODES, "a fighter with no rack has room for its number");
-    out[count] = ConsoleFrame_Bay(fighter->id, wide[player]);
-    out[count++].grow = (MwuiGrow){0}; /* it has all of the window in every shape of the page */
-    SeatBadge_Build(wide[player], false, Seat_Colour((uint32_t)player), player + 1, &out[count]);
-    return count + SEAT_BADGE_NODES;
+    if (crew->wide) {
+        add_plain_bay(out, &count, crew, 0, wide);
+        add_number(out, &count, 0, wide);
+        return count;
+    }
+    out[count] = ConsoleFrame_Bay(crew->id[0], racked);
+    out[count++].floats = crew->floats;
+    return ConsoleFrame_Rack(out, count, crew->loadout->badge, crew->loadout->badges);
 }
 
 /**
- * Builds the two bays: the turning fighter above, and below it the window on the arena or the second fighter.
+ * Builds the two bays: the turning fighters above, and below them the window on the arena.
  * @param out Receives the nodes.
  * @return How many there are.
  */
 static int build_bays(MwuiNode out[BAY_NODES]) {
-    int count = ConsoleFrame_Fighter(out, 0, &(ConsoleFighter){.wide = s_frame.wide, .loadout = &s_frame.loadout[0]});
-    if (s_frame.fighters == 1) {
-        out[count++] = ConsoleFrame_Bay(0, (MwuiCells)CONSOLE_BAY_ARENA);
-        return count;
-    }
-    return ConsoleFrame_Fighter(out, count, &(ConsoleFighter){.lower = true, .wide = s_frame.wide, .loadout = &s_frame.loadout[1]});
+    const int count = ConsoleFrame_Crew(out, &(ConsoleCrew){.fighters = s_frame.fighters, .wide = s_frame.wide, .loadout = &s_frame.loadout});
+    out[count] = ConsoleFrame_Bay(0, (MwuiCells)CONSOLE_BAY_ARENA);
+    return count + 1;
 }
 
 void ConsoleFrame_Set(const ConsoleFrame *frame) {

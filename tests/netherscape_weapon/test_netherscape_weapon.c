@@ -121,7 +121,7 @@ static void shows(int seat, s32 weapon) {
     static TrialsCatalog catalog;
     int carried[CONSOLE_FRAME_BADGES];
     const int picture = Results_GetWeaponIconValue(weapon);
-    Test_Check(TrialsFlow_Catalog(&catalog) == MOTECH_OK && catalog.loadout[seat].badges == 0, "the map shows no weapon beside a fighter");
+    Test_Check(TrialsFlow_Catalog(&catalog) == MOTECH_OK && catalog.loadout.badges == 0, "the map shows no weapon beside a fighter");
     Test_Check(Menu_TrialLoadout(seat, carried, CONSOLE_FRAME_BADGES) == 1 && carried[0] == picture,
                "the fighter carries the drawn weapon alone, whatever an earlier match left");
 }

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* What the game says about a room of a Trials run: its name and its mode in the drawer over the map, and the lines over the flythrough of its
+/* What the game says about a room of a Trials run: its name and its mode in the preview beside the map, and the lines over the flythrough of its
  * arena. The real flow, map page and flythrough run over the game library. The level names, the pack arena, the models and the
  * screen registry are stand ins, and the rooms are written into a started run. */
 #include <stdio.h>
@@ -7,12 +7,14 @@
 #include <string.h>
 
 #include "COMMON/LEVEL_GOAL.H"
+#include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/STATERECAT91.H"
+#include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "PORT/QUICKMATCH.H"
 #include "SCENE/LEVEL_SECTIONS.H"
 #include "TRIALS/TRIALS_FLOW.H"
@@ -28,6 +30,7 @@
 
 extern void Scene_ShowResultsGoal(void);
 extern struct Preset *g_currentStagePreset;
+extern struct ResultsOptionEntry g_trialCatalogueStages[];
 
 enum { MODE_ONE_PLAYER = 1, LINES = 5, LINE_BYTES = 40 };
 
@@ -78,17 +81,17 @@ typedef struct Case {
 
 static const Case cases[] = {
     {{.kind = TRIALS_MATCH, .level = 1, .mode = TRIALS_BLOODLUST, .goal = 6, .minutes = 5},
-     "CATHEDRAL", "BLOODLUST", {"CATHEDRAL", "BLOODLUST", "acquire 6 frags", "in 5 minutes or less"}},
+     "CATHEDRAL", "BLOOD LUST", {"CATHEDRAL", "BLOODLUST", "acquire 6 frags", "in 5 minutes or less"}},
     {{.kind = TRIALS_MATCH, .level = 1, .mode = TRIALS_BLOODLUST, .goal = 1, .minutes = 1},
-     "CATHEDRAL", "BLOODLUST", {"CATHEDRAL", "BLOODLUST", "acquire 1 frag", "in 1 minute or less"}},
+     "CATHEDRAL", "BLOOD LUST", {"CATHEDRAL", "BLOODLUST", "acquire 1 frag", "in 1 minute or less"}},
     {{.kind = TRIALS_MATCH, .level = 1, .mode = TRIALS_FRAG_TAG, .goal = 1, .minutes = 2},
      "CATHEDRAL", "FRAG TAG", {"CATHEDRAL", "FRAG TAG", "tag the monkey 1 time", "in 2 minutes or less"}},
     {{.kind = TRIALS_BONUS, .level = 1, .mode = TRIALS_FRAG_TAG, .goal = 3, .minutes = 5},
      "CATHEDRAL", "FRAG TAG BONUS", {"CATHEDRAL", "FRAG TAG BONUS", "tag the monkey 3 times", "in 5 minutes or less"}},
     {{.kind = TRIALS_BONUS, .level = 1, .mode = TRIALS_BLOODLUST, .goal = 6},
-     "CATHEDRAL", "BLOODLUST BONUS", {"CATHEDRAL", "BLOODLUST BONUS", "acquire 6 frags"}},
+     "CATHEDRAL", "BLOOD LUST BONUS", {"CATHEDRAL", "BLOODLUST BONUS", "acquire 6 frags"}},
     {{.kind = TRIALS_CHALLENGE, .level = 1, .mode = TRIALS_BLOODLUST, .goal = 18, .minutes = 5},
-     "CATHEDRAL", "BLOODLUST CHALLENGE", {"CATHEDRAL", "BLOODLUST CHALLENGE", "acquire 18 frags", "in 5 minutes or less"}},
+     "CATHEDRAL", "BLOOD LUST CHALLENGE", {"CATHEDRAL", "BLOODLUST CHALLENGE", "acquire 18 frags", "in 5 minutes or less"}},
     {{.kind = TRIALS_CHALLENGE, .level = 1, .mode = TRIALS_TEAM, .goal = 10, .minutes = 5},
      "CATHEDRAL", "TEAM CHALLENGE", {"CATHEDRAL", "TEAM BLOODLUST CHALLENGE", "acquire 10 team frags", "in 5 minutes or less"}},
     /* The arenas of the four bosses of the cartridge, in a room with no boss. */
@@ -111,7 +114,7 @@ static const Case cases[] = {
      {"THE LONG YARD OF THE FIXTURE PACK, NO 1", "MINI-BOSS", "defeat THE LONGEST NAMED WARDEN OF ALL ", "in 10 minutes or less",
       "with 3 lives"}},
     {{.kind = TRIALS_MATCH, .level = PACK_LEVEL_FIRST, .mode = TRIALS_BLOODLUST, .goal = 6, .minutes = 5},
-     "THE LONG YARD OF THE FIXTURE PACK, NO 1", "BLOODLUST",
+     "THE LONG YARD OF THE FIXTURE PACK, NO 1", "BLOOD LUST",
      {"THE LONG YARD OF THE FIXTURE PACK, NO 1", "BLOODLUST", "acquire 6 frags", "in 5 minutes or less"}},
 };
 
@@ -135,7 +138,7 @@ static void check_words(void) {
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         const Case *want = &cases[i];
         enter(&want->room);
-        Test_Check(strcmp(G_TrialsName(), want->name) == 0, "the drawer names the arena or the boss alone");
+        Test_Check(strcmp(G_TrialsName(), want->name) == 0, "the preview names the arena or the boss alone");
         Test_Check(strcmp(G_TrialsMode(), want->mode) == 0, want->mode);
 
         Scene_ShowResultsGoal();
@@ -149,10 +152,15 @@ static void check_words(void) {
     }
 }
 
-/* A play mode with no rooms says no mode, whatever run was left. */
+/* The Trials of the cartridge say the match type of the stage under the cursor, whatever run was left. */
 static void check_other_modes(void) {
+    static const char *const words[] = {"CAPTURE THE FLAG", "FRAG TAG", "BLOOD LUST", "TEAM BLOOD LUST"};
     g_gameSettings.controllerMode = MODE_ONE_PLAYER;
-    Test_Check(G_TrialsMode()[0] == '\0', "the Trials of the cartridge say no mode");
+    for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
+        g_trialCatalogue.selection = i;
+        const int kind = g_trialCatalogueStages[i].first;
+        Test_Check(kind >= 0 && kind < 4 && strcmp(G_TrialsMode(), words[kind]) == 0, "a stage of the mission tree says its mode");
+    }
     g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
     TrialsFlow_Run()->phase = TRIALS_PHASE_NONE;
     Test_Check(G_TrialsMode()[0] == '\0' && TrialsFlow_ModeTitle()[0] == '\0' && TrialsFlow_Room() == nullptr, "no run has no mode");

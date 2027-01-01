@@ -67,7 +67,7 @@ int UI_ScreenClose(int owner) {
     s_depth--;
     return MOTECH_OK;
 }
-int G_PauseOpenMatchStart(void) {
+int G_PauseOpenMatchup(void) {
     s_starts++;
     return MOTECH_OK;
 }
@@ -170,15 +170,16 @@ static int empty_column(const TrialsRun *run, int seat) {
 
 /* ---- a room -------------------------------------------------------------------------------------------------------------- */
 
-/** Taps a room: the first tap shows it in the drawer, the second one starts it. */
-static void tap_twice(const TrialsRun *run, int starts) {
+/** Taps a room, which goes on at once and never touches the drawer. */
+static void tap_once(const TrialsRun *run, int starts) {
     const int room = TRIALS_ID_ROOM_FIRST + run->at;
-    Test_Check(act(MWUI_ACT_ACTIVATE, room, 0) == MOTECH_OK && s_starts == starts && TrialDrawer_IsOut(), "a first tap shows the room and starts nothing");
-    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !TrialDrawer_IsOut() && top() == TRIALS_OWNER_CATALOG, "back hides it and stays on the map");
-    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_DRAWER, 0) == MOTECH_OK && s_starts == starts, "a drawer on its way in starts nothing");
-    Test_Check(act(MWUI_ACT_ACTIVATE, room, 0) == MOTECH_OK && s_starts == starts && s_opened == 0, "a tap shows it again");
-    Test_Check(act(MWUI_ACT_ACTIVATE, starts % 2 == 0 ? room : TRIALS_ID_DRAWER, 0) == MOTECH_OK && s_opened == 0 && s_starts == starts + 1,
-               "and the next one, on the room or on the drawer, starts it at once");
+    Test_Check(act(MWUI_ACT_ACTIVATE, room, 0) == MOTECH_OK && s_starts == starts + 1 && s_opened == 0 && !TrialDrawer_IsOut(), "one tap on a room goes on to its match");
+}
+
+/** Brings the pointer onto a row. */
+static int hover(int id) {
+    const MwuiAction action = {.kind = MWUI_ACT_FOCUS, .id = id, .hovers = true};
+    return G_MenuTrialsAction(top(), &action);
 }
 
 /** Starts a climb whose start opens two branches or more, and wins that start, so there are two rooms to choose from. */
@@ -193,31 +194,33 @@ static TrialsRun *climb_to_branches(TrialsRoom *won_start) {
     return run;
 }
 
-/** With the drawer out, a tap on another room shows that one, and a step to it does too. */
-static void another_room_shows_first(void) {
+/** A step and the pointer choose a room, and a tap on any open room goes on to that one, with the drawer out and away. */
+static void every_room_is_one_tap_away(void) {
     TrialsRoom start;
     const TrialsRun *run = climb_to_branches(&start);
     const int first = TRIALS_ID_ROOM_FIRST + start.open[0], second = TRIALS_ID_ROOM_FIRST + start.open[1];
-    Test_Check(act(MWUI_ACT_FOCUS, first, 0) == MOTECH_OK && !TrialDrawer_IsOut(), "a step opens no drawer");
-    Test_Check(act(MWUI_ACT_ACTIVATE, second, 0) == MOTECH_OK && TrialDrawer_IsOut() && run->at == start.open[1] && s_starts == 0, "a tap on another room shows it");
-    Test_Check(act(MWUI_ACT_ACTIVATE, first, 0) == MOTECH_OK && TrialDrawer_IsOut() && run->at == start.open[0] && s_starts == 0, "and so does one with the drawer out");
-    Test_Check(act(MWUI_ACT_FOCUS, second, 0) == MOTECH_OK && TrialDrawer_IsOut() && s_starts == 0, "a step keeps it out");
-    Test_Check(act(MWUI_ACT_ACTIVATE, second, 0) == MOTECH_OK && s_starts == 1, "and shows the room, so the next tap goes on");
+    Test_Check(act(MWUI_ACT_FOCUS, first, 0) == MOTECH_OK && run->at == start.open[0], "a step chooses a room");
+    Test_Check(hover(second) == MOTECH_OK && run->at == start.open[1] && s_starts == 0 && !TrialDrawer_IsOut(), "the pointer does too, and opens nothing");
+    Test_Check(act(MWUI_ACT_ACTIVATE, first, 0) == MOTECH_OK && run->at == start.open[0] && s_starts == 1, "a tap on another room goes on to that one");
+    Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_PULL, 0) == MOTECH_OK && TrialDrawer_IsOut(), "the strap pulls the drawer out");
+    Test_Check(hover(second) == MOTECH_OK && TrialDrawer_IsOut() && run->at == start.open[1], "it stays out for the pointer");
+    Test_Check(act(MWUI_ACT_ACTIVATE, second, 0) == MOTECH_OK && s_starts == 2 && TrialDrawer_IsOut(), "and a tap goes on with it out as well");
+    Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && !TrialDrawer_IsOut() && top() == TRIALS_OWNER_CATALOG, "back puts it away and stays on the map");
 }
 
-/** A room starts its match with nothing but its drawer before it, on the first level and with a full bag and arsenal on the second one. */
+/** A room goes on to its match with nothing before it, on the first level and with a full bag and arsenal on the second one. */
 static void rooms_start_at_once(void) {
     for (int seats = 1; seats <= 2; seats++) {
         TrialsRun *run = climb(7, seats, FIGHTER);
         Test_Check(run->arsenal != 0, "the start is in the arsenal");
         Test_Check(act(MWUI_ACT_FOCUS, TRIALS_ID_ROOM_FIRST + run->at, 0) == MOTECH_OK && s_opened == 0, "the cursor opens nothing");
-        tap_twice(run, 0);
+        tap_once(run, 0);
         G_TrialsMapClosed(); /* the match begins */
         const TrialsResult won = {.won = true};
         Test_Check(TrialsRun_Enter(run) == MOTECH_OK && TrialsRun_Finish(run, &won) == MOTECH_OK, "the first level is won");
         run->arsenal = 0xFFFE;
         memset(run->bag, 1, sizeof run->bag);
-        tap_twice(run, 1);
+        tap_once(run, 1);
         Test_Check(!was_opened(UI_SELECT_OWNER_EQUIPMENT) && !was_opened(UI_SELECT_OWNER_BAG), "with no way round");
     }
 }
@@ -481,8 +484,7 @@ static void map_starts_at_one_node(void) {
     }
 }
 
-/** The strap pulls the drawer out with no room tapped and hides it again, and never starts a match. A tap on a room after that brings the drawer
- * back with that room, and the next one starts it. */
+/** The strap pulls the drawer out and hides it again, and never starts a match. A tap on a room leaves it away. */
 static void strap_pulls_the_drawer(void) {
     TrialsRun *run = climb(13, 1, FIGHTER);
     const int room = TRIALS_ID_ROOM_FIRST + run->at, starts = s_starts;
@@ -491,9 +493,7 @@ static void strap_pulls_the_drawer(void) {
         Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_PULL, 0) == MOTECH_OK && TrialDrawer_IsOut() && on_the_map(), "LOADOUT pulls the drawer out");
         Test_Check(act(MWUI_ACT_ACTIVATE, TRIALS_ID_PULL, 0) == MOTECH_OK && !TrialDrawer_IsOut() && on_the_map(), "HIDE puts it away");
     }
-    Test_Check(act(MWUI_ACT_ACTIVATE, room, 0) == MOTECH_OK && TrialDrawer_IsOut() && s_starts == starts && TRIALS_ID_ROOM_FIRST + run->at == room,
-               "a tap on a room brings it back with that room");
-    Test_Check(act(MWUI_ACT_ACTIVATE, room, 0) == MOTECH_OK && s_starts == starts + 1, "and the next tap starts it");
+    Test_Check(act(MWUI_ACT_ACTIVATE, room, 0) == MOTECH_OK && !TrialDrawer_IsOut() && s_starts == starts + 1, "a tap on a room goes on and pulls nothing");
 }
 
 /** With the drawer out, keys and a pad walk from the room to every row of the list and back. With it away there is no list, and the options input
@@ -542,14 +542,14 @@ static void clicks_reach_the_list(void) {
             const float w = sizes[s][0], h = sizes[s][1];
             TrialDrawer_Shut();
             lay_out(&page, w, h, 0);
-            Test_Check(!has_view(&page, TRIALS_ID_VIEW_PREVIEW) && has_view(&page, TRIALS_ID_VIEW_LOWER) == (seats == 2),
-                       "the arena is not on the map, and the lower window holds the second fighter alone");
+            Test_Check(has_view(&page, TRIALS_ID_VIEW_PREVIEW) && has_view(&page, TRIALS_ID_VIEW_SECOND) == (seats == 2),
+                       "the lower window shows the arena of the room, and a second fighter stands beside the first");
             TrialDrawer_Show();
             for (int tick = 0; TrialDrawer_Step(1.0 / 60.0, mwui_square_columns(w, h, &every)).moved; tick++) {
                 Test_Check(tick < 300, "the drawer comes to rest");
             }
             lay_out(&page, w, h, 0);
-            Test_Check(has_view(&page, TRIALS_ID_VIEW_PREVIEW), "the drawer shows the arena of the room");
+            Test_Check(has_view(&page, TRIALS_ID_VIEW_PREVIEW), "and it still does with the drawer out");
             for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
                 const MwuiRect at = row_of(&page, ids[i])->rect;
                 Test_Check(at.x0 >= 0.0f && at.x1 <= w && at.y0 >= 0.0f && at.y1 <= h, "a row stands in the window");
@@ -563,7 +563,7 @@ static void clicks_reach_the_list(void) {
     }
 }
 
-/** A tap on another room takes the cursor out of the list of the drawer, so the confirm after it starts that room and opens nothing. */
+/** The pointer on another room takes the cursor out of the list of the drawer, so the confirm after it starts that room and opens nothing. */
 static void tap_takes_the_cursor_from_the_list(void) {
     static const int ids[] = {TRIALS_ID_INVENTORY, TRIALS_ID_LOADOUT, TRIALS_ID_OPTIONS};
     static Page page;
@@ -571,16 +571,16 @@ static void tap_takes_the_cursor_from_the_list(void) {
     (void)climb_to_branches(&start);
     const int rooms[] = {TRIALS_ID_ROOM_FIRST + start.open[0], TRIALS_ID_ROOM_FIRST + start.open[1]};
     TrialDrawer_Shut();
-    Test_Check(act(MWUI_ACT_ACTIVATE, rooms[0], 0) == MOTECH_OK && TrialDrawer_IsOut(), "a tap shows a room");
+    Test_Check(hover(rooms[0]) == MOTECH_OK && act(MWUI_ACT_ACTIVATE, TRIALS_ID_PULL, 0) == MOTECH_OK && TrialDrawer_IsOut(), "the drawer is out over a room");
     lay_out(&page, 1280, 960, 0);
     int shown = rooms[0];
     for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
         lay_out(&page, 1280, 960, ids[i]);
         Test_Check(page.nav.focus == ids[i], "the cursor stays in the list over its room");
         shown = shown == rooms[0] ? rooms[1] : rooms[0];
-        Test_Check(act(MWUI_ACT_ACTIVATE, shown, 0) == MOTECH_OK && s_starts == 0, "a tap on another room shows it");
+        Test_Check(hover(shown) == MOTECH_OK && s_starts == 0, "the pointer chooses another room");
         lay_out(&page, 1280, 960, ids[i]); /* the page keeps the cursor it had when it is built anew */
-        Test_Check(page.nav.focus == shown, "and the cursor goes to the tapped room");
+        Test_Check(page.nav.focus == shown, "and the cursor goes to that room");
     }
     const MwuiAction accept = key(&page, MWUI_IN_ACCEPT);
     Test_Check(accept.kind == MWUI_ACT_ACTIVATE && accept.id == shown && act(accept.kind, accept.id, 0) == MOTECH_OK && s_starts == 1 && s_opened == 0,
@@ -600,7 +600,7 @@ int main(void) {
     g_localPlayerProfiles[1].player = -1;
     UI_ScreensTrials();
     rooms_start_at_once();
-    another_room_shows_first();
+    every_room_is_one_tap_away();
     loadout_comes_back();
     racks_of_a_climb_are_packed();
     confirm_never_sticks();

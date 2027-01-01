@@ -32,6 +32,7 @@ enum { PEEK_ROWS = 2, KEY_BYTES = 16 };
 static struct {
     uint64_t climb;
     bool stands; /* a strip was built since the start of the game */
+    bool holds;  /* the camera stays while the cursor moves */
     MapGlide camera, fog;
     float follow, low, high; /* the floor the camera has under the cursor, and the lowest and the highest one of a peek */
     int peek;
@@ -139,11 +140,13 @@ static void take_strip(const TrialMap *map) {
     for (int i = 0; i < map->rooms; i++) {
         focus = map->room[i].number == map->focus ? (float)map->room[i].floor : focus;
     }
+    const bool other = !s_view.stands || s_view.climb != map->climb;
     s_view.low = (float)map->bottom;
     s_view.high = fmaxf((float)map->frontier, s_view.low);
-    s_view.follow = held(focus - FLOORS_UNDER, s_view.low, s_view.high);
+    s_view.holds = s_view.holds && !other;
+    s_view.follow = held(s_view.holds ? s_view.follow : focus - FLOORS_UNDER, s_view.low, s_view.high);
     s_view.fog.aim = (float)map->frontier + SIGHT_FLOORS;
-    if (!s_view.stands || s_view.climb != map->climb) {
+    if (other) {
         s_view.stands = true;
         s_view.climb = map->climb;
         s_view.peek = 0;
@@ -174,7 +177,7 @@ int TrialMap_Build(const TrialMap *map, MwuiNode pages[TRIAL_MAP_PAGES]) {
         }
     }
     const MapGraph graph = {.place = places, .places = map->rooms + PEEK_ROWS, .link = links, .links = count, .pane = pane(), .wheels = true,
-                            .taps = true, .left = TrialDrawer_Glide()};
+                            .hovers = true, .left = TrialDrawer_Glide()};
     if (!MapGraph_Build(&graph, nodes, sizeof nodes / sizeof nodes[0], pages)) {
         (void)fprintf(stderr, "trials: the map of the run does not fit its nodes\n");
     }
@@ -194,6 +197,10 @@ void TrialMap_Peek(int floors) {
 void TrialMap_EndPeek(void) {
     s_view.peek = 0;
     aim();
+}
+
+void TrialMap_Hold(bool holds) {
+    s_view.holds = holds;
 }
 
 int TrialMap_Step(double seconds) {

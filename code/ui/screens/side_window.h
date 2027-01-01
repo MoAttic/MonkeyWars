@@ -20,13 +20,13 @@
 extern "C" {
 #endif
 
-/** The windows. The preview is the upper part of the upper right one. */
+/** The windows. The preview is the upper part of the lower left one. */
 typedef enum SideWindow {
     SIDE_WINDOW_UPPER,
     SIDE_WINDOW_LOWER,
+    SIDE_WINDOW_PREVIEW,
     SIDE_WINDOW_RIGHT_UPPER,
     SIDE_WINDOW_RIGHT_LOWER,
-    SIDE_WINDOW_RIGHT_PREVIEW,
     SIDE_WINDOWS
 } SideWindow;
 
@@ -133,6 +133,12 @@ void SideWindow_Add(SideWindowPage *page, MwuiNode node);
  * @param page The page.
  */
 void SideWindow_AddGlass(SideWindowPage *page);
+
+/**
+ * Adds the glass of an empty window with its four dots.
+ * @param page The page.
+ */
+void SideWindow_AddShutter(SideWindowPage *page);
 
 /**
  * Adds what is behind the glass of a window that has something moving under its page: black, so nothing shows through.

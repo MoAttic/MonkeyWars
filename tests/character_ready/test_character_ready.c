@@ -386,6 +386,10 @@ int G_PauseOpenMatchStart(void) {
     s_starts++;
     return MOTECH_OK;
 }
+int G_PauseOpenMatchup(void) {
+    s_starts++;
+    return MOTECH_OK;
+}
 
 void Frontend_StartQuickmatchPlayers(int humans, int bots);
 void Frontend_StartQuickmatchPlayers(int humans, int bots) {

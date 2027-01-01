@@ -26,14 +26,16 @@ extern "C" {
 #define CONSOLE_BAY_ARENA {18, 128, 66, 79}
 #define CONSOLE_BAY_SECOND {18, 128, 34, 79}
 
-/** The bays of two fighters with no rack beside them, as on every page of The Netherscape: the whole windows of the steel. */
+/** The bay of a fighter with no rack beside it, as the one who climbs The Netherscape alone: the whole upper window of the steel. */
 #define CONSOLE_BAY_WIDE {18, 15, 66, 79}
-#define CONSOLE_BAY_WIDE_SECOND {18, 128, 66, 79}
+/** The bays of two fighters beside a map of the Trials, who share that window, so the lower one is free for the stage. */
+#define CONSOLE_BAY_SHARED {18, 15, 33, 79}
+#define CONSOLE_BAY_SHARED_SECOND {51, 15, 33, 79}
 
-/** The lower window of the drawer over a Trials map (trial_drawer.h), held to the right: the mirror of the arena on the left. */
+/** The lower window of the right console, held to the right: the mirror of the arena on the left. */
 #define CONSOLE_BAY_DRAWER {200, 128, 66, 79}
-/** The arena in the upper window of that drawer over the map of The Netherscape, whose lower window has the list. Its words stand under it. */
-#define CONSOLE_BAY_PREVIEW {200, 15, 66, 44}
+/** The arena of the stage under the cursor of a map of the Trials, in the upper part of the lower window. Its words stand under it. */
+#define CONSOLE_BAY_PREVIEW {18, 128, 66, 44}
 
 /** A box of a page that the game draws into, or beside which a part of the page stands. */
 typedef struct BayView {
@@ -74,13 +76,11 @@ typedef struct BayUnits {
 
 /**
  * Answers where the square with the arena lies on a page.
- * @param node_id MATCH_VIEW_ARENA, TRIALS_ID_VIEW_LOWER, TRIALS_ID_VIEW_DRAWER, TRIALS_ID_VIEW_PREVIEW or PAUSE_VIEW_NOTICE_ARENA.
- * @param narrow Whether the bays of the console keep the width of the cartridge. The drawer always does.
+ * @param node_id MATCH_VIEW_ARENA, TRIALS_ID_VIEW_LOWER, TRIALS_ID_VIEW_PREVIEW, TRIALS_ID_VIEW_MATCHUP or PAUSE_VIEW_NOTICE_ARENA.
+ * @param narrow Whether the bays of the console keep the width of the cartridge. The one between two consoles reads it not.
  * @param target_w Width of the render target in pixels.
  * @param target_h Height of the render target in pixels.
  * @param out Receives the box in target pixels.
- * @behavior TRIALS_ID_VIEW_DRAWER and TRIALS_ID_VIEW_PREVIEW are where the window stands once the drawer is out. They do not move with the
- *           slide.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id that is no such square, or MOTECH_ERR_INVALID as BayView_Box.
  */
 [[nodiscard]] int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_h, MwuiRect *out);

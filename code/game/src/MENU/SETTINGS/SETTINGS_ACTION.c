@@ -22,8 +22,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/GAME_SESSION.H"
-#include "MENU/PAUSELOADOUT.H"
-#include "TRIALS/TRIALS_MATCH.H"
 #include "PORT/CHEATS.H"
 #include "modes/modes.h"
 #include "motech/status.h"
@@ -32,7 +30,6 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
-#include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
 extern void Join_ResetJoinRequestEntries(void);
@@ -131,21 +128,6 @@ static void pause_match_rows_off(int off[4]) {
 }
 
 /**
- * Reads the fighters of a trial, their loadouts and the width of their bays, which its notice shows.
- * @param view Receives them, with no badge for a bay with no seated player.
- */
-static void pause_trial_loadouts(PauseView *view) {
-    int seats[MENU_TRIAL_FIGHTERS];
-    const int seated = Menu_TrialSeats(seats);
-    view->fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1;
-    view->narrow = true; /* as on the map it stands over, whose drawer has its room beside narrow bays */
-    view->wide = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
-    for (int i = 0; i < seated; i++) {
-        view->loadout[i].badges = Menu_TrialLoadout(seats[i], view->loadout[i].badge, CONSOLE_FRAME_BADGES);
-    }
-}
-
-/**
  * Names the place the match of a notice is entered at. A match on a random arena keeps its arena to itself.
  * @param notice PAUSE_NOTICE_*.
  * @param place Receives the name in capitals.
@@ -155,9 +137,6 @@ static void pause_name_place(int notice, char place[PAUSE_PLACE_BYTES]) {
     switch (notice) {
     case PAUSE_NOTICE_GAUNTLET:
         Com_Text(place, PAUSE_PLACE_BYTES, "%s", match->entry == MATCH_ENTRY_RANDOM ? "RANDOM ARENA" : "THE GAUNTLET");
-        break;
-    case PAUSE_NOTICE_TRIAL:
-        Com_Text(place, PAUSE_PLACE_BYTES, "%s", G_TrialsName());
         break;
     default:
         Com_Text(place, PAUSE_PLACE_BYTES, "%s", match->arena);
@@ -191,12 +170,6 @@ void G_PauseSnapshot(PauseView *view) {
     }
     view->notice = G_PauseNoticeKind();
     pause_name_place(view->notice, view->place);
-    view->fighters = 0;
-    view->narrow = view->wide = false;
-    memset(view->loadout, 0, sizeof view->loadout);
-    if (view->notice == PAUSE_NOTICE_TRIAL) {
-        pause_trial_loadouts(view);
-    }
 }
 
 /**

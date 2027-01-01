@@ -152,11 +152,9 @@ static bool pause_snapshot(PauseTree *tree) {
     PauseView view = {0};
     G_PauseSnapshot(&view);
     const bool skip_known = view.skip_row >= PAUSE_SKIP_HIDDEN && view.skip_row <= PAUSE_SKIP_MAP;
-    const bool notice_known = view.notice >= PAUSE_NOTICE_ARENA && view.notice <= PAUSE_NOTICE_TRIAL;
-    const bool fighters_in_range = view.fighters >= 1 && view.fighters <= CONSOLE_FRAME_FIGHTERS;
-    const bool fighters_known = view.notice != PAUSE_NOTICE_TRIAL || fighters_in_range;
-    if (!skip_known || !notice_known || !fighters_known) {
-        (void)fprintf(stderr, "pause: snapshot skip %d notice %d fighters %d\n", view.skip_row, view.notice, view.fighters);
+    const bool notice_known = view.notice >= PAUSE_NOTICE_ARENA && view.notice <= PAUSE_NOTICE_GAUNTLET;
+    if (!skip_known || !notice_known) {
+        (void)fprintf(stderr, "pause: snapshot skip %d notice %d\n", view.skip_row, view.notice);
         return false;
     }
     tree->view = view;
@@ -325,36 +323,8 @@ static const MwuiNode notice_arena_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(
 static const MwuiNode notice_gauntlet_pages[] = {{.kind = MWUI_PAGE, MWUI_CHILDREN(notice_console)},
                                                  {.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_gauntlet)},
                                                  {.kind = MWUI_PAGE, MWUI_CHILDREN(notice_lines)}};
-static const MwuiNode notice_trial_strap[] = {PAGE_STRAP_WORDS("entry.strap")};
 static const MwuiNode notice_arena_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_arena_pages));
 static const MwuiNode notice_gauntlet_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_gauntlet_pages));
-
-/**
- * Builds the notice of a trial: the bays of the map it stands over, a window on the turning fighter, and below it the arena of the trial
- * or, in a trial for two, the second fighter. Each has the rack of their loadout, or its number in The Netherscape.
- * @param view The snapshot, which gives the fighters and their loadouts.
- * @return The root.
- */
-static const MwuiNode *pause_build_trial_notice(const PauseView *view) {
-    static MwuiNode bays[SIDE_WINDOW_ARENA_NODES + 2 * CONSOLE_FIGHTER_NODES], pages[CONSOLE_FRAME_PAGES + 3], root;
-    static_assert(sizeof notice_arena / sizeof notice_arena[0] == SIDE_WINDOW_ARENA_NODES);
-    const ConsoleFighter first = {.id = PAUSE_VIEW_NOTICE_FIGHTER, .wide = view->wide, .loadout = &view->loadout[0]};
-    const ConsoleFighter second = {.id = PAUSE_VIEW_NOTICE_SECOND, .lower = true, .wide = view->wide, .loadout = &view->loadout[1]};
-    int count = ConsoleFrame_Fighter(bays, 0, &first);
-    if (view->fighters == CONSOLE_FRAME_FIGHTERS) {
-        count = ConsoleFrame_Fighter(bays, count, &second);
-    } else {
-        count = ConsoleFrame_BayParts(bays, count, notice_arena, SIDE_WINDOW_ARENA_NODES);
-    }
-    MwuiNode *page = pages + CONSOLE_FRAME_PAGES;
-    ConsoleFrame_Console(CONSOLE_CLOSE_BAR, pages);
-    page[0] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_trial_strap)};
-    page[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
-    page[2] = (MwuiNode){.kind = MWUI_PAGE, .grow = PAGE_MIDDLE_GROWS, MWUI_CHILDREN(notice_lines)};
-    root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
-    root.square = PageConsoleWiden(view->narrow);
-    return &root;
-}
 
 /**
  * Builds the match entry screen, screen 25: ENTERING, the lit name of the place, a blank, then the prompt of every notice. A
@@ -375,9 +345,6 @@ static const MwuiNode *pause_build_start(void *state, int *focus_id) {
         return nullptr;
     }
     *focus_id = PAUSE_ROW_NOTICE_START;
-    if (tree->view.notice == PAUSE_NOTICE_TRIAL) {
-        return pause_build_trial_notice(&tree->view);
-    }
     return tree->view.notice == PAUSE_NOTICE_GAUNTLET ? &notice_gauntlet_root : &notice_arena_root;
 }
 

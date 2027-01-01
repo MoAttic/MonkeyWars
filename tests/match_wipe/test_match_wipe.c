@@ -14,12 +14,15 @@
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/PAUSE_STATE.H"
+#include "PORT/TRIAL_MATCHUP.H"
 #include "MENU/MENU_MODELS.H"
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/title_state.h"
+#include "ui/screens/trial_matchup.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_fade.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -60,8 +63,20 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     return s_cue_answer;
 }
 
+/** The page that waits for its match, and the seats of its Trial: how often they were filled and given back. */
+static int s_waits = PAUSE_SCREEN_START, s_seated, s_left;
+
+void Matchup_Seat(void) {
+    Test_Check(s_notice_opened == 0, "the rivals sit down before the matchup opens");
+    ++s_seated;
+}
+
+void Matchup_Leave(void) {
+    ++s_left;
+}
+
 int UI_ScreenOpen(int owner) {
-    Test_Check(owner == PAUSE_SCREEN_START, "no other page opens");
+    Test_Check(owner == s_waits, "no other page opens");
     ++s_notice_opened;
     return s_open_answer;
 }
@@ -86,7 +101,7 @@ int UI_ScreenClose(int owner) {
     if (owner == COVER_OWNER_MATCH) {
         ++s_wipe_closed;
     } else {
-        Test_Check(owner == PAUSE_SCREEN_START, "the notice closes");
+        Test_Check(owner == s_waits, "the page that waits closes");
         ++s_notice_closed;
     }
     return MOTECH_OK;
@@ -190,37 +205,59 @@ static void quickmatch_has_no_notice(void) {
                "a pack without the whoosh is refused and starts nothing");
 }
 
-/** Every match set up by hand, a Gauntlet and a trial open the notice and wait there: nothing whooshes, wipes or starts before the
+/** Every match set up by hand and a Gauntlet open the notice and wait there: nothing whooshes, wipes or starts before the
  * accept. */
 static void other_starts_wait_at_the_notice(void) {
     static const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
     static const struct {
-        int trial, entry;
-        MenuSweep sweep;
-        int notice;
-    } kinds[] = {{0, MATCH_ENTRY_ARENA, MENU_SWEEP_MATCH, PAUSE_NOTICE_ARENA},
-                 {0, MATCH_ENTRY_GAUNTLET, MENU_SWEEP_MATCH, PAUSE_NOTICE_GAUNTLET},
-                 {1, MATCH_ENTRY_ARENA, MENU_SWEEP_TRIALS, PAUSE_NOTICE_TRIAL}};
+        int entry, notice;
+    } kinds[] = {{MATCH_ENTRY_ARENA, PAUSE_NOTICE_ARENA}, {MATCH_ENTRY_GAUNTLET, PAUSE_NOTICE_GAUNTLET}};
     for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; ++i) {
         reset();
         s_views_closed = s_setups_released = 0;
-        g_gameSettings.controllerMode = (u8)kinds[i].trial;
         s_match.entry = kinds[i].entry;
         Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_notice_opened == 1, "the start opens the notice");
         Test_Check(G_PauseNoticeKind() == kinds[i].notice, "of its own kind");
-        for (int step = 0; step < SWEEP_STEPS(kinds[i].sweep); ++step) {
+        for (int step = 0; step < SWEEP_STEPS(MENU_SWEEP_MATCH); ++step) {
             G_PauseStartTick(MENU_STEP);
         }
         Test_Check(s_cues == 0 && s_cuts == 0 && s_starts == 0 && s_notice_closed == 0, "and nothing starts before the accept");
         Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && s_cues == 1 && s_cuts == 1, "the accept whooshes once");
-        run_out(kinds[i].sweep);
+        run_out(MENU_SWEEP_MATCH);
         Test_Check(s_notice_closed == 1 && Menu_IsQuickmatchMatch() == 0 && s_setups_released == 1, "the match is no Quickmatch");
     }
-    g_gameSettings.controllerMode = 0;
 
     reset();
     s_open_answer = MOTECH_ERR_CONTRACT;
     Test_Check(G_PauseOpenMatchStart() == MOTECH_ERR_CONTRACT && s_starts == 0 && s_cues == 0, "a refused notice starts nothing");
+}
+
+/** A Trial opens its matchup with the rivals seated and waits for ENTER MATCH alone. Back leaves it, and a refused page gives the seats back. */
+static void a_trial_waits_at_its_matchup(void) {
+    static const MwuiAction enter = {.kind = MWUI_ACT_ACTIVATE, .id = MATCHUP_ID_ENTER}, back = {.kind = MWUI_ACT_BACK};
+    static const MwuiAction other = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START}, focus = {.kind = MWUI_ACT_FOCUS, .id = MATCHUP_ID_ENTER};
+    s_waits = TRIALS_OWNER_MATCHUP;
+    reset();
+    s_seated = s_left = s_views_closed = s_setups_released = 0;
+    Test_Check(G_PauseOpenMatchup() == MOTECH_OK && s_notice_opened == 1 && s_seated == 1 && s_left == 0, "the matchup opens with its rivals");
+    for (int step = 0; step < 4 * SWEEP_STEPS(MENU_SWEEP_TRIALS); ++step) {
+        G_PauseStartTick(MENU_STEP);
+    }
+    Test_Check(G_PauseMatchupAction(&other) == MOTECH_OK && G_PauseMatchupAction(&focus) == MOTECH_OK, "another row and the focus are taken");
+    Test_Check(s_cues == 0 && s_cuts == 0 && s_starts == 0 && s_notice_closed == 0, "and nothing starts before ENTER MATCH");
+    Test_Check(G_PauseMatchupAction(&enter) == MOTECH_OK && s_cues == 1 && s_cuts == 1 && s_starts == 0, "which whooshes once");
+    Test_Check(G_PauseMatchupAction(&back) == MOTECH_OK && s_notice_closed == 0, "back during the wipe does nothing");
+    run_out(MENU_SWEEP_TRIALS);
+    Test_Check(s_notice_closed == 1 && Menu_IsQuickmatchMatch() == 0 && s_views_closed == 1, "the match starts once the matchup is closed");
+
+    reset();
+    Test_Check(G_PauseOpenMatchup() == MOTECH_OK && G_PauseMatchupAction(&back) == MOTECH_OK && s_notice_closed == 1 && s_cues == 0 && s_starts == 0,
+               "back closes it and starts nothing");
+    reset();
+    s_left = 0;
+    s_open_answer = MOTECH_ERR_CONTRACT;
+    Test_Check(G_PauseOpenMatchup() == MOTECH_ERR_CONTRACT && s_left == 1, "a refused matchup gives the seats back");
+    s_waits = PAUSE_SCREEN_START;
 }
 
 int main(void) {
@@ -229,6 +266,7 @@ int main(void) {
 
     quickmatch_has_no_notice();
     other_starts_wait_at_the_notice();
+    a_trial_waits_at_its_matchup();
     reset();
     s_views_closed = s_setups_released = 0;
     Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_cues == 0 && s_notice_opened == 1, "opening the notice makes no whoosh");
@@ -284,9 +322,6 @@ int main(void) {
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_GAUNTLET, "a Gauntlet shows its glass");
     s_match.entry = MATCH_ENTRY_ARENA + 3;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "a match shows its arena");
-    s_match.entry = MATCH_ENTRY_GAUNTLET;
-    g_gameSettings.controllerMode = 1;
-    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a trial keeps its fighter, whatever Create Match chose last");
     puts("match wipe: ok");
     return 0;
 }

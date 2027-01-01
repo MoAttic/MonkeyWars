@@ -118,6 +118,7 @@ static inline const MwuiScreen *screen_find(int owner)
         {20055, "Career stats", BACKDROP_ROCK, PAUSE_NONE, 0, CS, 0},
         {20056, "Support", BACKDROP_ROCK, PAUSE_NONE, 0, MWUI_CN, 0},
         {20057, "Netherscape intro", BACKDROP_ROCK, PAUSE_NONE, NEEDS_ANY_BUTTON, CS, 0},
+        {20058, "Trial matchup", BACKDROP_ROCK, PAUSE_NONE, NEEDS_WIDE_RIGHT_BAR, CT, 0},
     };
 #undef CP
 #undef CT

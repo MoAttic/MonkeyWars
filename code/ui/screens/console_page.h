@@ -120,7 +120,7 @@ static inline int PageRingAlpha(int ring, int full) {
 
 /** The sets of consoles the cartridge pages wear, the chrome of a root page. Screens of one set change in place. The map page looks
  * like the setup pages and has a set of its own, so its doors part and shut on the way from the mode page and back. */
-enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_MAPS, PAGE_CHROME_BADGES, PAGE_CHROME_WARRIORS, PAGE_CHROME_CAREER };
+enum { PAGE_CHROME_RACKS = 1, PAGE_CHROME_SETUP, PAGE_CHROME_MAPS, PAGE_CHROME_BADGES, PAGE_CHROME_WARRIORS, PAGE_CHROME_CAREER, PAGE_CHROME_MATCHUP };
 
 /** The narrow bar, held to its side so it slides as a door. The steel of the left console is PAGE_CONSOLE_LEFT (console_steel.h). */
 #define PAGE_CONSOLE_BAR                                                                                                \

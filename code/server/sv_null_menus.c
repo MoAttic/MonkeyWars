@@ -369,6 +369,15 @@ MwuiCells UI_SelectBagCells(int item) {
 }
 
 /**
+ * Holds the camera of the map of a run, which has no picture.
+ *
+ * @param holds Not read.
+ */
+void TrialMap_Hold(bool holds) {
+    (void)holds;
+}
+
+/**
  * Takes a peek at the map of a run, which has no picture.
  *
  * @param floors Not read.

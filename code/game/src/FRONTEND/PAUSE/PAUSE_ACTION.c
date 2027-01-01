@@ -72,7 +72,7 @@ int G_PauseOpen(const Shared_PlayerSettingsRecord *record) {
     ConsoleFrame frame = {.up = true, .narrow = true, .fighters = 1};
     Control_SaveControllerSetup();
     G_PauseReason(MOTECH_PAUSE_MENU, true);
-    frame.loadout[0].badges = UI_Options_GetPauseLoadout(record, frame.loadout[0].badge, CONSOLE_FRAME_BADGES);
+    frame.loadout.badges = UI_Options_GetPauseLoadout(record, frame.loadout.badge, CONSOLE_FRAME_BADGES);
     ConsoleFrame_Set(&frame);
     Menu_ShowPauseFighter(record);
     return UI_ScreenOpen(PAUSE_SCREEN_ROOT);

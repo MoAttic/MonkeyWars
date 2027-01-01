@@ -35,6 +35,13 @@ int TrialsMatch_FillPreset(const TrialsRoom *room, Preset *preset);
  */
 Preset *TrialsMatch_Start(void);
 
+/**
+ * Seeds the match of the room under the cursor, arms its players and fills its preset as TrialsMatch_Start does, and enters nothing: the run
+ * stays on its map and no save is written. TrialsMatch_SeatOthers and TrialsMatch_SeatLooks then seat the same fighters as at the start.
+ * @return The preset, or nullptr when there is no room to enter.
+ */
+Preset *TrialsMatch_Look(void);
+
 /** Seats the ally, after the bots of the match before left and before those of this one sit down. */
 void TrialsMatch_SeatOthers(void);
 

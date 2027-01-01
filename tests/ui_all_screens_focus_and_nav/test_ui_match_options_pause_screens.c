@@ -268,9 +268,7 @@ static void refused_state(void) {
     static const PauseView bad[] = {{.skip_row = -1},
                                     {.skip_row = PAUSE_SKIP_MAP + 1},
                                     {.notice = PAUSE_NOTICE_ARENA - 1},
-                                    {.notice = PAUSE_NOTICE_TRIAL + 1},
-                                    {.notice = PAUSE_NOTICE_TRIAL},
-                                    {.notice = PAUSE_NOTICE_TRIAL, .fighters = CONSOLE_FRAME_FIGHTERS + 1}};
+                                    {.notice = PAUSE_NOTICE_GAUNTLET + 1}};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         UI_ScreenReset();
         g_pause = bad[i];
@@ -281,7 +279,7 @@ static void refused_state(void) {
     g_pause = (PauseView){
         .laps = INT_MAX, .players = INT_MIN, .count = INT_MAX};
     (void)open_alone(PAUSE_SCREEN_MATCH);
-    for (int notice = PAUSE_NOTICE_ARENA; notice <= PAUSE_NOTICE_TRIAL; ++notice) {
+    for (int notice = PAUSE_NOTICE_ARENA; notice <= PAUSE_NOTICE_GAUNTLET; ++notice) {
         g_pause = (PauseView){.notice = notice, .fighters = 1};
         Test_Check(on_a_row(open_alone(PAUSE_SCREEN_START)), "each notice has its prompt row");
     }

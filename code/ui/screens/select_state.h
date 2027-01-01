@@ -155,6 +155,14 @@ typedef struct UI_SelectRing {
     int column[UI_SELECT_SEATS]; /* the ring column that id had then */
 } UI_SelectRing;
 
+/** Where the fighters of the Trials, of a paused match and of its options stand. */
+typedef enum UI_SelectBays {
+    UI_SELECT_BAYS_RACKED, /* in the upper bay, beside a rack */
+    UI_SELECT_BAYS_WIDE,   /* one who has no rack fills the upper window of the steel */
+    UI_SELECT_BAYS_SHARED, /* two share that window */
+    UI_SELECT_BAYS_MATCHUP /* in the four windows of two consoles that face each other, by corner (trial_matchup.h) */
+} UI_SelectBays;
+
 /**
  * What the game side fills and the select trees read.
  * @invariant Every string is NUL terminated. An empty string is a real answer, an unknown key is not.
@@ -183,7 +191,7 @@ typedef struct UI_SelectState {
     UI_SelectTrial trial;
     UI_SelectBag bag;
     bool narrow_bays; /* the fighter bays of the mission tree or of the options console keep one width in every window */
-    bool wide_bays;   /* and those of The Netherscape take the whole window of the steel, as they have no rack */
+    UI_SelectBays bays; /* and where they stand */
     MwuiCells career_bay; /* the window on the fighter of CAREER STATS as the page was last built, in cells */
     bool career_waits;    /* its fighter still loads, so the window shows none */
 } UI_SelectState;

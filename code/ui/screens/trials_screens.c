@@ -21,6 +21,7 @@
 #include "ui/screens/trial_drawer.h"
 #include "ui/screens/trial_drawer_page.h"
 #include "ui/screens/trial_map.h"
+#include "ui/screens/trial_preview.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
@@ -30,8 +31,8 @@ constexpr int TRIALS_TEXT_SIZE = 64;
 
 /* ---- the mission tree, owners 10 and 15 -------------------------------------------------------------------------- */
 
-/** The heading over the map. Words lie over every picture of a page, so it ends short of the drawer in every window and shrinks to
- * its room. */
+/** The heading over the map. Words lie over every picture of a page, so it ends short of the drawer of a run in every window and shrinks
+ * to its room. */
 static const MwuiNode k_tree_words[] = {
     {.kind = MWUI_LABEL, .text_key = "trials.heading", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_LEFT,
      .fits = 1, .hold = MWUI_HOLD_CENTRE_RIGHT, .cells = {106, 8, TRIAL_DRAWER_LEFT - TRIAL_DRAWER_CLEAR - 106, 9}},
@@ -44,6 +45,7 @@ enum {
     TREE_BLACK = TREE_FIRST + TRIAL_TREE_PAGES, /* what is behind the windows of the left console */
     TREE_STEEL,
     TREE_BAYS,
+    TREE_PREVIEW, /* the stage under the cursor, in the lower of them */
     TREE_SHIELD, /* takes the pointer from the stages under the left console */
     TREE_WORDS,
     TREE_STRAP,
@@ -92,28 +94,15 @@ static MwuiNode build_strap(bool run) {
 }
 
 /**
- * Builds the two windows of the left console: the fighters, and dark glass under the one who plays alone. The map glides under them too, so it is
- * cut out of both. On a run a fighter fills the window and has no rack.
+ * Builds the fighters in the upper window of the left console. The map glides under them too, so it is cut out of their windows.
  * @param catalog The map.
  * @return The page.
  */
 static MwuiNode build_bays(const TrialsCatalog *catalog) {
-    static const MwuiNode dark[] = {SIDE_WINDOW_LOWER_GLASS};
-    static_assert(sizeof dark / sizeof dark[0] <= CONSOLE_FIGHTER_NODES, "no more than the second fighter takes");
-    static MwuiNode bays[TRIALS_FIGHTERS * CONSOLE_FIGHTER_NODES];
-    const bool wide = catalog->map != nullptr;
-    const ConsoleFighter first = {.id = TRIALS_ID_VIEW_UPPER, .wide = wide, .loadout = &catalog->loadout[0]};
-    const ConsoleFighter second = {.id = TRIALS_ID_VIEW_LOWER, .lower = true, .wide = wide, .loadout = &catalog->loadout[1]};
-    const int under = ConsoleFrame_Fighter(bays, 0, &first);
-    int count = under;
-    bays[0].floats = 1;
-    if (catalog->fighters == TRIALS_FIGHTERS) {
-        count = ConsoleFrame_Fighter(bays, under, &second);
-        bays[under].floats = 1;
-    } else {
-        count = ConsoleFrame_BayParts(bays, under, dark, sizeof dark / sizeof dark[0]);
-    }
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
+    static MwuiNode bays[CONSOLE_CREW_NODES];
+    const ConsoleCrew crew = {.id = {TRIALS_ID_VIEW_UPPER, TRIALS_ID_VIEW_SECOND}, .fighters = catalog->fighters, .wide = catalog->map != nullptr,
+                              .floats = true, .loadout = &catalog->loadout};
+    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = ConsoleFrame_Crew(bays, &crew)};
 }
 
 /**
@@ -145,6 +134,12 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     pages[TREE_BLACK] = build_black();
     pages[TREE_STEEL] = console[1];
     pages[TREE_BAYS] = build_bays(&catalog);
+    const TrialPreviewWords words = {.name = G_TrialsName(), .mode = G_TrialsMode(), .goal = G_TrialsGoal()};
+    if (words.goal == nullptr) {
+        (void)fprintf(stderr, "trials: the trial under the cursor has no preset\n");
+        return nullptr;
+    }
+    pages[TREE_PREVIEW] = TrialPreview_Build(&words);
     pages[TREE_SHIELD] = build_shield();
     static_assert((int)TRIAL_MAP_PAGES == (int)TRIAL_TREE_PAGES, "the map of a run takes the pages of the tree");
     int page = TREE_DRAWER, room = 0;
@@ -153,7 +148,7 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     if (catalog.map != nullptr) {
         room = TrialMap_Build(catalog.map, &pages[TREE_FIRST]);
         clear_stage(&pages[TREE_FIRST + MAP_PAGE_ROWS], room);
-        /* A tap chooses a room with no move of the cursor, so one left in the list of the room before goes to the new one. */
+        /* The pointer chooses a room from the list too, so a cursor left in the list of the room before goes to the new one. */
         const bool stays = room == listed_room && TrialDrawer_IsOut() && TrialDrawerPage_Lists(*focus_id);
         *focus_id = stays ? *focus_id : room;
         listed_room = room;
@@ -162,17 +157,12 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
         *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
         clear_stage(&pages[TREE_FIRST + MAP_PAGE_ROWS], *focus_id);
     }
-    if (TrialDrawer_Shows()) {
-        const TrialDrawerWords words = {.name = G_TrialsName(), .mode = G_TrialsMode(), .goal = G_TrialsGoal(), .room = room};
-        if (words.goal == nullptr) {
-            (void)fprintf(stderr, "trials: the trial under the cursor has no preset\n");
-            return nullptr;
-        }
-        TrialDrawerPage_Build(&words, &pages[page]);
+    if (catalog.map != nullptr && TrialDrawer_Shows()) {
+        TrialDrawerPage_Build(room, &pages[page]);
         page += TRIAL_DRAWER_PAGES;
     }
     root = (MwuiNode)PAGE_SETUP_ROOT(.children = pages, .child_count = page);
-    root.square = PageConsoleWiden(true); /* the drawer has its room beside narrow bays */
+    root.square = PageConsoleWiden(true); /* the drawer of a run has its room beside narrow bays */
     return &root;
 }
 

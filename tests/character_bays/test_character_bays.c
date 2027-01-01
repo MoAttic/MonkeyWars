@@ -528,7 +528,7 @@ static void check_draw(void) {
     static ModelPreview upper, lower;
     frame(&upper, 1.0f);
     frame(&lower, 1.0f);
-    Menu_ShowTreeFighters((BayFighter){&upper, 0}, (BayFighter){&lower, 0});
+    Menu_ShowTreeFighters((const BayFighter[BAY_CORNERS]){[0] = {&upper, 0}, [2] = {&lower, 0}});
     s_top = 3;
     reset();
     Menu_DrawCharacterPreviews(true);
@@ -537,7 +537,7 @@ static void check_draw(void) {
     reset();
     Menu_DrawCharacterPreviews(false);
     Test_Check(s_fills == 2 && s_portraits == 0, "the bays are black while the pictures of the page still fade in");
-    Menu_ShowTreeFighters((BayFighter){&upper, PACK_CHARACTER_FIRST}, (BayFighter){0});
+    Menu_ShowTreeFighters((const BayFighter[BAY_CORNERS]){{&upper, PACK_CHARACTER_FIRST}});
     reset();
     Menu_DrawCharacterPreviews(true);
     Test_Check(s_looks.count == 1 && s_looks.number == PACK_CHARACTER_FIRST && s_looks.seat == 0 && s_portraits == 0 && s_fills == 1,
@@ -562,7 +562,7 @@ static void check_draw(void) {
     Menu_DrawCharacterPreviews(true);
     Test_Check(!s_select.career_waits && s_looks.count == 1 && s_looks.state.slides, "until it is there");
 
-    Menu_ShowTreeFighters((BayFighter){0}, (BayFighter){0});
+    Menu_ShowTreeFighters((const BayFighter[BAY_CORNERS]){{0}});
     reset();
     Menu_DrawCharacterPreviews(true);
     Test_Check(s_looks.count == 0 && s_portraits == 0 && s_fills == 0, "bays with no fighter draw nothing");

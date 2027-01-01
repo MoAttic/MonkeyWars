@@ -360,9 +360,6 @@ static void check_notice(void) {
                "the first selection alone is the gauntlet");
     s_match.entry = INT_MAX;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_ARENA, "any other selection is an arena");
-    g_gameSettings.controllerMode = 1;
-    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a one player match is a trial, which has its own notice");
-    g_gameSettings.controllerMode = 0;
 
     seen.opened = 0;
     wipe.cue_status = MOTECH_ERR_INVALID;

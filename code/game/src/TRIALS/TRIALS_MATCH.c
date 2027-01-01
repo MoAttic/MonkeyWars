@@ -48,6 +48,15 @@ enum { HEALTH_ONE = 256 };
 static Com_SeatMask s_taken;
 static bool s_supplied;
 
+/** The run as it will be once it has entered the room a matchup shows, and whether the seats are filled for that. */
+static TrialsRun s_ahead;
+static bool s_looks;
+
+/** Finds the run the seats are filled for, nullptr for none. */
+static const TrialsRun *run_of_match(void) {
+    return s_looks ? &s_ahead : TrialsFlow_Run();
+}
+
 /**
  * Finds the boss that takes the first row of opponents: one of the cartridge or a champion.
  * @param room The room.
@@ -140,16 +149,12 @@ static void arm_players(const TrialsRun *run) {
 }
 
 /**
- * Enters the room under the cursor of the run in play: keeps the run, seeds the match, arms the players and fills the preset.
- * @return The preset, or nullptr when there is no room to enter.
+ * Seeds the match a run has entered, arms its players and fills its preset.
+ * @param run The run.
+ * @return The preset, or nullptr for a room with more fighters than it holds.
  */
-Preset *TrialsMatch_Start(void) {
+static Preset *ready_match(const TrialsRun *run) {
     static Preset preset;
-    TrialsRun *run = TrialsFlow_Run();
-
-    if (run == nullptr || TrialsFlow_EnterMatch() != MOTECH_OK) {
-        return nullptr;
-    }
     for (int i = 0; i < COM_SEAT_MAX; i++) {
         Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];
         if (record->partner == PARTNER_ALLY) {
@@ -159,9 +164,34 @@ Preset *TrialsMatch_Start(void) {
     }
     Com_RngReseed(TrialsRun_MatchSeed(run));
     arm_players(run);
-    s_supplied = false;
     const TrialsRoom *room = TrialsPage_Room(&run->page, run->at);
     return TrialsMatch_FillPreset(room, &preset) == MOTECH_OK ? &preset : nullptr;
+}
+
+/**
+ * Enters the room under the cursor of the run in play: keeps the run, seeds the match, arms the players and fills the preset.
+ * @return The preset, or nullptr when there is no room to enter.
+ */
+Preset *TrialsMatch_Start(void) {
+    const TrialsRun *run = TrialsFlow_Run();
+
+    s_looks = false;
+    if (run == nullptr || TrialsFlow_EnterMatch() != MOTECH_OK) {
+        return nullptr;
+    }
+    s_supplied = false;
+    return ready_match(run);
+}
+
+Preset *TrialsMatch_Look(void) {
+    const TrialsRun *run = TrialsFlow_Run();
+
+    if (run == nullptr) {
+        return nullptr;
+    }
+    s_ahead = *run;
+    s_looks = TrialsRun_Enter(&s_ahead) == MOTECH_OK;
+    return s_looks ? ready_match(&s_ahead) : nullptr;
 }
 
 /**
@@ -226,7 +256,7 @@ static void seat_ally(const TrialsRun *run, const TrialsRoom *room) {
 
 /** Seats the ally, after the bots of the match before left and before those of this one sit down. */
 void TrialsMatch_SeatOthers(void) {
-    const TrialsRun *run = TrialsFlow_Run();
+    const TrialsRun *run = run_of_match();
     const TrialsRoom *room = run != nullptr ? TrialsPage_Room(&run->page, run->at) : nullptr;
 
     if (room == nullptr) {
@@ -246,7 +276,7 @@ void TrialsMatch_SeatOthers(void) {
  * health.
  */
 void TrialsMatch_SeatLooks(void) {
-    const TrialsRun *run = TrialsFlow_Run();
+    const TrialsRun *run = run_of_match();
     const TrialsRoom *room = run != nullptr ? TrialsPage_Room(&run->page, run->at) : nullptr;
     const int lead = room != nullptr ? lead_of(room) : -1;
     /* The rows of the preset took the free seats in the order of joining, the boss first. */

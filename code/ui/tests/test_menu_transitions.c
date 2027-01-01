@@ -25,6 +25,9 @@
 #include "../screens/headcount.h"
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
+#include "PORT/TRIAL_MATCHUP.H"
+#include "../screens/trial_matchup.h"
+#include "../../../tests/fake_trials.h"
 #include "../screens/results_screens.h"
 #include "../screens/select_state.h"
 #include "../screens/title_state.h"
@@ -83,7 +86,6 @@ void G_PauseSnapshot(PauseView *view) {
     memset(view, 0, sizeof *view);
     view->notice = s_notice;
     memcpy(view->place, "WATER TEMPLE", sizeof "WATER TEMPLE");
-    view->fighters = 1;
     view->skip_row = PAUSE_SKIP_HIDDEN;
 }
 
@@ -257,7 +259,7 @@ static bool panel_change(Change change) {
 
 static void check_match_entry_change(void) {
     /* Create Match: the notice stands in the console of the match options and takes the page's place in it. */
-    static const int consoles[] = {PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET, PAUSE_NOTICE_TRIAL};
+    static const int consoles[] = {PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET};
     for (size_t i = 0; i < sizeof consoles / sizeof consoles[0]; i++) {
         s_notice = consoles[i];
         stand(MATCH_SCREEN_OPTIONS);
@@ -327,8 +329,6 @@ static void check_notice_entries(void) {
     static const Entry entries[] = {
         {"Create Match arena", MATCH_SCREEN_OPTIONS, PAUSE_NOTICE_ARENA, {0}, {3715}},
         {"Create Match Gauntlet", MATCH_SCREEN_OPTIONS, PAUSE_NOTICE_GAUNTLET, {0}, {3715}},
-        {"Trials map", TRIALS_OWNER_CATALOG, PAUSE_NOTICE_TRIAL, {0}, {3715}},
-        {"Trials map options", TRIALS_OWNER_OPTIONS, PAUSE_NOTICE_TRIAL, {0}, {3715}},
         {"a console notice from a pane of glass", TITLE_OWNER_MAIN, PAUSE_NOTICE_ARENA, {3702, 3704, 3705}, {3715, 3703}},
     };
     for (size_t i = 0; i < sizeof entries / sizeof entries[0]; i++) {
@@ -347,6 +347,35 @@ static void check_notice_entries(void) {
         listen();
         Test_Check(G_PauseStartAction(&back) == MOTECH_OK && heard(entry->out, cue_count(entry->out, 4)), entry->name);
     }
+}
+
+/** How often the seats of a Trial were filled for its matchup and given back. */
+static int s_seated, s_left;
+
+void Matchup_Seat(void) {
+    s_seated++;
+}
+
+void Matchup_Leave(void) {
+    s_left++;
+}
+
+/** The matchup slides in with two consoles of its own after that of the map has left, and Back leaves it with the whoosh for the map. */
+static void check_matchup_entry(void) {
+    static const int maps[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS};
+    for (size_t i = 0; i < sizeof maps / sizeof maps[0]; i++) {
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        stand_on(maps[i]);
+        listen();
+        Test_Check(G_PauseOpenMatchup() == MOTECH_OK && HEARD(3704, 3704, 3705) && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_MATCHUP &&
+                       UI_SceneSettled(UI_LAYER_MENU),
+                   "one console leaves and two come in and land");
+        const MwuiAction back = {.kind = MWUI_ACT_BACK};
+        listen();
+        Test_Check(G_PauseMatchupAction(&back) == MOTECH_OK && HEARD(3715, 3704, 3705) && UI_ScreenTop(UI_LAYER_MENU) == maps[i], "back leads to the map");
+    }
+    Test_Check(s_seated == 2 && s_left == 0, "the seats are filled once for each, and the router gives them back");
 }
 
 /** Steps the sweep and the menus as the game does, until the match has started and everything is quiet. */
@@ -372,6 +401,11 @@ static void check_notice_start_whoosh(void) {
     const MwuiAction start = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
     Test_Check(G_PauseStartAction(&start) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU), "the start is taken and the notice does not move");
     run_start(PAUSE_SCREEN_START);
+    stand_quiet(TRIALS_OWNER_MATCHUP);
+    s_starts = 0;
+    const MwuiAction enter = {.kind = MWUI_ACT_ACTIVATE, .id = MATCHUP_ID_ENTER};
+    Test_Check(G_PauseMatchupAction(&enter) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU), "so is ENTER MATCH, and the matchup does not move");
+    run_start(TRIALS_OWNER_MATCHUP);
 }
 
 /** A Quickmatch goes from its page straight to black and into the match: from ENTER MATCH, from a runner request on the Main Menu and
@@ -744,6 +778,7 @@ static void check_silent_pause(void) {
 
 int main(void) {
     UI_ScreensPause();
+    UI_ScreensMatchup();
     UI_ScreensTitle();
     UI_ScreensCovers();
     UI_ScreensMatch();
@@ -769,6 +804,7 @@ int main(void) {
     register_frame_pages();
     check_match_entry_change();
     check_notice_entries();
+    check_matchup_entry();
     check_notice_start_whoosh();
     check_quickmatch_start();
     check_frame_table();

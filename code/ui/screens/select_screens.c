@@ -59,6 +59,7 @@
 #include "ui/screens/select_rack.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/steel_tile.h"
+#include "ui/screens/trial_matchup.h"
 #include "ui/screens/weapon_select.h"
 
 static UI_SelectState s_state = {.named = -1};
@@ -1399,6 +1400,23 @@ UI_SelectState *UI_SelectStateGet(void) {
     return &s_state;
 }
 
+/** Finds the window on a fighter of the Trials or of a paused match by its corner. */
+static BayView tree_window(int corner) {
+    const bool second = Rack_CornerOf(corner).lower;
+    switch (s_state.bays) {
+    case UI_SELECT_BAYS_WIDE:
+        return BayView_Console((MwuiCells)CONSOLE_BAY_WIDE, s_state.narrow_bays, false);
+    case UI_SELECT_BAYS_SHARED:
+        return BayView_Console(second ? (MwuiCells)CONSOLE_BAY_SHARED_SECOND : (MwuiCells)CONSOLE_BAY_SHARED, s_state.narrow_bays, false);
+    case UI_SELECT_BAYS_MATCHUP:
+        return Matchup_FighterView(corner);
+    case UI_SELECT_BAYS_RACKED:
+        break;
+    }
+    /* its console has the two bays of the left side alone */
+    return BayView_Console(Rack_Bay(corner, k_rack_still).cells, s_state.narrow_bays, !Rack_CornerOf(corner).right);
+}
+
 /**
  * Finds the view of a 3D box of any page that has a fighter in a bay.
  * @param node_id The id of the box.
@@ -1412,12 +1430,8 @@ static bool view_of(int node_id, BayView *out) {
         *out = seat_window(seat, Rack_Fit());
         return true;
     }
-    if (tree >= 0 && s_state.wide_bays) { /* a fighter of The Netherscape fills its window */
-        *out = BayView_Console(Rack_CornerOf(tree).lower ? (MwuiCells)CONSOLE_BAY_WIDE_SECOND : (MwuiCells)CONSOLE_BAY_WIDE, s_state.narrow_bays, false);
-        return true;
-    }
-    if (tree >= 0) { /* its console has the two bays of the left side alone */
-        *out = BayView_Console(Rack_Bay(tree, k_rack_still).cells, s_state.narrow_bays, !Rack_CornerOf(tree).right);
+    if (tree >= 0) {
+        *out = tree_window(tree);
         return true;
     }
     if (UI_SelectIdPlace(node_id, UI_SELECT_ID_CAREER_VIEW, SELECT_CORNERS) >= 0) {

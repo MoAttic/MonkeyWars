@@ -244,13 +244,15 @@ typedef struct BayFighter {
     float turn; /* degrees a pack character stands turned from the way the bay turns it */
 } BayFighter;
 
+/** The corners the fighters below stand in, as character select numbers them: upper left, upper right, lower left and lower right. */
+enum { BAY_CORNERS = 4 };
+
 /**
- * Sets the fighters Menu_DrawCharacterPreviews draws in the bays of the mission tree and of a paused match, until it is set
- * again.
- * @param upper The fighter of the upper bay.
- * @param lower The fighter of the lower bay.
+ * Sets the fighters Menu_DrawCharacterPreviews draws beside a map of the Trials, in a matchup and in a paused match, until it is set
+ * again. UI_SelectState.bays says where the window of each corner is.
+ * @param fighters The fighter of each corner.
  */
-void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower);
+void Menu_ShowTreeFighters(const BayFighter fighters[BAY_CORNERS]);
 
 /**
  * Sets the fighter Menu_DrawCharacterPreviews draws in the window of CAREER STATS, in the place of those above.

@@ -116,9 +116,10 @@ typedef struct {
 } MwuiWiden;
 
 /* What a box of a square page does with the cells a bay gains: how far it moves to the right and how much wider it gets for
- * each of them. A page moves its children and gets no wider. */
+ * each of them, and how far down it moves and how much taller it gets. A page moves its children to the right and does nothing else. */
 typedef struct {
     float x, w;
+    float y, h;
 } MwuiGrow;
 
 /* The rows the four directions lead to from a row, 0 for a direction that leads nowhere. */

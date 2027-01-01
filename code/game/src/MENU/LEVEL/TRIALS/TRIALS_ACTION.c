@@ -2,7 +2,7 @@
 /**
  * @module Holds the trial map and answers the actions of the trial map, its quit question, the list, the players and the notice
  * of the Trials and the Badges screen. Every move between these screens is a plain open and close with no sound: only the match start of
- * another slice (G_PauseOpenMatchStart) whooshes.
+ * another slice (G_PauseOpenMatchup) whooshes.
  */
 #include <ctype.h>
 #include <stdint.h>
@@ -29,10 +29,12 @@
 #include "input/in_pad.h"
 #include "motech/status.h"
 #include "ui/screens/console_frame.h"
+#include "ui/screens/mode_words.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trial_drawer.h"
+#include "ui/screens/trial_map.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
 
@@ -162,8 +164,8 @@ static int trials_pads(void) {
 }
 
 /**
- * Opens the Options page over the map, on the glass of the steel console with the fighters as they stand beside the map: each with its
- * loadout on the mission tree, and as wide as its window in The Netherscape. The cursor of the map stands on the same trial when the page
+ * Opens the Options page over the map, on the glass of the steel console with the fighters as they stand beside the map: one with its
+ * loadout on the mission tree, as wide as the window in The Netherscape, and two in one window. The cursor of the map stands on the same trial when the page
  * closes.
  * @return MOTECH_OK or the refusal of the Options page, which leaves the tree as it was.
  */
@@ -172,8 +174,8 @@ static int trials_options(void) {
                           .fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1};
     int seats[MENU_TRIAL_FIGHTERS];
     const int seated = Menu_TrialSeats(seats);
-    for (int i = 0; i < seated; i++) {
-        frame.loadout[i].badges = Menu_TrialLoadout(seats[i], frame.loadout[i].badge, CONSOLE_FRAME_BADGES);
+    if (seated == 1) {
+        frame.loadout.badges = Menu_TrialLoadout(seats[0], frame.loadout.badge, CONSOLE_FRAME_BADGES);
     }
     ConsoleFrame_Set(&frame); /* before the open, which builds the page */
     const int opened = UI_ScreenOpen(TRIALS_NEXT_OPTIONS);
@@ -186,6 +188,7 @@ static int trials_options(void) {
 void G_TrialsMapClosed(void) {
     trials_kept = TRIALS_NOT_KEPT;
     TrialDrawer_Shut();
+    TrialMap_Hold(false);
 }
 
 /**
@@ -210,47 +213,31 @@ static int trials_quit(const MwuiAction *action) {
 }
 
 /**
- * Goes on from the drawer into the trial it shows.
- * @return MOTECH_OK or the refusal of the start.
+ * Goes on to the matchup of the chosen trial.
+ * @return MOTECH_OK or the refusal of its screen.
  */
 static int trials_start(void) {
     const struct ResultsOptionEntry *stage = &g_trialCatalogueStages[g_trialCatalogue.selection];
     /* The play mode stays: it picks the preset of the two player trial. */
     Random_SetSelectedStage(stage->first, stage->second);
-    return G_PauseOpenMatchStart(); /* over the map, so back from the notice is the map again */
+    return G_PauseOpenMatchup(); /* over the map, so back from it is the map again */
 }
 
 /**
- * Moves the cursor of the mission tree to a trial. A page with the drawer out says its new words at once.
+ * Moves the cursor of the mission tree to a trial. The page is built again, so its preview shows the trial at once.
  * @param owner The page of the tree.
  * @param trial The trial, which is open.
- * @param drawn Whether the page is built again in any case.
  * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a level with no name.
  */
-static int trials_pick(int owner, int trial, bool drawn) {
+static int trials_pick(int owner, int trial) {
     g_trialCatalogue.selection = trial;
     trials_kept = trial;
     const int named = trials_read_name(trial);
-    const bool builds = drawn || TrialDrawer_IsOut();
-    return named == MOTECH_OK && builds ? UI_ScreenRefresh(owner) : named;
+    return named == MOTECH_OK ? UI_ScreenRefresh(owner) : named;
 }
 
 /**
- * Answers a tap on an open trial: the one the drawer shows starts, and any other one is shown.
- * @param owner The page of the tree.
- * @param trial The trial.
- * @return MOTECH_OK or the first failing status.
- */
-static int trials_tap(int owner, int trial) {
-    if (TrialDrawer_IsOut() && trial == g_trialCatalogue.selection) {
-        return trials_start();
-    }
-    TrialDrawer_Show();
-    return trials_pick(owner, trial, true);
-}
-
-/**
- * Answers back on a map: the drawer slides in. With none out, a run is kept and goes on from the list, and the mission tree asks whether
+ * Answers back on a map: the drawer of a run slides in. With none out, a run is kept and goes on from the list, and the mission tree asks whether
  * to leave. The question stands over the tree, which stays as it is under it.
  * @param owner The page of the map.
  * @param run Whether it is the map of a run.
@@ -265,9 +252,9 @@ static int trials_back(int owner, bool run) {
 }
 
 /**
- * Answers the mission tree. A step moves the cursor to a stage. A tap on a stage slides the drawer out and shows it there, and a tap on
- * the stage the drawer shows, or on the drawer, starts its trial. Back slides the drawer in, and with no drawer out it asks whether to
- * leave. Back on the map of a run leads to the list then, for the run is kept. The strap of the tree and the list of a run open the options.
+ * Answers the mission tree. A step and the pointer move the cursor to a stage, which the preview then shows, and a tap on a stage goes on to
+ * its matchup. Back asks whether to leave. Back on the map of a run slides the drawer in, and with none out it leads to the list, for the run
+ * is kept. The strap of the tree and the list of a run open the options.
  * @param owner The page of the tree.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the tree does not own, or MOTECH_ERR_INVALID for a trial that is not open.
@@ -286,9 +273,6 @@ static int trials_catalog(int owner, const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
         return MOTECH_OK;
     }
-    if (action->id == TRIALS_ID_DRAWER) {
-        return TrialDrawer_IsOut() ? trials_start() : MOTECH_OK;
-    }
     if (action->id < TRIALS_ID_LEVEL_FIRST || action->id >= TRIALS_ID_LEVEL_FIRST + TRIALS_LEVEL_COUNT) {
         return MOTECH_ERR_NOT_FOUND;
     }
@@ -296,7 +280,8 @@ static int trials_catalog(int owner, const MwuiAction *action) {
     if (!Defs_TestBit(g_trialCatalogue.owned, trial)) {
         return MOTECH_ERR_INVALID;
     }
-    return action->kind == MWUI_ACT_FOCUS ? trials_pick(owner, trial, false) : trials_tap(owner, trial);
+    const int picked = trials_pick(owner, trial);
+    return picked == MOTECH_OK && action->kind == MWUI_ACT_ACTIVATE ? trials_start() : picked;
 }
 
 /**
@@ -543,8 +528,8 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
     int seats[MENU_TRIAL_FIGHTERS];
     const int seated = Menu_TrialSeats(seats);
     catalog->fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1;
-    for (int i = 0; i < seated; i++) {
-        catalog->loadout[i].badges = Menu_TrialLoadout(seats[i], catalog->loadout[i].badge, CONSOLE_FRAME_BADGES);
+    if (seated == 1) {
+        catalog->loadout.badges = Menu_TrialLoadout(seats[0], catalog->loadout.badge, CONSOLE_FRAME_BADGES);
     }
     return trials_read_name(catalog->focus);
 }
@@ -599,9 +584,13 @@ const char *G_TrialsName(void) {
 }
 
 /**
- * Reads what the room under the cursor plays.
- * @return The mode in capitals, or no words in a play mode with no rooms, valid until the next call.
+ * Reads what the trial under the cursor plays.
+ * @return The mode in capitals, valid until the next call.
  */
 const char *G_TrialsMode(void) {
-    return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TrialsFlow_Mode() : "";
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        return TrialsFlow_Mode();
+    }
+    const char *words = ModeWords(ModeTypeTitle(g_trialCatalogueStages[g_trialCatalogue.selection].first));
+    return words != nullptr ? words : "";
 }

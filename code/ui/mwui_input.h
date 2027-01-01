@@ -47,6 +47,7 @@ typedef struct {
     int delta;
     float level; /* MWUI_ACT_LEVEL only, else 0 */
     int seat;    /* the zero based seat the input came from, 0 for the keyboard and the pointer */
+    bool hovers; /* MWUI_ACT_FOCUS only: the pointer came onto the row, and no step and no press moved the focus */
 } MwuiAction;
 
 typedef struct {

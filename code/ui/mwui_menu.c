@@ -336,7 +336,8 @@ static MwuiRect square_child(MwuiRect page, PageHold in, const MwuiNode *child)
 {
     const MwuiWiden *widen = in.square;
     const SquarePage at = square_page(page, widen);
-    const MwuiGrow grow = {in.shift + child->grow.x, child->grow.w};
+    MwuiGrow grow = child->grow;
+    grow.x += in.shift;
     MwuiCells cells = held_cells(at.columns, bay_extra_cells(page, widen, child->cells, grow),
                                  child->hold != MWUI_HOLD_PAGE ? child->hold : in.hold);
     const bool past_left = cells.x < widen->left - SPARE_SLACK;

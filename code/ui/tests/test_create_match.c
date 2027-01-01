@@ -2534,24 +2534,11 @@ static bool filled_at(float x, float y) {
     return false;
 }
 
-/**
- * The fighter of the mission tree stays on the notice of its trial: the window of the upper bay is the box the game draws him
- * in, with no glass over it, beside the rack of his loadout. Any other notice keeps its glass there.
- */
-static void check_notice_fighter(void) {
+/** The upper bay of the notice is glass with no fighter. */
+static void check_notice_glass(void) {
     MwuiRect drawn;
-    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW, 1920.0f, 1080.0f, &drawn) == MOTECH_OK, "the tree has its bay");
-    const float x = 0.5f * (drawn.x0 + drawn.x1), y = 0.5f * (drawn.y0 + drawn.y1);
-    if (s_notice != PAUSE_NOTICE_TRIAL) {
-        Test_Check(filled_at(x, y) && !shows(UI_ART_RACK_LEFT_UPPER), "the upper bay of any other notice is glass");
-        return;
-    }
-    UI_SceneRow view;
-    Test_Check(row_of(PAUSE_VIEW_NOTICE_FIGHTER, &view) && view.kind == MWUI_VIEWPORT &&
-                   fabsf(view.x0 * 1920.0f - drawn.x0) < 0.5f && fabsf(view.y0 * 1080.0f - drawn.y0) < 0.5f &&
-                   fabsf(view.x1 * 1920.0f - drawn.x1) < 0.5f && fabsf(view.y1 * 1080.0f - drawn.y1) < 0.5f,
-               "the fighter of a trial stands in the upper bay, where the tree draws him");
-    Test_Check(!filled_at(x, y) && shows(UI_ART_RACK_LEFT_UPPER), "with no glass over him, beside his rack");
+    Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW, 1920.0f, 1080.0f, &drawn) == MOTECH_OK, "the bay has its box");
+    Test_Check(filled_at(0.5f * (drawn.x0 + drawn.x1), 0.5f * (drawn.y0 + drawn.y1)) && !shows(UI_ART_RACK_LEFT_UPPER), "the upper bay of the notice is glass");
 }
 
 /** The match start notice over the options: the steel console, the arena in its bay and the lines, with no page showing through. */
@@ -2579,20 +2566,20 @@ static void check_notice(const UI_Assets *assets) {
     UI_SceneStep(MENU_STEP, nullptr);
     draw_everywhere(assets, "the notice with its arena again");
     Test_Check(s_drawn.glyphs == glyphs && s_drawn.picture[scan] == scans, "then no glass is left");
-    for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_TRIAL; s_notice++) {
+    for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_GAUNTLET; s_notice++) {
         open_page(MATCH_SCREEN_OPTIONS);
         Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");
         for (int i = 0; i < 2 * STEPS_IN; i++)
             UI_SceneStep(MENU_STEP, nullptr);
         draw_everywhere(assets, "the match start notice");
-        check_notice_fighter();
+        check_notice_glass();
         const bool arena = s_notice != PAUSE_NOTICE_GAUNTLET;
         Test_Check(s_drawn.rock.x0 > 0.0f && s_drawn.rock.y0 > 0.0f, "black stands round the console and the rock behind its glass");
         Test_Check(shows(UI_ART_CONSOLE_LEFT) && shows(UI_ART_CONSOLE_BAR) && shows(UI_ART_GLASS_LEFT) && shows(UI_ART_GLASS_RIGHT),
                    "the notice stands in the steel frame");
         /* The notice takes the page's place in its frame, so one console is drawn. */
         /* The steel around the bays is drawn in parts, which make one picture. */
-        Test_Check(s_drawn.picture[picture_of(UI_ART_CONSOLE_LEFT)] == (s_notice == PAUSE_NOTICE_TRIAL ? CONSOLE_STEEL_NODES : CONSOLE_STEEL_STILL_NODES),
+        Test_Check(s_drawn.picture[picture_of(UI_ART_CONSOLE_LEFT)] == CONSOLE_STEEL_STILL_NODES,
                    "the page it replaced is not drawn");
         const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
         int views = 0, presses = 0;
@@ -2898,7 +2885,7 @@ static void check_notice_click(void) {
     static const float at[][3] = {{1920.0f, 1.0f, 1.0f},       {1920.0f, 1919.0f, 1.0f},  {1920.0f, 1.0f, 1079.0f},
                                   {1920.0f, 1919.0f, 1079.0f}, {1920.0f, 960.0f, 540.0f}, {2560.0f, 5.0f, 540.0f}};
     uint64_t serial = 0;
-    for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_TRIAL; s_notice++) {
+    for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_GAUNTLET; s_notice++) {
         open_page(MATCH_SCREEN_OPTIONS);
         Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");
         for (int i = 0; i < 2 * STEPS_IN; i++)

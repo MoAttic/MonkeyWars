@@ -152,20 +152,19 @@ static void turn_wheels(void) {
     }
 }
 
-/** The fighters of the mission tree, of a paused match or of CAREER STATS, in the upper and the lower bay. */
-static BayFighter s_tree_fighters[2];
+/** The fighters of the Trials, of a paused match or of CAREER STATS, by corner. */
+static BayFighter s_tree_fighters[BAY_CORNERS];
+static_assert(BAY_CORNERS == SELECT_CORNERS, "the corners of character select");
 /** Their 3D box: CAREER STATS has one of its own. */
 static int s_tree_view = UI_SELECT_ID_TREE_VIEW;
 
-void Menu_ShowTreeFighters(BayFighter upper, BayFighter lower) {
-    s_tree_fighters[0] = upper;
-    s_tree_fighters[1] = lower;
+void Menu_ShowTreeFighters(const BayFighter fighters[BAY_CORNERS]) {
+    memcpy(s_tree_fighters, fighters, sizeof s_tree_fighters);
     s_tree_view = UI_SELECT_ID_TREE_VIEW;
 }
 
 void Menu_ShowCareerFighter(BayFighter fighter) {
-    s_tree_fighters[0] = fighter;
-    s_tree_fighters[1] = (BayFighter){0};
+    Menu_ShowTreeFighters((const BayFighter[BAY_CORNERS]){[PREVIEW_BAY_UPPER] = fighter});
     s_tree_view = UI_SELECT_ID_CAREER_VIEW;
 }
 
@@ -295,13 +294,13 @@ static int collect_portraits(Portrait out[UI_SELECT_SEATS]) {
         }
         return UI_SELECT_ID_EQUIP_VIEW;
     }
-    if (s_tree_fighters[0].model != NULL || s_tree_fighters[1].model != NULL) {
-        out[PREVIEW_BAY_UPPER] = (Portrait){.model = s_tree_fighters[0].model, .pack = s_tree_fighters[0].pack,
-                                            .turn = s_tree_fighters[0].turn};
-        out[PREVIEW_BAY_LOWER] = (Portrait){.model = s_tree_fighters[1].model, .pack = s_tree_fighters[1].pack};
-        return s_tree_view;
+    bool stands = false;
+    for (int i = 0; i < BAY_CORNERS; i++) {
+        const BayFighter *fighter = &s_tree_fighters[i];
+        out[i] = (Portrait){.model = fighter->model, .pack = fighter->pack, .turn = fighter->turn};
+        stands = stands || fighter->model != NULL;
     }
-    return UI_SELECT_ID_NONE;
+    return stands ? s_tree_view : UI_SELECT_ID_NONE;
 }
 
 /** The bays from frame to frame, and the page they were last drawn on. */

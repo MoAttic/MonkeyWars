@@ -1,11 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The right console of a Trials map, a drawer of steel that slides out over the map: how far it is out, and how far the map
- * glides to keep the chosen stage clear of it.
+ * @module The right console of the map of The Netherscape, a drawer of steel that slides out over the map: how far it is out, and how far the
+ * map glides to keep the chosen stage clear of it. It holds the list of a run and nothing else.
  *
- * It is one drawer for the mission tree and for the map of a run, for one fighter and for two. Steps and the pointer move through the
- * map and leave it alone. A tap on a stage slides it out, a second tap goes on to the match, and back slides it in. On the map of a run the
- * strap of the left console slides it out and in too.
+ * The strap of the left console slides it out and in, and back slides it in. Steps, the pointer and a tap on a stage leave it alone. The
+ * mission tree has the edge it leaves and no drawer.
  *
  * The map keeps its full size under it. While the drawer is out, the map glides to the left as far as the chosen stage needs to stand
  * clear, and it glides back once the drawer is in. The edge the drawer leaves at the right is wider than the bar of other pages, so in a
@@ -45,14 +44,11 @@ void TrialDrawer_Hide(void);
 /** Puts the drawer away at once and the map in its place, for a map that is left. */
 void TrialDrawer_Shut(void);
 
-/** Tells whether the drawer is out or on its way out, so it shows the chosen stage and the next tap on that goes on. */
+/** Tells whether the drawer is out or on its way out, so its list takes the cursor and back slides it in. */
 [[nodiscard]] bool TrialDrawer_IsOut(void);
 
 /** Tells whether a part of the drawer is on the page. */
 [[nodiscard]] bool TrialDrawer_Shows(void);
-
-/** Tells whether the drawer stands in its place, so the arena can show in its window. */
-[[nodiscard]] bool TrialDrawer_Stands(void);
 
 /** Gives how far the drawer is to the right of its place, from TRIAL_DRAWER_TRAVEL down to 0. */
 [[nodiscard]] float TrialDrawer_Shift(void);

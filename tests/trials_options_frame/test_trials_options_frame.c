@@ -103,11 +103,8 @@ static void strap(void)
     const ConsoleFrame *frame = ConsoleFrame_Get();
     const int fighters = g_gameSettings.controllerMode == 2 ? 2 : 1;
     Test_Check(frame->up && frame->fighters == fighters, "in the console, with a fighter for each player of the trial");
-    for (int i = 0; i < CONSOLE_FRAME_FIGHTERS; ++i) {
-        Test_Check(frame->loadout[i].badges == (i < fighters) && (i >= fighters || frame->loadout[i].badge[0] == 205),
-                   "with the loadout of each");
-    }
-    Test_Check(bays(TRIALS_NEXT_OPTIONS) == 2, "with its two bays");
+    Test_Check(frame->loadout.badges == (fighters == 1) && (fighters == 2 || frame->loadout.badge[0] == 205), "one with a loadout, and two with none");
+    Test_Check(bays(TRIALS_NEXT_OPTIONS) == fighters + 1, "with a window for each and one on the arena");
 }
 
 static void tree_again(void)

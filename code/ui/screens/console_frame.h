@@ -2,11 +2,11 @@
 /**
  * @module The steel console an options page wears when it opens over the pause of a running match or over the mission tree.
  * The rows of the page stand on the glass, the player's fighter turns in the upper bay beside a rack with the loadout, and the
- * lower bay shows the arena, or the second fighter and their rack in a trial for two. Nothing else of it shows: the rock stands behind the glass and black around it. An
- * options page opened from the main menu wears no console.
+ * lower bay shows the arena. Nothing else of it shows: the rock stands behind the glass and black around it. An options page opened from the
+ * main menu wears no console.
  *
- * On the pages of The Netherscape a fighter fills the whole window, with no rack beside it and its number in the upper inner corner. The
- * lower inner corner of that window stays free for the badges of what a player uses.
+ * Two fighters of a Trial share the upper window, so the lower one is free for the arena beside them too. They have no rack, and neither has
+ * one who climbs The Netherscape alone and fills that window. A fighter with no rack has its number in the upper inner corner.
  */
 #ifndef UI_SCREENS_CONSOLE_FRAME_H
 #define UI_SCREENS_CONSOLE_FRAME_H
@@ -37,9 +37,9 @@ typedef struct ConsoleFrame {
     bool up;      /* the options pages wear the console */
     bool narrow;  /* the bays keep the width of the cartridge in every window: over a paused match and the map of a run. Those of two
                      fighters always do */
-    bool wide;    /* the fighters fill their windows and have no rack: over the map of The Netherscape */
-    int fighters; /* 1 with the arena in the lower bay, 2 with a fighter in each */
-    ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS];
+    bool wide;    /* a fighter alone fills the upper window and has no rack: over the map of The Netherscape */
+    int fighters; /* 1, or 2 who share the upper window */
+    ConsoleLoadout loadout; /* of a fighter with a rack */
 } ConsoleFrame;
 
 /**
@@ -97,35 +97,34 @@ int ConsoleFrame_BayParts(MwuiNode *out, int count, const MwuiNode *parts, int p
  * Adds the rack of a turning fighter: a badge for each item of the loadout and a steel plate over every other slot.
  * @param out The nodes, with room for CONSOLE_RACK_NODES more.
  * @param count How many nodes it holds.
- * @param lower True for the rack of the lower bay.
  * @param badge The archive pictures of the loadout.
  * @param badges How many there are, at most CONSOLE_FRAME_BADGES are shown.
  * @return The new count.
  */
-int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, int badges);
+int ConsoleFrame_Rack(MwuiNode *out, int count, const int *badge, int badges);
 
 /** The most nodes ConsoleFrame_Rack adds: the rack and its six slots. */
 enum { CONSOLE_RACK_NODES = 7 };
 
-/** A turning fighter in a bay of the left console. */
-typedef struct ConsoleFighter {
-    int id;     /* of the window on it, 0 for none */
-    bool lower; /* the second player, in the lower bay */
-    bool wide;  /* it fills the window of the steel and has its number in place of the rack */
-    const ConsoleLoadout *loadout; /* of the rack, which a wide one does not read */
-} ConsoleFighter;
+/** The turning fighters in the upper window of the left console. */
+typedef struct ConsoleCrew {
+    int id[CONSOLE_FRAME_FIGHTERS]; /* of the window on each, 0 for none */
+    int fighters;  /* 1, or 2 who share the window */
+    bool wide;     /* one alone fills it and has its number in place of the rack, as two always have */
+    bool floats;   /* what comes before them on the page is cut out of their windows */
+    const ConsoleLoadout *loadout; /* of the rack, which a fighter without one does not read */
+} ConsoleCrew;
 
-/** The most nodes of a fighter: the window on it and the rack. */
-enum { CONSOLE_FIGHTER_NODES = 1 + CONSOLE_RACK_NODES };
+/** The most nodes of the fighters: two windows, a number of four nodes for each and the line between the two. */
+enum { CONSOLE_CREW_NODES = 11 };
 
 /**
- * Adds the window on a turning fighter and what stands beside it. The window is the first node.
- * @param out The nodes, with room for CONSOLE_FIGHTER_NODES more.
- * @param count How many nodes it holds.
- * @param fighter The fighter.
- * @return The new count.
+ * Builds the windows on the turning fighters and what stands beside them. The windows come first.
+ * @param out Receives the nodes.
+ * @param crew The fighters.
+ * @return How many there are.
  */
-int ConsoleFrame_Fighter(MwuiNode *out, int count, const ConsoleFighter *fighter);
+int ConsoleFrame_Crew(MwuiNode out[CONSOLE_CREW_NODES], const ConsoleCrew *crew);
 
 #ifdef __cplusplus
 }

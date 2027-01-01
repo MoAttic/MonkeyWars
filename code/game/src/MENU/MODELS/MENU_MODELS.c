@@ -32,6 +32,7 @@
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/PACK_ARMS.H"
+#include "PORT/TRIAL_MATCHUP.H"
 #include "COMMON/FIXED_STEP.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GEOMETRY_PART_LOOK.H"
@@ -151,7 +152,7 @@ static MenuModelItem s_reward;
 static unsigned s_reward_serial; /* the trial result the model was placed for */
 static f32 s_reward_fade;
 static bool s_view_open;
-static bool s_view_trial;     /* the open view is the one of the mission tree or of its notice, not of the match setup */
+static bool s_view_trial;     /* the open view is the one of a map of the Trials or of a matchup, not of the match setup */
 static bool s_view_fresh;     /* the open view was not stepped yet */
 static bool s_view_played;    /* the camera of the arena ran at the step before, so the last built frame is its picture */
 static int s_view_level = -1; /* the arena the view was asked for, -1 for none */
@@ -180,13 +181,13 @@ static struct Drawing {
     Sys_JobFence fence;
 } s_drawing;
 
-/** The fighters of the mission tree, the first of them that of CAREER STATS too, and which of them the loaded world has given a model. */
+/** The fighters of the Trials by corner, the first of them that of CAREER STATS too, and which of them the loaded world has given a model. */
 typedef struct StandIn {
     ModelPreview model;
     bool loaded;
     int number; /* whose bust it is, once it is loaded */
 } StandIn;
-static StandIn s_fighters[TRIALS_FIGHTERS];
+static StandIn s_fighters[BAY_CORNERS];
 /** The player who paused the running match, nullptr while none has, and that player's fighter. */
 static const Shared_PlayerSettingsRecord *s_paused;
 static StandIn s_paused_fighter;
@@ -483,12 +484,9 @@ static bool setup_page(int owner) {
     return owner == MATCH_SCREEN_MODE || owner == MATCH_SCREEN_MAPS || owner == MATCH_SCREEN_OPTIONS;
 }
 
-/**
- * Tells whether the match start notice of a trial is up. The one of a match set up by hand stands over a setup page.
- * @return True while it is.
- */
-static bool trial_notice(void) {
-    return UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && g_gameSettings.controllerMode != 0;
+/** Tells whether the matchup of a Trial is up. */
+static bool matchup_up(void) {
+    return UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_MATCHUP;
 }
 
 void Menu_DrawModels(void) {
@@ -527,20 +525,16 @@ static bool map_page(int top) {
     return top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
 }
 
-/** Names the square the arena shows in: its window in the drawer over a Trials map (trial_drawer_page.h), the lower bay beside the rack of the
- * options and the notice over one, and of the options over a match, or the bay of the match setup, which has no rack. The options and the
- * notice over a map of two have a fighter in that bay, so the arena stays behind their glass where the drawer was. */
+/** Names the square the arena shows in: the preview beside a map of the Trials (trial_preview.h), the middle of a matchup, the lower bay of the
+ * options over a map and over a match, or the bay of the match setup, which has no rack. */
 static int arena_square(void) {
-    const bool keeps_drawer = Menu_TrialPair() || map_page(UI_ScreenTop(UI_LAYER_MENU));
-    if (s_view_trial && keeps_drawer) {
-        return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TRIALS_ID_VIEW_PREVIEW : TRIALS_ID_VIEW_DRAWER;
+    if (s_view_trial && matchup_up()) {
+        return TRIALS_ID_VIEW_MATCHUP;
+    }
+    if (s_view_trial && map_page(UI_ScreenTop(UI_LAYER_MENU))) {
+        return TRIALS_ID_VIEW_PREVIEW;
     }
     return s_view_trial || s_flight.camera != nullptr ? TRIALS_ID_VIEW_LOWER : MATCH_VIEW_ARENA;
-}
-
-/** Tells whether the arena has to wait for the drawer over a Trials map, which shows it only while it stands. */
-static bool behind_drawer(void) {
-    return s_view_trial && map_page(UI_ScreenTop(UI_LAYER_MENU)) && !TrialDrawer_Stands();
 }
 
 /** Puts the arena view over its square. The camera takes its box on the reference screen the target stretches. */
@@ -590,7 +584,6 @@ static void follow_window(void) {
 }
 
 void Menu_StepTrialDrawer(double seconds) {
-    static bool s_behind;
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     uint32_t target_w = 0, target_h = 0;
 
@@ -611,11 +604,6 @@ void Menu_StepTrialDrawer(double seconds) {
             G_Fatal("the map does not build again: %s", motech_status_name(status));
         }
     }
-    const bool behind = behind_drawer();
-    if (s_view_open && behind != s_behind) {
-        s_behind = behind;
-        UI_SceneArenaWaits(behind || s_arena_bay.phase != MOTECH_BAY_LIVE);
-    }
 }
 
 /**
@@ -634,7 +622,7 @@ static void step_arena_bay(int level, bool ready) {
     }
     const bool stands = s_arena_bay.phase == MOTECH_BAY_LIVE;
     if (level < 0 || stands != stood) {
-        UI_SceneArenaWaits(!stands || behind_drawer());
+        UI_SceneArenaWaits(!stands);
     }
 }
 
@@ -661,11 +649,16 @@ static void open_view(void) {
     s_plan_level = 0;
 }
 
+/** Empties every bay. */
+static void show_nobody(void) {
+    Menu_ShowTreeFighters((const BayFighter[BAY_CORNERS]){});
+}
+
 void Menu_CloseArenaView(void) {
     if (s_view_open) {
         s_view_open = false;
         s_view_trial = false;
-        Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
+        show_nobody();
         Menu_ReleaseOptionsScene();
         s_arena_bay = (MoTechViewportBay){0};
         UI_SceneArenaWaits(false); /* a paused match stands in the same bay */
@@ -674,7 +667,7 @@ void Menu_CloseArenaView(void) {
 
 /** Forgets the busts of the mission tree, which the scene of the view before had. */
 static void forget_busts(void) {
-    for (int i = 0; i < TRIALS_FIGHTERS; i++) {
+    for (int i = 0; i < BAY_CORNERS; i++) {
         s_fighters[i].loaded = false;
     }
 }
@@ -684,16 +677,16 @@ static void forget_busts(void) {
  * pack character is drawn from its look.
  * @param place The preview.
  * @param record The settings of the player.
- * @param bay The seat whose bay it is.
+ * @param bay The corner whose bay it is.
  * @return The fighter, with no model while it is not loaded. The next step asks for it again.
  */
-static BayFighter stand_fighter(StandIn *place, const Shared_PlayerSettingsRecord *record, PreviewBaySeat bay) {
+static BayFighter stand_fighter(StandIn *place, const Shared_PlayerSettingsRecord *record, int bay) {
     const int number = Fighter_Number(record);
     if (number >= PACK_CHARACTER_FIRST) {
         return (BayFighter){&place->model, number, 0.0f};
     }
     if (!place->loaded || place->number != number) {
-        place->loaded = Menu_LoadLoadoutPreview(&place->model, number, (s32)bay) == MOTECH_OK;
+        place->loaded = Menu_LoadLoadoutPreview(&place->model, number, bay) == MOTECH_OK;
         place->number = number;
     }
     return place->loaded ? (BayFighter){&place->model, 0, 0.0f} : (BayFighter){};
@@ -750,7 +743,7 @@ void Menu_ShowPauseFighter(const Shared_PlayerSettingsRecord *record) {
     close_flight();
     s_paused = record;
     s_paused_fighter.loaded = false;
-    Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
+    show_nobody();
 }
 
 /**
@@ -767,10 +760,12 @@ static void step_pause(int top) {
         close_flight();
     }
     UI_SelectStateGet()->narrow_bays = ConsoleFrame_Get()->narrow;
-    UI_SelectStateGet()->wide_bays = false;
-    Menu_ShowTreeFighters(console ? stand_fighter(&s_paused_fighter, s_paused, PREVIEW_BAY_UPPER)
-                                  : (BayFighter){},
-                          (BayFighter){});
+    UI_SelectStateGet()->bays = UI_SELECT_BAYS_RACKED;
+    BayFighter fighters[BAY_CORNERS] = {};
+    if (console) {
+        fighters[PREVIEW_BAY_UPPER] = stand_fighter(&s_paused_fighter, s_paused, PREVIEW_BAY_UPPER);
+    }
+    Menu_ShowTreeFighters(fighters);
 }
 
 /**
@@ -788,46 +783,71 @@ static void show_career(void) {
     if (number != Fighter_Number(&s_seat)) {
         Fighter_Seat(&s_seat, number);
     }
-    UI_SelectStateGet()->narrow_bays = UI_SelectStateGet()->wide_bays = false;
+    UI_SelectStateGet()->narrow_bays = false;
+    UI_SelectStateGet()->bays = UI_SELECT_BAYS_RACKED;
     Menu_ShowCareerFighter(stand_fighter(&s_fighters[0], &s_seat, PREVIEW_BAY_UPPER));
 }
 
-/** Shows the fighter of CAREER STATS, or those of the mission tree: the first seated player in the upper bay, and in a trial for two the second one in
- * the lower. */
+/**
+ * Finds who stands beside a map of the Trials and where.
+ * @param seats Receives the seat of each corner, nullptr for an empty one.
+ * @return Where the bays are. Two fighters share the upper window, and the second has the place of the lower corner.
+ */
+static UI_SelectBays map_fighters(const Shared_PlayerSettingsRecord *seats[BAY_CORNERS]) {
+    static const PreviewBaySeat corners[MENU_TRIAL_FIGHTERS] = {PREVIEW_BAY_UPPER, PREVIEW_BAY_LOWER};
+    int taken[MENU_TRIAL_FIGHTERS];
+    const int seated = Menu_TrialSeats(taken);
+    for (int i = 0; i < seated; i++) {
+        seats[corners[i]] = &g_gameSettings.playerSettings[taken[i]];
+    }
+    if (Menu_TrialPair()) {
+        return UI_SELECT_BAYS_SHARED;
+    }
+    return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? UI_SELECT_BAYS_WIDE : UI_SELECT_BAYS_RACKED;
+}
+
+/** Shows the fighter of CAREER STATS, those beside a map of the Trials, or those who meet in a matchup. */
 static void show_fighters(void) {
     if (page_on_show() == HONORS_OWNER_CAREER) {
         show_career();
         return;
     }
-    BayFighter fighters[TRIALS_FIGHTERS] = {};
-    int seats[MENU_TRIAL_FIGHTERS];
-    const int seated = Menu_TrialSeats(seats);
-    for (int i = 0; i < seated; i++) {
-        fighters[i] = stand_fighter(&s_fighters[i], &g_gameSettings.playerSettings[seats[i]],
-                                    i == 0 ? PREVIEW_BAY_UPPER : PREVIEW_BAY_LOWER);
+    const Shared_PlayerSettingsRecord *seats[BAY_CORNERS] = {};
+    BayFighter fighters[BAY_CORNERS] = {};
+    UI_SelectBays bays = UI_SELECT_BAYS_MATCHUP;
+    if (matchup_up()) {
+        for (int i = 0; i < BAY_CORNERS; i++) {
+            seats[i] = Matchup_Fighter(i);
+        }
+    } else {
+        bays = map_fighters(seats);
+    }
+    for (int i = 0; i < BAY_CORNERS; i++) {
+        if (seats[i] != nullptr) {
+            fighters[i] = stand_fighter(&s_fighters[i], seats[i], i);
+        }
     }
     UI_SelectStateGet()->narrow_bays = true;
-    UI_SelectStateGet()->wide_bays = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
-    Menu_ShowTreeFighters(fighters[0], fighters[1]);
+    UI_SelectStateGet()->bays = bays;
+    Menu_ShowTreeFighters(fighters);
 }
 
 /**
  * Finds the arena the page on top shows.
  * @param framed True under the options over the mission tree.
  * @param tree True on the mission tree.
- * @param notice True under the match start notice of a trial.
- * @return The level, or -1 for a page that shows none, as RANDOM and a Gauntlet. The options and the notice of a trial for two have no window on
- *         it and keep it loaded behind them, since the fighters in their bays leave with it.
+ * @param matchup True under the matchup of a Trial.
+ * @return The level, or -1 for a page that shows none, as RANDOM and a Gauntlet.
  */
-static int view_level(bool framed, bool tree, bool notice) {
+static int view_level(bool framed, bool tree, bool matchup) {
     if (page_on_show() == HONORS_OWNER_CAREER) {
         return -1;
     }
     if (framed && g_gameSettings.controllerMode != PLAY_MODE_TRIALS_GRAPH) {
         return g_trialCatalogue.selection;
     }
-    if (notice) {
-        return g_selectedLevelId;
+    if (matchup) {
+        return g_selectedLevelId >= CARTRIDGE_LEVELS ? -1 : g_selectedLevelId; /* a pack arena has no camera track */
     }
     if (tree && g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
         const int level = TrialsFlow_Level();
@@ -1063,7 +1083,7 @@ void Menu_StepArenaView(void) {
     if (top == PACK_SCREEN_OWNER) { /* the page of a pack has no bays, and it may cover a page that has */
         close_flight();
         Menu_CloseArenaView();
-        Menu_ShowTreeFighters((BayFighter){}, (BayFighter){});
+        show_nobody();
         return;
     }
     if (s_paused) {
@@ -1073,18 +1093,17 @@ void Menu_StepArenaView(void) {
     /* No match is paused here, so a console in force is that of the options over the mission tree. */
     const bool framed = ConsoleFrame_Get()->up;
     const bool tree = framed || fighter_page(top);
-    const bool notice = trial_notice();
+    const bool matchup = matchup_up();
 
-    /* The notice of a match set up by hand keeps the view its setup page opened, a Quickmatch notice never opens one. */
+    /* The notice of a match keeps the view its setup page opened. */
     const bool kept = top == PAUSE_SCREEN_START && s_view_open;
-    const bool noticed = notice || kept;
-    const bool viewed = tree || setup_page(top);
-    if (!viewed && !noticed) {
+    const bool viewed = tree || matchup || setup_page(top);
+    if (!viewed && !kept) {
         Menu_CloseArenaView();
         return;
     }
-    /* The notice of a trial keeps the view of the tree it opens over. */
-    const bool trial = tree || notice;
+    /* A matchup keeps the view of the map it opens over. */
+    const bool trial = tree || matchup;
     ensure_view(trial);
     if (trial) {
         show_fighters();
@@ -1093,9 +1112,9 @@ void Menu_StepArenaView(void) {
     }
     const bool fresh = s_view_fresh;
     s_view_fresh = false;
-    const int level = view_level(framed, tree, notice);
+    const int level = view_level(framed, tree, matchup);
     if (level != s_view_level) {
-        turn_to_level(level, fresh || notice);
+        turn_to_level(level, fresh || matchup);
         return;
     }
     if (level < 0) {

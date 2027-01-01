@@ -20,7 +20,7 @@ static const MwuiCells k_windows[SIDE_WINDOWS] = {[SIDE_WINDOW_UPPER] = SIDE_WIN
                                                   [SIDE_WINDOW_LOWER] = SIDE_WINDOW_LOWER_CELLS,
                                                   [SIDE_WINDOW_RIGHT_UPPER] = SIDE_WINDOW_RIGHT_UPPER_CELLS,
                                                   [SIDE_WINDOW_RIGHT_LOWER] = SIDE_WINDOW_RIGHT_LOWER_CELLS,
-                                                  [SIDE_WINDOW_RIGHT_PREVIEW] = CONSOLE_BAY_PREVIEW};
+                                                  [SIDE_WINDOW_PREVIEW] = CONSOLE_BAY_PREVIEW};
 
 MwuiCells SideWindow_Room(SideWindow window) {
     const MwuiCells at = k_windows[window];
@@ -54,17 +54,22 @@ void SideWindow_AddGlass(SideWindowPage *page) {
     }
 }
 
+void SideWindow_AddShutter(SideWindowPage *page) {
+    const MwuiCells room = SideWindow_Room(page->window);
+    SideWindow_AddGlass(page);
+    SideWindow_Add(page, SideWindow_Line(page->window, "=. . . .", UI_FONT_STYLE_THIN_GOLD, room.y + 0.5f * (room.h - DOTS_H), DOTS_H));
+}
+
 void SideWindow_AddBlack(SideWindowPage *page) {
     SideWindow_Add(page, (MwuiNode){.kind = MWUI_FILL, .cells = k_windows[page->window]});
 }
 
 void SideWindow_AddArena(SideWindowPage *page, int view) {
-    const MwuiCells at = k_windows[page->window], room = SideWindow_Room(page->window);
+    const MwuiCells at = k_windows[page->window];
     SideWindow_Add(page, (MwuiNode){.kind = MWUI_VIEWPORT, .id = view, .window = MWUI_WINDOW_ARENA, .floats = 1, .cells = at});
     const int first = page->count;
     SideWindow_AddBlack(page);
-    SideWindow_AddGlass(page);
-    SideWindow_Add(page, SideWindow_Line(page->window, "=. . . .", UI_FONT_STYLE_THIN_GOLD, room.y + 0.5f * (room.h - DOTS_H), DOTS_H));
+    SideWindow_AddShutter(page);
     for (int i = first; i < page->count; i++) {
         page->node[i].waits = 1;
     }

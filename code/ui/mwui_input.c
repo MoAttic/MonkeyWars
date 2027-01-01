@@ -505,7 +505,7 @@ static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const 
     case MOTECH_GESTURE_NONE: /* id is 0: a move that left every row */
     case MOTECH_GESTURE_HOVER:
         if (hover_to(nav, id, focuses, event, scale))
-            *out = act(MWUI_ACT_FOCUS, id, 0);
+            *out = (MwuiAction){.kind = MWUI_ACT_FOCUS, .id = id, .hovers = true};
         break;
     case MOTECH_GESTURE_ACTIVATE:
         *out = click_on(nav, boxes, count, id);
@@ -677,7 +677,7 @@ static MwuiAction move_over(MwuiNav *nav, const MwuiBox *boxes, int count, int i
     if (id == nav->focus || !takes_focus(boxes, count, id))
         return act(MWUI_ACT_NONE, nav->focus, 0);
     focus_to(nav, id);
-    return act(MWUI_ACT_FOCUS, id, 0);
+    return (MwuiAction){.kind = MWUI_ACT_FOCUS, .id = id, .hovers = true};
 }
 
 /**

@@ -68,16 +68,12 @@ enum { PAUSE_SKIP_HIDDEN = 0, PAUSE_SKIP_MAP };
 /** The most a numeric match row holds. */
 enum { PAUSE_MATCH_VALUE_MAX = 100 };
 
-/** What the match start notice shows in the steel console of the setup pages: the arena of the match or the trial, or the glass of a
- * Gauntlet, in the lower bay. A trial keeps the bays of its mission tree: the fighter turning beside the rack of their loadout, with
- * the arena below or, in a trial for two, the second fighter and their rack. */
-enum { PAUSE_NOTICE_ARENA = 0, PAUSE_NOTICE_GAUNTLET, PAUSE_NOTICE_TRIAL };
+/** What the match start notice shows in the lower bay of the steel console of the setup pages: the arena of the match, or the glass of a
+ * Gauntlet. A Trial has its matchup in place of the notice (trial_matchup.h). */
+enum { PAUSE_NOTICE_ARENA = 0, PAUSE_NOTICE_GAUNTLET };
 
 /** The node id of the arena view of the match start notice. */
 enum { PAUSE_VIEW_NOTICE_ARENA = 181 };
-
-/** The node ids of the fighter views of the match start notice of a trial, the second one in a trial for two. */
-enum { PAUSE_VIEW_NOTICE_FIGHTER = 182, PAUSE_VIEW_NOTICE_SECOND = 183 };
 
 /**
  * Tells whether the HUD of a paused match shows under a menu. It stands beside the pause bay and its confirmations, as on the
@@ -107,11 +103,7 @@ typedef struct PauseView {
     int cheat_need[PAUSE_CHEAT_COUNT];
     int cheat_total;
     int notice;                          /* PAUSE_NOTICE_* */
-    char place[PAUSE_PLACE_BYTES];       /* where the match of the notice is entered: its arena, trial or Gauntlet, in capitals */
-    int fighters;                        /* of a trial's notice: 1 with the arena below, 2 with a fighter in each bay */
-    bool narrow;                         /* of a trial's notice: its bays keep the width of those of the map it stands over */
-    bool wide;                           /* and its fighters fill their windows with no rack, as on the map of The Netherscape */
-    ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS]; /* their racks */
+    char place[PAUSE_PLACE_BYTES];       /* where the match of the notice is entered: its arena or Gauntlet, in capitals */
 } PauseView;
 
 /**
@@ -131,11 +123,16 @@ struct Shared_PlayerSettingsRecord;
 int G_PauseOpen(const struct Shared_PlayerSettingsRecord *record);
 
 /**
- * Opens the match entry screen, screen 25, whose accept starts the configured match. Create Match, a Gauntlet and the Trials go
- * through here.
+ * Opens the match entry screen, screen 25, whose accept starts the configured match. Create Match and a Gauntlet go through here.
  * @return MOTECH_OK or the status of UI_ScreenOpen, which leaves the page as it was.
  */
 int G_PauseOpenMatchStart(void);
+
+/**
+ * Seats the rivals of the chosen Trial and opens its matchup, screen 20058, whose ENTER MATCH starts the match. It opens over the map.
+ * @return MOTECH_OK or the status of UI_ScreenOpen, which leaves the map and the seats as they were.
+ */
+int G_PauseOpenMatchup(void);
 
 /**
  * Starts the Quickmatch the game settings hold, with no notice before it: the whoosh and its sweep to black, then the match. Behind
@@ -146,7 +143,7 @@ int G_PauseStartQuickmatch(void);
 
 /**
  * Tells what the match start notice shows for the match it is about to start.
- * @return PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET or PAUSE_NOTICE_TRIAL.
+ * @return PAUSE_NOTICE_ARENA or PAUSE_NOTICE_GAUNTLET.
  */
 int G_PauseNoticeKind(void);
 
@@ -196,6 +193,8 @@ int G_PauseMatchAction(const MwuiAction *action);
 int G_PauseRulesAction(const MwuiAction *action);
 /** The match start notice, screen 25. */
 int G_PauseStartAction(const MwuiAction *action);
+/** The matchup of a Trial, screen 20058: ENTER MATCH starts the match and back leads to the map. */
+int G_PauseMatchupAction(const MwuiAction *action);
 /** Releases the match under the pause screens so a new match or the exit screen may open. */
 void G_PauseReleaseMatch(void);
 

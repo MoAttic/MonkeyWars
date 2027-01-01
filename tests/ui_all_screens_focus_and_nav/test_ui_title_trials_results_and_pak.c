@@ -359,7 +359,7 @@ static void trials(void) {
             for (size_t f = 0; f < sizeof focuses / sizeof focuses[0]; ++f) {
                 (void)pieces_of((TrialStage)stage, focuses[f], &rows);
                 g_catalog.fighters = 1 + (int)(f % TRIALS_FIGHTERS);
-                g_catalog.loadout[0].badges = f % 2 ? INT_MAX : -1;
+                g_catalog.loadout.badges = f % 2 ? INT_MAX : -1;
                 if (focuses[f] < 0 || focuses[f] >= TRIALS_LEVEL_COUNT) {
                     refused(owners[o]);
                     continue;

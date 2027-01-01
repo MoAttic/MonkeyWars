@@ -34,7 +34,7 @@ static inline MwuiCells bay_extra_cells(MwuiRect page, const MwuiWiden *widen, M
 {
     const float extra =
         (float)(bay_extra_columns(page.x1 - page.x0, page.y1 - page.y0, widen, widen->consoles, widen->extra));
-    return (MwuiCells){cells.x + grow.x * extra, cells.y, cells.w + grow.w * extra, cells.h};
+    return (MwuiCells){cells.x + grow.x * extra, cells.y + grow.y * extra, cells.w + grow.w * extra, cells.h + grow.h * extra};
 }
 
 #ifdef __cplusplus

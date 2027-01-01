@@ -491,7 +491,7 @@ static void name_room(const TrialsRoom *room, char out[NAME_BYTES]) {
 }
 
 /**
- * The name in the drawer over the map: the arena or the boss of the room under the cursor.
+ * The name in the preview beside the map: the arena or the boss of the room under the cursor.
  * @return The words.
  */
 const char *TrialsFlow_Name(void) {
@@ -547,12 +547,12 @@ static void name_mode(const RoomWords *words, char out[NAME_BYTES]) {
 }
 
 /**
- * The short words in the drawer over the map: what the room under the cursor plays.
+ * The short words in the preview beside the map: what the room under the cursor plays.
  * @return The words, empty with no run.
  */
 const char *TrialsFlow_Mode(void) {
     static const RoomWords words = {
-        "BOSS", "MINI-BOSS", {[TRIALS_FRAG_TAG] = "FRAG TAG", [TRIALS_BLOODLUST] = "BLOODLUST", [TRIALS_TEAM] = "TEAM"}};
+        "BOSS", "MINI-BOSS", {[TRIALS_FRAG_TAG] = "FRAG TAG", [TRIALS_BLOODLUST] = "BLOOD LUST", [TRIALS_TEAM] = "TEAM"}};
     static char mode[NAME_BYTES];
     name_mode(&words, mode);
     return mode;
@@ -728,7 +728,7 @@ int TrialsFlow_Catalog(TrialsCatalog *catalog) {
 }
 
 /**
- * Starts the match of the room under the cursor, over the page that stands.
+ * Goes on to the matchup of the room under the cursor, over the page that stands.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND with no room under the cursor, or the refusal of the start.
  */
 static int start_room(void) {
@@ -739,7 +739,7 @@ static int start_room(void) {
     keep_run();
     g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
     Random_SetSelectedStage((s32)room->mode, room->level);
-    return G_PauseOpenMatchStart();
+    return G_PauseOpenMatchup();
 }
 
 /**
@@ -784,25 +784,25 @@ static int open_racks(void) {
 }
 
 /**
- * Moves the cursor to a room. A tap on the room the drawer shows starts its match, and one on any other room shows that.
+ * Moves the cursor to a room, which the preview then shows. A tap on a room goes on to its matchup. The camera follows a step alone: under the
+ * pointer the map stands still.
  * @param room The number of the room.
- * @param tapped Whether it is tapped, not stepped to.
+ * @param action What moved it there.
  * @return MOTECH_OK or a refusal.
  */
-static int take_room(int room, bool tapped) {
-    const bool shown = TrialDrawer_IsOut() && s_run.at == room;
-    const int status = TrialsRun_Focus(&s_run, room);
-    TrialMap_EndPeek();
-    if (status != MOTECH_OK) {
-        return status;
+static int take_room(int room, const MwuiAction *action) {
+    const bool tapped = action->kind == MWUI_ACT_ACTIVATE, stepped = !tapped && !action->hovers;
+    int status = TrialsRun_Focus(&s_run, room);
+    if (stepped) {
+        TrialMap_Hold(false);
+        TrialMap_EndPeek();
+    } else if (action->hovers) {
+        TrialMap_Hold(true);
     }
-    if (tapped && shown) {
-        return start_room();
+    if (status == MOTECH_OK) {
+        status = UI_ScreenRefresh(TRIALS_OWNER_CATALOG);
     }
-    if (tapped) {
-        TrialDrawer_Show();
-    }
-    return UI_ScreenRefresh(TRIALS_OWNER_CATALOG);
+    return status == MOTECH_OK && tapped ? start_room() : status;
 }
 
 /**
@@ -819,9 +819,8 @@ static int pull_drawer(void) {
 }
 
 /**
- * Answers the map of a run. The cursor moves to a room, and a step up past the last one or the wheel peeks. A tap on a room slides the
- * drawer out and shows it there, also after the strap hid it, and a tap on the room the drawer shows, or on the stage in the drawer, leads to
- * the notice of its match. The strap slides the drawer out and in, and the weapon chooser and the items open from the list in it alone.
+ * Answers the map of a run. A step and the pointer move the cursor to a room, and a step up past the last one or the wheel peeks. A tap on a
+ * room leads to its matchup. The strap slides the drawer out and in, and the weapon chooser and the items open from the list in it alone.
  * @param action The action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the map does not own, or a refusal.
  */
@@ -843,13 +842,10 @@ int TrialsFlow_MapAction(const MwuiAction *action) {
         }
         return action->id == TRIALS_ID_LOADOUT ? open_racks() : open_bag();
     }
-    if (action->id == TRIALS_ID_DRAWER) {
-        return TrialDrawer_IsOut() ? start_room() : MOTECH_OK;
-    }
     if (action->id < TRIALS_ID_ROOM_FIRST) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    return take_room(action->id - TRIALS_ID_ROOM_FIRST, action->kind == MWUI_ACT_ACTIVATE);
+    return take_room(action->id - TRIALS_ID_ROOM_FIRST, action);
 }
 
 /* ---- the weapon chooser ------------------------------------------------------------------------------------------------- */

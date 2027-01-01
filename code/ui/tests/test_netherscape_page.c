@@ -60,7 +60,7 @@ int prompt_strap(const char *text, char *out, size_t capacity) {
 }
 int G_TrialsCatalog(TrialsCatalog *catalog) { return *catalog = s_catalog, MOTECH_OK; }
 const char *G_TrialsName(void) { return "FIRE TEMPLE"; }
-const char *G_TrialsMode(void) { return "BLOODLUST"; }
+const char *G_TrialsMode(void) { return "BLOOD LUST"; }
 const char *G_TrialsHeading(void) { return ""; }
 const char *G_TrialsGoal(void) { return "ACQUIRE 6 FRAGS"; }
 
@@ -69,7 +69,7 @@ const char *G_TrialsGoal(void) { return "ACQUIRE 6 FRAGS"; }
 /** Builds the page with the cursor on a row and lays it out. */
 static void lay_out(const float window[2], int fighters, int focus) {
     s_catalog = (TrialsCatalog){.map = fake_run_map(), .fighters = fighters,
-                                .loadout = {{.badge = {205, 206}, .badges = 2}, {.badge = {207}, .badges = 1}}};
+                                .loadout = {.badge = {205, 206}, .badges = 2}};
     s_laid.w = window[0];
     s_laid.h = window[1];
     s_laid.cell = fminf(window[0] / (float)MWUI_PAGE_COLUMNS, window[1] / (float)MWUI_PAGE_ROWS);
@@ -146,25 +146,46 @@ static const MwuiBox *strap_of(void) {
 
 /* ---- the checks ---------------------------------------------------------------------------------------------------------- */
 
-/** Each fighter fills the whole window of the steel, has no picture of a weapon beside it, and its lower inner corner is free. */
+/** One fighter fills the upper window of the steel and two share it. None has a picture of a weapon beside it, and the lower corners are free. */
 static void check_fighters(int fighters) {
-    static const MwuiCells windows[] = {{18, 15, 66, 79}, {18, 128, 66, 79}}, corners[] = {{71, 50, 13, 44}, {71, 163, 13, 44}};
+    const MwuiCells window = {18, 15, 66.0f / (float)fighters, 79};
     int views = 0;
     for (int i = 0; i < s_laid.count; i++) {
         const MwuiBox *box = &s_laid.boxes[i];
-        const bool left = box->rect.x1 < 0.5f * s_laid.w;
-        if (box->node->kind == MWUI_VIEWPORT && left) {
-            expect(views < fighters && same(box->rect, cells_at(windows[views], MWUI_HOLD_LEFT)), "a fighter fills the window of the steel");
+        if (box->node->kind == MWUI_VIEWPORT && box->node->window != MWUI_WINDOW_ARENA) {
+            const MwuiCells at = {window.x + window.w * (float)views, window.y, window.w, window.h};
+            expect(views < fighters && same(box->rect, cells_at(at, MWUI_HOLD_LEFT)), "a fighter has its part of the upper window");
             views++;
         }
         const char *key = box->node->kind == MWUI_IMAGE && box->node->text_key != nullptr ? box->node->text_key : "";
         expect(strcmp(key, "0205") != 0 && strcmp(key, "0206") != 0 && strcmp(key, "0207") != 0, "no weapon stands beside a fighter");
-        for (int f = 0; f < fighters && views > f; f++) { /* what comes after the window in the tree is drawn over it */
-            const bool over = is_drawn(box) && meets(box->rect, cells_at(corners[f], MWUI_HOLD_LEFT));
-            expect(!over, "the corner for the boosts is free");
+        const bool line = box->node->kind == MWUI_FILL && box->node->cells.w < 1.0f; /* between two */
+        for (int f = 0; f < fighters && views == fighters; f++) { /* what comes after the windows in the tree is drawn over them */
+            const MwuiCells corner = {window.x + window.w * (float)(f + 1) - 13.0f, 50, 13, 44};
+            expect(!is_drawn(box) || line || !meets(box->rect, cells_at(corner, MWUI_HOLD_LEFT)), "the corner for the boosts is free");
         }
     }
     expect(views == fighters, "every fighter has a window");
+}
+
+/** The lower window has the flight over the words of the stage, with the drawer out and away. */
+static void check_preview(void) {
+    const MwuiRect lower = cells_at((MwuiCells){18, 128, 66, 79}, MWUI_HOLD_LEFT);
+    const MwuiBox *name = words_in("FIRE TEMPLE", lower), *mode = words_in("BLOOD LUST", lower), *goal = words_in("ACQUIRE 6 FRAGS", lower);
+    const MwuiBox *flight = nullptr;
+    int flights = 0;
+    for (int i = 0; i < s_laid.count; i++) {
+        const MwuiBox *box = &s_laid.boxes[i];
+        const bool arena = box->node->kind == MWUI_VIEWPORT && box->node->window == MWUI_WINDOW_ARENA;
+        flight = arena ? box : flight;
+        flights += arena;
+    }
+    expect(flights == 1 && same(flight->rect, cells_at((MwuiCells){18, 128, 66, 44}, MWUI_HOLD_LEFT)), "the flight is the upper part of the lower window");
+    expect(name != nullptr && mode != nullptr && goal != nullptr, "which says the name, the mode and the goal");
+    if (flight != nullptr && name != nullptr && mode != nullptr && goal != nullptr) {
+        expect(name->rect.y0 >= flight->rect.y1 - 1.0f && mode->rect.y0 > name->rect.y0 && goal->rect.y0 > mode->rect.y0, "under it, one after the other");
+        expect(goal->rect.y1 <= lower.y1 + 1.0f && goal->rect.x0 >= lower.x0 && goal->rect.x1 <= lower.x1, "and inside the glass");
+    }
 }
 
 /** Nothing takes a press or is drawn under the glass of the map, where the bar was. */
@@ -214,22 +235,16 @@ static void check_edge(void) {
     expect(fabsf(((to - from) / s_laid.cell + 2.0f) * 1080.0f / (float)MWUI_PAGE_ROWS - 130.0f) <= 2.0f, "it is the inner rail joined to the outer trim");
 }
 
-/** The drawer has the flight over the words of the stage in its upper window and the list in its lower one, and no light steel shows past it. */
+/** The drawer has the list in its lower window and nothing but the dots of empty glass in its upper one, and no light steel shows past it. */
 static void check_drawer(void) {
     static const char *const list[] = {"INVENTORY", "LOADOUT", "OPTIONS"};
     const MwuiRect upper = cells_at((MwuiCells){200, 15, 66, 79}, MWUI_HOLD_RIGHT), lower = cells_at((MwuiCells){200, 128, 66, 79}, MWUI_HOLD_RIGHT);
     const float end = cells_at((MwuiCells){281, 0, 1, 1}, MWUI_HOLD_RIGHT).x1;
-    const MwuiBox *name = words_in("FIRE TEMPLE", upper), *mode = words_in("BLOODLUST", upper), *goal = words_in("ACQUIRE 6 FRAGS", upper);
-    const MwuiBox *flight = nullptr;
     for (int i = 0; i < s_laid.count; i++) {
         const MwuiBox *box = &s_laid.boxes[i];
-        flight = box->node->kind == MWUI_VIEWPORT && box->node->window == MWUI_WINDOW_ARENA ? box : flight;
+        const bool word = box->node->kind == MWUI_LABEL && stands_in(box->rect, upper);
         expect(!is_drawn(box) || box->rect.x1 <= end + 1.0f, "no light steel shows past the drawer");
-    }
-    expect(flight != nullptr && stands_in(flight->rect, upper) && fabsf(flight->rect.y0 - upper.y0) <= 1.0f, "the flight is at the top of the upper window");
-    expect(name != nullptr && mode != nullptr && goal != nullptr, "which says the name, the mode and the goal");
-    if (flight != nullptr && name != nullptr && mode != nullptr && goal != nullptr) {
-        expect(name->rect.y0 >= flight->rect.y1 - 1.0f && mode->rect.y0 > name->rect.y0 && goal->rect.y0 > mode->rect.y0, "under it, one after the other");
+        expect(!word || strcmp(box->node->text_key, "=. . . .") == 0, "no word stands in the upper window");
     }
     float above = lower.y0;
     for (size_t i = 0; i < sizeof list / sizeof list[0]; i++) {
@@ -275,12 +290,14 @@ int main(void) {
         TrialDrawer_Shut();
         rest(window, fighters);
         check_fighters(fighters);
+        check_preview();
         check_no_bar();
         check_strap(false);
         check_edge();
         TrialDrawer_Show();
         rest(window, fighters);
         check_fighters(fighters);
+        check_preview();
         check_no_bar();
         check_strap(true);
         check_drawer();

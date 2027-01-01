@@ -420,8 +420,7 @@ static void match_entry(void) {
     memset(&s_view, 0, sizeof s_view);
     const UI_ScreenDef *def = def_of(25);
     Test_Check(def->type == &UI_SCREEN_NOTICE_STEEL && !def->console_type, "the notice always stands in steel");
-    s_view.fighters = 1;
-    for (s_view.notice = PAUSE_NOTICE_ARENA; s_view.notice <= PAUSE_NOTICE_TRIAL; s_view.notice++) {
+    for (s_view.notice = PAUSE_NOTICE_ARENA; s_view.notice <= PAUSE_NOTICE_GAUNTLET; s_view.notice++) {
         const MwuiNode *console = build(25, &focus);
         const MwuiNode *entering = line_of(console, "entry.entering"), *place = line_of(console, "entry.place");
         const MwuiNode *prompt = find(console, PAUSE_ROW_NOTICE_START);
@@ -437,7 +436,7 @@ static void match_entry(void) {
     }
 
     s_place = "";
-    for (s_view.notice = PAUSE_NOTICE_ARENA; s_view.notice <= PAUSE_NOTICE_TRIAL; s_view.notice++) {
+    for (s_view.notice = PAUSE_NOTICE_ARENA; s_view.notice <= PAUSE_NOTICE_GAUNTLET; s_view.notice++) {
         Test_Check(def->build(def->state, &focus) == nullptr, "a match with no place to name is refused");
     }
     s_place = "WATER TEMPLE";

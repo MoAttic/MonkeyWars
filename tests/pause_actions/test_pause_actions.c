@@ -459,7 +459,7 @@ static void the_console_stands_with_the_pause(void) {
     Test_Check(ConsoleFrame_Wrap(&panel) == &panel, "a page of the main menu wears no console");
     Test_Check(G_PauseOpen(&g_gameSettings.playerSettings[SEAT]) == MOTECH_OK, "the pause opens");
     const ConsoleFrame *frame = ConsoleFrame_Get();
-    Test_Check(frame->up && frame->narrow && frame->fighters == 1 && frame->loadout[0].badges == 2 && frame->loadout[0].badge[1] == BADGE + 1 && s_fighter == &g_gameSettings.playerSettings[SEAT] &&
+    Test_Check(frame->up && frame->narrow && frame->fighters == 1 && frame->loadout.badges == 2 && frame->loadout.badge[1] == BADGE + 1 && s_fighter == &g_gameSettings.playerSettings[SEAT] &&
                    s_loadout == s_fighter,
                "the console holds the fighter and the loadout of the player who paused");
     const MwuiNode *framed = ConsoleFrame_Wrap(&panel);
@@ -611,43 +611,6 @@ static void strangers_are_refused(void) {
                "a refusal calls nothing");
 }
 
-/** The notice of a trial carries the loadout of the first seated player, any other notice carries none. */
-static void the_trial_notice_holds_the_loadout(void) {
-    PauseView view = {0};
-    g_gameSettings.playerSettings[0].enabled = 1;
-    s_notice_kind = PAUSE_NOTICE_TRIAL;
-    G_PauseSnapshot(&view);
-    Test_Check(view.notice == PAUSE_NOTICE_TRIAL && view.fighters == 1 && view.narrow && view.loadout[0].badges == 1 &&
-                   view.loadout[0].badge[0] == BADGE && view.loadout[1].badges == 0,
-               "a trial has its rack, beside the narrow bay of its map");
-    s_notice_kind = PAUSE_NOTICE_ARENA;
-    G_PauseSnapshot(&view);
-    Test_Check(view.fighters == 0 && view.loadout[0].badges == 0, "a match set up by hand has none");
-    g_gameSettings.playerSettings[0].enabled = 0;
-    s_seated_player = COM_SEAT_MAX - 1;
-    g_gameSettings.playerSettings[s_seated_player].enabled = 1;
-    s_notice_kind = PAUSE_NOTICE_TRIAL;
-    G_PauseSnapshot(&view);
-    Test_Check(view.loadout[0].badges == 1, "a player in the last seat has a rack");
-    g_gameSettings.controllerMode = 2;
-    g_gameSettings.playerSettings[0].enabled = 1;
-    s_second_player = 0;
-    G_PauseSnapshot(&view);
-    Test_Check(view.fighters == 2 && view.narrow && !view.wide && view.loadout[0].badges == 1 && view.loadout[1].badges == 1,
-               "a two player trial has a rack for each fighter, in narrow bays");
-    g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
-    G_PauseSnapshot(&view);
-    Test_Check(view.fighters == 1 && view.narrow && view.wide, "a run for one has the wide fighter of its map in a console that keeps its width");
-    s_notice_kind = PAUSE_NOTICE_ARENA;
-    G_PauseSnapshot(&view);
-    Test_Check(!view.narrow, "a match set up by hand has none");
-    g_gameSettings.controllerMode = 0;
-    g_gameSettings.playerSettings[0].enabled = 0;
-    s_second_player = -1;
-    g_gameSettings.playerSettings[s_seated_player].enabled = 0;
-    s_seated_player = 0;
-}
-
 /** Every kind of match names the place it is entered at in capitals. */
 static void the_notice_names_the_place(void) {
     static const struct {
@@ -655,8 +618,7 @@ static void the_notice_names_the_place(void) {
         const char *place;
     } kinds[] = {{PAUSE_NOTICE_ARENA, MATCH_ENTRY_ARENA + 3, "BOTTLENECK"},
                  {PAUSE_NOTICE_GAUNTLET, MATCH_ENTRY_GAUNTLET, "THE GAUNTLET"},
-                 {PAUSE_NOTICE_GAUNTLET, MATCH_ENTRY_RANDOM, "RANDOM ARENA"},
-                 {PAUSE_NOTICE_TRIAL, MATCH_ENTRY_ARENA + 3, "PROVING GROUNDS"}};
+                 {PAUSE_NOTICE_GAUNTLET, MATCH_ENTRY_RANDOM, "RANDOM ARENA"}};
     PauseView view;
     Test_Text(s_match.arena, sizeof s_match.arena, "Bottleneck");
     for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
@@ -805,7 +767,6 @@ int main(void) {
     a_networked_pause_does_not_freeze_the_world();
     every_reason_must_clear();
     the_world_hold_is_no_pause();
-    the_trial_notice_holds_the_loadout();
     the_notice_names_the_place();
     strangers_are_refused();
     options_keeps_the_clock_stopped();

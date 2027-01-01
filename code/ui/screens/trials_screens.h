@@ -3,7 +3,7 @@
  * @module Node ids and the game side reads shared by the trials screens and G_MenuTrialsAction.
  *
  * The mission tree or the map of a run (10, and 15 after the loadouts of two players), the list of the Trials
- * (20020), the Trials notice (20021) and the quit question of the tree (20047) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
+ * (20020), the Trials notice (20021), the quit question of the tree (20047) and the matchup before a match (20058) are UI_Scene trees. The game answers their actions in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
@@ -26,7 +26,8 @@ enum {
     TRIALS_OWNER_SUBMENU = 20020,
     TRIALS_OWNER_NOTICE = 20021,
     TRIALS_OWNER_QUIT = 20047,
-    TRIALS_OWNER_INTRO = 20057 /* the intro of a new climb of The Netherscape */
+    TRIALS_OWNER_INTRO = 20057, /* the intro of a new climb of The Netherscape */
+    TRIALS_OWNER_MATCHUP = 20058 /* who meets whom, before the match of a Trial (trial_matchup.h) */
 };
 
 /** The counts of the cartridge the pages of HONORS read for one player. */
@@ -47,7 +48,7 @@ enum {
 /** The trials of the game, all of them stages of the mission tree. */
 constexpr int TRIALS_LEVEL_COUNT = 36;
 
-/** The seats a trial is played from, and the items of a loadout the console shows. */
+/** The seats a trial is played from. */
 constexpr int TRIALS_FIGHTERS = 2;
 
 /** Node ids. The stages of the mission tree count up from TRIALS_ID_LEVEL_FIRST. */
@@ -55,17 +56,17 @@ enum {
     TRIALS_ID_BACK = 1,
     TRIALS_ID_OK = 4,
     TRIALS_ID_VIEW_UPPER = 6, /* the upper bay: the fighter of the first player */
-    TRIALS_ID_VIEW_LOWER = 7, /* the lower bay: the fighter of the second player. The options over a map of one show its arena there */
+    TRIALS_ID_VIEW_SECOND = 5, /* the fighter of the second player, who shares that bay */
+    TRIALS_ID_VIEW_LOWER = 7, /* the lower bay, where the options over a map show its arena */
     TRIALS_ID_OPTIONS = 8,    /* the strap of the mission tree or a row in the drawer of a run, which opens the options over the map */
     TRIALS_ID_YES = 9,        /* leaves the tree for the main menu */
     TRIALS_ID_NO = 10,        /* stays on the tree */
-    TRIALS_ID_VIEW_DRAWER = 11, /* the window on the arena in the drawer over the map (trial_drawer.h) */
     TRIALS_ID_LOADOUT = 12,   /* in the drawer of a run: opens the weapon chooser over the map */
     TRIALS_ID_INVENTORY = 13, /* in the drawer of a run: opens the items over the map */
-    TRIALS_ID_DRAWER = 14,    /* the drawer, or on a run its upper window, a tap on which is one on the stage it shows */
     TRIALS_ID_CONSOLE = 15,   /* the steel that takes the pointer from what lies under it and does nothing */
     TRIALS_ID_PULL = 16,      /* the strap of a run: slides the drawer out and in */
-    TRIALS_ID_VIEW_PREVIEW = 17, /* the window on the arena in the drawer of a run, over the words */
+    TRIALS_ID_VIEW_PREVIEW = 17, /* the window on the arena of the stage under the cursor, over its words (trial_preview.h) */
+    TRIALS_ID_VIEW_MATCHUP = 18, /* the window on the arena between the two consoles of the matchup */
     TRIALS_ID_LEVEL_FIRST = 100,
     TRIALS_ID_LIST_FIRST = 1000, /* plus the place in the list of the Trials */
     TRIALS_ID_PEEK_UP = 2000,    /* the map of a run: a step up past the last open room moves the camera */
@@ -125,8 +126,8 @@ typedef struct TrialsCatalog {
     TrialStage stage[TRIALS_LEVEL_COUNT];
     TrialNeighbours next[TRIALS_LEVEL_COUNT];
     int focus;                            /* the trial the cursor starts on, always an open one */
-    int fighters;                         /* 1, or 2 with a fighter in each bay. The arena is in the drawer over the map */
-    ConsoleLoadout loadout[TRIALS_FIGHTERS]; /* their racks on the mission tree. The fighters of a run have none */
+    int fighters;                         /* 1, or 2 who share the upper bay. The lower one shows the stage under the cursor */
+    ConsoleLoadout loadout;               /* the rack of one fighter on the mission tree. Two have none, and neither has one of a run */
 } TrialsCatalog;
 
 /**
@@ -146,8 +147,8 @@ int G_TrialsCatalog(TrialsCatalog *catalog);
 const char *G_TrialsName(void);
 
 /**
- * Reads what the room under the cursor plays.
- * @return The mode in capitals, or no words in a play mode with no rooms, valid until the next call.
+ * Reads what the trial under the cursor plays.
+ * @return The mode in capitals, valid until the next call.
  * @behavior Implemented by the game in code/game/src/MENU/LEVEL/TRIALS/TRIALS_ACTION.c.
  */
 const char *G_TrialsMode(void);

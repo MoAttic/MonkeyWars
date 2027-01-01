@@ -68,8 +68,8 @@ typedef struct MapGraph {
     bool lights;   /* the picture of a ring itself lights up under the cursor and the pointer and pulses, as the arenas of the cartridge
                       do, and a soft glow lies behind the chosen one, in place of the mark that draws a ring over it */
     bool wheels;   /* the wheel over a place answers ADJUST */
-    bool taps;     /* a press on a place is one on it at once, and the page moves the cursor there. In any other map the first press
-                      only moves the cursor */
+    bool hovers;   /* the pointer brings the cursor to a place by coming onto it, and a press is one on the place at once. In any other map
+                      the pointer only marks a place and the first press moves the cursor */
     float left;    /* how far all of the map stands to the left of where its places say */
 } MapGraph;
 

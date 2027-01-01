@@ -2678,28 +2678,27 @@ void G_SelectSnapshot(int owner, UI_SelectState *state)
     (void)state;
 }
 static int s_trial_fighters = 1; /* 2 for a two player trial */
-static int s_notice = PAUSE_NOTICE_TRIAL;
+static int s_notice = PAUSE_NOTICE_ARENA;
 static bool s_trial_run;         /* the map of a run stands in place of the mission tree */
 
 static int s_trial_focus = 4;    /* the stage under the cursor */
 
-/** The notice before a match, which in a trial has the fighters of its mission tree. */
+/** The notice before a match. */
 void G_PauseSnapshot(PauseView *view)
 {
-    *view = (PauseView){.notice = s_notice, .place = "PROVING GROUNDS", .fighters = s_trial_fighters, .narrow = true, .wide = s_trial_run,
-                        .loadout = {{.badge = {205, 206}, .badges = 2}, {.badge = {207}, .badges = 1}}};
+    *view = (PauseView){.notice = s_notice, .place = "PROVING GROUNDS"};
 }
 int G_TrialsCatalog(TrialsCatalog *catalog)
 {
     /* Every third trial is still shut and the others are open or finished, so a stage of each light is drawn. */
     *catalog = (TrialsCatalog){.map = s_trial_run ? fake_run_map() : nullptr, .focus = s_trial_focus, .fighters = s_trial_fighters,
-                               .loadout = {{.badge = {205, 206}, .badges = 2}, {.badge = {207}, .badges = 1}}};
+                               .loadout = {.badge = {205, 206}, .badges = 2}};
     for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i)
         catalog->stage[i] = i % 3 == 2 ? TRIAL_STAGE_SHUT : i % 3 == 1 ? TRIAL_STAGE_PENDING : TRIAL_STAGE_FINISHED;
     return MOTECH_OK;
 }
 const char *G_TrialsName(void) { return "PROVING GROUNDS"; }
-const char *G_TrialsMode(void) { return "BLOODLUST"; }
+const char *G_TrialsMode(void) { return "BLOOD LUST"; }
 const char *G_TrialsHeading(void) { return "TRIAL OF BASTILLE"; }
 const char *G_TrialsGoal(void) { return "ACQUIRE 5 FRAGS"; }
 int G_BadgesPlayer(BadgesPlayer *out)
@@ -2967,6 +2966,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
 {
     UI_ScreensSelect();
     UI_ScreensTrials();
+    UI_ScreensMatchup();
     UI_ScreensHonors();
     UI_ScreensContent();
     UI_ScreensResults();
@@ -2983,6 +2983,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
         {TRIALS_OWNER_SUBMENU, 0, 0},
         {TRIALS_OWNER_NOTICE, 0, 0},
         {TRIALS_OWNER_INTRO, 0, 0},
+        {TRIALS_OWNER_MATCHUP, 0, 0},
         {20035, 0, 0},
         {RESULTS_OWNER_RESULTS, 0, 0},
     };
@@ -3046,12 +3047,18 @@ static bool fighter_fills(int seat, float w, float h, MwuiRect box)
            near(game.y0, box.y0, 0.5f) && near(game.x1, box.x1, 0.5f) && near(game.y1, box.y1, 0.5f);
 }
 
+/** A window of a page on the 3D: its row, its box, and the corner of the fighter in it, -1 for the arena. */
+typedef struct View {
+    int id;
+    MwuiCells cells;
+    int corner;
+} View;
+
 /**
- * Opens a screen and checks at 16:9 and at 3344x2074 that its views lie on the upper bay and, for one with a lower view, on the box given. On the
- * mission tree the game must clip each fighter to the very box of its window, or a rim shows between the two.
+ * Opens a page and checks at 16:9 and at 3344x2074 that each of its views lies on its box. The game must clip each fighter and the arena to the
+ * very box of the window, or a rim shows between the two.
  */
-static void check_views(const UI_Assets *assets, const MoTechRendererApi *api, int owner, int upper, int lower,
-                        MwuiCells lower_bay)
+static void check_views(const UI_Assets *assets, const MoTechRendererApi *api, int owner, const View *views, int count)
 {
     static const float sizes[][2] = {{1920.0f, 1080.0f}, {3344.0f, 2074.0f}};
     UI_ScreenReset();
@@ -3059,33 +3066,30 @@ static void check_views(const UI_Assets *assets, const MoTechRendererApi *api, i
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "a trial screen opens");
     for (int step = 0; step < 2 * STEPS_IN; ++step)
         UI_SceneStep(MENU_STEP, nullptr);
-    const MwuiCells first = CONSOLE_BAY_FIGHTER, second = CONSOLE_BAY_SECOND;
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
         const float w = sizes[s][0], h = sizes[s][1];
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "a trial screen draws");
-        UI_SceneRow rows[UI_SCENE_MAX_BOXES];
-        const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
-        int found = 0;
-        for (int i = 0; i < count; ++i) {
-            if (rows[i].id != upper && rows[i].id != lower)
-                continue;
-            const bool top = rows[i].id == upper;
-            const MwuiRect bay = bay_at(top ? first : lower_bay, w, h);
-            Test_Check(rows[i].kind == MWUI_VIEWPORT && near(rows[i].x0 * w, bay.x0, 0.5f) && near(rows[i].y0 * h, bay.y0, 0.5f) &&
-                           near(rows[i].x1 * w, bay.x1, 0.5f) && near(rows[i].y1 * h, bay.y1, 0.5f),
-                       "a view lies on its bay");
-            if (owner == TRIALS_OWNER_CATALOG && (top || same_cells(lower_bay, second)))
-                Test_Check(fighter_fills(top ? 0 : 2, w, h, bay), "the fighter fills the window of its bay");
-            ++found;
+        for (int v = 0; v < count; ++v) {
+            const MwuiRect bay = bay_at(views[v].cells, w, h);
+            UI_SceneRow row;
+            MwuiRect arena;
+            Test_Check(row_of(UI_LAYER_MENU, views[v].id, &row) && row.kind == MWUI_VIEWPORT, "every bay has its view");
+            Test_Check(near(row.x0 * w, bay.x0, 0.5f) && near(row.y0 * h, bay.y0, 0.5f) && near(row.x1 * w, bay.x1, 0.5f) && near(row.y1 * h, bay.y1, 0.5f),
+                       "which lies on it");
+            if (views[v].corner >= 0)
+                Test_Check(fighter_fills(views[v].corner, w, h, bay), "the fighter fills the window of its bay");
+            else
+                Test_Check(UI_ArenaViewportRect(views[v].id, true, w, h, &arena) == MOTECH_OK && near(arena.x0, bay.x0, 0.5f) && near(arena.y1, bay.y1, 0.5f) &&
+                               near(arena.x1, bay.x1, 0.5f) && near(arena.y0, bay.y0, 0.5f),
+                           "and so does the arena");
         }
-        Test_Check(found == 1 + (lower != 0), "every bay has its view");
     }
 }
 
 /**
- * Checks the left console of a trial on the mission tree, on the options over it and on the match entry screen: one player has
- * the fighter above dark glass on the tree and above the arena on the other two, two players have a fighter and a rack in each bay.
+ * Checks the left console of a trial on the mission tree and on the options over it: one player has the fighter beside a rack, two share the upper
+ * window, and the lower window has the arena for both.
  * @param assets the assets
  * @param api the renderer
  */
@@ -3093,29 +3097,84 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
 {
     static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 1, .text_key = "back"}};
     static const MwuiNode panel = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
+    static const View alone[] = {{TRIALS_ID_VIEW_UPPER, CONSOLE_BAY_FIGHTER, 0}, {TRIALS_ID_VIEW_PREVIEW, CONSOLE_BAY_PREVIEW, -1}};
+    static const View both[] = {{TRIALS_ID_VIEW_UPPER, CONSOLE_BAY_SHARED, 0}, {TRIALS_ID_VIEW_SECOND, CONSOLE_BAY_SHARED_SECOND, 2},
+                                {TRIALS_ID_VIEW_PREVIEW, CONSOLE_BAY_PREVIEW, -1}};
+    static const MwuiCells arena = CONSOLE_BAY_ARENA;
     UI_ScreensPause();
     for (s_trial_fighters = 1; s_trial_fighters <= 2; ++s_trial_fighters) {
         const bool pair = s_trial_fighters == 2;
         UI_SelectStateGet()->narrow_bays = true; /* as the game says in every frame of the tree */
-        const MwuiCells lower = pair ? (MwuiCells)CONSOLE_BAY_SECOND : (MwuiCells)CONSOLE_BAY_ARENA;
-        check_views(assets, api, TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, pair ? TRIALS_ID_VIEW_LOWER : 0, lower);
-        check_views(assets, api, PAUSE_SCREEN_START, PAUSE_VIEW_NOTICE_FIGHTER,
-                    pair ? PAUSE_VIEW_NOTICE_SECOND : PAUSE_VIEW_NOTICE_ARENA, lower);
+        UI_SelectStateGet()->bays = pair ? UI_SELECT_BAYS_SHARED : UI_SELECT_BAYS_RACKED;
+        check_views(assets, api, TRIALS_OWNER_CATALOG, pair ? both : alone, pair ? 3 : 2);
 
         ConsoleFrame_Set(&(ConsoleFrame){.up = true, .fighters = s_trial_fighters});
         const MwuiNode *framed = ConsoleFrame_Wrap(&panel);
         Test_Check(framed != nullptr, "the options over the tree wear the console");
-        const MwuiNode *bays = &framed->children[2];
-        const int second = 1 + CONSOLE_RACK_NODES; /* the node after the first fighter and his rack */
-        Test_Check(bays->child_count == second + (pair ? 1 + CONSOLE_RACK_NODES : 1) &&
-                       bays->children[second].kind == MWUI_VIEWPORT && same_cells(bays->children[second].cells, lower),
-                   "the lower bay of the options holds the arena or the second fighter");
-        Test_Check(!pair || strcmp(bays->children[second + 1].text_key, UI_ART_RACK_LEFT_LOWER) == 0,
-                   "the second fighter has a rack");
+        const MwuiNode *bays = &framed->children[2], *last = &bays->children[bays->child_count - 1];
+        Test_Check(bays->child_count == (pair ? CONSOLE_CREW_NODES : 1 + CONSOLE_RACK_NODES) + 1 && last->kind == MWUI_VIEWPORT && same_cells(last->cells, arena),
+                   "the lower bay of the options holds the arena under one fighter and under two");
         ConsoleFrame_Set(nullptr);
     }
     s_trial_fighters = 1;
     UI_SelectStateGet()->narrow_bays = false;
+    UI_SelectStateGet()->bays = UI_SELECT_BAYS_RACKED;
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
+
+/**
+ * Checks the matchup: ENTER MATCH is its one row and always has the yellow background behind its words, which stay inside it. The game clips each
+ * fighter and the arena to their windows, and nothing is drawn over the arena.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_matchup(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static const float windows[][2] = {{640, 480}, {1440, 1080}, {1080, 1920}, {1280, 1024}, {1920, 1200}, {1920, 1080}, {2560, 1080}};
+    const UI_Font *font = UI_AssetsPromptFont(assets);
+    UI_ScreenReset();
+    UI_SceneClearAll();
+    UI_SelectStateGet()->bays = UI_SELECT_BAYS_MATCHUP;
+    Test_Check(UI_ScreenOpen(TRIALS_OWNER_MATCHUP) == MOTECH_OK, "the matchup opens");
+    for (int step = 0; step < 2 * STEPS_IN; ++step)
+        UI_SceneStep(MENU_STEP, nullptr);
+    for (size_t s = 0; s < sizeof windows / sizeof windows[0]; ++s) {
+        const float w = windows[s][0], h = windows[s][1];
+        UI_SceneRow rows[UI_SCENE_MAX_BOXES], row;
+        int takes = 0;
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "it draws in every window");
+        const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+        for (int i = 0; i < count; ++i)
+            takes += rows[i].focusable;
+        Test_Check(takes == 1 && UI_SceneFocus(UI_LAYER_MENU) == MATCHUP_ID_ENTER && row_of(UI_LAYER_MENU, MATCHUP_ID_ENTER, &row), "ENTER MATCH is its one row");
+        const MwuiRect enter = {row.x0 * w, row.y0 * h, row.x1 * w, row.y1 * h};
+        const uint8_t *yellow = UI_AssetsSkin(assets, MWUI_SKIN_FOCUS_BAR)->rgba;
+        const MwuiRect lit = drawn_box(yellow);
+        const Inked ink = inked_at(font, enter);
+        Test_Check(near(lit.x0, enter.x0, 1.0f) && near(lit.x1, enter.x1, 1.0f) && near(lit.y0, enter.y0, 1.0f) && near(lit.y1, enter.y1, 1.0f),
+                   "with the yellow background behind it");
+        Test_Check(ink.glyphs == 10 && ink.box.x0 > enter.x0 && ink.box.x1 < enter.x1, "and its words inside");
+        for (int corner = 0; corner < MATCHUP_CORNERS; ++corner) {
+            MwuiRect game;
+            Test_Check(row_of(UI_LAYER_MENU, MATCHUP_ID_FIGHTER + corner, &row) && UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW + corner, w, h, &game) == MOTECH_OK &&
+                           near(row.x0 * w, game.x0, 0.5f) && near(row.x1 * w, game.x1, 0.5f) && near(row.y0 * h, game.y0, 0.5f) && near(row.y1 * h, game.y1, 0.5f),
+                       "each fighter stands in the window the game draws it in");
+        }
+        MwuiRect arena;
+        Test_Check(row_of(UI_LAYER_MENU, TRIALS_ID_VIEW_MATCHUP, &row) && UI_ArenaViewportRect(TRIALS_ID_VIEW_MATCHUP, true, w, h, &arena) == MOTECH_OK &&
+                       near(row.x0 * w, arena.x0, 0.5f) && near(row.x1 * w, arena.x1, 0.5f) && near(row.y0 * h, arena.y0, 0.5f) && near(row.y1 * h, arena.y1, 0.5f),
+                   "and so does the arena");
+        for (int i = 0; i < rec.count; ++i) {
+            const MoTechRect at = rec.log[i].dst;
+            const bool over = at.x + at.w > arena.x0 + 1.0f && at.x < arena.x1 - 1.0f && at.y + at.h > arena.y0 + 1.0f && at.y < arena.y1 - 1.0f;
+            const bool backdrop = rec.log[i].viewport.width != 0, steel = rec.log[i].pixels == UI_AssetsImage(assets, UI_ART_CONSOLE_LEFT)->rgba ||
+                                                                          rec.log[i].pixels == UI_AssetsImage(assets, UI_ART_CONSOLE_RIGHT)->rgba;
+            Test_Check(!over || backdrop || steel, "nothing is drawn over the arena");
+        }
+    }
+    UI_SelectStateGet()->bays = UI_SELECT_BAYS_RACKED;
     UI_ScreenReset();
     UI_SceneClearAll();
 }
@@ -3156,7 +3215,7 @@ static MwuiRect prompt_of(const UI_Assets *assets, const MoTechRendererApi *api,
 
 /**
  * Checks that the match entry screen and the intro of The Netherscape end with one prompt in one place, in the middle of the glass
- * of every window, and so does the notice of a trial, whose bays are narrow.
+ * of every window.
  * @param assets the assets
  * @param api the renderer
  */
@@ -3169,14 +3228,11 @@ static void check_notice_prompts(const UI_Assets *assets, const MoTechRendererAp
         const MwuiRect intro = prompt_of(assets, api, TRIALS_OWNER_INTRO, TRIALS_ID_OK, w, h);
         s_notice = PAUSE_NOTICE_GAUNTLET;
         const MwuiRect entry = prompt_of(assets, api, PAUSE_SCREEN_START, PAUSE_ROW_NOTICE_START, w, h);
-        s_notice = PAUSE_NOTICE_TRIAL;
-        const MwuiRect trial = prompt_of(assets, api, PAUSE_SCREEN_START, PAUSE_ROW_NOTICE_START, w, h);
         Test_Check(near(intro.x0, entry.x0, 0.5f) && near(intro.y0, entry.y0, 0.5f) && near(intro.x1, entry.x1, 0.5f) &&
                        near(intro.y1, entry.y1, 0.5f),
                    "both notices have their prompt in one place");
         const MwuiRect glass = mwui_square_box(window, &k_console_widen, (MwuiCells){90, 18, 187, 184}, MWUI_HOLD_SPAN);
         Test_Check(near(intro.x0 + intro.x1, glass.x0 + glass.x1, 1.0f), "in the middle of the glass");
-        Test_Check(near(trial.x0 + trial.x1, glass.x0 + glass.x1, 1.0f) && near(trial.y0, intro.y0, 0.5f), "and that of a trial beside its bays too");
     }
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -3215,20 +3271,21 @@ static void rest_drawer(float w, float h)
         Test_Check(tick < 300 && UI_ScreenRefresh(TRIALS_OWNER_CATALOG) == MOTECH_OK, "a slide ends and builds the page on its way");
 }
 
-/** Reads the windows of the page on the 3D: the upper fighter, the lower one and the arena, with no area for one it has not. */
+/** Reads the windows of the page on the 3D: the two fighters and the arena, with no area for one it has not. */
 static void read_views(float w, float h, MwuiRect views[DRAWER_VIEWS])
 {
-    const int ids[DRAWER_VIEWS] = {TRIALS_ID_VIEW_UPPER, TRIALS_ID_VIEW_LOWER, s_trial_run ? TRIALS_ID_VIEW_PREVIEW : TRIALS_ID_VIEW_DRAWER};
+    const int ids[DRAWER_VIEWS] = {TRIALS_ID_VIEW_UPPER, TRIALS_ID_VIEW_SECOND, TRIALS_ID_VIEW_PREVIEW};
     UI_SceneRow row;
     for (int v = 0; v < DRAWER_VIEWS; ++v)
         views[v] = row_of(UI_LAYER_MENU, ids[v], &row) ? (MwuiRect){row.x0 * w, row.y0 * h, row.x1 * w, row.y1 * h} : (MwuiRect){0};
 }
 
-/** Tells whether a draw is the number of a fighter of a run, which stands over the window in its upper inner corner. */
+/** Tells whether a draw is the number of a fighter with no rack, which stands over the window in its upper inner corner, or the line between two. */
 static bool is_number(MoTechRect at, MwuiRect view)
 {
-    const float side = 10.0f / 66.0f * (view.x1 - view.x0) + 1.5f;
-    return s_trial_run && at.x >= view.x1 - side && at.x + at.w <= view.x1 + 1.0f && at.y >= view.y0 - 1.0f && at.y + at.h <= view.y0 + side;
+    const float side = 10.0f / 79.0f * (view.y1 - view.y0) + 1.5f;
+    const bool line = s_trial_fighters == 2 && at.w < 0.1f * side && at.h > 5.0f * side;
+    return line || ((s_trial_run || s_trial_fighters == 2) && at.x >= view.x1 - side && at.x + at.w <= view.x1 + 1.0f && at.y >= view.y0 - 1.0f && at.y + at.h <= view.y0 + side);
 }
 
 /** Counts the pictures of the last frame that lie over a window on the 3D. The steel is cut around its own openings. */
@@ -3246,8 +3303,9 @@ static int drawn_over(const MwuiRect views[DRAWER_VIEWS], const uint8_t *left, c
 }
 
 /**
- * Checks a map of the Trials with its drawer out in one window: the map keeps its size and is drawn over no fighter and not over the
- * arena, the steel of the drawer is the last picture but its strap, and the pointer takes the drawer and the left console before the map.
+ * Checks a map of the Trials in one window, with the preview of the chosen stage always there. The mission tree has no drawer, whatever its state
+ * says. With the drawer of a run out, the map keeps its size and is drawn over no fighter and not over the arena, and the pointer takes the
+ * drawer and the left console before the map.
  * @param assets the assets
  * @param api the renderer
  * @param w the width of the window
@@ -3267,25 +3325,29 @@ static void check_drawer_picture(const UI_Assets *assets, const MoTechRendererAp
     Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "it draws with the drawer away");
     const int chosen = UI_SceneFocus(UI_LAYER_MENU);
     read_views(w, h, views);
-    Test_Check(row_of(UI_LAYER_MENU, chosen, &before) && views[2].x1 == 0.0f && drawn_over(views, left, nullptr) == 0, "no arena is on the page");
+    Test_Check(row_of(UI_LAYER_MENU, chosen, &before) && near(views[2].x1 - views[2].x0, 66.0f * cell, 1.0f) && drawn_over(views, left, nullptr) == 0,
+               "with the arena of the stage in the left console");
 
     TrialDrawer_Show();
     rest_drawer(w, h);
     reset(-1);
     Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "it draws with the drawer out");
     const uint8_t *right = UI_AssetsImage(assets, UI_ART_CONSOLE_RIGHT)->rgba;
+    if (!s_trial_run) {
+        Test_Check(drawn(right) == 0, "the mission tree has no drawer");
+        return;
+    }
     const MwuiRect drawer = drawn_box(right), console = drawn_box(left);
     read_views(w, h, views);
     Test_Check(near(drawer.x1 - drawer.x0, 100.0f * cell, 1.5f) && near(drawer.y1 - drawer.y0, 217.0f * cell, 1.5f), "the drawer is a whole console");
-    Test_Check(near(views[2].x1 - views[2].x0, 66.0f * cell, 1.0f) && views[2].x0 > drawer.x0 && views[2].x1 < drawer.x1, "with the arena in it");
+    Test_Check(near(views[2].x1 - views[2].x0, 66.0f * cell, 1.0f) && views[2].x1 < console.x1, "and the arena stays where it is");
     Test_Check(row_of(UI_LAYER_MENU, chosen, &after) && UI_SceneFocus(UI_LAYER_MENU) == chosen, "the chosen stage is the one before");
     Test_Check(near(after.y0, before.y0, 1e-4f) && near(after.y1, before.y1, 1e-4f) && near(after.x1 - after.x0, before.x1 - before.x0, 2.0f / w),
                "the map keeps its size");
     Test_Check(after.x1 * w <= drawer.x0 - 5.0f * cell + 1.5f && after.x0 * w >= console.x1 - 1.0f, "and the stage is clear of both consoles");
     Test_Check(drawn_over(views, left, right) == 0, "nothing lies over a fighter or the arena, though the map glides under both consoles");
-    const MwuiRect flight = views[DRAWER_VIEWS - 1];
-    Test_Check(UI_SceneHitAt(0.5f * (drawer.x0 + drawer.x1) / w, 0.5f) == (s_trial_run ? 0 : TRIALS_ID_DRAWER), "the plate of a run is steel, and the tree takes all of it");
-    Test_Check(UI_SceneHitAt(0.5f * (flight.x0 + flight.x1) / w, 0.5f * (flight.y0 + flight.y1) / h) == TRIALS_ID_DRAWER, "the pointer takes the stage in the drawer");
+    Test_Check(UI_SceneHitAt(0.5f * (drawer.x0 + drawer.x1) / w, 0.5f) == 0 && UI_SceneHitAt(0.5f * (drawer.x0 + drawer.x1) / w, 0.25f) == 0,
+               "the plate and the empty window of the drawer take the pointer and do nothing");
     Test_Check(TrialDrawer_Glide() == 0.0f || UI_SceneHitAt(0.5f * (views[0].x0 + views[0].x1) / w, 0.5f * (views[0].y0 + views[0].y1) / h) == 0,
                "and no stage under the left console");
 }
@@ -3463,7 +3525,7 @@ typedef struct ConsoleLook {
     int upper;     /* the id of the view on the first fighter, 0 for one the page does not name */
     int first_row; /* the first id of the rows on the glass */
     bool narrow;   /* the bays keep the width of the cartridge */
-    bool wide;     /* a fighter fills its window and has no rack */
+    bool wide;     /* the fighters fill the window and have no rack */
     bool drawer;   /* the edge of a drawer closes the page in place of the bar */
 } ConsoleLook;
 
@@ -3491,14 +3553,15 @@ static void check_console_shapes(const UI_Assets *assets, const MoTechRendererAp
         Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the page draws in the new window");
         MwuiRect game;
         Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW, w, h, &game) == MOTECH_OK, "the game has a box for the fighter");
-        Test_Check(near(game.x1 - game.x0, (look.wide ? 66.0f : 34.0f + extra) * cell, 1.0f), "which is as wide as the window has room for");
+        Test_Check(near(game.x1 - game.x0, (look.wide ? 66.0f / (float)s_trial_fighters : 34.0f + extra) * cell, 1.0f), "which is as wide as the window has room for");
         const MwuiRect console = drawn_box(steel), glass = drawn_box(rock);
         const MwuiRect right = look.drawer ? mwui_square_box((MwuiRect){0, 0, w, h}, PageConsoleWiden(narrow), (MwuiCells){TRIAL_DRAWER_REST, 2, 25, 217}, MWUI_HOLD_RIGHT)
                                            : drawn_box(bar);
         MwuiRect racked = drawn_box(rack);
         if (look.wide) { /* the steel of the opening, a cell of it in the box of a rack, stands against the window */
             Test_Check(drawn(rack) == 0, "no rack stands beside a fighter who fills his window");
-            racked = (MwuiRect){game.x1, game.y0, game.x1 + cell, game.y1};
+            const float end = game.x0 + 66.0f * cell;
+            racked = (MwuiRect){end, game.y0, end + cell, game.y1};
         } else {
             Test_Check(near(racked.x0, game.x1, 0.01f) && near(racked.x1 - racked.x0, 33.0f * cell, 1.0f), "the rack stands against the bay");
         }
@@ -3545,7 +3608,7 @@ static const char *no_words(void *state, const char *key)
 }
 
 /**
- * Checks the console of the mission tree, of the map of a run, of the notice of a trial and of the options at every shape of window.
+ * Checks the console of the mission tree, of the map of a run and of the options at every shape of window.
  * @param assets the assets
  * @param api the renderer
  */
@@ -3558,7 +3621,6 @@ static void check_wide_consoles(const UI_Assets *assets, const MoTechRendererApi
         int owner, view, first_row;
         bool paused; /* the options stand over a paused match, not over the mission tree */
     } pages[] = {{TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_UPPER, TRIALS_ID_LEVEL_FIRST, false},
-                 {PAUSE_SCREEN_START, PAUSE_VIEW_NOTICE_FIGHTER, 1, false},
                  {FRAMED_OWNER, 0, 1, false},
                  {FRAMED_OWNER, 0, 1, true}};
     Test_Check(UI_ScreenRegister(&framed) == MOTECH_OK, "the options page registers");
@@ -3567,10 +3629,10 @@ static void check_wide_consoles(const UI_Assets *assets, const MoTechRendererApi
         s_trial_run = map >= 2;
         for (size_t p = 0; p < sizeof pages / sizeof pages[0]; ++p) {
             /* The options over another page than a map of the Trials may still have the wide bay of a lone fighter. */
-            const bool wide = s_trial_run && !pages[p].paused;
-            const bool narrow = pages[p].owner != FRAMED_OWNER || pages[p].paused || wide || s_trial_fighters == 2;
+            const bool pair = s_trial_fighters == 2, wide = (s_trial_run && !pages[p].paused) || pair;
+            const bool narrow = pages[p].owner != FRAMED_OWNER || pages[p].paused || wide;
             UI_SelectStateGet()->narrow_bays = narrow; /* as the game says in every frame */
-            UI_SelectStateGet()->wide_bays = wide;
+            UI_SelectStateGet()->bays = pair ? UI_SELECT_BAYS_SHARED : wide ? UI_SELECT_BAYS_WIDE : UI_SELECT_BAYS_RACKED;
             ConsoleFrame_Set(&(ConsoleFrame){
                 .up = pages[p].owner == FRAMED_OWNER, .narrow = narrow, .wide = wide, .fighters = s_trial_fighters});
             UI_ScreenReset();
@@ -3584,7 +3646,8 @@ static void check_wide_consoles(const UI_Assets *assets, const MoTechRendererApi
     }
     s_trial_fighters = 1;
     s_trial_run = false;
-    UI_SelectStateGet()->narrow_bays = UI_SelectStateGet()->wide_bays = false;
+    UI_SelectStateGet()->narrow_bays = false;
+    UI_SelectStateGet()->bays = UI_SELECT_BAYS_RACKED;
     ConsoleFrame_Set(nullptr);
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -4756,6 +4819,7 @@ int main(void)
     check_strap_socket(assets, &api);
     check_trial_bays(assets, &api);
     check_notice_prompts(assets, &api);
+    check_matchup(assets, &api);
     check_wide_consoles(assets, &api);
     check_trial_drawer(assets, &api);
     check_trial_button_words(skins, banks, &metrics, art, &api);

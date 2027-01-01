@@ -12,6 +12,7 @@
 #include "ui/screens/console_page.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/trial_matchup.h"
 #include "ui/screens/trials_screens.h"
 
 int BayView_Box(const BayView *view, float target_w, float target_h, MwuiRect *out) {
@@ -35,21 +36,21 @@ BayView BayView_Console(MwuiCells cells, bool narrow, bool racked) {
 }
 
 int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_h, MwuiRect *out) {
-    /* The match setup has no rack beside its bay, and neither has the drawer over a Trials map. */
-    const struct {
+    /* The match setup has no rack beside its bay, and the bays beside a map of the Trials never widen. */
+    static const struct {
         int id;
         MwuiCells cells;
         bool racked;
-        MwuiHold hold;
-    } squares[] = {{MATCH_VIEW_ARENA, CONSOLE_BAY_ARENA, false, MWUI_HOLD_LEFT},
-                   {TRIALS_ID_VIEW_LOWER, CONSOLE_BAY_ARENA, true, MWUI_HOLD_LEFT},
-                   {PAUSE_VIEW_NOTICE_ARENA, CONSOLE_BAY_ARENA, true, MWUI_HOLD_LEFT},
-                   {TRIALS_ID_VIEW_DRAWER, CONSOLE_BAY_DRAWER, false, MWUI_HOLD_RIGHT},
-                   {TRIALS_ID_VIEW_PREVIEW, CONSOLE_BAY_PREVIEW, false, MWUI_HOLD_RIGHT}};
+    } squares[] = {{MATCH_VIEW_ARENA, CONSOLE_BAY_ARENA, false},
+                   {TRIALS_ID_VIEW_LOWER, CONSOLE_BAY_ARENA, true},
+                   {PAUSE_VIEW_NOTICE_ARENA, CONSOLE_BAY_ARENA, true},
+                   {TRIALS_ID_VIEW_PREVIEW, CONSOLE_BAY_PREVIEW, false}};
+    if (node_id == TRIALS_ID_VIEW_MATCHUP) {
+        return BayView_Box(&k_matchup_arena, target_w, target_h, out);
+    }
     for (size_t i = 0; i < sizeof squares / sizeof squares[0]; i++) {
         if (squares[i].id == node_id) {
-            BayView view = BayView_Console(squares[i].cells, narrow, squares[i].racked);
-            view.hold = squares[i].hold;
+            const BayView view = BayView_Console(squares[i].cells, narrow, squares[i].racked);
             return BayView_Box(&view, target_w, target_h, out);
         }
     }

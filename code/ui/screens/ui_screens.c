@@ -3,6 +3,7 @@
  * @module Registers all declarative UI screen slices in deterministic order.
  */
 #include "ui/screens/honors_screens.h"
+#include "ui/screens/trial_matchup.h"
 #include "ui/ui_screen.h"
 
 /**
@@ -19,6 +20,7 @@ void UI_ScreensRegisterAll(void) {
     UI_ScreensMatch();
     UI_ScreensHeadcount();
     UI_ScreensTrials();
+    UI_ScreensMatchup();
     UI_ScreensHonors();
     UI_ScreensResults();
     UI_ScreensPak();

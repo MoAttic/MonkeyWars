@@ -4,6 +4,7 @@
  */
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
+#include "PORT/TRIAL_MATCHUP.H"
 #include "../../FRONTEND/RESULTS/RESULTS_ACTION.h"
 #include "MENU/MENU_MODELS.H"
 
@@ -45,6 +46,12 @@ static int pack_action(int owner, const MwuiAction *action) {
     return PackScreen_Action(action);
 }
 
+/** Hands an action to the matchup of a Trial, which is one screen. */
+static int matchup_action(int owner, const MwuiAction *action) {
+    (void)owner;
+    return G_PauseMatchupAction(action);
+}
+
 /** The slice that answers each screen, by the owners of screens.h. */
 static const struct {
     int owner;
@@ -68,6 +75,7 @@ static const struct {
     {HEADCOUNT_SCREEN, G_MenuPlayerFlowAction},
     {10, G_MenuTrialsAction}, {15, G_MenuTrialsAction}, {16, G_MenuTrialsAction}, {20020, G_MenuTrialsAction},
     {20021, G_MenuTrialsAction}, {20047, G_MenuTrialsAction}, {20057, G_MenuTrialsAction},
+    {TRIALS_OWNER_MATCHUP, matchup_action},
     {UI_SELECT_OWNER_BAG, G_MenuTrialsAction},
     {HONORS_OWNER_HUB, G_MenuHonorsAction}, {HONORS_OWNER_AWARDS, G_MenuHonorsAction}, {HONORS_OWNER_CAREER, G_MenuHonorsAction},
     {17, G_MenuResultsAction}, {18, G_MenuResultsAction},
@@ -198,6 +206,9 @@ void G_MenuClosed(int owner) {
     }
     if (owner == TRIALS_OWNER_CATALOG || owner == TRIALS_OWNER_OPTIONS) {
         G_TrialsMapClosed();
+    }
+    if (owner == TRIALS_OWNER_MATCHUP) {
+        Matchup_Leave();
     }
     router_note_world();
 }

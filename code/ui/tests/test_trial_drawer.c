@@ -23,7 +23,7 @@ static void start(float columns) {
     TrialDrawer_Shut();
     TrialDrawer_Clear(0.0f);
     (void)TrialDrawer_Step(TICK, columns);
-    Test_Check(!TrialDrawer_IsOut() && !TrialDrawer_Shows() && !TrialDrawer_Stands(), "the drawer starts away");
+    Test_Check(!TrialDrawer_IsOut() && !TrialDrawer_Shows(), "the drawer starts away");
     const TrialDrawerStep rest = TrialDrawer_Step(TICK, columns);
     Test_Check(!rest.moved && !rest.leaves && !rest.lands, "and a drawer at rest builds nothing");
 }
@@ -33,13 +33,13 @@ static void check_out(void) {
     static const float left[] = {496.0f, 287.0f, 147.0f, 62.0f, 18.0f, 2.0f, 0.0f}; /* pixels to go after 0, 2, 4 ... ticks */
     start(WIDE);
     TrialDrawer_Show();
-    Test_Check(TrialDrawer_IsOut() && TrialDrawer_Shows() && !TrialDrawer_Stands(), "a tap sends it out");
+    Test_Check(TrialDrawer_IsOut() && TrialDrawer_Shows(), "the strap sends it out");
     int leaves = 0, lands = 0;
     for (int tick = 0; tick <= TICKS_OUT; tick++) {
         if (tick % 2 == 0) {
             Test_Check(fabsf(TrialDrawer_Shift() * PIXELS - left[tick / 2]) <= 0.6f, "it is where the story has it");
         }
-        Test_Check(TrialDrawer_Stands() == (tick == TICKS_OUT), "it stands after 12 ticks and not before");
+        Test_Check((TrialDrawer_Shift() == 0.0f) == (tick == TICKS_OUT), "it stands after 12 ticks and not before");
         if (tick < TICKS_OUT) {
             const TrialDrawerStep step = TrialDrawer_Step(TICK, WIDE);
             Test_Check(step.moved, "every tick of the slide builds the page");
@@ -49,13 +49,13 @@ static void check_out(void) {
     }
     Test_Check(leaves == 1 && lands == 1 && !TrialDrawer_Step(TICK, WIDE).moved, "it leaves once, lands once and rests");
     TrialDrawer_Show();
-    Test_Check(TrialDrawer_Stands() && !TrialDrawer_Step(TICK, WIDE).moved, "a drawer that is out stays where it is");
+    Test_Check(TrialDrawer_Shift() == 0.0f && !TrialDrawer_Step(TICK, WIDE).moved, "a drawer that is out stays where it is");
 }
 
 /** It slides in on a smoothstep in 10 ticks. */
 static void check_in(void) {
     TrialDrawer_Hide();
-    Test_Check(!TrialDrawer_IsOut() && TrialDrawer_Shows() && !TrialDrawer_Stands(), "back sends it in, and no arena shows from then on");
+    Test_Check(!TrialDrawer_IsOut() && TrialDrawer_Shows(), "back sends it in");
     for (int tick = 1; tick <= TICKS_IN; tick++) {
         const TrialDrawerStep step = TrialDrawer_Step(TICK, WIDE);
         const float t = (float)tick / (float)TICKS_IN;

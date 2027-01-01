@@ -60,9 +60,10 @@ extern s32 Graphu64_NextRandom(void);
  * Finds the opponents and the goal of the match.
  * @param mode The play mode, not that of a match set up by hand.
  * @param character The fighter of the first player.
+ * @param starts Whether the match starts, which enters the room of a run. Its matchup only looks at the room.
  * @return The stage, or nullptr for a level that has none in the mode.
  */
-static Preset *stage_of(int mode, int character) {
+static Preset *stage_of(int mode, int character, bool starts) {
     switch (mode) {
     case 1:
         return Results_OnePlayerPreset(g_selectedLevelId, character);
@@ -73,7 +74,7 @@ static Preset *stage_of(int mode, int character) {
     case 4:
         return Achieve_CopyPreset(g_selectedLevelId, 2, 0);
     case PLAY_MODE_TRIALS_GRAPH:
-        return TrialsMatch_Start();
+        return starts ? TrialsMatch_Start() : TrialsMatch_Look();
     default:
         return nullptr;
     }
@@ -129,7 +130,7 @@ static s32 count_views(void) {
 }
 
 /* Readies the preset and the opponents of a play mode, which the settings byte names. */
-static void start_play_mode(u8 mode) {
+static void start_play_mode(u8 mode, bool starts) {
     s32 first = 0;
 
     while (first < COM_SEAT_MAX && g_gameSettings.playerSettings[first].enabled == 0) {
@@ -139,7 +140,7 @@ static void start_play_mode(u8 mode) {
         G_Fatal("stage start: no player is seated for play mode %d", (int)mode);
     }
     const Shared_PlayerSettingsRecord *status = &g_gameSettings.playerSettings[first];
-    g_currentStagePreset = stage_of(mode, status->character);
+    g_currentStagePreset = stage_of(mode, status->character, starts);
     /* The rule setup below reads the preset. */
     if (g_currentStagePreset == nullptr) {
         G_Fatal("stage start: level %d has no preset for play mode %d", (int)g_selectedLevelId, (int)mode);
@@ -149,6 +150,22 @@ static void start_play_mode(u8 mode) {
     if (mode == PLAY_MODE_TRIALS_GRAPH) {
         TrialsMatch_SeatLooks();
     }
+}
+
+/* Clears what the match before left and seats the players and the opponents of this one. */
+static void seat_match(u8 mode, bool starts) {
+    ready_seats();
+    CGameStatus *match = &g_gameSettings.counters;
+    match->enabled = 0;
+    match->m_bPhoenixRoomActive = 0;
+    g_currentStagePreset = nullptr;
+    if (mode != 0) {
+        start_play_mode(mode, starts);
+    }
+}
+
+void Stage_SeatShown(void) {
+    seat_match(((const u8 *)&g_gameSettings)[13], false);
 }
 
 /* Gives each human seat the name and the controls of its profile. */
@@ -189,14 +206,7 @@ void Stage_StartConfiguredMatch(void) {
     G_FrontendRequestClose();
     G_ScreenSwitch(STAGE_GAME_SCREEN);
     const u8 *settings = (const u8 *)&g_gameSettings;
-    ready_seats();
-    CGameStatus *match = &g_gameSettings.counters;
-    match->enabled = 0;
-    match->m_bPhoenixRoomActive = 0;
-    ((g_currentStagePreset) = (0));
-    if (settings[13] != 0) {
-        start_play_mode(settings[13]);
-    }
+    seat_match(settings[13], true);
     apply_profiles(settings[13]);
     /* After both places above that clear the team of a person. A mode gives each seat its team itself. */
     side_fighters();

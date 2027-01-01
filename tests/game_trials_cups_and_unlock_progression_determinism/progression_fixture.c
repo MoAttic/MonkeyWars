@@ -141,6 +141,9 @@ int UI_ScreenClose(int owner) {
 int G_PauseOpenMatchStart(void) {
     return UI_ScreenOpen(PAUSE_SCREEN_START);
 }
+int G_PauseOpenMatchup(void) {
+    return UI_ScreenOpen(PAUSE_SCREEN_START);
+}
 
 int UI_ScreenRefresh(int owner) {
     (void)owner;

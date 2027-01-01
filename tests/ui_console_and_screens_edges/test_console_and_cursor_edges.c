@@ -390,24 +390,21 @@ static void check_rack(void)
     static const int badge[CONSOLE_FRAME_BADGES] = {0, 255, 256, -1, INT_MAX, 7};
     static const int counts[] = {INT_MIN, -1, 0, 1, CONSOLE_FRAME_BADGES, 99, INT_MAX};
     for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
-        for (int lower = 0; lower < 2; lower++) {
-            MwuiNode out[CONSOLE_RACK_NODES + 2] = {0};
-            out[CONSOLE_RACK_NODES + 1].id = 42;
-            Test_Check(ConsoleFrame_Rack(out, 1, lower != 0, badge, counts[c]) == 1 + CONSOLE_RACK_NODES,
-                       "a rack is always its picture and six slots");
-            Test_Check(out[CONSOLE_RACK_NODES + 1].id == 42, "and writes no further");
-            for (int i = 1; i <= CONSOLE_RACK_NODES; i++)
-                Test_Check(out[i].kind == MWUI_IMAGE && on_grid(out[i].cells), "every slot is a picture on the grid");
-        }
+        MwuiNode out[CONSOLE_RACK_NODES + 2] = {0};
+        out[CONSOLE_RACK_NODES + 1].id = 42;
+        Test_Check(ConsoleFrame_Rack(out, 1, badge, counts[c]) == 1 + CONSOLE_RACK_NODES, "a rack is always its picture and six slots");
+        Test_Check(out[CONSOLE_RACK_NODES + 1].id == 42, "and writes no further");
+        for (int i = 1; i <= CONSOLE_RACK_NODES; i++)
+            Test_Check(out[i].kind == MWUI_IMAGE && on_grid(out[i].cells), "every slot is a picture on the grid");
     }
     MwuiNode out[CONSOLE_RACK_NODES] = {0};
-    (void)ConsoleFrame_Rack(out, 0, false, badge, 99);
+    (void)ConsoleFrame_Rack(out, 0, badge, 99);
     Test_Check(strcmp(out[1].text_key, "0000") == 0 && strcmp(out[2].text_key, "0255") == 0,
                "the first and the last record are named");
     Test_Check(!out[3].text_key && !out[4].text_key && !out[5].text_key, "a number that is no record names no picture");
     Test_Check(strcmp(out[6].text_key, "0007") == 0, "the sixth slot shows the last badge");
     static const int arms[] = {PACK_PICTURE_FIRST, PACK_PICTURE_LAST, PACK_PICTURE_LAST + 1};
-    (void)ConsoleFrame_Rack(out, 0, true, arms, 3);
+    (void)ConsoleFrame_Rack(out, 0, arms, 3);
     Test_Check(strcmp(out[1].text_key, "arms/1048576") == 0 && strcmp(out[2].text_key, "arms/1212095") == 0,
                "the first and the last picture of the pack weapons are named");
     Test_Check(!out[3].text_key, "and none past them");
@@ -439,7 +436,7 @@ static void check_frame(void)
     Test_Check(ConsoleFrame_Wrap(&panel) == &panel && ConsoleFrame_Wrap(nullptr) == nullptr,
                "without a console a page is itself");
 
-    ConsoleFrame frame = {.up = true, .fighters = 1, .loadout = {{.badges = -3}}};
+    ConsoleFrame frame = {.up = true, .fighters = 1, .loadout = {.badges = -3}};
     ConsoleFrame_Set(&frame);
     frame.up = false;
     Test_Check(ConsoleFrame_Get()->up, "the frame is copied");
@@ -449,13 +446,13 @@ static void check_frame(void)
     Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == BAYS, "a frame with no badge keeps its plates");
     Test_Check(check_wrapped(ConsoleFrame_Wrap(&empty)) == BAYS, "a panel with no rows wraps");
 
-    frame = (ConsoleFrame){.up = true, .fighters = 1, .loadout = {{.badges = INT_MAX, .badge = {1, 2, 3, 4, 5}}}};
+    frame = (ConsoleFrame){.up = true, .fighters = 1, .loadout = {.badges = INT_MAX, .badge = {1, 2, 3, 4, 5}}};
     ConsoleFrame_Set(&frame);
     Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == BAYS, "badges past the bay are not shown");
 
     frame.fighters = 2;
     ConsoleFrame_Set(&frame);
-    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == 2 * (1 + CONSOLE_RACK_NODES), "two fighters have a rack each");
+    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == CONSOLE_CREW_NODES + 1, "two fighters have a window and a number each, over the arena");
     static const int wrong[] = {INT_MIN, 0, CONSOLE_FRAME_FIGHTERS + 1};
     for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++) {
         frame.fighters = wrong[i];

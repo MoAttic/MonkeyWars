@@ -53,7 +53,7 @@ static void check_straight(void) {
                "the two rings with a row have a mark and a portrait has none");
 }
 
-/** A map that glides moves every node by as much, and one that takes taps hands the first press on a place to its page. */
+/** A map that glides moves every node by as much, and one the pointer moves through hands the first press on a place to its page. */
 static void check_glides(void) {
     const MapPlace places[] = {{.at = {150, 50}, .look = MAP_LOOK_RING, .alpha = MAP_ALPHA_DONE, .row = 1},
                                {.at = {200, 90}, .look = MAP_LOOK_PORTRAIT, .portrait = "0055", .alpha = MAP_ALPHA_DONE, .row = 2}};
@@ -62,7 +62,7 @@ static void check_glides(void) {
     MapGraph map = {.place = places, .places = 2, .link = links, .links = 1};
     for (int glides = 0; glides < 2; glides++) {
         map.left = glides ? 37.5f : 0.0f;
-        map.taps = glides != 0;
+        map.hovers = glides != 0;
         Test_Check(build(&map), "the map builds");
         int seen = 0;
         for (int page = 0; page < MAP_PAGES; page++) {
@@ -73,7 +73,7 @@ static void check_glides(void) {
                 stood[seen] = x;
             }
         }
-        Test_Check(seen > 6 && s_pages[MAP_PAGE_ROWS].children[0].press == (glides ? MWUI_PRESS_KEEPS : MWUI_PRESS_PICKS), "and a tap goes to the page");
+        Test_Check(seen > 6 && s_pages[MAP_PAGE_ROWS].children[0].press == (glides ? MWUI_PRESS_FOCUSES : MWUI_PRESS_PICKS), "and the pointer moves its cursor");
     }
 }
 

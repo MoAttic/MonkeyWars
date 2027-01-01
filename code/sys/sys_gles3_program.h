@@ -122,8 +122,8 @@ static inline SysGles3Program Sys_Gles3ProgramOf(const Sys_GpuBatchPlan *plan, c
         [SYS_ROLE_QUIET_WALL] = {{SYS_GLES3_QUIET_WALL, SYS_GLES3_QUIET_WALL_SOLID},
                                  {SYS_GLES3_QUIET_WALL, SYS_GLES3_QUIET_WALL_SOLID}}};
     if (plan->role != SYS_ROLE_ANY) {
-        const bool program = plan->state.combiner_mode > R_COMBINER_DECAL;
-        return lit[plan->role][program ? 1 : 0][solid ? 1 : 0];
+        const size_t program = plan->state.combiner_mode > R_COMBINER_DECAL ? 1 : 0;
+        return lit[plan->role][program][solid ? 1 : 0];
     }
     return programs[Sys_GpuBodyOf(plan, lights)][solid ? 1 : 0];
 }

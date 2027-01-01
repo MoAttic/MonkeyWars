@@ -231,6 +231,19 @@ static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, 
 typedef enum Sys_GpuRole { SYS_ROLE_ANY = 0, SYS_ROLE_WALL, SYS_ROLE_BODY, SYS_ROLE_WEAPON, SYS_ROLE_QUIET_WALL, SYS_ROLES } Sys_GpuRole;
 
 /**
+ * Tells whether a batch asks for a light of its own, for a light behind it or for the looks of a pickup or a self lit surface.
+ * @param pass The pass.
+ * @param material Material of the batch.
+ * @return True when it does.
+ */
+static inline bool Sys_GpuOwnLook(const R_Pass *pass, const R_Material *material) {
+    const bool rimmed = pass->lighting.enabled && pass->lighting.rim > 0.0f;
+    const bool relief = pass->relief && material->normal_map != 0;
+    const bool own_light = pass->own_shadow != 0 || relief || rimmed;
+    return own_light || pass->self_lit || pass->pickup;
+}
+
+/**
  * Tells what a batch of a level with a light profile is. A batch whose pass asks for a light of its own, for a light behind it or
  * for the looks of a pickup or a self lit surface is any batch.
  * @param set Light set of the pass, or NULL.
@@ -240,22 +253,18 @@ typedef enum Sys_GpuRole { SYS_ROLE_ANY = 0, SYS_ROLE_WALL, SYS_ROLE_BODY, SYS_R
  * @return Its role.
  */
 static inline Sys_GpuRole Sys_GpuRoleOf(const R_LightSet *set, const R_Pass *pass, const R_Material *material, uint32_t reaching) {
-    if (!set || !set->linear || !pass->rig)
+    const bool profiled = set && set->linear && pass->rig;
+    if (!profiled || Sys_GpuOwnLook(pass, material))
         return SYS_ROLE_ANY;
-    const bool rimmed = pass->lighting.enabled && pass->lighting.rim > 0.0f;
-    const bool relief = pass->relief && material->normal_map != 0;
-    const bool own_look = pass->self_lit || pass->pickup;
-    const bool own_light = pass->own_shadow != 0 || relief || rimmed;
-    if (own_look || own_light)
+    /* A pass is one of the three, and one that says it is two is any batch. */
+    const int parts = (int)pass->baked + (int)pass->body + (int)pass->weapon_pass;
+    if (parts != 1)
         return SYS_ROLE_ANY;
-    const bool thing = pass->weapon_pass || pass->body;
-    if (pass->baked && thing)
-        return SYS_ROLE_ANY;
-    if (pass->baked)
-        return reaching != 0 ? SYS_ROLE_WALL : SYS_ROLE_QUIET_WALL;
+    if (pass->body)
+        return SYS_ROLE_BODY;
     if (pass->weapon_pass)
-        return pass->body ? SYS_ROLE_ANY : SYS_ROLE_WEAPON;
-    return pass->body ? SYS_ROLE_BODY : SYS_ROLE_ANY;
+        return SYS_ROLE_WEAPON;
+    return reaching != 0 ? SYS_ROLE_WALL : SYS_ROLE_QUIET_WALL;
 }
 
 #endif

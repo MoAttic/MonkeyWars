@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The results slice screens are pure trees: the test builds screen 17 and the arena page after it from the screen files,
 # the layout and the shared theme with a capturing registry. One program fakes the game snapshot. The other reads the real
-# snapshot and match record over a faked game state, to show the demo's match of bots alone.
+# snapshot and match record over a faked game state, to show the demo's match of bots alone, also as the game seats it.
 function(add_results_screen_program name)
     add_executable(${name} test_results_screen.c
         "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
@@ -46,13 +46,17 @@ endforeach()
 
 # The row actions of the game unit are not reached and the linker drops them.
 add_results_screen_program(test_results_screen_game "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RESULTS/RESULTS_ACTION.c"
-    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c")
+    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RANDOM/FIGHTER_SEAT.c"
+    "${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c")
+# The demo seating is a unit of the game with the warnings of the cartridge. Only its seating functions are linked.
+set_source_files_properties("${PROJECT_SOURCE_DIR}/code/game/src/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c"
+    PROPERTIES COMPILE_OPTIONS "-w")
 target_compile_definitions(test_results_screen_game PRIVATE RESULTS_GAME_SNAPSHOT NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_options(test_results_screen_game PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_options(test_results_screen_game PRIVATE -Wl,--gc-sections)
 target_link_libraries(test_results_screen_game PRIVATE rw_modes)
-foreach(test_case IN ITEMS bots_only trial_snapshot)
+foreach(test_case IN ITEMS bots_only demo_seating trial_snapshot)
     add_test(NAME "results_screen_${test_case}" COMMAND test_results_screen_game "${test_case}")
     set_tests_properties("results_screen_${test_case}" PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()

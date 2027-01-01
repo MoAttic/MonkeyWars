@@ -40,6 +40,10 @@
 #include "PORT/ARENA_ROTATION.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "game/src/FRONTEND/RESULTS/RESULTS_ACTION.h"
+#include "FRONTEND/JOIN_PLAYER_NAMES.H"
+#include "FRONTEND/RANDOM_SETUPRANDOMTEAMS.H"
+#include "PORT/RUNNER_MATCH.H"
+#include "client/cl_quick_match.h"
 #endif
 
 
@@ -99,7 +103,11 @@ Shared_World g_world;
 struct Shared_Game g_gameSettings;
 LevelGoal g_currentResultMode;
 struct Profile g_localPlayerProfiles[IN_PLAYERS];
-struct PlayerSettingsOptionRow g_characterPortraitRecords[4];
+struct PlayerSettingsOptionRow g_characterPortraitRecords[9]; /* by roster row, up to the last of the demo */
+/* The names the demo seating gives its bots: seventeen for each of three costumes. */
+enum { JOIN_NAMES = 3 * 17 };
+JoinNameEntry g_joinPlayerNamesDefault[JOIN_NAMES];
+void *g_characterPreviewTextReferenceShared1[1], *g_slotSelectionTextReferenceShared3[1];
 int g_playerHitCounts[COM_SEAT_MAX];
 int g_playerCountedShots[COM_SEAT_MAX];
 int g_resultAchievementBadgeImages[52];
@@ -1173,6 +1181,45 @@ static char *slurp(const char *relative) {
 }
 
 #ifdef RESULTS_GAME_SNAPSHOT
+/**
+ * The idle title's demo as the game seats it, then the real record, snapshot and page. It has no human seat, and its bots
+ * sit in slots a person holds in another match, so they show as bots only while the seating marks every one of them a bot.
+ */
+static void demo_seating(void) {
+    static char join_name[] = "Joey";
+    const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
+    for (int i = 0; i < JOIN_NAMES; i++) {
+        g_joinPlayerNamesDefault[i].names = join_name;
+    }
+    for (int i = 0; i < (int)(sizeof g_characterPortraitRecords / sizeof g_characterPortraitRecords[0]); i++) {
+        g_characterPortraitRecords[i].portrait = RESULTS_PORTRAIT_FIRST + i;
+    }
+    for (int teams = 0; teams < 2; teams++) {
+        for (int bots = CL_ATTRACT_BOTS_MIN; bots <= CL_ATTRACT_BOTS_MAX; bots++) {
+            const CL_AttractDraw draw = {.kind = teams ? QUICK_MATCH_KIND_TEAM : QUICK_MATCH_KIND_INDIVIDUAL,
+                                         .bots = bots, .views = CL_ATTRACT_VIEWS_MAX, .characters = {0, 3, 8, 5}};
+            memset(&g_gameSettings, 0, sizeof g_gameSettings);
+            g_currentResultMode.kind = teams ? RESULTS_GOAL_TEAM_FRAGS : RESULTS_GOAL_DEATHMATCH;
+            Random_SetupAttractSeats(&draw);
+            for (int i = 0; i < bots; i++) {
+                g_gameSettings.playerSettings[Runner_AttractSlot(i)].score = (s16)(bots - i);
+            }
+            s_wins = 0;
+            G_ResultsRecordMatch();
+            Test_Check(s_wins == 0, "a demo counts no win in a profile");
+            int focus = 0;
+            const MwuiNode *root = def->build(def->state, &focus);
+            Test_Check(root != nullptr, "the page of a demo with no human seat builds");
+            Test_Check(root->child_count == bots + 5 && focus == RESULTS_ROW_REMATCH, "one row per bot of the demo");
+            for (int i = 0; i < bots; i++) {
+                const MwuiNode *cells = root->children[ROWS + i].children;
+                shows(&cells[NAME], "JOEY");
+                shows(&cells[TITLE], "HARD");
+            }
+        }
+    }
+}
+
 /** The trial results show the one player of the trial, the boss badge as a medal, the reward and the line of its end. */
 static void trial_snapshot(void) {
     static ResultsView view;
@@ -1260,6 +1307,7 @@ int main(int argc, char **argv) {
         {"trial_lines", trial_lines}, {"lost_pair", lost_pair}, {"width_shares", width_shares},
 #ifdef RESULTS_GAME_SNAPSHOT
         {"bots_only", bots_only},
+        {"demo_seating", demo_seating},
         {"trial_snapshot", trial_snapshot},
 #endif
     };

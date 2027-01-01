@@ -86,6 +86,11 @@ static inline bool Fixture_SameBytes(const void *first, const void *second, size
 /** The reward code each trial preset carries, one of every kind across the ladder. */
 extern const uint8_t k_reward_codes[TRIALS];
 
+/** The fighter a level record names for its trial. */
+static inline int Fixture_LevelFighter(int trial) {
+    return (trial % 5) + 1;
+}
+
 /** Creates the engine, registers the two option cvars, the card slots and the trial screens. Call
  * once. */
 void Fixture_Start(void);

@@ -228,7 +228,7 @@ static void packs_are_read(void) {
     const TrialsProvider *found = Trials_AuthoredFind("fixture:gauntlet");
     Test_Check(found != nullptr && found == Trials_AuthoredAt(0) && Trials_AuthoredAt(1) == nullptr, "the map has its key");
     Test_Check(Trials_AuthoredFind("fixture:broken") == nullptr, "a broken map has none");
-    Test_Check(TrialsCampaign_Count() == 2 && strcmp(TrialsCampaign_At(0)->title, "THE ARENA") == 0 &&
+    Test_Check(TrialsCampaign_Count() == 4 && strcmp(TrialsCampaign_At(0)->title, "THE ARENA") == 0 &&
                    strcmp(TrialsCampaign_At(1)->title, "THE NETHERSCAPE") == 0,
                "an installed pack with a map adds nothing to the list of the Trials");
     Trials_AuthoredClose();

@@ -13,6 +13,7 @@
 
 enum {
     PRESET_HEADER = 22,
+    LEVEL_FIGHTER_BYTE = 4,
     PRESET_ROWS = 4,
     PRESET_COLUMNS = 20,
     SCREEN_DEFS = 8,
@@ -44,6 +45,7 @@ static size_t s_card_size;
  * pack holds. */
 static void build_tables(void) {
     for (int trial = 0; trial < TRIALS; trial++) {
+        s_tables[trial][LEVEL_FIGHTER_BYTE] = (uint8_t)Fixture_LevelFighter(trial);
         for (int row = 0; row < PRESET_ROWS; row++) {
             for (int column = 0; column < PRESET_COLUMNS; column++) {
                 Preset preset = {0};

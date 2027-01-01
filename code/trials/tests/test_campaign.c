@@ -1,16 +1,16 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The list of the Trials: The Arena and The Netherscape in this order, who plays each, and nothing outside the two. */
+/* The list of the Trials: The Arena, The Netherscape, Time Trial and Frag Fest in order, who plays each, and nothing else. */
 #include <string.h>
 
 #include "test_check.h"
 #include "trials/trials_campaign.h"
 
 /**
- * Checks both entries of the list and its ends.
+ * Checks each entry of the list and its ends.
  * @return 0. A failed check ends the program.
  */
 int main(void) {
-    Test_Check(TrialsCampaign_Count() == 2, "the list holds two Trials");
+    Test_Check(TrialsCampaign_Count() == 4, "the list holds four entries");
 
     const TrialsCampaign *arena = TrialsCampaign_At(0);
     Test_Check(arena != nullptr && strcmp(arena->title, "THE ARENA") == 0 && arena->roster == TRIALS_ROSTER_CARTRIDGE,
@@ -25,6 +25,15 @@ int main(void) {
 
     Test_Check(!arena->disabled && netherscape->disabled, "The Arena can be chosen and The Netherscape is greyed");
 
-    Test_Check(TrialsCampaign_At(-1) == nullptr && TrialsCampaign_At(2) == nullptr, "no Trial stands outside the list");
+    const TrialsCampaign *timed = TrialsCampaign_At(2);
+    const TrialsCampaign *frags = TrialsCampaign_At(3);
+    Test_Check(timed != nullptr && strcmp(timed->title, "TIME TRIAL") == 0 && timed->play_mode == TRIALS_PLAY_TIME &&
+                   frags != nullptr && strcmp(frags->title, "FRAG FEST") == 0 && frags->play_mode == TRIALS_PLAY_FRAG_FEST,
+               "Time Trial and then Frag Fest end the list");
+    Test_Check(timed->seats == 1 && frags->seats == 1 && !timed->disabled && !frags->disabled && arena->play_mode == 0 &&
+                   netherscape->play_mode == 0,
+               "one player plays each, and only they enter a play mode at once");
+
+    Test_Check(TrialsCampaign_At(-1) == nullptr && TrialsCampaign_At(4) == nullptr, "no Trial stands outside the list");
     return 0;
 }

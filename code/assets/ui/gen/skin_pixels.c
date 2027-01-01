@@ -224,7 +224,8 @@ static Texel clear_texel(void)
     return (Texel){0, 0, 0, 0};
 }
 
-/* Faint muted gold glow bar under the focused row, feathered smoothly with no hard border. */
+/* The yellow background of the row under the focus or the pointer, the yellow of the glass panel of character select (glass_shade.c),
+ * feathered smoothly with no hard border. */
 static Texel focus_glow_texel(int x, int y, int w, int h, unsigned peak_alpha)
 {
     /* A third of w - 1 is zero below a width of 4. */
@@ -235,7 +236,7 @@ static Texel focus_glow_texel(int x, int y, int w, int h, unsigned peak_alpha)
     const float sx = tx * tx * (3.0f - 2.0f * tx);
     const float sy = ty * ty * (3.0f - 2.0f * ty);
     const unsigned a = (unsigned)((float)peak_alpha * sx * sy + 0.5f);
-    return (Texel){184, 136, 56, a};
+    return (Texel){232, 168, 28, a};
 }
 
 /* The brushed streak of a row: a fixed pseudo random shift of the ramp position, the same across the whole row. */
@@ -297,10 +298,10 @@ static bool skin_texel(MwuiSkin skin, const MwuiSkinSpec *spec, int x, int y, Te
         *t = clear_texel();
         break;
     case MWUI_SKIN_BUTTON_FOCUS:
-        *t = focus_glow_texel(x, y, spec->width, spec->height, 24);
+        *t = focus_glow_texel(x, y, spec->width, spec->height, 36);
         break;
     case MWUI_SKIN_FOCUS_BAR:
-        *t = focus_glow_texel(x, y, spec->width, spec->height, 44);
+        *t = focus_glow_texel(x, y, spec->width, spec->height, 66);
         break;
     case MWUI_SKIN_SCROLL_TRACK:
         *t = bar_texel(&k_bar[skin], x, y, spec->width, spec->height);

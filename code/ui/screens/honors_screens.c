@@ -198,11 +198,11 @@ static void read_career(void) {
     PAGE_WIDE_GLASS(90, 18, 187, 183),                                                                                  \
     PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 18, 0, 183, 18, 201),                                         \
     PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 255, 18, 0, 183, 18, 201)
-/** The glass of PLAYER AWARDS and the button of its strap, which draws nothing and leaves the cursor where it stands. */
+/** The glass of PLAYER AWARDS and the button of its strap, which has the highlight under the pointer and leaves the cursor where it stands. */
 static const MwuiNode k_awards_glass[] = {
     HONORS_GLASS,
-    {.kind = MWUI_BUTTON, .id = HONORS_ID_STRAP, .bare = 1, .strap = 1, .press = MWUI_PRESS_KEEPS, .hold = MWUI_HOLD_LEFT,
-     .cells = {15, 103, 62, 15}},
+    {.kind = MWUI_BUTTON, .id = HONORS_ID_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .press = MWUI_PRESS_KEEPS,
+     .hold = MWUI_HOLD_LEFT, .cells = {15, 103, 62, 15}},
 };
 /** That of CAREER STATS, which has nothing to press. Its focus rests on a button with no area. */
 static const MwuiNode k_career_glass[] = {
@@ -262,7 +262,7 @@ static const BadgeGridIds k_ids = {.first = HONORS_ID_ITEM_FIRST,
                                    .up = HONORS_ID_UP,
                                    .down = HONORS_ID_DOWN};
 /** The badges are a fifth smaller than on the cartridge and the columns stand further apart. */
-static const BadgeGridLook k_look = {.y = 19.0f, .pitch_x = 28.5f, .pitch_y = 20.0f, .side = 19.0f, .rows = BADGE_GRID_ROWS};
+static const BadgeGridLook k_look = {.y = 19.0f, .pitch_x = 28.5f, .pitch_y = 20.0f, .side = 19.0f, .glow = 3.0f, .rows = BADGE_GRID_ROWS};
 static constexpr float BADGE_SIDE = 14.0f, GLOW_SIDE = 26.0f;
 
 /** The words a page builds with literal keys, each in its own place. */

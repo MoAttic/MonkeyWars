@@ -66,7 +66,7 @@ typedef struct MapGraph {
     float line;    /* the width of a line in cells, 0 for that of the archive in this size */
     MwuiSoft pane; /* the pane the map scrolls behind, whose ends clear it, all zeros for a map that stands */
     bool lights;   /* the picture of a ring itself lights up under the cursor and the pointer and pulses, as the arenas of the cartridge
-                      do, and soft brackets stand around the chosen one, in place of the mark that draws a ring over it */
+                      do, and a soft glow lies behind the chosen one, in place of the mark that draws a ring over it */
     bool wheels;   /* the wheel over a place answers ADJUST */
     bool taps;     /* a press on a place is one on it at once, and the page moves the cursor there. In any other map the first press
                       only moves the cursor */

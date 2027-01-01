@@ -279,6 +279,29 @@ static void check_icons(void) {
     Test_Check(box_of(UI_SelectEquipRow(0, 2)) != nullptr, "a badge of no weapon closes no page");
 }
 
+/** The slot under the cursor of the player whose turn it is has the highlight, and no other slot has one. No line in the colour of a player
+ * goes round a tile. */
+static void check_highlight(void) {
+    static const float window[2] = {1920, 1080};
+    for (int column = 0; column < UI_SELECT_EQUIP_COLUMNS; column++) {
+        seat_players(SELECT_CORNERS, 1, column);
+        solve(window);
+        for (int corner = 0; corner < SELECT_CORNERS; corner++) {
+            for (int slot = 0; slot < UI_SELECT_EQUIP_ROWS; slot++) {
+                const MwuiBox *row = box_of(UI_SelectEquipRow(corner, slot));
+                const MwuiBar want = corner == 1 && slot == column ? MWUI_BAR_STANDS : MWUI_BAR_NONE;
+                Test_Check(row == nullptr || row->node->bar == want, "the slot under the cursor alone has the yellow background");
+            }
+        }
+        int lines = 0;
+        for (int i = 0; i < s_count; i++) {
+            const MwuiNode *node = s_boxes[i].node;
+            lines += node->kind == MWUI_FILL && node->rgb == Rack_CornerOf(1).colour && (node->cells.w < 1.0f || node->cells.h < 1.0f);
+        }
+        Test_Check(lines == 0, "and no line goes round it");
+    }
+}
+
 /** The keycap of each strap has its middle on that of the round socket: 69.5 cells from the left edge of the page, as far from the right
  * one, and 111.5 down. The words end short of it. */
 static void check_sockets(void) {
@@ -562,6 +585,7 @@ int main(void) {
     check_layout();
     check_slots();
     check_icons();
+    check_highlight();
     check_sockets();
     check_any_slots();
     check_packed();

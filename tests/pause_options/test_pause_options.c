@@ -567,7 +567,6 @@ static void pause_theme(void) {
     char report[256];
     Test_Check(mwui_theme_audit(&theme, report, sizeof report) == 0, report);
     Test_Check(theme.color[MWUI_COLOR_PAUSE_TINT] == 0x63000000u, "the tint is black at the measured native alpha");
-    Test_Check(theme.color[MWUI_COLOR_PAUSE_FOCUS] == 0x15FFFFFFu, "the focus bar is white at alpha 0x15");
     const MwuiSkinSpec *backing = mwui_theme_skin(&theme, MWUI_SKIN_PAUSE_BACKING);
     Test_Check(backing && backing->width == 1 && backing->height == 2, "the backing skin is one texel by two");
     Test_Check(fabsf(theme.skin_pad[MWUI_SKIN_PAUSE_BACKING].x - 6.0f * theme.design_w / 284.0f) < 0.01f &&

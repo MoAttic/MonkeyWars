@@ -24,6 +24,7 @@
 #include "ui/screens/player_select.h"
 #include "ui/screens/steel_square.h"
 #include "ui/ui_screen.h"
+#include "ui/ui_shade.h"
 #include "ui/ui_text.h"
 
 /** The most nodes beside the steel and the slots: the rows of a full pak in sight and out of it, or the letters and the hints of a name,
@@ -339,12 +340,29 @@ static void add_letter(const PlayerSelectPanel *who, int index, float x)
 /** The text key of the keycap of the confirm input, which is read again at every draw. */
 static const char k_confirm_cap[] = "player.confirm.cap";
 
+/**
+ * Appends the soft light behind what a press of the pointer takes in the hints, there while the pointer is on it.
+ * @param row The row of the press.
+ * @param cells The box of what it lights.
+ */
+static void add_hint_glow(int row, MwuiCells cells)
+{
+    static constexpr float REACH = (float)UI_SHADE_GLOW_REACH;
+    (void)add((MwuiNode){.kind = MWUI_FILL, .id = PlayerSelect_Id(PlayerSelect_Active(), row), .glow = REACH, .lights = MWUI_LIGHTS_POINTED,
+                         .cells = {cells.x - 0.5f * REACH, cells.y - 0.5f * REACH, cells.w + REACH, cells.h + REACH}});
+}
+
 /** Appends what the controller does to a name: the arrows for the letters and the places, and the button that ends it. */
 static void add_hints(void)
 {
     static const char *const words[] = {"- LETTERS", "- NEXT SLOT", "- DONE"};
     static constexpr float ICONS = STEEL_MIDDLE - 154.0f, LEFT = ICONS - 36.0f, HALF = 220.0f;
     static constexpr float HIGH = HINTS_Y, PLACES = HIGH + HINTS_PITCH, DONE = PLACES + HINTS_PITCH, ARROWS = 24.0f;
+    add_hint_glow(PLAYER_ROW_ARROW_UP, Steel_Px(ICONS - 24.0f, HIGH - 24.0f, ICONS + 24.0f, HIGH - 2.0f));
+    add_hint_glow(PLAYER_ROW_ARROW_DOWN, Steel_Px(ICONS - 24.0f, HIGH + 2.0f, ICONS + 24.0f, HIGH + 24.0f));
+    add_hint_glow(PLAYER_ROW_ARROW_LEFT, Steel_Px(ICONS - 24.0f, PLACES - ARROWS, ICONS - 2.0f, PLACES + ARROWS));
+    add_hint_glow(PLAYER_ROW_ARROW_RIGHT, Steel_Px(ICONS + 2.0f, PLACES - ARROWS, ICONS + 24.0f, PLACES + ARROWS));
+    add_hint_glow(PLAYER_ROW_DONE, Steel_Px(LEFT, DONE - ARROWS, ICONS + 214.0f, DONE + STEEL_LINE));
     for (int i = 0; i < 3; ++i)
         add_words(ICONS + 34.0f + HALF, HIGH + HINTS_PITCH * (float)i, HALF, 1.0f, FACE_SMALL, LIGHT_HEAD, words[i])->align =
             MWUI_ALIGN_LEFT;

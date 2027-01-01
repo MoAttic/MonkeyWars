@@ -16,7 +16,7 @@ extern "C" {
 #endif
 
 /** The most nodes of each part. */
-enum { STEEL_PLATE_NODES = 3, STEEL_FRAME_NODES = 4, STEEL_NAME_NODES = 2 };
+enum { STEEL_PLATE_NODES = 3, STEEL_NAME_NODES = 2 };
 /* the border of a tile: a lip, a foot, two sides and four corners. Its plate, its light and its shape lie under them */
 enum { STEEL_BORDER_NODES = 8, STEEL_TILE_NODES = STEEL_PLATE_NODES + 2 + STEEL_BORDER_NODES };
 
@@ -63,14 +63,6 @@ int SteelTile_BuildPlate(MwuiCells cells, SteelPaint paint, MwuiNode out[STEEL_P
  * @return How many there are, 0 for a box with no room inside its border.
  */
 int SteelTile_Build(const SteelTile *tile, MwuiNode out[STEEL_TILE_NODES]);
-
-/**
- * Builds the frame around the tile that is picked. It lies on the edge of the tile.
- * @param cells The box of the tile.
- * @param rgb The colour as 0xRRGGBB.
- * @param out Receives the nodes.
- */
-void SteelTile_BuildFrame(MwuiCells cells, uint32_t rgb, MwuiNode out[STEEL_FRAME_NODES]);
 
 /**
  * Builds the plate at the foot of a fighter: black glass the portrait shows through, with a word in white.

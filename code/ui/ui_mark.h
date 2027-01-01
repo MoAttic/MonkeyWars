@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The mark of a stage on a map of the Trials, in flat steps as large as those of the archive's own pictures, so it reads
- *         on a television. The chosen stage stands between four thick gold brackets with a gold ring, the
- *         one under the pointer has a white ring and a finished one a solid center. A portrait keeps its picture and takes the
- *         ring as its frame, and one with more in its ring takes the brackets alone. The frame of a row that opens a web page is
- *         drawn here too, in the colour of its words.
+ *         on a television. The chosen stage has a gold ring, the one under the pointer a white one and a finished one a solid
+ *         center. A soft light lies behind the first two, and no mark has a line around it. The ground of a row that opens a web
+ *         page is drawn here too, with a sign in the colour of its words.
  */
 #ifndef UI_MARK_H
 #define UI_MARK_H
@@ -27,9 +26,8 @@ typedef struct UI_MarkState {
     uint32_t words; /* the colour of the words of a link row, 0xRRGGBB */
 } UI_MarkState;
 
-/** How far the brackets stand out past a stage across and down, in cells. */
-#define UI_MARK_REACH_X 3.4f
-#define UI_MARK_REACH_Y 2.6f
+/** How far the light behind a stage reaches past it, in cells. */
+#define UI_MARK_REACH 3.4f
 
 /**
  * Draws a mark. A stage that is not chosen, not under the pointer and not finished shows none. A link row always shows its own.

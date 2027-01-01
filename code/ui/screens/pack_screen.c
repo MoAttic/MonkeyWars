@@ -31,6 +31,8 @@ enum { FOUR = 4, FOUR_WIDE = 38, FOUR_PITCH = 41, THREE = 3, THREE_WIDE = 52, TH
 static const float k_top[PACK_PART_COUNT] = {40.0f, 50.0f, 20.0f};
 /** The draw alpha of an entry the player has not opened. */
 enum { LOCKED_ALPHA = 90, SQUARE_ALPHA = 170 };
+/** How far the light behind the square under the cursor reaches past it. */
+static constexpr float GLOW_REACH = (float)UI_SHADE_GLOW_REACH;
 /** The most rows and squares a part builds, the nodes of one square and those of the whole grid. */
 enum {
     ROWS_MOST = 2,
@@ -279,13 +281,14 @@ static int build_part(MwuiNode *out, int count, const Pack_Additive *pack, const
         const int line = slot / columns;
         const float y = top + HEAD_HIGH + (float)line * ROW_STEP;
         const MwuiCells square = {x, y, wide, CELL_HIGH};
+        out[count++] = (MwuiNode){.kind = MWUI_FILL, .id = id, .glow = GLOW_REACH, .lights = MWUI_LIGHTS_CHOSEN,
+                                  .cells = {x - GLOW_REACH, y - GLOW_REACH, wide + 2.0f * GLOW_REACH,
+                                            CELL_HIGH + 2.0f * GLOW_REACH}};
         out[count++] = (MwuiNode){.kind = MWUI_FILL, .alpha = SQUARE_ALPHA, .cells = square};
         count = add_picture(out, count, pack, (Pack_Part)part, at, square, alpha);
         steps[place] = step_of(shape, part, nth);
         out[count++] = (MwuiNode){
             .kind = MWUI_BUTTON, .id = id, .bare = 1, .step = &steps[place], .cells = square};
-        out[count++] =
-            (MwuiNode){.kind = MWUI_MARK, .id = id, .mark = MWUI_MARK_BRACKETS, .cells = square};
         literal(titles[place], Pack_PartTitle(pack, (Pack_Part)part, at));
         out[count++] = (MwuiNode){.kind = MWUI_LABEL,
                                   .id = id,

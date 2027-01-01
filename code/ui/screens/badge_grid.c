@@ -8,8 +8,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/** The strokes of the cursor: two for each corner. */
-enum { CURSOR_PARTS = 8, DRAW_MOST = 2 };
+/** The most nodes of one item. */
+enum { DRAW_MOST = 2 };
 
 /* ---- the ring ------------------------------------------------------------------------------------------------------- */
 
@@ -369,24 +369,6 @@ static void add(GridNodes *nodes, MwuiNode node) {
     }
 }
 
-/**
- * Adds the four gold corners around a badge.
- * @param nodes The nodes.
- * @param at The box of the badge.
- * @param cut Whether they are cut at the edges of the page.
- */
-static void add_cursor(GridNodes *nodes, MwuiCells at, bool cut) {
-    static constexpr float LONG = 5.0f, THIN = 1.0f;
-    const float x1 = at.x + at.w, y1 = at.y + at.h;
-    const MwuiCells corners[CURSOR_PARTS] = {
-        {at.x, at.y, THIN, LONG},         {at.x, at.y, LONG, THIN},       {x1 - THIN, at.y, THIN, LONG},
-        {x1 - LONG, at.y, LONG, THIN},    {at.x, y1 - LONG, THIN, LONG},  {at.x, y1 - THIN, LONG, THIN},
-        {x1 - THIN, y1 - LONG, THIN, LONG}, {x1 - LONG, y1 - THIN, LONG, THIN}};
-    for (int i = 0; i < CURSOR_PARTS; i++) {
-        add(nodes, (MwuiNode){.kind = MWUI_FILL, .gold = 1, .cut = cut, .cells = corners[i]});
-    }
-}
-
 /** The glass a grid is laid out on and where the first column in view stands on it, in cells. */
 typedef struct GridPlace {
     float left, right, x;
@@ -428,7 +410,7 @@ typedef struct GridColumn {
 } GridColumn;
 
 /**
- * Adds the badges of a column, their buttons and the cursor.
+ * Adds the badges of a column, the light behind the one under the cursor and their buttons.
  * @param nodes The nodes.
  * @param grid The grid.
  * @param look Its layout.
@@ -446,6 +428,9 @@ static void add_column(GridNodes *nodes, const BadgeGrid *grid, const BadgeGridL
             continue;
         }
         const MwuiCells box = {at.x, look->y + look->pitch_y * (float)row, look->side, look->side};
+        if (at.stands && under && row == grid->row) {
+            add(nodes, (MwuiNode){.kind = MWUI_FILL, .glow = look->glow, .lights = MWUI_LIGHTS_ALWAYS, .cut = at.cut, .cells = box});
+        }
         MwuiNode drawn[DRAW_MOST];
         const int parts = draw(user, item, box, drawn);
         for (int i = 0; i < parts; i++) {
@@ -454,10 +439,6 @@ static void add_column(GridNodes *nodes, const BadgeGrid *grid, const BadgeGridL
         }
         if (!at.stands) {
             continue;
-        }
-        if (under && row == grid->row) {
-            const float out = look->cursor;
-            add_cursor(nodes, (MwuiCells){box.x - out, box.y - out, box.w + 2.0f * out, box.h + 2.0f * out}, at.cut);
         }
         add(nodes, (MwuiNode){.kind = MWUI_BUTTON, .id = first_id + item, .bare = 1, .wheels = 1, .swipes = scrolls,
                               .say = MWUI_SAY_STRAP, .step = &nodes->step, .cells = box});

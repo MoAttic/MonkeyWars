@@ -924,23 +924,6 @@ MwuiTarget mwui_target_at(const MwuiBox *boxes, int count, const MwuiTheme *them
     return target;
 }
 
-/* A box with so much room on every side. */
-static MwuiRect grown(MwuiRect box, float by)
-{
-    return (MwuiRect){box.x0 - by, box.y0 - by, box.x1 + by, box.y1 + by};
-}
-
-float mwui_outline_line(float scale)
-{
-    return fmaxf(1.0f, roundf(MWUI_OUTLINE_LINE * scale));
-}
-
-MwuiRect mwui_arrow_outline(MwuiRect row, MwuiRect arrow, float scale)
-{
-    const MwuiRect room = grown(row, -2.0f * mwui_outline_line(scale)), wide = grown(arrow, MWUI_OUTLINE_ROOM * scale);
-    return (MwuiRect){fmaxf(wide.x0, room.x0), fmaxf(wide.y0, room.y0), fminf(wide.x1, room.x1), fminf(wide.y1, room.y1)};
-}
-
 int mwui_focus_first(const MwuiBox *boxes, int count)
 {
     for (int i = 0; boxes && i < count; i++)

@@ -17,6 +17,7 @@
 #include "sys/sys_progress_bar.h"
 #include "ui_glass.h"
 #include "ui_mark.h"
+#include "ui_shade.h"
 
 /**
  * One layer: its scene, whether it holds one, its focus, its run and the screen change queued behind its closing.
@@ -1575,6 +1576,57 @@ static int draw_skin(const UI_Assets *assets, const MoTechRendererApi *r, const 
     return MOTECH_OK;
 }
 
+/** The shape of a soft light on the target. */
+typedef struct Glow {
+    MwuiRect box; /* all of it, its clear edge too */
+    float fade;   /* the pixels it fades over inside every edge */
+    uint8_t alpha;
+} Glow;
+
+/**
+ * Draws the soft yellow light behind an icon. Its nine parts keep the fade as wide on every side of any box, and each is one quad, so a
+ * renderer that cuts quads takes them.
+ * @return a MoTechStatus
+ * @param assets the assets
+ * @param r the r
+ * @param glow the light
+ */
+static int draw_glow(const UI_Assets *assets, const MoTechRendererApi *r, Glow glow)
+{
+    const MoTechImage *image = UI_AssetsImage(assets, UI_SHADE_GLOW);
+    if (!image)
+        return MOTECH_ERR_NOT_FOUND;
+    if (!has_area(glow.box) || glow.alpha == 0)
+        return MOTECH_OK;
+    const MwuiRect at = glow.box;
+    const float rim = (float)UI_SHADE_GLOW_FADE;
+    const float fade = fminf(glow.fade, 0.5f * fminf(at.x1 - at.x0, at.y1 - at.y0));
+    MoTechRect to[SKIN_CELLS], from[SKIN_CELLS];
+    motech_ui_nine_slice((MoTechRect){at.x0, at.y0, at.x1 - at.x0, at.y1 - at.y0}, (MoTechInsets){fade, fade, fade, fade}, to);
+    motech_ui_nine_slice((MoTechRect){0.0f, 0.0f, (float)image->width, (float)image->height}, (MoTechInsets){rim, rim, rim, rim}, from);
+    int status = MOTECH_OK;
+    for (int i = 0; status == MOTECH_OK && i < SKIN_CELLS; ++i) {
+        if (!(to[i].w > 0.0f) || !(to[i].h > 0.0f))
+            continue;
+        const MoTechQuad part = {.dst = to[i], .src = from[i], .image = image, .color = {255, 255, 255, glow.alpha}};
+        status = r->draw_quad(r->self, &part);
+    }
+    return status;
+}
+
+/**
+ * Gives the light behind an icon: it reaches a little past the icon on every side and is whole behind it.
+ * @return the light
+ * @param icon the box of the icon
+ * @param scale the scale
+ * @param alpha its opacity
+ */
+static Glow glow_behind(MwuiRect icon, float scale, uint8_t alpha)
+{
+    const float reach = (float)UI_SHADE_GLOW_REACH * scale;
+    return (Glow){{icon.x0 - reach, icon.y0 - reach, icon.x1 + reach, icon.y1 + reach}, 1.5f * reach, alpha};
+}
+
 /**
  * Splits an 0xAARRGGBB color into a MoTechColor.
  * @param argb the argb
@@ -2378,7 +2430,25 @@ static int draw_cut_glass(const Paint *paint, const MoTechRendererApi *r, const 
 }
 
 /**
- * Draws a fill node: a sweep, a pane of the rock, a pane of glass or a rectangle.
+ * Draws a fill that is the soft light behind a picture. The light of a row pulses as the lit pictures of the row do.
+ * @return a MoTechStatus, MOTECH_ERR_CONTRACT for a light with no cells
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved light
+ * @param in how much of it is in, 0 to 1
+ */
+static int draw_glow_node(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, float in)
+{
+    const MwuiNode *node = box->node;
+    if (!(node->cells.h > 0.0f))
+        return MOTECH_ERR_CONTRACT;
+    const float cell = (box->rect.y1 - box->rect.y0) / node->cells.h;
+    const uint8_t alpha = node->lights != MWUI_LIGHTS_NONE ? paint->lit : node_alpha(node);
+    return draw_glow(paint->assets, r, (Glow){box->rect, node->glow * cell, (uint8_t)lroundf((float)alpha * in)});
+}
+
+/**
+ * Draws a fill node: a sweep, a pane of the rock, a pane of glass, a soft light or a rectangle.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -2391,6 +2461,8 @@ static int draw_fill_node(const Paint *paint, const MoTechRendererApi *r, const 
         return draw_sweep(paint, r, box);
     if (box->node->glass > 0.0f)
         return draw_cut_glass(paint, r, box);
+    if (box->node->glow > 0.0f)
+        return draw_glow_node(paint, r, box, in);
     MwuiNode node = *box->node;
     MwuiBox faded = *box;
     node.alpha = (int)lroundf((float)(node_alpha(&node)) * in);
@@ -2410,7 +2482,8 @@ static float node_in(const Frame *frame, const MwuiNode *node)
 {
     if (lights_part(node))
         return part_pointed(frame->on, node) ? 1.0f : 0.0f;
-    if (node->lights == MWUI_LIGHTS_POINTED && node->id != frame->marked)
+    const bool pointed = node->id == frame->marked || node->id == frame->on.id;
+    if (node->lights == MWUI_LIGHTS_POINTED && !pointed)
         return 0.0f;
     if (node->lights == MWUI_LIGHTS_CHOSEN && !in_focus(&frame->scene, node))
         return 0.0f;
@@ -3091,7 +3164,7 @@ static int draw_bar(const MoTechRendererApi *r, SysBarRect track, float level, M
 
 /**
  * Gives a state colour as a row shows it now. The colour of the chosen row swings with the focus pulse, each channel held to
- * 255, and an opaque colour stays opaque. The pause menu has its own flat bar and stands still.
+ * 255, and an opaque colour stays opaque. The words of the pause menu stand still over their highlight.
  * @param paint the paint
  * @param state a colour of the theme, or MWUI_COLOR_COUNT for the glyphs as they are
  * @return the colour
@@ -3153,7 +3226,7 @@ static MoTechColor plain_color(const UI_Scene *scene, const MwuiNode *node)
 
 /**
  * Finds the colour and the glyph bank of a row. Every pause row is the white bank at full opacity, focused or not: the focus
- * shows as a bar under the words. A disabled row keeps the normal glyphs under its own tint. Only
+ * shows as the highlight under the words. A disabled row keeps the normal glyphs under its own tint. Only
  * words in glass draw a shadow (draw_word_shadow).
  * @param paint the paint
  * @param box the solved row
@@ -3437,41 +3510,23 @@ static int draw_overs(const Paint *paint, const MoTechRendererApi *r, const Mwui
     return MOTECH_OK;
 }
 
-/**
- * Draws an outline on the inner edge of a box, in the gold of the lines and tick boxes of the archive.
- * @return a MoTechStatus
- * @param paint the paint
- * @param r the r
- * @param around the box
- */
-static int draw_outline(const Paint *paint, const MoTechRendererApi *r, MwuiRect around)
-{
-    const MwuiRect at = glass_box(around);
-    const float line = mwui_outline_line(paint->scale);
-    const MwuiRect inside = {at.x0 + line, at.y0 + line, at.x1 - line, at.y1 - line};
-    if (!has_area(inside))
-        return MOTECH_OK;
-    const MoTechColor gold = color_of(paint->scene->theme->color[MWUI_COLOR_GOLD]);
-    const MwuiRect sides[] = {{at.x0, at.y0, at.x1, inside.y0},
-                              {at.x0, inside.y1, at.x1, at.y1},
-                              {at.x0, inside.y0, inside.x0, inside.y1},
-                              {inside.x1, inside.y0, at.x1, inside.y1}};
-    int status = MOTECH_OK;
-    for (size_t i = 0; status == MOTECH_OK && i < sizeof sides / sizeof sides[0]; ++i)
-        status = draw_solid(r, sides[i], gold);
-    return status;
-}
+/** An arrow of a selector where it is drawn, and its picture. */
+typedef struct DrawnArrow {
+    MwuiRect at;
+    const char *key;
+} DrawnArrow;
 
 /**
- * Finds the two arrows of a selector where they are drawn.
- * @return 1 for a row that shows both, 0 for one that does not, or a negative MoTechStatus
+ * Finds an arrow of a selector where it is drawn.
+ * @return 1 for a row that shows it, 0 for one that does not, or a negative MoTechStatus
  * @param paint the paint
  * @param boxes the solved boxes
  * @param n the box count
  * @param row the selector
- * @param arrow receives the left and the right one
+ * @param right true for the right one
+ * @param arrow receives it
  */
-static int find_arrows(const Paint *paint, const MwuiBox *boxes, int n, const MwuiBox *row, MwuiRect arrow[2])
+static int find_arrow(const Paint *paint, const MwuiBox *boxes, int n, const MwuiBox *row, bool right, DrawnArrow *arrow)
 {
     if (row->node->kind == MWUI_TABS) {
         RowWords words;
@@ -3479,16 +3534,13 @@ static int find_arrows(const Paint *paint, const MwuiBox *boxes, int n, const Mw
         if (status != MOTECH_OK || too_low(row, paint->scale))
             return status;
         place_words(paint, row, &words, 1.0f);
-        arrow[0] = words.arrow[0];
-        arrow[1] = words.arrow[1];
+        *arrow = (DrawnArrow){words.arrow[right], right ? UI_ART_ARROW_RIGHT : UI_ART_ARROW_LEFT};
         return 1;
     }
-    for (int right = 0; right < 2; ++right) {
-        const MwuiBox *picture = mwui_arrow_picture(boxes, n, row->node->id, right != 0);
-        if (!picture)
-            return 0;
-        arrow[right] = picture->rect;
-    }
+    const MwuiBox *picture = mwui_arrow_picture(boxes, n, row->node->id, right);
+    if (!picture || picture->node->kind != MWUI_IMAGE)
+        return 0;
+    *arrow = (DrawnArrow){picture->rect, picture->node->text_key};
     return 1;
 }
 
@@ -3506,43 +3558,56 @@ static bool doors_slide(const Frame *frame)
 }
 
 /**
- * Draws the outlines of the selector under the pointer: one around the whole control, and one more around the arrow a press there
- * turns it with. A row that shows no arrows has none and neither has a quiet one, and no row has while doors slide, as it is not where it
- * will stand.
+ * Lights the arrow under the pointer: a soft light and the arrow over it at its full strength. A quiet selector has lights of its page,
+ * and no arrow has one while doors slide, as it is not where it will stand.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
  * @param boxes the solved boxes
  * @param n the box count
  */
-static int draw_pointed(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
+static int draw_lit_arrow(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
 {
     const MwuiTarget on = paint->frame->on;
-    const MwuiBox *row = mwui_selector_of(boxes, n, on.id);
-    MwuiRect arrow[2];
-    if (row && row->node->quiet)
+    const bool right = on.part == MWUI_PART_ON;
+    const MwuiBox *row = right || on.part == MWUI_PART_BACK ? mwui_selector_of(boxes, n, on.id) : nullptr;
+    if (!row || row->node->quiet)
         return MOTECH_OK;
-    const int found = row ? find_arrows(paint, boxes, n, row, arrow) : 0;
+    DrawnArrow arrow;
+    const int found = find_arrow(paint, boxes, n, row, right, &arrow);
     if (found <= 0)
         return found;
-    const int status = draw_outline(paint, r, row->rect);
-    const bool on_arrow = on.part == MWUI_PART_BACK || on.part == MWUI_PART_ON;
-    if (status != MOTECH_OK || !on_arrow)
+    const MoTechImage *image = UI_AssetsImage(paint->assets, arrow.key);
+    if (!image)
+        return MOTECH_ERR_NOT_FOUND;
+    const int status = draw_glow(paint->assets, r, glow_behind(arrow.at, paint->scale, 255));
+    if (status != MOTECH_OK)
         return status;
-    return draw_outline(paint, r, mwui_arrow_outline(row->rect, arrow[on.part == MWUI_PART_ON], paint->scale));
+    return draw_part(r, image, (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f}, arrow.at, (MoTechColor){255, 255, 255, 255});
 }
 
 /**
  * Tells whether a box wears the skins of a row.
  * @param box the solved box
- * @return false for a row in glass, which shows its focus in the light of its words, and for a bare one, which may have the
- *         highlight alone
+ * @return false for a row in glass and for a bare one, which have the highlight alone
  */
 static bool wears_skin(const MwuiBox *box)
 {
     const MwuiNode *node = box->node;
     const bool skinless = node->plain || node->caption || node->bare;
     return !skinless && !box->glass;
+}
+
+/**
+ * Tells whether a box is a row of a pane of glass that takes the cursor.
+ * @param box the solved box
+ * @return true for a row whose highlight is drawn with the words of the pane, as the two fold together
+ */
+static bool is_glass_row(const MwuiBox *box)
+{
+    const MwuiNode *node = box->node;
+    const bool words_alone = node->plain || node->caption || node->bare;
+    return box->glass && box->focusable && !words_alone;
 }
 
 /**
@@ -3572,7 +3637,7 @@ static int highlit_row(int marked, int focus, const MwuiBox *boxes, int n)
 {
     for (int i = 0; marked != 0 && i < n; ++i) {
         const MwuiBox *box = &boxes[i];
-        const bool shows = wears_skin(box) || box->node->bar == MWUI_BAR_CURSOR;
+        const bool shows = wears_skin(box) || is_glass_row(box) || box->node->bar == MWUI_BAR_CURSOR;
         if (box->focusable && box->node->id == marked && shows)
             return marked;
     }
@@ -3580,8 +3645,8 @@ static int highlit_row(int marked, int focus, const MwuiBox *boxes, int n)
 }
 
 /**
- * Draws the highlight of a row: the soft gold bar and the light over it, which pulse together. Every row that has a highlight, with
- * a skin or bare, shows this one.
+ * Draws the highlight of a row: the yellow background and the light over it, which pulse together. Every row that has a highlight, with
+ * a skin, bare, in glass or on the pause menu, shows this one, and none has a line around it.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -3598,6 +3663,23 @@ static int draw_highlight(const Paint *paint, const MoTechRendererApi *r, const 
 }
 
 /**
+ * Draws the highlight of the row of glass that holds it.
+ * @return a MoTechStatus
+ * @param paint the paint
+ * @param r the r
+ * @param boxes the boxes
+ * @param n the n
+ */
+static int draw_glass_highlight(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *boxes, int n)
+{
+    int status = MOTECH_OK;
+    for (int i = 0; status == MOTECH_OK && i < n; ++i)
+        if (is_glass_row(&boxes[i]) && in_focus(paint->scene, boxes[i].node) && has_area(boxes[i].rect))
+            status = draw_highlight(paint, r, &boxes[i]);
+    return status;
+}
+
+/**
  * Draws the skin of a row, or the highlight in place of the skin of a button on the focused one.
  * @return a MoTechStatus
  * @param paint the paint
@@ -3609,12 +3691,9 @@ static int draw_row_skin(const Paint *paint, const MoTechRendererApi *r, const M
     const MwuiTheme *theme = paint->scene->theme;
     const MwuiNode *node = box->node;
     const bool focused = box->focusable && in_focus(paint->scene, node);
-    /* A pause scene draws its panels and one flat bar under the focused row: no row skin and no focus bar skin. */
-    if (paint->scene->backdrop == UI_BACKDROP_PAUSE && node->kind != MWUI_PANEL) {
-        MoTechColor bar = color_of(theme->color[MWUI_COLOR_PAUSE_FOCUS]);
-        bar.a = blend_alpha(bar.a, node);
-        return focused ? draw_solid(r, box->rect, bar) : MOTECH_OK;
-    }
+    /* A pause scene draws its panels and the highlight, and no skin of a row. */
+    if (paint->scene->backdrop == UI_BACKDROP_PAUSE && node->kind != MWUI_PANEL)
+        return focused ? draw_highlight(paint, r, box) : MOTECH_OK;
     const MwuiSkin skin = mwui_node_skin(node);
     if (focused && skin == MWUI_SKIN_BUTTON)
         return draw_highlight(paint, r, box);
@@ -3726,7 +3805,7 @@ static void fold_open(FoldedPane *pane, const MoTechRendererApi *r, MenuScale ro
 }
 
 /**
- * Draws the rows of every pane of glass, its bars, pictures, keycaps and words, scaled about the middle of the picture, as
+ * Draws the rows of every pane of glass, its highlight, bars, pictures, keycaps and words, scaled about the middle of the picture, as
  * the original moves them apart from the glass.
  * @return a MoTechStatus
  * @param paint the paint
@@ -3746,7 +3825,9 @@ static int draw_rows(const Paint *paint, const MoTechRendererApi *r, const MwuiB
         }
         while (end < n && boxes[end].depth > boxes[i].depth)
             ++end;
-        int status = draw_bars(paint, &pane.through, &boxes[i], end - i);
+        int status = draw_glass_highlight(paint, &pane.through, &boxes[i], end - i);
+        if (status == MOTECH_OK)
+            status = draw_bars(paint, &pane.through, &boxes[i], end - i);
         if (status == MOTECH_OK)
             status = draw_images(paint, &pane.through, &boxes[i], end - i);
         if (status == MOTECH_OK)
@@ -3898,6 +3979,8 @@ static int draw_standing(const Paint *paint, const MoTechRendererApi *r, const M
     if (status == MOTECH_OK)
         status = draw_skins(paint, r, boxes, n);
     if (status == MOTECH_OK)
+        status = draw_glass_highlight(paint, r, boxes, n);
+    if (status == MOTECH_OK)
         status = draw_bars(paint, r, boxes, n);
     if (status == MOTECH_OK && !page)
         status = draw_images(paint, r, boxes, n);
@@ -3909,8 +3992,8 @@ static int draw_standing(const Paint *paint, const MoTechRendererApi *r, const M
 }
 
 /**
- * Draws a scene that stands: what comes before each lifted page, then that page over it, and so on to the end of the tree. The outlines
- * under the pointer lie over all of it.
+ * Draws a scene that stands: what comes before each lifted page, then that page over it, and so on to the end of the tree. The light
+ * of an arrow under the pointer lies over all of it.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the renderer
@@ -3931,7 +4014,7 @@ static int draw_layers(const Paint *paint, const MoTechRendererApi *r, const Mwu
             ++end;
         status = draw_standing(paint, r, &boxes[from], end - from);
     }
-    return status == MOTECH_OK ? draw_pointed(paint, r, boxes, n) : status;
+    return status == MOTECH_OK ? draw_lit_arrow(paint, r, boxes, n) : status;
 }
 
 /**

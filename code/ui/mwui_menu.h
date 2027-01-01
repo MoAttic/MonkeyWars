@@ -43,17 +43,16 @@ typedef enum {
     MWUI_MARK       /* the light of a stage on a map, on a page: what it shows depends on the row of its id, never focused */
 } MwuiKind;
 
-/* The shape of a mark: a stage drawn as a ring, one drawn as a portrait in a frame, whose picture stays in view, or a stage with
- * more in its ring than a mark leaves in view, which takes the brackets alone. LINK is no stage: it is the frame of a row that leaves
- * the game for the web, with the sign for that at its right end. */
-typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_FRAME, MWUI_MARK_BRACKETS, MWUI_MARK_LINK } MwuiMark;
+/* The shape of a mark: RING is a stage, drawn as a ring. LINK is no stage: it is the ground of a row that leaves the game for the web,
+ * with the sign for that at its right end. */
+typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_LINK } MwuiMark;
 
 /* How a button takes the pointer and a press. FOCUSES is every plain row. PICKS is a row of a page whose chosen row shows
  * something beside it: the pointer over it only marks it, a press on it moves the focus to it and a press on the focused one
  * activates it. KEEPS activates at the first press and leaves the focus on the row it is on. */
 typedef enum { MWUI_PRESS_FOCUSES = 0, MWUI_PRESS_PICKS, MWUI_PRESS_KEEPS } MwuiPress;
 
-/* When an image that is the light of a row shows. While the pointer is on the button of its id, while the cursor is, or always: these
+/* When an image or a fill that is the light of a row shows. While the pointer is on the button of its id, while the cursor is, or always: these
  * pulse as the lit pictures of a focused row do. BACK, MIDDLE and ON are the lights of a selector and stand still: they show while the
  * pointer is on the left arrow of the selector of its id, between its arrows or on its right arrow. */
 typedef enum {
@@ -152,9 +151,9 @@ typedef enum {
     MWUI_SAY_SHIFT    /* a row whose page sounds what it does: a grid its own shift (grid_shift.h), a selector the step it turns */
 } MwuiSay;
 
-/* When a bare row shows the highlight, which is the soft light every row with a skin has under the focus. NONE is for a row whose
- * page draws a cursor of its own, as the corners on a grid, for one that shows its focus in its words alone, and for words and
- * artwork. */
+/* When a bare row shows the highlight, which is the yellow background every other row has under the focus and the pointer. NONE is for a
+ * row whose page lights it another way, as a grid does with a glow behind the picture, and for words and artwork. No row ever has a line
+ * around it. */
 typedef enum {
     MWUI_BAR_NONE = 0,
     MWUI_BAR_CURSOR, /* while the row has the focus or the pointer is on it */
@@ -222,6 +221,8 @@ struct MwuiNode {
                              on it, 0 for a row of every seat */
     int fade_down;        /* a fill: 1 fades it from its alpha at the top to clear at the bottom, a step for each row of cells,
                              and -1 from clear at the top to its alpha at the bottom */
+    float glow;           /* a fill: above 0 draws the soft yellow light behind a picture or an arrow, which fades over so many cells
+                             inside every edge of the box */
     float glass;          /* a fill: above 0 draws a pane of the glass of the menus whose four corners are cut at an angle by so many cells */
     int gold;             /* a fill: 1 draws it in the gold of the archive's lines and boxes, 0 in the fade color */
     uint32_t rgb;         /* a fill: its own colour as 0xRRGGBB in place of the two above, 0 for none. An image: the colour its
@@ -243,7 +244,7 @@ struct MwuiNode {
                              it or near it turns that choice on and a secondary one does nothing, save on a quiet choice */
     int picks;            /* a choice: 1 for one that is picked and then confirmed, as a mode is. A primary press on its words or
                              on its graphic accepts it. 0 for one that is stepped through, which such a press turns on */
-    int quiet;            /* a choice: 1 for the one of a floating panel. The pointer brings its lights and no outline, and a secondary press
+    int quiet;            /* a choice: 1 for the one of a floating panel. The pointer brings the lights of its page alone, and a secondary press
                              turns it back on its right arrow too */
     int holds;            /* a page in a page: 1 for a panel that holds the pointer. Only the rows in it take the pointer, and a press or a
                              secondary press off all of them goes back. A seat with a cursor of its own steps over every row as before */
@@ -255,7 +256,7 @@ struct MwuiNode {
     int spare;            /* a child of a square page: 1 gives it no area while it does not fit between the two edges */
     int cut;              /* a fill or a tiled or stretched image on a square page: 1 cuts the box and the picture in it at the
                              two edges, so a row of pictures runs on to them with a part of one at each end */
-    MwuiLights lights;    /* an image: it is the light of the row of its id, and when it shows */
+    MwuiLights lights;    /* an image or a glow: it is the light of the row of its id, and when it shows */
     float reach;          /* a spare box: the cells past its right side that must fit too, so the parts of one picture that
                              stands in several boxes come and go together */
     int sweep;            /* a fill: 1 past the MenuCover whose sweep to black it draws, 0 for none */
@@ -385,9 +386,6 @@ static constexpr float MWUI_POINTER_REACH = 6.0f;
 /* The room between the words of a row and its value or its track, in design units. */
 static constexpr float MWUI_ROW_GUTTER = 4.0f;
 
-/* The outlines of a selector under the pointer, in design units: the width of their line, and the room an arrow has inside its own. */
-static constexpr float MWUI_OUTLINE_LINE = 0.5f, MWUI_OUTLINE_ROOM = 2.0f;
-
 /* The parts of a row the pointer can be on. STEP is all between the arrows of a selector that is stepped through. One that picks has
  * PICK on its words and its graphic and GAP on the bare glass around them. TRACK is the track of a slider. NONE is any other row and the
  * words of a slider. */
@@ -407,7 +405,7 @@ typedef struct {
     MwuiPart part;
 } MwuiTarget;
 
-/* Finds what the pointer takes at a point. The clicks and the outlines under the pointer both ask this and nothing else.
+/* Finds what the pointer takes at a point. The clicks and the lights under the pointer both ask this and nothing else.
  * A box that holds the point comes first: the last row in tree order, and in it an arrow before the graphic behind it. With no box on the
  * point, the one with the nearest edge takes it, in a straight line and up to MWUI_POINTER_REACH at scale window pixels per design unit.
  * So two boxes share the room between them at its middle. The parts of a row compete in the same way. A greyed row competes as any other
@@ -433,13 +431,6 @@ const MwuiBox *mwui_selector_of(const MwuiBox *boxes, int count, int id);
 
 /* The picture or the room that is an arrow of a choice, or NULL for a row that shows none. The scene draws the arrows of a tab selector itself. */
 const MwuiBox *mwui_arrow_picture(const MwuiBox *boxes, int count, int id, bool right);
-
-/* The width of the line of an outline in whole pixels, one at least. */
-float mwui_outline_line(float scale);
-
-/* The outline of one arrow of a selector: MWUI_OUTLINE_ROOM around the drawn arrow, and inside the outline of the whole row with a
- * line free between the two. */
-MwuiRect mwui_arrow_outline(MwuiRect row, MwuiRect arrow, float scale);
 
 /* The id of the first focusable box in tree order, or 0 when there is none. */
 int mwui_focus_first(const MwuiBox *boxes, int count);

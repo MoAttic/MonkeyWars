@@ -31,6 +31,7 @@
 #include "../screens/trials_screens.h"
 #include "../../../tests/fake_trials.h"
 #include "../ui_scene.h"
+#include "../ui_shade.h"
 #include "../mwui_flicker.h"
 #include "../../sys/sys_progress_bar.h"
 #include "../ui_screen.h"
@@ -584,7 +585,7 @@ static void check_shadow_reach(const uint8_t *ink, float th)
 }
 
 /**
- * Checks a panel of glass at every size of the matrix: as wide as its rows ask and no wider, no skin and no focus bar, the
+ * Checks a panel of glass at every size of the matrix: as wide as its rows ask and no wider, the highlight under the chosen row alone, the
  * glass under the words, its dark bands once more over them, and the words in the exact colors of the glass over their shadow.
  * @param theme the theme
  * @param assets the assets
@@ -617,7 +618,10 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
         Test_Check(row_of(UI_LAYER_MENU, PANEL, &box) && near((box.x1 - box.x0) * tw, width * scale, 2.0f) &&
                        near((box.y1 - box.y0) * th, tall * scale, 2.0f),
                    "the glass is as wide and as tall as its rows ask");
-        int lit = 0, idle = 0, near_ring = 0, far_ring = 0, skins = 0, last_word = -1, first_word = -1, last_pane = -1, first_over = -1;
+        UI_SceneRow chosen_row;
+        Test_Check(row_of(UI_LAYER_MENU, LIT, &chosen_row), "the chosen row is listed");
+        const uint8_t *const light = UI_AssetsSkin(assets, MWUI_SKIN_BUTTON_FOCUS)->rgba;
+        int lit = 0, idle = 0, near_ring = 0, far_ring = 0, skins = 0, light_at = -1, last_word = -1, first_word = -1, last_pane = -1, first_over = -1;
         float word_x0 = INFINITY, word_x1 = 0.0f;
         for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
             const Draw *d = &rec.log[i];
@@ -637,11 +641,13 @@ static void check_glass(const MwuiTheme *theme, const UI_Assets *assets, const M
             near_ring += word && d->color[0] == 0 && d->color[3] == SHADOW_NEAR;
             far_ring += word && d->color[0] == 0 && d->color[3] == SHADOW_FAR;
             skins += d->slice;
+            const bool on_row = near(d->dst.y, chosen_row.y0 * th, 0.5f) && near(d->dst.y + d->dst.h, chosen_row.y1 * th, 0.5f);
+            light_at = d->slice && d->pixels == light && on_row ? i : light_at;
         }
-        Test_Check(skins == 0, "the glass and its rows wear no skin and no focus bar");
+        Test_Check(skins == 1 && light_at >= 0, "the chosen row alone has the yellow background, and the glass wears no skin");
         if (test_matrix_sizes[k].height < 240 || test_matrix_sizes[k].width < 426)
             continue;
-        Test_Check(last_pane >= 0 && last_pane < first_word, "the glass lies under the words");
+        Test_Check(last_pane >= 0 && last_pane < light_at && light_at < first_word, "the glass lies under the background and that under the words");
         Test_Check(lit > 0 && idle > 0 && first_over > last_word, "the words stand under the dark bands in the glass colors");
         Test_Check(near_ring == 4 * (lit + idle) && far_ring == near_ring, "every letter has four soft copies in each ring");
         check_shadow_reach(ink, th);
@@ -1612,14 +1618,10 @@ static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, co
     Test_Check(UI_SceneEmit(assets, api, 640, 480) == MOTECH_OK, "the pause scene draws");
     UI_SceneRow row;
     Test_Check(row_of(UI_LAYER_MENU, 72, &row), "the focused row is listed");
-    const uint32_t focus = theme->color[MWUI_COLOR_PAUSE_FOCUS];
-    uint8_t bar[4];
-    rgba_of(focus, bar);
     int bar_at = -1, first_glyph = -1, white = 0, dim = 0;
     for (int i = 0; i < rec.count; ++i) {
         const Draw *d = &rec.log[i];
-        if (d->pixels == nullptr && memcmp(d->color, bar, 4) == 0 && near(d->dst.x, row.x0 * 640.0f, 0.5f) &&
-            near(d->dst.y, row.y0 * 480.0f, 0.5f))
+        if (d->pixels == skin_px[MWUI_SKIN_BUTTON_FOCUS] && near(d->dst.x, row.x0 * 640.0f, 0.5f) && near(d->dst.y, row.y0 * 480.0f, 0.5f))
             bar_at = i;
         if (d->pixels == white_px) {
             first_glyph = first_glyph < 0 ? i : first_glyph;
@@ -1631,9 +1633,9 @@ static void check_pause_rows(const MwuiTheme *theme, const UI_Assets *assets, co
                d->color[3] == (uint8_t)(theme->color[MWUI_COLOR_PAUSE_TEXT_DISABLED] >> 24u);
     }
     Test_Check(white == 2 * (int)strlen("GOBACK") && dim > 0, "two rows read from the white bank and the disabled one dim");
-    Test_Check(bar_at >= 0 && bar_at < first_glyph, "the focused row sits on a flat bar under its words");
-    Test_Check(drawn(skin_px[MWUI_SKIN_BUTTON]) == 0 && drawn(skin_px[MWUI_SKIN_FOCUS_BAR]) == 0,
-               "a pause row wears no skin");
+    Test_Check(bar_at >= 0 && bar_at < first_glyph, "the focused row has the yellow background under its words");
+    Test_Check(drawn(skin_px[MWUI_SKIN_BUTTON]) == 0 && drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) == 1 && drawn(skin_px[MWUI_SKIN_FOCUS_BAR]) > 0,
+               "and no other pause row wears anything");
     UI_SceneClearAll();
 }
 
@@ -2084,33 +2086,50 @@ static MwuiRect box_of_draw(const Draw *d)
     return (MwuiRect){d->dst.x, d->dst.y, d->dst.x + d->dst.w, d->dst.y + d->dst.h};
 }
 
-/** The most outlines and arrows a test of the outlines looks at. */
-enum { OUTLINES_MAX = 4 };
+/**
+ * Tells whether a colour is a yellow or an orange that reads as a line round an option.
+ * @param color the colour of a flat draw
+ * @return true for one
+ */
+static bool yellowish(const uint8_t color[4])
+{
+    return color[3] > 40 && color[0] > color[1] && color[1] > color[2] && color[0] > 120 && color[0] - color[2] > 80;
+}
 
 /**
- * Finds the outlines of the last picture, each of four gold sides drawn one after another.
- * @param theme the theme
- * @param out receives the box of each
+ * Counts the thin yellow lines of the last picture that run along an edge of a row, a corner of one among them.
+ * @param row the row in pixels
+ * @param scale the pixels of a design unit
  * @return how many there are
  */
-static int outlines_of(const MwuiTheme *theme, MwuiRect out[OUTLINES_MAX])
+static int lines_round(MwuiRect row, float scale)
 {
-    uint8_t gold[4];
-    rgba_of(theme->color[MWUI_COLOR_GOLD], gold);
-    int sides = 0;
+    const float thin = 2.0f * scale, past = 4.0f * scale, across = 0.2f * (row.x1 - row.x0), down = 0.2f * (row.y1 - row.y0);
+    int lines = 0;
     for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
         const Draw *d = &rec.log[i];
-        if (d->pixels || memcmp(d->color, gold, sizeof gold) != 0)
+        if (d->pixels || !yellowish(d->color))
             continue;
-        const int at = sides++ / 4;
-        Test_Check(at < OUTLINES_MAX, "the outlines fit");
-        const MwuiRect side = box_of_draw(d);
-        out[at] = sides % 4 == 1 ? side
-                                 : (MwuiRect){fminf(out[at].x0, side.x0), fminf(out[at].y0, side.y0), fmaxf(out[at].x1, side.x1),
-                                              fmaxf(out[at].y1, side.y1)};
+        const MwuiRect at = box_of_draw(d);
+        const bool beside = at.y1 > row.y0 - past && at.y0 < row.y1 + past && at.x1 > row.x0 - past && at.x0 < row.x1 + past;
+        const bool level = d->dst.h <= thin && d->dst.w >= across && (fabsf(at.y0 - row.y0) <= past || fabsf(at.y1 - row.y1) <= past);
+        const bool upright = d->dst.w <= thin && d->dst.h >= down && (fabsf(at.x0 - row.x0) <= past || fabsf(at.x1 - row.x1) <= past);
+        lines += beside && (level || upright);
     }
-    Test_Check(sides % 4 == 0, "an outline has four sides");
-    return sides / 4;
+    return lines;
+}
+
+/**
+ * Finds the soft light of the last picture.
+ * @param assets the assets
+ * @param out receives the box of all its parts
+ * @return how many parts there are, 0 for no light
+ */
+static int glow_of(const UI_Assets *assets, MwuiRect *out)
+{
+    const MoTechImage *image = UI_AssetsImage(assets, UI_SHADE_GLOW);
+    Test_Check(image != nullptr, "the assets hold the picture of the light");
+    return bounds(image->rgba, out);
 }
 
 /**
@@ -2129,6 +2148,9 @@ static void point_at_px(const UI_Assets *assets, const MoTechRendererApi *api, f
     draw_again(assets, api);
 }
 
+/** The parts a soft light is drawn in. */
+enum { SKIN_PARTS = 9 };
+
 /** Tells whether a box lies inside another and touches none of its edges. */
 static bool well_inside(MwuiRect in, MwuiRect out)
 {
@@ -2136,27 +2158,28 @@ static bool well_inside(MwuiRect in, MwuiRect out)
 }
 
 /**
- * Checks the outlines of one selector: one around the whole control under the pointer, one more around an arrow while the pointer is on
- * it, and none once the pointer leaves, a pad takes over or a notice lies over the page.
+ * Checks the lights of one selector. On an arrow that arrow alone glows, with the arrow over its light. Between the arrows, once the pointer
+ * leaves, when a pad takes over and under a notice none does. No line is ever drawn round the control or an arrow.
  * @param theme the theme
  * @param assets the assets, with the pictures of the archive
  * @param api the renderer
  * @param root the page, whose first child is the selector and whose only pictures are the two arrows
  * @param id the row
  */
-static void check_outlined(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api, const MwuiNode *root, int id)
+static void check_arrow_lights(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api, const MwuiNode *root, int id)
 {
     const UI_Scene scene = {.root = root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                             .design_h = theme->design_h, .focus_id = id, .text = words};
+    const float scale = 640.0f / theme->design_w;
     UI_SceneClearAll();
     Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page of a selector sets");
     draw_again(assets, api);
-    MwuiRect outline[OUTLINES_MAX], arrow[2] = {0};
-    Test_Check(outlines_of(theme, outline) == 0, "a focus from a pad draws no outline");
-    const uint8_t *const art = UI_AssetsImage(assets, UI_ART_ARROW_LEFT)->rgba;
+    MwuiRect light, arrow[2] = {0};
+    Test_Check(glow_of(assets, &light) == 0, "a focus from a pad lights no arrow");
+    const uint8_t *const art[2] = {UI_AssetsImage(assets, UI_ART_ARROW_LEFT)->rgba, UI_AssetsImage(assets, UI_ART_ARROW_RIGHT)->rgba};
     int arrows = 0;
     for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
-        if (rec.log[i].pixels == art && arrows++ < 2)
+        if ((rec.log[i].pixels == art[0] || rec.log[i].pixels == art[1]) && arrows++ < 2)
             arrow[arrows - 1] = box_of_draw(&rec.log[i]);
     Test_Check(arrows == 2 && arrow[0].x1 < arrow[1].x0, "it draws its two arrows");
     UI_SceneRow row;
@@ -2165,45 +2188,46 @@ static void check_outlined(const MwuiTheme *theme, const UI_Assets *assets, cons
     const float middle = 0.5f * (whole.x0 + whole.x1), y = 0.5f * (arrow[0].y0 + arrow[0].y1);
 
     point_at_px(assets, api, middle, y);
-    Test_Check(outlines_of(theme, outline) == 1, "between the arrows the whole control alone has an outline");
-    const MwuiRect frame = outline[0];
-    Test_Check(near(frame.x0, whole.x0, 0.51f) && near(frame.x1, whole.x1, 0.51f) && near(frame.y0, whole.y0, 0.51f) &&
-                   near(frame.y1, whole.y1, 0.51f),
-               "which runs along its edge");
+    Test_Check(lines_round(whole, scale) == 0, "between the arrows no line goes round the control");
+    Test_Check(glow_of(assets, &light) == 0, "and neither arrow glows");
     for (int right = 0; right < 2; ++right) {
         point_at_px(assets, api, 0.5f * (arrow[right].x0 + arrow[right].x1), y);
-        Test_Check(outlines_of(theme, outline) == 2, "on an arrow the control and that arrow have an outline each");
-        Test_Check(near(outline[0].x0, frame.x0, 0.01f) && near(outline[0].x1, frame.x1, 0.01f) && near(outline[0].y0, frame.y0, 0.01f) &&
-                       near(outline[0].y1, frame.y1, 0.01f),
-                   "the one of the control stays");
-        Test_Check(well_inside(outline[1], frame) && well_inside(arrow[right], outline[1]), "the other lies in it, around its arrow");
-        Test_Check(right ? outline[1].x0 > middle : outline[1].x1 < middle, "and on the side of that arrow");
+        Test_Check(lines_round(whole, scale) == 0 && lines_round(arrow[right], scale) == 0, "on an arrow no line goes round it or the control");
+        Test_Check(glow_of(assets, &light) == SKIN_PARTS, "but it has a soft light");
+        Test_Check(well_inside(arrow[right], light) && near(light.x0 + light.x1, arrow[right].x0 + arrow[right].x1, 0.1f) &&
+                       near(light.y0 + light.y1, arrow[right].y0 + arrow[right].y1, 0.1f),
+                   "which reaches past it on every side");
+        Test_Check(right ? light.x0 > middle : light.x1 < middle, "and not to the other one");
+        const Draw *last = &rec.log[rec.count - 1];
+        Test_Check((last->pixels == art[0] || last->pixels == art[1]) && last->color[3] == 255 && near(last->dst.x, arrow[right].x0, 0.01f),
+                   "and it stands over its light at its full strength");
     }
     UI_ScenePointerRest();
     draw_again(assets, api);
-    Test_Check(outlines_of(theme, outline) == 0, "a pad that takes over clears both");
-    point_at_px(assets, api, middle, y);
+    Test_Check(glow_of(assets, &light) == 0, "a pad that takes over clears it");
+    const float at = 0.5f * (arrow[0].x0 + arrow[0].x1);
+    point_at_px(assets, api, at, y);
     point_at_px(assets, api, 320.0f, 470.0f);
-    Test_Check(outlines_of(theme, outline) == 0, "and so does the pointer over empty space");
-    point_at_px(assets, api, middle, y);
+    Test_Check(glow_of(assets, &light) == 0, "and so does the pointer over empty space");
+    point_at_px(assets, api, at, y);
     static const MwuiNode notice = {.kind = MWUI_PANEL, .min_w = 10.0f, .min_h = 10.0f};
     UI_Scene over = scene;
     over.root = &notice;
     over.focus_id = 0;
     Test_Check(open_scene(UI_LAYER_NOTICE, &over), "a notice opens over it");
     draw_again(assets, api);
-    Test_Check(outlines_of(theme, outline) == 0, "a page under a notice shows none");
+    Test_Check(glow_of(assets, &light) == 0, "a page under a notice shows none");
     UI_SceneClearAll();
 }
 
 /**
- * Checks the outlines under the pointer of a tab selector, of a choice, and of one with a button over its middle, as the small selectors
+ * Checks the lights under the pointer of a tab selector, of a choice, and of one with a button over its middle, as the small selectors
  * of character select have. A choice with no arrows has none.
  * @param theme the theme
  * @param assets the assets, with the pictures of the archive
  * @param api the renderer
  */
-static void check_hover_outlines(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+static void check_hover_lights(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
     enum { ROW = 421, TAKE };
     static const MwuiNode tab[] = {{.kind = MWUI_TABS, .id = ROW, .text_key = "=TAB", .cells = {40, 40, 200, 16}}};
@@ -2222,16 +2246,106 @@ static void check_hover_outlines(const MwuiTheme *theme, const UI_Assets *assets
                                      {.kind = MWUI_PAGE, MWUI_CHILDREN(choice)},
                                      {.kind = MWUI_PAGE, MWUI_CHILDREN(small)}};
     for (size_t i = 0; i < sizeof pages / sizeof pages[0]; ++i)
-        check_outlined(theme, assets, api, &pages[i], ROW);
+        check_arrow_lights(theme, assets, api, &pages[i], ROW);
 
     static const MwuiNode bare = {.kind = MWUI_PAGE, .children = choice, .child_count = 1};
     const UI_Scene scene = {.root = &bare, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
                             .design_h = theme->design_h, .focus_id = ROW, .text = words};
-    MwuiRect outline[OUTLINES_MAX];
+    MwuiRect light;
     Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page of a choice with no arrows sets");
     point_at_px(assets, api, 0.5f * 640.0f, 48.0f * 480.0f / (float)MWUI_PAGE_ROWS);
-    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == ROW && outlines_of(theme, outline) == 0, "a choice that shows no arrows has no outline");
+    Test_Check(UI_SceneFocus(UI_LAYER_MENU) == ROW && glow_of(assets, &light) == 0, "a choice that shows no arrows lights none");
     UI_SceneClearAll();
+}
+
+/**
+ * Checks a soft light a page puts behind a picture: it shows under the focus, under the pointer or always as it says, and its fade is as
+ * wide on every side of a wide box.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_glow_node(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    enum { FIRST = 431, SECOND };
+    static constexpr float FADE = 3.0f;
+    MwuiNode rows[] = {
+        {.kind = MWUI_FILL, .id = SECOND, .glow = FADE, .cells = {40, 60, 120, 20}},
+        {.kind = MWUI_BUTTON, .id = FIRST, .bare = 1, .cells = {40, 20, 120, 20}},
+        {.kind = MWUI_BUTTON, .id = SECOND, .bare = 1, .press = MWUI_PRESS_KEEPS, .cells = {40, 60, 120, 20}},
+    };
+    const MwuiNode root = {.kind = MWUI_PAGE, MWUI_CHILDREN(rows)};
+    static const struct {
+        MwuiLights lights;
+        bool rest, focus, point;
+    } cases[] = {{MWUI_LIGHTS_CHOSEN, false, true, false}, {MWUI_LIGHTS_POINTED, false, false, true}, {MWUI_LIGHTS_ALWAYS, true, true, true}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        rows[0].lights = cases[i].lights;
+        for (int focus = 0; focus < 2; ++focus) {
+            const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                    .design_h = theme->design_h, .focus_id = focus ? SECOND : FIRST, .text = words};
+            UI_SceneClearAll();
+            Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page with a light sets");
+            draw_again(assets, api);
+            MwuiRect light;
+            Test_Check((glow_of(assets, &light) != 0) == (focus ? cases[i].focus : cases[i].rest), "the light follows the cursor as it says");
+        }
+        UI_ScenePointerRest();
+        const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                .design_h = theme->design_h, .focus_id = FIRST, .text = words};
+        UI_SceneClearAll();
+        Test_Check(open_scene(UI_LAYER_MENU, &scene), "the page sets again");
+        point_to(assets, api, SECOND);
+        MwuiRect light;
+        Test_Check((glow_of(assets, &light) != 0) == cases[i].point, "and the pointer as it says");
+    }
+    MwuiRect light;
+    UI_SceneRow row;
+    const int parts = glow_of(assets, &light);
+    Test_Check(row_of(UI_LAYER_MENU, SECOND, &row) && parts == SKIN_PARTS, "the light has nine parts");
+    Test_Check(near(light.x0, row.x0 * 640.0f, 0.1f) && near(light.x1, row.x1 * 640.0f, 0.1f) && near(light.y0, row.y0 * 480.0f, 0.1f) &&
+                   near(light.y1, row.y1 * 480.0f, 0.1f),
+               "and fills its box");
+    const uint8_t *const art = UI_AssetsImage(assets, UI_SHADE_GLOW)->rgba;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const Draw *d = &rec.log[i];
+        if (d->pixels == art && d->src.x == 0.0f && d->src.y == 0.0f)
+            Test_Check(near(d->dst.w, d->dst.h, 0.01f) && near(d->dst.h, FADE * 480.0f / (float)MWUI_PAGE_ROWS, 0.1f), "a corner is square and as wide as its fade");
+    }
+    UI_SceneClearAll();
+}
+
+/**
+ * Points at every row of the page on the menu layer and checks that no thin yellow line runs along an edge of the row, and the same for the row
+ * that has the focus from a pad.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_no_outline(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    static uint64_t serial = 1u << 26u;
+    const float w = 1280.0f, h = 720.0f, scale = 3.0f;
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+    for (int i = 0; i < count; ++i) {
+        const MwuiRect at = {rows[i].x0 * w, rows[i].y0 * h, rows[i].x1 * w, rows[i].y1 * h};
+        if (!rows[i].focusable || !(at.x1 - at.x0 > 8.0f) || !(at.y1 - at.y0 > 8.0f))
+            continue;
+        MwuiAction action;
+        const MoTechPointerEvent move = {.serial = ++serial, .kind = MOTECH_POINTER_MOVE, .point = {0.5f * (at.x0 + at.x1), 0.5f * (at.y0 + at.y1)}};
+        for (int pad = 0; pad < 2; ++pad) {
+            if (pad)
+                UI_ScenePointerRest();
+            else
+                Test_Check(UI_ScenePointer(&move, w, h, &action) == MOTECH_OK, "the pointer moves over a registered screen");
+            reset(-1);
+            Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "it draws with the pointer on a row");
+            const int lines = lines_round(at, scale);
+            if (lines != 0)
+                (void)fprintf(stderr, "screen %d row %d has %d lines\n", UI_ScreenTop(UI_LAYER_MENU), rows[i].id, lines);
+            Test_Check(lines == 0, "no option of a registered screen has a thin yellow line round it");
+        }
+    }
 }
 
 /**
@@ -2738,6 +2852,7 @@ static void check_registered_screens(const UI_Assets *assets, const MoTechRender
             }
             Test_Check(found == screens[k].views, "every bay of a console screen is a viewport node of its tree");
         }
+        check_no_outline(assets, api);
         static const float tiny[][2] = {{1, 1}, {32, 9}, {419, 1999}, {1337, 777}, {20000, 10984}};
         for (size_t s = 0; s < sizeof tiny / sizeof tiny[0]; ++s) {
             reset(-1);
@@ -4344,7 +4459,8 @@ int main(void)
     Test_Check(saw_glyph_alpha && !saw_opaque_glyph, "a label node draws its glyphs at its alpha");
     UI_SceneClearAll();
 
-    check_hover_outlines(theme, assets, &api);
+    check_hover_lights(theme, assets, &api);
+    check_glow_node(theme, assets, &api);
     check_model_bound(theme);
     keycap_page(assets, &api);
 

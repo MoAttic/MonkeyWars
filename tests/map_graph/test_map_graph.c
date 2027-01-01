@@ -49,9 +49,8 @@ static void check_straight(void) {
     Test_Check(s_pages[MAP_PAGE_ROWS].child_count == 2 && s_pages[MAP_PAGE_ROWS].children[1].id == 2 &&
                    s_pages[MAP_PAGE_ROWS].children[1].press == MWUI_PRESS_PICKS,
                "the places with a row take the cursor");
-    Test_Check(s_pages[MAP_PAGE_MARKS].child_count == 3 && s_pages[MAP_PAGE_MARKS].children[2].mark == MWUI_MARK_FRAME &&
-                   s_pages[MAP_PAGE_MARKS].children[2].done,
-               "and a finished portrait has its frame");
+    Test_Check(s_pages[MAP_PAGE_MARKS].child_count == 2 && s_pages[MAP_PAGE_MARKS].children[1].mark == MWUI_MARK_RING,
+               "the two rings with a row have a mark and a portrait has none");
 }
 
 /** A map that glides moves every node by as much, and one that takes taps hands the first press on a place to its page. */
@@ -95,18 +94,23 @@ static void check_corners(void) {
     }
 }
 
-/** Tells whether the one mark of the map is the picture of the brackets, which shows while the cursor is on a row and stands past its place. */
-static bool bracketed(int row) {
-    const MwuiNode *mark = &s_pages[MAP_PAGE_MARKS].children[0], *place = &s_pages[MAP_PAGE_ROWS].children[0];
-    return s_pages[MAP_PAGE_MARKS].child_count == 1 && mark->kind == MWUI_IMAGE && strcmp(mark->text_key, UI_SHADE_BRACKETS) == 0 &&
-           mark->id == row && mark->lights == MWUI_LIGHTS_CHOSEN && near(mark->cells.x, place->cells.x - (float)UI_SHADE_BRACKETS_REACH) &&
-           near(mark->cells.h, place->cells.h + 2.0f * (float)UI_SHADE_BRACKETS_REACH);
+/** Tells whether a node is the soft light behind the one place of the map, which reaches past it on every side and shows as it says. */
+static bool glows(const MwuiNode *light, int row, MwuiLights lights) {
+    const MwuiNode *place = &s_pages[MAP_PAGE_ROWS].children[0];
+    return light->kind == MWUI_FILL && light->glow > 0.0f && light->id == row && light->lights == lights &&
+           near(light->cells.x, place->cells.x - (float)UI_SHADE_GLOW_REACH) &&
+           near(light->cells.h, place->cells.h + 2.0f * (float)UI_SHADE_GLOW_REACH);
+}
+
+/** Tells whether the soft light is the first thing of a map whose one place lights up, and no mark is drawn over it. */
+static bool lit_from_behind(int row) {
+    return s_pages[MAP_PAGE_MARKS].child_count == 0 && glows(&s_pages[MAP_PAGE_PLACES].children[0], row, MWUI_LIGHTS_CHOSEN);
 }
 
 /** Each picture of the places is followed by its own light: the same picture in its own colours, there under the pointer alone. */
 static void check_lights(int row) {
     const MwuiNode *pieces = s_pages[MAP_PAGE_PLACES].children;
-    for (int i = 0; i + 1 < s_pages[MAP_PAGE_PLACES].child_count; i += 2) {
+    for (int i = 1; i + 1 < s_pages[MAP_PAGE_PLACES].child_count; i += 2) {
         const MwuiNode *rest = &pieces[i], *light = &pieces[i + 1];
         Test_Check(rest->id == row && rest->lights == MWUI_LIGHTS_NONE && light->id == row && light->lights == MWUI_LIGHTS_POINTED,
                    "the picture is a part of its row and its light is that of the pointer");
@@ -116,16 +120,26 @@ static void check_lights(int row) {
     }
 }
 
-/** On a map with lights a ring lights up itself and its mark keeps to the brackets. On any other the mark draws its ring. */
+/** On a map with lights a ring lights up itself over a soft light and has no mark. On any other the mark draws its ring. */
 static void check_lit_rings(void) {
     const MapPlace place = {.at = {50, 50}, .look = MAP_LOOK_RING, .alpha = MAP_ALPHA_REST, .row = 4};
-    Test_Check(build(&(MapGraph){.place = &place, .places = 1, .lights = true}) && s_pages[MAP_PAGE_PLACES].child_count == 2 &&
-                   bracketed(4),
-               "a ring with its light and the brackets");
+    Test_Check(build(&(MapGraph){.place = &place, .places = 1, .lights = true}) && s_pages[MAP_PAGE_PLACES].child_count == 3 &&
+                   lit_from_behind(4),
+               "a ring with its light over the soft one");
     check_lights(4);
     Test_Check(build(&(MapGraph){.place = &place, .places = 1}) && s_pages[MAP_PAGE_PLACES].child_count == 1 &&
                    s_pages[MAP_PAGE_MARKS].children[0].kind == MWUI_MARK && s_pages[MAP_PAGE_MARKS].children[0].mark == MWUI_MARK_RING,
                "a ring alone and a mark with a ring");
+}
+
+/** A portrait has a soft light behind it under the cursor and one under the pointer, and neither a frame nor a mark over it. */
+static void check_lit_portrait(void) {
+    const MapPlace place = {.at = {50, 50}, .look = MAP_LOOK_PORTRAIT, .portrait = "0055", .alpha = MAP_ALPHA_OPEN, .row = 6};
+    Test_Check(build(&(MapGraph){.place = &place, .places = 1}) && s_pages[MAP_PAGE_MARKS].child_count == 0, "a portrait has no mark");
+    const MwuiNode *pieces = s_pages[MAP_PAGE_PLACES].children;
+    Test_Check(s_pages[MAP_PAGE_PLACES].child_count == 2 + 5 && glows(&pieces[0], 6, MWUI_LIGHTS_CHOSEN) && glows(&pieces[1], 6, MWUI_LIGHTS_POINTED) &&
+                   strcmp(pieces[2].text_key, "0055") == 0,
+               "its two lights lie behind its picture");
 }
 
 /** A short slope is a bend of the cartridge, and a way that turns to a portrait ends in a cap on its edge. */
@@ -142,11 +156,11 @@ static void check_tree_art(void) {
     const MapPlace arches = {.at = {50, 50}, .look = MAP_LOOK_ARCHES, .portrait = "mark", .alpha = MAP_ALPHA_OPEN, .row = 3};
     const MwuiCells cap = line(4);
     Test_Check(near(cap.x + cap.w, 79.5f) && near(cap.y + 0.5f * cap.h, 90) && cap.h > line(3).h, "the cap lies on the edge of the portrait, across the way");
-    Test_Check(build(&(MapGraph){.place = &arches, .places = 1}) && s_pages[MAP_PAGE_PLACES].child_count == 6 &&
-                   bracketed(3),
-               "two arches and the picture in them, each with its light, and brackets that leave all in view");
+    Test_Check(build(&(MapGraph){.place = &arches, .places = 1}) && s_pages[MAP_PAGE_PLACES].child_count == 7 &&
+                   lit_from_behind(3),
+               "two arches and the picture in them, each with its light, over the soft one");
     check_lights(3);
-    const MwuiCells top = s_pages[MAP_PAGE_PLACES].children[0].cells, foot = s_pages[MAP_PAGE_PLACES].children[2].cells;
+    const MwuiCells top = s_pages[MAP_PAGE_PLACES].children[1].cells, foot = s_pages[MAP_PAGE_PLACES].children[3].cells;
     Test_Check(near(top.y + top.h, foot.y) && near(top.x, foot.x) && near(top.y + top.h, 50), "the arches meet in the middle");
 }
 
@@ -229,6 +243,7 @@ int main(void) {
     check_corners();
     check_tree_art();
     check_lit_rings();
+    check_lit_portrait();
     check_boss_ways();
     check_stub();
     check_dark();

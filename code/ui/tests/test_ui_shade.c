@@ -151,22 +151,24 @@ static void check_portrait_tile(void) {
     free(again);
 }
 
-/** The brackets are four soft gold corners alike on every side, with nothing in the middle, and clear texels are gold for the filter. */
-static void check_brackets(void) {
+/** The glow is whole in the middle, clears evenly to every edge with no line in it, and its clear texels are yellow for the filter. */
+static void check_glow(void) {
     uint8_t *made = nullptr;
     uint32_t w = 0, h = 0;
-    Test_Check(UI_ShadeCompose(UI_SHADE_BRACKETS, &made, &w, &h) == MOTECH_OK && w == 20 && h == 20, "a texel is about a cell of the menu grid");
-    int solid = 0;
+    Test_Check(UI_ShadeCompose(UI_SHADE_GLOW, &made, &w, &h) == MOTECH_OK && w == (uint32_t)UI_SHADE_GLOW_SIDE && h == w, "the glow is a square");
+    const uint32_t middle = h / 2 * w;
     for (uint32_t i = 0; i < w * h; i++) {
         const uint32_t x = i % w, y = i / w;
         const uint8_t *texel = made + 4 * (size_t)i;
-        Test_Check(texel[0] > texel[1] && texel[1] > texel[2], "every texel is gold");
-        Test_Check(texel[3] == made[4 * (size_t)(y * w + w - 1 - x) + 3] && texel[3] == made[4 * (size_t)((h - 1 - y) * w + x) + 3], "all corners are alike");
-        const bool between = x > 6 && x < w - 7, inner = x > 2 && x < w - 3 && y > 2 && y < h - 3;
-        Test_Check((!between && !inner) || texel[3] == 0, "with a gap between two and room for the place");
-        solid += texel[3] == 255;
+        Test_Check(texel[0] == 255 && texel[1] == 176 && texel[2] == 48, "every texel is the yellow of a lit arrow");
+        Test_Check(texel[3] == made[4 * (size_t)(y * w + w - 1 - x) + 3] && texel[3] == made[4 * (size_t)(x * w + y) + 3], "all sides are alike");
+        Test_Check((x != 0 && y != 0) || texel[3] == 0, "the edge is clear");
     }
-    Test_Check(solid == 4 * (2 * 6 + 2 * 4 - 1), "each has two arms and a corner that is cut");
+    for (uint32_t x = 1; x <= w / 2; x++) {
+        const int step = made[4 * (size_t)(middle + x) + 3] - made[4 * (size_t)(middle + x - 1) + 3];
+        Test_Check(step >= 0 && step <= 20, "it grows to the middle in small steps");
+    }
+    Test_Check(made[4 * (size_t)(middle + w / 2) + 3] > 140 && made[4 * (size_t)(middle + w / 2) + 3] < 180, "where what lies behind it still shows");
     free(made);
 }
 
@@ -180,6 +182,6 @@ int main(void) {
     check_tab();
     check_narrow_tab();
     check_portrait_tile();
-    check_brackets();
+    check_glow();
     return 0;
 }

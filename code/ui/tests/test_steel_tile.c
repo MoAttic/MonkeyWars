@@ -100,19 +100,6 @@ static void check_tile(void) {
     Test_Check(SteelTile_Build(&tile, idle) == 0, "and one with no room is nothing");
 }
 
-/** The frame runs once around the tile. */
-static void check_frame(void) {
-    MwuiNode frame[STEEL_FRAME_NODES];
-    float area = 0.0f;
-    SteelTile_BuildFrame(k_box, 0x5B8FC4, frame);
-    for (int i = 0; i < STEEL_FRAME_NODES; i++) {
-        Test_Check(inside(frame[i].cells, k_box) && frame[i].rgb == 0x5B8FC4, "a side of the frame lies on the tile");
-        area += frame[i].cells.w * frame[i].cells.h;
-    }
-    const float side = frame[0].cells.h;
-    Test_Check(fabsf(area - (k_box.w * k_box.h - (k_box.w - 2.0f * side) * (k_box.h - 2.0f * side))) < 1e-3f, "no two sides overlap");
-}
-
 /** A name stands in white on a plate of black glass the portrait shows through, and a plate with no word has room for a picture. */
 static void check_name(void) {
     enum { FACE = 0x08080A };
@@ -179,7 +166,6 @@ static void check_blink(void) {
 int main(void) {
     check_border();
     check_tile();
-    check_frame();
     check_name();
     check_colours();
     check_blink();

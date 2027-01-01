@@ -404,7 +404,7 @@ void UI_SceneArenaWaits(bool waits);
 /**
  * Tells the scene of a layer where the game draws the 3D model of a choice.
  * @behavior The graphic of that choice (MwuiNode.graphic_of) counts for the pointer in the part of its viewport the model turns in. With
- *           no model it is the whole viewport. Clicks and outlines both read it. A new scene starts with none.
+ *           no model it is the whole viewport. Clicks and the lights under the pointer both read it. A new scene starts with none.
  * @param layer The layer.
  * @param model The model, or nullptr for none.
  * @invariant Changes nothing for a layer out of range.

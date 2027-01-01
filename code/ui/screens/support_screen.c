@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The support screen as a UI_Scene tree: one pane of glass on the rock that thanks the player, two framed rows that each
+ * @module The support screen as a UI_Scene tree: one pane of glass on the rock that thanks the player, two rows that each
  *         open a web address outside the game, CONTINUE and a small last line. The third start shows it once, after the press of
  *         the title.
  */
@@ -21,7 +21,7 @@
     .cells = {(left) * (float)MWUI_PAGE_COLUMNS / PANE_W, (top) * (float)MWUI_PAGE_ROWS / PANE_H,                         \
               (wide) * (float)MWUI_PAGE_COLUMNS / PANE_W, (tall) * (float)MWUI_PAGE_ROWS / PANE_H}
 
-/* The framed rows: their size, and in each the left edge of the words and the room they have before the icon. */
+/* The rows of the links: their size, and in each the left edge of the words and the room they have before the icon. */
 #define LINK_X 27.0f
 #define LINK_W 209.3f
 #define LINK_H 33.4f
@@ -41,8 +41,8 @@
 /* The alpha of the last line, which stands back behind the rows. */
 enum { FOOTER_ALPHA = 170 };
 
-/* A framed row: the frame with its icon, the button over all of it, its label and the line that names the address. The words and
- * the frame carry the id of the button, so they light up with it. */
+/* A row of a link: its ground with the sign, the button over all of it, its label and the line that names the address. The words and
+ * the sign carry the id of the button, so they light up with it. */
 #define LINK_ROW(row, top, label, helper)                                                                                \
     {.kind = MWUI_MARK, .id = (row), .mark = MWUI_MARK_LINK, PANE_BOX(LINK_X, top, LINK_W, LINK_H)},                      \
         {.kind = MWUI_BUTTON, .id = (row), PANE_BOX(LINK_X, top, LINK_W, LINK_H)},                                       \

@@ -142,7 +142,7 @@ static int build_on(const ConsoleStrap *strap, ConsoleSide side, ConsoleStrapPag
 }
 
 MwuiNode ConsoleStrap_Press(int id, int seat) {
-    return (MwuiNode){.kind = MWUI_BUTTON, .id = id, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP, .press = MWUI_PRESS_KEEPS, .seat = seat,
+    return (MwuiNode){.kind = MWUI_BUTTON, .id = id, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .say = MWUI_SAY_STRAP, .press = MWUI_PRESS_KEEPS, .seat = seat,
                       .step = &k_no_step};
 }
 

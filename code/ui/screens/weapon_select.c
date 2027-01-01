@@ -97,7 +97,7 @@ static MwuiCells tile_cells(int corner, int place) {
 
 /**
  * Adds the tile of a place: the shape of the weapon cut into steel over the light of its column, whoever brings the weapon. The one
- * under the cursor is framed in the colour of the player.
+ * under the cursor is lit, and its row has the highlight.
  * @param sheet The sheet.
  * @param rack The rack.
  * @param place The place, whose last one is OK.
@@ -119,14 +119,10 @@ static void add_tile(Sheet *sheet, const WeaponRack *rack, int place) {
         tile.glow = k_ammunition[slot];
         tile.shape = WeaponIcon_Key(loadout->badge[slot], key) ? key : nullptr;
     }
-    MwuiNode nodes[STEEL_TILE_NODES], frame[STEEL_FRAME_NODES];
+    MwuiNode nodes[STEEL_TILE_NODES];
     const int count = SteelTile_Build(&tile, nodes);
     for (int i = 0; i < count; i++) {
         Rack_Put(sheet, rack->corner, rack->fit, nodes[i]);
-    }
-    SteelTile_BuildFrame(tile.cells, Rack_CornerOf(rack->corner).colour, frame);
-    for (int i = 0; under && i < STEEL_FRAME_NODES; i++) {
-        Rack_Put(sheet, rack->corner, rack->fit, frame[i]);
     }
 }
 
@@ -164,7 +160,7 @@ static int row_beside(const WeaponRack *rack, int place, int step) {
 
 /**
  * Adds the row of a place, which takes the cursor of the player whose rack it is alone. Up and down walk the rows of the rack, past the
- * model of the item beside it. A row has the id of its column wherever it stands. A fixed rack has OK alone.
+ * model of the item beside it. The one under the cursor has the highlight. A row has the id of its column wherever it stands. A fixed rack has OK alone.
  * @param sheet The sheet.
  * @param rack The rack.
  * @param place The place.
@@ -173,11 +169,12 @@ static void add_row(Sheet *sheet, const WeaponRack *rack, int place) {
     static MwuiStep steps[SELECT_CORNERS][RACK_ROWS];
     const BayView inner = Rack_Inner(rack->corner, rack->fit);
     const int slot = rack->places.slot[place];
-    const bool ok = slot == UI_SELECT_EQUIP_COLUMNS;
+    const bool ok = slot == UI_SELECT_EQUIP_COLUMNS, under = slot == rack->loadout->column;
     MwuiStep *step = &steps[rack->corner][place];
     *step = (MwuiStep){.up = row_beside(rack, place, -1), .down = row_beside(rack, place, 1)};
     Sheet_Put(sheet, &inner, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(rack->corner, slot), .bare = 1,
-                                        .seat = rack->player + 1, .step = step, .cells = Rack_Slot(rack->corner, place)});
+                                        .bar = under ? MWUI_BAR_STANDS : MWUI_BAR_NONE, .seat = rack->player + 1, .step = step,
+                                        .cells = Rack_Slot(rack->corner, place)});
 }
 
 /**

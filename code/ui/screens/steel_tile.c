@@ -16,8 +16,6 @@ static constexpr float FOOT_IN = 1.2f, FOOT_UP = 0.6f, FOOT_HIGH = 0.9f;
 /** The border of a tile, as wide as a corner of it in cells. It is cut from the steel of the left console, a texel and a half of that
  * picture to a corner and two to a side, so a side ends in the middle of the clear texel inside and fades into the floor. */
 static constexpr float BORDER = 1.4f, BORDER_DEEP = BORDER * 2.0f / 1.5f;
-/** The width of the frame of a picked tile. */
-static constexpr float FRAME = 0.8f;
 /** The word of a name plate and its way to the ends of it. */
 static constexpr float WORD_LETTERS = 1.3f, WORD_IN = 1.0f;
 
@@ -118,13 +116,6 @@ int SteelTile_Build(const SteelTile *tile, MwuiNode out[STEEL_TILE_NODES]) {
     }
     build_border(tile->cells, out + count);
     return count + STEEL_BORDER_NODES;
-}
-
-void SteelTile_BuildFrame(MwuiCells cells, uint32_t rgb, MwuiNode out[STEEL_FRAME_NODES]) {
-    out[0] = box((MwuiCells){cells.x, cells.y, cells.w, FRAME}, rgb);
-    out[1] = box((MwuiCells){cells.x, cells.y + cells.h - FRAME, cells.w, FRAME}, rgb);
-    out[2] = box((MwuiCells){cells.x, cells.y + FRAME, FRAME, cells.h - 2.0f * FRAME}, rgb);
-    out[3] = box((MwuiCells){cells.x + cells.w - FRAME, cells.y + FRAME, FRAME, cells.h - 2.0f * FRAME}, rgb);
 }
 
 int SteelTile_BuildName(MwuiCells cells, const char *word, MwuiNode out[STEEL_NAME_NODES]) {

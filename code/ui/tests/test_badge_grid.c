@@ -122,7 +122,7 @@ static int draw_one(void *user, int item, MwuiCells at, MwuiNode *out) {
 
 /** The nodes: one button for each badge in view, each once, and the four ways off a badge with no area. */
 static void nodes(void) {
-    static const BadgeGridLook look = {.y = 20, .pitch_x = 30, .pitch_y = 20, .side = 19, .rows = 9};
+    static const BadgeGridLook look = {.y = 20, .pitch_x = 30, .pitch_y = 20, .side = 19, .glow = 3, .rows = 9};
     static const BadgeGridIds ids = {.first = 1000, .left = 6, .right = 7, .up = 8, .down = 9};
     static BadgeGrid grid;
     AwardSlots_Fill(&grid, 16);
@@ -132,11 +132,12 @@ static void nodes(void) {
     (void)BadgeGrid_Page(&grid, 1);
     (void)BadgeGrid_Step(&grid, GRID_SHIFT_SECONDS / 3);
     const MwuiNode page = BadgeGrid_Build(&grid, &look, &ids, 100, 150, nullptr, draw_one, nullptr);
-    int seen[200] = {0}, ways = 0, gold = 0, drawn = 0;
+    int seen[200] = {0}, ways = 0, lights = 0, lines = 0, drawn = 0;
     for (int i = 0; i < page.child_count; i++) {
         const MwuiNode *node = &page.children[i];
-        gold += node->gold;
-        drawn += node->kind == MWUI_FILL && !node->gold;
+        lines += node->gold;
+        lights += node->glow > 0.0f && node->lights == MWUI_LIGHTS_ALWAYS && node->cells.w == look.side && page.children[i + 1].cells.x == node->cells.x;
+        drawn += node->kind == MWUI_FILL && !(node->glow > 0.0f);
         Test_Check(node->kind != MWUI_FILL || node->cut == 1, "a grid that scrolls is cut at the edges of the page");
         if (node->kind == MWUI_BUTTON && node->id >= 1000) {
             seen[node->id - 1000]++;
@@ -150,7 +151,8 @@ static void nodes(void) {
         Test_Check(seen[i] <= 1, "no badge stands twice");
         badges += seen[i];
     }
-    Test_Check(badges == 6 * 8 + 2 && ways == 4 && gold == 8, "six columns are in view while the grid slides, with one cursor");
+    Test_Check(badges == 6 * 8 + 2 && ways == 4, "six columns are in view while the grid slides");
+    Test_Check(lights == 1 && lines == 0, "the badge under the cursor has a soft light behind it and no line round it");
     Test_Check(drawn > badges && drawn <= badges + 2 * 9, "the next column on each side is drawn and has no buttons");
     Test_Check(page.child_count < BADGE_GRID_NODES, "the nodes have room");
 
@@ -158,7 +160,7 @@ static void nodes(void) {
     const MwuiNode whole = BadgeGrid_Build(&grid, &look, &ids, 100, 300, nullptr, draw_one, nullptr);
     int pictures = 0, buttons = 0;
     for (int i = 0; i < whole.child_count; i++) {
-        pictures += whole.children[i].kind == MWUI_FILL && !whole.children[i].gold;
+        pictures += whole.children[i].kind == MWUI_FILL && !(whole.children[i].glow > 0.0f);
         buttons += whole.children[i].kind == MWUI_BUTTON && whole.children[i].id >= 1000;
         Test_Check(whole.children[i].cut == 0, "a grid that fits is not cut");
     }

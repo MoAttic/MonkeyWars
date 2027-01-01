@@ -525,7 +525,7 @@ static void check_grid_steps(const UI_Assets *assets) {
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_ENTRY + MATCH_ENTRY_GAUNTLET, "a page set to the Gauntlet opens on it");
 }
 
-/** The names of the arenas are near one size, and none of them reaches the brackets the cursor puts round the question mark, in 4:3,
+/** The names of the arenas are near one size, and none of them reaches the glow the cursor puts behind the question mark, in 4:3,
  * 16:9 and wider. */
 static void check_names(const UI_Assets *assets) {
     static const int counts[] = {2, 4, 7, 12, CARTRIDGE};
@@ -537,7 +537,7 @@ static void check_names(const UI_Assets *assets) {
             s_name_count = 0;
             Test_Check(UI_SceneEmit(assets, &k_api, k_widths[i], FRAME_H) == MOTECH_OK, "the page draws");
             const MwuiRect mark = row_box(MATCH_ROW_ENTRY, k_widths[i]);
-            const float reach = (float)UI_SHADE_BRACKETS_REACH * CELL;
+            const float reach = (float)UI_SHADE_GLOW_REACH * CELL;
             const MwuiRect held = {mark.x0 - reach, mark.y0 - reach, mark.x1 + reach, mark.y1 + reach};
             Test_Check(s_name_count > 0 && s_name_count < MAX_NAME_GLYPHS, "the names are drawn");
             float low = 1e9f, high = 0.0f;
@@ -548,7 +548,7 @@ static void check_names(const UI_Assets *assets) {
                 high = fmaxf(high, at->y1 - at->y0);
                 inside += at->x1 > held.x0 - CELL && at->x0 < held.x1 + CELL && at->y1 > held.y0 && at->y0 < held.y1;
             }
-            Test_Check(inside == 0, "a cell or more stands between every name and the brackets of the question mark");
+            Test_Check(inside == 0, "a cell or more stands between every name and the glow of the question mark");
             Test_Check(high > 0.0f && low >= 0.75f * high, "and no name is much smaller than the others");
         }
     }

@@ -343,9 +343,9 @@ static const MwuiNode *build_mode(void *state, int *focus_id) {
 enum { GRID_COLUMNS = 4, GRID_ROWS = 4 };
 static constexpr float GRID_SIZE = 1.6f, GRID_LINE = 3.0f;
 /** The cells the grid stands in the middle of, held to the console and to the bar, the most cells from one column to the next, the row of
- * its first line when it fills the glass and the way to the next. Two lines of a name and the brackets of the cursor fit between two rows. */
+ * its first line when it fills the glass and the way to the next. Two lines of a name and the glow of the chosen ring fit between two rows. */
 static constexpr float GRID_LEFT = 103.0f, GRID_RIGHT = 267.0f, GRID_PITCH = 48.0f, GRID_Y = 34.0f, GRID_STEP = 38.0f;
-/** The cells the right pair of columns stands further from the left one, which hold the question mark and its brackets clear of the names
+/** The cells the right pair of columns stands further from the left one, which hold the question mark and its glow clear of the names
  * beside it. */
 static constexpr float GRID_AISLE = 23.0f;
 /** The pane a grid of more rows scrolls behind, and the rows its ends clear in. */

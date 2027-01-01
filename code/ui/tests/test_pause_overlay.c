@@ -63,7 +63,7 @@ typedef struct Recorder {
     int backing_slices;      /* nine slices drawn with the pause backing image */
     MoTechRect backing;      /* the last backing slice's rectangle */
     int dim_glyphs;          /* glyph quads that are not white at alpha 255 */
-    int focus_quads;         /* flat quads in the pause focus colour */
+    int highlights;          /* rows with the yellow background */
     int sweep_quads;         /* pictures of the match start wipe */
     int black_quads;         /* flat opaque black quads that cover the whole target */
     bool cover_last;         /* the newest draw belongs to the wipe */
@@ -203,11 +203,6 @@ static int r_quad(void *self, const MoTechQuad *q)
         if (q->color.r == (uint8_t)(tint >> 16u) && q->color.g == (uint8_t)(tint >> 8u) && q->color.b == (uint8_t)tint &&
             q->color.a == (uint8_t)(tint >> 24u))
             ++r->tint_quads;
-    } else if (q->image == nullptr) {
-        const uint32_t bar = mwui_theme_shared()->color[MWUI_COLOR_PAUSE_FOCUS];
-        if (q->color.r == (uint8_t)(bar >> 16u) && q->color.g == (uint8_t)(bar >> 8u) && q->color.b == (uint8_t)bar &&
-            q->color.a == (uint8_t)(bar >> 24u))
-            ++r->focus_quads;
     }
     return MOTECH_OK;
 }
@@ -224,6 +219,7 @@ static int r_slice(void *self, const MoTech9Slice *s)
     ++r->slices;
     r->cover_last = false;
     r->seen.row_skins += row_skin(s->image);
+    r->highlights += s->image != nullptr && s->image == UI_AssetsSkin(g_assets, MWUI_SKIN_BUTTON_FOCUS);
     if (s->image != nullptr && s->image == UI_AssetsSkin(g_assets, MWUI_SKIN_PAUSE_BACKING)) {
         ++r->backing_slices;
         r->backing = s->dst;
@@ -528,7 +524,7 @@ static void check_match_entry(const MwuiTheme *theme)
             Test_Check(seen->amber_glyphs == IDLE_GLYPHS && seen->lit_glyphs == LIT_GLYPHS,
                        "ENTERING and the prompt have the light of an idle row and the place that of a chosen one");
             Test_Check(seen->glyph_h_max - seen->glyph_h_min <= 1.0f, "every line has one size");
-            Test_Check(seen->row_skins == 0 && rec.focus_quads == 0, "no line wears a bar or a button");
+            Test_Check(seen->row_skins == 0 && rec.highlights == 0, "no line wears a bar or a button");
             const float tol = 2e-5f * fmaxf(w, h) + 0.05f;
             const float box_w = seen->panel_x1 - seen->panel_x0, box_h = seen->panel_y1 - seen->panel_y0;
             /* A pane of glass stands on whole pixels, so each of its edges may move by half of one. */
@@ -895,7 +891,8 @@ int main(void)
                 draw_frame_at(w, h);
                 Test_Check(rec.tint_quads == 1, "the pause tint covers the whole target once");
                 Test_Check(rec.rock_quads == 0, "a pause screen never draws the rock");
-                Test_Check(rec.slices == 1 && rec.backing_slices == 1, "the only skin drawn is the one backing: no frame, bar or button");
+                Test_Check(rec.slices == 2 && rec.backing_slices == 1 && rec.highlights == 1,
+                           "the one backing and the yellow background of the focused row are drawn: no frame and no button");
                 Test_Check(rec.dim_glyphs == 0, "every pause word draws white at full alpha");
                 UI_SceneRow rows[16];
                 const int count = UI_SceneRows(UI_LAYER_MENU, rows, 16);
@@ -917,7 +914,6 @@ int main(void)
                                    fabsf(rec.backing.x + rec.backing.w - (x1 + pad.x * scale)) <= tol &&
                                    fabsf(rec.backing.y + rec.backing.h - (y1 + pad.y * scale)) <= tol,
                                "the root's backing is its rows box plus the pad, to the pixel");
-                    Test_Check(rec.focus_quads == 1, "the focused row has one solid bar under its words");
                 }
             }
         }

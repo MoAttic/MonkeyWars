@@ -130,6 +130,16 @@ static void add_lit(Drawing *draw, const MapPlace *place, const char *key, MwuiC
     }
 }
 
+/**
+ * Adds the soft light behind a place while the cursor or the pointer is on it. It reaches past the place on every side, so it shows round
+ * a picture with no clear part.
+ */
+static void add_glow(Drawing *draw, const MapPlace *place, MwuiCells box, MwuiLights lights) {
+    static constexpr float REACH = (float)UI_SHADE_GLOW_REACH;
+    WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_FILL, .id = place->row, .glow = REACH, .lights = lights, .soft = draw->map->pane,
+                                       .cells = {box.x - REACH, box.y - REACH, box.w + 2.0f * REACH, box.h + 2.0f * REACH}});
+}
+
 /** Adds the tall ring of two arches and the picture in it. */
 static void add_arches(Drawing *draw, const MapPlace *place, MwuiCells box) {
     const float half = 0.5f * box.h, wide = INSIDE_WIDE * box.h, high = INSIDE_HIGH * box.h;
@@ -150,6 +160,12 @@ static void add_place(Drawing *draw, const MapPlace *place) {
     const float rim = RIM * draw->pen.size, middle = 0.5f * box.w;
     if (place->alpha == 0 || place->look == MAP_LOOK_NONE || !WirePen_Shows(&draw->pen, box.y, box.y + box.h)) {
         return;
+    }
+    if (place->row != 0 && (is_portrait(place) || is_lit(draw, place))) {
+        add_glow(draw, place, box, MWUI_LIGHTS_CHOSEN);
+    }
+    if (place->row != 0 && is_portrait(place)) {
+        add_glow(draw, place, box, MWUI_LIGHTS_POINTED); /* a ring has a light of its own under the pointer */
     }
     if (place->look == MAP_LOOK_RING && is_lit(draw, place)) {
         add_lit(draw, place, UI_ART_LINK_RING, box);
@@ -193,29 +209,15 @@ static void add_row(Drawing *draw, const MapPlace *place) {
                          .step = place->step, .cells = shown ? box_of(draw, place) : (MwuiCells){place->at.x, y, 0.0f, 0.0f}});
 }
 
-/** Adds the brackets that stand around a place that lights up while the cursor is on it. They pulse with its picture. */
-static void add_brackets(Drawing *draw, const MapPlace *place, MwuiCells box) {
-    static constexpr float REACH = (float)UI_SHADE_BRACKETS_REACH;
-    MwuiNode brackets = WirePen_Picture(&draw->pen, UI_SHADE_BRACKETS,
-                                        (MwuiCells){box.x - REACH, box.y - REACH, box.w + 2.0f * REACH, box.h + 2.0f * REACH}, place->alpha);
-    brackets.id = place->row;
-    brackets.lights = MWUI_LIGHTS_CHOSEN;
-    WirePen_Put(&draw->pen, brackets);
-}
-
-/** Adds the mark of a place that takes the cursor or is finished. */
+/** Adds the mark of a ring that takes the cursor or is finished. A portrait and a place that lights up have their glow instead. */
 static void add_mark(Drawing *draw, const MapPlace *place) {
     const MwuiCells box = box_of(draw, place);
-    const bool marked = place->row != 0 || place->done;
-    if (!marked || place->look == MAP_LOOK_NONE || !WirePen_Shows(&draw->pen, box.y, box.y + box.h)) {
+    const bool marked = place->row != 0 || place->done, ringed = place->look == MAP_LOOK_RING || place->look == MAP_LOOK_WIDE_RING;
+    if (!marked || !ringed || is_lit(draw, place) || !WirePen_Shows(&draw->pen, box.y, box.y + box.h)) {
         return;
     }
-    if (is_lit(draw, place)) {
-        add_brackets(draw, place, box);
-        return;
-    }
-    WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_MARK, .id = place->row, .mark = is_portrait(place) ? MWUI_MARK_FRAME : MWUI_MARK_RING,
-                                       .done = place->done, .cells = box, .soft = draw->map->pane});
+    WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_MARK, .id = place->row, .mark = MWUI_MARK_RING, .done = place->done, .cells = box,
+                                       .soft = draw->map->pane});
 }
 
 /** Tells whether every link of a map joins two places it has. */

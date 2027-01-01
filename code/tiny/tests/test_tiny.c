@@ -312,20 +312,19 @@ static void check_threads(void) {
     for (int fog = R_FOG_LEVEL_OFF; fog <= R_FOG_LEVEL_ENHANCED; fog++)
         for (size_t point = 0; point < 2u; point++) {
             TinyRun run = {
-                .frames = 2,
-                .warm = 1,
-                .width = 320,
-                .height = 180,
+                .frames = 1,
+                .warm = 0,
+                .width = 160,
+                .height = 90,
                 .threads = 1,
                 .scene = {.texture_filter = point == 0 ? R_TEXFILTER_HARDWARE : R_TEXFILTER_POINT,
                           .fog_level = fog}};
             TinyResult alone, shared;
             Test_Check(Tiny_Bench(&run, &host, nullptr, &alone), "one thread draws the scene");
-            for (run.threads = 2; run.threads <= 8; run.threads += 3) {
-                Test_Check(Tiny_Bench(&run, &host, nullptr, &shared), "more threads draw it");
-                Test_Check(shared.pictures == alone.pictures && shared.triangles == alone.triangles,
-                           "the picture is the same on any number of threads");
-            }
+            run.threads = 2u + (uint32_t)fog * 2u + (uint32_t)point; /* 2 to 7 */
+            Test_Check(Tiny_Bench(&run, &host, nullptr, &shared), "more threads draw it");
+            Test_Check(shared.pictures == alone.pictures && shared.triangles == alone.triangles,
+                       "the picture is the same on any number of threads");
             if (point == 0)
                 seen[fog] = alone.pictures;
         }

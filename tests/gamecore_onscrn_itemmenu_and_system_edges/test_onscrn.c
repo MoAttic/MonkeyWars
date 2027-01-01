@@ -20,6 +20,7 @@
 #include "test_onscrn_data.h"
 #include "ui/hud.h"
 
+double g_tickSeconds = 1.0 / 30.0;
 s32 g_hudReferenceViewportWidth = 480;
 s32 g_hudReferenceViewportHeight = 360;
 s32 g_creditsTextDrawingEnabled;

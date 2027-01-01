@@ -53,6 +53,7 @@ int g_fragTagModelId = IT_MODEL;
 int g_characterModelIds[CHARACTER_BODIES] = {BODY_MODEL};
 s32 g_playerSpecialModelIds[3] = {1121, 1122, IT_MODEL};
 float g_frameElapsedTime;
+double g_tickSeconds = 1.0 / 30.0;
 
 static SharedPlayer s_players[COM_SEAT_MAX];
 static ActorHealthDefinition s_body = {.health = BODY_HEALTH};

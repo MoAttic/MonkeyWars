@@ -23,6 +23,7 @@ extern void OnScreen_GetImageEntry(OnScreenImageTableView **handle, s32 index, v
 
 GameSession g_gameSession;
 Shared_Game g_gameSettings;
+double g_tickSeconds = 1.0 / 30.0;
 s32 g_hudReferenceViewportWidth = 320;
 s32 g_hudReferenceViewportHeight = 240;
 s32 g_creditsTextDrawingEnabled;

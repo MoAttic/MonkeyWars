@@ -200,6 +200,7 @@ void Pickup_ShowFeedback(struct SharedPlayer *player, const PickupHeader *head) 
     (void)player;
     (void)head;
 }
+double g_tickSeconds = 1.0 / 30.0;
 s32 Track_RequestTrackByKey(s32 key) { return key; }
 void Player_IncrementLevelProgress(void *profile, int level) {
     (void)profile;

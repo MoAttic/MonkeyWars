@@ -127,6 +127,7 @@ void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {
     (void)shield;
 }
 void Runner_CancelRoundEnd(void) { s_runner_end = RUNNER_END_NONE; }
+void Game_LoopRestart(void) {}
 int Runner_BotPilot(void) { return 0; }
 int Runner_TakeRoundEnd(int kind) {
     const int taken = s_runner_end == kind;

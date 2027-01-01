@@ -32,6 +32,7 @@ GameSession g_gameSession;
 int g_sessionOptionResetMode;
 const NetSeam *g_netSeam;
 float g_frameElapsedTime = 1.0f;
+double g_tickSeconds = 1.0 / 30.0;
 
 static struct {
     int placed, resets, shown;

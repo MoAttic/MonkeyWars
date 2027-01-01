@@ -50,6 +50,25 @@ void motech_profile_arena(const MoTechProfileSite *site, uint64_t used, uint64_t
 }
 void motech_profile_gpu_time(uint64_t ns) { (void)ns; }
 void motech_profile_stack(const void *stack) { (void)stack; }
+uint64_t motech_profile_compile_begin(const MoTechProfileSite *site) {
+    (void)site;
+    return 0;
+}
+void motech_profile_compile_end(const MoTechProfileSite *site, uint64_t began_ns, uint32_t bits) {
+    (void)site;
+    (void)began_ns;
+    (void)bits;
+}
+void motech_profile_send(const void *key) { (void)key; }
+void motech_profile_take(const MoTechProfileSite *site, const void *key) {
+    (void)site;
+    (void)key;
+}
+void motech_profile_gpu_pass(const MoTechProfileSite *site, uint64_t start_ns, uint64_t ns) {
+    (void)site;
+    (void)start_ns;
+    (void)ns;
+}
 
 static uint64_t cpu_ns(void) { return (uint64_t)clock() * (1000000000u / CLOCKS_PER_SEC); }
 

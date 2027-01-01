@@ -1,3 +1,4 @@
+#include "PORT/RUNNER_MATCH.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include <stddef.h>
 #include <stdio.h>
@@ -91,8 +92,8 @@ void Frontend_EndAttractDemo(void) {
     g_gameSettings.trialOther = demo_options.flags;
 }
 
-/* Clears the match the previous main menu left: the rotation, the stage draw, every seat and every profile that a
- * seat enabled. The main menu calls it each time it opens, through G_MenuTitleEnter. */
+/* Clears the match the previous main menu left: the rotation, the stage draw, every seat with its pinned weapon and every
+ * profile that a seat enabled. The main menu calls it each time it opens, through G_MenuTitleEnter. */
 void G_MenuTitleEnter(void) {
     CGameStatus *counters = &g_gameSettings.counters;
     s32 i;
@@ -100,6 +101,7 @@ void G_MenuTitleEnter(void) {
     Frontend_EndAttractDemo();
     Rotation_End();
     Random_SetSelectedStage(0, 0);
+    Random_PinRunnerWeapons(nullptr);
     counters->humanWon = 0;
     g_gameSettings.local = 1;
 
@@ -123,7 +125,6 @@ void G_MenuTitleEnter(void) {
 #include "PORT/QUICKMATCH.H"
 #include "client/cl_quick_match.h"
 #include "PORT/GAME_OPTIONS.H"
-#include "PORT/RUNNER_MATCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "assets/pack_cast.h"
@@ -239,6 +240,7 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
 
     humans = Quickmatch_HumansOrStop(humans);
     CL_QuickMatch_NoteFighters(humans, setup.bots);
+    Random_PinRunnerWeapons(runner); /* none for a drawn match, so the pins of a match before are gone */
     g_gameSettings.controllerMode = 0;
     g_gameSettings.local = 1;
     for (i = 0; i < COM_SEAT_MAX; i++) {
@@ -401,7 +403,6 @@ int Frontend_RunRunnerRequest(int owner) {
         setup.rule[i] = runnerRule[i];
     }
     Runner_NoteMatch(&seated);
-    Random_PinRunnerWeapons(&seated);
     quickmatch_seat_setup(seated.humans, &setup, seated.level, &seated);
     if (g_netSeam != NULL) {
         /* The arena of a network match opens at once on every machine, with no sweep before it. */

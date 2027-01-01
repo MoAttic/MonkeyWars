@@ -85,6 +85,7 @@ s32 Random_AddStageOpponent(u8 *request) {
 
 /* What every demo sets beside its seats and its stage. */
 static void Random_EnterDemo(void) {
+    Random_PinRunnerWeapons(nullptr); /* a demo of the runner pins its own after this */
     g_gameSettings.counters.transitionActive = 1;
     g_gameSettings.local = 1;
     g_gameSettings.mode1E = RUNNER_SLOTS;

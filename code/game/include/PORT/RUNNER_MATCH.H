@@ -112,7 +112,8 @@ static inline int Runner_SeatWeapon(const RunnerMatch *match, int slot)
     return seat >= 0 && match->loadouts[seat] >= 0 ? match->loadouts[seat] : -1;
 }
 
-/* Game side (RANDOM_SETUPRANDOMTEAMS.c): pins every player settings slot as Runner_SeatWeapon answers. */
+/* Game side (RANDOM_SETUPRANDOMTEAMS.c): pins every player settings slot as Runner_SeatWeapon answers. Without a match it
+ * frees them all, as the main menu, a drawn Quickmatch and the idle demo do. */
 void Random_PinRunnerWeapons(const RunnerMatch *match);
 
 /* The weapon id a computer seat is pinned to, or -1. record is the seat's player settings record. Only a runner match

@@ -209,9 +209,10 @@ static void check_text(void) {
     CHECK(UI_FontInit(&font, no_banks, &metrics) == MOTECH_ERR_FORMAT);
 
     CHECK(UI_TextMeasure(&font, "", 12.0f) == 0.0f);
-    CHECK(UI_TextMeasure(&font, "\x01", 12.0f) < 0.0f &&
-          UI_TextMeasure(&font, "a\nb", 12.0f) < 0.0f);
-    CHECK(UI_TextMeasure(&font, "\x80\xff", 12.0f) < 0.0f &&
+    /* A letter the font lacks is as wide as the question mark that stands for it. */
+    CHECK(UI_TextMeasure(&font, "\x01", 12.0f) == UI_TextMeasure(&font, "?", 12.0f) &&
+          UI_TextMeasure(&font, "a\nb", 12.0f) == UI_TextMeasure(&font, "a?b", 12.0f));
+    CHECK(UI_TextMeasure(&font, "\x80\xff", 12.0f) == UI_TextMeasure(&font, "??", 12.0f) &&
           UI_TextMeasure(&font, "\x7f", 12.0f) == 8.0f);
     static const float heights[] = {0.0f, -1.0f, NAN, INFINITY};
     for (size_t i = 0; i < COUNT(heights); i++)

@@ -522,15 +522,18 @@ static void text_measure_and_layout(void) {
     check(UI_TextMeasure(&font, "", 10.0f) == 0.0f, "an empty line is 0");
     check(UI_TextMeasure(&font, "AB", 10.0f) == 13.0f, "two glyphs and one space");
     check(UI_TextMeasure(&font, "AB\0CD", 10.0f) == 13.0f, "a line ends at its NUL");
-    static const char *const bad[] = {"\x01",     "a\nb",        "\x1f",         "\xff\xfe",
-                                      "\xc0\xaf", "caf\xc3\xa9", "\xed\xa0\x80", "\x80"};
+    /* Broken and missing letters, each with what stands for it. */
+    static const char *const odd[][2] = {
+        {"\x01", "?"},      {"a\nb", "a?b"},         {"\x1f", "?"},           {"\xff\xfe", "??"},
+        {"\xc0\xaf", "??"}, {"caf\xc3\xa9", "cafe"}, {"\xed\xa0\x80", "???"}, {"\x80", "?"}};
     float left, scale, gh, top;
     const UI_TextBox room = {0, 0, 1000, 10};
-    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
-        check(UI_TextMeasure(&font, bad[i], 10.0f) < 0.0f, "bytes %zu measure nothing", i);
-        check(UI_TextLayout(&font, bad[i], room, UI_TEXT_LEFT, &left, &scale, &gh, &top) ==
-                  MOTECH_ERR_FORMAT,
-              "bytes %zu do not lay out", i);
+    for (size_t i = 0; i < sizeof odd / sizeof odd[0]; ++i) {
+        check(UI_TextMeasure(&font, odd[i][0], 10.0f) == UI_TextMeasure(&font, odd[i][1], 10.0f),
+              "bytes %zu are as wide as what stands for them", i);
+        check(UI_TextLayout(&font, odd[i][0], room, UI_TEXT_LEFT, &left, &scale, &gh, &top) ==
+                  MOTECH_OK,
+              "bytes %zu lay out", i);
     }
     for (size_t i = 0; i < HOSTILE_COUNT; ++i) {
         const float v = k_hostile[i];

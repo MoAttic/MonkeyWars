@@ -33,7 +33,7 @@ static constexpr float GLASS_LEFT = 90.0f, GLASS_RIGHT = 270.0f, GLASS_TOP = 18.
 static constexpr float WARM_REACH = 92.0f;
 enum { WARM_ALPHA = 70 };
 /** The cells from the middle of the light up to which a room keeps its own light and from which it has the least, and that least. */
-static constexpr float NEAR = 62.0f, FAR = 120.0f, LEAST = 0.5f;
+static constexpr float LIGHT_NEAR = 62.0f, LIGHT_FAR = 120.0f, LIGHT_LEAST = 0.5f;
 /** How far a room stands off its place, in cells. A boss stands on it, since its frame fills the room. */
 enum { OFF_X = 2, OFF_Y = 4 };
 /** The rows of a peek up and down, which stand for no room, and the bytes of the key of a portrait. */
@@ -73,8 +73,8 @@ static MapPoint light_middle(void) {
  */
 static int dim_far(int alpha, MapPoint at) {
     const MapPoint middle = light_middle();
-    const float far = held((Com_Diagonal(at.x - middle.x, at.y - middle.y) - NEAR) / (FAR - NEAR), 0.0f, 1.0f);
-    return (int)lroundf((float)alpha * (1.0f - (1.0f - LEAST) * far));
+    const float far = held((Com_Diagonal(at.x - middle.x, at.y - middle.y) - LIGHT_NEAR) / (LIGHT_FAR - LIGHT_NEAR), 0.0f, 1.0f);
+    return (int)lroundf((float)alpha * (1.0f - (1.0f - LIGHT_LEAST) * far));
 }
 
 /** Tells whether a room is a boss. */

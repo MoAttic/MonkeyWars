@@ -38,14 +38,15 @@ static_assert(EXPANSIONS_NODES + 4 <= PAGE_NODES, "the rows of the mods fit the 
 
 /** What the Controller Pak tab shows. Every view but the list stands until it is answered. */
 typedef enum PakView {
-    VIEW_LIST = 0, /* the pak, the import and the saved profiles */
-    VIEW_TAKEN,    /* the question of an imported pak whose name is taken */
+    VIEW_LIST = 0, /* the pak, its two actions and the saved profiles */
+    VIEW_IMPORT,   /* what the picked file holds, or that it could not be read */
     VIEW_PROFILE,  /* what can be done with one profile */
+    VIEW_CREATE,   /* the name of a new profile */
     VIEW_RENAME,
     VIEW_DELETE    /* the question before a profile goes */
 } PakView;
 
-/** The letters of the name of a pak that show, and its room with the words of the question around it. */
+/** The letters of the name of a pak that show, and its room with the words around it. */
 enum { LINE_BYTES = PAK_SHOWN_TEXT + 16 };
 
 /** The most profiles of one column. More of them take more columns, so the actions stay on the screen. */
@@ -59,14 +60,18 @@ static ContentTab s_tab;
 static PakView s_view;
 static PakPlayers s_players; /* the profiles of the pak as the last build read them */
 static int s_place;         /* the profile the views of one profile are about */
-static unsigned s_swapped;  /* the players whose pak changed */
+static unsigned s_swapped;  /* the players whose pak was written over */
 static unsigned s_edited;   /* the places whose profile was renamed or deleted */
 static int s_focus;         /* the row the next build puts the cursor on, 0 for the one it is on */
 static const char *s_notice; /* why the last change failed, or nullptr */
-static char s_picked[CONTENT_PATH_BYTES]; /* the file the question is about, empty while there is none */
+static char s_picked[CONTENT_PATH_BYTES]; /* the picked file of the result page */
+static uint8_t s_image[IN_CPAK_BYTES];    /* its card */
+static PakPlayers s_found;                /* its profiles */
+static bool s_readable;                   /* false for a file that is no pak or could not be read */
 static char s_name[COM_PAKNAME_TEXT];     /* the new name as typed so far */
 static int s_cursor;                      /* the letter of it being typed */
 static char s_pak_line[LINE_BYTES], s_question[LINE_BYTES], s_letter_line[LINE_BYTES], s_letter[COM_UTF8_MOST + 1];
+static char s_file_line[LINE_BYTES], s_found_line[LINE_BYTES];
 
 void Content_PakHostSet(const ContentPakHost *host)
 {
@@ -87,9 +92,15 @@ unsigned Content_TakeEdited(void)
     return edited;
 }
 
+/** Tells whether the view is one of an open name. */
+static bool naming(void)
+{
+    return s_view == VIEW_CREATE || s_view == VIEW_RENAME;
+}
+
 int Content_Typist(void)
 {
-    return s_view == VIEW_RENAME ? TYPIST : -1;
+    return naming() ? TYPIST : -1;
 }
 
 /** Writes the lines of the Controller Pak tab from the pak and the view as they are now. */
@@ -99,14 +110,13 @@ static void pak_lines(void)
     const char *path = IN_PakShelfPath(PAK_SHARED_SLOT);
     Pak_ShownName(path, name);
     Com_Text(s_pak_line, sizeof s_pak_line, "%s", path[0] ? name : "UNPLUGGED");
-    if (s_view == VIEW_TAKEN) {
-        Pak_ShownName(s_picked, name);
-        Com_Text(s_question, sizeof s_question, "OVERWRITE %s?", name);
-    } else {
-        Com_Text(s_question, sizeof s_question, "DELETE %s?", s_players.name[s_place]);
-    }
+    Com_Text(s_question, sizeof s_question, "DELETE %s?", s_players.name[s_place]);
+    Pak_ShownName(s_picked, name);
+    Com_Text(s_file_line, sizeof s_file_line, "%s", name);
+    Com_Text(s_found_line, sizeof s_found_line, "%d %s  %d OF %d NOTES", s_found.count, s_found.count == 1 ? "PROFILE" : "PROFILES",
+             s_readable ? Pak_NotesUsed(s_image) : 0, (int)PAK_NOTES);
     const uint32_t letter = NameEdit_Letter(s_name, s_cursor);
-    Com_Text(s_letter_line, sizeof s_letter_line, "LETTER %d:", s_cursor + 1);
+    Com_Text(s_letter_line, sizeof s_letter_line, "LETTER %d", s_cursor + 1);
     memset(s_letter, 0, sizeof s_letter);
     if (letter != 0)
         (void)Com_Utf8Put(letter, s_letter);
@@ -135,21 +145,24 @@ static const char *profiles_words(void)
 }
 
 /**
- * Builds the list of the saved profiles.
+ * Builds the list of the profiles of a pak.
+ * @param pak The profiles.
+ * @param kind MWUI_BUTTON for the profiles of the loaded pak, which open, or MWUI_LABEL for those of a picked file.
  * @param out Receives the one node of the list, when there are any.
  * @param lines Receives how many rows it stands high.
  * @return How many nodes there are.
  */
-static int profile_rows(MwuiNode *out, int *lines)
+static int profile_rows(const PakPlayers *pak, MwuiKind kind, MwuiNode *out, int *lines)
 {
     static char keys[PAK_PLAYERS][COM_PAKNAME_TEXT + 1];
     static MwuiNode rows[PAK_PLAYERS];
     int count = 0;
     for (int place = 0; place < PAK_PLAYERS; ++place) {
-        if (s_players.name[place][0] == '\0')
+        if (pak->name[place][0] == '\0')
             continue;
-        Com_Text(keys[place], sizeof keys[place], "%c%s", MWUI_LITERAL_PREFIX, s_players.name[place]);
-        rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_PROFILE + place, .text_key = keys[place]};
+        Com_Text(keys[place], sizeof keys[place], "%c%s", MWUI_LITERAL_PREFIX, pak->name[place]);
+        const int id = kind == MWUI_BUTTON ? CONTENT_ROW_PROFILE + place : 0;
+        rows[count++] = (MwuiNode){.kind = kind, .id = id, .text_key = keys[place]};
     }
     *lines = 0;
     if (count == 0)
@@ -165,7 +178,7 @@ static int profile_rows(MwuiNode *out, int *lines)
 }
 
 /**
- * Builds the pak in force, IMPORT PAK and the saved profiles.
+ * Builds the loaded pak, CREATE PROFILE, IMPORT PAK and the saved profiles.
  * @param out Receives the nodes.
  * @param lines Receives how many rows they stand high.
  * @return How many nodes there are.
@@ -173,14 +186,39 @@ static int profile_rows(MwuiNode *out, int *lines)
 static int list_rows(MwuiNode out[PAGE_NODES], int *lines)
 {
     int count = 0, high = 0;
+    const bool takes = s_players.condition == PAK_USABLE && s_players.room;
     if (s_notice)
         out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.notice"};
-    out[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = CONTENT_ROW_PAK, .text_key = "pak.caption", .value_key = "pak.name"};
+    out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.name"};
+    out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_CREATE, .text_key = "pak.create", .disabled = !takes};
     out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_IMPORT, .text_key = "pak.import", .disabled = !s_host.pick};
     out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.profiles"};
     *lines = count;
-    count += profile_rows(out + count, &high);
+    count += profile_rows(&s_players, MWUI_BUTTON, out + count, &high);
     *lines += high;
+    return count;
+}
+
+/**
+ * Builds what the picked file holds and the choice to take it, or that it could not be read.
+ * @param out Receives the nodes.
+ * @param lines Receives how many rows they stand high.
+ * @return How many nodes there are.
+ */
+static int import_rows(MwuiNode out[PAGE_NODES], int *lines)
+{
+    int count = 0, high = 0, listed = 0;
+    if (!s_readable) {
+        out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.unreadable"};
+        *lines = count;
+        return count;
+    }
+    out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.file"};
+    out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.found"};
+    listed = profile_rows(&s_found, MWUI_LABEL, out + count, &high);
+    count += listed;
+    out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_OVERWRITE, .text_key = "pak.overwrite"};
+    *lines = count - listed + high;
     return count;
 }
 
@@ -192,7 +230,8 @@ static int list_rows(MwuiNode out[PAGE_NODES], int *lines)
 static int rename_rows(MwuiNode out[PAGE_NODES])
 {
     int count = 0;
-    out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = s_notice ? "pak.notice" : "pak.profile"};
+    const char *heading = s_view == VIEW_CREATE ? "pak.new" : "pak.profile";
+    out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = s_notice ? "pak.notice" : heading};
     out[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = CONTENT_ROW_NAME, .text_key = "pak.name_caption", .value_key = "pak.typed"};
     out[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = CONTENT_ROW_LETTER, .text_key = "pak.letter_caption", .value_key = "pak.letter"};
     out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_ERASE, .text_key = "pak.erase"};
@@ -213,16 +252,14 @@ static int pak_rows(MwuiNode out[PAGE_NODES], int *lines)
     switch (s_view) {
     case VIEW_LIST:
         return list_rows(out, lines);
-    case VIEW_TAKEN:
-        out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.question"};
-        out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_OVERWRITE, .text_key = "pak.overwrite"};
-        out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_KEEP_BOTH, .text_key = "pak.keep_both"};
-        break;
+    case VIEW_IMPORT:
+        return import_rows(out, lines);
     case VIEW_PROFILE:
         out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.profile"};
         out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_RENAME, .text_key = "pak.rename"};
         out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_DELETE, .text_key = "pak.delete"};
         break;
+    case VIEW_CREATE:
     case VIEW_RENAME:
         count = rename_rows(out);
         break;
@@ -316,23 +353,26 @@ const char *Content_Words(void *state, const char *key)
         const char *key, *words;
     } lines[] = {{"content.tab", tab},
                  {"content.back", RomText(ROM_TEXT_GO_BACK)},
-                 {"pak.caption", "PAK:"},
                  {"pak.name", s_pak_line},
                  {"pak.notice", s_notice},
+                 {"pak.create", "CREATE PROFILE"},
                  {"pak.import", "IMPORT PAK"},
+                 {"pak.new", "NEW PROFILE"},
+                 {"pak.unreadable", "COULD NOT READ PAK"},
+                 {"pak.file", s_file_line},
+                 {"pak.found", s_found_line},
                  {"pak.profiles", profiles_words()},
                  {"pak.profile", s_players.name[s_place]},
                  {"pak.rename", "RENAME"},
                  {"pak.delete", "DELETE"},
-                 {"pak.name_caption", "NAME:"},
+                 {"pak.name_caption", "NAME"},
                  {"pak.typed", typed},
                  {"pak.letter_caption", s_letter_line},
                  {"pak.letter", letter_words()},
                  {"pak.erase", "ERASE"},
                  {"pak.save", "SAVE"},
                  {"pak.question", s_question},
-                 {"pak.overwrite", "OVERWRITE"},
-                 {"pak.keep_both", "KEEP BOTH"},
+                 {"pak.overwrite", "OVERWRITE CURRENT PAK"},
                  {"pak.cancel", "CANCEL"}};
     (void)state;
     if (!key)
@@ -376,106 +416,30 @@ void UI_ScreensContent(void)
     }
 }
 
-/** Notes that the pak of every player changed, and has the settings saved. */
-static void swapped(void)
+/** Writes the card of the picked file into the loaded pak. The players seated from it are on it no more. */
+static void overwrite(void)
 {
-    s_swapped |= EVERY_SLOT;
-    s_notice = s_host.plugged && s_host.plugged() != MOTECH_OK ? "THE SETTINGS COULD NOT BE SAVED" : nullptr;
-}
-
-/**
- * Plugs a pak for every player.
- * @param path The path of the pak.
- * @return MOTECH_OK, or the refusal of the shelf, which the page then tells.
- */
-static int plug(const char *path)
-{
-    int status = MOTECH_OK, plugged = 0;
-    for (int slot = 0; slot < IN_PAK_SLOTS && status == MOTECH_OK; ++slot) {
-        status = IN_PakShelfPlug(slot, path);
-        plugged += status == MOTECH_OK;
-    }
-    if (plugged > 0)
-        swapped();
-    if (status != MOTECH_OK)
-        s_notice = status == MOTECH_ERR_IO ? "THE OLD PAK COULD NOT BE SAVED" : "THAT PAK CANNOT BE USED";
-    return status;
-}
-
-/**
- * Plugs the pak of the shelf after or before the one that is in. A file of the shelf that is no pak is passed over.
- * @param delta Plus or minus one.
- */
-static void turn_pak(int delta)
-{
-    static IN_PakShelfFile files[IN_PAK_SHELF_FILES];
-    const int count = IN_PakShelfList(files, IN_PAK_SHELF_FILES);
-    if (count <= 0) {
-        s_notice = "NO CONTROLLER PAKS FOUND";
-        return;
-    }
-    int at = delta > 0 ? -1 : count; /* with none in, a turn begins at the first one or at the last */
-    for (int i = 0; i < count; ++i)
-        if (strcmp(files[i].path, IN_PakShelfPath(PAK_SHARED_SLOT)) == 0)
-            at = i;
-    for (int tries = 0; tries < count; ++tries) {
-        at = (at + delta + count) % count;
-        const bool in = strcmp(files[at].path, IN_PakShelfPath(PAK_SHARED_SLOT)) == 0;
-        if (in || plug(files[at].path) == MOTECH_OK)
-            return;
-    }
-}
-
-/**
- * Reads a pak that was written over again for every player who has it.
- * @param path The path of the pak.
- */
-static void reload(const char *path)
-{
-    for (int player = 0; player < IN_PAK_SLOTS; ++player) {
-        if (strcmp(IN_PakShelfPath(player), path) != 0)
-            continue;
-        if (IN_PakReload(player) != MOTECH_OK)
-            s_notice = "THAT PAK CANNOT BE USED";
-        s_swapped |= 1u << (unsigned)player;
-    }
-}
-
-/**
- * Copies the picked file onto the shelf and plugs the copy for every player.
- * @param overwrite True to write over the pak of the same name.
- */
-static void copy_in(bool overwrite)
-{
-    char path[IN_PAK_SHELF_PATH] = "";
+    const int status = Pak_CardWrite(PAK_SHARED_SLOT, s_image);
+    s_notice = status == MOTECH_OK ? nullptr : "THE PAK COULD NOT BE SAVED";
+    s_swapped |= EVERY_SLOT; /* a refused save may still stand in memory */
     s_view = VIEW_LIST;
     s_focus = CONTENT_ROW_IMPORT;
-    /* What a player still has in memory goes to its file before another pak takes the place. */
-    if (overwrite && IN_PakFlush(1) != MOTECH_OK) {
-        s_notice = "THE OLD PAK COULD NOT BE SAVED";
-    } else if (s_host.copy(s_picked, overwrite, path, sizeof path) != MOTECH_OK) {
-        s_notice = "THAT FILE IS NO CONTROLLER PAK";
-    } else {
-        if (overwrite)
-            reload(path);
-        (void)plug(path); /* a refusal is told on the page */
-    }
-    s_picked[0] = '\0';
 }
 
-/** Lets the player pick a pak file, and asks first when its name is taken. */
+/** Lets the player pick a pak file and shows what it holds before anything is written. */
 static void import(void)
 {
     if (!s_host.pick)
         return;
-    if (s_host.pick(s_picked, sizeof s_picked) != MOTECH_OK) {
-        s_picked[0] = '\0';
-        s_notice = "THAT FILE COULD NOT BE OPENED";
-    } else if (s_picked[0] && s_host.clashes(s_picked)) {
-        s_view = VIEW_TAKEN;
-    } else if (s_picked[0]) {
-        copy_in(false);
-    }
+    const int picked = s_host.pick(s_picked, sizeof s_picked);
+    if (picked == MOTECH_OK && !s_picked[0])
+        return;
+    s_readable = picked == MOTECH_OK && s_host.read(s_picked, s_image) == MOTECH_OK && IN_CpakOk(s_image) != 0;
+    s_found = (PakPlayers){0};
+    if (s_readable)
+        Pak_ImagePlayers(s_image, &s_found);
+    s_view = VIEW_IMPORT;
+    s_focus = CONTENT_ROW_CANCEL;
 }
 
 /** Forgets what the page showed and closes it. */
@@ -484,7 +448,6 @@ static int leave(void)
     s_tab = TAB_MODS;
     s_view = VIEW_LIST;
     s_notice = nullptr;
-    s_picked[0] = '\0';
     return UI_ScreenClose(CONTENT_SCREEN_OWNER);
 }
 
@@ -507,8 +470,16 @@ static void rename_open(void)
     s_focus = CONTENT_ROW_LETTER;
 }
 
-/** Writes the new name to the pak. A name with no letter is told and stays open. */
-static void rename_save(void)
+/** Opens the name of a new profile. */
+static void create_open(void)
+{
+    s_cursor = NameEdit_Begin(s_name, "");
+    s_view = VIEW_CREATE;
+    s_focus = CONTENT_ROW_LETTER;
+}
+
+/** Writes the typed name to the pak, as a new profile or as the new name of one. A name with no letter is told and stays open. */
+static void name_save(void)
 {
     MoTechUtf8 name = {};
     const size_t length = NameEdit_Trim(s_name);
@@ -517,11 +488,18 @@ static void rename_save(void)
         s_notice = "A NAME NEEDS A LETTER";
         return;
     }
+    const bool creates = s_view == VIEW_CREATE;
     int status = motech_utf8_view(s_name, length, &name);
     if (status == MOTECH_OK)
-        status = Pak_PlayerRename(PAK_SHARED_SLOT, s_place, name);
-    profile_changed(status);
-    s_focus = CONTENT_ROW_PROFILE + s_place;
+        status = creates ? Pak_PlayerCreate(PAK_SHARED_SLOT, name, &s_place) : Pak_PlayerRename(PAK_SHARED_SLOT, s_place, name);
+    if (!creates) {
+        profile_changed(status);
+        s_focus = CONTENT_ROW_PROFILE + s_place;
+        return;
+    }
+    s_view = VIEW_LIST;
+    s_notice = status >= 0 ? nullptr : "THE PAK COULD NOT BE SAVED";
+    s_focus = status >= 0 ? CONTENT_ROW_PROFILE + s_place : CONTENT_ROW_CREATE;
 }
 
 /** Takes the chosen profile off the pak. The cursor goes to the first one that is left. */
@@ -539,10 +517,13 @@ static void profile_delete(void)
 static void view_back(void)
 {
     switch (s_view) {
-    case VIEW_TAKEN:
-        s_picked[0] = '\0';
+    case VIEW_IMPORT:
         s_view = VIEW_LIST;
         s_focus = CONTENT_ROW_IMPORT;
+        break;
+    case VIEW_CREATE:
+        s_view = VIEW_LIST;
+        s_focus = CONTENT_ROW_CREATE;
         break;
     case VIEW_PROFILE:
         s_view = VIEW_LIST;
@@ -559,18 +540,18 @@ static void view_back(void)
 }
 
 /**
- * Takes a press or a turn of a row of the list.
+ * Takes a press of a row of the list.
  * @param action The action.
- * @param delta The way of a turn, plus one for a press.
  */
-static void list_act(const MwuiAction *action, int delta)
+static void list_act(const MwuiAction *action)
 {
-    const bool pressed = action->kind == MWUI_ACT_ACTIVATE;
-    if (action->id == CONTENT_ROW_PAK) {
-        turn_pak(delta);
-    } else if (pressed && action->id == CONTENT_ROW_IMPORT) {
+    if (action->kind != MWUI_ACT_ACTIVATE)
+        return;
+    if (action->id == CONTENT_ROW_CREATE && s_players.condition == PAK_USABLE && s_players.room) {
+        create_open();
+    } else if (action->id == CONTENT_ROW_IMPORT) {
         import();
-    } else if (pressed && is_profile(action->id)) {
+    } else if (is_profile(action->id)) {
         s_place = action->id - CONTENT_ROW_PROFILE;
         s_view = VIEW_PROFILE;
         s_focus = CONTENT_ROW_RENAME;
@@ -592,7 +573,7 @@ static void rename_act(const MwuiAction *action, int delta)
     else if (pressed && action->id == CONTENT_ROW_ERASE)
         NameEdit_Erase(s_name, &s_cursor);
     else if (pressed && action->id == CONTENT_ROW_SAVE)
-        rename_save();
+        name_save();
 }
 
 /**
@@ -601,9 +582,8 @@ static void rename_act(const MwuiAction *action, int delta)
  */
 static void answer(int id)
 {
-    const bool copies = id == CONTENT_ROW_OVERWRITE || id == CONTENT_ROW_KEEP_BOTH;
-    if (s_view == VIEW_TAKEN && copies) {
-        copy_in(id == CONTENT_ROW_OVERWRITE);
+    if (s_view == VIEW_IMPORT && id == CONTENT_ROW_OVERWRITE && s_readable) {
+        overwrite();
     } else if (s_view == VIEW_PROFILE && id == CONTENT_ROW_RENAME) {
         rename_open();
     } else if (s_view == VIEW_PROFILE && id == CONTENT_ROW_DELETE) {
@@ -628,8 +608,8 @@ static void pak_act(const MwuiAction *action)
     if (leaves || action->kind == MWUI_ACT_BACK)
         view_back();
     else if (s_view == VIEW_LIST)
-        list_act(action, delta);
-    else if (s_view == VIEW_RENAME)
+        list_act(action);
+    else if (naming())
         rename_act(action, delta);
     else if (pressed)
         answer(action->id);
@@ -710,7 +690,7 @@ static void key_apply(const NameKey *key)
         else if (row == CONTENT_ROW_ERASE)
             NameEdit_Erase(s_name, &s_cursor);
         else
-            rename_save();
+            name_save();
         break;
     case UI_NAME_KEY_CANCEL:
         view_back();

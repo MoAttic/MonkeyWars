@@ -320,9 +320,6 @@ static void note_open(const uint8_t image[IN_CPAK_BYTES], int note, uint8_t pack
 void Pak_PlayersList(int player, PakPlayers *out)
 {
     static uint8_t image[IN_CPAK_BYTES];
-    uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
-    unsigned pages[PAK_PLAYER_NOTE_PAGES];
-    bool missing = false; /* one of the player notes is still to be made */
     *out = (PakPlayers){.condition = PAK_UNPLUGGED};
     const IN_PakHealth health = IN_PakCheck(player);
     if (health == IN_PAK_ABSENT)
@@ -331,7 +328,23 @@ void Pak_PlayersList(int player, PakPlayers *out)
         out->condition = PAK_DAMAGED;
         return;
     }
-    out->condition = PAK_USABLE;
+    Pak_ImagePlayers(image, out);
+}
+
+int Pak_NotesUsed(const uint8_t image[IN_CPAK_BYTES])
+{
+    int used = 0;
+    for (int note = 0; note < PAK_NOTES; ++note)
+        used += note_used(image, note);
+    return used;
+}
+
+void Pak_ImagePlayers(const uint8_t image[IN_CPAK_BYTES], PakPlayers *out)
+{
+    uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
+    unsigned pages[PAK_PLAYER_NOTE_PAGES];
+    bool missing = false; /* one of the player notes is still to be made */
+    *out = (PakPlayers){.condition = PAK_USABLE};
     for (int which = 0; which < PAK_PLAYER_NOTES; ++which) {
         const int note = Pak_PlayersFind(image, which);
         if (note < 0) {

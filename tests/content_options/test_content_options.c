@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Content Options on the real Input plugin over an in memory file system: the selector turns between the two tabs, and the
- * Controller Pak tab manages the one pak of every player. It plugs a pak for all of them, copies a picked file onto the shelf and never
- * uses the file itself, asks before it writes over a pak of the same name, and renames and deletes the profiles saved on the pak. A
- * seated player follows a new name, and one whose pak left or whose profile was deleted is never saved to another.
+ * Controller Pak tab manages the one pak of every player. It shows what a picked file holds, or that it cannot be read, and writes
+ * it over the loaded pak once the player says so, and it creates, renames and deletes the profiles saved on the pak. A seated player
+ * follows a new name, and one whose pak was written over or whose profile was deleted is never saved to another.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -46,9 +46,8 @@ int G_PlayerFlowReturn(void)
 
 /** The program around the page, faked. */
 static struct {
-    const char *picked, *copy_to;
-    int pick_status, copy_status, picks, copies, overwrites, saves;
-    bool clash;
+    const char *picked;
+    int pick_status, read_status, picks, reads;
 } s_host;
 
 static int fake_pick(char *path, size_t capacity)
@@ -58,30 +57,17 @@ static int fake_pick(char *path, size_t capacity)
     return s_host.pick_status;
 }
 
-static bool fake_clashes(const char *picked)
-{
-    TEST_CHECK(!strcmp(picked, s_host.picked));
-    return s_host.clash;
-}
-
-/** Copies a file of the in memory file system as the importer does. */
-static int fake_copy(const char *picked, bool overwrite, char *path, size_t capacity)
+/** Reads a card of the in memory file system as the importer does. */
+static int fake_read(const char *picked, uint8_t image[IN_CPAK_BYTES])
 {
     size_t size = 0;
-    const MoTechFs *fs = motech_engine_fs(InTest_Engine());
-    ++s_host.copies;
-    s_host.overwrites += overwrite;
-    if (s_host.copy_status != MOTECH_OK)
-        return s_host.copy_status;
+    ++s_host.reads;
+    TEST_CHECK(!strcmp(picked, s_host.picked));
+    if (s_host.read_status != MOTECH_OK)
+        return s_host.read_status;
     const uint8_t *bytes = InTest_File(picked, &size);
-    TEST_CHECK(bytes && fs->write(fs->self, s_host.copy_to, bytes, size) == MOTECH_OK);
-    Com_Text(path, capacity, "%s", s_host.copy_to);
-    return MOTECH_OK;
-}
-
-static int fake_plugged(void)
-{
-    ++s_host.saves;
+    TEST_CHECK(bytes && size == IN_CPAK_BYTES);
+    memcpy(image, bytes, IN_CPAK_BYTES);
     return MOTECH_OK;
 }
 
@@ -200,109 +186,6 @@ static void selector_turns_the_tabs(void)
     TEST_CHECK(heights[0] - heights[1] < 0.001f && heights[1] - heights[0] < 0.001f);
 }
 
-/** The page shows one pak and no player to choose, and nothing unplugs it. A turn gives the next pak to every player. */
-static void one_pak_for_everyone(void)
-{
-    open_paks();
-    for (int player = 1; player <= IN_PAK_SLOTS; ++player) {
-        char words[16];
-        Com_Text(words, sizeof words, "PLAYER %d", player);
-        TEST_CHECK(!shows(words));
-    }
-    TEST_CHECK(shows("PAK:") && shows("CONTROLLER PAK 1") && shows("IMPORT PAK") && shows("NO SAVED PROFILES") && !shows("UNPLUG"));
-    TEST_CHECK(everyone_has("saves/controller-pak-1.mpk"));
-
-    /* Players who were given paks of their own before come to the shared one. */
-    s_host = (typeof(s_host)){0};
-    TEST_CHECK(IN_PakShelfPlug(5, "saves/own.mpk") == MOTECH_OK && IN_PakShelfPlug(2, "saves/other.mpk") == MOTECH_OK);
-    g_localPlayerProfiles[0].player = 0;
-    g_localPlayerProfiles[1].player = 0;
-    TEST_CHECK(turn(CONTENT_ROW_PAK, 1) == MOTECH_OK && shows("OTHER") && everyone_has("saves/other.mpk") && s_host.saves == 1);
-    TEST_CHECK(g_localPlayerProfiles[0].player == -1 && g_localPlayerProfiles[1].player == -1);
-}
-
-/** A picked file is copied onto the shelf and the copy goes in. The file itself is never named by a slot. */
-static void import_copies_the_file(void)
-{
-    static uint8_t blank[IN_CPAK_BYTES];
-    const MoTechFs *fs = motech_engine_fs(InTest_Engine());
-    IN_CpakFormat(blank);
-    blank[0x4000] = 77;
-    TEST_CHECK(fs->write(fs->self, "usb/My_Friends-Pak.dex", blank, sizeof blank) == MOTECH_OK);
-    open_paks();
-    s_host = (typeof(s_host)){.picked = "usb/My_Friends-Pak.dex", .copy_to = "saves/My_Friends-Pak.mpk"};
-    g_localPlayerProfiles[0].player = 0;
-    g_localPlayerProfiles[1].player = -1;
-    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && s_host.copies == 1 && s_host.overwrites == 0 && s_host.saves == 1);
-    TEST_CHECK(shows("MY FRIENDS PAK") && focus() == CONTENT_ROW_IMPORT);
-    TEST_CHECK(everyone_has("saves/My_Friends-Pak.mpk") && g_localPlayerProfiles[0].player == -1);
-
-    /* A write goes to the copy and the picked file stays as it was. */
-    uint8_t block[IN_PAK_BLOCK_BYTES] = {9};
-    size_t size = 0;
-    TEST_CHECK(IN_PakWrite(1, 1000, block) == MOTECH_OK && IN_PakFlush(1) == MOTECH_OK);
-    const uint8_t *file = InTest_File("usb/My_Friends-Pak.dex", &size);
-    TEST_CHECK(file && size == sizeof blank && !memcmp(file, blank, sizeof blank));
-
-    /* No file picked, one that is no pak and one that cannot be opened change nothing. */
-    s_host.picked = "";
-    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && s_host.copies == 1);
-    s_host.picked = "usb/My_Friends-Pak.dex";
-    s_host.copy_status = MOTECH_ERR_FORMAT;
-    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && shows("THAT FILE IS NO CONTROLLER PAK") && s_host.saves == 1);
-    s_host.pick_status = MOTECH_ERR_IO;
-    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && shows("THAT FILE COULD NOT BE OPENED") && shows("MY FRIENDS PAK"));
-    s_host.picked = "";
-    s_host.pick_status = MOTECH_OK;
-    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && !shows("THAT FILE COULD NOT BE OPENED"));
-}
-
-/** A pak whose name is taken asks first. Overwrite reaches every player who has the old one. */
-static void taken_name_asks_first(void)
-{
-    static uint8_t bytes[IN_CPAK_BYTES];
-    uint8_t block[IN_PAK_BLOCK_BYTES];
-    const MoTechFs *fs = motech_engine_fs(InTest_Engine());
-    IN_CpakFormat(bytes);
-    bytes[0x5000] = 42;
-    TEST_CHECK(fs->write(fs->self, "usb/controller-pak-1.mpk", bytes, sizeof bytes) == MOTECH_OK);
-    open_paks();
-    TEST_CHECK(IN_PakRead(0, 0x5000 / IN_PAK_BLOCK_BYTES, block) == MOTECH_OK && block[0] != 42);
-    s_host = (typeof(s_host)){.picked = "usb/controller-pak-1.mpk", .copy_to = "saves/controller-pak-1.mpk", .clash = true};
-    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && s_host.copies == 0 && shows("OVERWRITE CONTROLLER PAK 1?"));
-    TEST_CHECK(shows("KEEP BOTH") && focus() == CONTENT_ROW_CANCEL && !shows("GO BACK"));
-    TEST_CHECK(press(CONTENT_ROW_CANCEL) == MOTECH_OK && shows("IMPORT PAK") && focus() == CONTENT_ROW_IMPORT && s_host.copies == 0);
-    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && shows("IMPORT PAK"));
-
-    g_localPlayerProfiles[0].player = 0;
-    g_localPlayerProfiles[2].player = 0;
-    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && press(CONTENT_ROW_OVERWRITE) == MOTECH_OK && s_host.overwrites == 1);
-    for (int player = 0; player < IN_PAK_SLOTS; ++player)
-        TEST_CHECK(IN_PakRead(player, 0x5000 / IN_PAK_BLOCK_BYTES, block) == MOTECH_OK && block[0] == 42);
-    TEST_CHECK(g_localPlayerProfiles[0].player == -1 && g_localPlayerProfiles[2].player == -1);
-
-    s_host.copy_to = "saves/controller-pak-1-1.mpk";
-    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && press(CONTENT_ROW_KEEP_BOTH) == MOTECH_OK && s_host.overwrites == 1);
-    TEST_CHECK(shows("CONTROLLER PAK 1 1") && everyone_has("saves/controller-pak-1-1.mpk"));
-}
-
-/** A machine whose settings name no pak gets one for everyone by a turn, and a file of the shelf that is no pak is passed over. */
-static void turn_passes_what_is_no_pak(void)
-{
-    const MoTechFs *fs = motech_engine_fs(InTest_Engine());
-    open_paks();
-    s_host = (typeof(s_host)){0};
-    TEST_CHECK(motech_cvar_set(motech_engine_cvars(InTest_Engine()), "in_pak1", IN_PAK_UNPLUGGED) == MOTECH_OK);
-    TEST_CHECK(shows("UNPLUGGED") && shows("NO SAVED PROFILES"));
-    /* The shelf holds three paks by now, in the order of their names: capitals come first. */
-    TEST_CHECK(fs->write(fs->self, "saves/broken.mpk", "x", 1) == MOTECH_OK);
-    TEST_CHECK(turn(CONTENT_ROW_PAK, 1) == MOTECH_OK && shows("MY FRIENDS PAK") && !shows("THAT PAK CANNOT BE USED"));
-    TEST_CHECK(turn(CONTENT_ROW_PAK, 1) == MOTECH_OK && shows("CONTROLLER PAK 1 1"));
-    TEST_CHECK(turn(CONTENT_ROW_PAK, 1) == MOTECH_OK && shows("CONTROLLER PAK 1") && everyone_has("saves/controller-pak-1.mpk"));
-    TEST_CHECK(turn(CONTENT_ROW_PAK, -1) == MOTECH_OK && shows("CONTROLLER PAK 1 1"));
-    TEST_CHECK(press(CONTENT_ROW_BACK) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1);
-}
-
 /** Plugs a blank pak for everyone with the page at its tab. */
 static void open_blank(void)
 {
@@ -311,8 +194,7 @@ static void open_blank(void)
     IN_CpakFormat(blank);
     TEST_CHECK(IN_PakShutdown() == MOTECH_OK && fs->write(fs->self, "saves/controller-pak-1.mpk", blank, sizeof blank) == MOTECH_OK);
     open_paks();
-    for (int slot = 0; slot < IN_PAK_SLOTS; ++slot)
-        TEST_CHECK(IN_PakShelfPlug(slot, "saves/controller-pak-1.mpk") == MOTECH_OK);
+    TEST_CHECK(everyone_has("saves/controller-pak-1.mpk"));
     s_host = (typeof(s_host)){0};
 }
 
@@ -337,6 +219,92 @@ static void seat(int player, int place)
     profile->owner = (s8)place;
 }
 
+/** The page shows the one loaded pak and no way to another one, and no label of it has a colon. */
+static void one_pak_for_everyone(void)
+{
+    open_blank();
+    for (int player = 1; player <= IN_PAK_SLOTS; ++player) {
+        char words[16];
+        Com_Text(words, sizeof words, "PLAYER %d", player);
+        TEST_CHECK(!shows(words));
+    }
+    TEST_CHECK(shows("CONTROLLER PAK 1") && shows("CREATE PROFILE") && shows("IMPORT PAK") && shows("NO SAVED PROFILES"));
+    TEST_CHECK(!shows("PAK:") && !shows("PAK"));
+    TEST_CHECK(turn(CONTENT_ROW_CREATE, 1) == MOTECH_OK && turn(CONTENT_ROW_IMPORT, 1) == MOTECH_OK && s_host.picks == 0);
+    TEST_CHECK(press(CONTENT_ROW_BACK) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1);
+}
+
+/** A new profile gets its name before it is on the pak. A name with no letter is refused, and cancel makes none. */
+static void create_makes_a_profile(void)
+{
+    uint8_t record[IN_PAKFMT_PROFILE_BYTES];
+    open_blank();
+    TEST_CHECK(press(CONTENT_ROW_CREATE) == MOTECH_OK && shows("NEW PROFILE") && shows("NAME") && shows("LETTER 1"));
+    TEST_CHECK(!shows("NAME:") && !shows("LETTER 1:") && shows("NO NAME") && Content_Typist() == 0);
+    TEST_CHECK(press(CONTENT_ROW_SAVE) == MOTECH_OK && shows("A NAME NEEDS A LETTER"));
+    TEST_CHECK(press(CONTENT_ROW_CANCEL) == MOTECH_OK && shows("NO SAVED PROFILES") && focus() == CONTENT_ROW_CREATE);
+    TEST_CHECK(press(CONTENT_ROW_CREATE) == MOTECH_OK && turn(CONTENT_ROW_LETTER, 1) == MOTECH_OK);
+    TEST_CHECK(press(CONTENT_ROW_SAVE) == MOTECH_OK && Content_Typist() == -1 && shows("A"));
+    TEST_CHECK(focus() == CONTENT_ROW_PROFILE && Pak_PlayerRead(0, 0, record) == MOTECH_OK && record[0] == 'A');
+}
+
+/** A picked file is shown first and written over the loaded pak only on the word of the player. The file stays as it was. */
+static void import_shows_then_overwrites(void)
+{
+    static uint8_t incoming[IN_CPAK_BYTES];
+    const MoTechFs *fs = motech_engine_fs(InTest_Engine());
+    open_blank();
+    TEST_CHECK(make_profile("GAMMA") == 0);
+    TEST_CHECK(IN_PakFlush(1) == MOTECH_OK);
+    size_t size = 0;
+    const uint8_t *made = InTest_File("saves/controller-pak-1.mpk", &size);
+    TEST_CHECK(made && size == sizeof incoming);
+    memcpy(incoming, made, sizeof incoming);
+    TEST_CHECK(fs->write(fs->self, "usb/My_Friends-Pak.mpk", incoming, sizeof incoming) == MOTECH_OK);
+
+    open_blank();
+    TEST_CHECK(make_profile("ALPHA") == 0);
+    seat(0, 0);
+    s_host.picked = "usb/My_Friends-Pak.mpk";
+    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && s_host.reads == 1 && focus() == CONTENT_ROW_CANCEL);
+    TEST_CHECK(shows("MY FRIENDS PAK") && shows("1 PROFILE  1 OF 16 NOTES") && shows("GAMMA") && !shows("ALPHA"));
+    TEST_CHECK(shows("OVERWRITE CURRENT PAK") && shows("CANCEL") && !shows("IMPORT PAK") && !shows("GO BACK"));
+    TEST_CHECK(press(CONTENT_ROW_CANCEL) == MOTECH_OK && shows("ALPHA") && focus() == CONTENT_ROW_IMPORT);
+    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && shows("ALPHA"));
+    TEST_CHECK(g_localPlayerProfiles[0].player == 0);
+
+    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && press(CONTENT_ROW_OVERWRITE) == MOTECH_OK);
+    TEST_CHECK(shows("CONTROLLER PAK 1") && shows("GAMMA") && !shows("ALPHA") && focus() == CONTENT_ROW_IMPORT);
+    TEST_CHECK(everyone_has("saves/controller-pak-1.mpk") && g_localPlayerProfiles[0].player == -1);
+    const uint8_t *now = InTest_File("saves/controller-pak-1.mpk", &size);
+    TEST_CHECK(now && size == sizeof incoming && !memcmp(now, incoming, sizeof incoming));
+    const uint8_t *file = InTest_File("usb/My_Friends-Pak.mpk", &size);
+    TEST_CHECK(file && size == sizeof incoming && !memcmp(file, incoming, sizeof incoming));
+}
+
+/** A file that cannot be read, or that holds no sound card, is told on the result page, which only goes back. */
+static void import_refuses_what_is_no_pak(void)
+{
+    static const uint8_t noise[IN_CPAK_BYTES] = {1};
+    const MoTechFs *fs = motech_engine_fs(InTest_Engine());
+    TEST_CHECK(fs->write(fs->self, "usb/noise.mpk", noise, sizeof noise) == MOTECH_OK);
+    open_blank();
+    s_host.picked = "";
+    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && s_host.reads == 0 && shows("IMPORT PAK"));
+    const struct {
+        int pick, read;
+    } refusals[] = {{MOTECH_OK, MOTECH_OK}, {MOTECH_OK, MOTECH_ERR_FORMAT}, {MOTECH_ERR_IO, MOTECH_OK}};
+    for (size_t i = 0; i < sizeof refusals / sizeof refusals[0]; ++i) {
+        s_host.picked = "usb/noise.mpk";
+        s_host.pick_status = refusals[i].pick;
+        s_host.read_status = refusals[i].read;
+        TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && shows("COULD NOT READ PAK") && focus() == CONTENT_ROW_CANCEL);
+        TEST_CHECK(!shows("OVERWRITE CURRENT PAK") && press(CONTENT_ROW_OVERWRITE) == MOTECH_OK && shows("COULD NOT READ PAK"));
+        TEST_CHECK(press(CONTENT_ROW_CANCEL) == MOTECH_OK && shows("IMPORT PAK") && focus() == CONTENT_ROW_IMPORT);
+    }
+    TEST_CHECK(everyone_has("saves/controller-pak-1.mpk") && Content_TakeSwapped() == 0);
+}
+
 /** The tab lists the saved profiles. One of them opens its three rows, and back leads to it again. */
 static void profiles_are_listed(void)
 {
@@ -353,7 +321,8 @@ static void profiles_are_listed(void)
     TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER);
 
     /* The pak leaves while one of its profiles is open. */
-    TEST_CHECK(press(CONTENT_ROW_PROFILE) == MOTECH_OK && IN_PakShelfPlug(PAK_SHARED_SLOT, "saves/own.mpk") == MOTECH_OK);
+    TEST_CHECK(press(CONTENT_ROW_PROFILE) == MOTECH_OK &&
+               motech_cvar_set(motech_engine_cvars(InTest_Engine()), "in_pak1", "saves/own.mpk") == MOTECH_OK);
     TEST_CHECK(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK && shows("NO SAVED PROFILES") && focus() == CONTENT_ROW_TAB);
 }
 
@@ -369,8 +338,8 @@ static void rename_by_the_rows(void)
     seat(0, 0);
     seat(1, 1);
     TEST_CHECK(press(CONTENT_ROW_PROFILE + 1) == MOTECH_OK && press(CONTENT_ROW_RENAME) == MOTECH_OK);
-    TEST_CHECK(shows("NAME:") && shows("BETA") && shows("LETTER 5:") && shows("END") && shows("SAVE") && shows("CANCEL"));
-    TEST_CHECK(focus() == CONTENT_ROW_LETTER && turn(CONTENT_ROW_NAME, 1) == MOTECH_OK && shows("LETTER 5:"));
+    TEST_CHECK(shows("NAME") && shows("BETA") && shows("LETTER 5") && shows("END") && shows("SAVE") && shows("CANCEL"));
+    TEST_CHECK(focus() == CONTENT_ROW_LETTER && turn(CONTENT_ROW_NAME, 1) == MOTECH_OK && shows("LETTER 5"));
     TEST_CHECK(turn(CONTENT_ROW_LETTER, 1) == MOTECH_OK && shows("BETAA") && shows("A"));
     const WheelFont american = wheel_font_bind(false);
     TEST_CHECK(turn(CONTENT_ROW_LETTER, -1) == MOTECH_OK && shows("BETA@")); /* the American font has no accent */
@@ -380,7 +349,7 @@ static void rename_by_the_rows(void)
     TEST_CHECK(turn(CONTENT_ROW_LETTER, -1) == MOTECH_OK && shows("BETA\u00BF")); /* the last letter of the cartridge stands before A */
     wheel_font_unbind(european);
     TEST_CHECK(press(CONTENT_ROW_ERASE) == MOTECH_OK && shows("BETA") && shows("END"));
-    TEST_CHECK(turn(CONTENT_ROW_NAME, -1) == MOTECH_OK && shows("LETTER 4:") && turn(CONTENT_ROW_LETTER, 1) == MOTECH_OK && shows("BETB"));
+    TEST_CHECK(turn(CONTENT_ROW_NAME, -1) == MOTECH_OK && shows("LETTER 4") && turn(CONTENT_ROW_LETTER, 1) == MOTECH_OK && shows("BETB"));
 
     /* Cancel leaves the name as it was. */
     TEST_CHECK(press(CONTENT_ROW_CANCEL) == MOTECH_OK && shows("DELETE") && shows("BETA") && focus() == CONTENT_ROW_RENAME);
@@ -462,14 +431,17 @@ static void full_pak_fits(void)
         name[0] = (char)('A' + i);
         TEST_CHECK(make_profile(name) == i);
     }
-    s_host = (typeof(s_host)){.picked = "", .pick_status = MOTECH_ERR_IO};
-    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && shows("THAT FILE COULD NOT BE OPENED"));
     TEST_CHECK(shows("AWWWWWW") && shows("PWWWWWW"));
     const float full = page_height();
+    TEST_CHECK(IN_PakFlush(1) == MOTECH_OK);
+    s_host.picked = "saves/controller-pak-1.mpk";
+    TEST_CHECK(press(CONTENT_ROW_IMPORT) == MOTECH_OK && shows("16 PROFILES  4 OF 16 NOTES") && shows("PWWWWWW"));
+    const float found = page_height();
+    TEST_CHECK(press(CONTENT_ROW_CANCEL) == MOTECH_OK);
     TEST_CHECK(press(CONTENT_ROW_PROFILE + PAK_PLAYERS - 1) == MOTECH_OK && shows("PWWWWWW") && shows("RENAME"));
     TEST_CHECK(press(CONTENT_ROW_BACK) == MOTECH_OK && focus() == CONTENT_ROW_PROFILE + PAK_PLAYERS - 1);
     s_packs = 24;
-    TEST_CHECK(turn(CONTENT_ROW_TAB, 1) == MOTECH_OK && shows("TUROK RAGE WARS") && full <= page_height());
+    TEST_CHECK(turn(CONTENT_ROW_TAB, 1) == MOTECH_OK && shows("TUROK RAGE WARS") && full <= page_height() && found <= page_height());
     s_packs = 1;
 }
 
@@ -494,13 +466,12 @@ int main(void)
     TEST_CHECK(IN_Plugin().kind == MOTECH_PLUGIN_INPUT);
     UI_ScreensContent();
     Expansions_Bind(&(ExpansionsHooks){.entry = one_pack});
-    Content_PakHostSet(
-        &(ContentPakHost){.pick = fake_pick, .clashes = fake_clashes, .copy = fake_copy, .plugged = fake_plugged});
+    Content_PakHostSet(&(ContentPakHost){.pick = fake_pick, .read = fake_read});
     selector_turns_the_tabs();
-    import_copies_the_file();
-    taken_name_asks_first();
-    turn_passes_what_is_no_pak();
     one_pak_for_everyone();
+    create_makes_a_profile();
+    import_shows_then_overwrites();
+    import_refuses_what_is_no_pak();
     profiles_are_listed();
     rename_by_the_rows();
     rename_by_the_keyboard();

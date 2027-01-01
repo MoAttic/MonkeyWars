@@ -39,8 +39,9 @@ static void new_pak(void)
     PlayerStore_GameChanged();
     IN_CpakFormat(blank);
     Test_Check(IN_PakShutdown() == MOTECH_OK && fs->write(fs->self, PAK_FILE, blank, sizeof blank) == MOTECH_OK, "a blank pak");
-    Test_Check(IN_PakShelfOpen(motech_engine_cvars(InTest_Engine()), fs, "saves") == MOTECH_OK &&
-                   IN_PakShelfPlug(PAK_SHARED_SLOT, PAK_FILE) == MOTECH_OK,
+    Test_Check(motech_cvar_set(motech_engine_cvars(InTest_Engine()), "in_pak1", PAK_FILE) == MOTECH_OK &&
+                   IN_PakShelfOpen(motech_engine_cvars(InTest_Engine()), fs, "saves") == MOTECH_OK &&
+                   IN_PakCheck(PAK_SHARED_SLOT) == IN_PAK_READY,
                "the pak is plugged");
 }
 

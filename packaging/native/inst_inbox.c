@@ -327,32 +327,17 @@ static void cpak_stem(char *stem, size_t cap, const char *src_path)
     if (dot && dot != stem && has_ext(stem, k_exts, sizeof k_exts / sizeof k_exts[0])) *dot = '\0';
 }
 
-/** The place in the saves folder a Controller Pak takes by its name alone. */
-static int cpak_named(const char *user_dir, const char *src_path, char dst[INST_PATH])
+int inst_inbox_read_cpak(const char *path, unsigned char *image, char *err, size_t err_cap)
 {
-    char stem[220];
-    if (!given(user_dir) || !given(src_path)) return -1;
-    cpak_stem(stem, sizeof stem, src_path);
-    return snprintf(dst, INST_PATH, "%s/saves/%s.mpk", user_dir, stem) < (int)INST_PATH ? 0 : -1;
-}
-
-bool inst_inbox_cpak_clashes(const char *user_dir, const char *src_path)
-{
-    char dst[INST_PATH];
-    if (cpak_named(user_dir, src_path, dst) != 0 || access(dst, F_OK) != 0) return false;
-    return strcmp(src_path, dst) != 0 && !same_bytes(src_path, dst);
-}
-
-int inst_inbox_replace_cpak(const char *user_dir, const char *src_path, char *out_saved_path, size_t out_saved_cap, char *err,
-                            size_t err_cap)
-{
-    char dst[INST_PATH];
-    if (cpak_named(user_dir, src_path, dst) != 0) return refuse(err, err_cap, "no place for the Controller Pak");
-    if (!inst_inbox_validate_cpak(src_path, nullptr, err, err_cap)) return -1;
-    if (inst_user_prepare(user_dir) != 0) return refuse(err, err_cap, "cannot prepare user directory: %s", strerror(errno));
-    if (strcmp(src_path, dst) != 0 && copy_file_atomic(src_path, dst, err, err_cap) != 0) return -1;
-    if (out_saved_path && out_saved_cap) snprintf(out_saved_path, out_saved_cap, "%s", dst);
-    return 0;
+    bool is_dex = false;
+    if (!image) return refuse(err, err_cap, "no room for the Controller Pak");
+    if (!inst_inbox_validate_cpak(path, &is_dex, err, err_cap)) return -1;
+    FILE *f = fopen(path, "rb");
+    if (!f) return refuse(err, err_cap, "cannot open Controller Pak file");
+    const bool read = fseek(f, is_dex ? (long)CPAK_DEX_HEADER : 0L, SEEK_SET) == 0 &&
+                      fread(image, 1, CPAK_RAW_BYTES, f) == CPAK_RAW_BYTES;
+    fclose(f);
+    return read ? 0 : refuse(err, err_cap, "cannot read Controller Pak file");
 }
 
 /** The place of a Controller Pak in the saves folder. Another pak of the same name keeps its place: the copy takes the

@@ -2,13 +2,14 @@
 /**
  * @module Content Options, the page under Options for what the game plays with. Its selector turns between two tabs: Content
  *         Packs, whose rows are those of expansions_screen.h, and Controller Pak, which manages the one pak every player shares:
- *         it plugs another one of the shelf, copies one in from anywhere, and renames and deletes the profiles saved on it.
+ *         it creates, renames and deletes the profiles saved on it, and writes a picked pak file over it.
  */
 #ifndef UI_SCREENS_CONTENT_SCREEN_H
 #define UI_SCREENS_CONTENT_SCREEN_H
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include "ui/mwui_input.h"
 #include "ui/mwui_menu.h"
@@ -25,10 +26,9 @@ extern "C" {
 enum {
     CONTENT_ROW_BACK = 3,
     CONTENT_ROW_TAB,
-    CONTENT_ROW_PAK,       /* the pak in force: a turn plugs the next one of the shelf for everyone */
-    CONTENT_ROW_IMPORT,
-    CONTENT_ROW_OVERWRITE, /* the imported pak takes the place of the one with its name */
-    CONTENT_ROW_KEEP_BOTH, /* the imported pak takes a name of its own */
+    CONTENT_ROW_CREATE,    /* opens the name of a new profile */
+    CONTENT_ROW_IMPORT,    /* picks a pak file and shows what it holds */
+    CONTENT_ROW_OVERWRITE, /* the picked pak takes the place of the loaded one */
     CONTENT_ROW_CANCEL,
     CONTENT_ROW_RENAME,    /* opens the name of the chosen profile */
     CONTENT_ROW_DELETE,    /* asks before the chosen profile goes */
@@ -48,15 +48,8 @@ enum { CONTENT_PATH_BYTES = 4096 };
 typedef struct ContentPakHost {
     /** Lets the player pick a pak file from anywhere. The path is empty when the player picked none. */
     int (*pick)(char *path, size_t capacity);
-    /** Tells whether the shelf holds another pak under the name of a file. */
-    bool (*clashes)(const char *picked);
-    /**
-     * Copies a picked file onto the shelf, over the pak of the same name or under a name of its own, and gives the path of the
-     * copy. The game never uses the picked file itself.
-     */
-    int (*copy)(const char *picked, bool overwrite, char *path, size_t capacity);
-    /** Saves the settings after another pak was plugged. */
-    int (*plugged)(void);
+    /** Reads the card of a picked file, a raw image or a DexDrive container. The file is only read. */
+    int (*read)(const char *picked, uint8_t image[IN_CPAK_BYTES]);
 } ContentPakHost;
 
 /**
@@ -66,7 +59,7 @@ typedef struct ContentPakHost {
 void Content_PakHostSet(const ContentPakHost *host);
 
 /**
- * Tells whose paks changed since the last call. The players the game loaded from them are on them no more.
+ * Tells whose paks were written over since the last call. The players the game loaded from them are on them no more.
  * @return One bit for each zero based player.
  */
 unsigned Content_TakeSwapped(void);

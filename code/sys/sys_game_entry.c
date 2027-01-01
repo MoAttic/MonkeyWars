@@ -2151,34 +2151,17 @@ static int pak_pick(char *path, size_t capacity) {
 }
 
 /**
- * Tells whether the shelf holds another pak under the name of a file.
+ * Reads the card of a picked file.
  * @param picked The file.
- * @return True for a name that is taken.
+ * @param image Receives the card.
+ * @return MOTECH_OK, or MOTECH_ERR_FORMAT for a file that is no Controller Pak or cannot be read.
  */
-static bool pak_clashes(const char *picked) {
-    return inst_inbox_cpak_clashes(user_dir, picked);
-}
-
-/**
- * Copies a picked file onto the shelf.
- * @param picked The file.
- * @param overwrite True to take the place of the pak of the same name.
- * @param path Receives the path of the copy.
- * @param capacity Bytes of path.
- * @return MOTECH_OK, or MOTECH_ERR_FORMAT for a file that was not copied.
- */
-static int pak_copy(const char *picked, bool overwrite, char *path, size_t capacity) {
+static int pak_read(const char *picked, uint8_t image[IN_CPAK_BYTES]) {
     char err[512] = "";
-    const int copied = overwrite ? inst_inbox_replace_cpak(user_dir, picked, path, capacity, err, sizeof err)
-                                 : inst_inbox_import_cpak(user_dir, picked, path, capacity, err, sizeof err);
-    if (copied == 0)
+    if (inst_inbox_read_cpak(picked, image, err, sizeof err) == 0)
         return MOTECH_OK;
-    (void)fprintf(stderr, "input: %s is not copied to the Controller Paks: %s\n", picked, err);
+    (void)fprintf(stderr, "input: %s is not read as a Controller Pak: %s\n", picked, err);
     return MOTECH_ERR_FORMAT;
-}
-
-static int pak_settings_save(void) {
-    return motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
 }
 
 /** Gives the id of the pack or mod of a row of the tab. The mods follow the additive packs, as Pack_ShelfAt lists them, and the
@@ -2687,8 +2670,7 @@ static int bind_assets(void) {
         .ctx = nullptr,
     };
     Expansions_Bind(&exp_hooks);
-    Content_PakHostSet(
-        &(ContentPakHost){.pick = pak_pick, .clashes = pak_clashes, .copy = pak_copy, .plugged = pak_settings_save});
+    Content_PakHostSet(&(ContentPakHost){.pick = pak_pick, .read = pak_read});
     IN_TypingSet(name_page_take);
     UI_ScreensRegisterAll(); /* a screen that is refused stops the process, so there is no status to carry */
     return MOTECH_OK;

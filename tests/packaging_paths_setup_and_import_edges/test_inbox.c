@@ -93,14 +93,16 @@ static void controller_paks(void) {
         CHECK(holds(path_of("%s/saves/slot.mpk", user), pak, sizeof pak) && entries(path_of("%s/saves", user)) == 2);
     }
 
-    /* A name that is taken by other bytes clashes, and replacing writes over that pak alone. */
-    CHECK(inst_inbox_cpak_clashes(user, good) && !inst_inbox_cpak_clashes(user, path_of("%s/free.mpk", work)));
-    CHECK(!inst_inbox_cpak_clashes(NULL, good) && !inst_inbox_cpak_clashes(user, path_of("%s/saves/slot.mpk", user)));
-    CHECK(inst_inbox_replace_cpak(user, cut, saved, sizeof saved, err, sizeof err) == -1);
-    CHECK(inst_inbox_replace_cpak("", good, saved, sizeof saved, err, sizeof err) == -1);
-    CHECK(inst_inbox_replace_cpak(user, good, saved, sizeof saved, err, sizeof err) == 0);
-    CHECK(!strcmp(saved, path_of("%s/saves/slot.mpk", user)) && holds(saved, other, sizeof other));
-    CHECK(!inst_inbox_cpak_clashes(user, good) && entries(path_of("%s/saves", user)) == 2 && holds(good, other, sizeof other));
+    /* A picked file is only read: a DexDrive one past its header, a raw one whole. */
+    static uint8_t card[INST_CPAK_BYTES];
+    CHECK(inst_inbox_read_cpak(cut, card, err, sizeof err) == -1);
+    CHECK(inst_inbox_read_cpak(good, NULL, err, sizeof err) == -1);
+    CHECK(inst_inbox_read_cpak(good, card, err, sizeof err) == 0);
+    CHECK(!memcmp(card, other + 4160, sizeof card) && holds(good, other, sizeof other));
+    const char *raw = path_of("%s/raw.mpk", work);
+    spill(raw, other + 4160, INST_CPAK_BYTES);
+    memset(card, 0, sizeof card);
+    CHECK(inst_inbox_read_cpak(raw, card, err, sizeof err) == 0 && !memcmp(card, other + 4160, sizeof card));
 }
 
 static void rejected_and_consumed(const InstPackImporter *importer) {

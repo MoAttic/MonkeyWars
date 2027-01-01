@@ -123,6 +123,20 @@ int Pak_PlayersWrite(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_P
 void Pak_PlayersList(int player, PakPlayers *out);
 
 /**
+ * Lists the players of a card image that is a usable pak.
+ * @param image IN_CPAK_BYTES bytes.
+ * @param out Receives them.
+ */
+void Pak_ImagePlayers(const uint8_t image[IN_CPAK_BYTES], PakPlayers *out);
+
+/**
+ * Counts the notes a card image holds, of any game.
+ * @param image IN_CPAK_BYTES bytes.
+ * @return From 0 to PAK_NOTES.
+ */
+int Pak_NotesUsed(const uint8_t image[IN_CPAK_BYTES]);
+
+/**
  * Reads the record of a player of a pak.
  * @param player Zero based player whose pak it is.
  * @param place The place of the player on the pak.

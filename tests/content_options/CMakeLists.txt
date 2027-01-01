@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Content Options on the real Input plugin over an in memory file system: the two tabs, the one pak of every player, the shelf, a
-# copied import with its question, and the profiles that are renamed and deleted. Only the file picker and the copy are faked.
+# Content Options on the real Input plugin over an in memory file system: the two tabs, the one pak of every player, the result
+# page of an import and the profiles that are created, renamed and deleted. Only the file picker and the file read are faked.
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     return()
 endif()

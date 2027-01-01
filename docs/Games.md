@@ -115,14 +115,14 @@ The test `controller_pak_writers` fails on any other caller.
 | Function | Caller |
 |---|---|
 | `Pak_PlayerSave` | `PLAYER_STORE.c`, for the record of *Turok: Rage Wars* |
-| `Pak_PlayerCreate` | `player_select.c`, for a new player |
+| `Pak_PlayerCreate` | `player_select.c` and `content_screen.c`, for a new player |
 | `Pak_PlayerRename` and `Pak_PlayerDelete` | `content_screen.c`, for a saved player of the Controller Pak tab |
-| `Pak_CardWrite` and `Pak_PlayersWrite` | `pak_card.c`, inside those above |
+| `Pak_CardWrite` and `Pak_PlayersWrite` | `pak_card.c`, inside those above. `content_screen.c` writes a picked pak over the loaded one |
 | `IN_PakWrite` | `pak_card.c` |
 | `IN_PakImage` and `IN_PakCommit` | `in_pak.c` and `in_pfs.c`, the device itself |
 | `IN_PfsAllocateFile`, `IN_PfsReadWriteFile` and `IN_PfsDeleteFile` | nobody |
 
-The device formats a pak file that does not exist yet, and **Import Pak** copies a file that the player picked.
+The device formats a pak file that does not exist yet, and **Import Pak** reads a file that the player picked and writes its card over the loaded pak once the player says so.
 
 ## Every other file
 

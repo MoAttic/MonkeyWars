@@ -20,6 +20,9 @@
 extern "C" {
 #endif
 
+/** Bytes of the card of a Controller Pak. */
+#define INST_CPAK_BYTES 32768u
+
 /** Maximum files reported in one inbox scan result. */
 #define INST_INBOX_MAX_ITEMS 32
 
@@ -181,25 +184,15 @@ int inst_inbox_import_cpak(const char *user_dir, const char *src_path, char *out
                            char *err, size_t err_cap);
 
 /**
- * Tells whether the saves folder holds another Controller Pak under the name of src_path.
- * @param user_dir User root directory.
- * @param src_path Source Controller Pak file.
- * @return true for a pak of the same name with other bytes, which inst_inbox_replace_cpak would write over.
- */
-bool inst_inbox_cpak_clashes(const char *user_dir, const char *src_path);
-
-/**
- * Validates src_path as inst_inbox_import_cpak does and copies it atomically over <user_dir>/saves/<stem>.mpk.
- * @param user_dir User root directory.
- * @param src_path Source Controller Pak file.
- * @param out_saved_path Optional buffer receiving the destination path under <user_dir>/saves/.
- * @param out_saved_cap Capacity of out_saved_path.
+ * Validates path as inst_inbox_validate_cpak does and reads its 32 KiB card, past the header of a DexDrive container.
+ * The file is only read.
+ * @param path Controller Pak file.
+ * @param image Receives INST_CPAK_BYTES bytes.
  * @param err Error buffer on failure.
  * @param err_cap Capacity of err.
- * @return 0 on success, -1 on validation or I/O failure, which leaves the pak that is there as it was.
+ * @return 0 on success, -1 on validation or I/O failure.
  */
-int inst_inbox_replace_cpak(const char *user_dir, const char *src_path, char *out_saved_path, size_t out_saved_cap, char *err,
-                            size_t err_cap);
+int inst_inbox_read_cpak(const char *path, unsigned char *image, char *err, size_t err_cap);
 
 /**
  * Processes every candidate ROM in <user_dir>/roms/ and then in extra_dir using the registered importers. Each file is

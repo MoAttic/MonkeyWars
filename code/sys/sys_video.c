@@ -1238,6 +1238,7 @@ typedef struct PrewarmLoop {
     bool first;
     bool last;
     bool out_of_time;
+    bool resized; /* the window changed shape, so the next frame draws a new target */
 } PrewarmLoop;
 
 /** Logs why the prewarm stops short, with the memory it measured, so a short prewarm names the limit that cut it. */
@@ -1312,7 +1313,7 @@ static bool prewarm_render(const PrewarmAssets *assets, const PrewarmLoop *loop,
     R_Begin(&commands, black);
     R_Pass clear;
     R_PassInit(&clear);
-    clear.clear_flags = loop->first ? R_CLEAR_ALL : R_CLEAR_NONE;
+    clear.clear_flags = loop->first || loop->resized ? R_CLEAR_ALL : R_CLEAR_NONE;
     memcpy(clear.clear_color, black, sizeof black);
     bool ok = R_SubmitPass(&commands, &clear);
     for (uint32_t i = 0; ok && i < count; ++i)
@@ -1358,11 +1359,22 @@ static void prewarm_count_frame(PrewarmLoop *loop, uint32_t count, uint64_t fram
     loop->drawn += count;
     loop->in_frame = count;
     loop->first = false;
+    loop->resized = false;
     if (!loop->out_of_time && loop->drawn < loop->prepared &&
         sys_prewarm_out_of_time(Sys_Nanoseconds(), loop->start_ns, SYS_PREWARM_BUDGET_NS)) {
         loop->out_of_time = true;
         Com_Note("video: pipeline prewarm drew %u of %u states within its time", loop->drawn, loop->prepared);
     }
+}
+
+/** Lays the next frame out for the size the window has now: a rotated or resized window has a new target. */
+static void prewarm_follow_window(PrewarmAssets *assets, PrewarmLoop *loop) {
+    uint32_t w = 0, h = 0;
+    if (!window_target_size(&w, &h) || (w == assets->width && h == assets->height))
+        return;
+    assets->width = w;
+    assets->height = h;
+    loop->resized = true;
 }
 
 /**
@@ -1376,11 +1388,12 @@ static void prewarm_count_frame(PrewarmLoop *loop, uint32_t count, uint64_t fram
  * @param loop How far the prewarm is.
  * @return True when the frames drew, or when the loop ended early on time or memory.
  */
-static bool prewarm_frames(const PrewarmAssets *assets, PrewarmLoop *loop) {
+static bool prewarm_frames(PrewarmAssets *assets, PrewarmLoop *loop) {
     bool ok = true;
     while (ok && !loop->last) {
         prewarm_bound_memory(loop);
         const uint32_t count = prewarm_next_count(loop);
+        prewarm_follow_window(assets, loop);
         SysBootScene scene = {0};
         if (!prewarm_picture(&scene, assets->width, assets->height, loop->drawn, loop->prepared, loop->last))
             return false;
@@ -1437,7 +1450,7 @@ static bool prewarm_pipelines(void) {
         SDL_free(states);
         return false;
     }
-    const PrewarmAssets assets = {.mesh = &mesh, .states = states, .lit = lit, .width = w, .height = h};
+    PrewarmAssets assets = {.mesh = &mesh, .states = states, .lit = lit, .width = w, .height = h};
     PrewarmLoop loop = {.memory_limit = memory_limit, .memory_start = memory_start, .start_ns = Sys_Nanoseconds(),
                         .prepared = kStates, .first = true};
     const bool ok = prewarm_frames(&assets, &loop);

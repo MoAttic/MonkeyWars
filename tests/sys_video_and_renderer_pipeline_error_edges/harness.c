@@ -145,6 +145,15 @@ static bool is_window(const SDL_Window *window) {
     return fake_window.made && (const void *)window == (const void *)&fake_window;
 }
 
+void harness_rotate(void) {
+    const int width = fake_window.w;
+    fake_window.w = fake_window.h;
+    fake_window.h = width;
+    SDL_Event event = {.window = {.type = SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED, .data1 = fake_window.w,
+                                  .data2 = fake_window.h}};
+    CHECK(SDL_PushEvent(&event));
+}
+
 SDL_Window *wrap_create_window(const char *title, int w, int h, SDL_WindowFlags flags) {
     (void)title;
     if (harness_fail.window_create) {
@@ -391,6 +400,8 @@ static bool device_draw(const R_CommandList *commands) {
     ++harness_seen.draws;
     atomic_fetch_add(&clock_ns, harness_fail.frame_ns);
     rss_pages += harness_fail.rss_growth_pages;
+    if (harness_fail.rotate_at && --harness_fail.rotate_at == 0)
+        harness_rotate();
     if (harness_fail.draw)
         return Sys_VideoFail("fake draw");
     if (harness_fail.skip_frames && Sys_VideoPrewarming()) {
@@ -402,6 +413,7 @@ static bool device_draw(const R_CommandList *commands) {
     for (size_t p = 0; p < commands->pass_count; ++p) {
         const R_Pass *pass = &commands->passes[p];
         HASH(pass->clear_flags);
+        harness_seen.clears += pass->clear_flags == R_CLEAR_ALL;
         if (!pass->has_mesh)
             continue;
         const R_Mesh *mesh = &pass->mesh;

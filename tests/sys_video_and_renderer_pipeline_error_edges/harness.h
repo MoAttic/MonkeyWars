@@ -37,11 +37,13 @@ typedef struct {
     unsigned skip_frames; /* prewarm frames the device has no room for */
     uint64_t frame_ns;    /* what one draw takes on the fake clock */
     uint64_t available_kib, rss_growth_pages;
+    unsigned rotate_at; /* the window rotates as the draw of this count from now is made, counted from 1; 0 never */
 } HarnessFail;
 
 /* What the fake device saw. */
 typedef struct {
     unsigned opens, closes, targets, uploads, draws, presents, binds, unbinds, waits;
+    unsigned clears; /* passes that cleared the whole target */
     uint32_t target_width, target_height, target_msaa;
     size_t textures, passes;
     long live; /* device allocations not yet released */
@@ -71,6 +73,8 @@ bool harness_alloc_ok(void);
 /* Fills every new heap block with byte, and the stack once, so a read of unset memory changes the
  * digest. */
 void harness_poison(unsigned char byte);
+/* Turns the window on its side and raises the event that says so. */
+void harness_rotate(void);
 bool harness_logged(const char *text);
 void harness_log_clear(void);
 void harness_dump_log(void);

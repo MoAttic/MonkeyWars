@@ -19,10 +19,14 @@ static void states_in_table_order(unsigned count) {
     }
 }
 
-/* The clip space right edge of the bar's fill at a fraction. */
+/* The clip space right edge of the bar's fill at a fraction on a target. */
+static float fill_edge_on(uint32_t width, uint32_t height, float fraction) {
+    const SysProgressBar bar = sys_progress_bar(sys_progress_boot_track(width, height), fraction);
+    return 2.0f * (float)(bar.fill.x + (int32_t)bar.fill.width) / (float)width - 1.0f;
+}
+
 static float fill_edge(float fraction) {
-    const SysProgressBar bar = sys_progress_bar(sys_progress_boot_track(WIDTH, HEIGHT), fraction);
-    return 2.0f * (float)(bar.fill.x + (int32_t)bar.fill.width) / (float)WIDTH - 1.0f;
+    return fill_edge_on(WIDTH, HEIGHT, fraction);
 }
 
 /* Runs one more prewarm on the open window with the switches as they are now. */
@@ -142,6 +146,26 @@ static void stops(void) {
     states_in_table_order(harness_seen.state_count);
 }
 
+/* A window rotated during the prewarm, to portrait and back: the frames after it are laid out for the new shape and the
+ * new target is cleared once. */
+static void rotation(void) {
+    static const uint32_t shapes[][2] = {{HEIGHT, WIDTH}, {WIDTH, HEIGHT}};
+    static SysBootFont solid;
+    harness_font(&solid, 3);
+    for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
+        harness_reset();
+        Sys_VideoSetBootFont(&solid);
+        harness_fail.rotate_at = 3;
+        const unsigned clears = harness_seen.clears;
+        CHECK(again());
+        CHECK(harness_seen.target_width == shapes[i][0] && harness_seen.target_height == shapes[i][1]);
+        CHECK(fabsf(harness_seen.fill_right - fill_edge_on(shapes[i][0], shapes[i][1], 1.0f)) < 1e-6f);
+        CHECK(harness_seen.clears == clears + 2u);
+        states_in_table_order(SYS_PIPELINE_STATES);
+    }
+    Sys_VideoSetBootFont(NULL);
+}
+
 static void failures(void) {
     char error[512];
     harness_reset();
@@ -217,6 +241,7 @@ int main(void) {
     progress_range();
     extraction();
     stops();
+    rotation();
     failures();
     init_survives_a_failed_prewarm();
     harness_end();

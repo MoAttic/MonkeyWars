@@ -27,6 +27,13 @@ Shared_ParticleLighting *Preview_StageLight(void);
 Shared_ParticleLighting *Preview_BayLight(void);
 
 /**
+ * Gives the light record of an attack of a body on Weapon Select: the light of every preview with a fill twice as strong and the
+ * edge of a fighter. Its dark hide would sink into the page under the fill of the steel, and the key keeps its highlights.
+ * @return The record, which lives as long as the game. A draw only reads it.
+ */
+Shared_ParticleLighting *Preview_AttackLight(void);
+
+/**
  * Gives where a model stands in its spin.
  * @param rate Radians of the turn and of the wobble in one unit of time.
  * @param time Units of time since the spin started, 0 or more.

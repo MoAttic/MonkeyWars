@@ -37,6 +37,7 @@ void Menu_PlaceModel(struct MenuModelItem *item, s32 model, f32 scale, CVector3 
 typedef struct MenuModelLook {
     uint32_t pack_key; /* the key of an adopted pack model, 0 for the model the item names */
     int32_t face;      /* which image of its materials a pack model shows, from 0 */
+    bool attack;       /* the model is an attack of a body, which is drawn under the light of one */
 } MenuModelLook;
 
 /**

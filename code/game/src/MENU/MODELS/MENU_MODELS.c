@@ -77,9 +77,10 @@ extern s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTrans
 extern void Frontend_SetPreviewRotation(MenuModelItem *item, CVector3 rotation);
 extern void Frontend_SetPreviewRotationSpeed(MenuModelItem *item, CVector3 speed);
 extern void Preview_DrawMenuModelItem(MenuModelItem *item);
+extern void Preview_DrawMenuAttackItem(MenuModelItem *item);
 extern void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey, int32_t face);
 extern bool Preview_MenuModelBound(const MenuModelItem *item, MwuiRect *out);
-extern bool Preview_MenuModelSize(const MenuModelItem *item, f32 *size, f32 *middle);
+extern bool Preview_MenuModelSize(const MenuModelItem *item, f32 *width, f32 *height, f32 *middle);
 extern void Pools_ResetActorPools(void *, s32);
 extern void Player_InitializePlayerPool(void *, s32, s32);
 extern s32 Track_RequestTrackByKey(s32);
@@ -119,8 +120,13 @@ static constexpr int ARENA_AHEAD_FRAMES = 6;
 /** The turning pack weapon of each seat of the loadout page and the one of a trial reward. The longest side of a model fills
  * this much of the row of a seat, in the units of the item table, at a scale of 1. */
 static constexpr f32 ARMS_SIDE = 13.0f;
-/** A cartridge item whose longest side at ITEM_SCALE is under this is made in another unit than the guns, which keep that scale. */
+/** A cartridge item whose longest side at ITEM_SCALE is under this is made in another unit than the guns, which keep that scale. It is an
+ * attack of a body. */
 static constexpr f32 ITEM_LEAST = ARMS_SIDE / 4.0f;
+/** The box an attack of a body is fitted into: as tall as the side of a pack weapon and twice as wide, which the room between the
+ * consoles holds. A long thin one takes the width and a compact one stops at the height of its row. */
+static constexpr f32 ATTACK_WIDE = 2.0f * ARMS_SIDE;
+static constexpr f32 ATTACK_TALL = ARMS_SIDE;
 static constexpr f32 ARMS_ROW = 15.0f;
 static constexpr f32 ARMS_REWARD_SIDE = 60.0f;
 static struct ArmsItem {
@@ -232,6 +238,8 @@ void Menu_DrawModelIn(MenuModelItem *item, MwuiRect page, float w, float h, Menu
     g_selectPreviewState = (R_ModelState){.preview = true, .overlay = true, .solid = solid, .slides = slides, .owner = 1};
     if (look.pack_key != 0) {
         Preview_DrawMenuPackModel(item, look.pack_key, look.face);
+    } else if (look.attack) {
+        Preview_DrawMenuAttackItem(item);
     } else {
         Preview_DrawMenuModelItem(item);
     }
@@ -400,21 +408,28 @@ static void draw_pack_weapon(void) {
 /**
  * Frames the model of the cartridge that an item names now. The guns stand at ITEM_SCALE, so each keeps its size beside the others.
  * The attacks of a body are made in a far larger unit and would be a speck there, so a model too small to read is measured and
- * fitted to the side of a pack weapon, with its middle on the row of its seat.
+ * fitted to the box of an attack, with its middle on the row of its seat. The width and the height are fitted each for itself, or
+ * a thin tail would leave the body of a long one small.
  * @param item The item of a seat.
  * @param corner The corner of the seat.
+ * @return True for an attack of a body.
  */
-static void frame_item(MenuModelItem *item, s32 corner) {
-    f32 size = 0.0f, middle = 0.0f;
+static bool frame_item(MenuModelItem *item, s32 corner) {
+    f32 width = 0.0f, height = 0.0f, middle = 0.0f;
 
     item->scale = (CVector3){ITEM_SCALE, ITEM_SCALE, ITEM_SCALE};
     item->position = (CVector3){0.0f, k_item_y[corner], ITEM_DEPTH};
-    if (!Preview_MenuModelSize(item, &size, &middle) || !(size > 0.0f) || size >= ITEM_LEAST) {
-        return;
+    if (!Preview_MenuModelSize(item, &width, &height, &middle)) {
+        return false;
     }
-    const f32 fit = ARMS_SIDE / size;
+    const f32 longest = fmaxf(width, height);
+    if (!(longest > 0.0f) || longest >= ITEM_LEAST) {
+        return false;
+    }
+    const f32 fit = fminf(ATTACK_WIDE / width, ATTACK_TALL / height);
     item->scale = (CVector3){ITEM_SCALE * fit, ITEM_SCALE * fit, ITEM_SCALE * fit};
     item->position.y -= middle * fit;
+    return true;
 }
 
 /** Draws the one item of the loadout page: the one under the cursor of the player whose turn it is, or that player's fixed kit. */
@@ -439,8 +454,8 @@ static void draw_loadout_items(void) {
                 continue;
             }
             MenuModelItem *badge = (MenuModelItem *)(void *)g_equipmentAndResultsScreen->badges[player];
-            frame_item(badge, i);
-            Menu_DrawModelIn(badge, picture, (float)target_w, (float)target_h, (MenuModelLook){0}, true, false);
+            const bool attack = frame_item(badge, i);
+            Menu_DrawModelIn(badge, picture, (float)target_w, (float)target_h, (MenuModelLook){.attack = attack}, true, false);
         }
     }
 }

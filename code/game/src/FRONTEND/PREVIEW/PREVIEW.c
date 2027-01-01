@@ -128,8 +128,9 @@ static void stand_item(const MenuModelItem *item, bool spins, Matrix *matrix) {
  * @param item The model item, which places and turns it.
  * @param packKey The key of an adopted pack model, 0 for the model the item names.
  * @param face Which image of its materials a pack model shows, from 0.
+ * @param light The light of the preview that falls on it.
  */
-static void DrawMenuItem(MenuModelItem *item, uint32_t packKey, int32_t face) {
+static void DrawMenuItem(MenuModelItem *item, uint32_t packKey, int32_t face, Shared_ParticleLighting *light) {
  Matrix matrix;
  s32 model;
  s32 saved;
@@ -151,10 +152,10 @@ static void DrawMenuItem(MenuModelItem *item, uint32_t packKey, int32_t face) {
   Geometry_PreviewOwner(item);
   if (packKey != 0) {
    Geometry_BeginModelBatch();
-   Geometry_QueueKey(packKey,item->matrices+buffer,0,Preview_StageLight(),NULL,face,false,0,0);
+   Geometry_QueueKey(packKey,item->matrices+buffer,0,light,NULL,face,false,0,0);
   } else {
    model=Scene_GetIndexedModelResource(&g_world,item->model);Geometry_BeginModelBatch();
-   Geometry_QueueDirectModel(model,item->matrices+buffer,Preview_StageLight(),0,item->flags);
+   Geometry_QueueDirectModel(model,item->matrices+buffer,light,0,item->flags);
   }
   Geometry_FlushModelBatch();Geometry_PreviewOwner(NULL);
  }
@@ -162,11 +163,15 @@ static void DrawMenuItem(MenuModelItem *item, uint32_t packKey, int32_t face) {
 }
 
 void Preview_DrawMenuModelItem(MenuModelItem *item) {
- DrawMenuItem(item, 0, 0);
+ DrawMenuItem(item, 0, 0, Preview_StageLight());
+}
+
+void Preview_DrawMenuAttackItem(MenuModelItem *item) {
+ DrawMenuItem(item, 0, 0, Preview_AttackLight());
 }
 
 void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey, int32_t face) {
- DrawMenuItem(item, packKey, face);
+ DrawMenuItem(item, packKey, face, Preview_StageLight());
 }
 
 /**
@@ -199,13 +204,14 @@ static bool sweep_item(const MenuModelItem *item, ModelSweep *sweep, Matrix *sto
  return true;
 }
 
-bool Preview_MenuModelSize(const MenuModelItem *item, f32 *size, f32 *middle) {
+bool Preview_MenuModelSize(const MenuModelItem *item, f32 *width, f32 *height, f32 *middle) {
  Matrix stood;
  ModelSweep sweep;
  if (!sweep_item(item, &sweep, &stood) || !(sweep.high >= sweep.low)) {
   return false;
  }
- *size = fmaxf(2.0f * sweep.radius, sweep.high - sweep.low);
+ *width = 2.0f * sweep.radius;
+ *height = sweep.high - sweep.low;
  *middle = 0.5f * (sweep.low + sweep.high) - stood.m[13];
  return true;
 }

@@ -93,6 +93,20 @@ static void check_bay_light(void) {
     Test_Check(bay->rimDirection[0] > 0 && bay->rimDirection[1] > 0 && bay->rimDirection[2] < 0, "from behind, above and the left");
 }
 
+/** An attack of a body keeps the key of every preview, so its highlights stay, with a fill twice as strong and the edge of a fighter. */
+static void check_attack_light(void) {
+    const Shared_ParticleLighting *light = Preview_StageLight(), *attack = Preview_AttackLight();
+    Test_Check(memcmp(attack->diffuse, light->diffuse, 3) == 0 && memcmp(attack->direction, light->direction, 3) == 0 &&
+                   memcmp(attack->rimDirection, light->rimDirection, 3) == 0,
+               "an attack keeps the key and the way of the edge");
+    for (int i = 0; i < 3; ++i) {
+        Test_Check(attack->ambient[i] == 2 * light->ambient[i] && attack->ambientCopy[i] == attack->ambient[i],
+                   "its fill is twice as strong");
+    }
+    Test_Check(attack->rim == Preview_BayLight()->rim && attack->rim > light->rim, "and its edge is that of a fighter");
+    Test_Check(light->ambient[0] == 62, "the light of the others is left as it is");
+}
+
 /** Ticks of a rate stand after three seconds where one step of three seconds stands. */
 static int check_ticks(const TestMatrixRate *rate, void *user) {
     PreviewSpinState state = {0};
@@ -171,6 +185,7 @@ static void check_item(void) {
 int main(void) {
     check_light();
     check_bay_light();
+    check_attack_light();
     Test_Check(TestMatrix_EachRate(check_ticks, NULL) == 0 && TestMatrix_EachRate(check_pictures, NULL) == 0, "every rate");
     check_refusals();
     const PreviewSpinPose pose = Preview_StageSpin(k_rate, 100.0);

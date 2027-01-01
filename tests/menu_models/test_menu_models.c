@@ -76,9 +76,10 @@ static int s_arms_draws, s_arms_placed;
 static bool s_weapon_draw; /* a pack weapon is being drawn */
 static CVector3 s_turn, s_spin, s_scale;
 
-/* The mesh of the cartridge that the loadout page turns, in its own unit: its longest side, and how far its middle stands over its
- * origin. A longest side of 0 is a mesh that is not loaded. */
-static f32 s_mesh_side, s_mesh_middle;
+/* The mesh of the cartridge that the loadout page turns, in its own unit: the width it sweeps, its height, and how far its middle
+ * stands over its origin. A width of 0 is a mesh that is not loaded. */
+static f32 s_mesh_width, s_mesh_height, s_mesh_middle;
+static bool s_attack_light; /* the last model was drawn as the attack of a body */
 static CVector3 s_item_scale, s_item_position; /* how the last model was drawn */
 
 s32 Equip_PackWeaponShown(s32 player) {
@@ -264,6 +265,12 @@ float UI_MatchEmblemShare(void) {
 
 void Preview_DrawMenuModelItem(MenuModelItem *item);
 
+void Preview_DrawMenuAttackItem(MenuModelItem *item);
+void Preview_DrawMenuAttackItem(MenuModelItem *item) {
+    Preview_DrawMenuModelItem(item);
+    s_attack_light = true;
+}
+
 void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t key, int32_t face) {
     Test_Check(key == ARMS_KEY && face == 0, "a pack weapon is drawn by its key");
     ++s_arms_draws;
@@ -304,6 +311,7 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
     const MwuiRect page = s_top == UI_SELECT_OWNER_EQUIPMENT ? item_picture() : page_of_window();
     const float w = (float)s_width, h = (float)s_height, slack = 1e-5f * fmaxf(w, h) + 1e-3f;
 
+    s_attack_light = false;
     s_item_scale = item->scale;
     s_item_position = item->position;
     if (s_top == RESULTS_OWNER_PREVIEW) {
@@ -1079,22 +1087,25 @@ static void check_flight(void) {
     memset(&g_gameSettings.playerSettings[1], 0, sizeof g_gameSettings.playerSettings[1]);
 }
 
-bool Preview_MenuModelSize(const MenuModelItem *item, f32 *size, f32 *middle);
-bool Preview_MenuModelSize(const MenuModelItem *item, f32 *size, f32 *middle) {
-    if (!(s_mesh_side > 0.0f)) {
+bool Preview_MenuModelSize(const MenuModelItem *item, f32 *width, f32 *height, f32 *middle);
+bool Preview_MenuModelSize(const MenuModelItem *item, f32 *width, f32 *height, f32 *middle) {
+    if (!(s_mesh_width > 0.0f)) {
         return false;
     }
-    *size = item->scale.x * s_mesh_side;
+    *width = item->scale.x * s_mesh_width;
+    *height = item->scale.y * s_mesh_height;
     *middle = item->scale.y * s_mesh_middle;
     return true;
 }
 
 /**
- * Draws the item of every seat of the loadout page and checks how large it stands and where its middle is.
- * @param side The longest side it has to have, in the units of the menu camera.
- * @param centred True when its middle has to stand on the row of its seat, false when its origin does.
+ * Draws the item of every seat of the loadout page and checks how large it stands, where its middle is and under which light.
+ * @param width The width it has to sweep, in the units of the menu camera.
+ * @param height The height it has to have.
+ * @param attack True for the attack of a body, whose middle stands on the row of its seat and which has the light of one. Any other
+ * model has its origin there.
  */
-static void check_framed(float side, bool centred) {
+static void check_framed(float width, float height, bool attack) {
     static const float rows[SELECT_CORNERS] = {28.0f, 12.0f, -3.0f, -18.0f};
     static EquipmentScreen equipment;
     EquipmentScreen *const open = g_equipmentAndResultsScreen; /* the page of the other checks */
@@ -1106,11 +1117,13 @@ static void check_framed(float side, bool centred) {
         for (int frame = 0; frame < 2; frame++) {
             s_draws = 0;
             Menu_DrawModels();
-            const float middle = s_item_position.y + (centred ? s_item_scale.y * s_mesh_middle : 0.0f);
+            const float middle = s_item_position.y + (attack ? s_item_scale.y * s_mesh_middle : 0.0f);
             Test_Check(s_draws == 1, "the fixed kit of the seat is drawn");
-            Test_Check(fabsf(s_item_scale.x * s_mesh_side - side) < 1e-3f, "its weapon stands at its size, at every frame");
+            Test_Check(fabsf(s_item_scale.x * s_mesh_width - width) < 1e-3f, "its weapon stands at its width, at every frame");
+            Test_Check(fabsf(s_item_scale.y * s_mesh_height - height) < 1e-3f, "and at its height");
             Test_Check(s_item_scale.x == s_item_scale.y && s_item_scale.y == s_item_scale.z, "and keeps its shape");
             Test_Check(fabsf(middle - rows[seat]) < 1e-3f && s_item_position.z == -100.0f, "on the row of its seat");
+            Test_Check(s_attack_light == attack, "only the attack of a body has the light of one");
         }
     }
     g_equipmentAndResultsScreen = open;
@@ -1118,26 +1131,35 @@ static void check_framed(float side, bool centred) {
 
 /**
  * The claw of the Raptor and the bite of the Mites are made in a unit about 33 times that of the guns, which the reward page shows by its
- * scales of 0.3 and 0.009. At the one scale of the guns they were specks. A gun keeps the scale of the cartridge.
+ * scales of 0.3 and 0.009. At the one scale of the guns they were specks. Fitted by its longest side into a square, a long and thin
+ * claw stayed half as tall as its room. An attack takes a box twice as wide as it is tall. A gun keeps the scale of the cartridge.
  */
 static void check_item_sizes(void) {
     static const struct {
-        float side, middle;
-    } attacks[] = {{110.0f, 83.0f}, {60.0f, 40.0f}, {900.0f, -20.0f}, {1.0f, 0.0f}};
-    static const float guns[] = {3700.0f, 1900.0f, 940.0f};
+        float width, height, middle, wide, tall; /* the mesh, and the size it has to stand at */
+    } attacks[] = {{149.0f, 75.0f, 40.0f, 25.82667f, 13.0f},  /* the shape of the claw: twice as long as it was */
+                   {300.0f, 60.0f, 10.0f, 26.0f, 5.2f},       /* longer still: the width stops it */
+                   {110.0f, 100.0f, 83.0f, 14.3f, 13.0f},     /* compact: its height stops it */
+                   {20.0f, 200.0f, -20.0f, 1.3f, 13.0f},      /* upright */
+                   {1.0f, 0.0f, 0.0f, 26.0f, 0.0f}};          /* flat */
+    static const struct {
+        float width, height;
+    } guns[] = {{3700.0f, 900.0f}, {1900.0f, 700.0f}, {940.0f, 300.0f}, {500.0f, 940.0f}};
     s_top = UI_SELECT_OWNER_EQUIPMENT;
     for (size_t i = 0; i < sizeof attacks / sizeof attacks[0]; i++) {
-        s_mesh_side = attacks[i].side;
+        s_mesh_width = attacks[i].width;
+        s_mesh_height = attacks[i].height;
         s_mesh_middle = attacks[i].middle;
-        check_framed(13.0f, true);
+        check_framed(attacks[i].wide, attacks[i].tall, true);
     }
     for (size_t i = 0; i < sizeof guns / sizeof guns[0]; i++) {
-        s_mesh_side = guns[i];
+        s_mesh_width = guns[i].width;
+        s_mesh_height = guns[i].height;
         s_mesh_middle = 200.0f;
-        check_framed(0.0035f * guns[i], false);
+        check_framed(0.0035f * guns[i].width, 0.0035f * guns[i].height, false);
     }
-    s_mesh_side = s_mesh_middle = 0.0f;
-    check_framed(0.0f, false);
+    s_mesh_width = s_mesh_height = s_mesh_middle = 0.0f;
+    check_framed(0.0f, 0.0f, false);
     Test_Check(s_item_scale.x == 0.0035f, "a mesh that is not loaded yet is not measured");
 }
 

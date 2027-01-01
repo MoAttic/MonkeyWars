@@ -11,6 +11,8 @@
 /** The steel light of the previews, 0 to 255: a neutral key, a dark cool fill and the strength of the edge from behind. Every gun and
  * every fighter keeps the colours of its own art under it. The light behind is cool in the shader (behind_light in triangle.frag). */
 static constexpr u8 k_key[3] = {186, 189, 194}, k_fill[3] = {62, 68, 79};
+/** The fill of an attack of a body, twice that of the steel. */
+static constexpr u8 k_attack_fill[3] = {124, 136, 158};
 static constexpr u8 EDGE_ITEM = 200, EDGE_FIGHTER = 255;
 /** The way to the light behind a preview: above, a little behind and at the left of the picture. */
 static constexpr s8 k_edge[3] = {42, 74, -84};
@@ -40,6 +42,16 @@ Shared_ParticleLighting *Preview_StageLight(void) {
 Shared_ParticleLighting *Preview_BayLight(void) {
     static Shared_ParticleLighting record;
     record = *Preview_StageLight();
+    record.rim = EDGE_FIGHTER;
+    return &record;
+}
+
+Shared_ParticleLighting *Preview_AttackLight(void) {
+    static Shared_ParticleLighting record;
+    record = *Preview_StageLight();
+    for (int i = 0; i < 3; ++i) {
+        record.ambient[i] = record.ambientCopy[i] = k_attack_fill[i];
+    }
     record.rim = EDGE_FIGHTER;
     return &record;
 }

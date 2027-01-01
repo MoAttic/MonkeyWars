@@ -14,6 +14,7 @@
 #include "COMMON/WORLD.H"
 #include "FRONTEND/PREVIEW/PREVIEW.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/PREVIEW_STAGE.H"
 #include "assets/pack_model.h"
 #include "motech/status.h"
 #include "renderer/r_model.h"
@@ -38,6 +39,7 @@ static bool s_absent;         /* the model is not loaded yet */
 static float s_projection[16]; /* the camera of the last draw */
 static float s_matrix[16];     /* the matrix of the last draw */
 static int s_draws;
+static const void *s_light; /* the light of the last draw */
 
 _Noreturn void G_Fatal(const char *format, ...) {
     (void)format;
@@ -74,7 +76,7 @@ void Geometry_QueueDirectModel(s32 model, void *matrix, void *lights, s32 textur
 void Geometry_QueueDirectModel(s32 model, void *matrix, void *lights, s32 textures, s32 variation) {
     (void)model;
     (void)matrix;
-    (void)lights;
+    s_light = lights;
     (void)textures;
     (void)variation;
     ++s_draws;
@@ -171,7 +173,8 @@ static void check_page(MwuiRect page, float lean) {
 static void check_size(float scale, float y, float yaw) {
     MenuModelItem item = {.scale = {scale, scale, scale}, .position = {0.0f, y, -100.0f}, .rotation = {0.0f, yaw, 0.0f},
                           .speed = {0.0f, 5.0f, 0.0f}, .model = MODEL};
-    float radius = 0.0f, low = INFINITY, high = -INFINITY, size = 0.0f, middle = 0.0f;
+    float radius = 0.0f, low = INFINITY, high = -INFINITY, width = 0.0f, height = 0.0f,
+          middle = 0.0f;
     g_gameLoopFrameCount = 11;
     Preview_DrawMenuModelItem(&item);
     for (int i = 0; i < CORNERS; i++) {
@@ -181,10 +184,25 @@ static void check_size(float scale, float y, float yaw) {
         low = fminf(low, at[1]);
         high = fmaxf(high, at[1]);
     }
-    const float side = fmaxf(2.0f * radius, high - low), slack = 1e-3f * side;
-    Test_Check(Preview_MenuModelSize(&item, &size, &middle), "a model that is there has a size");
-    Test_Check(fabsf(size - side) < slack, "the size is the longer of the width it sweeps and its height");
+    const float slack = 1e-3f * fmaxf(2.0f * radius, high - low);
+    Test_Check(Preview_MenuModelSize(&item, &width, &height, &middle), "a model that is there has a size");
+    Test_Check(fabsf(width - 2.0f * radius) < slack, "its width is the one it sweeps");
+    Test_Check(fabsf(height - (high - low)) < slack, "and its height is its own");
     Test_Check(fabsf(middle - (0.5f * (low + high) - y)) < slack, "its middle is told from its origin");
+}
+
+/** Draws an item as a model and as the attack of a body, which differ in the light alone. */
+static void check_lights(void) {
+    static MenuModelItem item;
+    item = (MenuModelItem){.scale = {0.3f, 0.3f, 0.3f}, .position = {0.0f, 0.0f, -100.0f}, .speed = {0.0f, 5.0f, 0.0f}, .model = MODEL};
+    Preview_DrawMenuModelItem(&item);
+    Test_Check(s_light == Preview_StageLight(), "a model has the light of every preview");
+    float matrix[16];
+    memcpy(matrix, s_matrix, sizeof matrix);
+    const int draws = s_draws;
+    Preview_DrawMenuAttackItem(&item);
+    Test_Check(s_draws == draws + 1 && memcmp(matrix, s_matrix, sizeof matrix) == 0, "the attack of a body stands where a model does");
+    Test_Check(s_light == Preview_AttackLight() && s_light != Preview_StageLight(), "under the light of an attack");
 }
 
 int main(void) {
@@ -195,6 +213,7 @@ int main(void) {
         check_page(pages[i], 25.0f);
     }
     Test_Check(s_draws == TURNS * 2 * (int)(sizeof pages / sizeof pages[0]), "each turn is drawn");
+    check_lights();
 
     static const float scales[] = {0.0035f, 0.1f, 0.3f};
     for (size_t i = 0; i < sizeof scales / sizeof scales[0]; i++) {
@@ -202,19 +221,19 @@ int main(void) {
         check_size(scales[i], -18.0f, 45.0f);
     }
 
-    float size = 5.0f, middle = 6.0f;
+    float width = 5.0f, height = 7.0f, middle = 6.0f;
     MwuiRect kept = {1.0f, 2.0f, 3.0f, 4.0f};
     MenuModelItem item = {.scale = {1.0f, 1.0f, 1.0f}, .position = {0.0f, 0.0f, -50.0f}, .model = -1};
     Test_Check(!Preview_MenuModelBound(&item, &kept), "an item with no model has no room");
-    Test_Check(!Preview_MenuModelSize(&item, &size, &middle), "and no size");
+    Test_Check(!Preview_MenuModelSize(&item, &width, &height, &middle), "and no size");
     item.model = MODEL;
     s_absent = true;
     Test_Check(!Preview_MenuModelBound(&item, &kept), "nor has a model that is not loaded");
-    Test_Check(!Preview_MenuModelSize(&item, &size, &middle), "which has no size either");
+    Test_Check(!Preview_MenuModelSize(&item, &width, &height, &middle), "which has no size either");
     s_absent = false;
     item.speed.x = 1.0f;
     Test_Check(!Preview_MenuModelBound(&item, &kept), "nor one that tips over");
-    Test_Check(!Preview_MenuModelSize(&item, &size, &middle) && size == 5.0f && middle == 6.0f, "whose size is left alone");
+    Test_Check(!Preview_MenuModelSize(&item, &width, &height, &middle) && width == 5.0f && height == 7.0f && middle == 6.0f, "whose size is left alone");
     Test_Check(kept.x0 == 1.0f && kept.y1 == 4.0f, "and a refusal leaves the box alone");
     return 0;
 }

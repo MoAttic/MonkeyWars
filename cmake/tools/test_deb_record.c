@@ -10,10 +10,11 @@
 #include "deb_record.c"
 #undef main
 
-#define RECORD                                                                                     \
+#define BARE_RECORD                                                                                \
     "{\"Name\":\"MonkeyWars\",\"Kind\":\"Program\",\"Command\":["                                  \
     "\"/usr/lib/games/monkeywars/launch\"],\"Instances\":\"Shared\",\"HostGamepads\":true,"        \
-    "\"Summary\":\"A port.\",\"Art\":{\"Portrait\":\"/usr/share/pixmaps/monkeywars-cover.png\"}}"
+    "\"Summary\":\"A port.\",\"Art\":{\"Portrait\":\"/usr/share/pixmaps/monkeywars-cover.png\"}"
+#define RECORD BARE_RECORD ",\"Category\":\"Games\"}"
 #define EXEC "[Desktop Entry]\nExec=/usr/lib/games/monkeywars/launch\n"
 
 static const unsigned char cover[] = {0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a,
@@ -178,6 +179,8 @@ static void check_files(void) {
     refused("differs from the checkout");
     record = RECORD;
     refused_in_both(&record, "checkout/packaging/linux/monkeywars.json", "{\"Name\":\"Other\"}",
+                    "screencast declaration");
+    refused_in_both(&record, "checkout/packaging/linux/monkeywars.json", BARE_RECORD "}",
                     "screencast declaration");
     refused_in_both(&desktop, "checkout/packaging/linux/monkeywars.desktop",
                     "Exec=/usr/bin/other\n", "the Exec line");

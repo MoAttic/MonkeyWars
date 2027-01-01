@@ -82,7 +82,8 @@ static bool valid_summary(Com_Json *value) {
 static bool valid_identity(Com_Json *app) {
     return equal(Com_JsonMember(app, "Name"), "MonkeyWars") &&
            equal(Com_JsonMember(app, "Kind"), "Program") &&
-           equal(Com_JsonMember(app, "Instances"), "Shared");
+           equal(Com_JsonMember(app, "Instances"), "Shared") &&
+           equal(Com_JsonMember(app, "Category"), "Games");
 }
 
 static bool valid_command(Com_Json *command) {

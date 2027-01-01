@@ -15,6 +15,7 @@
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
 #include "COMMON/ROUND_STATE_VARIANTS.H"
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
+#include "ONSCRN/HUD_DRAW.H"
 #include "RENDER/TIMED_SESSION_TRANSITIONS.H"
 #include "ENGINE/GAMEFLOW/DRAWSESSIONWITHATTRACTTIMEOUT.H"
 
@@ -69,6 +70,15 @@ extern void BeginModeTransition(GameSession *session, s32 targetMode);
 extern void DrawSessionFade(struct GameSession *session);
 extern void Frontend_EndAttractDemo(void);
 
+/* Steps the world of a match and draws its views on a tick a picture shows. The world is drawn once a picture. */
+static void run_world(void) {
+    Scene_StepWorld(&g_world);
+    if (!Hud_FrameUnseen()) {
+        Scene_DrawWorld(&g_world);
+    }
+    Scene_FinishWorld(&g_world);
+}
+
 static void ReturnFromAttract(GameSession *session) {
     Frontend_EndAttractDemo();
     G_SequenceEnd();
@@ -112,9 +122,7 @@ void DrawSessionWithAttractTimeout(void *session) {
             }
         }
     }
-    Scene_StepWorld(&g_world);
-    Scene_DrawWorld(&g_world);
-    Scene_FinishWorld(&g_world);
+    run_world();
     OnScreen_DrawStatusBars(&state->hud);
     /* Only us-rev1 makes this call: us, eu, eu-x and de go straight on to DrawSessionFade, two
        instructions shorter, as each cartridge's own bytes show. */
@@ -187,9 +195,7 @@ void Session_DrawSessionWithRoundTimeout(GameSession *session) {
             }
         }
     }
-    Scene_StepWorld(&g_world);
-    Scene_DrawWorld(&g_world);
-    Scene_FinishWorld(&g_world);
+    run_world();
     OnScreen_DrawStatusBars(&session->hud);
 #ifdef VERSION_US_REV1
     Tengine_UpdateArtsendTexturePreview();

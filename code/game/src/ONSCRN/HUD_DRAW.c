@@ -142,6 +142,10 @@ void Hud_FramesUnseen(bool unseen) {
     s_unseen = unseen;
 }
 
+bool Hud_FrameUnseen(void) {
+    return s_openUnseen;
+}
+
 void Hud_FrameOpen(void) {
     uint32_t targetW = 0;
     uint32_t targetH = 0;

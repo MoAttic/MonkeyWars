@@ -29,6 +29,13 @@ void Hud_FrameOpen(void);
 void Hud_FramesUnseen(bool unseen);
 
 /**
+ * Tells whether the frame opened last is one no picture shows, so its views need no draw.
+ *
+ * @return True from the open of such a frame until the next open.
+ */
+bool Hud_FrameUnseen(void);
+
+/**
  * Closes the open HUD pass. The recorded frame stays open until Hud_FrameFinish or Hud_FrameDiscard.
  */
 void Hud_FrameClose(void);

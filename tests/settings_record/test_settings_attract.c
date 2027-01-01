@@ -121,7 +121,10 @@ int UI_ScreenOpen(int owner)
 void R_InterpGlobalReset(void) {}
 void Frontend_RequestScreenMode(s32 value) { (void)value; }
 void Scene_StepWorld(void *world) { (void)world; }
-void Scene_DrawWorld(void *world) { (void)world; }
+static bool s_unseen;
+static int s_draws;
+bool Hud_FrameUnseen(void) { return s_unseen; }
+void Scene_DrawWorld(void *world) { (void)world; ++s_draws; }
 void Scene_FinishWorld(void *world) { (void)world; }
 void OnScreen_DrawStatusBars(void *hud) { (void)hud; }
 void Tengine_UpdateArtsendTexturePreview(void) {}
@@ -217,6 +220,11 @@ static void check_draw(void)
     s_press = true;
     draw(session, 700.0f, 1);
     Test_Check(session->mode == MATCH_MODE && s_press && s_boots == 0, "a played match has no attract end");
+    Test_Check(s_draws == 1, "a tick a picture shows draws the world");
+    s_unseen = true;
+    draw(session, 700.0f, 0);
+    Test_Check(s_draws == 1, "a tick no picture shows draws no world");
+    s_unseen = false;
 
     session = start(MATCH_MODE, 1);
     draw(session, 29.0f, 1);

@@ -232,7 +232,6 @@ extern s32 Scene_CompareDistanceDescending(void *, void *);
 typedef struct SortEntry { void * object; f32 distance; } SortEntry;
 extern void Gsky_GetObjectPositionAt260(void *, void *);
 #include "ANIM/PPDECOM_SELECTIONSORTRANGE.H"
-extern void Statinst_DrawForGameMode(void *);
 extern void Simple_DrawCachedModel(void *);
 extern void Gobjinst_DrawVisibleCachedActor(void *, void *);
 /* Draws a world's scene objects back to front: then
@@ -304,9 +303,6 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     for (i = 0; i < count; i++) {
         object = ((LevelActor *)(entries[i].object));
         switch (object->kind) {
-        case 0:
-            Statinst_DrawForGameMode(object);
-            break;
         case 3:
             Simple_DrawCachedModel(object);
             break;

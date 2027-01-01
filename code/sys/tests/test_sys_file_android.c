@@ -41,6 +41,7 @@ int main(void) {
                "the user folders stand in the app storage");
     Sys_Shutdown();
 
+    environment = SDL_GetEnvironment(); /* the shutdown freed the one before */
     Test_Check(SDL_SetEnvironmentVariable(environment, "HOME", "/", true) && Sys_PathsInit("monkeywars") &&
                    !strcmp(Sys_UserPath(SYS_PATH_DATA), "sys_test_android_files"),
                "a home names nothing on Android");

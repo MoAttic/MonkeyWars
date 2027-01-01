@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "packaging/native/inst_shimmy.h"
 #include "packaging/native/inst_icon.h"
+#include "packaging/native/inst_portable.h"
 #include "packaging/native/inst_version.h"
 #include "qcommon/com_opaque.h"
 #include "shimmy/desktop.h"
@@ -53,8 +54,10 @@ const uint8_t *inst_shimmy_icon_png(size_t *size) {
     return glow_icon.png;
 }
 
+/* The folder of portable play is kept in a standard install too: a setup that leaves portable mode moves nothing out of it. */
 const char *const inst_shimmy_preserved[] = {
-    "roms", "games", "overrides", "mods", "packs", "downloads", "config", "saves", "logs", "crashes",
+    "roms",   "games", "overrides", "mods",    "packs",           "downloads",
+    "config", "saves", "logs",      "crashes", INST_PORTABLE_USER,
 };
 const size_t inst_shimmy_preserved_count =
     sizeof inst_shimmy_preserved / sizeof inst_shimmy_preserved[0];

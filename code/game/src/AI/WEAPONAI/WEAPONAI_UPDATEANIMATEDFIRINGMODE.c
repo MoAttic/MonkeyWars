@@ -262,7 +262,8 @@ void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState
     Weaponai_UpdateSpin(player, fireState);
     player->spinStep = (s32)player->spin;
     player->spinBuild = g_gameFrameCounter;
-    if (Game_AuthoredFrameDue()) {
+    player->spinStepped = Game_TimerStep(&player->spinSeconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / 30.0f);
+    if (player->spinStepped) {
         player->spinFrame = (player->spinFrame + player->spinStep) % WEAPON_BLADE_IMAGES;
     }
     if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !((u32)actor->flags & 0x400u)) {

@@ -215,7 +215,7 @@ static R_ImagePlay blade_play(const SharedPlayer *player) {
         return (R_ImagePlay){0};
     }
     /* A round more, so the way over the wrap starts below it. */
-    R_ImagePlay play = Image_PlayCounted(player->spinFrame + WEAPON_BLADE_IMAGES, player->spinStep, &first);
+    R_ImagePlay play = Image_PlayCounted(player->spinFrame + WEAPON_BLADE_IMAGES, player->spinStep, player->spinStepped, &first);
     for (s32 i = 0; i < 3; i++) {
         play.images[i] = (u32)((first + i) % WEAPON_BLADE_IMAGES);
     }

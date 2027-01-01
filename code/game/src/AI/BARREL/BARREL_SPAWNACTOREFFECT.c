@@ -94,10 +94,10 @@ extern void Actor_ApplySupportingPlatformMotion(LevelActor *, void *, f32);
 extern f32 Actor_UpdateActorStateAnimation(LevelActor *, Dest *, f32);
 
 /** Runs one actor's state and returns the step its animation takes: none while the actor waits, and else the frame step at
- * the pace of the state. The wait counts authored frames. */
+ * the pace of the state. The wait counts thirtieths of a second. */
 f32 Barrel_UpdateActorController(LevelActor *src, Dest *dst, f32 frameStep) {
     if (dst->pending != 0) {
-        if (Game_AuthoredFrameDue()) {
+        if (Game_TimerStep(&dst->pendingSeconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / 30.0f)) {
             dst->pending--;
         }
         return 0.0f;

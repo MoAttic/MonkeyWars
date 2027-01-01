@@ -98,6 +98,10 @@ struct Dest {
     f32 triggerTime;
     CVector3 platformShake;
     CVector3 tilt; /* turret aim and plane angles; y and z are the path secondary and tertiary angles */
+    f32 pendingSeconds; /* time into the next count of the wait in pending */
+    f32 sendSeconds; /* time into the period between two sends of the attachment effects */
+    u32 sendBuild; /* the built frame that last advanced sendSeconds */
+    u8 sendDue; /* that frame sends */
 };
 
 typedef struct LevelActor LevelActor;

@@ -83,12 +83,39 @@ static void check_tab(void) {
     Test_Check(mirrored, "and is the left one turned around");
 
     Test_Check(UI_ShadeCompose(UI_SHADE_TAB_LIT_LEFT, &lit, &w2, &h2) == MOTECH_OK && w2 == w && h2 == h, "the light covers the tab");
-    const uint8_t *bright = tab_texel(lit, w, 7.5f, MIDDLE + 0.1f), *glow = tab_texel(lit, w, 12.0f, MIDDLE);
+    const uint8_t *bright = tab_texel(lit, w, 7.5f, MIDDLE + 0.1f), *glass = tab_texel(lit, w, 12.0f, MIDDLE);
     Test_Check(bright[3] == 255 && bright[0] > arrow[0] + 60, "the arrow is brighter in it");
-    Test_Check(glow[3] > 0 && glow[0] > glow[2] && tab_texel(lit, w, 7.0f, 1.0f)[3] == 0, "it glows on the glass and leaves the steel");
+    Test_Check(glass[3] == 0 && tab_texel(lit, w, 7.0f, 1.0f)[3] == 0, "it leaves the glass and the steel clear");
     free(tab);
     free(turned);
     free(lit);
+}
+
+/** Tells whether a texel has a solid one within two texels, as the soft edge of a crisp shape does and a halo does not. */
+static bool hugs_solid(const uint8_t *rgba, int w, int h, int x, int y) {
+    for (int row = y - 2; row <= y + 2; row++)
+        for (int column = x - 2; column <= x + 2; column++)
+            if (row >= 0 && row < h && column >= 0 && column < w && rgba[4 * (row * w + column) + 3] == 255)
+                return true;
+    return false;
+}
+
+/** The light of every tab is its bright arrow alone. */
+static void check_lights_are_crisp(void) {
+    static const char *const keys[] = {UI_SHADE_TAB_LIT_LEFT,         UI_SHADE_TAB_LIT_RIGHT, UI_SHADE_TAB_NARROW_LIT_LEFT,
+                                       UI_SHADE_TAB_NARROW_LIT_RIGHT, UI_SHADE_TAB_LIT_UP,    UI_SHADE_TAB_LIT_DOWN};
+    for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
+        uint8_t *lit = nullptr;
+        uint32_t w = 0, h = 0;
+        Test_Check(UI_ShadeCompose(keys[i], &lit, &w, &h) == MOTECH_OK, "the light is made");
+        int solid = 0, halo = 0;
+        for (int at = 0; at < (int)(w * h); at++) {
+            solid += lit[4 * at + 3] == 255;
+            halo += lit[4 * at + 3] > 0 && !hugs_solid(lit, (int)w, (int)h, at % (int)w, at / (int)w);
+        }
+        Test_Check(solid > 0 && halo == 0, "a light has no halo round its arrow");
+        free(lit);
+    }
 }
 
 /** The narrow tab is the same steel and arrow in 8 cells. Nothing of it or of its light passes its edge toward the grid. */
@@ -202,6 +229,7 @@ int main(void) {
     check_pictures();
     check_tab();
     check_narrow_tab();
+    check_lights_are_crisp();
     check_portrait_tile();
     check_glow();
     check_round_glow();

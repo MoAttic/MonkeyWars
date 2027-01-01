@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_glass_shade.c
- * @brief The pictures of the floating glass panel: a worn line that closes with cut corners, a bar with no border and arrows with a glow.
+ * @brief The pictures of the floating glass panel: a worn line that closes with cut corners, a bar with no border and arrows with no halo.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -87,28 +87,25 @@ static void check_bar(void) {
     free(lit.rgba);
 }
 
-/** Two arrows that mirror each other. Under the pointer the gold is brighter and a soft glow comes round it that ends in the picture. */
+/** Two arrows that mirror each other. Under the pointer the gold is brighter and keeps the same crisp edge, with no halo round it. */
 static void check_arrows(void) {
     Picture left = made(GLASS_SHADE_ARROW_LEFT), right = made(GLASS_SHADE_ARROW_RIGHT), lit = made(GLASS_SHADE_ARROW_LIT_LEFT),
             other = made(GLASS_SHADE_ARROW_LIT_RIGHT);
     const float wide = GLASS_ARROW_WIDE + 2.0f * GLASS_ARROW_ROOM, tall = 1.0f + 2.0f * GLASS_ARROW_ROOM;
     Test_Check(fabsf((float)left.w / (float)left.h - wide / tall) < 0.02f && lit.w == left.w && right.h == left.h && other.w == left.w, "all have one shape");
-    int gold = 0, brighter = 0, glows = 0;
+    int gold = 0, brighter = 0;
     for (uint32_t y = 0; y < left.h; y++) {
         for (uint32_t x = 0; x < left.w; x++) {
             const uint8_t *at = left.rgba + 4 * ((size_t)y * left.w + x), *light = lit.rgba + 4 * ((size_t)y * left.w + x);
             Test_Check(right.rgba[4 * ((size_t)y * left.w + left.w - 1 - x) + 3] == at[3] && other.rgba[4 * ((size_t)y * left.w + left.w - 1 - x) + 3] == light[3],
                        "the right one mirrors the left one");
-            const bool edge = x == 0 || y == 0 || x + 1 == left.w || y + 1 == left.h;
-            Test_Check(!edge || light[3] < 12, "the glow ends inside the picture");
+            Test_Check(light[3] == at[3], "the light has the edge of the arrow and no halo");
             gold += at[3] == 255;
             brighter += at[3] == 255 && light[1] > at[1];
-            glows += at[3] == 0 && light[3] > 0;
-            Test_Check(at[3] != 0 || light[3] < 128, "and is subtle");
         }
     }
-    Test_Check(gold > 0 && brighter > gold * 9 / 10 && glows > gold / 2, "it is brighter under the pointer and glows");
-    /* the tip of the left one points left: its gold starts at the room of the glow, in the middle row */
+    Test_Check(gold > 0 && brighter > gold * 9 / 10, "it is brighter under the pointer");
+    /* the tip of the left one points left: its gold starts at the clear room round it, in the middle row */
     const float tip = GLASS_ARROW_ROOM / wide;
     Test_Check(texel_at(&left, tip + 0.08f, 0.5f)[3] == 255 && texel_at(&left, tip + 0.08f, 0.35f)[3] == 0, "the left one points left");
     free(left.rgba);

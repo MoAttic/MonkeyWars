@@ -701,6 +701,32 @@ static void check_player_select_steel(void)
                "with its words, and the frame stands where it stood");
 }
 
+/** Counts the soft glows a tree has for a row, and the pictures that light for the pointer on it. */
+static void count_lights(const MwuiNode *node, int id, int *glows, int *pictures)
+{
+    *glows += node->id == id && node->glow > 0.0f;
+    *pictures += node->id == id && node->kind == MWUI_IMAGE && node->lights == MWUI_LIGHTS_POINTED;
+    for (int i = 0; i < node->child_count; ++i)
+        count_lights(&node->children[i], id, glows, pictures);
+}
+
+/** Under the pointer a hint arrow of name entry lights its own picture, with no glow round it. */
+static void check_name_hint_arrows(void)
+{
+    static const int arrows[] = {PLAYER_ROW_ARROW_UP, PLAYER_ROW_ARROW_DOWN, PLAYER_ROW_ARROW_LEFT, PLAYER_ROW_ARROW_RIGHT};
+    Test_Check(PlayerSelect_Begin(1) == MOTECH_OK, "one player picks");
+    PlayerSelect_State()->panel[0].phase = PLAYER_NAMING;
+    int focus = 0;
+    const MwuiNode *root = PlayerSelect_Build(nullptr, &focus);
+    Test_Check(root != nullptr, "name entry builds");
+    for (size_t i = 0; i < sizeof arrows / sizeof arrows[0]; ++i) {
+        int glows = 0, pictures = 0;
+        count_lights(root, PlayerSelect_Id(0, arrows[i]), &glows, &pictures);
+        Test_Check(glows == 0, "no glow lies behind a hint arrow");
+        Test_Check(pictures == 1, "the pointer lights the arrow itself");
+    }
+}
+
 int main(void)
 {
     static uint8_t font_px[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
@@ -855,6 +881,7 @@ int main(void)
     check_main_cover();
     check_expansions();
     check_player_select_steel();
+    check_name_hint_arrows();
     IN_Shutdown();
     InTest_Destroy();
 

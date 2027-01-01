@@ -8,8 +8,10 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/PLAYER_STORE.H"
+#include "in_life.h"
 #include "in_pak.h"
 #include "in_pak_shelf.h"
+#include "in_plugin.h"
 #include "in_test_support.h"
 #include "motech/status.h"
 #include "test_check.h"
@@ -203,9 +205,12 @@ int main(int argc, char **argv)
         at++;
     }
     Test_Check(at < sizeof cases / sizeof cases[0], "a case is named");
+    Test_Check(InTest_Engine() != nullptr && IN_Plugin().kind == MOTECH_PLUGIN_INPUT, "the Input plugin runs");
     PlayerStore_Open("saves", motech_engine_fs(InTest_Engine()));
     cases[at].run();
     PlayerStore_Close();
+    IN_Shutdown();
+    InTest_Destroy();
     puts("profile identity: ok");
     return 0;
 }

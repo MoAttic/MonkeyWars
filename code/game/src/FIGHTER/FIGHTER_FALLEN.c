@@ -910,7 +910,8 @@ static void fall(SharedPlayer *player, Life *life) {
     fallen->variation = player->actor.renderPass;
     fallen->start_y = player->actor.position0.y;
     fallen->quiet = life->struck ? QUIET_SECONDS : 0.0f;
-    fallen->full = (float)Player_GetMaxHealth(player) / 256.0f;
+    const s32 full = Player_GetMaxHealth(player); /* in 256ths of a point */
+    fallen->full = (float)full / 256.0f;
     fallen->past = fmaxf(life->taken - (float)life->health / 256.0f, 0.0f);
     fallen->records = calloc(count, sizeof *fallen->records);
     fallen->animation = calloc(count, sizeof *fallen->animation);

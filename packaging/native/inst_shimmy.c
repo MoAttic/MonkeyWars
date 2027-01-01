@@ -191,7 +191,7 @@ static bool upgrade_earlier(const ShimmyGameDescriptor *desc, const char *instal
     ShimmyPathEnv env;
     shimmy_paths_env_current(&env);
     return shimmy_paths_resolve_with(desc, install_dir, &env, &paths, err, err_cap) &&
-           inst_upgrade_paks(install_dir, paths.user_dir, err, err_cap) &&
+           inst_upgrade_carry(install_dir, paths.user_dir, err, err_cap) &&
            inst_upgrade_remove_base(install_dir, paths.user_dir, err, err_cap);
 }
 

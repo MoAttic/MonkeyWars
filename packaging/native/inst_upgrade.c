@@ -134,7 +134,7 @@ static bool migrate_pak(const char *from, const char *saves, char *err, size_t c
     return shelve(from, saves, "controller-pak", ".mpk", err, cap);
 }
 
-bool inst_upgrade_paks(const char *install_dir, const char *user_dir, char *err, size_t err_cap) {
+bool inst_upgrade_carry(const char *install_dir, const char *user_dir, char *err, size_t err_cap) {
     char saves[INST_PATH];
     if (!join(saves, user_dir, "saves"))
         return fail(err, err_cap, "Cannot use", user_dir);
@@ -146,7 +146,10 @@ bool inst_upgrade_paks(const char *install_dir, const char *user_dir, char *err,
         if (is_file(pak) && !migrate_pak(pak, saves, err, err_cap))
             return false;
     }
-    return true;
+    char shaders[INST_PATH];
+    if (!join(shaders, install_dir, INST_UPGRADE_STALE_SHADERS))
+        return fail(err, err_cap, "Cannot use", install_dir);
+    return !remove(shaders) || errno == ENOENT || fail(err, err_cap, "Cannot delete", shaders);
 }
 
 static bool is_cartridge_dump(const char *name) {

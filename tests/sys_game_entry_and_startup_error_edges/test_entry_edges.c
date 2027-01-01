@@ -1163,6 +1163,23 @@ static int folders_step(void *context) {
     expect_user((SysOptions){0}, program_dir, launcher, "RECOMPLAUNCHER_DATA beats portable.txt");
     expect_user((SysOptions){.user_dir = chosen}, program_dir, chosen, "--user-dir beats the launcher");
     expect_user((SysOptions){.portable = true}, program_dir, portable, "--portable beats the launcher");
+    Test_Check(!unsetenv("RECOMPLAUNCHER_DATA"), "environment");
+
+    /* A portable zip unpacked over an earlier release: its root pak and shader archive are carried over on the start. */
+    edge_write(portable, "controller-pak.mpk", "marked card");
+    edge_write(program_dir, "fast3d-shaders.o2r", "old shaders");
+    expect_user((SysOptions){.user_dir = chosen}, program_dir, chosen, "--user-dir is no portable start");
+    Test_Check(edge_exists(portable, "controller-pak.mpk") && edge_exists(program_dir, "fast3d-shaders.o2r"),
+               "and leaves the portable folder alone");
+    expect_user((SysOptions){0}, program_dir, portable, "a portable start over an earlier release");
+    Test_Check(!edge_exists(portable, "controller-pak.mpk") && !edge_exists(program_dir, "fast3d-shaders.o2r"),
+               "the root pak and the shader archive are gone");
+    char pak[EDGE_PATH], held[32] = "";
+    edge_path(pak, sizeof pak, portable, "saves/controller-pak-1.mpk");
+    FILE *file = fopen(pak, "rb");
+    Test_Check(file && fread(held, 1, sizeof held - 1, file) == strlen("marked card") && !fclose(file) &&
+                   !strcmp(held, "marked card"),
+               "the marked card is the saved pak");
     return 0;
 }
 

@@ -98,6 +98,7 @@
 #include "packaging/native/inst_portable.h"
 #include "packaging/native/inst_setup_cli.h"
 #include "packaging/native/inst_shimmy.h"
+#include "packaging/native/inst_upgrade.h"
 #include "packaging/native/inst_zip.h"
 #include "qcommon/com_threads.h"
 #include "qcommon/pack_mods.h"
@@ -1290,7 +1291,8 @@ static int uninstall_main(int argc, char **argv) {
 }
 
 /**
- * Finds the user folder: --user-dir, the portable folder, RECOMPLAUNCHER_DATA, else the standard folder.
+ * Finds the user folder: --user-dir, the portable folder, RECOMPLAUNCHER_DATA, else the standard folder. A portable start
+ * also carries over what an earlier release left, as Setup does.
  *
  * @param options Parsed options, the portable folder may change user_dir.
  * @param base Program folder.
@@ -1306,7 +1308,8 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
     const bool launched = launcher && launcher[0];
     const bool chosen = options->user_dir && options->user_dir[0];
     const bool launcher_wins = launched && !options->portable;
-    if (!launcher_wins && !chosen && inst_portable_requested(base, options->portable)) {
+    const bool unpacked = !launcher_wins && !chosen && inst_portable_requested(base, options->portable);
+    if (unpacked) {
         if (inst_portable_user_dir(base, portable, sizeof portable)) {
             (void)fprintf(stderr, "%s: portable folder is too long: %s\n", inst_game.game, base);
             return EXIT_RUNTIME;
@@ -1320,6 +1323,9 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
         char text[512];
         Com_Text(text, sizeof text, "cannot create the user folder: %s", strerror(errno));
         fail_user_folder(user, text);
+    }
+    if (unpacked && !inst_upgrade_carry(base, user, error, sizeof error)) {
+        fail_user_folder(user, error);
     }
     if (snprintf(config_dir, sizeof config_dir, "%s/config", user) >= (int)sizeof config_dir) {
         (void)fprintf(stderr, "%s: config folder path too long: %s\n", inst_game.game, user);

@@ -123,21 +123,38 @@ static int setup(const char *a, const char *b, const char *c, const char *d) {
 static void root_paks(void) {
     char err[512];
     put("paks/program/" INST_UPGRADE_ROOT_PAK, "old card");
-    Test_Check(inst_upgrade_paks(at("paks/program"), at("paks/user"), err, sizeof err), err);
+    Test_Check(inst_upgrade_carry(at("paks/program"), at("paks/user"), err, sizeof err), err);
     Test_Check(!has("paks/program/" INST_UPGRADE_ROOT_PAK), "the root pak is gone");
     Test_Check(holds("paks/user/saves/" COM_PAK_FIRST, "old card"), "the root pak is the canonical pak");
 
     put("paks/program/" INST_UPGRADE_ROOT_PAK, "old card");
     put("paks/user/" INST_UPGRADE_ROOT_PAK, "old card");
-    Test_Check(inst_upgrade_paks(at("paks/program"), at("paks/user"), err, sizeof err), err);
+    Test_Check(inst_upgrade_carry(at("paks/program"), at("paks/user"), err, sizeof err), err);
     Test_Check(!has("paks/program/" INST_UPGRADE_ROOT_PAK) && !has("paks/user/" INST_UPGRADE_ROOT_PAK),
                "a root pak with the bytes of the canonical pak is deleted");
     Test_Check(!has("paks/user/saves/controller-pak.mpk"), "no duplicate is made");
 
     put("paks/program/" INST_UPGRADE_ROOT_PAK, "other card");
-    Test_Check(inst_upgrade_paks(at("paks/program"), at("paks/user"), err, sizeof err), err);
+    Test_Check(inst_upgrade_carry(at("paks/program"), at("paks/user"), err, sizeof err), err);
     Test_Check(holds("paks/user/saves/" COM_PAK_FIRST, "old card"), "the canonical pak stays");
     Test_Check(holds("paks/user/saves/controller-pak.mpk", "other card"), "a different card is kept");
+    Test_Check(!has("paks/program/" INST_UPGRADE_ROOT_PAK), "and no root pak is left beside it");
+}
+
+/* The shader archive an earlier release kept beside the game goes, and nothing else does. */
+static void stale_shaders(void) {
+    char err[512];
+    put("shaders/program/" INST_UPGRADE_STALE_SHADERS, "old shaders");
+    put("shaders/program/default.cfg", "keep");
+    Test_Check(inst_upgrade_carry(at("shaders/program"), at("shaders/user"), err, sizeof err), err);
+    Test_Check(!has("shaders/program/" INST_UPGRADE_STALE_SHADERS), "the stale shader archive is gone");
+    Test_Check(holds("shaders/program/default.cfg", "keep"), "other files stay");
+    Test_Check(inst_upgrade_carry(at("shaders/program"), at("shaders/user"), err, sizeof err), "a second run is clean");
+
+    put("shaders/program/" INST_UPGRADE_STALE_SHADERS "/held", "x");
+    Test_Check(!inst_upgrade_carry(at("shaders/program"), at("shaders/user"), err, sizeof err) &&
+                   strstr(err, INST_UPGRADE_STALE_SHADERS),
+               "an archive that cannot be deleted is refused by name");
 }
 
 static void legacy_base(void) {
@@ -172,10 +189,12 @@ static void install_and_uninstall(void) {
     put("life/program/version.txt", "earlier\n");
     put("life/program/" INST_UPGRADE_ROOT_PAK, "the player's card");
     put("life/program/base/pack.json", "{}");
+    put("life/program/" INST_UPGRADE_STALE_SHADERS, "old shaders");
 
     Test_Check(setup("--silent", "--install-dir", program, NULL) == 0, "the silent install succeeds");
     Test_Check(has("life/program/monkeywars"), "the game is installed");
     Test_Check(!has("life/program/base") && !has("life/program/" INST_UPGRADE_ROOT_PAK), "the earlier files are gone");
+    Test_Check(!has("life/program/" INST_UPGRADE_STALE_SHADERS), "with the stale shader archive");
     Test_Check(holds("home/share/monkeywars/saves/" COM_PAK_FIRST, "the player's card"), "one canonical pak");
 
     struct stat st;
@@ -242,6 +261,7 @@ int main(int argc, char **argv) {
     inst_register_use(&fake);
 
     root_paks();
+    stale_shaders();
     legacy_base();
     command_line();
     install_and_uninstall();

@@ -60,9 +60,9 @@ void inst_shimmy_setup(ShimmyGameDescriptor *desc, const InstShimmyPayload *payl
 
 /* ShimmyInstallBinaryFn: writes the payload's game, defaults and server (userdata, an InstShimmyPayload) into
  * install_dir, each through a temporary file renamed into place, then deletes the superseded files, moves the root
- * Controller Pak and removes the base tree of an earlier release (inst_upgrade.h) and writes the uninstaller and its
- * entry (inst_register.h). The server takes the game's name with "_server". False with the cause in err when a file cannot be written or deleted, or when the server is
- * empty. */
+ * Controller Pak, deletes the stale shader archive, removes the base tree of an earlier release (inst_upgrade.h) and
+ * writes the uninstaller and its entry (inst_register.h). The server takes the game's name with "_server". False with
+ * the cause in err when a file cannot be written or deleted, or when the server is empty. */
 bool inst_shimmy_install_binary(const ShimmyGameDescriptor *desc, const char *install_dir, char *err, size_t err_cap,
                                 void *userdata);
 

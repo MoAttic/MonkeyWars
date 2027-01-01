@@ -7,7 +7,10 @@ on its first start.
 An upgrade deletes the OpenGL libraries that earlier releases laid beside the game and in their `software` folder. It
 removes their `base` folder and moves any cartridge dump found there to the `roms` folder of the user. It moves their
 root `controller-pak.mpk` to `saves/controller-pak-1.mpk`. A card that differs from the one already there is kept as
-`saves/controller-pak.mpk`.
+`saves/controller-pak.mpk`. It deletes their `fast3d-shaders.o2r`.
+
+A portable zip unpacked over an earlier release does the same with the Controller Pak and `fast3d-shaders.o2r` on its
+next portable start. A start that cannot do so stops and names the cause.
 
 Setup writes `uninstall.exe` into the install folder and lists the game in Windows Settings for the current user. A
 Portable install writes no entry.

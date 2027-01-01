@@ -281,7 +281,6 @@ int main(void) {
         const clock_t start = clock();
         parts[i].run();
         (void)printf("%s: %d matches so far, %.2f s\n", parts[i].name, s_matches, (double)(clock() - start) / CLOCKS_PER_SEC);
-        (void)fflush(stdout);
     }
     Soak_ArenaClose(engine);
     (void)printf("mode_combination_soak: %d matches, %d falls\n", s_matches, s_falls);

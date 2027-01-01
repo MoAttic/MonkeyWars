@@ -81,6 +81,36 @@ static inline float Game_StepUnits(double seconds)
 }
 
 /**
+ * Gives the seconds in a span of game time.
+ *
+ * @param units The span in game time units, such as the frame step.
+ * @return The span in seconds.
+ */
+static inline float Game_StepSeconds(float units)
+{
+    return units / (float)GAME_TIME_UNITS_PER_SECOND;
+}
+
+/**
+ * Adds a step to a timer that holds seconds and tells whether a period ended with it.
+ *
+ * @param seconds Time into the period. The caller owns it and starts it at zero.
+ * @param dt Length of the step in seconds.
+ * @param period Length of the period in seconds, above zero.
+ * @return True when a period ended. A step longer than a period ends one, not a run of them.
+ */
+static inline bool Game_TimerStep(float *seconds, float dt, float period)
+{
+    /* A sum of equal steps can round to just short of a period. */
+    const float slack = 1e-4f;
+    *seconds += dt;
+    if (*seconds < period - slack)
+        return false;
+    *seconds = fmaxf(0.0f, fmodf(*seconds - period, period));
+    return true;
+}
+
+/**
  * Scales an amount that is added on each call from one authored frame to the frame step.
  *
  * @param step Frame step in game time units.

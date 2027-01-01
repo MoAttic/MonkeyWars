@@ -6,7 +6,7 @@
 #include <string.h>
 
 #include "assets/pack_cast.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/status.h"
 #include "qcommon/com_json.h"
 #include "test_check.h"
@@ -37,9 +37,9 @@ size_t Pack_AdditiveCount(void) {
 const Pack_Additive *Pack_AdditiveAt(size_t index) {
     return index == 0 ? &k_pack : nullptr;
 }
-Pack_Pk3 *Pack_AdditiveArchive(size_t index) {
+MoTechArchive *Pack_AdditiveArchive(size_t index) {
     static char archive;
-    return index == 0 ? (Pack_Pk3 *)&archive : nullptr;
+    return index == 0 ? (MoTechArchive *)&archive : nullptr;
 }
 const Pack_Arena *Pack_ArenaByLevel(uint32_t level) {
     return level >= YARD && level <= TORN ? &k_arenas[level - YARD] : nullptr;
@@ -70,7 +70,7 @@ const char *Pack_CastName(int number) {
 /** The files of the pack, by name. */
 static const char *const k_files[] = {"broken.json", "gauntlet.json", "notes.txt"};
 
-int Pack_Pk3ListDir(const Pack_Pk3 *pk3, const char *rel_dir, MoTechFsNameFn fn, void *user) {
+int motech_archive_list(const MoTechArchive *pk3, const char *rel_dir, MoTechFsNameFn fn, void *user) {
     int status = MOTECH_OK;
     Test_Check(pk3 != nullptr && strcmp(rel_dir, "data/fixture/trials") == 0, "the maps stand in the trials folder of the pack");
     for (size_t i = 0; i < sizeof k_files / sizeof k_files[0] && status == MOTECH_OK; i++) {
@@ -78,7 +78,7 @@ int Pack_Pk3ListDir(const Pack_Pk3 *pk3, const char *rel_dir, MoTechFsNameFn fn,
     }
     return status;
 }
-int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size) {
+int motech_archive_read_unchecked(const MoTechArchive *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size) {
     const char *text = strcmp(rel_path, "data/fixture/trials/gauntlet.json") == 0 ? fixture : "{";
     (void)pk3;
     *size = strlen(text);

@@ -58,7 +58,6 @@ void fx_mkdir(const char *root, const char *rel);
 /** Joins root and rel. Exits when the result does not fit. */
 void fx_join(char out[FX_PATH], const char *root, const char *rel);
 
-void pk3_suite(void);
 void mods_suite(void);
 void vfs_suite(void);
 /** Compares the transcripts the cells wrote into the folder. */

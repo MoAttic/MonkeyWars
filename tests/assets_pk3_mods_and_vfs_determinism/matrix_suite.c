@@ -8,7 +8,7 @@
 
 #include <malloc.h>
 
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "assets/pack_plugin.h"
 #include "qcommon/com_game.h"
 #include "motech/pack.h"
@@ -110,26 +110,26 @@ static void note_archive(Transcript *t, const char *root, const char *rel) {
     char path[FX_PATH];
     fx_join(path, root, rel);
     for (int mapped = 0; mapped < 2; ++mapped) {
-        char error[96] = "";
-        Pack_Pk3 *pk3 = mapped ? Pack_Pk3Open(path, error, sizeof error)
-                               : Pack_Pk3OpenPread(path, error, sizeof error);
-        note(t, "open", rel, pk3 != nullptr);
-        note(t, "error", error, mapped);
-        if (!pk3)
+        MoTechArchive *pk3 = nullptr;
+        const int opened = motech_archive_open_file(path, mapped != 0, &pk3);
+        note(t, "open", rel, opened);
+        if (opened != MOTECH_OK)
             continue;
-        for (size_t i = 0; i < Pack_Pk3Count(pk3); ++i) {
+        for (size_t i = 0; i < motech_archive_count(pk3); ++i) {
             void *data = nullptr;
             size_t size = 0;
-            const char *name = Pack_Pk3Name(pk3, i);
-            const int status = Pack_Pk3Read(pk3, name, 4096, &data, &size);
+            const char *name = motech_archive_name(pk3, i);
+            const int status = motech_archive_read_unchecked(pk3, name, 4096, &data, &size);
             note(t, "entry", name, status);
             if (status == MOTECH_OK)
                 note_bytes(t, "body", data, size + 1u); /* with the closing NUL */
             free(data);
         }
-        note(t, "dir", rel, Pack_Pk3ListDir(pk3, "", note_child, t));
-        note(t, "verify", error, Pack_Pk3Verify(pk3, error, sizeof error));
-        Pack_Pk3Close(pk3);
+        note(t, "dir", rel, motech_archive_list(pk3, "", note_child, t));
+        const char *bad = nullptr;
+        note(t, "verify", rel, motech_archive_verify(pk3, &bad));
+        note(t, "damaged", bad ? bad : "", mapped);
+        motech_archive_close(pk3);
     }
 }
 

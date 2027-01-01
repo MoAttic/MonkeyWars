@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "packaging/native/inst_i18n.h"
+#include "motech/pack_archive.h"
 
 /* The one pack layout this build reads and writes. A pack of any other number is refused, never converted: the player
  * supplies the ROM again and setup extracts it fresh, keeping saves and settings. */
@@ -218,9 +219,8 @@ typedef struct {
     char stamp[256]; /* the extraction that made the pack, "" for a pack of another format */
     bool media;      /* a whole pack of this version, which holds the files of inst_assets_required */
 } InstPackIndex;
-struct Pack_Pk3;
 /* INST_ASSETS_OK, INST_ASSETS_OLDER, INST_ASSETS_MISSING for a pack with no pack.json or INST_ASSETS_DAMAGED. */
-InstAssetsStatus inst_assets_pack_index(const InstGame *game, const struct Pack_Pk3 *pk3, InstPackIndex *out);
+InstAssetsStatus inst_assets_pack_index(const InstGame *game, const MoTechArchive *pk3, InstPackIndex *out);
 
 typedef struct {
     atomic_uint_fast64_t done, total;

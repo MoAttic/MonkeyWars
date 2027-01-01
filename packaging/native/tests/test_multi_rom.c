@@ -15,7 +15,7 @@
 
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_text.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "audit/blob_audit.h"
 #include "audit/rom_matrix.h"
 #include "motech/fs.h"
@@ -181,16 +181,16 @@ typedef struct {
 static bool entries_fit(const char *edition, void *ctx)
 {
     const Packs *packs = ctx;
-    char path[INST_PATH], err[256] = "";
+    char path[INST_PATH];
     pack_path(path, packs->user, edition);
-    Pack_Pk3 *pk3 = Pack_Pk3Open(path, err, sizeof err);
-    Test_Check(pk3 != nullptr, err);
+    MoTechArchive *pk3 = nullptr;
+    Test_Check(motech_archive_open_file(path, true, &pk3) == MOTECH_OK, path);
     size_t faults = 0;
-    for (size_t i = 0; i < Pack_Pk3Count(pk3); ++i) {
-        const char *name = Pack_Pk3Name(pk3, i);
+    for (size_t i = 0; i < motech_archive_count(pk3); ++i) {
+        const char *name = motech_archive_name(pk3, i);
         void *data = nullptr;
         size_t size = 0;
-        Test_Check(Pack_Pk3Read(pk3, name, FILE_LIMIT, &data, &size) == MOTECH_OK, name);
+        Test_Check(motech_archive_read_unchecked(pk3, name, FILE_LIMIT, &data, &size) == MOTECH_OK, name);
         const char *fault = blob_audit(name, data, size);
         if (inst_import_classify_path(name) == MOTECH_ASSET_UNKNOWN) fault = "a path the importer does not know";
         if (fault) {
@@ -199,8 +199,8 @@ static bool entries_fit(const char *edition, void *ctx)
         }
         free(data);
     }
-    printf("%s: %zu entries audited, %zu faults\n", edition, Pack_Pk3Count(pk3), faults);
-    Pack_Pk3Close(pk3);
+    printf("%s: %zu entries audited, %zu faults\n", edition, motech_archive_count(pk3), faults);
+    motech_archive_close(pk3);
     return !faults;
 }
 
@@ -231,20 +231,21 @@ static bool check_beside(const char *edition, void *ctx)
 {
     const Packs *packs = ctx;
     const char *user = packs->user, *whole = packs->whole;
-    char path[INST_PATH], err[256] = "";
+    char path[INST_PATH];
     pack_path(path, user, whole);
-    Pack_Pk3 *full = Pack_Pk3Open(path, err, sizeof err);
+    MoTechArchive *full = nullptr;
+    Test_Check(motech_archive_open_file(path, true, &full) == MOTECH_OK, path);
     pack_path(path, user, edition);
-    Pack_Pk3 *part = Pack_Pk3Open(path, err, sizeof err);
-    Test_Check(full && part, err);
+    MoTechArchive *part = nullptr;
+    Test_Check(motech_archive_open_file(path, true, &part) == MOTECH_OK, path);
     size_t texts = 0, looks = 0;
-    for (size_t i = 0; i < Pack_Pk3Count(part); ++i) {
-        const char *name = Pack_Pk3Name(part, i);
+    for (size_t i = 0; i < motech_archive_count(part); ++i) {
+        const char *name = motech_archive_name(part, i);
         if (!strcmp(name, INST_PACK_FILE)) continue;
         void *mine = nullptr, *theirs = nullptr;
         size_t my_size = 0, their_size = 0;
-        Test_Check(Pack_Pk3Read(part, name, FILE_LIMIT, &mine, &my_size) == MOTECH_OK, name);
-        const bool held = Pack_Pk3Read(full, name, FILE_LIMIT, &theirs, &their_size) == MOTECH_OK;
+        Test_Check(motech_archive_read_unchecked(part, name, FILE_LIMIT, &mine, &my_size) == MOTECH_OK, name);
+        const bool held = motech_archive_read_unchecked(full, name, FILE_LIMIT, &theirs, &their_size) == MOTECH_OK;
         Test_Check(!held || my_size != their_size || memcmp(mine, theirs, my_size) != 0, name);
         Test_Check(strncmp(name, "levels/", 7) != 0 && strncmp(name, "audio/", 6) != 0, name);
         texts += !strncmp(name, "data/text/", 10);
@@ -254,12 +255,12 @@ static bool check_beside(const char *edition, void *ctx)
     }
     struct stat st;
     Test_Check(!stat(path, &st), "the pack is measured");
-    printf("%s beside %s: %zu files, %zu of text, %zu pictures and models, %lld bytes\n", edition, whole, Pack_Pk3Count(part),
+    printf("%s beside %s: %zu files, %zu of text, %zu pictures and models, %lld bytes\n", edition, whole, motech_archive_count(part),
            texts, looks, (long long)st.st_size);
     Test_Check(strcmp(edition, "de") != 0 || (texts && looks), "the German pack keeps its text and its own models and pictures");
-    Test_Check(strcmp(edition, "eu-x") != 0 || Pack_Pk3Exists(part, "data/text/menu_fr.json"), "the other languages are kept");
-    Pack_Pk3Close(full);
-    Pack_Pk3Close(part);
+    Test_Check(strcmp(edition, "eu-x") != 0 || motech_archive_holds(part, "data/text/menu_fr.json"), "the other languages are kept");
+    motech_archive_close(full);
+    motech_archive_close(part);
     return true;
 }
 

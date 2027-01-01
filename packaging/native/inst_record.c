@@ -11,7 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/pack.h"
 #include "motech/status.h"
 
@@ -159,17 +159,17 @@ static bool add_line(Text *out, const char *line)
 }
 
 /** Adds the files that the game asks of a pack and that the pack lacks. */
-static bool add_lacking(Text *out, const Pack_Pk3 *pk3, bool indexed, bool media, size_t *lacking)
+static bool add_lacking(Text *out, const MoTechArchive *pk3, bool indexed, bool media, size_t *lacking)
 {
     size_t count = 0;
     const char *const *required = inst_assets_required(&count);
     bool ok = true;
     for (size_t i = 0; ok && media && i < count; ++i) {
-        if (Pack_Pk3Exists(pk3, required[i])) continue;
+        if (motech_archive_holds(pk3, required[i])) continue;
         ok = add_line(out, required[i]);
         ++*lacking;
     }
-    if (!indexed && !Pack_Pk3Exists(pk3, INST_PACK_FILE)) {
+    if (!indexed && !motech_archive_holds(pk3, INST_PACK_FILE)) {
         ok = ok && add_line(out, INST_PACK_FILE);
         ++*lacking;
     }
@@ -177,13 +177,13 @@ static bool add_lacking(Text *out, const Pack_Pk3 *pk3, bool indexed, bool media
 }
 
 /** Writes the record of a pack as it stands, with the files it lacks. nullptr without memory. */
-static char *compose(const Pack_Pk3 *pk3, const char *edition_id, const InstPackIndex *index, bool indexed, size_t *lacking)
+static char *compose(const MoTechArchive *pk3, const char *edition_id, const InstPackIndex *index, bool indexed, size_t *lacking)
 {
     Text out = {0};
     bool ok = add_line(&out, RECORD_HEAD) && add_line(&out, indexed ? index->stamp : "");
     ok = ok && add_lacking(&out, pk3, indexed, indexed && index->media, lacking);
-    for (size_t i = 0; ok && i < Pack_Pk3Count(pk3); ++i) {
-        const char *name = Pack_Pk3Name(pk3, i);
+    for (size_t i = 0; ok && i < motech_archive_count(pk3); ++i) {
+        const char *name = motech_archive_name(pk3, i);
         if (can_be_named(edition_id, name)) ok = add_line(&out, name);
     }
     if (ok) return out.text;
@@ -195,7 +195,7 @@ static char *compose(const Pack_Pk3 *pk3, const char *edition_id, const InstPack
 
 void inst_edition_close(InstEdition *edition)
 {
-    Pack_Pk3Close(edition->pk3);
+    motech_archive_close(edition->pk3);
     free((void *)edition->files);
     free(edition->text);
     *edition = (InstEdition){0};
@@ -237,10 +237,9 @@ int inst_edition_open(const InstGame *game, const char *user, const char *editio
     if (n < 0 || (size_t)n >= sizeof leaf || !place(pack, game, user, "games", leaf)) return MOTECH_ERR_INVALID;
     if (!record_path(record, game, user, edition_id)) return MOTECH_ERR_INVALID;
     if (stat(pack, &st) != 0 || !S_ISREG(st.st_mode)) return take_record(out, record, nullptr) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
-    char reason[256] = "";
-    out->pk3 = Pack_Pk3Open(pack, reason, sizeof reason);
-    if (!out->pk3) {
-        (void)fprintf(stderr, "packs: %s cannot be read: %s\n", pack, reason);
+    const int opened = motech_archive_open_file(pack, true, &out->pk3);
+    if (opened != MOTECH_OK) {
+        (void)fprintf(stderr, "packs: %s cannot be read: %s\n", pack, motech_status_name(opened));
         return MOTECH_ERR_FORMAT;
     }
     InstPackIndex index;
@@ -262,7 +261,7 @@ bool inst_edition_whole(const InstGame *game, const char *user, const char *edit
     InstEdition edition;
     if (inst_edition_open(game, user, edition_id, &edition) != MOTECH_OK) return false;
     bool whole = edition.pk3 != nullptr;
-    for (size_t i = 0; whole && i < edition.count; ++i) whole = Pack_Pk3Exists(edition.pk3, edition.files[i]);
+    for (size_t i = 0; whole && i < edition.count; ++i) whole = motech_archive_holds(edition.pk3, edition.files[i]);
     inst_edition_close(&edition);
     return whole;
 }

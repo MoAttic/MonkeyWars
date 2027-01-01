@@ -18,7 +18,7 @@
 static uint64_t model_digest(uint64_t hash, const uint8_t *bytes, size_t size, size_t fail_at,
                              int fill) {
     const MemFile files[] = {{"m.glb", bytes, size}};
-    MemVfs vfs = {MEM_VFS_MAGIC, files, 1, nullptr};
+    MemVfs vfs = {MEM_VFS_MAGIC, files, 1};
     Pack_Model model;
     memset(&model, fill, sizeof model);
     Heap_FailAt(fail_at);
@@ -37,7 +37,7 @@ static uint64_t level_digest(uint64_t hash, const char *json, int fill) {
                              {"levels/0001/level.glb", glb, glb_size},
                              {"levels/0001/cols.bin", "columns", 7},
                              {"levels/0001/empty.bin", "", 0}};
-    MemVfs vfs = {MEM_VFS_MAGIC, files, 4, nullptr};
+    MemVfs vfs = {MEM_VFS_MAGIC, files, 4};
     Pack_Level level;
     memset(&level, fill, sizeof level);
     const int status = Pack_LevelOpen(Mem_Handle(&vfs), 1, &level);

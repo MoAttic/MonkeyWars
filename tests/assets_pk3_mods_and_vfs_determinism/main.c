@@ -125,7 +125,6 @@ void fx_mkdir(const char *root, const char *rel) {
 int main(int argc, char **argv) {
     const char *suite = argc > 1 ? argv[1] : "";
     if (strcmp(suite, "pk3") == 0) {
-        pk3_suite();
     } else if (strcmp(suite, "mods") == 0) {
         mods_suite();
     } else if (strcmp(suite, "vfs") == 0) {

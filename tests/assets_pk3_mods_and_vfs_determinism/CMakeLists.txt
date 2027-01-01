@@ -4,7 +4,7 @@
 if(WIN32 OR ANDROID)
     return()
 endif()
-add_executable(test_assets_vfs_determinism main.c pk3_suite.c mods_suite.c vfs_suite.c matrix_suite.c)
+add_executable(test_assets_vfs_determinism main.c mods_suite.c vfs_suite.c matrix_suite.c)
 target_include_directories(test_assets_vfs_determinism PRIVATE "${PROJECT_SOURCE_DIR}/code")
 target_compile_definitions(test_assets_vfs_determinism PRIVATE _XOPEN_SOURCE=700)
 target_link_libraries(test_assets_vfs_determinism PRIVATE rw_engine)

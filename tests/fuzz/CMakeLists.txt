@@ -8,7 +8,7 @@ endif()
 
 # Every library of the game takes the sanitizers and the counters, as every library of MoTech does.
 motech_fuzz_instrument(rw_sys rw_assets rw_renderer rw_ui rw_input rw_audio rw_game rw_level rw_fighter rw_trials rw_modes
-    rw_net rage_install rage_pk3 rage_sha256)
+    rw_net rage_install rage_sha256)
 
 # rage_fuzz(<name> COVERS <library>... MOST_BYTES <count> [SOURCES <file>...]): the program fuzz_<name>.c with the seeds of
 # seeds/<name>.
@@ -34,7 +34,6 @@ endfunction()
 
 rage_fuzz(documents COVERS rw_assets rw_trials MOST_BYTES 8192)
 rage_fuzz(models COVERS rw_assets MOST_BYTES 8192)
-rage_fuzz(pk3 COVERS rage_pk3 MOST_BYTES 4096)
 rage_fuzz(saves COVERS rw_trials rw_input MOST_BYTES 4096)
 rage_fuzz(console COVERS rw_sys MOST_BYTES 1024)
 rage_fuzz(cartridge COVERS rage_install MOST_BYTES 8192)

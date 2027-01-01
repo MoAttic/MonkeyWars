@@ -7,7 +7,7 @@
 #include <string.h>
 
 #include "assets/pack_additive.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/status.h"
 #include "qcommon/com_seat.h"
 #include "ui/screens/headcount.h"
@@ -26,12 +26,12 @@ const Pack_Additive *Pack_AdditiveAt(size_t index) {
     return index < Pack_AdditiveCount() ? &pack : nullptr;
 }
 
-Pack_Pk3 *Pack_AdditiveArchive(size_t index) {
+MoTechArchive *Pack_AdditiveArchive(size_t index) {
     (void)index;
     return nullptr;
 }
 
-int Pack_Pk3ListDir(const Pack_Pk3 *pk3, const char *rel_dir, MoTechFsNameFn fn, void *user) {
+int motech_archive_list(const MoTechArchive *pk3, const char *rel_dir, MoTechFsNameFn fn, void *user) {
     (void)pk3;
     (void)rel_dir;
     (void)fn;
@@ -39,7 +39,7 @@ int Pack_Pk3ListDir(const Pack_Pk3 *pk3, const char *rel_dir, MoTechFsNameFn fn,
     return MOTECH_ERR_NOT_FOUND;
 }
 
-int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size) {
+int motech_archive_read_unchecked(const MoTechArchive *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size) {
     (void)pk3;
     (void)rel_path;
     (void)max_bytes;

@@ -153,8 +153,6 @@ int wrap_vfs_read(const MoTechVfs *vfs, const char *path, void **data, size_t *s
         memcpy(&magic, vfs, sizeof magic);
     if (magic != MEM_VFS_MAGIC)
         return real_vfs_read(vfs, path, data, size);
-    if (memory->pk3)
-        return Pack_Pk3Read(memory->pk3, path, SIZE_MAX - 1u, data, size);
     for (size_t i = 0; i < memory->count; ++i) {
         if (strcmp(memory->files[i].path, path) != 0)
             continue;

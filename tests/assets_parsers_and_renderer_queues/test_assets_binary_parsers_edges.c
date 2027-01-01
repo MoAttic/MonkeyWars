@@ -3,7 +3,6 @@
  * size heap copy, so a read past it is a sanitizer report. */
 #include "assets/pack_level.h"
 #include "assets/pack_model.h"
-#include "assets/pack_pk3.h"
 #include "assets/pack_png.h"
 #include "assets/pack_texture.h"
 #include "assets/particle_sounds.h"
@@ -172,185 +171,6 @@ static void test_texture(void) {
     CHECK(Pack_ImageLoad(&vfs, nullptr, &image) == MOTECH_ERR_INVALID);
     CHECK(Pack_ImageLoad(nullptr, "junk.png", &image) == MOTECH_ERR_INVALID);
     Pack_ImageFree(nullptr);
-}
-
-/* ---- PK3 ---- */
-
-typedef struct {
-    uint8_t bytes[512];
-    size_t size;
-    size_t central[2]; /* offset of each central record */
-    size_t end;        /* offset of the end of central directory record */
-} Zip;
-
-/* Two stored entries, "aa" holding "one" and "bb" holding "two". */
-static Zip make_zip(void) {
-    static const char *const names[2] = {"aa", "bb"};
-    static const char *const bodies[2] = {"one", "two"};
-    static const uint32_t crcs[2] = {0x7A6C86F1u, 0x11CA8A66u};
-    Zip zip = {0};
-    size_t local[2];
-    size_t at = 0;
-    for (int i = 0; i < 2; ++i) {
-        local[i] = at;
-        uint8_t *p = zip.bytes + at;
-        le32(p, 0x04034b50u);
-        le32(p + 18, 3);
-        le32(p + 22, 3);
-        le16(p + 26, 2);
-        memcpy(p + 30, names[i], 2);
-        memcpy(p + 32, bodies[i], 3);
-        at += 35;
-    }
-    const size_t directory = at;
-    for (int i = 0; i < 2; ++i) {
-        zip.central[i] = at;
-        uint8_t *p = zip.bytes + at;
-        le32(p, 0x02014b50u);
-        le32(p + 16, crcs[i]);
-        le32(p + 20, 3);
-        le32(p + 24, 3);
-        le16(p + 28, 2);
-        le32(p + 42, (uint32_t)local[i]);
-        memcpy(p + 46, names[i], 2);
-        at += 48;
-    }
-    zip.end = at;
-    uint8_t *p = zip.bytes + at;
-    le32(p, 0x06054b50u);
-    le16(p + 8, 2);
-    le16(p + 10, 2);
-    le32(p + 12, (uint32_t)(at - directory));
-    le32(p + 16, (uint32_t)directory);
-    zip.size = at + 22;
-    return zip;
-}
-
-static char g_zip_path[] = "pk3_edges_XXXXXX";
-
-static Pack_Pk3 *open_bytes(const void *bytes, size_t size, bool mapped) {
-    /* A new file each time: rewriting one in place makes ext4 flush it on close. */
-    CHECK(unlink(g_zip_path) == 0 || errno == ENOENT);
-    FILE *file = fopen(g_zip_path, "wb");
-    CHECK(file != nullptr);
-    CHECK(fwrite(bytes, 1, size, file) == size);
-    CHECK(fclose(file) == 0);
-    char error[128] = "";
-    Pack_Pk3 *pk3 = mapped ? Pack_Pk3Open(g_zip_path, error, sizeof error)
-                           : Pack_Pk3OpenPread(g_zip_path, error, sizeof error);
-    CHECK(pk3 != nullptr || error[0] != '\0');
-    return pk3;
-}
-
-static bool refused(const Zip *zip) {
-    Pack_Pk3 *pk3 = open_bytes(zip->bytes, zip->size, true);
-    Pack_Pk3Close(pk3);
-    return pk3 == nullptr;
-}
-
-static int read_status(const Pack_Pk3 *pk3, const char *name, size_t limit) {
-    void *data = nullptr;
-    size_t size = 0;
-    const int status = Pack_Pk3Read(pk3, name, limit, &data, &size);
-    CHECK(status == MOTECH_OK || (data == nullptr && size == 0));
-    free(data);
-    return status;
-}
-
-typedef struct {
-    bool central_record; /* else the end record */
-    size_t offset;
-    unsigned width;
-    uint32_t value;
-} Patch;
-
-static void test_pk3_directory(void) {
-    static const Patch patches[] = {{false, 10, 2, 0xFFFF},
-                                    {false, 10, 2, 1000},
-                                    {false, 10, 2, 3},
-                                    {false, 12, 4, UINT32_MAX},
-                                    {false, 12, 4, 0x04000001u},
-                                    {false, 16, 4, UINT32_MAX},
-                                    {false, 16, 4, 0x7FFFFFFFu},
-                                    {false, 0, 4, 0},
-                                    {true, 0, 4, 0},
-                                    {true, 8, 2, 1},
-                                    {true, 10, 2, 8},
-                                    {true, 20, 4, 4},
-                                    {true, 24, 4, UINT32_MAX},
-                                    {true, 28, 2, 0},
-                                    {true, 28, 2, 0xFFFF},
-                                    {true, 30, 2, 0xFFFF},
-                                    {true, 32, 2, 0xFFFF},
-                                    {true, 42, 4, UINT32_MAX},
-                                    {true, 46, 2, 0x2E2Eu},
-                                    {true, 46, 2, 0x612Fu},
-                                    {true, 46, 2, 0x615Cu},
-                                    {true, 46, 2, 0x6100u},
-                                    {true, 46, 2, 0x6262u}};
-    for (size_t i = 0; i < sizeof patches / sizeof *patches; ++i) {
-        Zip zip = make_zip();
-        uint8_t *p =
-            zip.bytes + (patches[i].central_record ? zip.central[0] : zip.end) + patches[i].offset;
-        if (patches[i].width == 2)
-            le16(p, patches[i].value);
-        else
-            le32(p, patches[i].value);
-        CHECK(refused(&zip));
-    }
-    const Zip zip = make_zip();
-    for (size_t n = 0; n < zip.size; ++n)
-        CHECK(open_bytes(zip.bytes, n, true) == nullptr);
-    uint8_t empty[22] = {'P', 'K', 5, 6};
-    Pack_Pk3 *pk3 = open_bytes(empty, sizeof empty, true);
-    CHECK(pk3 != nullptr && Pack_Pk3Count(pk3) == 0 && !Pack_Pk3Exists(pk3, "aa"));
-    CHECK(Pack_Pk3Verify(pk3, nullptr, 0) == MOTECH_OK);
-    Pack_Pk3Close(pk3);
-}
-
-static void test_pk3_entries(bool mapped) {
-    Zip zip = make_zip();
-    Pack_Pk3 *pk3 = open_bytes(zip.bytes, zip.size, mapped);
-    CHECK(pk3 != nullptr && Pack_Pk3Count(pk3) == 2 &&
-          Pack_Pk3Verify(pk3, nullptr, 0) == MOTECH_OK);
-    CHECK(read_status(pk3, "aa", 3) == MOTECH_OK);
-    CHECK(read_status(pk3, "aa", 2) == MOTECH_ERR_FORMAT);
-    CHECK(read_status(pk3, "cc", 3) == MOTECH_ERR_NOT_FOUND);
-    CHECK(read_status(pk3, "", 3) == MOTECH_ERR_NOT_FOUND);
-    CHECK(Pack_Pk3Name(pk3, 2) == nullptr && Pack_Pk3Name(pk3, SIZE_MAX) == nullptr);
-    char deep[600];
-    memset(deep, 'a', sizeof deep - 1u);
-    deep[sizeof deep - 1u] = '\0';
-    CHECK(!Pack_Pk3HasDir(pk3, deep) && !Pack_Pk3Exists(pk3, deep));
-    Pack_Pk3Close(pk3);
-
-    /* Two central records over one local record open and read the same bytes, and the checksum of
-     * one is then wrong. */
-    le32(zip.bytes + zip.central[1] + 42, 0);
-    pk3 = open_bytes(zip.bytes, zip.size, mapped);
-    CHECK(pk3 != nullptr && read_status(pk3, "bb", 3) == MOTECH_OK);
-    CHECK(Pack_Pk3Verify(pk3, nullptr, 0) == MOTECH_ERR_FORMAT);
-    Pack_Pk3Close(pk3);
-
-    /* A record that points back into the directory, and local lengths that run past the file. */
-    zip = make_zip();
-    le32(zip.bytes + zip.central[0] + 42, (uint32_t)zip.central[0]);
-    le16(zip.bytes + 35 + 28, 0xFFFF);
-    pk3 = open_bytes(zip.bytes, zip.size, mapped);
-    CHECK(pk3 != nullptr);
-    CHECK(read_status(pk3, "aa", 3) == MOTECH_ERR_FORMAT);
-    CHECK(read_status(pk3, "bb", 3) == MOTECH_ERR_FORMAT);
-    CHECK(Pack_Pk3Verify(pk3, nullptr, 0) == MOTECH_ERR_FORMAT);
-    Pack_Pk3Close(pk3);
-}
-
-static void test_pk3(void) {
-    const int fd = mkstemp(g_zip_path);
-    CHECK(fd >= 0 && close(fd) == 0);
-    test_pk3_directory();
-    test_pk3_entries(true);
-    test_pk3_entries(false);
-    CHECK(unlink(g_zip_path) == 0);
 }
 
 /* ---- models ---- */
@@ -585,7 +405,6 @@ static void test_particle_sounds(void) {
 int main(void) {
     test_png();
     test_texture();
-    test_pk3();
     test_model();
     test_level();
     test_anim_clip(PACK_ANIM_ORDER_HOST);

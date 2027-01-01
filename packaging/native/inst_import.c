@@ -16,7 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "packaging/native/inst_cart_convert.h"
@@ -91,7 +91,7 @@ static void emit_progress(InstImportProgressFn fn, void *ctx, float frac, const 
 typedef struct {
     InstZipWriter *zip;     /* non-null when streaming to .pk3 */
     InstCatalog *catalog;   /* learns every file streamed to a whole .pk3, nullptr for a pack beside another */
-    const Pack_Pk3 *beside; /* the pack whose files are left out where they are the same, nullptr for a whole pack */
+    const MoTechArchive *beside; /* the pack whose files are left out where they are the same, nullptr for a whole pack */
     const char *stage_root; /* prefix stripped from full paths handed to InstWriteFile */
     size_t stage_len;
     InstImportProgressFn progress;
@@ -160,11 +160,11 @@ static void sink_wrote(const ImportSink *sink, const char *rel)
 }
 
 /* Tells whether the pack that this one stands beside holds the same file. */
-static bool held_beside(const Pack_Pk3 *beside, const char *rel, const uint8_t *bytes, size_t size)
+static bool held_beside(const MoTechArchive *beside, const char *rel, const uint8_t *bytes, size_t size)
 {
     void *held = nullptr;
     size_t held_size = 0;
-    if (!beside || Pack_Pk3Read(beside, rel, size, &held, &held_size) != MOTECH_OK) return false;
+    if (!beside || motech_archive_read_unchecked(beside, rel, size, &held, &held_size) != MOTECH_OK) return false;
     const bool same = held_size == size && memcmp(held, bytes, size) == 0;
     free(held);
     return same;
@@ -425,14 +425,15 @@ static bool verify_cart_binary(const char *path, const void *bytes, size_t size)
 /* ---- .pk3 archive validator ---- */
 
 /* Checks the checksums of a pack and that it keeps no cartridge image. */
-static bool pack_sealed(const Pack_Pk3 *pk3, char *err, size_t err_cap)
+static bool pack_sealed(const MoTechArchive *pk3, char *err, size_t err_cap)
 {
-    char reason[256] = "";
-    if (Pack_Pk3Verify(pk3, reason, sizeof reason) != MOTECH_OK) {
-        if (err && err_cap) snprintf(err, err_cap, "pk3 verification failed: %s", reason);
+    const char *bad = nullptr;
+    const int proof = motech_archive_verify(pk3, &bad);
+    if (proof != MOTECH_OK) {
+        if (err && err_cap) snprintf(err, err_cap, "pk3 verification failed: %s %s", motech_status_name(proof), bad ? bad : "");
         return false;
     }
-    if (Pack_Pk3Exists(pk3, "rom.z64")) {
+    if (motech_archive_holds(pk3, "rom.z64")) {
         if (err && err_cap) snprintf(err, err_cap, "pk3 must not retain rom.z64");
         return false;
     }
@@ -440,7 +441,7 @@ static bool pack_sealed(const Pack_Pk3 *pk3, char *err, size_t err_cap)
 }
 
 /* Checks one entry of a pack by the kind of its path. */
-static bool entry_valid(const Pack_Pk3 *pk3, const char *path)
+static bool entry_valid(const MoTechArchive *pk3, const char *path)
 {
     const MoTechAssetKind kind = (MoTechAssetKind)(inst_import_classify_path(path));
     if (kind == MOTECH_ASSET_UNKNOWN) {
@@ -449,7 +450,7 @@ static bool entry_valid(const Pack_Pk3 *pk3, const char *path)
     }
     void *bytes = nullptr;
     size_t size = 0;
-    if (Pack_Pk3Read(pk3, path, 256u << 20, &bytes, &size) != MOTECH_OK) {
+    if (motech_archive_read_unchecked(pk3, path, 256u << 20, &bytes, &size) != MOTECH_OK) {
         fprintf(stderr, "import: %s cannot be read back from pk3\n", path);
         return false;
     }
@@ -472,10 +473,10 @@ static int fail_validation(char *err, size_t err_cap, const char *text, int reas
 static int validate_pack(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx, const atomic_int *cancel,
                          InstImportCounts *counts, char *err, size_t err_cap)
 {
-    char reason[256] = "";
-    Pack_Pk3 *pk3 = Pack_Pk3Open(pk3_path, reason, sizeof reason);
-    if (!pk3) {
-        if (err && err_cap) snprintf(err, err_cap, "cannot open pk3: %s", reason);
+    MoTechArchive *pk3 = nullptr;
+    const int opened = motech_archive_open_file(pk3_path, true, &pk3);
+    if (opened != MOTECH_OK) {
+        if (err && err_cap) snprintf(err, err_cap, "cannot open pk3: %s", motech_status_name(opened));
         errno = EBADMSG;
         return -1;
     }
@@ -483,15 +484,15 @@ static int validate_pack(const char *pk3_path, InstImportProgressFn progress, vo
     inst_step_counted(step, INST_STEP_CHECKING, "checksums", 0, 1);
     emit_progress(progress, progress_ctx, 0.0f, step);
     if (!pack_sealed(pk3, err, err_cap)) {
-        Pack_Pk3Close(pk3);
+        motech_archive_close(pk3);
         errno = EBADMSG;
         return -1;
     }
     size_t problems = 0;
-    const size_t n = Pack_Pk3Count(pk3);
+    const size_t n = motech_archive_count(pk3);
     bool stopped = false;
     for (size_t i = 0; i < n && !stopped; ++i) {
-        const char *path = Pack_Pk3Name(pk3, i);
+        const char *path = motech_archive_name(pk3, i);
         if (progress) {
             inst_step_counted(step, INST_STEP_CHECKING, path, i + 1, n);
             emit_progress(progress, progress_ctx, (float)i / (float)n, step);
@@ -500,7 +501,7 @@ static int validate_pack(const char *pk3_path, InstImportProgressFn progress, vo
             ++problems;
         stopped = is_cancelled(cancel);
     }
-    Pack_Pk3Close(pk3);
+    motech_archive_close(pk3);
     if (stopped) return fail_validation(err, err_cap, "the import was stopped", ECANCELED);
     if (counts) counts->problems += problems;
     if (!problems) return 0;
@@ -714,10 +715,10 @@ static int write_pack(const ImportSource *source, const char *scratch, ImportSin
 static int write_into(const ImportSource *source, const char *scratch, ImportSink *sink, const InstImportManifest *manifest,
                       const char *pk3_path, InstImportCounts *counts, char *err, size_t err_cap)
 {
-    char why[256] = "";
-    Pack_Pk3 *beside = manifest->beside_path ? Pack_Pk3Open(manifest->beside_path, why, sizeof why) : nullptr;
-    if (manifest->beside_path && !beside) {
-        if (err && err_cap) snprintf(err, err_cap, "cannot open %s: %s", manifest->beside_path, why);
+    MoTechArchive *beside = nullptr;
+    const int opened = manifest->beside_path ? motech_archive_open_file(manifest->beside_path, true, &beside) : MOTECH_OK;
+    if (opened != MOTECH_OK) {
+        if (err && err_cap) snprintf(err, err_cap, "cannot open %s: %s", manifest->beside_path, motech_status_name(opened));
         errno = EBADMSG;
         return -1;
     }
@@ -730,7 +731,7 @@ static int write_into(const ImportSource *source, const char *scratch, ImportSin
         snprintf(err, err_cap, "ROM extraction failed: %s", strerror(ENOMEM));
     const int saved = errno;
     inst_catalog_free(sink->catalog);
-    if (beside) Pack_Pk3Close(beside);
+    if (beside) motech_archive_close(beside);
     errno = saved;
     return result;
 }

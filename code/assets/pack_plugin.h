@@ -19,7 +19,7 @@
 
 #include <stddef.h>
 
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/pack.h"
 #include "motech/plugin.h"
 
@@ -40,7 +40,7 @@ typedef struct Pack_MountedLayer {
     Pack_Role role;
     const char *id;      /* the game id, the pack id or the mod name */
     const char *dir;     /* the folder of loose files, nullptr for an archive */
-    const Pack_Pk3 *pk3; /* the archive, nullptr for a folder */
+    const MoTechArchive *pk3; /* the archive, nullptr for a folder */
 } Pack_MountedLayer;
 
 /**

@@ -7,7 +7,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "assets/pack_pk3.h"
 #include "motech/pack.h"
 
 /* Counts a failed check and prints it. */
@@ -34,13 +33,12 @@ typedef struct {
     size_t size;
 } MemFile;
 
-/* A stand in for a mounted VFS: files in memory, or the entries of an open .pk3 when pk3 is set. A
+/* A stand in for a mounted VFS: files in memory. A
  * read returns a heap block of exactly the file size, so a read past it is a sanitizer report. */
 typedef struct {
     uint32_t magic;
     const MemFile *files;
     size_t count;
-    const Pack_Pk3 *pk3;
 } MemVfs;
 
 #define MEM_VFS_MAGIC 0x4D454D56u

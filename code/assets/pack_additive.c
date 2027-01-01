@@ -19,7 +19,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/catalog.h"
 #include "motech/character_pack.h"
 #include "motech/fs.h"
@@ -39,7 +39,7 @@ static_assert(sizeof((Pack_Character){0}.model) == MOTECH_PACK_PATH_MAX, "a path
 typedef struct {
     Pack_Additive info;
     MoTechCharacterPack envelope; /* what MoTech read of pack.json: its name and its characters */
-    Pack_Pk3 *pk3;
+    MoTechArchive *pk3;
     Pack_Arena *arenas;
     Pack_Track *tracks;
     Pack_Character *characters;
@@ -71,7 +71,7 @@ static void *switch_user;
 static void loaded_free(Loaded *pack)
 {
     if (!pack) return;
-    Pack_Pk3Close(pack->pk3);
+    motech_archive_close(pack->pk3);
     for (size_t i = 0; pack->unlocks && i < pack->info.unlock_count; ++i) free(pack->unlocks[i].opens);
     free(pack->unlocks);
     free(pack->hidden);
@@ -136,14 +136,14 @@ static bool entry_id(const Com_Json *object, char out[PACK_ID_BYTES])
 }
 
 /** Copies a path member that names a file of the given kind in the archive. */
-static bool file_member(const Pack_Pk3 *pk3, const Com_Json *object, const char *key, MoTechAssetKind kind, char *out,
+static bool file_member(const MoTechArchive *pk3, const Com_Json *object, const char *key, MoTechAssetKind kind, char *out,
                         size_t capacity)
 {
-    return text(object, key, out, capacity) && motech_pack_classify(out) == kind && Pack_Pk3Exists(pk3, out);
+    return text(object, key, out, capacity) && motech_pack_classify(out) == kind && motech_archive_holds(pk3, out);
 }
 
 /** The portrait of an entry, empty when the entry has none. */
-static bool portrait_member(const Pack_Pk3 *pk3, const Com_Json *item, char *out, size_t capacity)
+static bool portrait_member(const MoTechArchive *pk3, const Com_Json *item, char *out, size_t capacity)
 {
     out[0] = '\0';
     return !Com_JsonContains(item, "portrait") ||
@@ -185,17 +185,17 @@ static void entry_name(const char *pack, const char *id, char out[PACK_NAME_BYTE
 }
 
 /** True when the archive holds a file that an entry may leave out. */
-static bool there_or_none(const Pack_Pk3 *pk3, const char *path)
+static bool there_or_none(const MoTechArchive *pk3, const char *path)
 {
-    return !path[0] || Pack_Pk3Exists(pk3, path);
+    return !path[0] || motech_archive_holds(pk3, path);
 }
 
 /** Why a character that MoTech read hides, nullptr for a good one. */
-static const char *character_fault(const Pack_Pk3 *pk3, const Com_Json *item, const MoTechPackCharacter *entry)
+static const char *character_fault(const MoTechArchive *pk3, const Com_Json *item, const MoTechPackCharacter *entry)
 {
     if (entry->hidden) return entry->fault.text;
     if (!moves_known(Com_JsonMember(item, "moves"))) return "it lists a move that the game does not know";
-    if (!there_or_none(pk3, entry->portrait) || !Pack_Pk3Exists(pk3, entry->model))
+    if (!there_or_none(pk3, entry->portrait) || !motech_archive_holds(pk3, entry->model))
         return "the pack lacks its model or its portrait";
     const bool shown = there_or_none(pk3, entry->preview_model) && there_or_none(pk3, entry->preview_clips);
     return shown ? nullptr : "the pack lacks its preview_model or its preview_clips";
@@ -220,11 +220,11 @@ static Pack_Character character_of(const char *pack, const MoTechPackCharacter *
 /** Tells the reader of a weapon whether the archive holds a file. */
 static bool archive_holds(void *user, const char *path)
 {
-    return Pack_Pk3Exists(user, path);
+    return motech_archive_holds(user, path);
 }
 
 /** True when an entry of weapons is whole and the archive holds the document it names, whose path this leaves in path. */
-static bool weapon_entry(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Weapon *out, char *path,
+static bool weapon_entry(const MoTechArchive *pk3, const Com_Json *item, const char *id, Pack_Weapon *out, char *path,
                          size_t path_size)
 {
     static const char *const keys[] = {"id", "title", "order", "weapon"};
@@ -234,13 +234,13 @@ static bool weapon_entry(const Pack_Pk3 *pk3, const Com_Json *item, const char *
     if (!order_member(item, &out->order) || !Com_Format(path, path_size, "data/%s/%s/weapon.json", id, out->id) ||
         !is_text(item, "weapon", path))
         return false;
-    return Pack_Pk3Exists(pk3, path);
+    return motech_archive_holds(pk3, path);
 }
 
 /** Reads an entry of weapons and the document it names. An entry that does not fit leaves out empty and says why. */
 static int read_weapon(const Loaded *pack, const Com_Json *item, Pack_Weapon *out, char *why, size_t capacity)
 {
-    Pack_Pk3 *pk3 = pack->pk3;
+    MoTechArchive *pk3 = pack->pk3;
     const char *id = pack->info.id;
     const Pack_WeaponSource source = {.has = archive_holds, .user = pk3, .pools = pack->info.pools, .pool_count = pack->info.pool_count};
     char path[PACK_DIR_BYTES + 16], field[WHY_BYTES];
@@ -249,7 +249,7 @@ static int read_weapon(const Loaded *pack, const Com_Json *item, Pack_Weapon *ou
         return refuse(why, capacity, "it is malformed in pack.json or misses its weapon.json");
     void *bytes = nullptr;
     size_t size = 0;
-    int status = Pack_Pk3Read(pk3, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
+    int status = motech_archive_read_unchecked(pk3, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
     if (status == MOTECH_ERR_NOMEM) return status;
     if (status != MOTECH_OK) return refuse(why, capacity, "%s cannot be read", path);
     status = Pack_WeaponParse(bytes, size, out->id, &source, &out->spec, field, sizeof field);
@@ -261,7 +261,7 @@ static int read_weapon(const Loaded *pack, const Com_Json *item, Pack_Weapon *ou
     return MOTECH_OK;
 }
 
-static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id, Pack_Arena *out)
+static int read_arena(const MoTechArchive *pk3, const Com_Json *item, const char *id, Pack_Arena *out)
 {
     static const char *const keys[] = {"id", "title", "order", "level", "modes"};
     static const char *const may[] = {"portrait", "music"};
@@ -276,7 +276,7 @@ static int read_arena(const Pack_Pk3 *pk3, const Com_Json *item, const char *id,
         !Com_Format(out->directory, sizeof out->directory, "levels/%s/%s", id, out->id))
         return MOTECH_ERR_FORMAT;
     if (!Com_Format(level, sizeof level, "%s/level.json", out->directory)) return MOTECH_ERR_FORMAT;
-    return is_text(item, "level", level) && Pack_Pk3Exists(pk3, level) ? MOTECH_OK : MOTECH_ERR_FORMAT;
+    return is_text(item, "level", level) && motech_archive_holds(pk3, level) ? MOTECH_OK : MOTECH_ERR_FORMAT;
 }
 
 /** The words of the modes, in the order of Pack_Mode. */
@@ -310,7 +310,7 @@ static void report_modes(const Pack_Arena *arena)
 }
 
 /** Reads one row of the music of an arena. */
-static bool read_track(const Pack_Pk3 *pk3, const Com_Json *row, Pack_Track *out)
+static bool read_track(const MoTechArchive *pk3, const Com_Json *row, Pack_Track *out)
 {
     static const char *const keys[] = {"path", "gain", "fade_ms"};
     if (!members(row, keys, 3, nullptr, 0) ||
@@ -327,7 +327,7 @@ static int read_music(Loaded *pack, const Com_Json *item, const char *arena)
     const size_t count = Com_JsonIsArray(music) ? Com_JsonSize(music) : 0;
     char bank[PACK_DIR_BYTES];
     if (!Com_Format(bank, sizeof bank, "data/%s/music.bin", pack->info.id)) return MOTECH_ERR_FORMAT;
-    if (!count || !Pack_Pk3Exists(pack->pk3, bank)) return MOTECH_ERR_FORMAT;
+    if (!count || !motech_archive_holds(pack->pk3, bank)) return MOTECH_ERR_FORMAT;
     Pack_Track *grown = realloc(pack->tracks, (pack->info.track_count + count) * sizeof *grown);
     if (!grown) return MOTECH_ERR_NOMEM;
     pack->tracks = grown;
@@ -934,7 +934,7 @@ static int read_manifest(Loaded *pack, const char *kind, char *why, size_t capac
         return refuse(why, capacity, "%s: the path of its pack.json is too long", pack->info.id);
     void *bytes = nullptr;
     size_t size = 0;
-    const int read = Pack_Pk3Read(pack->pk3, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
+    const int read = motech_archive_read_unchecked(pack->pk3, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
     if (read == MOTECH_ERR_NOMEM) return read;
     if (read != MOTECH_OK) return refuse(why, capacity, "%s: cannot be read", path);
     MoTechPackFault fault = {0};
@@ -962,8 +962,8 @@ static bool below_pack(const char *path, const char *id)
 /** Every path of the archive is canonical and has the pack id as its second part. */
 static int check_paths(const Loaded *pack, char *why, size_t capacity)
 {
-    for (size_t i = 0; i < Pack_Pk3Count(pack->pk3); ++i) {
-        const char *path = Pack_Pk3Name(pack->pk3, i);
+    for (size_t i = 0; i < motech_archive_count(pack->pk3); ++i) {
+        const char *path = motech_archive_name(pack->pk3, i);
         if (!below_pack(path, pack->info.id))
             return refuse(why, capacity, "%s: not a pack path below <folder>/%s/", path, pack->info.id);
     }
@@ -971,9 +971,9 @@ static int check_paths(const Loaded *pack, char *why, size_t capacity)
 }
 
 /** Lets MoTech merge the files, arenas and characters of the pack over the paths that the game editions hold. */
-static int merge(const Loaded *pack, const Pack_Pk3 *const *editions, size_t edition_count, char *why, size_t capacity)
+static int merge(const Loaded *pack, const MoTechArchive *const *editions, size_t edition_count, char *why, size_t capacity)
 {
-    const size_t files = Pack_Pk3Count(pack->pk3);
+    const size_t files = motech_archive_count(pack->pk3);
     const size_t total = files + pack->info.arena_count + pack->info.character_count;
     MoTechEntry *entries = calloc(total + files + 1, sizeof *entries);
     MoTechMergedEntry *merged = calloc(total + files + 1, sizeof *merged);
@@ -982,10 +982,10 @@ static int merge(const Loaded *pack, const Pack_Pk3 *const *editions, size_t edi
         size_t n = 0, held = 0;
         MoTechEntry *base = entries + total;
         for (size_t i = 0; i < files; ++i) {
-            const char *path = Pack_Pk3Name(pack->pk3, i);
+            const char *path = motech_archive_name(pack->pk3, i);
             entries[n++] = (MoTechEntry){.kind = MOTECH_ENTRY_ASSET, .id = path};
             for (size_t e = 0; e < edition_count; ++e)
-                if (Pack_Pk3Exists(editions[e], path)) {
+                if (motech_archive_holds(editions[e], path)) {
                     base[held++] = entries[n - 1];
                     break;
                 }
@@ -1023,20 +1023,26 @@ static MoTechFsKind one_kind(void *self, const char *path)
 {
     const char *rel = inside(path);
     if (!rel) return MOTECH_FS_MISSING;
-    if (Pack_Pk3Exists(self, rel)) return MOTECH_FS_FILE;
-    return !*rel || Pack_Pk3HasDir(self, rel) ? MOTECH_FS_DIR : MOTECH_FS_MISSING;
+    if (motech_archive_holds(self, rel)) return MOTECH_FS_FILE;
+    return !*rel || motech_archive_holds_dir(self, rel) ? MOTECH_FS_DIR : MOTECH_FS_MISSING;
+}
+
+int Pack_ArchiveRead(const MoTechArchive *archive, const char *path, size_t max, void **data, size_t *size)
+{
+    const int status = motech_archive_read_unchecked(archive, path, max, data, size);
+    return status == MOTECH_ERR_FULL ? MOTECH_ERR_FORMAT : status;
 }
 
 static int one_read(void *self, const char *path, size_t max, void **data, size_t *size)
 {
     const char *rel = inside(path);
-    return rel ? Pack_Pk3Read(self, rel, max, data, size) : MOTECH_ERR_NOT_FOUND;
+    return rel ? Pack_ArchiveRead(self, rel, max, data, size) : MOTECH_ERR_NOT_FOUND;
 }
 
 static int one_list(void *self, const char *dir, MoTechFsNameFn fn, void *user)
 {
     const char *rel = inside(dir);
-    return rel ? Pack_Pk3ListDir(self, rel, fn, user) : MOTECH_ERR_NOT_FOUND;
+    return rel ? motech_archive_list(self, rel, fn, user) : MOTECH_ERR_NOT_FOUND;
 }
 
 static int look_again(Loaded *pack, char *why, size_t capacity)
@@ -1112,7 +1118,7 @@ static int check_id(const char *id, const char *path, char *why, size_t capacity
 }
 
 /** Judges one folder. MOTECH_OK takes its pack, MOTECH_ERR_FORMAT refuses it with a reason. */
-static int load(const char *directory, const char *id, const Pack_Pk3 *const *editions, size_t edition_count, char *why,
+static int load(const char *directory, const char *id, const MoTechArchive *const *editions, size_t edition_count, char *why,
                 size_t capacity)
 {
     char path[PATH_BYTES];
@@ -1133,9 +1139,9 @@ static int load(const char *directory, const char *id, const Pack_Pk3 *const *ed
     memcpy(pack->info.id, id, strlen(id) + 1);
     pack->info.rompack = !strcmp(kind, "rompack");
     pack->info.off = !wanted(id, nullptr);
-    char error[WHY_BYTES] = "";
-    pack->pk3 = Pack_Pk3Open(path, error, sizeof error);
-    status = pack->pk3 ? check_paths(pack, why, capacity) : refuse(why, capacity, "%s: %s", path, error);
+    const int opened = motech_archive_open_file(path, true, &pack->pk3);
+    status = opened == MOTECH_OK ? check_paths(pack, why, capacity)
+                                 : refuse(why, capacity, "%s: %s", path, motech_status_name(opened));
     if (status == MOTECH_OK) status = read_manifest(pack, kind, why, capacity);
     if (status == MOTECH_OK) status = merge(pack, editions, edition_count, why, capacity);
     if (status == MOTECH_OK) status = look_again(pack, why, capacity);
@@ -1190,7 +1196,7 @@ static bool held(const char *id)
     return false;
 }
 
-int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, size_t edition_count)
+int Pack_AdditiveOpen(const char *user_dir, const MoTechArchive *const *editions, size_t edition_count)
 {
     const bool unbacked = edition_count && !editions;
     if (!user_dir || !*user_dir || unbacked) return MOTECH_ERR_INVALID;
@@ -1257,7 +1263,7 @@ const Pack_Additive *Pack_AdditiveAt(size_t index)
     return index < pack_count ? &packs[index]->info : nullptr;
 }
 
-Pack_Pk3 *Pack_AdditiveArchive(size_t index)
+MoTechArchive *Pack_AdditiveArchive(size_t index)
 {
     return index < pack_count ? packs[index]->pk3 : nullptr;
 }

@@ -15,7 +15,7 @@
 #include <time.h>
 
 #include "../test_check.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "packaging/native/inst.h"
@@ -602,10 +602,10 @@ static void run_unit(void)
  * @param size Receives its length.
  * @return The NUL terminated text, freed by the caller.
  */
-static char *pack_text(const Pack_Pk3 *pk3, const char *path, size_t *size)
+static char *pack_text(const MoTechArchive *pk3, const char *path, size_t *size)
 {
     void *bytes = nullptr;
-    Test_Check(Pack_Pk3Read(pk3, path, 64U << 20U, &bytes, size) == MOTECH_OK, path);
+    Test_Check(motech_archive_read_unchecked(pk3, path, 64U << 20U, &bytes, size) == MOTECH_OK, path);
     char *text = malloc(*size + 1);
     Test_Check(text != nullptr, "memory");
     memcpy(text, bytes, *size);
@@ -631,7 +631,7 @@ static int by_name(const void *a, const void *b)
  * @param json The catalog, cut up here.
  * @return The number of rows.
  */
-static size_t check_rows(const Pack_Pk3 *pk3, char *json)
+static size_t check_rows(const MoTechArchive *pk3, char *json)
 {
     size_t rows = 0, capacity = 0;
     char **paths = nullptr;
@@ -642,7 +642,7 @@ static size_t check_rows(const Pack_Pk3 *pk3, char *json)
         char *end = strchr(at, '"');
         Test_Check(end != nullptr, "a path ends");
         *end = 0;
-        Test_Check(Pack_Pk3Exists(pk3, at), at);
+        Test_Check(motech_archive_holds(pk3, at), at);
         if (rows == capacity) {
             capacity = capacity ? 2 * capacity : 4096;
             char **grown = (char **)realloc((void *)paths, capacity * sizeof *paths);
@@ -654,8 +654,8 @@ static size_t check_rows(const Pack_Pk3 *pk3, char *json)
     }
     Test_Check(rows > 0, "the catalog has rows");
     qsort((void *)paths, rows,sizeof *paths, by_name);
-    for (size_t i = 0; i < Pack_Pk3Count(pk3); ++i) {
-        const char *name = Pack_Pk3Name(pk3, i);
+    for (size_t i = 0; i < motech_archive_count(pk3); ++i) {
+        const char *name = motech_archive_name(pk3, i);
         if (!strcmp(name, INST_PACK_FILE) || !strcmp(name, INST_CATALOG_FILE)) continue;
         Test_Check(bsearch((const void *)&name, (const void *)paths, rows, sizeof *paths, by_name) != nullptr, name);
     }
@@ -683,7 +683,7 @@ static bool has_sound(const char *json, unsigned id)
  * the game asks for and no bank has. S_CuesAbsent lists them.
  * @param pk3 The pack.
  */
-static void sound_ids(const Pack_Pk3 *pk3)
+static void sound_ids(const MoTechArchive *pk3)
 {
     static const char *const tables[] = {INST_CUES_FILE, INST_CUES_BANK_FILE};
     static const unsigned absent[] = {0,    1,    350,  351,  352,  353,  354,  355,  356,
@@ -723,8 +723,8 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     Test_Check(inst_rom_load(&rom, &inst_game, path) == INST_ROM_SUPPORTED && !strcmp(rom.dump->id, edition->cart), edition->cart);
     Test_Check(!inst_assets_extract_pk3(&inst_game, user, &rom, nullptr, nullptr, nullptr, pack, sizeof pack, err, sizeof err), err);
     inst_rom_free(&rom);
-    Pack_Pk3 *pk3 = Pack_Pk3Open(pack, err, sizeof err);
-    Test_Check(pk3 != nullptr, err);
+    MoTechArchive *pk3 = nullptr;
+    Test_Check(motech_archive_open_file(pack, true, &pk3) == MOTECH_OK, pack);
     char *json = pack_text(pk3, INST_CATALOG_FILE, &size);
     for (size_t i = 0; i < sizeof shared_tables / sizeof *shared_tables; ++i) has_table(json, shared_tables[i].name, shared_tables[i].count);
     has_table(json, "world/models", edition->models);
@@ -757,7 +757,7 @@ static void real_cart(const Edition *edition, const char *path, const char *work
      * underscore, whose glyphs are blank in every cartridge, and with the percent sign the importer adds */
     char *pairs = pack_text(pk3, INST_TEXT_HUD_FILE, &size);
     void *widths = nullptr;
-    Test_Check(Pack_Pk3Read(pk3, INST_IMAGES_HUD_FONT_WIDTHS, 96, &widths, &size) == MOTECH_OK && size == 96, "the HUD font widths");
+    Test_Check(motech_archive_read_unchecked(pk3, INST_IMAGES_HUD_FONT_WIDTHS, 96, &widths, &size) == MOTECH_OK && size == 96, "the HUD font widths");
     for (unsigned ch = 33; ch < 128; ++ch) {
         Com_Text(text, sizeof text, "[%u,", ch);
         const bool named = (strstr(pairs, text) && ch != '&' && ch != '_') || ch == '%', drawn = ((const uint8_t *)widths)[ch - 32] != 0;
@@ -766,8 +766,8 @@ static void real_cart(const Edition *edition, const char *path, const char *work
     }
     free(widths);
     free(pairs);
-    printf("catalog %s: %zu rows, %zu files\n", edition->cart, rows, Pack_Pk3Count(pk3));
-    Pack_Pk3Close(pk3);
+    printf("catalog %s: %zu rows, %zu files\n", edition->cart, rows, motech_archive_count(pk3));
+    motech_archive_close(pk3);
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "the user tree is removed");
 }
 

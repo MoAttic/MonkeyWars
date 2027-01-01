@@ -9,7 +9,7 @@
 
 #include "assets/pack_arsenal.h"
 #include "assets/pack_cast.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "assets/pack_unlock.h"
 #include "motech/fs.h"
 #include "pack_weapon_fixture.h"
@@ -675,11 +675,11 @@ int main(void)
     pack(root, "packs/old/old.rompack", "old", 1, nullptr);
     schema = "motech.pack/1";
 
-    char path[1024], error[160] = "";
+    char path[1024];
     put(path, sizeof path, "%s/base.pk3", root);
-    Pack_Pk3 *base = Pack_Pk3Open(path, error, sizeof error);
-    Test_Check(base != nullptr, error);
-    const Pack_Pk3 *editions[] = {base};
+    MoTechArchive *base = nullptr;
+    Test_Check(motech_archive_open_file(path, true, &base) == MOTECH_OK, path);
+    const MoTechArchive *editions[] = {base};
 
     Pack_AdditiveSetCheck(check, nullptr);
     Test_Check(Pack_AdditiveOpen(root, editions, 1) == MOTECH_OK, "open");
@@ -726,7 +726,7 @@ int main(void)
     Test_Check(!Pack_AdditiveCount() && Pack_ArenaFind("fixture:yard") == -1, "closed");
     Test_Check(Pack_AdditiveOpen(path, nullptr, 0) == MOTECH_ERR_IO, "a user folder that is a file");
     Pack_AdditiveClose();
-    Pack_Pk3Close(base);
+    motech_archive_close(base);
     check_music();
     check_modes();
     check_earned_only();

@@ -2,7 +2,7 @@
 /* The game pack: the startup check (DESIGN 3) and the atomic extraction (DESIGN 5.2) of
  * <user>/games/<game_id>/<edition>.pk3 from a verified big-endian cartridge image. */
 #define _XOPEN_SOURCE 700
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/pack.h"
 #include "qcommon/com_sha256.h"
 #include "packaging/native/inst.h"
@@ -533,11 +533,11 @@ const char *const *inst_assets_required(size_t *count) {
     return required;
 }
 
-static bool pk3_media_complete(const Pack_Pk3 *pk3) {
+static bool pk3_media_complete(const MoTechArchive *pk3) {
     size_t count = 0;
     const char *const *required = inst_assets_required(&count);
     for (size_t i = 0; i < count; ++i) {
-        if (!Pack_Pk3Exists(pk3, required[i]))
+        if (!motech_archive_holds(pk3, required[i]))
             return false;
     }
     return true;
@@ -555,15 +555,16 @@ typedef struct {
 } PackFound;
 
 /* Checks the entries of an open pack: their CRC-32 when asked, and that no cartridge image is among them. */
-static InstAssetsStatus check_entries(const Pack_Pk3 *pk3, const char *pk3_path, bool payload_crc, char *err,
+static InstAssetsStatus check_entries(const MoTechArchive *pk3, const char *pk3_path, bool payload_crc, char *err,
                                       size_t err_cap) {
-    char reason[256] = "";
-    if (payload_crc && Pack_Pk3Verify(pk3, reason, sizeof reason) != MOTECH_OK) {
+    const char *bad = nullptr;
+    const int proof = payload_crc ? motech_archive_verify(pk3, &bad) : MOTECH_OK;
+    if (proof != MOTECH_OK) {
         if (err && err_cap)
-            snprintf(err, err_cap, "the pack %s is damaged (%s)", pk3_path, reason);
+            snprintf(err, err_cap, "the pack %s is damaged (%s %s)", pk3_path, motech_status_name(proof), bad ? bad : "");
         return INST_ASSETS_DAMAGED;
     }
-    if (Pack_Pk3Exists(pk3, INST_CART_FILE)) {
+    if (motech_archive_holds(pk3, INST_CART_FILE)) {
         if (err && err_cap)
             snprintf(err, err_cap, "the pack %s must not contain %s", pk3_path, INST_CART_FILE);
         return INST_ASSETS_DAMAGED;
@@ -572,11 +573,11 @@ static InstAssetsStatus check_entries(const Pack_Pk3 *pk3, const char *pk3_path,
 }
 
 /* Reads pack.json of an open pack. */
-static InstAssetsStatus read_pack_index(const Pack_Pk3 *pk3, const char *pk3_path, InstManifest *m, char *err,
+static InstAssetsStatus read_pack_index(const MoTechArchive *pk3, const char *pk3_path, InstManifest *m, char *err,
                                         size_t err_cap) {
     void *text = NULL;
     size_t text_size = 0;
-    if (Pack_Pk3Read(pk3, INST_PACK_FILE, INST_MANIFEST_LIMIT, &text, &text_size) != MOTECH_OK) {
+    if (motech_archive_read_unchecked(pk3, INST_PACK_FILE, INST_MANIFEST_LIMIT, &text, &text_size) != MOTECH_OK) {
         if (err && err_cap)
             snprintf(err, err_cap, "the pack %s is missing %s", pk3_path, INST_PACK_FILE);
         return INST_ASSETS_DAMAGED;
@@ -615,7 +616,7 @@ static bool pack_outdated(const InstManifest *m, const RageWarsPackRecipe *recip
 }
 
 /* Judges what the pack index names against this version and the files the pack holds. */
-static InstAssetsStatus judge_index(const InstGame *game, const Pack_Pk3 *pk3, const InstManifest *m, PackFound *seen,
+static InstAssetsStatus judge_index(const InstGame *game, const MoTechArchive *pk3, const InstManifest *m, PackFound *seen,
                                     char *err, size_t err_cap) {
     const InstDump *dump = index_dump(game, m);
     if (!dump) {
@@ -640,9 +641,9 @@ static InstAssetsStatus judge_index(const InstGame *game, const Pack_Pk3 *pk3, c
     return INST_ASSETS_OK;
 }
 
-InstAssetsStatus inst_assets_pack_index(const InstGame *game, const Pack_Pk3 *pk3, InstPackIndex *out) {
+InstAssetsStatus inst_assets_pack_index(const InstGame *game, const MoTechArchive *pk3, InstPackIndex *out) {
     *out = (InstPackIndex){0};
-    if (!Pack_Pk3Exists(pk3, INST_PACK_FILE))
+    if (!motech_archive_holds(pk3, INST_PACK_FILE))
         return INST_ASSETS_MISSING;
     InstManifest m;
     InstAssetsStatus status = check_entries(pk3, "", false, NULL, 0);
@@ -667,11 +668,11 @@ static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bo
                                   PackFound *found, char *err, size_t err_cap) {
     if (found)
         *found = (PackFound){0};
-    char reason[256] = "";
-    Pack_Pk3 *pk3 = Pack_Pk3Open(pk3_path, reason, sizeof reason);
-    if (!pk3) {
+    MoTechArchive *pk3 = nullptr;
+    const int opened = motech_archive_open_file(pk3_path, true, &pk3);
+    if (opened != MOTECH_OK) {
         if (err && err_cap)
-            snprintf(err, err_cap, "the pack %s is unreadable (%s)", pk3_path, reason);
+            snprintf(err, err_cap, "the pack %s is unreadable (%s)", pk3_path, motech_status_name(opened));
         return INST_ASSETS_DAMAGED;
     }
     InstManifest m;
@@ -681,7 +682,7 @@ static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bo
         status = read_pack_index(pk3, pk3_path, &m, err, err_cap);
     if (status == INST_ASSETS_OK)
         status = judge_index(game, pk3, &m, &seen, err, err_cap);
-    Pack_Pk3Close(pk3);
+    motech_archive_close(pk3);
     if (found)
         *found = seen;
     if (status != INST_ASSETS_OK)

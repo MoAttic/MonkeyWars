@@ -9,7 +9,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "packaging/native/inst_light_walls.h"
 
 /** One placed piece. Its corners are those of the index list of its model, in its order. */
@@ -35,7 +35,7 @@ typedef struct InstLightShelf InstLightShelf;
  * @param pack The pack. It must outlive the shelf.
  * @return The shelf, or nullptr when memory is gone.
  */
-InstLightShelf *inst_light_shelf_open(const Pack_Pk3 *pack);
+InstLightShelf *inst_light_shelf_open(const MoTechArchive *pack);
 
 /** Closes a shelf, which may be nullptr. */
 void inst_light_shelf_close(InstLightShelf *shelf);

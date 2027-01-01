@@ -14,7 +14,7 @@
 #include <unistd.h>
 
 #include "../../../tests/test_check.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "packaging/native/inst_cart_convert.h"
@@ -82,31 +82,36 @@ void inst_zip_writer_abort(InstZipWriter *writer)
     aborted = true;
 }
 
-Pack_Pk3 *Pack_Pk3Open(const char *path, char *error, size_t error_cap)
+int motech_archive_open_file(const char *path, bool map, MoTechArchive **out)
 {
-    (void)error, (void)error_cap;
-    if (!strcmp(path, k_whole)) return (Pack_Pk3 *)&whole_token;
-    return finished ? (Pack_Pk3 *)&pk3_token : nullptr;
+    (void)map;
+    if (!strcmp(path, k_whole))
+        *out = (MoTechArchive *)&whole_token;
+    else if (finished)
+        *out = (MoTechArchive *)&pk3_token;
+    else
+        return MOTECH_ERR_NOT_FOUND;
+    return MOTECH_OK;
 }
 
-void Pack_Pk3Close(Pack_Pk3 *pk3)
+void motech_archive_close(MoTechArchive *pk3)
 {
     (void)pk3;
 }
 
-int Pack_Pk3Verify(const Pack_Pk3 *pk3, char *error, size_t error_cap)
+int motech_archive_verify(const MoTechArchive *pk3, const char **bad)
 {
-    (void)pk3, (void)error, (void)error_cap;
+    (void)pk3, (void)bad;
     return MOTECH_OK;
 }
 
-size_t Pack_Pk3Count(const Pack_Pk3 *pk3)
+size_t motech_archive_count(const MoTechArchive *pk3)
 {
     (void)pk3;
     return packed_count;
 }
 
-const char *Pack_Pk3Name(const Pack_Pk3 *pk3, size_t index)
+const char *motech_archive_name(const MoTechArchive *pk3, size_t index)
 {
     (void)pk3;
     return packed[index];
@@ -127,16 +132,16 @@ static size_t times_led(char (*list)[NAME], size_t count, const char *lead)
     return found;
 }
 
-bool Pack_Pk3Exists(const Pack_Pk3 *pk3, const char *rel_path)
+bool motech_archive_holds(const MoTechArchive *pk3, const char *rel_path)
 {
     (void)pk3;
     return times(packed, packed_count, rel_path) != 0;
 }
 
-int Pack_Pk3Read(const Pack_Pk3 *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size)
+int motech_archive_read_unchecked(const MoTechArchive *pk3, const char *rel_path, size_t max_bytes, void **data, size_t *size)
 {
     (void)max_bytes;
-    const bool whole = pk3 == (const Pack_Pk3 *)&whole_token, page = !strcmp(rel_path, "data/ui/pages/01.bin");
+    const bool whole = pk3 == (const MoTechArchive *)&whole_token, page = !strcmp(rel_path, "data/ui/pages/01.bin");
     if (whole && !page && strcmp(rel_path, "fonts/menu_font.png") != 0) return MOTECH_ERR_NOT_FOUND;
     uint8_t *bytes = calloc(1, 1);
     if (!bytes) return MOTECH_ERR_NOMEM;

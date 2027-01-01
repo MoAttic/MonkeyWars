@@ -12,7 +12,7 @@
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_text.h"
 #include "assets/pack_light.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "assets/pack_plugin.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
@@ -64,9 +64,10 @@ static void override_ceiling(const char *user, const char *light)
     char why[256] = "", path[INST_PATH];
     void *bytes = nullptr;
     size_t size = 0;
-    Pack_Pk3 *pack = Pack_Pk3Open(light, why, sizeof why);
-    Test_Check(pack && Pack_Pk3Read(pack, "levels/ragewars-light/0000/baked-light.json", FILE_LIMIT, &bytes, &size) == MOTECH_OK, why);
-    Pack_Pk3Close(pack);
+    MoTechArchive *pack = nullptr;
+    Test_Check(motech_archive_open_file(light, true, &pack) == MOTECH_OK, light);
+    Test_Check(pack && motech_archive_read_unchecked(pack, "levels/ragewars-light/0000/baked-light.json", FILE_LIMIT, &bytes, &size) == MOTECH_OK, why);
+    motech_archive_close(pack);
     char *at = strstr(bytes, "\"ceiling\":0.9");
     Test_Check(at != nullptr, "the document states the ceiling");
     at[strlen("\"ceiling\":0.")] = '5';

@@ -10,7 +10,7 @@
 #include <string.h>
 
 #include "assets/pack_additive.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "assets/pack_plugin.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
@@ -186,8 +186,8 @@ static int add_layer(FileList *files, size_t index)
     if (!Pack_MountedLayerAt(index, &layer)) return MOTECH_ERR_NOT_FOUND;
     if (layer.pk3) {
         int status = MOTECH_OK;
-        for (size_t i = 0; status == MOTECH_OK && i < Pack_Pk3Count(layer.pk3); ++i)
-            status = files_add(files, Pack_Pk3Name(layer.pk3, i), index);
+        for (size_t i = 0; status == MOTECH_OK && i < motech_archive_count(layer.pk3); ++i)
+            status = files_add(files, motech_archive_name(layer.pk3, i), index);
         return status;
     }
     Walk walk = {.files = files, .layer = index, .root = layer.dir, .below = ""};
@@ -221,7 +221,7 @@ static int read_file(const PackFile *file, void **data, size_t *size)
     Pack_MountedLayer layer;
     if (!Pack_MountedLayerAt(file->layer, &layer)) return MOTECH_ERR_NOT_FOUND;
     const size_t most = motech_pack_max_bytes(motech_pack_classify(file->path));
-    if (layer.pk3) return Pack_Pk3Read(layer.pk3, file->path, most, data, size);
+    if (layer.pk3) return Pack_ArchiveRead(layer.pk3, file->path, most, data, size);
     char full[FULL_PATH_BYTES];
     if (!Com_Format(full, sizeof full, "%s/%s", layer.dir, file->path)) return MOTECH_ERR_INVALID;
     const MoTechFs *fs = motech_fs_host();

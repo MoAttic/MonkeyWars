@@ -9,7 +9,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/pack.h"
 #include "motech/status.h"
 #include "packaging/native/inst_record.h"
@@ -61,9 +61,9 @@ static bool is_file(const char *path)
 /** Whether an archive of a mod holds a file. */
 static bool archive_holds(const char *path, const char *file)
 {
-    Pack_Pk3 *pk3 = Pack_Pk3Open(path, nullptr, 0);
-    const bool holds = pk3 && Pack_Pk3Exists(pk3, file);
-    Pack_Pk3Close(pk3);
+    MoTechArchive *pk3 = nullptr;
+    const bool holds = motech_archive_open_file(path, true, &pk3) == MOTECH_OK && motech_archive_holds(pk3, file);
+    motech_archive_close(pk3);
     return holds;
 }
 
@@ -137,8 +137,8 @@ static int rage_wars_check(void *self, const char *path)
     const char *file = path;
     const size_t at = edition_of(rage->packs->game, path, &file);
     if (at == rage->packs->game->dump_count) return MOTECH_ERR_INVALID;
-    const Pack_Pk3 *pk3 = rage->editions[at].pk3;
-    return pk3 && Pack_Pk3Exists(pk3, file) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    const MoTechArchive *pk3 = rage->editions[at].pk3;
+    return pk3 && motech_archive_holds(pk3, file) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }
 
 /** Nothing stands in for the index of a pack, without which the pack is none. */
@@ -183,7 +183,7 @@ static int rage_wars_open(const InstPacks *packs, MoTechPackView *out)
 
 typedef struct {
     const InstPacks *packs;
-    Pack_Pk3 *pk3;
+    MoTechArchive *pk3;
     Com_Json *manifest;
     char path[64]; /* of the manifest */
     const char **files;
@@ -192,7 +192,7 @@ typedef struct {
 
 static void optional_free(Optional *pack)
 {
-    Pack_Pk3Close(pack->pk3);
+    motech_archive_close(pack->pk3);
     Com_JsonFree(pack->manifest);
     free((void *)pack->files);
     free(pack);
@@ -205,7 +205,7 @@ static const char *optional_expected(void *self, size_t index)
 
 static int optional_check(void *self, const char *path)
 {
-    return Pack_Pk3Exists(((const Optional *)self)->pk3, path) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    return motech_archive_holds(((const Optional *)self)->pk3, path) ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }
 
 static bool optional_covered(void *self, const char *path)
@@ -219,7 +219,7 @@ static int optional_list(Optional *pack)
 {
     void *text = nullptr;
     size_t size = 0;
-    const int status = Pack_Pk3Read(pack->pk3, pack->path, MANIFEST_LIMIT, &text, &size);
+    const int status = motech_archive_read_unchecked(pack->pk3, pack->path, MANIFEST_LIMIT, &text, &size);
     if (status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND) return status;
     pack->manifest = text ? Com_JsonParse(text, size) : nullptr;
     free(text);
@@ -238,7 +238,7 @@ static int optional_list(Optional *pack)
 
 static int optional_open(const InstPacks *packs, const char *id, MoTechPackView *out)
 {
-    char path[INST_PATH], reason[256] = "";
+    char path[INST_PATH];
     if (snprintf(path, sizeof path, "%s/packs/%s/%s.rompack", packs->user, id, id) >= INST_PATH) return MOTECH_ERR_INVALID;
     if (!is_file(path)) return MOTECH_ERR_NOT_FOUND;
     Optional *pack = calloc(1, sizeof *pack);
@@ -248,9 +248,9 @@ static int optional_open(const InstPacks *packs, const char *id, MoTechPackView 
         optional_free(pack);
         return MOTECH_ERR_INVALID;
     }
-    pack->pk3 = Pack_Pk3Open(path, reason, sizeof reason);
-    if (!pack->pk3) (void)fprintf(stderr, "packs: %s cannot be read: %s\n", path, reason);
-    const int status = pack->pk3 ? optional_list(pack) : MOTECH_ERR_FORMAT;
+    const int opened = motech_archive_open_file(path, true, &pack->pk3);
+    if (opened != MOTECH_OK) (void)fprintf(stderr, "packs: %s cannot be read: %s\n", path, motech_status_name(opened));
+    const int status = opened == MOTECH_OK ? optional_list(pack) : MOTECH_ERR_FORMAT;
     if (status != MOTECH_OK) {
         optional_free(pack);
         return status;

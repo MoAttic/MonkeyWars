@@ -13,6 +13,7 @@
 
 #include "assets/pack_weapon.h"
 #include "motech/pack.h"
+#include "motech/pack_archive.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -232,7 +233,11 @@ const char *Pack_ArenaName(int level); /* null for none */
 
 /* ---- the mount side, for pack_plugin.c ---- */
 
-typedef struct Pack_Pk3 Pack_Pk3;
+/**
+ * Reads a file of an archive under the rules of MoTechFs, without its checksum.
+ * @return As motech_archive_read_unchecked, but MOTECH_ERR_FORMAT for a file above max.
+ */
+int Pack_ArchiveRead(const MoTechArchive *archive, const char *path, size_t max, void **data, size_t *size);
 
 /**
  * Tells whether a folder holds an additive pack.
@@ -252,14 +257,14 @@ bool Pack_AdditiveFolder(const char *directory, const char *id);
  * @param edition_count Their count.
  * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_IO or MOTECH_ERR_NOMEM. A failure takes none of the new packs.
  */
-int Pack_AdditiveOpen(const char *user_dir, const Pack_Pk3 *const *editions, size_t edition_count);
+int Pack_AdditiveOpen(const char *user_dir, const MoTechArchive *const *editions, size_t edition_count);
 
 /**
  * Gives the archive of an accepted pack.
  * @param index Below Pack_AdditiveCount.
  * @return The archive, owned by the packs, nullptr past the end.
  */
-Pack_Pk3 *Pack_AdditiveArchive(size_t index);
+MoTechArchive *Pack_AdditiveArchive(size_t index);
 
 /**
  * Drops the packs past the first ones, which undoes an open whose mount failed.

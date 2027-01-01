@@ -239,6 +239,7 @@ if(UNIX)
     add_executable(test_import_media test_import_media.c "${native}/inst_import.c")
     target_include_directories(test_import_media PRIVATE "${format_root}" "${format_root}/code"
         $<TARGET_PROPERTY:motech_pack,INTERFACE_INCLUDE_DIRECTORIES>)
+    target_link_libraries(test_import_media PRIVATE motech_contracts) # the names of the statuses
     set_target_properties(test_import_media PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
     target_compile_options(test_import_media PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_test(NAME pack_import_media COMMAND test_import_media "${CMAKE_CURRENT_BINARY_DIR}")

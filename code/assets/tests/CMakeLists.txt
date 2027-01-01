@@ -32,13 +32,13 @@ set(assets_mount ../pack_plugin.c ../pack_additive.c ../pack_weapon.c ../../qcom
 # Image and world texture loading, and a mod layer that overrides a .pk3 pack through Pack_MountGame.
 assets_test(assets_test_pack_texture test_pack_texture.c ../pack_texture.c ../pack_png.c ${assets_mount})
 target_include_directories(assets_test_pack_texture PRIVATE "${PROJECT_SOURCE_DIR}")
-target_link_libraries(assets_test_pack_texture PRIVATE rage_pk3 rage_install motech_pack motech_character Threads::Threads)
+target_link_libraries(assets_test_pack_texture PRIVATE rage_install motech_pack motech_character Threads::Threads)
 
 # Comprehensive unit test for STORE .pk3 mmap/pread, 4-tier VFS override priority, additive editions,
 # live zero-restart Pack_Reload, roms/ inbox consumption & rejection, and unified <USER_DIR> paths.
 assets_test(assets_test_pk3_vfs_inbox test_pk3_vfs_inbox.c ${assets_mount})
 target_include_directories(assets_test_pk3_vfs_inbox PRIVATE "${PROJECT_SOURCE_DIR}")
-target_link_libraries(assets_test_pk3_vfs_inbox PRIVATE rage_pk3 rage_install motech_pack motech_character Threads::Threads)
+target_link_libraries(assets_test_pk3_vfs_inbox PRIVATE rage_install motech_pack motech_character Threads::Threads)
 # The test makes up the ROM of an example mod, which the library knows by its digest.
 target_link_options(assets_test_pk3_vfs_inbox PRIVATE "LINKER:--wrap=moa_mods_identify")
 
@@ -46,7 +46,7 @@ target_link_options(assets_test_pk3_vfs_inbox PRIVATE "LINKER:--wrap=moa_mods_id
 assets_test(assets_test_pack_additive test_pack_additive.c ../pack_additive.c ../pack_weapon.c ../pack_arsenal.c ../pack_cast.c
     ../pack_unlock.c ../../qcommon/com_json.c)
 target_include_directories(assets_test_pack_additive PRIVATE "${PROJECT_SOURCE_DIR}")
-target_link_libraries(assets_test_pack_additive PRIVATE rage_pk3 rage_install motech_pack motech_character)
+target_link_libraries(assets_test_pack_additive PRIVATE rage_install motech_pack motech_character)
 
 # The document of a pack weapon and the pose of its clips, over a file system in memory.
 assets_test(assets_test_pack_weapon test_pack_weapon.c ../pack_weapon.c ../pack_weapon_view.c ../../qcommon/com_json.c)
@@ -96,7 +96,7 @@ endif()
 # The content header of a mounted user folder. The test stands in for the identity that the build writes.
 assets_test(assets_test_pack_manifest test_pack_manifest.c ../pack_manifest.c ../../qcommon/com_content.c ${assets_mount})
 target_include_directories(assets_test_pack_manifest PRIVATE "${PROJECT_SOURCE_DIR}")
-target_link_libraries(assets_test_pack_manifest PRIVATE rage_pk3 rage_sha256 rage_install motech_pack motech_character Threads::Threads m)
+target_link_libraries(assets_test_pack_manifest PRIVATE rage_sha256 rage_install motech_pack motech_character Threads::Threads m)
 
 # The arena and scene readers of a pack.
 foreach(unit arena scene)
@@ -119,7 +119,7 @@ target_link_libraries(assets_test_pack_cheats PRIVATE motech_core motech_pack)
 assets_test(assets_test_pack_shelf test_pack_shelf.c ../pack_shelf.c ../pack_shelf_switch.c ../pack_additive.c ../pack_weapon.c
     ../../qcommon/com_json.c)
 target_include_directories(assets_test_pack_shelf PRIVATE "${PROJECT_SOURCE_DIR}")
-target_link_libraries(assets_test_pack_shelf PRIVATE rage_pk3 rage_install motech_pack motech_character motech_core)
+target_link_libraries(assets_test_pack_shelf PRIVATE rage_install motech_pack motech_character motech_core)
 
 # The registry of the pickups, over a pack that the test fakes.
 assets_test(assets_test_pack_pickup test_pack_pickup.c ../pack_pickup.c ../pack_pickup_base.c ../../qcommon/com_json.c)
@@ -172,8 +172,6 @@ target_include_directories(assets_test_pack_bounds PRIVATE
 target_link_libraries(assets_test_pack_bounds PRIVATE m)
 
 # Malformed .pk3 archives and concurrent reads without a mapping.
-assets_test(assets_test_pk3_bounds test_pk3_bounds.c)
-target_link_libraries(assets_test_pk3_bounds PRIVATE rage_pk3 Threads::Threads)
 
 # Hostile counts and offsets for the clip decoder and the pack repairs.
 assets_test(assets_test_repair_bounds test_repair_bounds.c ../anim_clip.c ../particle_sounds.c)

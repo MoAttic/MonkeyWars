@@ -33,7 +33,7 @@ static void pack_mutex_unlock(PackMutex *m) { (void)pthread_mutex_unlock(m); }
 #endif
 
 #include "assets/pack_additive.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/fs.h"
 #include "qcommon/com_game.h"
 
@@ -51,7 +51,7 @@ typedef struct {
     char id[PACK_ID_BYTES];
     char edition[64];
     char *dir;
-    Pack_Pk3 *pk3;
+    MoTechArchive *pk3;
 } PackLayer;
 
 typedef struct {
@@ -110,7 +110,7 @@ static void stack_free(PackStack *stack)
     if (!stack) return;
     for (size_t i = 0; i < stack->count; ++i) {
         free(stack->layers[i].dir);
-        if (stack->layers[i].role != PACK_ROLE_ADDITIVE) Pack_Pk3Close(stack->layers[i].pk3);
+        if (stack->layers[i].role != PACK_ROLE_ADDITIVE) motech_archive_close(stack->layers[i].pk3);
     }
     free(stack->layers);
     *stack = (PackStack){0};
@@ -155,16 +155,16 @@ static int stack_add_dir(PackStack *stack, const char *dir, Pack_Role role, cons
 
 static int stack_add_pk3(PackStack *stack, const char *path, Pack_Role role, const char *id, const char *edition_stem)
 {
-    char err[256] = "";
-    Pack_Pk3 *pk3 = Pack_Pk3Open(path, err, sizeof err);
-    if (!pk3) {
-        (void)fprintf(stderr, "pack: cannot open %s: %s\n", path, err[0] ? err : "invalid pk3");
+    MoTechArchive *pk3 = nullptr;
+    const int opened = motech_archive_open_file(path, true, &pk3);
+    if (opened != MOTECH_OK) {
+        (void)fprintf(stderr, "pack: cannot open %s: %s\n", path, motech_status_name(opened));
         return MOTECH_ERR_FORMAT;
     }
     PackLayer layer = {.kind = PACK_LAYER_PK3, .role = role, .pk3 = pk3};
     if (given(edition_stem)) copy_edition(layer.edition, edition_stem);
     const int rc = stack_push(stack, &layer, id);
-    if (rc != MOTECH_OK) Pack_Pk3Close(pk3);
+    if (rc != MOTECH_OK) motech_archive_close(pk3);
     return rc;
 }
 
@@ -254,7 +254,7 @@ static void stem_of(const char *filename, char out[64])
 /* Puts every additive pack over the game editions, which are all the layers so far. Each mount reads the new ones. */
 static int add_additive(const char *user_dir, PackStack *stack)
 {
-    const Pack_Pk3 **editions = (const Pack_Pk3 **)malloc(stack->count * sizeof *editions);
+    const MoTechArchive **editions = (const MoTechArchive **)malloc(stack->count * sizeof *editions);
     if (!editions) return MOTECH_ERR_NOMEM;
     for (size_t i = 0; i < stack->count; ++i) editions[i] = stack->layers[i].pk3;
     int rc = Pack_AdditiveOpen(user_dir, editions, stack->count);
@@ -375,11 +375,11 @@ static MoTechFsKind vfs_fs_kind(void *self, const char *path)
     for (size_t i = ctx->stack.count; i-- > 0;) {
         const PackLayer *l = &ctx->stack.layers[i];
         if (l->kind == PACK_LAYER_PK3) {
-            if (Pack_Pk3Exists(l->pk3, rel)) {
+            if (motech_archive_holds(l->pk3, rel)) {
                 found = MOTECH_FS_FILE;
                 break;
             }
-            if (Pack_Pk3HasDir(l->pk3, rel)) found = MOTECH_FS_DIR;
+            if (motech_archive_holds_dir(l->pk3, rel)) found = MOTECH_FS_DIR;
         } else {
             if (l->role == PACK_ROLE_MOD && !strchr(rel, '/') && ends_with_pk3(rel)) continue; /* it is a layer itself */
             char full[PACK_PATH_MAX];
@@ -409,7 +409,7 @@ static int vfs_fs_read(void *self, const char *path, size_t max, void **data, si
     for (size_t i = ctx->stack.count; i-- > 0;) {
         const PackLayer *l = &ctx->stack.layers[i];
         if (l->kind == PACK_LAYER_PK3) {
-            rc = Pack_Pk3Read(l->pk3, rel, max, data, size);
+            rc = Pack_ArchiveRead(l->pk3, rel, max, data, size);
             if (rc != MOTECH_ERR_NOT_FOUND) break;
         } else {
             if (l->role == PACK_ROLE_MOD && !strchr(rel, '/') && ends_with_pk3(rel)) continue; /* it is a layer itself */
@@ -490,7 +490,7 @@ static int vfs_fs_list(void *self, const char *dir, MoTechFsNameFn fn, void *use
         const PackLayer *l = &ctx->stack.layers[i];
         if (l->kind == PACK_LAYER_PK3) {
             col.skip_pk3 = false;
-            (void)Pack_Pk3ListDir(l->pk3, rel, collect_name_cb, &col);
+            (void)motech_archive_list(l->pk3, rel, collect_name_cb, &col);
         } else {
             list_dir_layer(l, rel, &col);
         }

@@ -13,7 +13,7 @@
 
 #include "../test_check.h"
 #include "../test_text.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "assets/pack_plugin.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
@@ -54,10 +54,10 @@ static void import_one(const InstDump *dump, const char *path, const char *work)
     InstAssets assets;
     Test_Check(inst_assets_check(&assets, &inst_game, user, NULL) == INST_ASSETS_OK, assets.message);
 
-    Pack_Pk3 *pk3 = Pack_Pk3Open(assets.cart, err, sizeof err);
-    Test_Check(pk3 != NULL, err);
-    Test_Check(!Pack_Pk3Exists(pk3, "rom.z64"), "zero rom.z64 retained in pk3");
-    Pack_Pk3Close(pk3);
+    MoTechArchive *pk3 = nullptr;
+    Test_Check(motech_archive_open_file(assets.cart, true, &pk3) == MOTECH_OK, assets.cart);
+    Test_Check(!motech_archive_holds(pk3, "rom.z64"), "zero rom.z64 retained in pk3");
+    motech_archive_close(pk3);
     Test_Check(inst_import_validate_pk3(assets.cart, NULL, NULL, NULL, err, sizeof err) == 0, err);
 
     MoTechVfs *vfs = motech_vfs_create();

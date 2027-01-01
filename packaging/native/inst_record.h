@@ -14,12 +14,12 @@
 #include <stddef.h>
 
 #include "packaging/native/inst.h"
+#include "motech/pack_archive.h"
 
-typedef struct Pack_Pk3 Pack_Pk3;
 
 /** The installed pack of one edition beside the files it should hold. */
 typedef struct {
-    Pack_Pk3 *pk3;      /**< nullptr when the whole pack is gone. */
+    MoTechArchive *pk3;      /**< nullptr when the whole pack is gone. */
     char *text;         /**< What files points into. */
     const char **files; /**< Every path the pack should hold, each a path that motech_pack_path_valid takes below <edition>.pk3/. */
     size_t count;

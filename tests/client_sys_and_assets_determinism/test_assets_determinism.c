@@ -3,7 +3,7 @@
  * files written in a different order each run), directory listings, and the particle
  * sound repair of built packs. */
 #include "../test_text.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "assets/pack_plugin.h"
 #include "assets/particle_sounds.h"
 #include "digest.h"
@@ -152,18 +152,18 @@ static void mount_scenario(Digest *d, unsigned run) {
     Pack_Unmount(vfs);
     motech_vfs_destroy(vfs);
 
-    char path[512], error[256] = "";
+    char path[512];
     Test_Text(path, sizeof path, "%s/games/ragewars/us-rev1.pk3", root);
-    Pack_Pk3 *mapped = Pack_Pk3Open(path, error, sizeof error);
-    Pack_Pk3 *pread = Pack_Pk3OpenPread(path, error, sizeof error);
-    Test_Check(mapped && pread, "open both ways");
-    Pack_Pk3 *const both[] = {mapped, pread};
+    MoTechArchive *both[2] = {nullptr, nullptr};
+    Test_Check(motech_archive_open_file(path, true, &both[0]) == MOTECH_OK &&
+                   motech_archive_open_file(path, false, &both[1]) == MOTECH_OK,
+               "open both ways");
     for (size_t b = 0; b < 2; ++b) {
-        digest_u64(d, (uint64_t)Pack_Pk3Verify(both[b], error, sizeof error));
-        for (size_t i = 0; i < Pack_Pk3Count(both[b]); ++i)
-            digest_str(d, Pack_Pk3Name(both[b], i));
-        digest_u64(d, (uint64_t)Pack_Pk3ListDir(both[b], "textures", digest_name, d));
-        Pack_Pk3Close(both[b]);
+        digest_u64(d, (uint64_t)motech_archive_verify(both[b], nullptr));
+        for (size_t i = 0; i < motech_archive_count(both[b]); ++i)
+            digest_str(d, motech_archive_name(both[b], i));
+        digest_u64(d, (uint64_t)motech_archive_list(both[b], "textures", digest_name, d));
+        motech_archive_close(both[b]);
     }
     Test_Check(nftw(root, remove_entry, 8, FTW_DEPTH | FTW_PHYS) == 0, "remove the folder");
 }

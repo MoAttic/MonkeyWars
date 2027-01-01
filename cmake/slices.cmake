@@ -102,8 +102,8 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_assets
         GLOB code/assets/*.c code/qcommon/pack_mods*.c code/qcommon/com_fs*.c code/qcommon/com_file.c
             code/qcommon/com_json*.c
-        EXCLUDE "code/assets/pack_(pk3|moa)\\.c$"
-        LINK rage_sha256 rage_pk3 ${sdl_target})
+        EXCLUDE "code/assets/pack_moa\\.c$"
+        LINK rage_sha256 motech_pack ${sdl_target})
     # The port's own art, carried in the program so that it needs no pack that holds it (code/assets/builtin_art.h).
     set(builtin_dir "${PROJECT_BINARY_DIR}/builtin_art")
     file(MAKE_DIRECTORY "${builtin_dir}")

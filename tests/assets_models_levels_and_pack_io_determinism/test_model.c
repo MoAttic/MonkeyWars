@@ -18,7 +18,7 @@ static uint64_t parsed;
  * after the free. */
 static int load(const uint8_t *bytes, size_t size, size_t fail_at) {
     const MemFile files[] = {{"m.glb", bytes, size}};
-    MemVfs vfs = {MEM_VFS_MAGIC, files, 1, nullptr};
+    MemVfs vfs = {MEM_VFS_MAGIC, files, 1};
     const long before = Heap_Live();
     Pack_Model model;
     memset(&model, 0x5A, sizeof model);
@@ -39,7 +39,7 @@ static void test_valid(void) {
     uint8_t file[FX_GLB_CAP];
     const size_t size = Fx_Model(file);
     const MemFile files[] = {{"models/0007.glb", file, size}, {"models/0007_03.glb", file, size}};
-    MemVfs vfs = {MEM_VFS_MAGIC, files, 2, nullptr};
+    MemVfs vfs = {MEM_VFS_MAGIC, files, 2};
     Pack_Model m;
     CHECK(Pack_ModelLoad(Mem_Handle(&vfs), 7, &m) == MOTECH_OK);
     CHECK(m.vertex_count == 12 && m.index_count == 12 && m.part_count == 3 &&

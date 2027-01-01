@@ -12,7 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "packaging/native/inst_light_image.h"
 #include "packaging/native/inst_light_scene.h"
 #include "packaging/native/inst_light_tiles.h"
@@ -285,13 +285,13 @@ static bool make_document(Level *level)
 }
 
 /** Finds the light that was baked from the build of the level that the pack holds. */
-static bool find_build(Level *level, const Pack_Pk3 *pack)
+static bool find_build(Level *level, const MoTechArchive *pack)
 {
     char path[PATH_BYTES], digest[65];
     void *bytes = nullptr;
     size_t size = 0;
     if (snprintf(path, sizeof path, "levels/%04u/scene_index.bin", level->level) <= 0 ||
-        Pack_Pk3Read(pack, path, FILE_LIMIT, &bytes, &size) != MOTECH_OK)
+        motech_archive_read_unchecked(pack, path, FILE_LIMIT, &bytes, &size) != MOTECH_OK)
         return refuse(level, "the pack of the game has no such level");
     Com_SHA256(bytes, size, digest);
     free(bytes);
@@ -300,7 +300,7 @@ static bool find_build(Level *level, const Pack_Pk3 *pack)
 }
 
 /** Makes the files of a level. */
-static bool make_level(Level *level, const Pack_Pk3 *pack, InstLightShelf *shelf)
+static bool make_level(Level *level, const MoTechArchive *pack, InstLightShelf *shelf)
 {
     const InstLightFiles *files = &inst_light_files[level->level];
     char why[WHY_BYTES - 32] = "";
@@ -320,10 +320,10 @@ static bool make_level(Level *level, const Pack_Pk3 *pack, InstLightShelf *shelf
 /** Makes one level after another until none is left. */
 static void take_levels(Work *work, InstLightProgressFn progress, void *progress_ctx)
 {
-    char why[WHY_BYTES - 32] = "";
-    Pack_Pk3 *pack = Pack_Pk3Open(work->pack_path, why, sizeof why);
+    MoTechArchive *pack = nullptr;
+    const int opened = motech_archive_open_file(work->pack_path, true, &pack);
     InstLightShelf *shelf = pack ? inst_light_shelf_open(pack) : nullptr;
-    const char *unread = why[0] ? why : "the pack of the game cannot be read";
+    const char *unread = opened != MOTECH_OK ? motech_status_name(opened) : "the pack of the game cannot be read";
     for (size_t i = atomic_fetch_add(&work->next, 1); i < inst_light_file_count && !atomic_load(&work->failed); i = atomic_fetch_add(&work->next, 1)) {
         Level *level = &work->levels[i];
         level->level = (unsigned)i;
@@ -339,7 +339,7 @@ static void take_levels(Work *work, InstLightProgressFn progress, void *progress
         }
     }
     inst_light_shelf_close(shelf);
-    if (pack) Pack_Pk3Close(pack);
+    if (pack) motech_archive_close(pack);
 }
 
 static void *run(void *work)
@@ -416,15 +416,15 @@ int inst_light_build(const char *pack_path, const char *edition, const char *out
 
 bool inst_light_current(const char *path, const char *edition)
 {
-    char why[WHY_BYTES];
-    Pack_Pk3 *pack = Pack_Pk3Open(path, why, sizeof why);
+    MoTechArchive *pack = nullptr;
+    const int opened = motech_archive_open_file(path, true, &pack);
     void *have = nullptr;
     size_t size = 0, wanted_size = 0;
-    const bool read = pack && Pack_Pk3Read(pack, STAMP, WHY_BYTES, &have, &size) == MOTECH_OK;
+    const bool read = opened == MOTECH_OK && motech_archive_read_unchecked(pack, STAMP, WHY_BYTES, &have, &size) == MOTECH_OK;
     char *wanted = read ? stamp_of(edition, &wanted_size) : nullptr;
     const bool same = wanted && size == wanted_size && memcmp(have, wanted, size) == 0;
     free(wanted);
     free(have);
-    if (pack) Pack_Pk3Close(pack);
+    if (pack) motech_archive_close(pack);
     return same;
 }

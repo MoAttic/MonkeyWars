@@ -41,7 +41,7 @@ static int open_json(const void *json, size_t json_size, size_t fail_at) {
                              {"levels/0001/cols.bin", COLS, sizeof COLS},
                              {"levels/0001/empty.bin", "", 0},
                              {"levels/0001/nav.bin", NAV, sizeof NAV}};
-    MemVfs vfs = {MEM_VFS_MAGIC, files, sizeof files / sizeof *files, nullptr};
+    MemVfs vfs = {MEM_VFS_MAGIC, files, sizeof files / sizeof *files};
     const long before = Heap_Live();
     Pack_Level level;
     memset(&level, 0x5A, sizeof level);
@@ -83,7 +83,7 @@ static void test_lookup_and_cycles(void) {
                              {"levels/0001/empty.bin", "", 0},
                              {"levels/0001/nav.bin", NAV, sizeof NAV},
                              {"levels/0002/level.json", bare, sizeof bare - 1u}};
-    MemVfs vfs = {MEM_VFS_MAGIC, files, sizeof files / sizeof *files, nullptr};
+    MemVfs vfs = {MEM_VFS_MAGIC, files, sizeof files / sizeof *files};
     const long before = Heap_Live();
     for (int cycle = 0; cycle < 100; ++cycle) {
         Pack_Level level;

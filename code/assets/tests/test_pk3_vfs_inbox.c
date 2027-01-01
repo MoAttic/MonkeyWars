@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Unit tests for uncompressed STORE .pk3 archives, layered VFS overrides, additive editions,
  * live hot-swap, and the launch-time roms/ inbox scanner. */
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "assets/pack_plugin.h"
 #include "moa_example_mods.h"
 #include "motech/pack.h"
@@ -197,47 +197,47 @@ static void test_store_archive(const char *root) {
     };
     expect(build_archive(pk3_path, names, bodies, 5) == 0, "create STORE pk3 archive");
 
-    char err[256] = "";
-    Pack_Pk3 *mapped = Pack_Pk3Open(pk3_path, err, sizeof err);
-    expect(mapped != NULL, "open pk3 with mmap");
-    expect(Pack_Pk3IsMapped(mapped), "archive is memory-mapped on POSIX");
-    expect(Pack_Pk3Count(mapped) == 5, "entry count matches");
-    expect(Pack_Pk3Verify(mapped, err, sizeof err) == MOTECH_OK, "CRC-32 verification succeeds");
-    expect(Pack_Pk3HasDir(mapped, "textures/ui"), "directory check textures/ui");
-    expect(Pack_Pk3HasDir(mapped, "fonts"), "directory check fonts");
-    expect(!Pack_Pk3HasDir(mapped, "missing_dir"), "missing directory returns false");
+    MoTechArchive *mapped = nullptr;
+    expect(motech_archive_open_file(pk3_path, true, &mapped) == MOTECH_OK, "open pk3 with mmap");
+    expect(motech_archive_count(mapped) == 5, "entry count matches");
+    expect(motech_archive_verify(mapped, NULL) == MOTECH_OK, "CRC-32 verification succeeds");
+    expect(motech_archive_holds_dir(mapped, "textures/ui"), "directory check textures/ui");
+    expect(motech_archive_holds_dir(mapped, "fonts"), "directory check fonts");
+    expect(!motech_archive_holds_dir(mapped, "missing_dir"), "missing directory returns false");
 
     void *got = NULL;
     size_t got_len = 0;
-    expect(Pack_Pk3Read(mapped, "fonts/font.png", READ_LIMIT, &got, &got_len) == MOTECH_OK, "read font via mmap");
+    expect(motech_archive_read_unchecked(mapped, "fonts/font.png", READ_LIMIT, &got, &got_len) == MOTECH_OK,
+           "read font via mmap");
     uint8_t want[FIXTURE_CAP];
     size_t want_len = fixture_bytes(names[1], bodies[1], want, sizeof want);
     expect(got_len == want_len && memcmp(got, want, got_len) == 0, "mmap payload matches");
     free(got);
 
     size_t child_count = 0;
-    expect(Pack_Pk3ListDir(mapped, "textures", count_child_cb, &child_count) == MOTECH_OK, "list textures dir");
+    expect(motech_archive_list(mapped, "textures", count_child_cb, &child_count) == MOTECH_OK, "list textures dir");
     expect(child_count == 2, "textures has ui and world");
-    Pack_Pk3Close(mapped);
+    motech_archive_close(mapped);
 
-    Pack_Pk3 *pread_pk3 = Pack_Pk3OpenPread(pk3_path, err, sizeof err);
-    expect(pread_pk3 != NULL, "open pk3 with pread fallback");
-    expect(!Pack_Pk3IsMapped(pread_pk3), "pread handle is not mmap'd");
+    MoTechArchive *unmapped = nullptr;
+    expect(motech_archive_open_file(pk3_path, false, &unmapped) == MOTECH_OK, "open pk3 without a mapping");
     got = NULL;
     got_len = 0;
-    expect(Pack_Pk3Read(pread_pk3, "textures/world/rock.png", READ_LIMIT, &got, &got_len) == MOTECH_OK,
-           "read rock via pread");
+    expect(motech_archive_read_unchecked(unmapped, "textures/world/rock.png", READ_LIMIT, &got, &got_len) == MOTECH_OK,
+           "read rock from the disk");
     want_len = fixture_bytes(names[3], bodies[3], want, sizeof want);
-    expect(got_len == want_len && memcmp(got, want, got_len) == 0, "pread payload matches");
+    expect(got_len == want_len && memcmp(got, want, got_len) == 0, "disk payload matches");
     free(got);
-    Pack_Pk3Close(pread_pk3);
+    motech_archive_close(unmapped);
 
-    /* Corrupt one payload byte and verify Pack_Pk3Verify catches the CRC mismatch. */
+    /* Corrupt one payload byte and verify that the checksum test names the file. */
     corrupt_rock(pk3_path);
-    Pack_Pk3 *bad = Pack_Pk3Open(pk3_path, err, sizeof err);
-    expect(bad != NULL, "corrupt payload still parses central directory");
-    expect(Pack_Pk3Verify(bad, err, sizeof err) != MOTECH_OK, "CRC-32 verifier rejects corrupted payload");
-    Pack_Pk3Close(bad);
+    MoTechArchive *bad = nullptr;
+    const char *damaged = NULL;
+    expect(motech_archive_open_file(pk3_path, true, &bad) == MOTECH_OK, "corrupt payload still parses central directory");
+    expect(motech_archive_verify(bad, &damaged) == MOTECH_ERR_FORMAT, "CRC-32 verifier rejects corrupted payload");
+    expect(damaged && !strcmp(damaged, "textures/world/rock.png"), "the damaged file is named");
+    motech_archive_close(bad);
 }
 
 /* 2. Layered VFS priority, additive multi-edition stack, and live zero-restart hot-swap. */

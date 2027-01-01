@@ -10,7 +10,7 @@
 #include "assets/pack_additive.h"
 #include "assets/pack_cast.h"
 #include "assets/pack_json.h"
-#include "assets/pack_pk3.h"
+#include "motech/pack_archive.h"
 #include "motech/status.h"
 #include "motech/text.h"
 #include "qcommon/com_format.h"
@@ -641,7 +641,7 @@ void Trials_GraphFree(TrialsProvider *graph) {
 /** The pack whose maps are read. */
 typedef struct PackMaps {
     const Pack_Additive *pack;
-    const Pack_Pk3 *archive;
+    const MoTechArchive *archive;
 } PackMaps;
 
 /**
@@ -685,7 +685,7 @@ static int read_file(void *user, const char *name) {
     if (stem[0] == '\0') {
         Com_Text(why, sizeof why, "%s", "a map is <id>.json with an id of up to 32 letters");
     } else if (Com_Format(path, sizeof path, "data/%s/trials/%s", maps->pack->id, name)) {
-        status = Pack_Pk3Read(maps->archive, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
+        status = motech_archive_read_unchecked(maps->archive, path, COM_JSON_MAX_DOCUMENT_BYTES, &bytes, &size);
     }
     if (status == MOTECH_OK) {
         status = Trials_GraphRead(maps->pack, stem, bytes, size, &graph, why, sizeof why);
@@ -715,7 +715,7 @@ int Trials_AuthoredOpen(void) {
         PackMaps maps = {.pack = Pack_AdditiveAt(i), .archive = Pack_AdditiveArchive(i)};
         char directory[PACK_DIR_BYTES];
         Com_Text(directory, sizeof directory, "data/%s/trials", maps.pack->id);
-        const int status = Pack_Pk3ListDir(maps.archive, directory, read_file, &maps);
+        const int status = motech_archive_list(maps.archive, directory, read_file, &maps);
         if (status != MOTECH_OK) {
             Trials_AuthoredClose();
             return status;

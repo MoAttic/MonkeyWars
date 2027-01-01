@@ -64,7 +64,7 @@ typedef struct {
 } Model;
 
 struct InstLightShelf {
-    const Pack_Pk3 *pack;
+    const MoTechArchive *pack;
     Model **models;
     size_t model_count, model_room;
     uint8_t *actors;
@@ -324,7 +324,7 @@ static const Model *model_of(const Read *read, unsigned object, unsigned variant
     void *bytes = nullptr;
     size_t size = 0;
     if (!grow((void **)&shelf->models, shelf->model_count, &shelf->model_room, sizeof(Model *)) ||
-        Pack_Pk3Read(shelf->pack, path, FILE_LIMIT, &bytes, &size) != MOTECH_OK) {
+        motech_archive_read_unchecked(shelf->pack, path, FILE_LIMIT, &bytes, &size) != MOTECH_OK) {
         refuse(read, "%s cannot be read", path);
         return nullptr;
     }
@@ -439,11 +439,11 @@ static bool read_scene(const Read *read, Bytes info, Bytes index, InstLightScene
     return good;
 }
 
-InstLightShelf *inst_light_shelf_open(const Pack_Pk3 *pack)
+InstLightShelf *inst_light_shelf_open(const MoTechArchive *pack)
 {
     InstLightShelf *out = calloc(1, sizeof *out);
     void *bytes = nullptr;
-    if (out && Pack_Pk3Read(pack, "data/world/scene_geometry.bin", FILE_LIMIT, &bytes, &out->actors_size) != MOTECH_OK) {
+    if (out && motech_archive_read_unchecked(pack, "data/world/scene_geometry.bin", FILE_LIMIT, &bytes, &out->actors_size) != MOTECH_OK) {
         free(out);
         return nullptr;
     }
@@ -468,7 +468,7 @@ static bool read_level_file(const Read *read, unsigned level, const char *name, 
 {
     char path[PATH_BYTES];
     const int length = snprintf(path, sizeof path, "levels/%04u/%s", level, name);
-    if (length > 0 && Pack_Pk3Read(read->shelf->pack, path, FILE_LIMIT, bytes, size) == MOTECH_OK) return true;
+    if (length > 0 && motech_archive_read_unchecked(read->shelf->pack, path, FILE_LIMIT, bytes, size) == MOTECH_OK) return true;
     return refuse(read, "%s cannot be read", path);
 }
 

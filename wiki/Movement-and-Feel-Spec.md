@@ -23,8 +23,8 @@ knob.
   change takes effect at the next start.
 - The step is as long as the tick. `Game_IsTickLength` refuses only a tick of no
   length.
-- The menus and the counters of the cartridge step on authored frames, 30 a second
-  at any tick rate. `Game_AuthoredFrameDue` tells which built frames those are.
+- The menus and the counters of the cartridge step 30 times a second at any tick
+  rate. Each counts its own seconds with `Game_TimerStep`.
 - A mode switch waits two authored frames of time and then builds two frames of an
   authored frame each, so it lasts as long at any tick rate.
 - The double tap, the short hold and the repeat of a held button count time and not

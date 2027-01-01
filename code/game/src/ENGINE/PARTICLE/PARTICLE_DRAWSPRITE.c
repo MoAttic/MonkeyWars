@@ -143,19 +143,16 @@ static bool Particle_DrawTracer(const Shared_Particle *particle, const GameplayC
     return true;
 }
 
-/* Fades a particle out while something hides it from the view and in again when nothing does. Only an effect that asks
- * for it takes part. Tells whether anything of the particle is left to see. */
-static bool fade_by_sight(Shared_Particle *particle, GameplayCamera *view) {
-    const EffectEntry *desc = particle->desc;
+/* Tells whether an effect fades while something hides it. */
+static bool fades_by_sight(const EffectEntry *desc) {
+    return ((u32)desc->flags & 0x80000U) != 0U && desc->alphaMode == 1;
+}
+
+/* Fades a particle out while something hides it from the view and in again when nothing does. */
+static void fade_by_sight(Shared_Particle *particle, GameplayCamera *view) {
     f32 fade;
     s32 opacity;
 
-    if (((u32)desc->flags & 0x80000U) == 0U || desc->alphaMode != 1) {
-        return true;
-    }
-    if (particle->inst.type != 96) {
-        particle->time = 0.0f;
-    }
     if (!Particle_IsSpriteOccluded(particle, view)) {
         fade = (f32)particle->opacity + g_frameElapsedTime * 128.0f;
         opacity = (fade > 255.0f) ? 255 : (s32)fade;
@@ -164,7 +161,48 @@ static bool fade_by_sight(Shared_Particle *particle, GameplayCamera *view) {
         opacity = (fade < 0.0f) ? 0 : (s32)fade;
     }
     particle->opacity = (__typeof__(particle->opacity))opacity;
-    return opacity != 0;
+}
+
+/* Ends a sprite that plays once with the last frame of its texture. */
+static void end_played_out(Shared_Particle *particle) {
+    struct Shared_AnimInfo info;
+    void *model = Textload_RequestTextureVariation(particle->texture, -1, Particle_TexturePalette(particle));
+
+    if (model == 0) {
+        return;
+    }
+    Textload_ReadTextureAnimationInfo(model, &info);
+    if (info.count > 0 && (s32)particle->frame >= info.count - 1) {
+        particle->time = (f32)particle->life;
+    }
+    Cache_UnlockResource(0, model);
+}
+
+static void step_sprite(Shared_Particle *particle) {
+    const EffectEntry *desc = particle->desc;
+
+    if (particle->inst.region != NULL || desc->rangeModeFlag != 0 || particle->time < 0.0f) {
+        return;
+    }
+    if (fades_by_sight(desc)) {
+        /* Such a sprite does not age. Only type 96 keeps its time. */
+        if (particle->inst.type != 96) {
+            particle->time = 0.0f;
+        }
+        for (GameplayCamera *view = g_gameSession.players->active.head; view != NULL; view = view->next) {
+            fade_by_sight(particle, view);
+        }
+    }
+    if (desc->alphaMode == 0) {
+        end_played_out(particle);
+    }
+}
+
+void Particle_StepSprites(EffectSystem *world) {
+    for (Shared_Particle *node = (Shared_Particle *)(world->groups.head); node != NULL;
+         node = (Shared_Particle *)(node->groupNext)) {
+        step_sprite(node);
+    }
 }
 
 /* The two colours of a sprite. */
@@ -228,17 +266,13 @@ static s32 played_frame(s32 playback, s32 frame, s32 count) {
     }
 }
 
-/* Picks the frame of a sprite texture by the playback of the effect. One that plays once ends with its last frame. */
+/* Picks the frame of a sprite texture by the playback of the effect. */
 static s32 sprite_frame(Shared_Particle *particle, s32 count) {
     const s32 frame = (s32)particle->frame;
     const s32 playback = ((EffectEntry *)(particle->desc))->alphaMode + 0; /* promoted with its sign */
 
     switch (playback) {
         case 0:
-            if (frame >= count - 1) {
-                particle->time = (f32)particle->life;
-            }
-            return played_frame(playback, frame, count);
         case 1:
         case 2:
         case 3:
@@ -499,7 +533,8 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     if (model == 0) {
         return;
     }
-    if (fade_by_sight(particle, view)) {
+    /* The step faded it. One faded to nothing is not drawn. */
+    if (!fades_by_sight(particle->desc) || particle->opacity != 0) {
         particle->seenBy |= (u64)1 << (u32)view->index;
         particle->alpha = 255.0f;
         /* The flash of a gun is the brightest thing in the picture. */

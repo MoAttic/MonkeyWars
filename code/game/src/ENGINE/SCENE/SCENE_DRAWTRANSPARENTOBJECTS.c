@@ -30,7 +30,9 @@
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
+#include "ENGINE/PARTICLE/PARTICLE_DRAWSPRITE.H"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "PORT/GAME_FAIL.H"
@@ -83,6 +85,7 @@ void Scene_StepWorld(void *world) {
         }
     }
     Particle_UpdateSystem(&state->batchSlotPool);
+    Particle_StepSprites(&state->batchSlotPool);
     if ((state->frozen == 0) && (g_gameSession.simFrozen == 0) && IsModeThirteen()) {
         Fighter_FallenStep();
         Fighter_SoundStep();
@@ -238,10 +241,26 @@ extern void Gobjinst_DrawVisibleCachedActor(void *, void *);
 #include "COMMON/WORLD.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
+/* The sort storage of the drawables. It grows to the most a picture has needed and stays. */
+static SortEntry *s_sortEntries;
+static s32 s_sortRoom;
+
+static SortEntry *sort_entries(s32 count) {
+    if (count > s_sortRoom) {
+        SortEntry *grown = realloc(s_sortEntries, (size_t)count * sizeof *grown);
+        if (grown == NULL) {
+            G_Fatal("no memory to sort %d drawables", (int)count);
+        }
+        s_sortEntries = grown;
+        s_sortRoom = count;
+    }
+    return s_sortEntries;
+}
+
 void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     LevelActor *object;
     struct StaticObject *staticObject;
-    SortEntry entries[2048];
+    SortEntry *entries;
     CVector3 jitter;
     s32 count;
     s32 i;
@@ -252,6 +271,7 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
     if (count == 0) {
         return;
     }
+    entries = sort_entries(count);
     Gsky_GetObjectPositionAt260(&jitter, camera);
     ox = jitter.x * -2.0f;
     Gsky_GetObjectPositionAt260(&jitter, camera);
@@ -279,7 +299,7 @@ void Scene_DrawTransparentObjects(Shared_World *world, void *camera) {
         ((entries[i].object) = (object));
         entries[i].distance = x * x + y * y + z * z;
     }
-    PpDecom_QuickSortRecords((char *)entries, (u32)count, sizeof entries[0], Scene_CompareDistanceDescending, Scene_SwapDistanceSortEntries);
+    PpDecom_QuickSortRecords((char *)entries, (u32)count, sizeof *entries, Scene_CompareDistanceDescending, Scene_SwapDistanceSortEntries);
     Geometry_BeginModelBatch();
     for (i = 0; i < count; i++) {
         object = ((LevelActor *)(entries[i].object));

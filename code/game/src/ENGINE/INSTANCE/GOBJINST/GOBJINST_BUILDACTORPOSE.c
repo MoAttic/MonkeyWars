@@ -864,7 +864,6 @@ void Gobjinst_DrawVisibleCachedActor(LevelActor *object, GameplayCamera *camera)
         return;
     }
     if (!((u32)object->flags & 0x2000U)) {
-        BITS_CLEAR(object->flags, 0x200U);
         return;
     }
     mem = (void **)Cache_RequestResource(0, (u32)object->resource, (u32)object->resource, (u32)object->resourceFlags, 0, 0, 0, s_actorModelVariantResourceTag, 1);

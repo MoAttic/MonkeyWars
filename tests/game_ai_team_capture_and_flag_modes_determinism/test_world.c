@@ -210,8 +210,9 @@ void World_Boot(uint8_t fill, MatchMode mode, uint32_t seed) {
     rules->m_nTalsetLives = rules->m_nBastilleShield = rules->m_nBastilleTimer = 0;
     rules->humanWon = rules->transitionActive = 0;
     rules->m_FragTagSelectionType = 3;
-    /* Ovlgame_InitializePlayerPool starts the flag round in this step. */
+    /* Ovlgame_InitializePlayerPool starts the flag round in this step, and the timer of a Frag Tag round. */
     rules->m_CTFMode = 3;
+    rules->m_FragTagSeconds = 0.0f;
 
     g_gameSettings.local = 1;
     g_gameSettings.laps = 1;

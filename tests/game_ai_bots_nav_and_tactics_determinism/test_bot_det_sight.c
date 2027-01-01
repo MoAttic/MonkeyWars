@@ -110,15 +110,16 @@ static void test_fog(int fill) {
     bot_players[1].view = &s_view;
     s_view.fogNear = 900;
     s_view.farPlane = 1050.0f;
-    Test_Check(Nav_SightLimit(&bot_players[1]) < 1000.0f && !sees() && !notices(), "the original fog hides the bot sooner");
+    const f32 original = Nav_SightLimit(&bot_players[1]);
+    Test_Check(original < 1000.0f && !sees() && !notices(), "the original fog hides the bot sooner");
 
     R_RigSet(&haze);
-    Test_Check(fabsf(Nav_SightLimit(&bot_players[1]) - 590.0f) < 1.0f && !sees(), "so does the haze of the level");
+    Test_Check(Nav_SightLimit(&bot_players[1]) == original, "the atmosphere of the level moves no sight");
     s_view.farPlane = 9000.0f;
-    Bot_SetPosition(1, 0.0f, -2500.0f);
+    Bot_SetPosition(1, 0.0f, -4000.0f);
     Test_Check(R_FogSetLevel(R_FOG_LEVEL_ENHANCED), "the fog is Enhanced");
     const f32 limit = Nav_SightLimit(&bot_players[1]);
-    Test_Check(limit > 550.0f && limit <= 600.0f && !sees(), "enhanced fog keeps the authentic level range");
+    Test_Check(limit > 2000.0f && limit < 3000.0f && !sees(), "enhanced fog hides the bot before the far plane");
     s_view.farPlane = 300.0f;
     for (int level = R_FOG_LEVEL_LINEAR; level <= R_FOG_LEVEL_ENHANCED; ++level)
         Test_Check(R_FogSetLevel(level) && Nav_SightLimit(&bot_players[1]) <= 300.0f,
@@ -131,7 +132,7 @@ static void test_fog(int fill) {
     Bot_SetPosition(1, 0.0f, -1200.0f);
     bot_brains[0].target = NULL;
     Test_Check(sees() && notices(),
-               "with FOG OFF bots acquire targets past short farPlane and short level haze");
+               "with FOG OFF bots acquire targets past short farPlane");
     bot_wall_x = 10.0f;
     Bot_SetPosition(1, 20.0f, -2500.0f);
     Test_Check(!sees(), "walls still block line of sight when FOG is OFF");
@@ -160,7 +161,7 @@ static MatchEnd play(int fill, int light, int fog, const R_Rig *rig) {
         bot_players[bot].actor.position0 = Bot_NodePosition(bot * 5 % BOT_NODES);
     }
     g_gameSession.menu[0].m_ActiveList.count = MATCH_BOTS;
-    s_level.regions[0].n = s_level.regions[1].n = 900;
+    s_level.regions[0].n = s_level.regions[1].n = 0; /* a fog that ends sight well inside the arena */
     s_level.regions[0].a = 1050.0f;
     g_frameElapsedTime = 2.0f;
     R_RigSet(rig);

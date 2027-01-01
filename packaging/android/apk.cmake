@@ -24,8 +24,12 @@ file(REMOVE_RECURSE "${work}/libs")
 # Native libraries load straight from stored entries, so they ship stripped. NAMES keeps the symbol table, from which the
 # profiler names each function.
 set(strip_option --strip-unneeded)
+set(packer_strips)
 if(NAMES)
     set(strip_option --strip-debug)
+    # The packer of Shimmy strips each library once more, so here its tool is one that leaves the names.
+    find_program(RAGE_TRUE true REQUIRED)
+    set(packer_strips STRIP_TOOL "${RAGE_TRUE}" ALLOW_UNSTRIPPED)
 endif()
 set(game_libs "")
 foreach(abi IN LISTS ABIS)
@@ -80,5 +84,5 @@ shimmy_android_apk(
     <uses-feature android:name=\"android.hardware.touchscreen\" android:required=\"false\" />
     <uses-feature android:name=\"android.hardware.gamepad\" android:required=\"false\" />
     <uses-feature android:name=\"android.software.leanback\" android:required=\"false\" />"
-    ${signing}
+    ${signing} ${packer_strips}
     ABI "${first}" MIN_SDK 26 TARGET_SDK 35)

@@ -491,8 +491,8 @@ static void pak(void) {
             Test_Check(PlayerSelect_Begin(players, 0) == MOTECH_OK, "the players start");
             if (naming) {
                 state->panel[0].phase = PLAYER_NAMING;
-                memset(state->panel[0].name, 'W', PAK_NAME_CHARS);
-                state->panel[0].cursor = PAK_NAME_CHARS - 1;
+                memset(state->panel[0].name, 'W', COM_PAKNAME_LETTERS);
+                state->panel[0].cursor = (int)COM_PAKNAME_LETTERS - 1;
             }
             const int layer = open_alone(PLAYER_SELECT_OWNER);
             Test_Check(on_a_row(layer), "the page starts on a row");

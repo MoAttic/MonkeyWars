@@ -200,7 +200,7 @@ static void manifests(void) {
         {"{\"version\":\"1.1\",\"name\":\"\\u007f\"}", NULL},
         {"{\"version\":\"1.1\",\"name\":\"\\u001f\"}", NULL},
         {"{\"version\":\"1.1\",\"name\":\"a\\u0000b\"}", NULL},
-        {"{\"version\":\"1.1\",\"name\":\"caf\\u00e9\"}", NULL},
+        {"{\"version\":\"1.1\",\"name\":\"caf\\u00e9\"}", "caf\u00e9"},
         {"{\"version\":\"1.1\",\"name\":\"tab\\t\"}", NULL},
         {"{\"version\":\"1.1\",}", NULL},
         {"{\"version\":\"1.1\"} x", NULL},

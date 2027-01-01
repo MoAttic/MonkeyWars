@@ -201,7 +201,9 @@ static void check_font(const MoTechImage *const banks[BANKS])
     Test_Check(fabsf(UI_TextMeasure(&font, "..", lh) - (4 + 4 + SPACING)) < 0.001f, "dots keep their archive width");
     Test_Check(fabsf(UI_TextMeasure(&font, "M", 2.0f * lh) - 28.0f) < 0.001f, "the measure scales with the glyph box");
     Test_Check(UI_TextMeasure(&font, "", lh) == 0.0f, "an empty line is 0 wide");
-    Test_Check(UI_TextMeasure(&font, "caf\xC3\xA9", lh) < 0.0f, "a character outside the atlas cannot be measured");
+    Test_Check(UI_TextMeasure(&font, "caf\xC3\xA9", lh) == UI_TextMeasure(&font, "cafe", lh) &&
+                   UI_TextMeasure(&font, "\xF0\x9F\xA6\x96", lh) == UI_TextMeasure(&font, "?", lh),
+               "every letter has a width");
     Test_Check(UI_TextMeasure(&font, "A", 0.0f) < 0.0f && UI_TextMeasure(nullptr, "A", 1.0f) < 0.0f &&
                    UI_TextMeasure(&font, nullptr, 1.0f) < 0.0f,
                "bad arguments are negative");
@@ -402,13 +404,11 @@ static void check_emit(const MoTechImage *const banks[BANKS])
                "an empty box is refused");
     Test_Check(UI_TextLayout(&font, "", box, UI_TEXT_LEFT, &left, &scale, &gh, &top) == MOTECH_ERR_INVALID,
                "an empty line is refused");
-    Test_Check(UI_TextLayout(&font, "caf\xC3\xA9", box, UI_TEXT_LEFT, &left, &scale, &gh, &top) == MOTECH_ERR_FORMAT,
-               "a character outside the atlas is refused");
+    Test_Check(UI_TextLayout(&font, "\xE4\xB8\xAD", box, UI_TEXT_LEFT, &left, &scale, &gh, &top) == MOTECH_OK,
+               "a letter outside the atlas is laid out");
 
     Recorder rec = {0};
     const MoTechRendererApi api = api_of(&rec);
-    Test_Check(UI_TextEmit(&font, &api, "caf\xC3\xA9", box, UI_TEXT_LEFT, white) == MOTECH_ERR_FORMAT && rec.quads == 0,
-               "a character outside the atlas draws nothing");
     Test_Check(UI_TextEmit(&font, &api, "", box, UI_TEXT_LEFT, white) == MOTECH_OK && rec.quads == 0,
                "an empty line draws nothing");
     Test_Check(UI_TextEmit(nullptr, &api, "A", box, UI_TEXT_LEFT, white) == MOTECH_ERR_INVALID, "no font is refused");
@@ -462,8 +462,13 @@ static void check_emit(const MoTechImage *const banks[BANKS])
     /* a log or a caption is cut to its box: the game does not control its words */
     const UI_TextBox narrow = {0.0f, 0.0f, 100.0f, 40.0f};
     rec.quads = 0;
-    Test_Check(UI_TextEmitClipped(&font, &api, "caf\xC3\xA9", box, UI_TEXT_LEFT, white, false) == MOTECH_OK && rec.quads == 5,
-               "a character outside the atlas shows as a question mark when clipped");
+    Test_Check(UI_TextEmitClipped(&font, &api, "a\xF0\x9F\xA6\x96\xE4\xB8\xAD", box, UI_TEXT_LEFT, white, false) == MOTECH_OK &&
+                   rec.quads == 3,
+               "a letter of several bytes is one question mark when clipped");
+    rec.quads = 0;
+    Test_Check(UI_TextEmitClipped(&font, &api, "\xC3\x89\xC3\x89\xC3\x89\xC3\x89", narrow, UI_TEXT_LEFT, white, false) == MOTECH_OK &&
+                   rec.quads == 3,
+               "a clipped line drops whole letters");
     rec.quads = 0;
     Test_Check(UI_TextEmitClipped(&font, &api, "AAAAAA", narrow, UI_TEXT_LEFT, white, false) == MOTECH_OK && rec.quads == 3,
                "a clipped line drops characters from its end until it fits");
@@ -479,6 +484,55 @@ static void check_emit(const MoTechImage *const banks[BANKS])
                    UI_TextEmitClipped(&font, &api, "A", (UI_TextBox){5, 5, 5, 9}, UI_TEXT_LEFT, white, false) ==
                        MOTECH_ERR_INVALID,
                "clipping refuses a missing font and an empty box");
+}
+
+/**
+ * Checks that a line draws the cells of another text.
+ * @param font the font
+ * @param line the line
+ * @param cells a character of ASCII for each glyph, which names its cell
+ */
+static void check_cells(const UI_Font *font, const char *line, const char *cells)
+{
+    Recorder rec = {0};
+    const MoTechRendererApi api = api_of(&rec);
+    const MoTechColor white = {255, 255, 255, 255};
+    Test_Check(UI_TextEmit(font, &api, line, (UI_TextBox){0.0f, 0.0f, 600.0f, 40.0f}, UI_TEXT_LEFT, white) == MOTECH_OK, "a line draws");
+    Test_Check(rec.quads == (int)strlen(cells), "each letter is one glyph");
+    for (int i = 0; i < rec.quads; i++) {
+        const unsigned index = (unsigned char)cells[i] - UI_FONT_FIRST;
+        Test_Check(rec.src[i].x == (float)(index % UI_FONT_COLUMNS * PITCH_W + UI_FONT_GUTTER) &&
+                       rec.src[i].y == (float)(index / UI_FONT_COLUMNS * PITCH_H + UI_FONT_GUTTER),
+                   "the glyph is of its cell");
+    }
+}
+
+/**
+ * Checks what both kinds of cartridge font draw for letters outside ASCII. A font with accents shows it by an \xC3\x80 that starts
+ * above its A.
+ * @param banks the bank atlases
+ */
+static void check_letters(const MoTechImage *const banks[BANKS])
+{
+    UI_FontMetrics m;
+    UI_Font american, european;
+    fake_metrics(&m, BANKS);
+    for (int c = 'a'; c <= 'z'; c++)
+        m.baselines[c - UI_FONT_FIRST] = m.baselines['A' - UI_FONT_FIRST];
+    m.widths['y' - UI_FONT_FIRST] = 0;
+    Test_Check(UI_FontInit(&american, banks, &m) == MOTECH_OK, "the font without accents binds");
+    m.baselines['f' - UI_FONT_FIRST] = (int8_t)(m.baselines['A' - UI_FONT_FIRST] - 3);
+    Test_Check(UI_FontInit(&european, banks, &m) == MOTECH_OK, "the font with accents binds");
+    check_cells(&american, "CAF\u00C9 caf\u00E9", "CAFECAFE");
+    check_cells(&european, "CAF\u00C9 caf\u00E9", "CAFcCAFc");
+    check_cells(&european, "\u00D3\u00D2\u00DA\u0178\u00BF", "ouqrx");
+    check_cells(&european, "\u0141\u00D3D\u0179", "LoDZ");
+    check_cells(&american, "\u4E2D\U0001F996", "??");
+    check_cells(&european, "CoNTRolleR", "CONTROLLER");
+    check_cells(&european, "PI\u00D9", "PIU");
+    m.widths['y' - UI_FONT_FIRST] = 9;
+    Test_Check(UI_FontInit(&european, banks, &m) == MOTECH_OK, "the font with our own letter binds");
+    check_cells(&european, "PI\u00D9 gi\u00F9", "PIyGIy");
 }
 
 /**
@@ -719,6 +773,7 @@ int main(void)
     check_neighbours();
     check_pad_refusals();
     check_emit(banks);
+    check_letters(banks);
     check_metrics_decode();
     check_metrics_file();
     check_art(banks);

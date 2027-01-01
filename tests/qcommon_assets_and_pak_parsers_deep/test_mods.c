@@ -94,11 +94,12 @@ int main(void) {
     EXPECT(Mods_Open(root, "../mods", save) == MOTECH_ERR_NOT_FOUND);
 
     EXPECT(Mods_Open(root, "good", save) == MOTECH_OK);
-    EXPECT(Mods_Count() == 5);
+    EXPECT(Mods_Count() == 6);
     EXPECT(find("") == 0 && find("dupkey") > 0 && find("good") > 0 && find("nameless") > 0 &&
            find("plain") > 0);
     EXPECT(Mods_Current() == find("good"));
     EXPECT(strcmp(Mods_Name(find("dupkey")), "Last") == 0);
+    EXPECT(strcmp(Mods_Name(find("unicode")), "\u00e9") == 0);
     EXPECT(strcmp(Mods_Name(find("nameless")), "nameless") == 0);
     EXPECT(Mods_Name(-1) == NULL && Mods_Name(INT_MAX) == NULL && Mods_Id(INT_MIN) == NULL);
 

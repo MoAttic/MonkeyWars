@@ -241,11 +241,11 @@ static void check_text(void) {
     const MoTechColor white = {255, 255, 255, 255};
     g_quads = 0;
     CHECK(UI_TextEmit(&font, &k_renderer, "", row, UI_TEXT_LEFT, white) == MOTECH_OK);
-    CHECK(UI_TextEmit(&font, &k_renderer, "A\tB", row, UI_TEXT_LEFT, white) == MOTECH_ERR_FORMAT);
     CHECK(UI_TextEmit(&font, &k_renderer, huge, row, UI_TEXT_LEFT, white) == MOTECH_ERR_FULL);
     CHECK(UI_TextEmitStyle(&font, &k_renderer, "A", row, UI_TEXT_LEFT, UI_FONT_STYLE_HIGHLIGHT,
                            white) == MOTECH_ERR_INVALID);
     CHECK(g_quads == 0);
+    CHECK(UI_TextEmit(&font, &k_renderer, "A\tB", row, UI_TEXT_LEFT, white) == MOTECH_OK);
 
     for (int keep_tail = 0; keep_tail < 2; keep_tail++) {
         g_quads = 0;

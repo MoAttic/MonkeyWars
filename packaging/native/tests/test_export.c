@@ -1377,6 +1377,34 @@ static void archive_fonts(void)
     Test_Check(!capture_find("/fonts/font.png") && !capture_find("/data/ui_font_widths.bin") &&
                    !capture_find("/fonts/hud_font.png"),
                "the archive fonts leave the HUD font alone and write no sprite 2 menu font");
+    /* A font with an \xC3\x80 in the place of its f gets our \xC3\x99 in the empty place of its y: the first three rows of the one over its U,
+     * with the middles in line. The cell of y starts at column 180 of row 100. */
+    enum { BITS_A = 0x180, BITS_U = 0x1C0, BITS_GRAVE = 0x200, PITCH = 12, Y_LEFT = 180, Y_TOP = 100 };
+    memset(header + CHAR_DATA + BITS_A, 0xFF, 0x100);
+    memset(header + CHAR_DATA + BITS_GRAVE, 0, (size_t)3 * PITCH / 2);
+    header[CHAR_DATA + BITS_GRAVE + 1] = 0xFF;             /* row 0, columns 2 and 3 */
+    header[CHAR_DATA + BITS_GRAVE + PITCH / 2 + 1] = 0x0F; /* row 1, columns 3 and 4 */
+    header[CHAR_DATA + BITS_GRAVE + PITCH / 2 + 2] = 0xF0;
+    put_glyph(header + FONT_DATA, 'A', BITS_A, 11, 9, PITCH, -8);
+    put_glyph(header + FONT_DATA, 'U', BITS_U, 9, 9, PITCH, -8);
+    put_glyph(header + FONT_DATA, 'f', BITS_GRAVE, 11, 12, PITCH, -11);
+    capture_reset();
+    Test_Check(!inst_images_export_archive_font("export_work", rom, sizeof rom, 0, capture_write), "a font with accents exports");
+    metrics = capture_find("/data/ui_menu_font.bin");
+    Test_Check(metrics && metrics->bytes['y' - 32] == 9 && metrics->bytes[96 + 'y' - 32] == (uint8_t)-11,
+               "the built letter is as wide as the U and starts as high as the accent");
+    bank0 = capture_find("/fonts/menu_font.png");
+    static const char *const built[] = {".##......", "..##.....", ".........", "#########", "#########", "#########", "#########",
+                                        "#########", "#########", "#########", "#########", "#########", "........."};
+    for (uint32_t y = 0; y < sizeof built / sizeof built[0]; ++y)
+        for (uint32_t x = 0; x < 10; ++x)
+            font_pixel(bank0, Y_LEFT + x, Y_TOP + y, built[y][x] == '#' ? white : clear, "the accent stands over the U");
+    put_glyph(header + FONT_DATA, 'f', BITS_A, 11, 9, PITCH, -8);
+    capture_reset();
+    Test_Check(!inst_images_export_archive_font("export_work", rom, sizeof rom, 0, capture_write), "a font without accents exports");
+    metrics = capture_find("/data/ui_menu_font.bin");
+    Test_Check(metrics && metrics->bytes['y' - 32] == 0, "a font without accents gets no letter");
+
     size_t fonts = 0;
     Test_Check(!inst_images_font_count(rom, sizeof rom, &fonts) && fonts == 2, "the archive counts its own fonts");
     char name[64];

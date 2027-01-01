@@ -93,14 +93,13 @@ static void corrupt_files(void) {
         "{\"version\":\"1.1\",\"name\":null}",
         "{\"version\":\"1.1\",\"name\":[\"a\"]}",
         "{\"version\":\"1.1\",\"name\":{}}",
-        /* control bytes and other text outside printable ASCII, raw and escaped */
+        /* control bytes and broken text, raw and escaped */
         "{\"version\":\"1.1\",\"name\":\"a\tb\"}",
         "{\"version\":\"1.1\",\"name\":\"a\x01\"}",
         "{\"version\":\"1.1\",\"name\":\"a\\u0000b\"}",
         "{\"version\":\"1.1\",\"name\":\"a\\u001b[2J\"}",
         "{\"version\":\"1.1\",\"name\":\"a\\u007f\"}",
         "{\"version\":\"1.1\",\"name\":\"a\\r\"}",
-        "{\"version\":\"1.1\",\"name\":\"caf\xc3\xa9\"}",
         "{\"version\":\"1.1\",\"name\":\"\xff\"}",
         "{\"version\":\"1.1\",\"name\":\"\\ud800\"}",
         /* duplicate keys: the last one counts */

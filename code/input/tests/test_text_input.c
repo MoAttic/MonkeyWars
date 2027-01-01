@@ -378,8 +378,8 @@ static void typed_name_arrives_once(void)
     taken(NAME_KEY_CHAR, 'W');
     nothing_taken();
     text("ab 7!\xC3\xA9z\n");
-    static const char burst[] = "AB 7Z";
-    for (size_t i = 0; burst[i] != '\0'; ++i)
+    static const int burst[] = {'A', 'B', ' ', '7', 0xC9, 'Z'};
+    for (size_t i = 0; i < sizeof burst / sizeof burst[0]; ++i)
         taken(NAME_KEY_CHAR, burst[i]);
     nothing_taken();
     key(SDL_SCANCODE_BACKSPACE, SDLK_BACKSPACE);
@@ -398,7 +398,7 @@ static void typed_name_arrives_once(void)
 
 /** Typed characters no name and no console line takes, each in UTF-8. */
 static const char *const unsupported[] = {
-    "\xC3\xA9",             /* U+00E9 e with an acute accent */
+    "\xC3\xB9",             /* U+00F9 u with a grave accent, which no cartridge has */
     "\xCC\x81",             /* U+0301 a combining acute accent */
     "\xC3\x9F",             /* U+00DF sharp s */
     "\xC2\xA0",             /* U+00A0 a no break space */
@@ -424,8 +424,8 @@ static void unsupported_characters_are_dropped(void)
         nothing_taken();
     }
     text("a\xF0\x9F\x98\x80z\xC3\xA9" "0\xE4\xB8\xAD" "9");
-    static const char kept[] = "AZ09";
-    for (size_t i = 0; kept[i] != '\0'; ++i)
+    static const int kept[] = {'A', 'Z', 0xC9, '0', '9'};
+    for (size_t i = 0; i < sizeof kept / sizeof kept[0]; ++i)
         taken(NAME_KEY_CHAR, kept[i]);
     nothing_taken();
     for (char letter = 'a'; letter <= 'z'; ++letter) {
@@ -461,6 +461,8 @@ static void dismissed_keyboard_returns_on_a_tap(void)
     TEST_CHECK(starts == started); /* it is not forced up again */
     key(SDL_SCANCODE_Q, SDLK_Q);
     taken(NAME_KEY_CHAR, 'Q');
+    key(SDL_SCANCODE_2, 0xE9); /* the key beside 1 on a French keyboard */
+    taken(NAME_KEY_CHAR, 0xC9);
     tap();
     TEST_CHECK(starts == started + 1 && active == focused);
     name_page(false);

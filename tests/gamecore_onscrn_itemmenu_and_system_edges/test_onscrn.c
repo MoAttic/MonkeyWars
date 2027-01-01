@@ -511,12 +511,12 @@ static void text(void) {
     line[511] = '\0';
     CHECK_FATAL(OnScreen_DrawTextGlyphs(line, 0, 0, 1, 1, 0, 255, 4), "a longer line is fatal");
     Test_Reset();
-    u8 high[] = {0xE9, 0xFF, 'a', '\n', 'b', 0};
+    u8 high[] = "\xC3\xA9\xE4\xB8\xAD\xFF" "a\nb";
     OnScreen_DrawTextGlyphs(high, 0, 0, 1, 1, 0, -1, 4);
-    Test_Check(strcmp(g_record.text, "\xC3\xA9 a") == 0 && g_record.color[3] == 255,
-               "high bytes become two byte characters and glyph 255 a space");
+    Test_Check(strcmp(g_record.text, "E??a") == 0 && g_record.color[3] == 255,
+               "a letter the font lacks is its plain letter or one question mark");
     Test_Reset();
-    OnScreen_DrawTextGlyphs(high + 3, 0, 0, 1, 1, 0, 255, 4);
+    OnScreen_DrawTextGlyphs(high + 7, 0, 0, 1, 1, 0, 255, 4);
     OnScreen_DrawTextGlyphs(NULL, 0, 0, 1, 1, 0, 255, 4);
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         OnScreen_DrawTextGlyphs(high, 0, 0, 1, 1, 0, 255, bad[i]);

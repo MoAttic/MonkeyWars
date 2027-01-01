@@ -87,17 +87,17 @@ static void line_narrower_than_nothing_is_valid(void) {
     }
 }
 
-static void missing_glyph_and_bad_input_keep_their_errors(void) {
+static void missing_glyph_draws_and_bad_input_keeps_its_errors(void) {
     const UI_Font font = tight_font();
     const UI_TextBox box = {10, 20, 110, 30};
     float left, scale, glyph_h, top;
-    static const char *const k_missing[] = {"\x1f", "    \x1f", "caf\xC3\xA9"};
+    static const char *const k_missing[][2] = {{"\x1f", "?"}, {"    \x1f", "    ?"}, {"caf\xC3\xA9", "cafe"}};
     for (size_t i = 0; i < 3; i++) {
-        Test_Check(UI_TextMeasure(&font, k_missing[i], 10.0f) == -1.0f,
-                   "a missing character cannot be measured");
-        Test_Check(UI_TextLayout(&font, k_missing[i], box, UI_TEXT_LEFT, &left, &scale, &glyph_h,
-                                 &top) == MOTECH_ERR_FORMAT,
-                   "a missing character is a format error");
+        Test_Check(UI_TextMeasure(&font, k_missing[i][0], 10.0f) == UI_TextMeasure(&font, k_missing[i][1], 10.0f),
+                   "a missing character is as wide as what stands for it");
+        Test_Check(UI_TextLayout(&font, k_missing[i][0], box, UI_TEXT_LEFT, &left, &scale, &glyph_h,
+                                 &top) == MOTECH_OK,
+                   "a missing character is laid out");
     }
     Test_Check(UI_TextMeasure(&font, "    ", 0.0f) == -1.0f &&
                    UI_TextMeasure(nullptr, "A", 1.0f) == -1.0f &&
@@ -117,7 +117,7 @@ int main(int argc, char **argv) {
         grid_rows_round_up();
     } else {
         Test_Check(strcmp(argv[1], "text") == 0, "the part is grid or text");
-        missing_glyph_and_bad_input_keep_their_errors();
+        missing_glyph_draws_and_bad_input_keeps_its_errors();
         line_narrower_than_nothing_is_valid();
     }
     return EXIT_SUCCESS;

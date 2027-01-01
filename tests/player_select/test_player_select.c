@@ -151,6 +151,14 @@ static void dexdrive_is_byte_exact(void)
     TEST_CHECK(Pak_CardRead(3, image) == MOTECH_ERR_NOT_FOUND && Pak_CardRead(9, image) == MOTECH_ERR_INVALID);
 }
 
+/** Takes a C string as a logical string. */
+static MoTechUtf8 utf8(const char *text)
+{
+    MoTechUtf8 view = {};
+    TEST_CHECK(motech_utf8_view(text, strlen(text), &view) == MOTECH_OK);
+    return view;
+}
+
 /**
  * A profile name changes through the packet and the card checksum, and a damaged packet is refused.
  */
@@ -158,20 +166,20 @@ static void players_edit_through_the_checksum(void)
 {
     static uint8_t image[IN_CPAK_BYTES];
     uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
-    char text[PAK_NAME_BYTES];
+    char text[COM_PAKNAME_TEXT];
     memcpy(image, card, sizeof image);
     TEST_CHECK(Pak_PlayersRead(image, 0, packet) == MOTECH_OK);
-    TEST_CHECK(Pak_NameText(packet, text) && !strcmp(text, "ALPHA"));
-    TEST_CHECK(Pak_NameText(packet + PROFILE_BYTES, text) && !strcmp(text, "BETA"));
-    TEST_CHECK(Pak_NameText(packet + (size_t)2 * PROFILE_BYTES, text) && text[0] == 0);
-    memset(packet + (size_t)2 * PROFILE_BYTES, 0, PAK_NAME_CHARS);
+    TEST_CHECK(Com_PakNameDecode(packet, text) == MOTECH_OK && !strcmp(text, "ALPHA"));
+    TEST_CHECK(Com_PakNameDecode(packet + PROFILE_BYTES, text) == MOTECH_OK && !strcmp(text, "BETA"));
+    TEST_CHECK(Com_PakNameDecode(packet + (size_t)2 * PROFILE_BYTES, text) == MOTECH_OK && text[0] == 0);
+    memset(packet + (size_t)2 * PROFILE_BYTES, 0, COM_PAKNAME_BYTES);
     static const uint8_t bob7[5] = {'B', 'O', 'B', ' ', '7'};
     memcpy(packet + (size_t)2 * PROFILE_BYTES, bob7, sizeof bob7);
     TEST_CHECK(Pak_PlayersWrite(image, 0, packet) == MOTECH_OK);
-    TEST_CHECK(Pak_PlayersRead(image, 0, packet) == MOTECH_OK && Pak_NameText(packet + (size_t)2 * PROFILE_BYTES, text) &&
+    TEST_CHECK(Pak_PlayersRead(image, 0, packet) == MOTECH_OK && Com_PakNameDecode(packet + (size_t)2 * PROFILE_BYTES, text) == MOTECH_OK &&
                !strcmp(text, "BOB 7"));
     packet[0] = 0x01;
-    TEST_CHECK(Pak_NameText(packet, text) == false);
+    TEST_CHECK(Com_PakNameDecode(packet, text) == MOTECH_ERR_FORMAT);
     image[PLAYER_NOTE_FIRST_PAGE * IN_CPAK_PAGE + 3] =
         (uint8_t)((unsigned)image[PLAYER_NOTE_FIRST_PAGE * IN_CPAK_PAGE + 3] ^ 0x40u);
     TEST_CHECK(Pak_PlayersRead(image, 0, packet) == MOTECH_ERR_CONTRACT);
@@ -411,9 +419,9 @@ static void pak_holds_sixteen(void)
     plug(0, "big.mpk", blank);
     for (int i = 0; i < PAK_PLAYERS; ++i) {
         const char name[3] = {'P', (char)('A' + i), '\0'};
-        TEST_CHECK(Pak_PlayerCreate(0, name, &place) == MOTECH_OK && place == i);
+        TEST_CHECK(Pak_PlayerCreate(0, utf8(name), &place) == MOTECH_OK && place == i);
     }
-    TEST_CHECK(Pak_PlayerCreate(0, "LATE", &place) == MOTECH_ERR_IO);
+    TEST_CHECK(Pak_PlayerCreate(0, utf8("LATE"), &place) == MOTECH_ERR_IO);
     TEST_CHECK(IN_PakShutdown() == MOTECH_OK);
     Pak_PlayersList(0, &list);
     TEST_CHECK(list.condition == PAK_USABLE && list.count == PAK_PLAYERS && !list.room);
@@ -432,8 +440,8 @@ static void pak_holds_sixteen(void)
     plug(0, "big.mpk", blank);
     Pak_PlayersList(0, &list);
     TEST_CHECK(list.condition == PAK_USABLE && list.count == 0 && !list.room);
-    TEST_CHECK(Pak_PlayerCreate(0, "A", &place) == MOTECH_ERR_IO);
-    TEST_CHECK(Pak_PlayerCreate(0, "", &place) == MOTECH_ERR_INVALID && Pak_PlayerCreate(0, "ABCDEFGH", &place) == MOTECH_ERR_INVALID);
+    TEST_CHECK(Pak_PlayerCreate(0, utf8("A"), &place) == MOTECH_ERR_IO);
+    TEST_CHECK(Pak_PlayerCreate(0, utf8(""), &place) == MOTECH_ERR_INVALID && Pak_PlayerCreate(0, utf8("ABCDEFGH"), &place) == MOTECH_ERR_FULL);
 }
 
 /** A first note with the extension A is the one of the cartridge too. */
@@ -591,7 +599,7 @@ static void writes_go_to_their_own_place(void)
     for (int player = 0; player < IN_PAK_SLOTS; ++player) {
         const char name[3] = {'P', (char)('1' + player), '\0'};
         int place = -1;
-        TEST_CHECK(Pak_PlayerCreate(player, name, &place) == MOTECH_OK && place == player);
+        TEST_CHECK(Pak_PlayerCreate(player, utf8(name), &place) == MOTECH_OK && place == player);
     }
     for (int player = IN_PAK_SLOTS - 1; player >= 0; --player) {
         TEST_CHECK(Pak_PlayerRead(player, player, record) == MOTECH_OK);
@@ -711,7 +719,7 @@ static void long_list_scrolls(void)
     share("shared.mpk", blank);
     for (int i = 0; i < 2; ++i) {
         const char name[2] = {(char)('A' + i), '\0'};
-        TEST_CHECK(Pak_PlayerCreate(0, name, &place) == MOTECH_OK);
+        TEST_CHECK(Pak_PlayerCreate(0, utf8(name), &place) == MOTECH_OK);
     }
     /* Two names, CREATE PLAYER and GUEST fill the four rows over the slots exactly. */
     open_page(0, 2, 0);
@@ -719,14 +727,14 @@ static void long_list_scrolls(void)
     const float last = row_line("GUEST").y0;
 
     /* From three names on the rows over GUEST scroll. */
-    TEST_CHECK(Pak_PlayerCreate(0, "C", &place) == MOTECH_OK);
+    TEST_CHECK(Pak_PlayerCreate(0, utf8("C"), &place) == MOTECH_OK);
     open_page(0, 2, 0);
     TEST_CHECK(shows("C") == 1 && shows("CREATE PLAYER") == 0 && near_px(row_line("GUEST").y0, last));
     TEST_CHECK(arrows(true) == 0 && arrows(false) == 1);
 
     for (int i = 3; i < 6; ++i) {
         const char name[2] = {(char)('A' + i), '\0'};
-        TEST_CHECK(Pak_PlayerCreate(0, name, &place) == MOTECH_OK);
+        TEST_CHECK(Pak_PlayerCreate(0, utf8(name), &place) == MOTECH_OK);
     }
     open_page(0, 2, 0);
     TEST_CHECK(shows("A") == 1 && shows("C") == 1 && shows("D") == 0 && near_px(row_line("GUEST").y0, last));
@@ -754,7 +762,7 @@ static void eight_names_are_capped_alike(void)
     int place = 0;
     IN_CpakFormat(blank);
     share("shared.mpk", blank);
-    TEST_CHECK(Pak_PlayerCreate(0, "BA", &place) == MOTECH_OK && Pak_PlayerCreate(0, "WWWWWWW", &place) == MOTECH_OK);
+    TEST_CHECK(Pak_PlayerCreate(0, utf8("BA"), &place) == MOTECH_OK && Pak_PlayerCreate(0, utf8("WWWWWWW"), &place) == MOTECH_OK);
     open_page(0, PLAYER_SELECT_MOST, 0);
     for (int player = 0; player < PLAYER_SELECT_MOST; ++player) {
         TEST_CHECK(press(player, player < 2 ? player : PLAYER_ROW_GUEST) == MOTECH_OK);
@@ -779,19 +787,54 @@ static void eight_names_are_capped_alike(void)
     TEST_CHECK(PlayerSelect_AllReady() && shows("BA") == 1 && shows("WWWWWWW") == 1 && shows("GUEST") == 6);
 }
 
-/** The order of the name entry runs through all 59 characters and back. */
-static void name_order_has_59_letters(void)
+/**
+ * A name with an accent is typed, stands on the pak in the letters of the cartridge and shows with its accent again. A letter that
+ * no cartridge has types nothing.
+ */
+static void accents_go_to_the_pak_and_back(void)
 {
-    char letter = 'A';
-    int steps = 0;
-    do {
-        const char next = Pak_LetterStep(letter, 1);
-        TEST_CHECK(Pak_LetterStep(next, -1) == letter);
-        letter = next;
-        ++steps;
-    } while (letter != 'A' && steps < 100);
-    TEST_CHECK(steps == 59);
-    TEST_CHECK(Pak_LetterStep('Z', 1) == ' ' && Pak_LetterStep('/', 1) == '0' && Pak_LetterStep('@', 1) == 'A');
+    static uint8_t blank[IN_CPAK_BYTES];
+    static const uint8_t want[COM_PAKNAME_BYTES] = {'Z', 'O', 'h'};
+    uint8_t record[IN_PAKFMT_PROFILE_BYTES];
+    PlayerSelectAnswer answer;
+    IN_CpakFormat(blank);
+    plug(0, "accent.bin", blank);
+    open_page(0, 1, 0);
+    name_entry_reset();
+    TEST_CHECK(press(0, PLAYER_ROW_CREATE) == MOTECH_OK && PlayerSelect_Typist() == 0);
+    name_entry_tick(0);
+    TEST_CHECK(!PlayerSelect_Keys(&answer));
+    TEST_CHECK(name_entry_offer(NAME_KEY_CHAR, 'z') && name_entry_offer(NAME_KEY_CHAR, 'o') && name_entry_offer(NAME_KEY_CHAR, 0xEB));
+    TEST_CHECK(!name_entry_offer(NAME_KEY_CHAR, 0xF9) && !name_entry_offer(NAME_KEY_CHAR, 0x1F996));
+    TEST_CHECK(PlayerSelect_Keys(&answer) && !strcmp(PlayerSelect_State()->panel[0].name, "ZO\u00CB"));
+    TEST_CHECK(PlayerSelect_State()->panel[0].cursor == 3 && name_entry_offer(NAME_KEY_CONFIRM, 0));
+    TEST_CHECK(PlayerSelect_Keys(&answer) && answer.wish == PLAYER_WISH_PICK);
+    TEST_CHECK(Pak_PlayerRead(0, answer.pick, record) == MOTECH_OK && !memcmp(record, want, sizeof want));
+    open_page(0, 1, 0);
+    TEST_CHECK(shows("ZO\u00CB") == 1);
+    name_entry_reset();
+}
+
+/** The file name of a pak keeps its letters, and a long one is cut behind a whole letter. */
+static void file_names_keep_their_letters(void)
+{
+    static const struct {
+        const char *path, *want;
+    } names[] = {
+        {"/paks/caf\u00E9_z\u00FCrich-2.mpk", "CAF\u00E9 Z\u00FCRICH 2"},
+        {"\u4E2D\u6587\U0001F996.mpk", "\u4E2D\u6587\U0001F996"},
+        {"abcdefghijklmnopqrst.mpk", "ABCDEFGHIJKLMNOPQRST"},
+        {"abcdefghijklmnopqrstu.mpk", "ABCDEFGHIJKLMNOPQ..."},
+        {"\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9.mpk",
+         "\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9\u00E9..."},
+        {"a\x02" "b.mpk", "A?B"},
+        {"", ""},
+    };
+    char out[PAK_SHOWN_TEXT];
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {
+        Pak_ShownName(names[i].path, out);
+        TEST_CHECK(!strcmp(out, names[i].want));
+    }
 }
 
 /** A name is typed with the four directions, and a press on it makes a new player of the cartridge and picks it. */
@@ -1027,7 +1070,7 @@ static void broken_state_is_refused(void)
             state->players = 0;
             break;
         case 2:
-            panel->cursor = PAK_NAME_CHARS;
+            panel->cursor = (int)COM_PAKNAME_LETTERS;
             break;
         case 3:
             panel->row = PLAYER_ROW_COUNT;
@@ -1195,7 +1238,8 @@ int main(void)
     honors_shows_player_1();
     long_list_scrolls();
     eight_names_are_capped_alike();
-    name_order_has_59_letters();
+    accents_go_to_the_pak_and_back();
+    file_names_keep_their_letters();
     create_types_a_name();
     keyboard_types_for_the_turn();
     every_count_is_plain_and_apart();

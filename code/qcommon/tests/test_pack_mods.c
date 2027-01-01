@@ -107,7 +107,7 @@ static bool save(const char *game) {
 
 static void listing(void) {
     static const Folder mods[] = {
-        {"zeta", "{\"version\": \"1.1\", \"name\": \"Zeta 20000x10984\"}", MOTECH_FS_DIR},
+        {"zeta", "{\"version\": \"1.1\", \"name\": \"Z\u00EBta \u4E2D \U0001F996\"}", MOTECH_FS_DIR},
         {"alpha", NULL, MOTECH_FS_DIR},
         {"old", "{\"version\": \"1.0\"}", MOTECH_FS_DIR},
         {"nulversion", "{\"version\": \"1.1\\u0000\"}", MOTECH_FS_DIR},
@@ -124,7 +124,7 @@ static void listing(void) {
     Test_Check(Mods_Open("u", "zeta", save) == MOTECH_OK && Mods_Count() == 3, "only the good folders are listed");
     Test_Check(strcmp(Mods_Name(0), "Vanilla") == 0 && strcmp(Mods_Id(0), "") == 0 &&
                    strcmp(Mods_Name(1), "alpha") == 0 && strcmp(Mods_Id(2), "zeta") == 0 &&
-                   strcmp(Mods_Name(2), "Zeta 20000x10984") == 0 && Mods_Current() == 2,
+                   strcmp(Mods_Name(2), "Z\u00EBta \u4E2D \U0001F996") == 0 && Mods_Current() == 2,
                "vanilla first, then by id");
     Test_Check(!Mods_Name(-1) && !Mods_Name(3) && !Mods_Id(-1) && !Mods_Id(3), "no choice outside the list");
 

@@ -274,7 +274,7 @@ static void spanish_extraction(const char *root)
                    !strcmp(inst_i18n_set_name(set, "es"), "ESPANOL"),
                "the overlay's English names Spanish strings and joins no English file");
     Test_Check(!strcmp(inst_i18n_set_get(set, "es", "2 health"), "2 de vida") &&
-                   !strcmp(inst_i18n_set_get(set, "es", "<EMPTY>"), "<VAC\xcdO>") &&
+                   !strcmp(inst_i18n_set_get(set, "es", "<EMPTY>"), "<VAC\u00cdO>") &&
                    !strcmp(inst_i18n_set_get(set, "es", "TIME TRIAL"), "TIEMPO DE PRUEBA") &&
                    !strcmp(inst_i18n_set_get(set, "es", "player%d"), "JUGADOR%d") &&
                    !strcmp(inst_i18n_set_get(set, "es", "plane walker"), "plane walker"),
@@ -288,14 +288,14 @@ static void spanish_extraction(const char *root)
     put(file, sizeof file, folder, "es.json");
     char *text = slurp(file);
     Test_Check(text && strstr(text, "\"language\": \"es\"") && strstr(text, "\"name\": \"ESPANOL\"") &&
-                   strstr(text, "\"<EMPTY>\": \"<VAC\\u00cdO>\"") && strstr(text, "\"TIME TRIAL\": \"TIEMPO DE PRUEBA\"") &&
+                   strstr(text, "\"<EMPTY>\": \"<VAC\u00cdO>\"") && strstr(text, "\"TIME TRIAL\": \"TIEMPO DE PRUEBA\"") &&
                    !strchr(text, '\xcd'),
                "es.json names its language and holds the canonical English keys");
     free(text);
     inst_i18n_set_free(set);
     set = inst_i18n_set_new();
     Test_Check(!inst_i18n_set_load(set, folder, false, NULL) && inst_i18n_set_size(set, "es") == 7 &&
-                   !strcmp(inst_i18n_set_get(set, "es", "<EMPTY>"), "<VAC\xcdO>"),
+                   !strcmp(inst_i18n_set_get(set, "es", "<EMPTY>"), "<VAC\u00cdO>"),
                "es.json reads back with the cartridge's bytes");
 
     /* The locale of a running cart: Spanish is listed when it holds a string of the cart, and served live. */
@@ -306,13 +306,13 @@ static void spanish_extraction(const char *root)
                    !strcmp(inst_i18n_locale_code(locale, 1), "es") && !strcmp(inst_i18n_locale_code(locale, 2), "fr") &&
                    !strcmp(inst_i18n_locale_code(locale, 3), "it") && !strcmp(inst_i18n_locale_name(locale, 1), "ESPANOL"),
                "ESPANOL is a language of the locale, after English and by its tag");
-    Test_Check(inst_i18n_translate(locale, "es", 2, &served) && !strcmp(served.text, "<VAC\xcdO>") &&
+    Test_Check(inst_i18n_translate(locale, "es", 2, &served) && !strcmp(served.text, "<VAC\u00cdO>") &&
                    inst_i18n_translate(locale, "es", 3, &served) && !strcmp(served.text, "TIEMPO DE PRUEBA"),
                "Spanish serves the Spanish text of a string");
     Test_Check(!inst_i18n_translate(locale, "es", 1, &served), "a Spanish text the same as the cart's leaves the cart's text");
     Test_Check(inst_i18n_translate(locale, "fr", 0, &served) && !strcmp(served.text, "DEMARRER") &&
                    !inst_i18n_translate(locale, "es", 0, &served) &&
-                   inst_i18n_translate(locale, "es", 2, &served) && !strcmp(served.text, "<VAC\xcdO>") &&
+                   inst_i18n_translate(locale, "es", 2, &served) && !strcmp(served.text, "<VAC\u00cdO>") &&
                    !inst_i18n_translate(locale, "en", 2, &served) &&
                    inst_i18n_translate(locale, "it", 0, &served) && !strcmp(served.text, "INIZIA"),
                "switching the language between French, Spanish, English and Italian switches the text at once");
@@ -451,7 +451,7 @@ static void locale_and_fallback(const char *root)
     inst_i18n_locale_free(locale);
 }
 
-/* A cartridge text kept as bytes: a byte above 0x7f is written as an escape and read back as that byte. */
+/* A byte of the cartridge above 0x7f is its letter in UTF-8, in the set and in the file, and an escape reads as the same letter. */
 static void bytes_round_trip(const char *root)
 {
     char folder[1024], file[1100];
@@ -461,12 +461,18 @@ static void bytes_round_trip(const char *root)
     Test_Check(!inst_i18n_set_write(set, folder), "the byte test writes");
     put(file, sizeof file, folder, "fr.json");
     char *text = slurp(file);
-    Test_Check(text && strstr(text, "CAF\\u00e9") && !strchr(text, '\xe9'), "a high byte is written as an escape");
+    Test_Check(text && strstr(text, "CAF\u00e9") && !strstr(text, "\\u00e9"), "the letter is written as it is");
     free(text);
     inst_i18n_set_free(set);
     set = inst_i18n_set_new();
-    Test_Check(!inst_i18n_set_load(set, folder, false, NULL) && !strcmp(inst_i18n_set_get(set, "fr", "CAFE"), "CAF\xe9"),
-               "the escape reads back as the cartridge's byte");
+    Test_Check(!inst_i18n_set_load(set, folder, false, NULL) && !strcmp(inst_i18n_set_get(set, "fr", "CAFE"), "CAF\u00e9"),
+               "the letter reads back");
+    inst_i18n_set_free(set);
+    spit(file, "{\"language\": \"fr\", \"strings\": {\"CAFE\": \"CAF\\u00e9 \\ud83e\\udd96\"}}");
+    set = inst_i18n_set_new();
+    Test_Check(!inst_i18n_set_load(set, folder, false, NULL) &&
+                   !strcmp(inst_i18n_set_get(set, "fr", "CAFE"), "CAF\u00e9 \U0001f996"),
+               "an escape names the same letter");
     inst_i18n_set_free(set);
 }
 

@@ -98,8 +98,8 @@ static void check_measure_and_layout(const UI_Font *font) {
 }
 
 /* The words a clipped draw shows are the longest head or tail that measures inside the box. */
-static void check_clipped_box(const UI_Font *font, UcoRecorder *rec, const char *line, float room,
-                              bool tail) {
+static void check_clipped_box(const UI_Font *font, UcoRecorder *rec, const char *line,
+                              const char *drawn, float room, bool tail) {
     uco_recorder_clear(rec);
     const MoTechRendererApi api = uco_api(rec);
     const UI_TextBox box = {0, 0, room, UCO_CELL_H};
@@ -107,17 +107,14 @@ static void check_clipped_box(const UI_Font *font, UcoRecorder *rec, const char 
                "a cut line draws");
 
     char shown[UI_TEXT_CLIP_MAX];
-    const size_t whole = strlen(line);
+    const size_t whole = strlen(drawn);
     size_t length = whole < sizeof shown - 1 ? whole : sizeof shown - 1;
-    const char *start = tail ? line + whole - length : line;
+    const char *start = tail ? drawn + whole - length : drawn;
     for (;; --length) {
         const size_t skip =
             tail ? (whole < sizeof shown - 1 ? whole : sizeof shown - 1) - length : 0;
         memcpy(shown, start + skip, length);
         shown[length] = '\0';
-        for (size_t i = 0; i < length; ++i)
-            if ((unsigned char)shown[i] < 32 || (unsigned char)shown[i] > 127)
-                shown[i] = '?';
         if (!length || archive_width(shown) <= room + 0.001f)
             break;
     }
@@ -144,20 +141,23 @@ static void check_clipping(const UI_Font *font) {
         huge[i] = (char)('A' + i % 26);
     const char *lines[] = {
         "the quick brown fox", "a\001b\nc\xf0\x9f\x98\x80 d", "    ", "W", "", huge};
+    const char *drawn[] = {"the quick brown fox", "a?b?c? d", "    ", "W", "", huge};
     const float rooms[] = {0.5f, 1.0f, 3.0f, 9.0f, 37.0f, 419.0f, 20000.0f};
     for (size_t i = 0; i < sizeof lines / sizeof *lines; ++i)
         for (size_t r = 0; r < sizeof rooms / sizeof *rooms; ++r) {
-            check_clipped_box(font, &rec, lines[i], rooms[r], false);
-            check_clipped_box(font, &rec, lines[i], rooms[r], true);
+            check_clipped_box(font, &rec, lines[i], drawn[i], rooms[r], false);
+            check_clipped_box(font, &rec, lines[i], drawn[i], rooms[r], true);
         }
     const MoTechRendererApi api = uco_api(&rec);
     uco_recorder_clear(&rec);
-    Test_Check(UI_TextEmit(font, &api, "a\nb", (UI_TextBox){0, 0, 100, 8}, UI_TEXT_LEFT, white) ==
-                       MOTECH_ERR_FORMAT &&
-                   UI_TextEmit(font, &api, "TOO WIDE", (UI_TextBox){0, 0, 2, 8}, UI_TEXT_LEFT,
+    Test_Check(UI_TextEmit(font, &api, "TOO WIDE", (UI_TextBox){0, 0, 2, 8}, UI_TEXT_LEFT,
                                white) == MOTECH_ERR_FULL &&
                    rec.quads == 0,
                "a menu line never wraps or squeezes: it is refused and nothing is drawn");
+    Test_Check(UI_TextEmit(font, &api, "a\nb", (UI_TextBox){0, 0, 100, 8}, UI_TEXT_LEFT, white) ==
+                       MOTECH_OK &&
+                   rec.glyph_count == 3 && rec.glyphs[1].c == '?',
+               "a control character is a question mark and the rest of the line stays");
 }
 
 static void check_hud_layout(void) {

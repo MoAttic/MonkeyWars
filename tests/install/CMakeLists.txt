@@ -54,6 +54,12 @@ target_link_libraries(test_i18n PRIVATE rage_install)
 rw_warnings(test_i18n)
 add_test(NAME install_i18n COMMAND test_i18n "${scratch}/i18n")
 set_tests_properties(install_i18n PROPERTIES LABELS "install;unit" TIMEOUT 60)
+# The alphabets of the cartridge text, over the lines the cartridges hold.
+add_executable(test_letters test_letters.c)
+target_link_libraries(test_letters PRIVATE rage_install)
+rw_warnings(test_letters)
+add_test(NAME install_letters COMMAND test_letters)
+set_tests_properties(install_letters PROPERTIES LABELS "install;unit" TIMEOUT 10)
 # The installer M's floating glow, the descriptor's brand icons and the Android asset the host tool styles.
 add_executable(test_glow_icon test_glow_icon.c)
 target_link_libraries(test_glow_icon PRIVATE rage_install)

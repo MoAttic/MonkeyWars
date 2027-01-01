@@ -228,6 +228,24 @@ static inline Com_Letters Com_LettersOf(const char *bytes, size_t size, Com_Font
 }
 
 /**
+ * Finds a letter in a font, in the case the font has.
+ * @param letters The reading.
+ * @param letter The letter.
+ * @param code Receives the code point to draw.
+ * @return False for a letter the font has in no case.
+ */
+static inline bool Com_LettersFind(const Com_Letters *letters, uint32_t letter, uint32_t *code)
+{
+    const uint32_t cases[] = {letter, Com_LetterTwin(letter)};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i)
+        if (letters->has(letters->font, cases[i])) {
+            *code = cases[i];
+            return true;
+        }
+    return false;
+}
+
+/**
  * Gives the next code point to draw.
  * @param letters The reading.
  * @param code Receives a code point the font has, or a question mark.
@@ -239,18 +257,15 @@ static inline bool Com_LettersTake(Com_Letters *letters, uint32_t *code)
         const unsigned char plain = (unsigned char)letters->plain.text[letters->plain_at];
         if (plain != '\0') {
             ++letters->plain_at;
-            *code = letters->has(letters->font, plain) ? plain : '?';
+            if (!Com_LettersFind(letters, plain, code))
+                *code = '?';
             return true;
         }
         if (letters->at >= letters->size)
             return false;
         const uint32_t letter = Com_LetterNext(letters->bytes, letters->size, &letters->at);
-        const uint32_t cases[] = {letter, Com_LetterTwin(letter)};
-        for (size_t i = 0; i < 2; ++i)
-            if (letters->has(letters->font, cases[i])) {
-                *code = cases[i];
-                return true;
-            }
+        if (Com_LettersFind(letters, letter, code))
+            return true;
         letters->plain = Com_LetterPlain(letter);
         letters->plain_at = 0;
     }

@@ -29,6 +29,10 @@ qc_test(surface SOURCES "${qcommon}/com_surface.c" LIBRARIES motech_viewport m)
 # The shared hash, checksum and curves, which are inline in their headers.
 qc_test(hash_curves LIBRARIES m)
 qc_test(crc32)
+# The reader of stored text, what a font draws for it and the name contract of the Controller Pak, all inline in their headers.
+qc_test(utf8)
+qc_test(letters)
+qc_test(pakname)
 # The mod list over an in memory file system: the test defines the MoTech file system, the name rule and the SDL main
 # thread call itself, so it touches no disk and starts no SDL.
 qc_test(pack_mods SOURCES "${qcommon}/pack_mods.c" "${qcommon}/com_json.c" LIBRARIES ${RAGE_SDL_TARGET} m)

@@ -412,21 +412,21 @@ static void pak_name_run(Det *det, const void *arg) {
 
     Test_Check(offer_text(typed) == (int)strlen(typed), "the typed keys are taken");
     keys_applied(&h);
-    Test_Check(strlen(panel->name) == PAK_NAME_CHARS && panel->cursor == PAK_NAME_CHARS - 1,
+    Test_Check(strlen(panel->name) == COM_PAKNAME_LETTERS && panel->cursor == (int)COM_PAKNAME_LETTERS - 1,
                "a name holds seven characters and the cursor stops on the last");
     Test_Check(name_entry_offer(UI_NAME_KEY_BACKSPACE, 0), "backspace is taken");
     keys_applied(&h);
-    Test_Check(panel->cursor == PAK_NAME_CHARS - 1 && panel->name[panel->cursor] == '\0',
+    Test_Check(panel->cursor == (int)COM_PAKNAME_LETTERS - 1 && panel->name[panel->cursor] == '\0',
                "backspace takes the last letter alone");
     for (int i = 0; i < 12; ++i)
         Test_Check(name_entry_offer(UI_NAME_KEY_BACKSPACE, 0), "backspace is taken");
     keys_applied(&h);
     Test_Check(panel->cursor == 0 && panel->name[0] == '\0', "the cursor stops at the first character");
 
-    for (int i = 0; i < PAK_NAME_CHARS; ++i)
+    for (int i = 0; i < (int)COM_PAKNAME_LETTERS; ++i)
         Test_Check(name_entry_offer(NAME_KEY_CHAR, ' '), "space is taken");
     keys_applied(&h);
-    Test_Check(panel->cursor == PAK_NAME_CHARS - 1, "spaces stop at the last place");
+    Test_Check(panel->cursor == (int)COM_PAKNAME_LETTERS - 1, "spaces stop at the last place");
 
     Test_Check(name_entry_offer(NAME_KEY_CONFIRM, 0), "enter is taken");
     keys_applied(&h);

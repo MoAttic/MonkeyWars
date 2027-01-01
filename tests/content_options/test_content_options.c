@@ -83,7 +83,7 @@ static int fake_plugged(void)
     return MOTECH_OK;
 }
 
-/** Names the one pack of the Mods & Expansions tab. */
+/** Names the one pack of the Content Packs tab. */
 static bool one_pack(void *ctx, size_t index, ExpansionsEntry *out)
 {
     (void)ctx;
@@ -149,10 +149,10 @@ static void selector_turns_the_tabs(void)
     float heights[2];
     for (int tab = 0; tab < 2; ++tab) {
         UI_ScreenReset();
-        TEST_CHECK(UI_ScreenOpen(CONTENT_SCREEN_OWNER) == MOTECH_OK && shows("MODS & EXPANSIONS") && shows("GO BACK"));
-        TEST_CHECK(shows("REFRESH") && !shows("THE NETHERSCAPE:") && !shows("THE NETHERSCAPE"));
+        TEST_CHECK(UI_ScreenOpen(CONTENT_SCREEN_OWNER) == MOTECH_OK && shows("CONTENT PACKS") && shows("GO BACK"));
+        TEST_CHECK(shows("RAGE WARS") && !shows("REFRESH") && !shows("THE NETHERSCAPE:") && !shows("THE NETHERSCAPE"));
         if (tab)
-            TEST_CHECK(act(MWUI_ACT_ADJUST, CONTENT_ROW_TAB, -1) == MOTECH_OK && !shows("REFRESH"));
+            TEST_CHECK(act(MWUI_ACT_ADJUST, CONTENT_ROW_TAB, -1) == MOTECH_OK && !shows("RAGE WARS"));
         int at = focus();
         float width = 0.0f;
         TEST_CHECK(mwui_measure(Content_Build(nullptr, &at), mwui_theme_shared(), 1.0f, &width, &heights[tab]));

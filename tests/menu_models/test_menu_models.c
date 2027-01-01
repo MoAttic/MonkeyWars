@@ -40,6 +40,7 @@
 #include "ui/preview_bay.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/pack_screen.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/honors_screens.h"
@@ -925,6 +926,40 @@ static void check_map_views(void) {
     Menu_StepArenaView();
 }
 
+/** The page of a content pack has no bays. Over the options of a map and of a paused match it takes the fighters, the arena and the
+ * flight down, and the options bring them back. */
+static void check_pack_page(void) {
+    s_top = -1;
+    Menu_StepArenaView();
+    g_gameSettings.controllerMode = 1;
+    s_run.seats = 1;
+    g_gameSettings.playerSettings[0].enabled = 1;
+    g_gameSettings.playerSettings[0].character = 7;
+    ConsoleFrame_Set(&(ConsoleFrame){.up = true, .narrow = true, .fighters = 1});
+    for (int paused = 0; paused < 2; paused++) {
+        if (paused) {
+            Menu_ShowPauseFighter(&g_gameSettings.playerSettings[0]);
+        }
+        for (int visit = 0; visit < 2; visit++) {
+            s_top = PAUSE_PAGE_OPTIONS;
+            (void)arenas_in(30);
+            Test_Check(s_upper.model != nullptr, "the options show the fighter");
+            s_top = PACK_SCREEN_OWNER;
+            s_draws = 0;
+            Test_Check(arenas_in(30) == 0 && s_upper.model == nullptr && s_lower.model == nullptr, "the page of a pack shows none");
+            Menu_DrawModels();
+            Test_Check(s_draws == 0, "and no model");
+        }
+    }
+    Menu_ShowPauseFighter(nullptr);
+    ConsoleFrame_Set(nullptr);
+    memset(g_gameSettings.playerSettings, 0, sizeof g_gameSettings.playerSettings[0]);
+    g_gameSettings.controllerMode = 0;
+    s_run = (TrialsRun){0};
+    s_top = -1;
+    Menu_StepArenaView();
+}
+
 /** CAREER STATS stands its fighter in the upper bay of a scene of its own, with no arena, and takes both down as it closes. */
 static void check_career(void) {
     s_top = -1;
@@ -1305,6 +1340,7 @@ int main(void) {
     check_arena();
     check_trial_drawer();
     check_map_views();
+    check_pack_page();
     check_career();
     check_pause();
     check_flight();

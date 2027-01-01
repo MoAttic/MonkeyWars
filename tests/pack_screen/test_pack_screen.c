@@ -1,29 +1,34 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The showcase of a mod pack in the real screen registry with real pad input, over made packs: all
- * seven combinations of characters, weapons and levels, an empty pack, a pack that is off, hidden,
- * failed, boss and locked entries, scrolling, the cursor and the Content Options rows that open it.
- * Only the packs and the game side of the seam are faked. */
+/* The page of a content pack in the real screen registry with real pad input: Rage Wars with the counts of the cartridge, an
+ * additive pack that is on or off, a mod, an unknown id, the lines in every window shape and the Content Options rows that open
+ * it. Only the packs, the mods and the game side of the seam are faked. */
 #include <stdio.h>
 #include <string.h>
 
 #include "../../code/game/include/PORT/MENU_SEAM.H"
 #include "assets/pack_additive.h"
-#include "assets/pack_unlock.h"
+#include "assets/pack_parts.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_matchspec.h"
+#include "qcommon/pack_mods.h"
 #include "test_check.h"
-#include "ui/screens.h"
+#include "test_matrix.h"
+#include "ui/archive_art.h"
+#include "ui/mwui_theme.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/pack_screen.h"
 #include "ui/ui_screen.h"
 
-enum { MOST = 9 };
+/* A page has its title, its state, three counts and GO BACK. */
+enum { MOST = 9, LINES = 6, BOXES = 64 };
 
 static Pack_Character s_people[MOST];
 static Pack_Weapon s_guns[MOST];
 static Pack_Arena s_places[MOST];
 static Pack_Additive s_pack;
+static int s_mod; /* the mod in force */
 
 size_t Pack_AdditiveCount(void) {
     return 1;
@@ -33,17 +38,28 @@ const Pack_Additive *Pack_AdditiveAt(size_t index) {
     return index == 0 ? &s_pack : nullptr;
 }
 
-void Pack_EntryHide(const char *pack, Pack_List list, const char *id, const char *why) {
-    (void)pack;
-    (void)list;
-    (void)id;
-    (void)why;
+int Mods_Count(void) {
+    return 2;
+}
+
+const char *Mods_Id(int index) {
+    static const char *const ids[] = {"", "gold"};
+    return index >= 0 && index < 2 ? ids[index] : nullptr;
+}
+
+const char *Mods_Name(int index) {
+    static const char *const names[] = {"Vanilla", "Gold Guns"};
+    return index >= 0 && index < 2 ? names[index] : nullptr;
+}
+
+int Mods_Current(void) {
+    return s_mod;
 }
 
 int G_MenuAction(int owner, const MwuiAction *action) {
     if (owner == CONTENT_SCREEN_OWNER)
         return Content_Action(action);
-    Test_Check(owner == PACK_SCREEN_OWNER, "only the showcase and Content Options take input");
+    Test_Check(owner == PACK_SCREEN_OWNER, "only the pack page and Content Options take input");
     return PackScreen_Action(action);
 }
 
@@ -68,207 +84,170 @@ static void make(int people, int guns, int places) {
                              .weapon_count = (size_t)guns,
                              .arenas = s_places,
                              .arena_count = (size_t)places};
-    for (int i = 0; i < MOST; ++i) {
-        Com_Text(s_people[i].id, sizeof s_people[i].id, "p%d", i);
-        Com_Text(s_people[i].name, sizeof s_people[i].name, "made:p%d", i);
-        Com_Text(s_people[i].title, sizeof s_people[i].title, "person %d", i);
-        Com_Text(s_guns[i].id, sizeof s_guns[i].id, "w%d", i);
-        Com_Text(s_guns[i].name, sizeof s_guns[i].name, "made:w%d", i);
-        Com_Text(s_guns[i].title, sizeof s_guns[i].title, "gun %d", i);
-        Com_Text(s_places[i].id, sizeof s_places[i].id, "l%d", i);
-        Com_Text(s_places[i].title, sizeof s_places[i].title, "place %d", i);
-        s_places[i].level = (uint32_t)(PACK_LEVEL_FIRST + i);
-    }
 }
 
 static int focus(void) {
     return UI_SceneFocus(UI_LAYER_MENU);
 }
 
+static bool on_top(void) {
+    return UI_ScreenTop(UI_LAYER_MENU) == PACK_SCREEN_OWNER;
+}
+
 static void press(MwuiInput input) {
     Test_Check(UI_ScreenInput(input, 0, 0.0f, 0.0f) == MOTECH_OK, "the pad input is taken");
 }
 
-static void open_on(Pack_Part part, const char *entry) {
-    UI_ScreenReset();
-    Test_Check(PackScreen_Open("made", part, entry) == MOTECH_OK, "the showcase opens");
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PACK_SCREEN_OWNER, "it stands on top");
-}
-
-static PackScreenShown shown(void) {
-    PackScreenShown out;
-    Test_Check(PackScreen_Shown(&out), "the screen says what it shows");
-    return out;
-}
-
-/* Every combination opens on the first part it has, walks down its parts and ends on GO BACK. A
- * part it lacks takes no row. */
-static void check_combinations(void) {
-    for (unsigned mask = 1; mask < 8u; ++mask) {
-        make(mask & 1u ? 2 : 0, mask & 2u ? 2 : 0, mask & 4u ? 2 : 0);
-        open_on(PACK_PART_COUNT, nullptr);
-        for (int part = 0; part < PACK_PART_COUNT; ++part) {
-            if (!(mask >> (unsigned)part & 1u))
-                continue;
-            Test_Check(focus() == PackScreen_Cell((Pack_Part)part, 0) &&
-                           shown().part == (Pack_Part)part,
-                       "the parts follow in order");
-            press(MWUI_IN_RIGHT);
-            Test_Check(focus() == PackScreen_Cell((Pack_Part)part, 1),
-                       "right takes the next entry");
-            press(MWUI_IN_RIGHT);
-            Test_Check(focus() == PackScreen_Cell((Pack_Part)part, 0), "a row goes round");
-            press(MWUI_IN_DOWN);
-        }
-        Test_Check(focus() == PACK_ROW_BACK, "past the last part stands GO BACK");
-        press(MWUI_IN_UP);
-        Test_Check(focus() != PACK_ROW_BACK, "up returns to the chosen entry");
-        for (int part = 0; part < PACK_PART_COUNT; ++part) {
-            const bool has = (mask >> (unsigned)part & 1u) != 0;
-            Test_Check((PackScreen_Open("made", (Pack_Part)part, nullptr) == MOTECH_OK) == has,
-                       "only a held part opens");
-        }
+/** Reads the words of the page in their order. */
+static void read_lines(const char *out[LINES]) {
+    int at = 0, count = 0;
+    const MwuiNode *root = PackScreen_Build(nullptr, &at);
+    Test_Check(root && root->kind == MWUI_PAGE && root->square && root->chrome != 0, "the page stands on steel that slides");
+    Test_Check(at == PACK_ROW_BACK, "GO BACK takes the cursor");
+    for (int i = 0; i < root->child_count; ++i) {
+        const MwuiNode *node = &root->children[i];
+        if (node->kind != MWUI_LABEL)
+            continue;
+        Test_Check(count < LINES && node->text_key[0] == MWUI_LITERAL_PREFIX, "the page has no other words");
+        out[count++] = node->text_key + 1;
     }
+    Test_Check(count == LINES, "the page has all its lines");
 }
 
-static void check_empty_and_off(void) {
+/** Opens a pack and checks every line of its page. */
+static void check_page(const char *id, const char *const want[LINES - 1]) {
+    const char *got[LINES];
+    Test_Check(PackScreen_Open(id) == MOTECH_OK && on_top(), "the page opens on top");
+    Test_Check(focus() == PACK_ROW_BACK, "with the cursor on GO BACK");
+    read_lines(got);
+    for (int i = 0; i < LINES - 1; ++i)
+        Test_Check(strcmp(got[i], want[i]) == 0, want[i]);
+    Test_Check(strcmp(got[LINES - 1], "GO BACK") == 0, "GO BACK ends the page");
+}
+
+/* Rage Wars is always on and tells what the cartridge holds. The counts are those of the names the console knows. */
+static void check_rage_wars(void) {
+    int people = 0, guns = 0, places = 0;
+    for (int i = 0; i < COM_MATCH_CHARACTERS; ++i) {
+        char id[16];
+        Com_Text(id, sizeof id, "%d", i);
+        people += Com_MatchCharacterFind(id) == i;
+    }
+    for (int i = 0; i < COM_MATCH_WEAPONS; ++i)
+        guns += Com_MatchWeaponName(i) != nullptr;
+    for (int i = 0; i < COM_MATCH_LEVELS; ++i)
+        places += Com_MatchLevelName(i) != nullptr;
+    Test_Check(people == PACK_RAGE_WARS_CHARACTERS && guns == PACK_RAGE_WARS_WEAPONS && places == PACK_RAGE_WARS_LEVELS,
+               "the counts are those of the cartridge");
     UI_ScreenReset();
-    make(0, 0, 0);
-    Test_Check(PackScreen_Open("made", PACK_PART_COUNT, nullptr) == MOTECH_ERR_NOT_FOUND,
-               "an empty pack opens nothing");
-    make(2, 2, 2);
+    check_page("ragewars", (const char *const[]){"RAGE WARS", "STATUS: ON", "17 CHARACTERS", "22 WEAPONS", "36 LEVELS"});
+}
+
+/* A pack tells its own counts, on or off. What did not load and a boss body are not counted. */
+static void check_additive(void) {
+    UI_ScreenReset();
+    make(5, 1, 0);
+    s_people[0].boss = true;
+    s_people[1].failed = true;
+    check_page("made", (const char *const[]){"MADE", "STATUS: ON", "3 CHARACTERS", "1 WEAPON", "0 LEVELS"});
     s_pack.off = true;
-    Test_Check(PackScreen_Open("made", PACK_PART_COUNT, nullptr) == MOTECH_ERR_NOT_FOUND,
-               "a pack that is off opens nothing");
-    Test_Check(PackScreen_Open("other", PACK_PART_COUNT, nullptr) == MOTECH_ERR_NOT_FOUND,
-               "an unknown pack opens nothing");
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) < 0, "no refusal opens a page");
+    for (int i = 0; i < MOST; ++i)
+        s_people[i].hidden = s_guns[i].hidden = true;
+    check_page("made", (const char *const[]){"MADE", "STATUS: OFF", "3 CHARACTERS", "1 WEAPON", "0 LEVELS"});
+    make(0, 0, 0);
+    check_page("made", (const char *const[]){"MADE", "STATUS: ON", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
 }
 
-/* A hidden, a failed and a boss entry stay out of the grid and the counts. */
-static void check_hidden(void) {
-    make(5, 0, 0);
-    s_people[0].hidden = true;
-    s_people[1].boss = true;
-    s_people[2].failed = true;
-    Test_Check(Pack_PartCount(&s_pack, PACK_PART_CHARACTERS) == 2, "two of five are shown");
-    open_on(PACK_PART_COUNT, nullptr);
-    press(MWUI_IN_RIGHT);
-    press(MWUI_IN_RIGHT);
-    Test_Check(focus() == PackScreen_Cell(PACK_PART_CHARACTERS, 0), "the row holds the two shown");
-    static const char *const out[] = {"p0", "p1", "p2"};
-    for (size_t i = 0; i < sizeof out / sizeof out[0]; ++i)
-        Test_Check(PackScreen_Open("made", PACK_PART_CHARACTERS, out[i]) == MOTECH_ERR_NOT_FOUND,
-                   "a hidden entry is unknown");
-    Test_Check(PackScreen_Open("made", PACK_PART_CHARACTERS, "p4") == MOTECH_OK &&
-                   focus() == PackScreen_Cell(PACK_PART_CHARACTERS, 1),
-               "a shown entry takes the cursor, and a refusal left the page open");
+/* A mod changes files and adds nothing. */
+static void check_mod(void) {
+    UI_ScreenReset();
+    s_mod = 0;
+    check_page("gold", (const char *const[]){"GOLD GUNS", "STATUS: OFF", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
+    s_mod = 1;
+    check_page("gold", (const char *const[]){"GOLD GUNS", "STATUS: ON", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
 }
 
-static bool nothing_open(void *user, const char *pack, Pack_List list, const char *id) {
-    (void)user;
-    (void)pack;
-    (void)list;
-    return strcmp(id, "w1") != 0;
+static void check_unknown(void) {
+    static const char *const unknown[] = {nullptr, "", "other", "MADE", "Vanilla"};
+    const char *got[LINES];
+    UI_ScreenReset();
+    make(1, 1, 1);
+    for (size_t i = 0; i < sizeof unknown / sizeof unknown[0]; ++i)
+        Test_Check(PackScreen_Open(unknown[i]) == MOTECH_ERR_NOT_FOUND && UI_ScreenTop(UI_LAYER_MENU) < 0, "an unknown id opens nothing");
+    Test_Check(PackScreen_Open("made") == MOTECH_OK && PackScreen_Open("other") == MOTECH_ERR_NOT_FOUND && on_top(),
+               "a refusal leaves the open page");
+    read_lines(got);
+    Test_Check(strcmp(got[0], "MADE") == 0, "as it was");
 }
 
-/* A locked entry stands faded with its title and takes the cursor. */
-static void check_locked(void) {
-    static Pack_Opened opens[] = {{PACK_LIST_WEAPONS, "w1"}};
-    static Pack_Unlock steps[] = {{.id = "step", .opens = opens, .open_count = 1}};
-    make(0, 3, 0);
-    s_pack.unlocks = steps;
-    s_pack.unlock_count = 1;
-    Pack_UnlockSwitches(nothing_open, nullptr);
-    Test_Check(!Pack_EntryOpen(&s_pack, PACK_LIST_WEAPONS, "w1") &&
-                   Pack_EntryOpen(&s_pack, PACK_LIST_WEAPONS, "w0"),
-               "one weapon is locked");
-    open_on(PACK_PART_WEAPONS, "w1");
-    Test_Check(focus() == PackScreen_Cell(PACK_PART_WEAPONS, 1),
-               "the cursor stands on the locked one");
-    UI_SceneRow rows[64];
-    Test_Check(UI_SceneRows(UI_LAYER_MENU, rows, 64) > 0, "the page has rows");
-    Pack_UnlockSwitches(nullptr, nullptr);
-}
-
-/* A part with more entries than its rows hold scrolls by one row, and the other parts stay. */
-static void check_scroll(void) {
-    make(9, 2, 0);
-    open_on(PACK_PART_COUNT, nullptr);
-    press(MWUI_IN_DOWN);
-    Test_Check(focus() == PackScreen_Cell(PACK_PART_CHARACTERS, 4), "down takes the next row");
-    press(MWUI_IN_DOWN);
-    Test_Check(focus() == PackScreen_Cell(PACK_PART_CHARACTERS, 8),
-               "and the last, clamped to its one entry");
-    press(MWUI_IN_DOWN);
-    Test_Check(focus() == PackScreen_Cell(PACK_PART_WEAPONS, 0),
-               "past the last row stands the next part");
-    press(MWUI_IN_UP);
-    Test_Check(focus() == PackScreen_Cell(PACK_PART_CHARACTERS, 8),
-               "up returns to the row on show");
-    press(MWUI_IN_UP);
-    Test_Check(focus() == PackScreen_Cell(PACK_PART_CHARACTERS, 4), "and scrolls back");
-    const MwuiAction tab = {.kind = MWUI_ACT_ACTIVATE, .id = PACK_ROW_TAB + PACK_PART_CHARACTERS};
-    Test_Check(PackScreen_Action(&tab) == MOTECH_OK &&
-                   focus() == PackScreen_Cell(PACK_PART_CHARACTERS, 8),
-               "the tab brings in the next row");
-    open_on(PACK_PART_CHARACTERS, "p8");
-    Test_Check(focus() == PackScreen_Cell(PACK_PART_CHARACTERS, 8),
-               "an entry far down is brought on the glass");
-}
-
-/* A level without a picture asks for its plan, one with a picture does not, and a plan shows once
- * it stands. */
-static void check_levels(void) {
-    make(0, 0, 4);
-    Com_Text(s_places[1].portrait, sizeof s_places[1].portrait, "%s", "textures/place.png");
-    open_on(PACK_PART_LEVELS, nullptr);
-    const PackScreenShown first = shown();
-    Test_Check(first.part == PACK_PART_LEVELS && first.number == -1, "a level has no model");
-    int asked = 0;
-    for (int i = 0; i < first.plan_count; ++i) {
-        Test_Check(first.plans[i] != s_places[1].level, "a pictured level asks for no plan");
-        ++asked;
+/* A title longer than its line stays in the picture, and every line has a place of its own on the steel in every window. */
+static void check_layout(void) {
+    UI_ScreenReset();
+    make(MOST, MOST, MOST);
+    memset(s_pack.title, 'w', sizeof s_pack.title - 1);
+    memcpy(s_pack.title, "\xc3\xa9\002", 3);
+    Test_Check(PackScreen_Open("made") == MOTECH_OK, "a long title opens");
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
+        static MwuiBox boxes[BOXES];
+        const MwuiRect window = {0.0f, 0.0f, (float)test_matrix_sizes[s].width, (float)test_matrix_sizes[s].height};
+        int at = 0, lines = 0, steel = 0;
+        const int count = mwui_layout(PackScreen_Build(nullptr, &at), mwui_theme_shared(), window, window.y1 / 240.0f, boxes, BOXES);
+        Test_Check(count > 0, "the page solves");
+        float foot = 0.0f;
+        for (int i = 0; i < count; ++i) {
+            const MwuiNode *node = boxes[i].node;
+            const MwuiRect box = boxes[i].rect;
+            steel += node->kind == MWUI_IMAGE && strcmp(node->text_key, UI_ART_PAK_FRAME_LEFT) == 0;
+            if (node->kind != MWUI_LABEL)
+                continue;
+            Test_Check(box.y0 >= foot && box.y1 <= window.y1 && box.x0 >= 0.0f && box.x1 <= window.x1, "a line has a place of its own");
+            foot = box.y1;
+            ++lines;
+        }
+        Test_Check(lines == LINES && steel > 0, "the lines stand on the steel square");
     }
-    Test_Check(asked >= 3, "the levels on show without a picture ask for their plans");
-    Test_Check(PackScreen_PlanStands(s_places[0].level, true) &&
-                   !PackScreen_PlanStands(s_places[0].level, true),
-               "a plan is told once");
-    Test_Check(PackScreen_PlanStands(s_places[0].level, false) &&
-                   !PackScreen_PlanStands(s_places[0].level, false),
-               "and leaves once");
-    MwuiRect picture;
-    Test_Check(PackScreen_WeaponPicture(1920.0f, 1080.0f, &picture) == MOTECH_OK &&
-                   picture.x1 > picture.x0,
-               "a picture");
-    Test_Check(PackScreen_WeaponPicture(0.0f, 1080.0f, &picture) == MOTECH_ERR_INVALID,
-               "no pixels, no picture");
 }
 
 static void check_back(void) {
+    static const MwuiInput ways[] = {MWUI_IN_BACK, MWUI_IN_ACCEPT};
     make(2, 0, 0);
-    open_on(PACK_PART_COUNT, nullptr);
-    press(MWUI_IN_BACK);
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) != PACK_SCREEN_OWNER, "B closes");
-    open_on(PACK_PART_COUNT, nullptr);
-    press(MWUI_IN_DOWN);
-    press(MWUI_IN_ACCEPT);
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) != PACK_SCREEN_OWNER, "GO BACK closes");
+    for (size_t i = 0; i < sizeof ways / sizeof ways[0]; ++i) {
+        UI_ScreenReset();
+        Test_Check(PackScreen_Open("made") == MOTECH_OK, "the page opens");
+        press(MWUI_IN_DOWN);
+        press(MWUI_IN_RIGHT);
+        Test_Check(focus() == PACK_ROW_BACK && on_top(), "no direction leaves GO BACK");
+        press(ways[i]);
+        Test_Check(!on_top(), "B and GO BACK close");
+    }
+    Test_Check(PackScreen_Action(nullptr) == MOTECH_ERR_INVALID, "no action is refused");
 }
 
 static int s_turns;
+static bool s_on = true;
 
 static bool row_entry(void *ctx, size_t index, ExpansionsEntry *out) {
     (void)ctx;
-    *out = (ExpansionsEntry){.title = "Made", .on = true};
+    *out = (ExpansionsEntry){.title = "Made", .on = s_on};
     return index == 0;
 }
 
 static void row_turn(void *ctx, size_t index, bool on) {
     (void)ctx;
     (void)index;
-    (void)on;
+    s_on = on;
+    s_pack.off = !on;
     ++s_turns;
+}
+
+static bool row_open(void *ctx, size_t index) {
+    (void)ctx;
+    return PackScreen_Open(Pack_AdditiveAt(index)->id) == MOTECH_OK;
+}
+
+static bool row_open_rage_wars(void *ctx) {
+    (void)ctx;
+    return PackScreen_Open(PACK_RAGE_WARS_ID) == MOTECH_OK;
 }
 
 static int silent(uint32_t cue) {
@@ -282,45 +261,52 @@ static void settle_pages(void) {
         Test_Check(UI_ScreenStep(1.0 / 60.0, silent) == MOTECH_OK, "the pages move");
 }
 
-static bool row_open(void *ctx, size_t index) {
-    (void)ctx;
-    return PackScreen_Open(Pack_AdditiveAt(index)->id, PACK_PART_COUNT, nullptr) == MOTECH_OK;
-}
-
-/* A opens the showcase from a pack row, left and right switch it, and B returns to the same row. */
-static void check_content_row(void) {
-    Expansions_Bind(&(ExpansionsHooks){.entry = row_entry, .turn = row_turn, .open = row_open});
-    make(0, 0, 0);
-    UI_ScreenReset();
-    Test_Check(UI_ScreenOpen(CONTENT_SCREEN_OWNER) == MOTECH_OK, "Content Options opens");
-    press(MWUI_IN_DOWN);
-    Test_Check(focus() == EXPANSIONS_ROW_PACK, "the pack row takes the cursor");
+/** Opens the page of the row under the cursor and comes back to the same row. */
+static void visit(const char *title) {
+    const char *got[LINES];
+    const int row = focus();
     press(MWUI_IN_ACCEPT);
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER && s_turns == 0,
-               "an empty pack opens and switches nothing");
-    press(MWUI_IN_RIGHT);
-    Test_Check(s_turns == 1, "right switches");
-    make(2, 2, 2);
-    press(MWUI_IN_ACCEPT);
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PACK_SCREEN_OWNER && s_turns == 1,
-               "A opens and switches nothing");
+    Test_Check(on_top(), "A opens the page of the row");
+    read_lines(got);
+    Test_Check(strcmp(got[0], title) == 0, "of that very pack");
     settle_pages();
     press(MWUI_IN_BACK);
     settle_pages();
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER, "B returns to Content Options");
-    Test_Check(focus() == EXPANSIONS_ROW_PACK, "with the cursor on the same pack");
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == CONTENT_SCREEN_OWNER && focus() == row, "B returns to the same row");
+}
+
+/* Rage Wars is the first row and never turns. A pack opens while it is on and while it is off. */
+static void check_content_rows(void) {
+    Expansions_Bind(
+        &(ExpansionsHooks){.entry = row_entry, .open = row_open, .open_rage_wars = row_open_rage_wars, .turn = row_turn});
+    make(2, 2, 2);
+    UI_ScreenReset();
+    Test_Check(UI_ScreenOpen(CONTENT_SCREEN_OWNER) == MOTECH_OK, "Content Options opens");
+    settle_pages();
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == EXPANSIONS_ROW_RAGE_WARS, "Rage Wars is the first row");
+    press(MWUI_IN_RIGHT);
+    press(MWUI_IN_LEFT);
+    Test_Check(s_turns == 0 && focus() == EXPANSIONS_ROW_RAGE_WARS, "and does not turn off");
+    visit("RAGE WARS");
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == EXPANSIONS_ROW_PACK && s_on, "the pack follows");
+    visit("MADE");
+    press(MWUI_IN_RIGHT);
+    Test_Check(s_turns == 1 && !s_on, "right switches it off");
+    visit("MADE");
+    Test_Check(s_turns == 1, "and a visit switches nothing");
 }
 
 int main(void) {
     UI_ScreensContent();
     UI_ScreensPack();
-    check_combinations();
-    check_empty_and_off();
-    check_hidden();
-    check_locked();
-    check_scroll();
-    check_levels();
+    check_rage_wars();
+    check_additive();
+    check_mod();
+    check_unknown();
+    check_layout();
     check_back();
-    check_content_row();
+    check_content_rows();
     return 0;
 }

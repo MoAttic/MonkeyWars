@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Mods & Expansions tab of Content Options rebuilds after REFRESH with the rows of the packs that were
- * added. The cursor stays on REFRESH though the list above it grows, and on a pack that is turned. It passes a
- * greyed pack. A focus of 0 or of a row the page does not have starts on the selector of the tabs. */
+/* The Content Packs tab of Content Options rebuilds with the rows of the packs that were added. RAGE WARS comes first, opens
+ * and never turns. The cursor stays on it though the list under it grows, and on a pack that is turned. It passes a greyed
+ * pack. A focus of 0 or of a row the page does not have starts on the selector of the tabs. */
 #include <stdio.h>
 #include <string.h>
 
@@ -16,11 +16,11 @@
 #include "ui/ui_screen.h"
 
 /* The row ids of the page. */
-enum { ROW_REFRESH = 1, ROW_BACK = 2, ROW_TAB = 3, ROW_PACK = EXPANSIONS_ROW_PACK };
+enum { ROW_RAGE_WARS = EXPANSIONS_ROW_RAGE_WARS, ROW_BACK = 2, ROW_TAB = 3, ROW_PACK = EXPANSIONS_ROW_PACK };
 
-/** The fake pack list, which every refresh grows by one. */
+/** The fake pack list, which every visit to Rage Wars grows by one. */
 static int g_packs;
-static int g_refreshes;
+static int g_visits; /* to Rage Wars */
 static int g_opens;
 static unsigned g_off;   /* one bit for each pack that is off */
 static bool g_fixed;     /* a match plays */
@@ -72,10 +72,11 @@ static bool open_pack(void *ctx, size_t index) {
     return true;
 }
 
-static void refresh(void *ctx) {
+static bool open_rage_wars(void *ctx) {
     (void)ctx;
-    ++g_refreshes;
+    ++g_visits;
     ++g_packs;
+    return true;
 }
 
 static int focus(void) {
@@ -89,21 +90,27 @@ static void press(MwuiInput input) {
 static void open_page(int packs) {
     UI_ScreenReset();
     g_packs = packs;
-    g_refreshes = 0;
+    g_visits = 0;
     Test_Check(UI_ScreenOpen(CONTENT_SCREEN_OWNER) == MOTECH_OK, "the page opens");
     Test_Check(focus() == ROW_TAB, "an opening starts on the selector");
 }
 
-static void check_refresh_keeps_focus(void) {
+static void check_rage_wars_keeps_focus(void) {
     open_page(0);
     press(MWUI_IN_DOWN);
     for (int i = 1; i <= 12; ++i) {
         press(MWUI_IN_ACCEPT);
-        Test_Check(focus() == ROW_REFRESH && g_refreshes == i && g_packs == i,
-                   "REFRESH keeps focus while the list grows");
+        press(MWUI_IN_RIGHT);
+        Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK, "the page builds again");
+        Test_Check(focus() == ROW_RAGE_WARS && g_visits == i && g_packs == i,
+                   "RAGE WARS opens, never turns and keeps focus while the list grows");
     }
+    press(MWUI_IN_UP);
+    Test_Check(focus() == ROW_TAB, "RAGE WARS stays the first row");
+    open_page(0);
     press(MWUI_IN_DOWN);
-    Test_Check(focus() == ROW_BACK, "down reaches BACK");
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == ROW_BACK, "with no pack BACK follows it");
     Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_BACK,
                "a rebuild keeps BACK");
 }
@@ -111,7 +118,9 @@ static void check_refresh_keeps_focus(void) {
 static void check_pack_rows_turn(void) {
     open_page(3);
     press(MWUI_IN_DOWN);
-    Test_Check(focus() == ROW_PACK, "down reaches the first pack");
+    Test_Check(focus() == ROW_RAGE_WARS, "down reaches RAGE WARS");
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == ROW_PACK, "and then the first pack");
     press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);
     Test_Check(focus() == ROW_PACK + 1 && g_off == 0u && g_opens == 1, "accept opens the second pack and switches nothing");
@@ -121,14 +130,17 @@ static void check_pack_rows_turn(void) {
     Test_Check(g_off == 0u, "and one to the other side on again");
     press(MWUI_IN_LEFT);
     Test_Check(g_off == 2u && g_opens == 1, "a turn opens nothing");
+    press(MWUI_IN_ACCEPT);
+    Test_Check(g_off == 2u && g_opens == 2, "a pack that is off opens too");
     press(MWUI_IN_DOWN);
     press(MWUI_IN_DOWN);
-    Test_Check(focus() == ROW_REFRESH && g_refreshes == 0, "REFRESH follows the last pack");
+    Test_Check(focus() == ROW_BACK && g_visits == 0, "BACK follows the last pack");
     g_off = 0;
 }
 
 static void check_fixed_rows_take_no_focus(void) {
     open_page(3);
+    press(MWUI_IN_DOWN);
     press(MWUI_IN_DOWN);
     g_fixed = true;
     g_opens = 0;
@@ -137,9 +149,12 @@ static void check_fixed_rows_take_no_focus(void) {
     Test_Check(g_off == 0u && g_opens == 0, "a pack that is fixed since the page was built neither turns nor opens");
     Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_TAB, "the cursor leaves a greyed pack");
     press(MWUI_IN_DOWN);
-    Test_Check(focus() == ROW_REFRESH, "down passes every greyed pack");
+    press(MWUI_IN_ACCEPT);
+    Test_Check(focus() == ROW_RAGE_WARS && g_visits == 1, "RAGE WARS is never greyed");
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == ROW_BACK, "down passes every greyed pack");
     press(MWUI_IN_UP);
-    Test_Check(focus() == ROW_TAB, "and so does up");
+    Test_Check(focus() == ROW_RAGE_WARS, "and so does up");
     g_fixed = false;
 }
 
@@ -147,7 +162,7 @@ static void check_no_hooks(void) {
     open_page(3);
     Expansions_Bind(nullptr);
     Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK, "a page with no hooks builds");
-    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .open = open_pack, .turn = turn, .refresh = refresh});
+    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .open = open_pack, .open_rage_wars = open_rage_wars, .turn = turn});
 }
 
 static const char *no_words(void *user, const char *key) {
@@ -192,18 +207,19 @@ static void check_clicks(const TestMatrixSize *size) {
     Test_Check(motech_viewport_fit(w, h, aspect, &fit) == MOTECH_OK, "the picture fits the window");
     open_page(5);
     for (int i = 1; i <= 6; ++i) {
-        /* The row is read again each time: each new pack row moves it. */
+        /* The row is read again each time, since each new pack builds the page again. */
+        Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK, "the page builds again");
         UI_SceneRow rows[16];
         const int count = UI_SceneRows(UI_LAYER_MENU, rows, 16);
         int at = 0;
-        while (at < count && rows[at].id != ROW_REFRESH)
+        while (at < count && rows[at].id != ROW_RAGE_WARS)
             ++at;
-        Test_Check(at < count, "REFRESH is on the page");
+        Test_Check(at < count, "RAGE WARS is on the page");
         const float fx = 0.5f * (rows[at].x0 + rows[at].x1);
         const float fy = 0.5f * (rows[at].y0 + rows[at].y1);
         pointer(&fit, MOTECH_POINTER_PRESS, fx, fy, w, h);
         pointer(&fit, MOTECH_POINTER_RELEASE, fx, fy, w, h);
-        Test_Check(focus() == ROW_REFRESH && g_refreshes == i, "every click refreshes and keeps its row");
+        Test_Check(focus() == ROW_RAGE_WARS && g_visits == i, "every click opens and keeps its row");
     }
 }
 
@@ -233,10 +249,10 @@ static void check_row_clicks(void) {
 }
 
 int main(void) {
-    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .open = open_pack, .turn = turn, .refresh = refresh});
+    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .open = open_pack, .open_rage_wars = open_rage_wars, .turn = turn});
     UI_ScreensContent();
 
-    check_refresh_keeps_focus();
+    check_rage_wars_keeps_focus();
     check_pack_rows_turn();
     check_fixed_rows_take_no_focus();
     check_no_hooks();

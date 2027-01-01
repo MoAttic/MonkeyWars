@@ -582,10 +582,10 @@ static void check_main_cover(void)
                "and gives it back");
 }
 
-/** The packs the Mods & Expansions tab lists, how often it asked for a refresh and the last turn it asked for. */
+/** The packs the Content Packs tab lists, how often it opened Rage Wars and the last turn it asked for. */
 static struct {
     size_t count;
-    int refreshes, turns;
+    int visits, turns;
     size_t turned;
     bool off;
     char name[200];
@@ -606,20 +606,21 @@ static void expansions_turn(void *ctx, size_t index, bool on)
     s_expansions.off = !on;
 }
 
-static void expansions_refresh(void *ctx)
+static bool expansions_rage_wars(void *ctx)
 {
     (void)ctx;
-    ++s_expansions.refreshes;
+    ++s_expansions.visits;
+    return true;
 }
 
 /**
- * The expansions page lists any number of long names with REFRESH and BACK still in the frame at every size. A pack turns and
- * REFRESH reloads.
+ * The content packs page lists any number of long names with RAGE WARS and BACK still in the frame at every size. A pack turns
+ * and RAGE WARS opens.
  */
 static void check_expansions(void)
 {
-    enum { REFRESH = 1, BACK, ROWS };
-    const ExpansionsHooks hooks = {.entry = expansions_entry, .turn = expansions_turn, .refresh = expansions_refresh};
+    enum { RAGE_WARS = 1, BACK, ROWS };
+    const ExpansionsHooks hooks = {.entry = expansions_entry, .turn = expansions_turn, .open_rage_wars = expansions_rage_wars};
     /* The arrows beside a selector are pictures of the archive. */
     static uint8_t arrow_px[4 * 10 * 4];
     static const MoTechImage arrow = {4, 10, arrow_px};
@@ -639,8 +640,8 @@ static void check_expansions(void)
     }
 
     Test_Check(Content_Action(nullptr) == MOTECH_ERR_INVALID, "no action is refused");
-    const MwuiAction turn = {.kind = MWUI_ACT_ADJUST, .id = REFRESH, .delta = -1};
-    const MwuiAction again = {.kind = MWUI_ACT_ACTIVATE, .id = REFRESH};
+    const MwuiAction turn = {.kind = MWUI_ACT_ADJUST, .id = RAGE_WARS, .delta = -1};
+    const MwuiAction visit = {.kind = MWUI_ACT_ACTIVATE, .id = RAGE_WARS};
     const MwuiAction stranger = {.kind = MWUI_ACT_ACTIVATE, .id = INT_MAX};
     const MwuiAction back = {.kind = MWUI_ACT_ACTIVATE, .id = BACK};
     const MwuiAction last = {.kind = MWUI_ACT_ADJUST, .id = EXPANSIONS_ROW_PACK + 23, .delta = 1};
@@ -648,9 +649,9 @@ static void check_expansions(void)
     Test_Check(Content_Action(&last) == MOTECH_OK && s_expansions.turns == 1 && s_expansions.turned == 23 && s_expansions.off,
                "the last pack turns off");
     Test_Check(Content_Action(&past) == MOTECH_OK && s_expansions.turns == 1, "a row past it turns nothing");
-    Test_Check(Content_Action(&turn) == MOTECH_OK && s_expansions.refreshes == 0, "a turn refreshes nothing");
-    Test_Check(Content_Action(&again) == MOTECH_OK && s_expansions.refreshes == 1, "REFRESH calls the reload");
-    Test_Check(Content_Action(&stranger) == MOTECH_OK && s_expansions.refreshes == 1, "a stranger row calls nothing");
+    Test_Check(Content_Action(&turn) == MOTECH_OK && s_expansions.visits == 0 && s_expansions.turns == 1, "RAGE WARS does not turn");
+    Test_Check(Content_Action(&visit) == MOTECH_OK && s_expansions.visits == 1, "and opens");
+    Test_Check(Content_Action(&stranger) == MOTECH_OK && s_expansions.visits == 1, "a stranger row calls nothing");
     Test_Check(Content_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) != CONTENT_SCREEN_OWNER,
                "BACK closes the page");
     Expansions_Bind(nullptr);

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The Mods & Expansions tab of Content Options keeps its focus across rebuilds: the screen runs in the real registry with real
-# pad and pointer input, and REFRESH keeps the cursor while the pack list grows. Only the game side of the seam and the page hooks
+# The Content Packs tab of Content Options keeps its focus across rebuilds: the screen runs in the real registry with real
+# pad and pointer input, and RAGE WARS keeps the cursor while the pack list grows. Only the game side of the seam and the page hooks
 # are faked.
 if(NOT TARGET rw_engine)
     return()

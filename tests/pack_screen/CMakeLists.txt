@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The showcase of a mod pack in the real screen registry with real pad input, over made packs. Only the packs and the game side
-# of the menu seam are faked.
+# The page of a content pack in the real screen registry with real pad input, over made packs. Only the packs, the mods and the
+# game side of the menu seam are faked.
 if(NOT TARGET rw_engine)
     return()
 endif()

@@ -342,7 +342,7 @@ static void capture(void *user, const char *text) {
     Test_Check(snprintf(last, sizeof last, "%s", text) >= 0, "the line is kept");
 }
 
-/* The packs of the pack command: a whole one, one that is off, one with characters alone and an empty one. */
+/* The packs of the pack command: a whole one, one that is off and an empty one. */
 static const Pack_Character pack_people[] = {{.id = "sam"}, {.id = "gone", .hidden = true}, {.id = "warlord", .boss = true}};
 static const Pack_Weapon pack_guns[] = {{.id = "bow"}};
 static const Pack_Arena pack_places[] = {{.id = "yard"}};
@@ -350,12 +350,11 @@ static const Pack_Additive packs[] = {
     {.id = "full", .title = "Full", .characters = pack_people, .character_count = 3, .weapons = pack_guns, .weapon_count = 1,
      .arenas = pack_places, .arena_count = 1},
     {.id = "dark", .title = "Dark", .off = true, .characters = pack_people, .character_count = 1},
-    {.id = "people", .title = "People", .characters = pack_people, .character_count = 1},
     {.id = "bare", .title = "Bare"},
 };
 static bool pack_match, pack_menu = true;
 static int pack_opens, pack_status;
-static char pack_opened[96];
+static char pack_opened[96], pack_lines[1024];
 
 static size_t fake_pack_count(void) {
     return sizeof packs / sizeof packs[0];
@@ -373,35 +372,31 @@ static bool fake_at_menu(void) {
     return pack_menu;
 }
 
-static int fake_pack_open(const char *id, Pack_Part part, const char *entry) {
+static int fake_pack_open(const char *id) {
     ++pack_opens;
-    Test_Check(Com_Format(pack_opened, sizeof pack_opened, "%s %d %s", id, (int)part, entry ? entry : "-"), "the call fits");
+    Test_Check(Com_Format(pack_opened, sizeof pack_opened, "%s", id), "the id fits");
     return pack_status;
 }
 
 /**
- * The pack command: every refusal has its words and opens nothing, and exact ids open the showcase.
+ * Keeps every printed console line.
+ *
+ * @param user Unused.
+ * @param text The printed line.
+ */
+static void capture_all(void *user, const char *text) {
+    (void)user;
+    const size_t used = strlen(pack_lines);
+    Test_Check(Com_Format(pack_lines + used, sizeof pack_lines - used, "%s|", text), "the list fits");
+}
+
+/**
+ * The pack command: every refusal has its words, and the id of Rage Wars and of any pack, on or off, opens its page.
  *
  * @param engine The engine, with no command of its own registered.
  * @param hooks Hooks with no pack calls.
  */
 static void check_pack_command(MoTechEngine *engine, const SysCommandHooks *hooks) {
-    static const struct {
-        const char *line, *answer;
-    } refused[] = {
-        {"pack turok9", "pack: no pack \"turok9\". Type pack for the list"},
-        {"pack FULL", "pack: no pack \"FULL\". Type pack for the list"},
-        {"pack dark", "pack: dark is off. Turn it on in Content Options"},
-        {"pack full maps", "pack: \"maps\" is not characters, weapons or levels"},
-        {"pack people levels", "pack: people has no levels"},
-        {"pack people weapons bow", "pack: people has no weapons"},
-        {"pack full weapons raygun", "pack: full has no weapon \"raygun\""},
-        {"pack full characters gone", "pack: full has no character \"gone\""},
-        {"pack full characters warlord", "pack: full has no character \"warlord\""},
-        {"pack full levels yar", "pack: full has no level \"yar\""},
-        {"pack bare", "pack: bare has nothing to show"},
-        {"pack full weapons bow now", "usage: pack [<id> [characters|weapons|levels] [entry]]"},
-    };
     MoTechConsole *console = motech_engine_console(engine);
     Test_Check(Sys_CommandsRegister(engine, hooks) == MOTECH_OK, "the commands register with no packs");
     (void)motech_console_exec(console, "pack");
@@ -412,15 +407,19 @@ static void check_pack_command(MoTechEngine *engine, const SysCommandHooks *hook
     SysCommandHooks live = *hooks;
     live.packs = &ops;
     Test_Check(Sys_CommandsRegister(engine, &live) == MOTECH_OK, "the commands register with packs");
-    for (size_t i = 0; i < sizeof refused / sizeof refused[0]; ++i) {
-        (void)motech_console_exec(console, refused[i].line);
-        Test_Check(!strcmp(last, refused[i].answer) && pack_opens == 0, refused[i].line);
-    }
+    (void)motech_console_exec(console, "pack full weapons");
+    Test_Check(!strcmp(last, "usage: pack [<id>]") && pack_opens == 0, "a page has no entries to name");
+    motech_console_set_output(console, capture_all, nullptr);
     (void)motech_console_exec(console, "pack");
-    Test_Check(!strcmp(last, "bare  Bare  0 characters, 0 weapons, 0 levels"), "the list ends with the last pack");
+    motech_console_set_output(console, capture, nullptr);
+    Test_Check(!strcmp(pack_lines, "ragewars  Rage Wars  17 characters, 22 weapons, 36 levels|"
+                                   "full  Full  1 characters, 1 weapons, 1 levels|"
+                                   "dark  Dark  1 characters, 0 weapons, 0 levels  (off)|"
+                                   "bare  Bare  0 characters, 0 weapons, 0 levels|"),
+               "the list begins with Rage Wars and has every pack");
 
     pack_match = true;
-    static const char *const in_match[] = {"pack", "pack full", "pack turok9"};
+    static const char *const in_match[] = {"pack", "pack full", "pack ragewars"};
     for (size_t i = 0; i < sizeof in_match / sizeof in_match[0]; ++i) {
         (void)motech_console_exec(console, in_match[i]);
         Test_Check(!strcmp(last, "pack: leave the match first") && pack_opens == 0, "a match refuses every form");
@@ -431,15 +430,20 @@ static void check_pack_command(MoTechEngine *engine, const SysCommandHooks *hook
     Test_Check(!strcmp(last, "pack: go to the main menu first") && pack_opens == 0, "another page refuses");
     pack_menu = true;
 
-    (void)motech_console_exec(console, "pack full");
-    Test_Check(pack_opens == 1 && !strcmp(pack_opened, "full 3 -"), "a pack opens on its first entry");
-    (void)motech_console_exec(console, "pack full weapons");
-    Test_Check(pack_opens == 2 && !strcmp(pack_opened, "full 1 -"), "a part opens on its first entry");
-    (void)motech_console_exec(console, "pack full weapons bow");
-    Test_Check(pack_opens == 3 && !strcmp(pack_opened, "full 1 bow"), "an entry opens");
+    static const char *const ids[] = {"ragewars", "full", "dark", "bare"};
+    for (size_t i = 0; i < sizeof ids / sizeof ids[0]; ++i) {
+        char line[32];
+        Test_Check(Com_Format(line, sizeof line, "pack %s", ids[i]), "the line fits");
+        (void)motech_console_exec(console, line);
+        Test_Check(pack_opens == (int)i + 1 && !strcmp(pack_opened, ids[i]), "Rage Wars and any pack open, on or off");
+    }
     pack_status = MOTECH_ERR_NOT_FOUND;
-    (void)motech_console_exec(console, "pack full levels yard");
-    Test_Check(pack_opens == 4 && strstr(last, "pack: the screen did not open"), "a refusal of the screen is told");
+    (void)motech_console_exec(console, "pack FULL");
+    Test_Check(!strcmp(last, "pack: no pack \"FULL\". Type pack for the list"), "only an exact id names a pack");
+    pack_status = MOTECH_ERR_NOMEM;
+    (void)motech_console_exec(console, "pack full");
+    Test_Check(strstr(last, "pack: the screen did not open") != nullptr, "a refusal of the screen is told");
+    pack_status = MOTECH_OK;
     Sys_CommandsUnregister(engine);
 }
 

@@ -30,8 +30,8 @@
 #include "../test_text.h"
 
 enum { CELL_W = 9, CELL_H = 16, RECORDS = 201, TEXT_MAX = 4096, ROWS_MAX = 64 };
-/** The rows of the Mods & Expansions tab, as its actions name them. */
-enum { EXP_REFRESH = 1, EXP_BACK, EXP_TAB };
+/** The rows of the Content Packs tab, as its actions name them. */
+enum { EXP_RAGE_WARS = 1, EXP_BACK, EXP_TAB };
 
 typedef struct Drawn {
     int quads;
@@ -44,8 +44,8 @@ static uint8_t s_font[(UI_FONT_COLUMNS * CELL_W) * (UI_FONT_ROWS * CELL_H) * 4];
 static UI_SelectState s_game;
 static MwuiAction s_action;
 static int s_actions;
-static const char *const *s_names; /* the rows of the Mods & Expansions tab, nullptr past the last */
-static int s_refreshes;
+static const char *const *s_names; /* the packs of the Content Packs tab, nullptr past the last */
+static int s_visits; /* to Rage Wars */
 
 static int s_drives[UI_SELECT_PLAYERS] = {0, 1, 2, 3, 4, 5, 6, 7}; /* the seat each player chooses for */
 
@@ -364,17 +364,18 @@ static bool exp_entry(void *ctx, size_t index, ExpansionsEntry *out)
     return s_names[index] != nullptr;
 }
 
-static void exp_refresh(void *ctx)
+static bool exp_rage_wars(void *ctx)
 {
     (void)ctx;
-    ++s_refreshes;
+    ++s_visits;
+    return true;
 }
 
 static void check_expansions_lists(const UI_Assets *assets)
 {
     Expansions_Bind(nullptr);
     open_screen(assets, CONTENT_SCREEN_OWNER);
-    Test_Check(spelled("REFRESH") && !spelled("ON:") && !spelled("VANILLA"), "no hooks lists nothing");
+    Test_Check(spelled("RAGEWARS") && !spelled("REFRESH") && !spelled("ON:") && !spelled("VANILLA"), "no hooks lists Rage Wars alone");
 
     static const char *const none[] = {nullptr};
     static const char *const two[] = {"Dino Mod", "arcade", nullptr};
@@ -382,7 +383,7 @@ static void check_expansions_lists(const UI_Assets *assets)
     Expansions_Bind(&hooks);
     s_names = none;
     open_screen(assets, CONTENT_SCREEN_OWNER);
-    Test_Check(spelled("MODS&EXPANSIONS") && spelled("REFRESH") && !spelled("VANILLA"), "an empty list has no row of its own");
+    Test_Check(spelled("CONTENTPACKS") && spelled("RAGEWARS") && !spelled("VANILLA"), "an empty list has no row of its own");
 
     s_names = two;
     open_screen(assets, CONTENT_SCREEN_OWNER);
@@ -396,31 +397,31 @@ static void check_expansions_actions(const UI_Assets *assets)
     /* Hooks that are all missing are skipped, and the page stays. */
     Expansions_Bind(&(const ExpansionsHooks){0});
     open_screen(assets, CONTENT_SCREEN_OWNER);
-    const MwuiAction go = {.kind = MWUI_ACT_ACTIVATE, .id = EXP_REFRESH};
-    Test_Check(Content_Action(&go) == MOTECH_OK, "a refresh with no hook is harmless");
+    const MwuiAction go = {.kind = MWUI_ACT_ACTIVATE, .id = EXP_RAGE_WARS};
+    Test_Check(Content_Action(&go) == MOTECH_OK, "a press with no hook is harmless");
 
     static const char *const one[] = {"arcade", nullptr};
-    const ExpansionsHooks hooks = {.entry = exp_entry, .refresh = exp_refresh};
+    const ExpansionsHooks hooks = {.entry = exp_entry, .open_rage_wars = exp_rage_wars};
     s_fixed = true;
     s_names = one;
     Expansions_Bind(&hooks);
-    s_refreshes = 0;
+    s_visits = 0;
     open_screen(assets, CONTENT_SCREEN_OWNER);
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == EXP_TAB, "the cursor starts on the selector");
-    Test_Check(press(MWUI_IN_DOWN, 0) == 1 && s_action.id == EXP_REFRESH, "down passes a greyed name");
+    Test_Check(press(MWUI_IN_DOWN, 0) == 1 && s_action.id == EXP_RAGE_WARS, "down passes a greyed name");
     Test_Check(press(MWUI_IN_UP, 0) == 1 && press(MWUI_IN_UP, 0) == 0, "and up from the selector does not wrap");
-    Test_Check(press(MWUI_IN_DOWN, 0) == 1 && press(MWUI_IN_ACCEPT, 0) == 1 && s_action.id == EXP_REFRESH && s_refreshes == 1,
-               "accept refreshes");
+    Test_Check(press(MWUI_IN_DOWN, 0) == 1 && press(MWUI_IN_ACCEPT, 0) == 1 && s_action.id == EXP_RAGE_WARS && s_visits == 1,
+               "accept opens Rage Wars");
 
     static const MwuiAction idle[] = {
-        {.kind = MWUI_ACT_NONE, .id = EXP_REFRESH},  {.kind = MWUI_ACT_FOCUS, .id = EXP_REFRESH},
-        {.kind = MWUI_ACT_LEVEL, .id = EXP_REFRESH}, {.kind = MWUI_ACT_ADJUST, .id = EXP_REFRESH, .delta = 1},
+        {.kind = MWUI_ACT_NONE, .id = EXP_RAGE_WARS},  {.kind = MWUI_ACT_FOCUS, .id = EXP_RAGE_WARS},
+        {.kind = MWUI_ACT_LEVEL, .id = EXP_RAGE_WARS}, {.kind = MWUI_ACT_ADJUST, .id = EXP_RAGE_WARS, .delta = 1},
         {.kind = MWUI_ACT_ACTIVATE, .id = 0},        {.kind = MWUI_ACT_ACTIVATE, .id = INT_MAX},
         {.kind = MWUI_ACT_ACTIVATE, .id = INT_MIN},
     };
     for (size_t i = 0; i < sizeof idle / sizeof idle[0]; i++)
         Test_Check(Content_Action(&idle[i]) == MOTECH_OK, "an action for no row is ignored");
-    Test_Check(s_refreshes == 1, "and calls no hook");
+    Test_Check(s_visits == 1, "and calls no hook");
 
     const MwuiAction back = {.kind = MWUI_ACT_ACTIVATE, .id = EXP_BACK};
     Test_Check(Content_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1, "back closes the page");

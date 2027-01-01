@@ -31,6 +31,10 @@
 #include "test_combiner.h"
 #include "tick_clock.h"
 
+/* A render reads how far the loop count got from the ticks of this test. */
+double frame_clock(double alpha) __asm__("__wrap_G_FrameClockPassed");
+double frame_clock(double alpha) { return Tick_Passed(alpha); }
+
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern void Weapon_DrawWeaponLookupModel(struct LevelActor *, struct Dest *, struct ActorRenderSettings *);
 extern void Particle_DrawSprite(Shared_Particle *, GameplayCamera *);
@@ -233,6 +237,7 @@ static const R_Pass *weapon_draw(s16 weapon, s32 spin_frame, u32 frame)
     player.spinFrame = spin_frame;
     player.spinStep = blades_step;
     player.spinBuild = blades_build;
+    player.spinStepped = Tick_Counts();
     arms.behavior.animation = &player;
     arms.animationMatrices = &placement;
     state.fireEnabled = 1;

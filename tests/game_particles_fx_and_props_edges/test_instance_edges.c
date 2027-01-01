@@ -21,6 +21,8 @@
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
+extern u32 g_gameFrameCounter;
+extern double g_tickSeconds;
 
 extern void Simple_InitSimpleInstance(StaticObject *instance, CROMSimpleInstance *record, s32 owner,
                                       char *segments);
@@ -211,6 +213,8 @@ static int fade_until_settled(PlacedProp *prop, GameplayCamera *camera, s32 *las
     u8 before;
     do {
         before = prop->fade;
+        g_tickSeconds = 1.0 / 30.0;
+        ++g_gameFrameCounter; /* a prop fades once a built frame */
         *last = Statinst_UpdateDistanceFade(prop, camera);
     } while (prop->fade != before && ++updates < 1000);
     return updates;

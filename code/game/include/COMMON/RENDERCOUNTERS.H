@@ -32,6 +32,7 @@ typedef struct CGameStatus_t {
     s32 m_nBastilleTimer; /* +0xA4 */
     s32 humanWon;
     s32 transitionActive; /* +0xAC: Session_DrawSessionWithRoundTimeout */
+    f32 m_FragTagSeconds; /* into the thirtieth that the round of Frag Tag steps on */
 } CGameStatus;
 #if defined(__has_include)
 #endif

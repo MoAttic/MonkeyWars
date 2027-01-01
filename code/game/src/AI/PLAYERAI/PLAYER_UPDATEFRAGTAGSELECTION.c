@@ -353,7 +353,6 @@ static void FragTag_RunStage(s8 *world, s32 eligible) {
 }
 
 void Player_UpdateFragTagSelection(s8 *world) {
-    static float stageSeconds;
     if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
         return;
     }
@@ -364,7 +363,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
         Playerai_EndRound(world);
         return;
     }
-    if (!Game_TimerStep(&stageSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
+    if (!Game_TimerStep(&g_gameSettings.counters.m_FragTagSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
         return;
     }
     const s32 eligible = Playerai_CountEligiblePlayers((char *)world);

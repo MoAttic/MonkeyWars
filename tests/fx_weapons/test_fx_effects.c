@@ -18,6 +18,7 @@
 #include <math.h>
 #include <string.h>
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
+extern double g_tickSeconds;
 
 extern void Hud_InitializeWorldActorPools(RibbonWorld *world);
 extern void *Lists_MoveHeadToInactiveList(struct Lists18 *lists);
@@ -129,6 +130,7 @@ static void test_linked_lifetime(void) {
     ribbon->object = &actor;
     ribbon->retries = 0;
     g_frameElapsedTime = 1.0f;
+    g_tickSeconds = 1.0 / 30.0;
     Fx_UpdateRibbonLifetime(&world, ribbon);
     Fx_UpdateRibbonLifetime(&world, ribbon);
     Test_Check(ribbon->object == &actor, "a linked ribbon holds its owner for two quiet updates");

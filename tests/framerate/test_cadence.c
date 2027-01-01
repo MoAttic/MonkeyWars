@@ -283,8 +283,9 @@ static void check_latch(const MoTechRendererApi *api, double yaw, double pitch) 
     Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK && R_FramePass(&pass) == MOTECH_OK, "the world frame records");
     Test_Check(R_FrameLatch(0, NAN, 0.0) != MOTECH_OK && R_FrameLatch(0, 0.0, INFINITY) != MOTECH_OK, "a latch that is not finite is refused");
     Test_Check(R_FrameLatch(0, 1.5, 0.0) != MOTECH_OK && R_FrameLatch(0, 0.0, -1.5) != MOTECH_OK, "a turn of 1.5 radians is refused");
-    Test_Check(R_FrameLatch(-1, yaw, pitch) == MOTECH_ERR_INVALID && R_FrameLatch(COM_SEAT_MAX, yaw, pitch) == MOTECH_ERR_INVALID,
+    Test_Check(R_FrameLatch(-1, yaw, pitch) == MOTECH_ERR_INVALID,
                "a latch of no player view is refused");
+    Test_Check(R_FrameLatch(COM_SEAT_MAX, 0.0, 0.0) == MOTECH_OK, "the views that may turn late have no limit");
     Test_Check(R_FrameLatch(0, yaw, pitch) == MOTECH_OK, "a late latch is taken inside a frame");
     atomic_store(&shown_set, false);
     Test_Check(api->end_frame(api->self) == MOTECH_OK, "the latched frame presents");

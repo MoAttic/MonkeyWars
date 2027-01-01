@@ -19,6 +19,7 @@
 #include <limits.h>
 #include <stdint.h>
 #include <string.h>
+extern double g_tickSeconds;
 
 extern void Pickup_TryCollectActor(void *actor, void *pickup);
 extern void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input);
@@ -144,6 +145,7 @@ static s32 add(s32 key) {
 static void frame(int held) {
     s_player.inputFlags = held;
     s_player.actionFlags = 0;
+    g_tickSeconds = 1.0 / 30.0;
     ItemMenu_UpdateToggleMenu(menu(), &s_player);
     Test_Check(s_player.toggleMenu.m_ItemAlphaFade >= -5 && s_player.toggleMenu.m_ItemAlphaFade < 5,
                "the blink stays in its range");

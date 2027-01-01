@@ -249,6 +249,7 @@ void ItemMenu_ResetEntries(CItemMenu *rec) {
     rec->m_LastItemPos = 0;
     rec->m_ItemAlphaFade = -5;
     rec->m_FrameCount = 0;
+    rec->seconds = 0.0f;
 }
 
 /* Finds or allocates one of four records and updates its parameters. */

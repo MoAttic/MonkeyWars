@@ -9,6 +9,7 @@ target_compile_definitions(test_texture_animation PRIVATE NON_MATCHING VERSION_U
 target_compile_options(test_texture_animation PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
 target_link_libraries(test_texture_animation PRIVATE rw_engine)
+target_link_options(test_texture_animation PRIVATE -Wl,--wrap=G_FrameClockPassed)
 add_test(NAME texture_animation COMMAND test_texture_animation)
 set_tests_properties(texture_animation PROPERTIES LABELS unit TIMEOUT 10)
 

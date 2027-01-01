@@ -4,6 +4,8 @@
 #include "support.h"
 
 #include "COMMON/GAMEPLAY_CAMERA.H"
+extern u32 g_gameFrameCounter;
+extern double g_tickSeconds;
 
 static void lookup_filters_and_caps(void) {
     s32 keys[MAX_PLACED];
@@ -76,6 +78,8 @@ static void registration(void) {
 
 static s32 fade_at(PlacedProp *prop, GameplayCamera *camera, f32 x) {
     camera->position.x = x;
+    g_tickSeconds = 1.0 / 30.0;
+    ++g_gameFrameCounter; /* a prop fades once a built frame */
     return Statinst_UpdateDistanceFade(prop, camera);
 }
 

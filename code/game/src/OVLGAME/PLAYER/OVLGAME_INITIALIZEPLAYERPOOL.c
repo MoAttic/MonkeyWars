@@ -203,6 +203,7 @@ void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active)
     }
 
     g_matchRoundCounters.m_FragTagMode = 1;
+    g_matchRoundCounters.m_FragTagSeconds = 0.0f;
     g_matchRoundCounters.m_CTFMode = 3;
 }
 

@@ -571,6 +571,7 @@ static void check_start_tick(void) {
 
 int main(void) {
     check_start_tick();
+    g_tickSeconds = 1.0 / 30.0;
     check_arena_returns(0, MUSIC_TRACK_ARENA_FIRST + 6 % MUSIC_TRACK_ARENA_COUNT);
     check_arena_returns(TRACK_PACK, TRACK_PACK);
     check_second_retaliation();

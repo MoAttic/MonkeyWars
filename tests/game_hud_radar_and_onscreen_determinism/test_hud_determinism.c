@@ -27,6 +27,10 @@
 #include "split_combos.h"
 #include "tick_clock.h"
 
+/* A render reads how far the loop count got from the ticks of this test. */
+double frame_clock(double alpha) __asm__("__wrap_G_FrameClockPassed");
+double frame_clock(double alpha) { return Tick_Passed(alpha); }
+
 extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight, g_screenImageResourcesEnabled;
 extern float g_frameElapsedTime;
 extern u32 g_gameLoopFrameCount;
@@ -560,6 +564,7 @@ static void check_killfeed(void) {
     seat_players(&run);
     /* A timer T is shown for T / 6 + 1 frames, the last one clear, so slot 5 lasts 2 frames and
      * slot 6 lasts 3. */
+    g_tickSeconds = 1.0 / 30.0;
     static const size_t names[4] = {5, 5, 4, 3};
     static const int tails[4] = {5, 6, 7, 7};
     for (int frame = 0; frame < 4; ++frame) {

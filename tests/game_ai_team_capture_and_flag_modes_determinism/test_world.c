@@ -11,6 +11,7 @@
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "PORT/GAME_AUDIO.H"
 #include "test_world.h"
+extern double g_tickSeconds;
 
 extern void Random_BeginMatch(bool teams, bool by_frags);
 extern void Playerai_UpdateRoundLimits(CPlayerPool *pool);
@@ -176,6 +177,7 @@ void World_Boot(uint8_t fill, MatchMode mode, uint32_t seed) {
     static WeaponRecord weapon;
     CGameStatus *rules = World_Rules();
 
+    g_tickSeconds = 1.0 / 30.0;
     s_event_count = 0;
     s_random = seed * 2654435761u + 1u;
     s_music = 7;

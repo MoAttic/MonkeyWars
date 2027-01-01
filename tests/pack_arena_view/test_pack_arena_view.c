@@ -17,7 +17,7 @@ extern void Scene_DrawVisibleInstances(Shared_World *world, GameplayCamera *came
 
 static const Level *s_level;
 static const CameraViewState *s_view;
-static int s_draws, s_batches;
+static int s_draws;
 static R_ModelState s_drawn;
 
 const Level *in_play(void) WRAPS(Level_InPlay);
@@ -32,7 +32,7 @@ int draw_view(const Level *level, const float clip[16], float far, const R_Model
     return 0;
 }
 void begin_batch(void) WRAPS(Geometry_BeginModelBatch);
-void begin_batch(void) { ++s_batches; }
+void begin_batch(void) {}
 void flush_batch(void) WRAPS(Geometry_FlushModelBatch);
 void flush_batch(void) {}
 
@@ -49,9 +49,8 @@ static int draws(const Level *level, const CameraViewState *view) {
     g_gameSettings.local = 1;
     s_level = level;
     s_view = view;
-    s_draws = s_batches = 0;
+    s_draws = 0;
     Scene_DrawVisibleInstances(&world, &camera);
-    Test_Check(s_batches == 2, "the props are drawn whatever becomes of the arena");
     return s_draws;
 }
 

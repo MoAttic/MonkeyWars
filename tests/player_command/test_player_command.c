@@ -159,6 +159,7 @@ static void bot_holds_charge(int steps) { /* steps in one authored frame */
     player.aiController = &brain;
     player.computerControlled = 1;
     player.record = &record;
+    brain.thinkSeconds = (float)(GAME_AUTHORED_SECONDS * (steps - 1) / steps); /* it decides on the first step */
     for (int step = 0; step < 30 * steps; ++step) {
         g_frameElapsedTime = GAME_AUTHORED_STEP / (float)steps;
         feed((Input){0}); /* the neutral pad of a bot, before it thinks */

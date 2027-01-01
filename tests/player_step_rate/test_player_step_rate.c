@@ -178,7 +178,7 @@ static f32 run_spin(f32 step, f32 seen[AUTHORED_FRAMES]) {
             const s32 shown = player->spinFrame;
             start_step(step);
             Weaponai_UpdateAnimatedFiringMode(held, &held->behavior);
-            Test_Check(k == 0 || player->spinFrame == shown, "the barrel turns only on an authored frame");
+            Test_Check(k == steps_of(step) - 1 || player->spinFrame == shown, "the barrel turns once a thirtieth of a second");
             Test_Check(player->spinFrame >= 0 && player->spinFrame < 8, "the barrel frame stays in range");
             Test_Check(player->spinStep == (s32)player->spin && player->spinBuild == g_gameFrameCounter,
                        "the turn and its frame are noted for the draw");

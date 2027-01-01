@@ -27,6 +27,7 @@
 
 #include <math.h>
 #include <string.h>
+extern u32 g_gameFrameCounter;
 
 typedef struct ViewTuning {
     f32 yawScale, yawRate, pitchRate, pitchScale, downScale, upScale;
@@ -208,6 +209,7 @@ static void test_attachments_follow_authored_frames(void) {
         for (int step = 1; step <= 30 * steps; step++) {
             g_tickSeconds = GAME_AUTHORED_SECONDS / steps;
             g_frameElapsedTime = Game_StepUnits(g_tickSeconds);
+            ++g_gameFrameCounter; /* the sends are counted once a built frame */
             bone.m[3][0] = 65536.0f * (float)step;
             Ghot_DispatchAttachmentEffects(sent, 3, &bone, &actor, &nodes);
             Test_Check(actor.behavior.muzzle.x == (float)step, "the muzzle stands where the step has it");

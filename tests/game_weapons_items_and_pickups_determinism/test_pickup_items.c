@@ -7,6 +7,7 @@
 #include "fixture.h"
 
 #include <stddef.h>
+extern double g_tickSeconds;
 
 extern s32 Pickup_CanCollect(void *prop, SharedPlayer *actor);
 extern s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id);
@@ -167,6 +168,7 @@ static void check_respawn(Det *det) {
     memset(&camera, 0, sizeof camera);
     player->health = 0;
     player->lapTimer = 0;
+    g_tickSeconds = 1.0 / 30.0;
     PlayerOverlay_Open(&camera, PLAYER_OVERLAY_KILLED, player);
     while (frames < 1000 && Stub_Count(STUB_PLACE_PLAYER) == 0) {
         PlayerOverlay_Update(&camera);

@@ -3,7 +3,7 @@
 # from the game units themselves. Only the renderer, the resource cache and the option reads are replaced, by --wrap, so
 # every HUD draw is recorded in target pixels and hashed.
 set(wrapped
-    malloc
+    malloc G_FrameClockPassed
     Sys_SetRenderSize Sys_RenderTargetSize Sys_Engine Sys_CvarInt motech_engine_cvars
     R_FrameBegin R_FrameDrop R_RegisterTexture
     R_HudBegin R_HudEnd R_HudDepthClear R_HudFill R_HudImage R_HudPicture R_HudPicturePlay R_HudTextXY

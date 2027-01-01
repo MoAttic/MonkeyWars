@@ -531,6 +531,9 @@ void Fx_DrawRedParticleQuad(const void *matrixAddress) {
     TextLoad_ResetTextureCache();
 }
 
+/* Time into the thirtieth of a second that the marks age on. */
+static float s_markSeconds;
+
 void Fx_UpdateEffectLists(void *owner) {
     const RibbonWorld *scene = owner;
 
@@ -538,11 +541,10 @@ void Fx_UpdateEffectLists(void *owner) {
     /* A scene with every record free is new, so what the last level left goes. */
     if (scene != 0 && scene->recordList.count == FX_MARK_RECORDS) {
         Fx_ResetImpactEffects();
+        s_markSeconds = 0.0f;
     }
     if (g_gameSession.simFrozen == 0) {
-        /* Marks age thirty times a second. */
-        static float markSeconds;
-        if (Game_TimerStep(&markSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
+        if (Game_TimerStep(&s_markSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
             R_Decals_Advance();
         }
         R_Smoke_Advance(g_frameElapsedTime / (f32)GAME_TIME_UNITS_PER_SECOND);

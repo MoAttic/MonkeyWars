@@ -23,6 +23,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+extern double g_tickSeconds;
 
 void Player_InitializePlayerPool(CPlayerPool *pool, s32 count, s32 force_active);
 void Player_PlacePlayerForRound(SharedPlayer *player);
@@ -602,6 +603,7 @@ static void rounds(CPlayerPool *pool, const Scenario *scenario) {
 
 static void frag_tag(CPlayerPool *pool, s32 selection) {
     Test_Roles(ROLES_FRAG_TAG);
+    g_tickSeconds = 1.0 / 30.0;
     g_gameSettings.counters.m_FragTagLimit = 0;
     g_gameSettings.counters.m_FragTagSelectionType = selection;
     g_gameSettings.counters.m_FragTagMode = 0;

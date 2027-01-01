@@ -39,6 +39,9 @@ static const struct {
 void *Cache_AllocateMemory(s32 size) { return calloc(1, (size_t)size); }
 void Cache_FreeMemory(void *allocation) { free(allocation); }
 
+/* No level is loaded here, so no arena is drawn behind the map page. */
+void Menu_StepArenaView(void) {}
+
 /* The busts of the fighter bays are cartridge models. A bay holds its fighter here without one. */
 void *Preview_InitModelPreview(ModelPreview *self, s32 id, s32 modelKind, s32 previewModelId, s32 animation, CVector3 position,
                                CVector3 facing, f32 scale, s32 pitchDegrees)

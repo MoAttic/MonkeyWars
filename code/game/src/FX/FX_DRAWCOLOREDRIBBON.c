@@ -296,6 +296,8 @@ static ItemMenuRenderNode *ribbon_create(RibbonWorld *world, Shared_Particle *ac
     node->count_up = 0;
     node->total = 0;
     node->cachedFrame = -1;
+    node->idleSeconds = 0.0f;
+    node->frameSeconds = 0.0f;
     if (node->renderMode != -1) {
         Textload_LocateTextureResource(&node->model, node->renderMode);
         node->palette = Particle_TexturePalette(actor);

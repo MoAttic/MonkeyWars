@@ -2213,12 +2213,6 @@ static void point_at_px(const UI_Assets *assets, const MoTechRendererApi *api, f
 /** The parts a soft light is drawn in. */
 enum { SKIN_PARTS = 9 };
 
-/** Tells whether a box lies inside another and touches none of its edges. */
-static bool well_inside(MwuiRect in, MwuiRect out)
-{
-    return in.x0 > out.x0 && in.x1 < out.x1 && in.y0 > out.y0 && in.y1 < out.y1;
-}
-
 /** Counts the draws of the two arrows of a selector in the last picture of the page. */
 static int arrow_draws(const uint8_t *const art[2])
 {

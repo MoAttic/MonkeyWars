@@ -2328,6 +2328,8 @@ static void check_no_outline(const UI_Assets *assets, const MoTechRendererApi *a
     static uint64_t serial = 1u << 26u;
     const float w = 1280.0f, h = 720.0f, scale = 3.0f;
     UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "a registered screen takes the size of the sweep"); /* its rows stand where it drew */
     const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
     for (int i = 0; i < count; ++i) {
         const MwuiRect at = {rows[i].x0 * w, rows[i].y0 * h, rows[i].x1 * w, rows[i].y1 * h};

@@ -3,8 +3,13 @@
 #ifndef FUZZ_HEADLESS_GAME_H
 #define FUZZ_HEADLESS_GAME_H
 
+struct Model;
+
 /** Starts the game in the state that every input starts from. */
 void Fuzz_GameOpen(void);
+
+/** Gives every character of the world this model, whose slots are its weapons. The world holds no character until then. */
+void Fuzz_GameFighter(struct Model *model);
 
 /** Closes every screen, with the sweep that may run over them, and forgets how the last match started. */
 void Fuzz_GameClear(void);

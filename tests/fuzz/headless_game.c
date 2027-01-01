@@ -38,11 +38,15 @@ void Stage_StartConfiguredMatch(void) { G_FrontendRequestClose(); }
 
 void G_PauseReleaseMatch(void) { G_PauseStateReset(); }
 
+static struct Model *s_fighter;
+
+void Fuzz_GameFighter(struct Model *model) { s_fighter = model; }
+
 void *Scene_FindActorDefinition(Shared_World *world, s32 selection, s32 modelKind) {
     (void)world;
     (void)selection;
     (void)modelKind;
-    return NULL;
+    return s_fighter;
 }
 
 void Scene_CopyLevelName(Shared_World *world, s32 type, void *levelName, s32 maximumBytes) {

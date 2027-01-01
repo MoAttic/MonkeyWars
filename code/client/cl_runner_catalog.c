@@ -227,10 +227,15 @@ static const RunnerStep arena_sweep_steps[] = {
     END,
 };
 
-/* Create Match for two players, each on the own pad: both cursors move at once, each player confirms the own character and
- * the own weapons, and a back press takes back the confirm of its own player alone. */
+/* Create Match for two players, each on the own pad. On Character Select both cursors move at once, each player confirms the own
+ * character, and a back press takes back the confirm of its own player alone. On Weapon Select the players choose one after
+ * another, and the pad of the one who waits does nothing. */
 #define P2 0x2
 #define P1_P2 0x3
+/* OK stands under the melee weapon and the five guns of a rack, five presses below the second slot. A fixed kit is on it already. */
+#define DOWN_TO_OK(mask)                                                                                                \
+    PRESS(mask, RUNNER_DD, "down"), PRESS(mask, RUNNER_DD, "down"), PRESS(mask, RUNNER_DD, "down"),                     \
+    PRESS(mask, RUNNER_DD, "down"), PRESS(mask, RUNNER_DD, "down to OK"), IDLE(30)
 static const RunnerStep create_match_2p_steps[] = {
     TO_MAIN_MENU,
     DOWN,
@@ -252,14 +257,17 @@ static const RunnerStep create_match_2p_steps[] = {
     PRESS(P2, RUNNER_A, "player 2 takes the level of the first bot"), IDLE(30),
     PRESS(P1, RUNNER_A, "player 1 takes the second bot"), IDLE(30),
     OPEN(RUNNER_A, RUNNER_OWNER_WEAPON_SELECT, "Weapon Select once player 1 takes its level"),
-    {RUNNER_STEP_PRESS, P2, RUNNER_DU, 12, 4, "player 2 has no slot above the first"},
+    PRESS(P2, RUNNER_B, "player 2 waits for the turn and cannot leave"), IDLE(30),
+    OWNER(RUNNER_OWNER_WEAPON_SELECT, "still on Weapon Select"),
     PRESS(P1, RUNNER_DD, "player 1 down one slot"),
-    PRESS(P2, RUNNER_DR, "player 2 turns the first item"), IDLE(60),
-    PRESS(P1_P2, RUNNER_DD, "both down"), PRESS(P1_P2, RUNNER_DD, "both down"), PRESS(P1_P2, RUNNER_DD, "both down"),
-    PRESS(P1_P2, RUNNER_DD, "both down, player 1 on OK"),
-    PRESS(P2, RUNNER_DD, "player 2 on OK"), IDLE(30),
+    PRESS(P1, RUNNER_DR, "player 1 turns that item"), IDLE(60),
+    DOWN_TO_OK(P1),
     PRESS(P1, RUNNER_A, "player 1 is done"), IDLE(30),
     OWNER(RUNNER_OWNER_WEAPON_SELECT, "still on Weapon Select"),
+    {RUNNER_STEP_PRESS, P2, RUNNER_DU, 12, 4, "player 2 has no slot above the first"},
+    PRESS(P2, RUNNER_DD, "player 2 down one slot"),
+    PRESS(P2, RUNNER_DR, "player 2 turns that item"), IDLE(60),
+    DOWN_TO_OK(P2),
     PRESS(P2, RUNNER_A, "player 2 is done"),
     OWNER(RUNNER_OWNER_MATCH_OPTIONS, "Match Options once both are done"),
     IDLE(60),
@@ -424,7 +432,7 @@ static const RunnerScenario scenarios[] = {
     {"arena-previews", "Every Arena Preview", "Every arena of Level Select, flicked over and shown, twice", RUNNER_SUITE_MENU,
      1, 0, 1, QUICK(1, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), arena_sweep_steps,
      "Character Select, Weapon Select, every Level Select preview"},
-    {"create-match-2p", "Create Match with 2 Players", "2 players choosing at once, each with the own cursor", RUNNER_SUITE_MENU, 0, 0, 1,
+    {"create-match-2p", "Create Match with 2 Players", "2 players on one Create Match, each on the own pad", RUNNER_SUITE_MENU, 0, 0, 1,
      QUICK(2, 0, NO_LIMIT, SEATS(-1, -1, -1, -1)), create_match_2p_steps,
      "2 player Character Select and Weapon Select, Level Select"},
     {"cheats-4p-random", "Every Cheat Code with 4 Random Characters", "Every cheat code, 4 random characters", RUNNER_SUITE_GAMEPLAY, 1, 0, 1,

@@ -57,7 +57,7 @@ static void completed(MoTechExtractScreen *screen) {
     const MoTechExtractSummary summary = {.assets = 3u, .bytes = 4096u, .seconds = 1.0};
     sets = whooshes = cuts = closes = 0;
     shown = nullptr;
-    assert(motech_extract_screen_init(screen, 1u, (MoTechExtractSounds){whoosh, &whooshes}) == MOTECH_OK);
+    assert(motech_extract_screen_init(screen, 1u, (MoTechExtractSounds){whoosh, &whooshes}, "1.1.0") == MOTECH_OK);
     assert(motech_extract_screen_fonts_ready(screen, &theme) == MOTECH_OK);
     assert(motech_extract_screen_advance(screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK);
     assert(motech_extract_screen_add_rom(screen, "NUS-NRWE-USA") == MOTECH_OK);
@@ -117,7 +117,7 @@ static void stopped(MoTechExtractScreen *screen, bool essential) {
     const MoTechExtractFailure lost = {.pack = essential ? "Rage Wars" : "Turok 2", .missing = 1, .items = items, .item_count = 1,
                                        .essential = essential};
     sets = whooshes = cuts = closes = 0;
-    assert(motech_extract_screen_init(screen, 3u, (MoTechExtractSounds){whoosh, &whooshes}) == MOTECH_OK);
+    assert(motech_extract_screen_init(screen, 3u, (MoTechExtractSounds){whoosh, &whooshes}, "1.1.0") == MOTECH_OK);
     assert(motech_extract_screen_add_failure(screen, &lost) == MOTECH_OK);
     assert(motech_extract_screen_stop(screen) == MOTECH_OK);
 }

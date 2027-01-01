@@ -66,7 +66,7 @@ static void frames_become_rectangles(void) {
     static_assert(sizeof longest == INST_STEP_FILE_CAP, "the longest name of a step");
     const MoTechExtractProgress work = {
         .activity = MOTECH_EXTRACT_UNPACKING, .file = longest, .done = 1u, .total = 2u, .fraction = 0.5f};
-    Test_Check(motech_extract_screen_init(&screen, 1u, (MoTechExtractSounds){silent, nullptr}) == MOTECH_OK &&
+    Test_Check(motech_extract_screen_init(&screen, 1u, (MoTechExtractSounds){silent, nullptr}, "1.1.0") == MOTECH_OK &&
                    motech_extract_screen_fonts_ready(&screen, &theme) == MOTECH_OK &&
                    motech_extract_screen_advance(&screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK &&
                    motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK &&
@@ -133,8 +133,8 @@ static void same_layout(const MoTechExtractFrame *a, const MoTechExtractFrame *b
     Test_Check(same_rect(a->track, b->track) && same_rect(a->fill, b->fill), "the bar keeps its place and size");
     for (int i = 0; i < MOTECH_EXTRACT_WORDMARK_PARTS; ++i)
         Test_Check(same_rect(a->wordmark[i].dst, b->wordmark[i].dst), "the wordmark keeps its place");
-    Test_Check(a->line_count == 3 && b->line_count == 3,
-               "the row, the line under the bar and the label of the wordmark, before and after");
+    Test_Check(a->line_count == 4 && b->line_count == 4,
+               "the row, the line under the bar, the label of the wordmark and the release, before and after");
     for (size_t i = 0; i < a->line_count; ++i) {
         const MoTechExtractLine *one = &a->lines[i], *two = &b->lines[i];
         Test_Check(one->x == two->x && one->baseline_y == two->baseline_y && one->size == two->size, "a line keeps its place");
@@ -178,7 +178,7 @@ static void the_font_swaps_in_place(void) {
         static MoTechExtractScreen screen;
         static MoTechExtractFrame before, paused, after;
         static SysExtractPaint first, last;
-        Test_Check(motech_extract_screen_init(&screen, 2u, (MoTechExtractSounds){silent, nullptr}) == MOTECH_OK &&
+        Test_Check(motech_extract_screen_init(&screen, 2u, (MoTechExtractSounds){silent, nullptr}, "1.1.0") == MOTECH_OK &&
                        motech_extract_screen_progress(&screen, &work) == MOTECH_OK,
                    "a screen at its font step");
         Test_Check(motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK &&
@@ -228,7 +228,7 @@ static void the_layout_hangs_on_the_edges(void) {
     const MoTechExtractProgress work = {
         .activity = MOTECH_EXTRACT_READING, .file = "a.z64", .done = 0u, .total = 1u, .fraction = 0.5f};
     const MoTechExtractSummary summary = {.assets = 2u, .bytes = 1u, .seconds = 0.5};
-    Test_Check(motech_extract_screen_init(&screen, MOTECH_EXTRACT_MAX_ROMS, (MoTechExtractSounds){silent, nullptr}) == MOTECH_OK &&
+    Test_Check(motech_extract_screen_init(&screen, MOTECH_EXTRACT_MAX_ROMS, (MoTechExtractSounds){silent, nullptr}, "1.1.0") == MOTECH_OK &&
                    motech_extract_screen_fonts_ready(&screen, &theme) == MOTECH_OK &&
                    motech_extract_screen_advance(&screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK &&
                    motech_extract_screen_progress(&screen, &work) == MOTECH_OK,
@@ -303,7 +303,7 @@ static void labels_and_checks_stand_in_every_font(void) {
     static MoTechExtractScreen screen;
     const MoTechExtractTheme theme = sys_extract_theme();
     const MoTechExtractSummary summary = {.assets = 2u, .bytes = 1u, .seconds = 0.5};
-    Test_Check(motech_extract_screen_init(&screen, 2u, (MoTechExtractSounds){silent, nullptr}) == MOTECH_OK &&
+    Test_Check(motech_extract_screen_init(&screen, 2u, (MoTechExtractSounds){silent, nullptr}, "1.1.0") == MOTECH_OK &&
                    motech_extract_screen_fonts_ready(&screen, &theme) == MOTECH_OK &&
                    motech_extract_screen_advance(&screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK &&
                    motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK &&
@@ -323,7 +323,11 @@ static void labels_and_checks_stand_in_every_font(void) {
         sys_extract_paint(&work, &font, 1280, 720, &paint);
         const MoTechExtractLine *label = line_of(&work, "POWERED BY");
         const Ends powered = ends_of(&paint, SYS_EXTRACT_TEXT, label->baseline_y - label->size, label->baseline_y);
-        Test_Check(powered.count == 9 && fabsf(powered.right - label->x) <= 1.0f, "POWERED BY ends at its place");
+        Test_Check(powered.count == 14 && fabsf(powered.right - label->x) <= 1.0f,
+                   "the 5 letters of the release and the 9 of POWERED BY share a baseline, and POWERED BY ends at its place");
+        const MoTechExtractLine *release = line_of(&work, "1.1.0");
+        Test_Check(release->align == MOTECH_EXTRACT_ALIGN_LEFT && fabsf(powered.left - release->x) <= 1.0f,
+                   "the release starts at the top left");
         Test_Check(ends_of(&paint, SYS_EXTRACT_CHECK, 0.0f, 720.0f).count == 1, "one row is finished");
 
         sys_extract_paint(&done, &font, 1280, 720, &paint);

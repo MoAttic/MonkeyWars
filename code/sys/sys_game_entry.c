@@ -99,6 +99,7 @@
 #include "packaging/native/inst_setup_cli.h"
 #include "packaging/native/inst_shimmy.h"
 #include "packaging/native/inst_upgrade.h"
+#include "packaging/native/inst_version.h"
 #include "packaging/native/inst_zip.h"
 #include "qcommon/com_threads.h"
 #include "qcommon/pack_mods.h"
@@ -439,7 +440,7 @@ static void extract_open(size_t roms, size_t mods, size_t packs) {
     const float share = slots ? (float)roms / (float)slots : 1.0f; /* the mods fill the rest of the bar */
     slots += packs;
     slots = slots < MOTECH_EXTRACT_MAX_ROMS ? slots : MOTECH_EXTRACT_MAX_ROMS;
-    if (motech_extract_screen_init(&extract_start.screen, slots ? slots : 1u, sounds) != MOTECH_OK) {
+    if (motech_extract_screen_init(&extract_start.screen, slots ? slots : 1u, sounds, inst_build_version) != MOTECH_OK) {
         (void)fprintf(stderr, "%s: the extraction screen did not start\n", inst_game.game);
         return;
     }

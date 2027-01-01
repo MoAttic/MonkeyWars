@@ -16,6 +16,7 @@
 #include "motech/status.h"
 #include "packaging/native/inst_packs.h"
 #include "packaging/native/inst_step.h"
+#include "packaging/native/inst_version.h"
 #include "qcommon/com_format.h"
 #include "qcommon/com_note.h"
 
@@ -619,7 +620,8 @@ InstContent *inst_content_open(const InstContentSetup *setup)
                                                        .begin = content_begin,
                                                        .step = content_step,
                                                        .end = content_end},
-                                              .in_match = setup->in_match};
+                                              .in_match = setup->in_match,
+                                              .release = inst_build_version};
     if (setup->place_count > 0) note_installer(setup->game);
     return content;
 }

@@ -5,10 +5,12 @@
       tick.
    3. A press sounds the whoosh once and sweeps the screen to black, and the boot sequence waits for the end of the sweep.
    4. A cover that cannot be shown ends the hold at the press, so the start never stays behind it.
-   5. A press on a screen that names a lost essential pack ends the game, and one that names an optional pack goes on. */
+   5. A press on a screen that names a lost essential pack ends the game, and one that names an optional pack goes on.
+   6. An automatic run has nobody to press, so its start never holds. The runner rules are the real ones. */
 #include <assert.h>
 #include <stdio.h>
 
+#include "input/in_runner.h"
 #include "motech/extract_packs.h"
 #include "motech/status.h"
 #include "ui/menu_transition.h"
@@ -140,7 +142,21 @@ static void a_lost_optional_pack_goes_on(void) {
     assert(!UI_UnpackHoldActive() && closes == 1);
 }
 
-int main(void) {
+static void an_automatic_run_never_holds(void) {
+    static MoTechExtractScreen screen;
+    completed(&screen);
+    assert(IN_RunnerBegin(nullptr) == MOTECH_OK);
+    UI_UnpackHoldArm(&screen, font());
+    assert(!UI_UnpackHoldActive() && shown == nullptr && sets == 0);
+}
+
+int main(int argc, char **argv) {
+    (void)argv;
+    if (argc > 1) { /* a process of its own, since a run that began stays automatic */
+        an_automatic_run_never_holds();
+        puts("unpack_hold: ok");
+        return 0;
+    }
     no_screen_boots_at_once();
     holds_until_a_press_then_sweeps();
     a_refused_cover_ends_the_hold();

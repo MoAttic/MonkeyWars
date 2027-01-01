@@ -7,6 +7,7 @@
 
 #include <stdio.h>
 
+#include "input/in_runner.h"
 #include "ui/menu_transition.h"
 #include "ui/screens/cover_screens.h"
 #include "ui_boot.h"
@@ -51,7 +52,8 @@ static void sweep_begin(const MoTechExtractScreen *shown)
 
 void UI_UnpackHoldArm(MoTechExtractScreen *screen, const struct SysBootFont *font)
 {
-    if (!screen || !font)
+    /* An automatic run has nobody to press. */
+    if (!screen || !font || IN_RunnerActive())
         return;
     g_screen = screen;
     g_font = font;

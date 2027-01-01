@@ -1033,7 +1033,7 @@ static Sys_StartupResult packs_stop(StartupInboxCtx *s) {
         s->exit_code = EXIT_RUNTIME;
     } else {
         extract_draw();
-        const bool pressed = !Sys_CrashDetectHeadless() && Sys_PrepackWaitPress(extract_draw);
+        const bool pressed = !Sys_CrashDetectHeadless() && !IN_RunnerActive() && Sys_PrepackWaitPress(extract_draw);
         if (pressed && motech_extract_screen_press(&extract_start.screen) != MOTECH_EXTRACT_PRESS_EXIT)
             (void)fprintf(stderr, "%s: the press did not exit the extraction screen\n", inst_game.game);
     }

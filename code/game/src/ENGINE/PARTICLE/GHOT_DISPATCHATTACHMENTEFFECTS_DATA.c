@@ -46,7 +46,7 @@ extern void Graphu64_ConvertMatrixToFloat(MatrixF *, PackedMatrixWords *);
 extern void ScaleMatrixLocal(MatrixF *, f32, f32, f32);
 extern void TranslateMatrix(void *, f32, f32, f32);
 extern void Particle_Release(EffectSystem *, Shared_Particle *);
-extern void Textload_LocateTextureResource(u32 *, s32);
+extern void Textload_LocateTextureResource(s32 *, s32);
 extern void GameObject_ResetActorMotion(Shared_Particle *);
 extern f32 Rumble_SamplePackedFloatRange(s32);
 #define Rumble_SamplePackedFloatRange(cell) Rumble_SamplePackedFloatRange(VALUE_BITS(s32, cell))
@@ -400,11 +400,9 @@ static void spawn_build_matrix(EffectSpawn *spawn) {
 
 /* Names a fresh effect: its template, its texture and those it belongs to. */
 static void spawn_identify(const EffectSpawn *spawn, Shared_Particle *effect) {
-    u32 *bits = (u32 *)&effect->model;
-
     /* A slot taken from the pool never glides from the shot that had it before. */
     R_InterpGlobalCutOwner((uint64_t)(uintptr_t)effect);
-    Textload_LocateTextureResource(bits, spawn->entry->textureId);
+    Textload_LocateTextureResource(effect->texture, spawn->entry->textureId);
     GameObject_ResetActorMotion(effect);
     effect->inst.type = (u16)spawn->kind;
     effect->desc = spawn->entry;

@@ -59,3 +59,21 @@ foreach(name cache_lists cache_records)
     add_test(NAME ${name} COMMAND test_${name})
     set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
+
+# A particle's texture is a pair, which the real locate unit writes over a faked texture directory.
+set(locate_unit "${root}/code/game/src/ENGINE/TEXTLOAD/TEXTLOAD_LOCATETEXTURERESOURCE.c")
+set_source_files_properties("${locate_unit}" PROPERTIES
+    INCLUDE_DIRECTORIES "${root}/code/game/include"
+    COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+add_executable(test_particle_texture test_particle_texture.c "${locate_unit}")
+target_include_directories(test_particle_texture PRIVATE "${root}/code" "${root}/tests")
+target_compile_definitions(test_particle_texture PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_features(test_particle_texture PRIVATE c_std_23)
+target_compile_options(test_particle_texture PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG -fno-strict-aliasing
+    -ffunction-sections -fdata-sections -idirafter "${root}/code/game/include")
+target_link_libraries(test_particle_texture PRIVATE motech_core motech_render)
+if(NOT APPLE)
+    target_link_options(test_particle_texture PRIVATE -Wl,--gc-sections)
+endif()
+add_test(NAME particle_texture COMMAND test_particle_texture)
+set_tests_properties(particle_texture PROPERTIES LABELS unit TIMEOUT 10)

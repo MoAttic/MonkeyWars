@@ -167,7 +167,7 @@ struct Shared_Particle {
     s32 resource; /* 0x110 */
     s32 resourceSize; /* 0x114 */
     struct EffectEntry *desc;
-    s32 model;
+    s32 texture[2]; /* the address and the size of its texture */
     void *effectOwnerId; /* the owner id the spawning group was keyed to */
     void *source; /* the particle or actor the effect was spawned from */
     void *owner;
@@ -233,8 +233,8 @@ _Static_assert(offsetof(struct Shared_Particle, flags) == 0x5C, "particle layout
 _Static_assert(offsetof(struct Shared_Particle, lighting) == 0xE0, "particle layout");
 _Static_assert(offsetof(struct Shared_Particle, resource) == 0x110, "particle layout");
 _Static_assert(offsetof(struct Shared_Particle, desc) == 0x118, "particle layout");
-_Static_assert(offsetof(struct Shared_Particle, opacity) == 0x1D0, "particle layout");
-_Static_assert(offsetof(struct Shared_Particle, initialMotion) == 0x1D4, "particle layout");
+_Static_assert(offsetof(struct Shared_Particle, opacity) == 0x1D4, "particle layout");
+_Static_assert(offsetof(struct Shared_Particle, initialMotion) == 0x1D8, "particle layout");
 #endif
 /* Shared_Particle flags (CParticle_t m_dwFlags). */
 #define PARTICLE_FLAG_RIDING 0x10000 /* follows a skeleton node of its target */

@@ -495,7 +495,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
     if (particle->time < 0.0f) {
         return;
     }
-    model = Textload_RequestTextureVariation(&particle->model, -1, Particle_TexturePalette(particle));
+    model = Textload_RequestTextureVariation(particle->texture, -1, Particle_TexturePalette(particle));
     if (model == 0) {
         return;
     }

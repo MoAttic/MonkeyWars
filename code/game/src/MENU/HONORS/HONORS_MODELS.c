@@ -5,12 +5,16 @@
  * PLAYER AWARDS swings the badge under the cursor in a bay of its page: a map medal and an award as a round coin with its picture, and
  * each of the 14 other medals as its own model of the cartridge. When the awards of the port come in, every badge of the grid turns
  * once as a coin too. All of those are one model with a face for each badge, so a turn of the whole grid loads nothing.
+ *
+ * A badge that turns has no flat picture, so the coins and the page of one frame must come from one build of the page. The page
+ * moves here for that reason, before its coins are read, and nothing moves it after that until the next frame.
  */
 #include "MENU/HONORS_MODELS.H"
 
 #include <math.h>
 #include <stdio.h>
 
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/OBJECTRECAT28.H"
 #include "COMMON/MENU_SCREEN_SETUP.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -242,11 +246,20 @@ static void draw_grid(int page, float w, float h) {
     }
 }
 
+/** Moves the page on top by the length of the tick. */
+static void step_page(void) {
+    const int status = Honors_Step(g_tickSeconds);
+    if (status != MOTECH_OK) {
+        (void)fprintf(stderr, "awards: the page does not build again: %s\n", motech_status_name(status));
+    }
+}
+
 /**
- * Draws the turning badges of PLAYER AWARDS.
+ * Moves the page and draws its turning badges where that build of it leaves them out.
  */
 void Menu_DrawHonorsModel(void) {
     static bool s_open;
+    step_page();
     const int page = UI_SceneOwner(UI_LAYER_MENU);
     uint32_t target_w = 0, target_h = 0;
     Hud_TargetSize(&target_w, &target_h);

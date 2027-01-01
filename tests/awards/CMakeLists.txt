@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The awards end to end over the slice libraries. test_honors opens HONORS and its two pages through the real registry and game
-# actions. test_match_awards finishes matches and reads the profile files they leave. Only the player, the Controller Pak and the disk
-# are the test's own.
+# actions. test_honors_frames builds the 3D of PLAYER AWARDS tick by tick beside its page. test_match_awards finishes matches and reads
+# the profile files they leave. Only the player, the Controller Pak, the disk and the draws of a model are the test's own.
 if(NOT TARGET rw_engine)
     return()
 endif()
-foreach(name IN ITEMS honors match_awards)
+foreach(name IN ITEMS honors honors_frames match_awards)
     set(target test_awards_${name})
     add_executable(${target} test_${name}.c)
     target_compile_features(${target} PRIVATE c_std_23)
@@ -19,5 +19,7 @@ foreach(name IN ITEMS honors match_awards)
     add_test(NAME awards_${name} COMMAND ${target})
     set_tests_properties(awards_${name} PROPERTIES TIMEOUT 10 LABELS unit)
 endforeach()
-# The test looks at the trees of the pages through what they register.
-target_link_options(test_awards_honors PRIVATE "LINKER:--wrap=UI_ScreenRegister")
+# Both tests look at the trees of the pages through what they register.
+foreach(name IN ITEMS honors honors_frames)
+    target_link_options(test_awards_${name} PRIVATE "LINKER:--wrap=UI_ScreenRegister")
+endforeach()

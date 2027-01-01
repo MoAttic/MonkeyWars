@@ -131,7 +131,8 @@ int Honors_Action(int owner, const MwuiAction *action, HonorsWish *wish);
 void Honors_Enter(int owner);
 
 /**
- * Moves the grid and the slide of its awards, with which the badges turn, and follows the loading of the fighter.
+ * Moves the grid and the slide of its awards, with which the badges turn, and follows the loading of the fighter. Each move builds the
+ * page again and with it what Honors_Coin names, so Menu_DrawHonorsModel alone calls this, before it reads the coins of the frame.
  * @param seconds Length of the step.
  * @return MOTECH_OK or the status of the page.
  */

@@ -126,7 +126,6 @@
 #include "ui/screens.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/expansions_screen.h"
-#include "ui/screens/honors_screens.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pack_screen.h"
@@ -1995,9 +1994,6 @@ static void game_tick(void *self, double fixed_dt) {
     const int armed = G_EquipReadyStep(fixed_dt);
     if (armed != MOTECH_OK)
         (void)fprintf(stderr, "tick: the page after weapon select was refused: %s\n", motech_status_name(armed));
-    const int slid = Honors_Step(fixed_dt);
-    if (slid != MOTECH_OK)
-        (void)fprintf(stderr, "tick: the awards were refused: %s\n", motech_status_name(slid));
     const int scrolled = TrialMap_Step(fixed_dt);
     if (scrolled != MOTECH_OK)
         (void)fprintf(stderr, "tick: the map of the run was refused: %s\n", motech_status_name(scrolled));

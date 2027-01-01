@@ -901,6 +901,17 @@ bool Honors_Face(int item, HonorsFace *out) {
 }
 
 /**
+ * Has no page that moves.
+ *
+ * @param seconds Not read.
+ * @return MOTECH_OK.
+ */
+int Honors_Step(double seconds) {
+    (void)seconds;
+    return MOTECH_OK;
+}
+
+/**
  * Has no badge that turns.
  *
  * @param owner Not read.

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* What main() hands to the uninstaller and to the crash helper before the game starts. sys_game_entry.c is included
- * ahead of this unit with its main renamed, and Shimmy, the install paths and SDL's program folder are --wrap mocks, so
- * no window, process or file is touched. */
+ * ahead of this unit with its main renamed, and the uninstaller, Shimmy's crash helper, the install paths and SDL's
+ * program folder are --wrap mocks, so no window, process or file is touched. */
 #include "test_check.h"
 
 #include <stdio.h>
@@ -22,7 +22,7 @@ static const char *program_folder;
 
 /* The names the linker's --wrap gives the replacements. */
 const ShimmyGameDescriptor *fake_game(void) __asm__("__wrap_inst_shimmy_game");
-int fake_uninstaller(const ShimmyGameDescriptor *desc, int argc, char **argv) __asm__("__wrap_shimmy_uninstall_main");
+int fake_uninstaller(const ShimmyGameDescriptor *desc, int argc, char **argv) __asm__("__wrap_inst_setup_uninstall");
 int fake_helper(int argc, char **argv, const ShimmyCrashConfig *cfg) __asm__("__wrap_shimmy_crash_helper_main");
 bool fake_paths(const char *user_option, ShimmyPaths *paths, char *err, size_t err_size)
     __asm__("__wrap_inst_shimmy_paths");
@@ -40,7 +40,7 @@ int Sys_ProfilerStart(const char *user_dir, const char *base_dir, const char *ve
 void Sys_ProfilerStop(void) {}
 #endif
 
-/* Shimmy answers a negative number when the command line asks for no uninstall. */
+/* The uninstaller answers a negative number when the command line asks for no uninstall. */
 int fake_uninstaller(const ShimmyGameDescriptor *desc, int argc, char **argv) {
     (void)desc;
     for (int i = 1; i < argc; ++i)

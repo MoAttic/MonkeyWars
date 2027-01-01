@@ -33,7 +33,8 @@ packaging_edges_test(determinism)
 # MonkeyWars Setup's own main over a synthetic payload, with Shimmy's wizard replaced by the test.
 packaging_edges_test(setup "${PROJECT_SOURCE_DIR}/packaging/native/inst_setup.c")
 set_source_files_properties("${PROJECT_SOURCE_DIR}/packaging/native/inst_setup.c" PROPERTIES
-    COMPILE_DEFINITIONS "main=packaging_edges_setup_main;shimmy_installer_main=packaging_edges_installer_main")
+    COMPILE_DEFINITIONS "main=packaging_edges_setup_main")
+target_link_options(test_packaging_edges_setup PRIVATE "LINKER:--wrap=shimmy_installer_main")
 # The linker places the payload's end symbols: the lengths of the blobs of test_setup.c.
 target_link_options(test_packaging_edges_setup PRIVATE
     "LINKER:--defsym=rage_setup_game_end=rage_setup_game+20"

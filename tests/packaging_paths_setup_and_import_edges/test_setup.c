@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* inst_setup.c, built with its main and Shimmy's wizard renamed (CMakeLists.txt): what Setup hands
- * the wizard, and the install of its embedded payload. usage: test_setup WORK_DIR */
+/* inst_setup.c, built with its main renamed, and Shimmy's wizard a --wrap stub (CMakeLists.txt): what
+ * Setup hands the wizard, and the install of its embedded payload. usage: test_setup WORK_DIR */
 #include "packaging/native/inst_shimmy.h"
 #include "support.h"
 
@@ -20,11 +20,12 @@ _Static_assert(sizeof rage_setup_server == 22 + 1, "the linker's server length")
 #endif
 
 int packaging_edges_setup_main(int argc, char **argv);
-int packaging_edges_installer_main(const ShimmyGameDescriptor *desc, int argc, char **argv);
+/* The name the linker's --wrap gives the replacement. */
+int fake_wizard(const ShimmyGameDescriptor *desc, int argc, char **argv) __asm__("__wrap_shimmy_installer_main");
 
 static int wizard_runs;
 
-int packaging_edges_installer_main(const ShimmyGameDescriptor *desc, int argc, char **argv) {
+int fake_wizard(const ShimmyGameDescriptor *desc, int argc, char **argv) {
     wizard_runs++;
     CHECK(argc == 1 && !strcmp(argv[0], "setup"));
     CHECK(desc->install_binary == inst_shimmy_install_binary && desc->userdata != NULL);
@@ -49,6 +50,9 @@ int packaging_edges_installer_main(const ShimmyGameDescriptor *desc, int argc, c
 
 int main(int argc, char **argv) {
     work_open(argc, argv, "setup");
+    /* The install upgrades the user folder too, so it stands in the work folder. */
+    CHECK(!setenv("HOME", path_of("%s/home", work), 1) && !setenv("XDG_DATA_HOME", path_of("%s/home/share", work), 1) &&
+          !setenv("XDG_STATE_HOME", path_of("%s/home/state", work), 1) && !unsetenv("RECOMPLAUNCHER_DATA"));
     static char name[] = "setup";
     char *args[] = {name, NULL};
     CHECK(packaging_edges_setup_main(1, args) == 7); /* the wizard's exit code is Setup's */

@@ -36,7 +36,7 @@ foreach(group cli rom packs engine task steps scripts inbox steady mods integrit
     set_tests_properties(sys_edges_entry_${group} PROPERTIES LABELS unit TIMEOUT 20)
 endforeach()
 
-sys_edge_test(test_entry_routes LINK rage_install motech_retroachievements WRAP inst_shimmy_game shimmy_uninstall_main shimmy_crash_helper_main
+sys_edge_test(test_entry_routes LINK rage_install motech_retroachievements WRAP inst_shimmy_game inst_setup_uninstall shimmy_crash_helper_main
     inst_shimmy_paths SDL_GetBasePath)
 target_compile_definitions(test_entry_routes PRIVATE UI_BINDING_TAKE=1 main=Test_EntryMain)
 target_compile_options(test_entry_routes PRIVATE

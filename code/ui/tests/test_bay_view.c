@@ -14,6 +14,7 @@
 #include "../screens/match_ids.h"
 #include "../screens/pause_ids.h"
 #include "../screens/trials_screens.h"
+#include "../screens/map_preview.h"
 #include "motech/status.h"
 #include "steel_edge.h"
 #include "test_check.h"
@@ -31,7 +32,7 @@ static const struct {
 } k_squares[] = {{MATCH_VIEW_ARENA, 18, 128, 66, 79, false},
                  {TRIALS_ID_VIEW_LOWER, 18, 128, 66, 79, true},
                  {PAUSE_VIEW_NOTICE_ARENA, 18, 128, 66, 79, true},
-                 {TRIALS_ID_VIEW_PREVIEW, 18, 128, 66, 44, false}};
+                 {MAP_PREVIEW_VIEW, 18, 128, 66, 44, false}};
 enum { SQUARES = sizeof k_squares / sizeof k_squares[0] };
 
 /** Tells whether two boxes are the same to a part of a pixel. */

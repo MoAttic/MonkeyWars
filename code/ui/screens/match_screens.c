@@ -14,6 +14,7 @@
 #include "ui/screens/console_page.h"
 #include "ui/screens/graphic_row.h"
 #include "ui/screens/map_graph.h"
+#include "ui/screens/map_preview.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/mode_words.h"
 #include "ui/screens/rom_text.h"
@@ -85,7 +86,7 @@ static MwuiNode record_page(void) {
     return SideWindow_Page(&page);
 }
 
-/** Builds the upper window of the mode page: how to win the mode. */
+/** Builds the upper window of the mode page, and of the map page on an arena: how to win the mode. */
 static MwuiNode goal_page(void) {
     static SideWindowPage page;
     static const char *const keys[MODE_GOAL_LINES] = {"match.goal.0", "match.goal.1", "match.goal.2", "match.goal.3"};
@@ -197,7 +198,7 @@ static MwuiNode plan_page(void) {
 }
 
 /**
- * Picks the lower window of an arena: the arena itself, the plan of a pack arena, or the shutter until that is drawn.
+ * Picks the lower window of the options on an arena: the arena itself, the plan of a pack arena, or the shutter until that is drawn.
  * @return The page of the window.
  */
 static MwuiNode arena_page(void) {
@@ -219,6 +220,31 @@ static MwuiNode options_window(void) {
         return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(window_shutter)};
     }
     return arena_page();
+}
+
+/** Says who meets whom in the mode in force. */
+static const char *sides_words(const MatchMode *mode) {
+    return mode->sides ? RomText(ROM_TEXT_TEAM) : "FREE FOR ALL"; /* a port label: the cartridge names no match without teams */
+}
+
+/**
+ * Builds the lower window of an arena on the map page: its preview, with the flight, or the plan of a pack arena once it is drawn.
+ * @param out Receives the page of the window.
+ * @return False for a mode whose teams have no words.
+ */
+static bool preview_page(MwuiNode *out) {
+    const char *mode = ModeWords(match_state.mode.title);
+    MapPreview preview = {.name = match_state.arena, .mode = mode ? mode : "", .goal = sides_words(&match_state.mode),
+                          .picture = match_state.packed ? MAP_PREVIEW_SHUTTER : MAP_PREVIEW_FLIGHT};
+    if (match_state.packed && match_state.plan[0] != '\0') {
+        preview.picture = MAP_PREVIEW_PLAN;
+        preview.plan = match_state.plan;
+    }
+    if (!preview.goal) {
+        return false;
+    }
+    *out = MapPreview_Build(&preview);
+    return true;
 }
 
 /**
@@ -594,7 +620,7 @@ static bool build_grid(MwuiNode pages[MAP_PAGES]) {
     MapLink links[LINKS];
     int joints[GRID_PAIRS + 1] = {[GRID_PAIRS] = -1};
     const GridView view = grid_view();
-    MapGraph map = {.place = places, .link = links, .size = GRID_SIZE, .line = GRID_LINE, .lights = true};
+    MapGraph map = {.place = places, .link = links, .size = GRID_SIZE, .line = GRID_LINE, .lights = true, .hovers = true};
     if (grid_rows() > GRID_ROWS) {
         map.pane = (MwuiSoft){GRID_TOP, GRID_FOOT, GRID_SOFT};
     }
@@ -640,7 +666,8 @@ static int part_name(const char *name, char lines[NAME_ROWS][NAME_BYTES]) {
     return cut > 0 ? 2 : 1;
 }
 
-/** Builds the upper window of the map page: which mode the arenas are for, a long name in two lines, and whether teams play. */
+/** Builds the upper window of RANDOM and of GAUNTLET on the map page: which mode the arenas are for, a long name in two lines, and
+ * whether teams play. */
 static MwuiNode mode_page(void) {
     static SideWindowPage page;
     static char name[NAME_ROWS][NAME_BYTES];
@@ -771,12 +798,21 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
         return nullptr;
     }
     pages[0] = setup_page;
-    pages[1] = emblem_entry() ? emblem_page() : arena_page();
-    pages[2] = mode_page();
+    /* An arena has its preview under how to win. RANDOM and GAUNTLET have no one arena: their emblem stands under the mode, and their
+     * name at the foot of the glass, which the preview of an arena makes needless. */
+    const bool emblem = emblem_entry();
+    if (emblem) {
+        pages[1] = emblem_page();
+    } else if (!preview_page(&pages[1])) {
+        (void)fprintf(stderr, "match: the teams of type %d have no words\n", match_state.mode.type);
+        return nullptr;
+    }
+    pages[2] = emblem ? mode_page() : goal_page();
     pages[PAGE_NAMES] = grid_names();
     pages[PAGE_AWAY] = grid_away();
     pages[PAGE_WORD] = grid_words();
-    pages[PAGE_ENDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(ends)};
+    const int unnamed = !emblem;
+    pages[PAGE_ENDS] = (MwuiNode){.kind = MWUI_PAGE, .children = ends + unnamed, .child_count = (int)(sizeof ends / sizeof ends[0]) - unnamed};
     root = (MwuiNode)PAGE_SETUP_ROOT(MWUI_CHILDREN(pages));
     root.chrome = PAGE_CHROME_MAPS;
     root.scrolls = MWUI_SCROLLS_UPRIGHT;
@@ -1181,7 +1217,7 @@ static const char *match_text(void *state, const char *key) {
         return ModeWords(match->mode.title);
     }
     if (strcmp(key, "match.sides") == 0) {
-        return match->mode.sides ? RomText(ROM_TEXT_TEAM) : "FREE FOR ALL"; /* a port label: the cartridge names no match without teams */
+        return sides_words(&match->mode);
     }
     if (strcmp(key, "match.arena") == 0) {
         return memchr(match->arena, '\0', sizeof match->arena) ? match->arena : nullptr;

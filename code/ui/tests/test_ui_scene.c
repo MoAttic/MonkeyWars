@@ -30,6 +30,7 @@
 #include "../screens/title_state.h"
 #include "../screens/trial_drawer.h"
 #include "../screens/trials_screens.h"
+#include "../screens/map_preview.h"
 #include "../../../tests/fake_trials.h"
 #include "../ui_scene.h"
 #include "../ui_shade.h"
@@ -3097,9 +3098,9 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
 {
     static const MwuiNode rows[] = {{.kind = MWUI_BUTTON, .id = 1, .text_key = "back"}};
     static const MwuiNode panel = {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)};
-    static const View alone[] = {{TRIALS_ID_VIEW_UPPER, CONSOLE_BAY_FIGHTER, 0}, {TRIALS_ID_VIEW_PREVIEW, CONSOLE_BAY_PREVIEW, -1}};
+    static const View alone[] = {{TRIALS_ID_VIEW_UPPER, CONSOLE_BAY_FIGHTER, 0}, {MAP_PREVIEW_VIEW, CONSOLE_BAY_PREVIEW, -1}};
     static const View both[] = {{TRIALS_ID_VIEW_UPPER, CONSOLE_BAY_SHARED, 0}, {TRIALS_ID_VIEW_SECOND, CONSOLE_BAY_SHARED_SECOND, 2},
-                                {TRIALS_ID_VIEW_PREVIEW, CONSOLE_BAY_PREVIEW, -1}};
+                                {MAP_PREVIEW_VIEW, CONSOLE_BAY_PREVIEW, -1}};
     static const MwuiCells arena = CONSOLE_BAY_ARENA;
     UI_ScreensPause();
     for (s_trial_fighters = 1; s_trial_fighters <= 2; ++s_trial_fighters) {
@@ -3218,7 +3219,7 @@ static void rest_drawer(float w, float h)
 /** Reads the windows of the page on the 3D: the two fighters and the arena, with no area for one it has not. */
 static void read_views(float w, float h, MwuiRect views[DRAWER_VIEWS])
 {
-    const int ids[DRAWER_VIEWS] = {TRIALS_ID_VIEW_UPPER, TRIALS_ID_VIEW_SECOND, TRIALS_ID_VIEW_PREVIEW};
+    const int ids[DRAWER_VIEWS] = {TRIALS_ID_VIEW_UPPER, TRIALS_ID_VIEW_SECOND, MAP_PREVIEW_VIEW};
     UI_SceneRow row;
     for (int v = 0; v < DRAWER_VIEWS; ++v)
         views[v] = row_of(UI_LAYER_MENU, ids[v], &row) ? (MwuiRect){row.x0 * w, row.y0 * h, row.x1 * w, row.y1 * h} : (MwuiRect){0};

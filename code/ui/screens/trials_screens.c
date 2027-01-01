@@ -16,12 +16,12 @@
 #include "ui/screens/console_page.h"
 #include "ui/screens/console_strap.h"
 #include "ui/screens/map_graph.h"
+#include "ui/screens/map_preview.h"
 #include "ui/screens/notice_page.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/trial_drawer.h"
 #include "ui/screens/trial_drawer_page.h"
 #include "ui/screens/trial_map.h"
-#include "ui/screens/trial_preview.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_screen.h"
@@ -134,12 +134,12 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     pages[TREE_BLACK] = build_black();
     pages[TREE_STEEL] = console[1];
     pages[TREE_BAYS] = build_bays(&catalog);
-    const TrialPreviewWords words = {.name = G_TrialsName(), .mode = G_TrialsMode(), .goal = G_TrialsGoal()};
-    if (words.goal == nullptr) {
+    const MapPreview preview = {.name = G_TrialsName(), .mode = G_TrialsMode(), .goal = G_TrialsGoal(), .picture = MAP_PREVIEW_FLIGHT};
+    if (preview.goal == nullptr) {
         (void)fprintf(stderr, "trials: the trial under the cursor has no preset\n");
         return nullptr;
     }
-    pages[TREE_PREVIEW] = TrialPreview_Build(&words);
+    pages[TREE_PREVIEW] = MapPreview_Build(&preview);
     pages[TREE_SHIELD] = build_shield();
     static_assert((int)TRIAL_MAP_PAGES == (int)TRIAL_TREE_PAGES, "the map of a run takes the pages of the tree");
     int page = TREE_DRAWER, room = 0;

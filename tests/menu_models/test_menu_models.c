@@ -51,6 +51,7 @@
 #include "ui/screens/trial_drawer.h"
 #include "ui/screens/trial_matchup.h"
 #include "ui/screens/trials_screens.h"
+#include "ui/screens/map_preview.h"
 #include "ui/ui_screen.h"
 
 #include "../fake_jobs.h"
@@ -675,6 +676,7 @@ static void check_arena(void) {
     Test_Check(s_waits, "and in the frame that was built before the camera ran");
     Menu_StepArenaView();
     Test_Check(!s_waits, "then the arena stands");
+    Test_Check(over_square(MAP_PREVIEW_VIEW), "in the preview beside the map of Create Match");
     s_releases = 0;
     s_match.level = 2;
     Test_Check(arenas_in(20) == 0 && s_releases == 0 && s_waits, "the bay is glass from the frame the cursor moves on");
@@ -683,7 +685,7 @@ static void check_arena(void) {
     Test_Check(arenas_in(1) == 0 && s_releases == 1, "the mode page before the map page keeps the view");
     s_top = MATCH_SCREEN_OPTIONS;
     s_plays = true;
-    Test_Check(arenas_in(3) == 0 && !s_waits, "the arena stands under the options");
+    Test_Check(arenas_in(3) == 0 && !s_waits && over_square(MATCH_VIEW_ARENA), "the arena stands under the options, which give it the whole window");
     s_top = MATCH_SCREEN_MAPS;
     s_match.level = -1;
     Test_Check(arenas_in(30) == 0 && s_releases == 2 && s_waits, "a Gauntlet shows no arena and lets the last one go");
@@ -767,7 +769,7 @@ static void check_arena(void) {
         for (size_t s = 0; s < sizeof shapes / sizeof shapes[0]; s++) {
             s_width = shapes[s][0];
             s_height = shapes[s][1];
-            Test_Check(arenas_in(1) == 0 && over_square(tree ? TRIALS_ID_VIEW_PREVIEW : TRIALS_ID_VIEW_LOWER), "the arena fills its window at every shape");
+            Test_Check(arenas_in(1) == 0 && over_square(tree ? MAP_PREVIEW_VIEW : TRIALS_ID_VIEW_LOWER), "the arena fills its window at every shape");
         }
         Test_Check(s_upper.model != nullptr && s_lower.model != nullptr && s_upper.model != s_lower.model, "both fighters stand");
     }
@@ -824,7 +826,7 @@ static void check_trial_drawer(void) {
         s_run.seats = maps[m].seats;
         s_top = TRIALS_OWNER_CATALOG;
         tick(40);
-        Test_Check(s_waits && over_square(TRIALS_ID_VIEW_PREVIEW), "the arena loads behind the glass of the preview");
+        Test_Check(s_waits && over_square(MAP_PREVIEW_VIEW), "the arena loads behind the glass of the preview");
         s_plays = true; /* the camera of the arena that was asked for runs */
         tick(3);
         Test_Check(!s_waits, "and shows as soon as it runs, with no drawer out");
@@ -848,7 +850,7 @@ static void check_trial_drawer(void) {
         Test_Check(s_refreshes == 0 && s_slides == 0, "the doors of the page shut before the drawer moves");
         s_settled = true;
         tick(OUT);
-        Test_Check(!s_waits && s_refreshes == OUT && s_slides == 1 && s_lands == 1 && over_square(TRIALS_ID_VIEW_PREVIEW),
+        Test_Check(!s_waits && s_refreshes == OUT && s_slides == 1 && s_lands == 1 && over_square(MAP_PREVIEW_VIEW),
                    "each tick of a slide builds the page, and the arena stays in the preview");
 
         ConsoleFrame_Set(&(ConsoleFrame){.up = true, .narrow = true, .fighters = maps[m].seats});
@@ -887,8 +889,8 @@ static void check_map_views(void) {
     } maps[] = {{1, 1, UI_SELECT_BAYS_RACKED}, {2, 2, UI_SELECT_BAYS_SHARED}, {PLAY_MODE_TRIALS_GRAPH, 1, UI_SELECT_BAYS_WIDE}, {PLAY_MODE_TRIALS_GRAPH, 2, UI_SELECT_BAYS_SHARED}};
     static const struct {
         int page, square;
-    } pages[] = {{TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_PREVIEW}, {PAUSE_PAGE_OPTIONS, TRIALS_ID_VIEW_LOWER},     {TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_PREVIEW},
-                 {TRIALS_OWNER_MATCHUP, TRIALS_ID_VIEW_MATCHUP}, {TRIALS_OWNER_CATALOG, TRIALS_ID_VIEW_PREVIEW}};
+    } pages[] = {{TRIALS_OWNER_CATALOG, MAP_PREVIEW_VIEW}, {PAUSE_PAGE_OPTIONS, TRIALS_ID_VIEW_LOWER},     {TRIALS_OWNER_CATALOG, MAP_PREVIEW_VIEW},
+                 {TRIALS_OWNER_MATCHUP, TRIALS_ID_VIEW_MATCHUP}, {TRIALS_OWNER_CATALOG, MAP_PREVIEW_VIEW}};
     enum { RIVALS = 2, PACK_ARENA = PACK_LEVEL_FIRST };
     s_width = 1920;
     s_height = 1080;

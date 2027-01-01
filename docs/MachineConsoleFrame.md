@@ -60,7 +60,8 @@ Loadout. This is its canonical name in code, comments and docs.
   of a Trials run. `select_screens.c` and `weapon_select.c` fill them.
 - `code/ui/screens/trials_screens.c` and `match_screens.c` place the consoles of their pages.
 - `code/ui/screens/trial_drawer.c` holds how far the drawer is out and how far the map glides. `trial_drawer_page.c` draws it.
-- `code/ui/screens/trial_preview.c` draws the stage under the cursor of a map, and `trial_matchup.c` the matchup.
+- `code/ui/screens/map_preview.c` draws what the cursor of a map stands on, for the maps of the Trials and the map page of Create
+  Match, and `trial_matchup.c` the matchup.
 - `code/ui/screens/console_steel.c` cuts the steel around the bays and builds the edge of a drawer that is away. `console_strap.c` builds the
   straps, paints them out for a plain plate and makes their warm steel. `seat_badge.h` builds the number of a fighter.
 - `code/ui/tests/test_netherscape_page.c` reads the map of The Netherscape by its words and pixels in every window shape.

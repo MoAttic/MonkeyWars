@@ -18,7 +18,7 @@ add_executable(test_trials_whoosh test_trials_whoosh.c
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_map.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_drawer.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_drawer_page.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_preview.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/map_preview.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/mode_words.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/side_window.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"

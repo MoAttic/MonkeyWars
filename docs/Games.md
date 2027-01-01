@@ -21,6 +21,10 @@ on to character select. Continue and the Trials of The Arena never show it.
 
 The match entry screen stands before a match that starts from Create Match or The Gauntlet. It reads ENTERING and the name of the
 place: the arena, RANDOM ARENA or THE GAUNTLET. Any button starts the match. No option turns the screen off.
+On the map page of Create Match the pointer or the cursor chooses an arena, and one press on it leads on. The arena shows at the
+bottom left: its picture, its name, its mode and whether teams play, with how to win over it. RANDOM and GAUNTLET show the emblem
+of the mode.
+
 On a map of the Trials the stage under the pointer or the cursor shows at the bottom left: its arena, its name, its mode and its goal.
 One press on a stage opens its matchup, with your side on the left and the rivals on the right. The match waits for ENTER MATCH, and
 back leads to the map.

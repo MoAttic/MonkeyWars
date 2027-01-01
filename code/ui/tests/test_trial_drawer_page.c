@@ -14,6 +14,7 @@
 #include "ui/archive_art.h"
 #include "ui/mwui_theme.h"
 #include "ui/screens/bay_view.h"
+#include "../screens/map_preview.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/trial_drawer.h"
 #include "ui/screens/trial_drawer_page.h"
@@ -190,10 +191,10 @@ static bool says(const Said *said, const char *const *lines, int count, int whit
  * the goal in gold, one line under the other and all of them whole inside the glass. */
 static void check_preview(const Page *page, const struct Map *map) {
     static const char *const lines[] = {"PROVING GROUNDS", "TEAM BLOOD LUST", "ACQUIRE", "5 CREATURE TAGS"};
-    const MwuiBox *arena = box_of(page, MWUI_VIEWPORT, TRIALS_ID_VIEW_PREVIEW), *second = box_of(page, MWUI_VIEWPORT, TRIALS_ID_VIEW_SECOND);
+    const MwuiBox *arena = box_of(page, MWUI_VIEWPORT, MAP_PREVIEW_VIEW), *second = box_of(page, MWUI_VIEWPORT, TRIALS_ID_VIEW_SECOND);
     MwuiRect game;
     Test_Check(arenas_of(page) == 1 && arena != nullptr && arena->node->floats, "the arena of the stage shows once");
-    Test_Check(UI_ArenaViewportRect(TRIALS_ID_VIEW_PREVIEW, true, page->w, page->h, &game) == MOTECH_OK && same(arena->rect, game), "on the pixels the game draws it on");
+    Test_Check(UI_ArenaViewportRect(MAP_PREVIEW_VIEW, true, page->w, page->h, &game) == MOTECH_OK && same(arena->rect, game), "on the pixels the game draws it on");
     Test_Check((second != nullptr) == (map->fighters == 2) && (second == nullptr || second->rect.y1 < arena->rect.y0), "over it stands the second fighter beside the first");
     const Said said = said_of(page);
     const MwuiRect glass = cells_at(page, (MwuiCells)SIDE_WINDOW_LOWER_CELLS, MWUI_HOLD_LEFT);

@@ -54,6 +54,7 @@
 #include "ui/screens/bay_view.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/honors_screens.h"
+#include "ui/screens/map_preview.h"
 #include "ui/screens/match_heads.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pack_screen.h"
@@ -525,14 +526,15 @@ static bool map_page(int top) {
     return top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
 }
 
-/** Names the square the arena shows in: the preview beside a map of the Trials (trial_preview.h), the middle of a matchup, the lower bay of the
- * options over a map and over a match, or the bay of the match setup, which has no rack. */
+/** Names the square the arena shows in: the preview of a map of the Trials or of Create Match (map_preview.h), the middle of a matchup, the
+ * lower bay of the options over a map and over a match, or the bay of the match options, which has no rack. */
 static int arena_square(void) {
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
     if (s_view_trial && matchup_up()) {
         return TRIALS_ID_VIEW_MATCHUP;
     }
-    if (s_view_trial && map_page(UI_ScreenTop(UI_LAYER_MENU))) {
-        return TRIALS_ID_VIEW_PREVIEW;
+    if ((s_view_trial && map_page(top)) || top == MATCH_SCREEN_MAPS) {
+        return MAP_PREVIEW_VIEW;
     }
     return s_view_trial || s_flight.camera != nullptr ? TRIALS_ID_VIEW_LOWER : MATCH_VIEW_ARENA;
 }

@@ -42,6 +42,7 @@
 #include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
+#include "ui/screens/map_preview.h"
 #include "ui/ui_screen.h"
 #include "qcommon/com_format.h"
 
@@ -599,7 +600,7 @@ static void mission_tree(void) {
     for (int i = 0; i < pair; ++i) {
         const int id = boxes[i].node->id;
         if (id == TRIALS_ID_VIEW_UPPER || id == TRIALS_ID_VIEW_SECOND) fighter[id == TRIALS_ID_VIEW_SECOND] = boxes[i].rect;
-        if (id == TRIALS_ID_VIEW_PREVIEW) arena = boxes[i].rect;
+        if (id == MAP_PREVIEW_VIEW) arena = boxes[i].rect;
         if (!boxes[i].focusable || id < TRIALS_ID_LEVEL_FIRST) continue;
         const MwuiRect at = boxes[i].rect, one = alone[id - TRIALS_ID_LEVEL_FIRST];
         full += fabsf(at.y0 / 1080.0f - one.y0 / 960.0f) < 0.002f && fabsf(at.y1 / 1080.0f - one.y1 / 960.0f) < 0.002f &&

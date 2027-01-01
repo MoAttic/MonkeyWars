@@ -65,7 +65,6 @@ enum {
     TRIALS_ID_INVENTORY = 13, /* in the drawer of a run: opens the items over the map */
     TRIALS_ID_CONSOLE = 15,   /* the steel that takes the pointer from what lies under it and does nothing */
     TRIALS_ID_PULL = 16,      /* the strap of a run: slides the drawer out and in */
-    TRIALS_ID_VIEW_PREVIEW = 17, /* the window on the arena of the stage under the cursor, over its words (trial_preview.h) */
     TRIALS_ID_VIEW_MATCHUP = 18, /* the window on the arena between the two consoles of the matchup */
     TRIALS_ID_LEVEL_FIRST = 100,
     TRIALS_ID_LIST_FIRST = 1000, /* plus the place in the list of the Trials */

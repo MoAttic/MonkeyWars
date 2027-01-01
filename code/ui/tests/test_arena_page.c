@@ -19,9 +19,11 @@
 #include "input/tests/in_test_support.h"
 #include "motech/engine.h"
 #include "ui_test_pack.h"
+#include "../screens/map_preview.h"
 #include "../screens/match_ids.h"
 #include "../ui_scene.h"
 #include "../screens/match_heads.h"
+#include "../screens/bay_view.h"
 #include "../screens/side_window.h"
 #include "../screens/mode_words.h"
 #include "../screens/steel_square.h"
@@ -305,14 +307,16 @@ static void check_mode_steps(const UI_Assets *assets) {
 }
 
 /** Checks that some words stand in each window and that every glyph of the console keeps to the room of its window. The thin font of the
- * cartridge has ink in the middle six of the nine rows of its line, and the cell of the fixture is two rows higher than its line. */
-static void check_window_words(const char *page, bool lower_words) {
+ * cartridge has ink in the middle six of the nine rows of its line, and the cell of the fixture is two rows higher than its line. The words of
+ * a preview stand lower than the room of their window, on its glass. */
+static void check_window_words(const char *page, bool lower_words, bool preview) {
     int found[SIDE_WINDOWS] = {0};
     Test_Check(s_window_count > 0 && s_window_count < MAX_WINDOW_GLYPHS, "the console has words");
     for (int i = 0; i < s_window_count; i++) {
         const MwuiRect *at = &s_window_words[i];
         const SideWindow window = at->y0 > 0.5f * FRAME_H ? SIDE_WINDOW_LOWER : SIDE_WINDOW_UPPER;
-        const MwuiCells room = SideWindow_Room(window);
+        const bool glass = preview && window == SIDE_WINDOW_LOWER;
+        const MwuiCells room = glass ? (MwuiCells)SIDE_WINDOW_LOWER_CELLS : SideWindow_Room(window);
         const bool across = at->x0 >= s_page_left + room.x * CELL - 1.0f && at->x1 <= s_page_left + (room.x + room.w) * CELL + 1.0f;
         const float line = (at->y1 - at->y0) * (float)FONT_LINE / (float)GLYPH_CELL;
         const bool down = at->y0 + line / 6.0f >= room.y * CELL - 1.0f && at->y0 + line * 5.0f / 6.0f <= (room.y + room.h) * CELL + 1.0f;
@@ -336,15 +340,15 @@ static void check_windows(const UI_Assets *assets) {
             match->mode.title = match->mode.goal = match->options.mode = titles[m];
             match->record = (MatchRecord){UINT32_MAX, UINT32_MAX, 120, 88};
             draw_page(assets, MATCH_SCREEN_MODE, widths[i]);
-            check_window_words("mode page", true);
+            check_window_words("mode page", true, false);
             match->entry = MATCH_ENTRY_RANDOM;
             draw_page(assets, MATCH_SCREEN_MAPS, widths[i]);
-            check_window_words("map page", true);
+            check_window_words("map page", true, false);
             draw_page(assets, MATCH_SCREEN_OPTIONS, widths[i]);
-            check_window_words("match options", true);
+            check_window_words("match options", true, false);
             match->entry = MATCH_ENTRY_ARENA;
             draw_page(assets, MATCH_SCREEN_MAPS, widths[i]);
-            check_window_words("map page on an arena", false);
+            check_window_words("map page on an arena", true, true);
         }
     }
 }
@@ -355,9 +359,9 @@ static void check_record(const UI_Assets *assets) {
     Match_StateGet()->record = (MatchRecord){.matches = UINT32_MAX, .wins = 7, .kills = 120, .deaths = 88};
     for (size_t i = 0; i < sizeof k_widths / sizeof k_widths[0]; i++) {
         draw_page(assets, MATCH_SCREEN_MODE, k_widths[i]);
-        Test_Check(!has_node(MATCH_VIEW_ARENA), "the mode page shows no arena");
+        Test_Check(!has_node(MAP_PREVIEW_VIEW), "the mode page shows no arena");
         draw_page(assets, MATCH_SCREEN_MAPS, k_widths[i]);
-        Test_Check(has_node(MATCH_VIEW_ARENA), "which the map page does");
+        Test_Check(has_node(MAP_PREVIEW_VIEW), "which the map page does");
     }
 }
 
@@ -452,6 +456,21 @@ static void point_at(int id) {
     Test_Check(UI_ScreenPointer(&event, 1920.0f, FRAME_H) == MOTECH_OK, "the pointer is taken");
 }
 
+/** Tells whether the window on the flight lies on the pixels the game draws it on. */
+static bool flight_in_place(float w) {
+    UI_SceneRow rows[MAX_IDS];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
+    MwuiRect game;
+    Test_Check(UI_ArenaViewportRect(MAP_PREVIEW_VIEW, false, w, FRAME_H, &game) == MOTECH_OK, "the preview has its square");
+    for (int i = 0; i < count; i++) {
+        if (rows[i].id == MAP_PREVIEW_VIEW) {
+            return fabsf(rows[i].x0 * w - game.x0) <= 1.0f && fabsf(rows[i].x1 * w - game.x1) <= 1.0f &&
+                   fabsf(rows[i].y0 * FRAME_H - game.y0) <= 1.0f && fabsf(rows[i].y1 * FRAME_H - game.y1) <= 1.0f;
+        }
+    }
+    return false;
+}
+
 /** The pointer brings the cursor to an arena, whose name, mode and teams stand under its flight, with how to win over them and no name at the
  * foot of the glass. */
 static void check_hover(const UI_Assets *assets) {
@@ -472,6 +491,7 @@ static void check_hover(const UI_Assets *assets) {
         Test_Check(window_says(true, words, 3), "under the flight stand the name, the mode and the teams");
         Test_Check(window_says(false, goal, 4), "over them stands how to win");
         Test_Check(s_foot_glyphs == 0, "the name stands nowhere else");
+        Test_Check(flight_in_place(widths[i]), "the flight is where the game draws it");
     }
 }
 
@@ -840,7 +860,7 @@ static void check_emblem(const UI_Assets *assets) {
         Test_Check(!totems || (s_totem_box.x0 >= 18.0f * CELL - 1.0f && s_totem_box.x1 <= 84.0f * CELL + 1.0f &&
                                s_totem_box.y0 >= 128.0f * CELL - 1.0f && s_totem_box.y1 <= 207.0f * CELL + 1.0f),
                    "inside the lower bay");
-        Test_Check(!has_node(MATCH_VIEW_ARENA), "with no window on an arena beside it");
+        Test_Check(!has_node(MAP_PREVIEW_VIEW), "with no window on an arena beside it");
         int named = 0;
         for (int i = 0; i < s_window_count; i++) {
             named += s_window_words[i].y0 > 180.0f * CELL;
@@ -856,7 +876,7 @@ static void check_emblem(const UI_Assets *assets) {
         Match_StateGet()->entry = MATCH_ENTRY_ARENA;
         Test_Check(UI_ScreenRefresh(MATCH_SCREEN_MAPS) == MOTECH_OK, "another entry is chosen");
         draw_totem(assets);
-        Test_Check(UI_MatchEmblemShare() == 0.0f && s_totem_quads == 0 && has_node(MATCH_VIEW_ARENA), "an arena has its window and no emblem");
+        Test_Check(UI_MatchEmblemShare() == 0.0f && s_totem_quads == 0 && has_node(MAP_PREVIEW_VIEW), "an arena has its window and no emblem");
     }
     s_totem = nullptr;
     MwuiRect box;

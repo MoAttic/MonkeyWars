@@ -26,6 +26,7 @@
 #include "ui/screens/select_state.h"
 #include "ui/screens/trial_drawer.h"
 #include "ui/screens/trials_screens.h"
+#include "ui/screens/map_preview.h"
 #include "ui/ui_screen.h"
 
 #include <stdio.h>
@@ -542,14 +543,14 @@ static void clicks_reach_the_list(void) {
             const float w = sizes[s][0], h = sizes[s][1];
             TrialDrawer_Shut();
             lay_out(&page, w, h, 0);
-            Test_Check(has_view(&page, TRIALS_ID_VIEW_PREVIEW) && has_view(&page, TRIALS_ID_VIEW_SECOND) == (seats == 2),
+            Test_Check(has_view(&page, MAP_PREVIEW_VIEW) && has_view(&page, TRIALS_ID_VIEW_SECOND) == (seats == 2),
                        "the lower window shows the arena of the room, and a second fighter stands beside the first");
             TrialDrawer_Show();
             for (int tick = 0; TrialDrawer_Step(1.0 / 60.0, mwui_square_columns(w, h, &every)).moved; tick++) {
                 Test_Check(tick < 300, "the drawer comes to rest");
             }
             lay_out(&page, w, h, 0);
-            Test_Check(has_view(&page, TRIALS_ID_VIEW_PREVIEW), "and it still does with the drawer out");
+            Test_Check(has_view(&page, MAP_PREVIEW_VIEW), "and it still does with the drawer out");
             for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
                 const MwuiRect at = row_of(&page, ids[i])->rect;
                 Test_Check(at.x0 >= 0.0f && at.x1 <= w && at.y0 >= 0.0f && at.y1 <= h, "a row stands in the window");

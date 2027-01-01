@@ -76,7 +76,7 @@ typedef struct BayUnits {
 
 /**
  * Answers where the square with the arena lies on a page.
- * @param node_id MATCH_VIEW_ARENA, TRIALS_ID_VIEW_LOWER, TRIALS_ID_VIEW_PREVIEW, TRIALS_ID_VIEW_MATCHUP or PAUSE_VIEW_NOTICE_ARENA.
+ * @param node_id MATCH_VIEW_ARENA, TRIALS_ID_VIEW_LOWER, MAP_PREVIEW_VIEW, TRIALS_ID_VIEW_MATCHUP or PAUSE_VIEW_NOTICE_ARENA.
  * @param narrow Whether the bays of the console keep the width of the cartridge. The one between two consoles reads it not.
  * @param target_w Width of the render target in pixels.
  * @param target_h Height of the render target in pixels.

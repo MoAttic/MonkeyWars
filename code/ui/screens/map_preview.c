@@ -1,16 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The stage under the cursor of a map of the Trials. See trial_preview.h.
+ * @module What the cursor of a map stands on. See map_preview.h.
  */
-#include "ui/screens/trial_preview.h"
+#include "ui/screens/map_preview.h"
 
-#include <math.h>
 #include <stdbool.h>
 #include <string.h>
 
 #include "qcommon/com_format.h"
 #include "ui/screens/side_window.h"
-#include "ui/screens/trials_screens.h"
 
 /** The most lines of the name, of the mode, of the goal and of all of them, and the bytes of a line as a literal key. */
 enum { NAME_LINES = 1, MODE_LINES = 1, GOAL_LINES = 2, LINES_MOST = NAME_LINES + MODE_LINES + GOAL_LINES, LINE_BYTES = 66 };
@@ -79,15 +77,15 @@ static void add_words(const char *words, int most, Lines *lines) {
     }
 }
 
-/** Adds the words under the flight, one line under the other at one pitch: the name, then the gold lines, which are as large as each other. */
-static void add_lines(SideWindowPage *page, const TrialPreviewWords *words) {
+/** Adds the words under the picture, one line under the other at one pitch: the name, then the gold lines, which are as large as each other. */
+static void add_lines(SideWindowPage *page, const MapPreview *preview) {
     static Lines lines;
     const char *keys[LINES_MOST];
     lines.count = 0;
-    add_words(words->name, NAME_LINES, &lines);
+    add_words(preview->name, NAME_LINES, &lines);
     const int white = lines.count;
-    add_words(words->mode, MODE_LINES, &lines);
-    add_words(words->goal, GOAL_LINES, &lines);
+    add_words(preview->mode, MODE_LINES, &lines);
+    add_words(preview->goal, GOAL_LINES, &lines);
     if (lines.count == 0) {
         return;
     }
@@ -107,13 +105,29 @@ static void add_lines(SideWindowPage *page, const TrialPreviewWords *words) {
     }
 }
 
-MwuiNode TrialPreview_Build(const TrialPreviewWords *words) {
+/** Adds the picture over the words, on the black that is behind all of the window. */
+static void add_picture(SideWindowPage *page, const MapPreview *preview) {
+    page->window = SIDE_WINDOW_PREVIEW;
+    switch (preview->picture) {
+    case MAP_PREVIEW_FLIGHT:
+        SideWindow_AddArena(page, MAP_PREVIEW_VIEW);
+        break;
+    case MAP_PREVIEW_PLAN:
+        SideWindow_AddGlass(page);
+        SideWindow_Add(page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = preview->plan, .fit = MWUI_FIT_CONTAIN, .cells = CONSOLE_BAY_PREVIEW});
+        break;
+    case MAP_PREVIEW_SHUTTER:
+        SideWindow_AddShutter(page);
+        break;
+    }
+    page->window = SIDE_WINDOW_LOWER;
+}
+
+MwuiNode MapPreview_Build(const MapPreview *preview) {
     static SideWindowPage page;
     SideWindow_Begin(&page, SIDE_WINDOW_LOWER);
     SideWindow_AddBlack(&page);
-    page.window = SIDE_WINDOW_PREVIEW; /* the flight has the upper part of the window and the words the rest */
-    SideWindow_AddArena(&page, TRIALS_ID_VIEW_PREVIEW);
-    page.window = SIDE_WINDOW_LOWER;
-    add_lines(&page, words);
+    add_picture(&page, preview);
+    add_lines(&page, preview);
     return SideWindow_Page(&page);
 }

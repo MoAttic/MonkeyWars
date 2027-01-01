@@ -10,6 +10,7 @@
 #include "motech/status.h"
 #include "ui/bay_extra.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/map_preview.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/trial_matchup.h"
@@ -44,7 +45,7 @@ int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_
     } squares[] = {{MATCH_VIEW_ARENA, CONSOLE_BAY_ARENA, false},
                    {TRIALS_ID_VIEW_LOWER, CONSOLE_BAY_ARENA, true},
                    {PAUSE_VIEW_NOTICE_ARENA, CONSOLE_BAY_ARENA, true},
-                   {TRIALS_ID_VIEW_PREVIEW, CONSOLE_BAY_PREVIEW, false}};
+                   {MAP_PREVIEW_VIEW, CONSOLE_BAY_PREVIEW, false}};
     if (node_id == TRIALS_ID_VIEW_MATCHUP) {
         return BayView_Box(&k_matchup_arena, target_w, target_h, out);
     }

@@ -91,7 +91,7 @@ target_include_directories(${target} BEFORE PRIVATE "${CMAKE_CURRENT_BINARY_DIR}
 target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(${target} PRIVATE glInvalidateFramebuffer=Test_InvalidateFramebuffer)
 target_compile_options(${target} PRIVATE -UMOTECH_PROFILE -DMOTECH_PROFILE=1)
-target_link_libraries(${target} PRIVATE rw_engine ${RAGE_SDL_TARGET} "${RAGE_GLESV2_HOST}")
+target_link_libraries(${target} PRIVATE rw_engine motech_frame_budget ${RAGE_SDL_TARGET} "${RAGE_GLESV2_HOST}")
 rw_warnings(${target})
 add_test(NAME device_budget_gles3 COMMAND ${target})
 get_test_property(device_pictures_gles3 ENVIRONMENT budget_environment)

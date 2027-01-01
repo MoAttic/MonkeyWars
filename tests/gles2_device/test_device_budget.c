@@ -5,8 +5,10 @@
  * no texture, reads nothing back, draws each batch once and the body once more for its shadow, and drops its depth. The numbers
  * do not depend on the speed of the machine.
  *
- * The device is compiled into this program with the profiler marks on, whatever the build, and this unit takes the marks.
+ * The device is compiled into this program with the profiler marks on, whatever the build, and this unit sends the marks to the
+ * frame meter of MoTech, which holds each frame to the budget.
  */
+#include "motech/frame_budget.h"
 #include "motech/profiler.h"
 #include "motech/shadow.h"
 #include "motech/status.h"
@@ -18,15 +20,23 @@
 #include <GLES3/gl3.h>
 #include <SDL3/SDL_video.h>
 #include <string.h>
+#include <time.h>
 
 enum { WIDTH = 320, HEIGHT = 240, FRAMES = 4, IMAGE = 8 };
 enum { FLOOR, BODY, FENCE, BAR, PASSES };
 enum { FAR_LAMPS = 60 };
 
-static uint64_t counted[MOTECH_PROFILE_COUNTER_COUNT];
+static MoTechFrameMeter *meter;
 static unsigned dropped; /* framebuffers whose depth was dropped */
 
-void motech_profile_count(uint32_t counter, uint64_t amount) { counted[counter] += amount; }
+void motech_profile_count(uint32_t counter, uint64_t amount) {
+    const MoTechProfilerApi *api = motech_frame_meter_api(meter);
+    api->count(api->self, counter, amount);
+}
+void motech_profile_frame_end(void) {
+    const MoTechProfilerApi *api = motech_frame_meter_api(meter);
+    api->frame_end(api->self);
+}
 void motech_profile_zone_begin(const MoTechProfileSite *site) { (void)site; }
 void motech_profile_zone_end(const MoTechProfileSite *site) { (void)site; }
 void motech_profile_arena(const MoTechProfileSite *site, uint64_t used, uint64_t capacity) {
@@ -35,8 +45,40 @@ void motech_profile_arena(const MoTechProfileSite *site, uint64_t used, uint64_t
     (void)capacity;
 }
 void motech_profile_gpu_time(uint64_t ns) { (void)ns; }
-void motech_profile_frame_end(void) {}
 void motech_profile_stack(const void *stack) { (void)stack; }
+
+static uint64_t cpu_ns(void) { return (uint64_t)clock() * (1000000000u / CLOCKS_PER_SEC); }
+
+/** A meter with the budget of a frame of the room. Its times have no limit, since the GPU of a test machine is often software. */
+static void make_meter(uint32_t samples) {
+    MoTechFrameMeterConfig config = {.table = MOTECH_TABLE_HEADER(MoTechFrameMeterConfig),
+                                     .budget = motech_frame_budget_unlimited(),
+                                     .wall_ns = Sys_Nanoseconds,
+                                     .cpu_ns = cpu_ns};
+    config.budget.of[MOTECH_PROFILE_PIPELINE_CREATES] = 0;
+    config.budget.of[MOTECH_PROFILE_READBACKS] = 0;
+    config.budget.of[MOTECH_PROFILE_TEXTURE_BYTES] = 0;
+    config.budget.of[MOTECH_PROFILE_DRAWS] = PASSES + 1;  /* each batch once, and the body once for its shadow */
+    config.budget.of[MOTECH_PROFILE_PASSES] = PASSES + 1; /* those of the list and the shadow pass */
+    config.budget.of[MOTECH_PROFILE_TARGET_BINDS] = 2;    /* the shadow atlas and the picture */
+    config.budget.of[MOTECH_PROFILE_COPIES] = samples > 1 ? 1 : 0;
+    config.budget.of[MOTECH_PROFILE_PIPELINE_CHANGES] = 4; /* the lit, the combiner, the fence and the flat program */
+    motech_frame_meter_destroy(meter);
+    meter = nullptr;
+    Test_Check(motech_frame_meter_create(&config, &meter) == MOTECH_OK, "the frame meter is made");
+}
+
+/** Every frame so far was in the budget, and each drew all there is. */
+static void in_budget(void) {
+    MoTechFrameReport report;
+    char line[512];
+    const int status = motech_frame_meter_result(meter, &report);
+    Test_Check(motech_frame_report_text(&report, line, sizeof line) == MOTECH_OK, "the report fits a line");
+    (void)printf("%s\n", line);
+    Test_Check(status == MOTECH_OK, line);
+    Test_Check(report.peak.of[MOTECH_PROFILE_DRAWS] == PASSES + 1, "no draw is lost");
+    Test_Check(dropped == report.frames, "each picture drops its depth");
+}
 
 /* The build sends the device's glInvalidateFramebuffer here (CMakeLists.txt). */
 void GL_APIENTRY glInvalidateFramebuffer(GLenum target, GLsizei count, const GLenum *attachments) {
@@ -101,7 +143,7 @@ static R_Pass quad_pass(int which, const R_LightSet *lights, uint32_t compare) {
     return pass;
 }
 
-/** One frame, and its picture, freed with Sys_FreeCapture. The counters hold the draw alone. */
+/** One frame, and its picture, freed with Sys_FreeCapture. The meter judges the draw alone. */
 static unsigned char *draw_frame(const R_LightSet *lights, uint32_t compare) {
     static const float black[4] = {0, 0, 0, 1};
     R_CommandList list = {0};
@@ -110,34 +152,15 @@ static unsigned char *draw_frame(const R_LightSet *lights, uint32_t compare) {
         const R_Pass pass = quad_pass(which, lights, which == FENCE ? (uint32_t)R_ALPHA_COMPARE_NONE + 1u : compare);
         Test_Check(R_SubmitPass(&list, &pass), "a pass is valid");
     }
-    memset(counted, 0, sizeof counted);
-    dropped = 0;
+    motech_frame_meter_play(meter, true);
     Test_Check(Sys_Render(&list), "the frame is drawn");
-    uint64_t kept[MOTECH_PROFILE_COUNTER_COUNT];
-    memcpy(kept, counted, sizeof kept);
+    motech_profile_frame_end();
+    motech_frame_meter_play(meter, false); /* the read of the picture belongs to the test */
     unsigned char *rgb = nullptr;
     uint32_t width = 0, height = 0;
     Test_Check(Sys_Present() && Sys_CaptureFrameToMemory(&rgb, &width, &height), "the frame is shown and read back");
-    memcpy(counted, kept, sizeof counted);
     R_Free(&list);
     return rgb;
-}
-
-static void exactly(MoTechProfileCounter counter, uint64_t want, const char *what) {
-    (void)printf("%-52s %llu of %llu\n", what, (unsigned long long)counted[counter], (unsigned long long)want);
-    Test_Check(counted[counter] == want, what);
-}
-
-static void frame_costs(uint32_t samples) {
-    exactly(MOTECH_PROFILE_PIPELINE_CREATES, 0, "a frame in play makes no program");
-    exactly(MOTECH_PROFILE_READBACKS, 0, "a frame in play reads nothing back");
-    exactly(MOTECH_PROFILE_TEXTURE_BYTES, 0, "a frame in play uploads no texture");
-    exactly(MOTECH_PROFILE_DRAWS, PASSES + 1, "each batch draws once, and the body once for its shadow");
-    exactly(MOTECH_PROFILE_PASSES, PASSES + 1, "the passes of the list and the shadow pass");
-    exactly(MOTECH_PROFILE_TARGET_BINDS, 2, "the shadow atlas and the picture are bound once each");
-    exactly(MOTECH_PROFILE_COPIES, samples > 1 ? 1 : 0, "only a multisampled picture is resolved");
-    exactly(MOTECH_PROFILE_PIPELINE_CHANGES, 4, "the lit, the combiner, the fence and the flat program, once each");
-    Test_Check(dropped == 1, "the depth of the picture is dropped");
 }
 
 int main(void) {
@@ -148,8 +171,17 @@ int main(void) {
     make_quad(corners[BODY], -20, -20, 20, 20, 40);
     make_quad(corners[FENCE], 40, -80, 80, -40, 60);
     make_quad(corners[BAR], -90, 70, 0, 80, 80);
+    /* A device that opens in play makes its programs there, and the budget refuses that. */
+    make_meter(1);
+    motech_frame_meter_play(meter, true);
     Test_Check(Sys_Init(&config) && Sys_SetRenderSize(WIDTH, HEIGHT), "the device opens offscreen");
-    Test_Check(counted[MOTECH_PROFILE_PIPELINE_CREATES] > 0, "the programs are made when the device opens");
+    motech_profile_frame_end();
+    MoTechFrameReport opening;
+    Test_Check(motech_frame_meter_result(meter, &opening) == MOTECH_ERR_FULL &&
+                   (opening.over & 1u << MOTECH_PROFILE_PIPELINE_CREATES) != 0,
+               "a program that is made in play breaks the budget");
+    make_meter(1);
+    dropped = 0;
     const R_Pass first = quad_pass(FLOOR, nullptr, R_ALPHA_COMPARE_NONE);
     Test_Check(Sys_SetRenderResources(&first.mesh), "the texture uploads");
 
@@ -173,7 +205,6 @@ int main(void) {
     for (int frame = 0; frame < FRAMES; ++frame) {
         Sys_FreeCapture(solid);
         solid = draw_frame(&lights, R_ALPHA_COMPARE_NONE);
-        frame_costs(1);
     }
     /* The programs without a discard give the picture of those with one. */
     unsigned char *compared = draw_frame(&lights, (uint32_t)R_ALPHA_COMPARE_NONE + 1u);
@@ -193,8 +224,12 @@ int main(void) {
     Sys_FreeCapture(solid);
     Sys_FreeCapture(crowded);
     Test_Check(Sys_SetMsaa(4), "the device takes four samples");
+    in_budget();
+    make_meter(4);
+    dropped = 0;
     Sys_FreeCapture(draw_frame(&lights, R_ALPHA_COMPARE_NONE));
-    frame_costs(4);
+    in_budget();
     Sys_Shutdown();
+    motech_frame_meter_destroy(meter);
     return EXIT_SUCCESS;
 }

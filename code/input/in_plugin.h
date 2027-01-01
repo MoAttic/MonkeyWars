@@ -105,6 +105,8 @@ enum { IN_POINTER_QUEUE = 64 };
  */
 size_t IN_DrainPointerEvents(MoTechPointerEvent *out, size_t capacity);
 
+union SDL_Event;
+
 /**
  * Lets finger taps press rows through the menu pointer, or shuts that again. Only the support screen turns it on, so every
  * other menu stays without touch. Shutting it forgets a tap in progress.

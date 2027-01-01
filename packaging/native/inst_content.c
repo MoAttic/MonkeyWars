@@ -270,7 +270,9 @@ static int content_open(void *self, const char *path, MoTechArchiveSource *out)
     if (!rom) return MOTECH_ERR_NOMEM;
     const int n = snprintf(rom->path, sizeof rom->path, "%s", path);
     if (n > 0 && (size_t)n < sizeof rom->path) rom->file = fopen(path, "rb");
-    if (!rom->file || !rom_look(rom) || (!is_rage_wars(content->setup.game, rom) && !rom_name_mod(rom))) {
+    bool good = rom->file && rom_look(rom);
+    if (good && !is_rage_wars(content->setup.game, rom)) good = rom_name_mod(rom);
+    if (!good) {
         rom_close(rom);
         return MOTECH_ERR_IO;
     }

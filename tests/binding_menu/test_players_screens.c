@@ -146,7 +146,8 @@ static void pages_register_and_build(void)
 }
 
 /**
- * The hub lists its three pages and Go Back, and the reset confirmation starts on No.
+ * The hub lists its four pages and Go Back, with Gamepad grey while no controller is connected, and the reset confirmation
+ * starts on No.
  */
 static void hub_and_reset_rows(void)
 {
@@ -165,7 +166,10 @@ static void hub_and_reset_rows(void)
         TEST_CHECK(at < 5 && root->children[i].id == rows[at].id && !strcmp(words(root->children[i].text_key), rows[at].text));
         ++at;
     }
-    TEST_CHECK(at == 5);
+    TEST_CHECK(at == 5 && find(root, PLAYERS_ID_GAMEPAD)->disabled);
+    const UI_ScreenDef *hub = Players_ScreenDef(PLAYERS_SCREEN_HUB);
+    int grey = PLAYERS_ID_GAMEPAD;
+    TEST_CHECK(hub->build(hub->state, &grey) != nullptr && grey == PLAYERS_ID_KEYBOARD);
     root = build(PLAYERS_SCREEN_RESET, &focus);
     TEST_CHECK(focus == PLAYERS_ID_NO && root->child_count == 3 && root->children[1].id == PLAYERS_ID_YES &&
                root->children[2].id == PLAYERS_ID_NO && !strcmp(words("reset.title"), "RESET BINDINGS?"));
@@ -225,7 +229,7 @@ static void pages_share_their_gaps(void)
     static const struct {
         int owner, head, actions;
     } pages[] = {{PLAYERS_SCREEN_HUB, -1, 1},      {PLAYERS_SCREEN_SELECT, 1, 1},   {PLAYERS_SCREEN_KEYBOARD, -1, 1},
-                 {PLAYERS_SCREEN_BINDINGS, 2, 2}, {PLAYERS_SCREEN_RESET, -1, 0}, {PLAYERS_SCREEN_GAMEPAD, -1, 1}};
+                 {PLAYERS_SCREEN_BINDINGS, 2, 2}, {PLAYERS_SCREEN_RESET, -1, 0}, {PLAYERS_SCREEN_GAMEPAD, 2, 2}};
     int wrong = 0;
     for (size_t i = 0; i < sizeof pages / sizeof pages[0]; ++i)
         wrong += wrong_gaps(pages[i].owner, pages[i].head, pages[i].actions, 0) != 0;
@@ -445,8 +449,8 @@ static void hud_layout_is_a_cvar(void)
 }
 
 /**
- * With one player plugged in, Controllers offers that player and the seat above, and Key Bindings offers no turn. A
- * second pad opens the next seat and its own device page.
+ * With one player plugged in, Controllers offers that player and the seat above, and Key Bindings offers no turn. A pad opens the
+ * next seat and the Gamepad page, whose controller is apart from the player of the other pages.
  */
 static void players_offered(void)
 {
@@ -462,9 +466,6 @@ static void players_offered(void)
     root = build(PLAYERS_SCREEN_SELECT, &focus);
     TEST_CHECK(!find(root, PLAYERS_ID_PLUGGED)->disabled && find(root, PLAYERS_ID_INPUT)->disabled);
     TEST_CHECK(!strcmp(words("select.plugged.value"), "OFF") && !strcmp(words("select.input.value"), "NONE"));
-    check_page(PLAYERS_SCREEN_GAMEPAD);
-    TEST_CHECK(Players_Device() == PLAYERS_DEVICE_NONE && Players_DeviceRows() == 0 &&
-               !strcmp(words("device.name"), "NO DEVICE ASSIGNED"));
     /* A page that does not offer the player goes back to one it does. */
     (void)build(PLAYERS_SCREEN_BINDINGS, &focus);
     TEST_CHECK(Players_Player() == 0);
@@ -474,8 +475,13 @@ static void players_offered(void)
     TEST_CHECK(find(root, PLAYERS_ID_PLAYER)->kind == MWUI_TABS);
     Players_PlayerTurn(PLAYERS_SCREEN_BINDINGS, 1);
     TEST_CHECK(Players_Player() == 1);
+    TEST_CHECK(!find(build(PLAYERS_SCREEN_HUB, &focus), PLAYERS_ID_GAMEPAD)->disabled);
     check_page(PLAYERS_SCREEN_GAMEPAD);
-    TEST_CHECK(Players_Device() == PLAYERS_DEVICE_PAD && Players_DeviceRows() == 11);
+    TEST_CHECK(Players_Device() == PLAYERS_DEVICE_PAD && Players_DeviceRows() == 11 && Players_DeviceSeat() == 1 &&
+               !strcmp(words("pad.name"), "GAMEPAD"));
+    root = build(PLAYERS_SCREEN_GAMEPAD, &focus);
+    TEST_CHECK(focus == PLAYERS_ID_PAD && find(root, PLAYERS_ID_PAD)->kind == MWUI_BUTTON && find(root, PLAYERS_ID_APPLY)->disabled &&
+               !find(root, PLAYERS_ID_PLAYER));
     const UI_ScreenDef *def = Players_ScreenDef(PLAYERS_SCREEN_GAMEPAD);
     for (int row = 0; row < Players_DeviceRows(); ++row) {
         const int tune = Players_DeviceTune(row);
@@ -491,7 +497,7 @@ static void players_offered(void)
     int bars = 0;
     int shown = 0;
     for (int tab = 0; tab < 2; ++tab) {
-        TEST_CHECK(wrong_gaps(PLAYERS_SCREEN_GAMEPAD, 3, 1, tab ? 2 : 0) == 0);
+        TEST_CHECK(wrong_gaps(PLAYERS_SCREEN_GAMEPAD, 2, 2, tab ? 2 : 0) == 0);
         root = build(PLAYERS_SCREEN_GAMEPAD, &focus);
         for (int row = 0; row < Players_DeviceRows(); ++row) {
             char key[24];

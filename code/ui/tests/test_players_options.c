@@ -151,7 +151,8 @@ void G_MenuClosed(int owner)
 static const UI_ScreenDef *g_def;
 
 /**
- * Gives the words of the page, with a fixed level for every value so the test needs no cvar.
+ * Gives the words of the page, with a fixed level for every value so the test needs no cvar, and the longest name a controller
+ * shows.
  * @param user the screen state
  * @param key the text key
  * @return the words
@@ -160,6 +161,8 @@ static const char *words(void *user, const char *key)
 {
     if (strncmp(key, "device.value.", 13) == 0)
         return "100";
+    if (strcmp(key, "pad.name") == 0)
+        return "WIRELESS GAMEPAD DONGLES 8";
     return g_def->text(user, key);
 }
 
@@ -419,17 +422,18 @@ static void check_names(const UI_Assets *assets, const MwuiTheme *theme)
 }
 
 /**
- * Checks that room stands between the last setting of a device page and BACK.
+ * Checks that room stands between the last setting of a device page and its actions, which end in BACK.
+ * @param actions The number of actions.
  */
-static void check_margin(void)
+static void check_margin(int actions)
 {
     int focus = 0;
     const MwuiNode *root = g_def->build(g_def->state, &focus);
-    Test_Check(root && root->child_count > 2, "the device tree builds");
+    Test_Check(root && root->child_count > actions + 1, "the device tree builds");
     const MwuiNode *back = &root->children[root->child_count - 1];
-    const MwuiNode *gap = &root->children[root->child_count - 2];
+    const MwuiNode *gap = &root->children[root->child_count - 1 - actions];
     Test_Check(back->id == PLAYERS_ID_BACK && gap->kind == MWUI_SPACER && gap->min_h >= MWUI_ACTIONS_GAP,
-               "a bottom margin stands above BACK");
+               "a bottom margin stands above the actions");
 }
 
 int main(void)
@@ -468,15 +472,14 @@ int main(void)
     Test_Check(g_def != nullptr, "the mouse and keyboard screen is registered");
     check_page(assets, theme, MWUI_SUBPAGE_W);
     Test_Check(Players_Device() == PLAYERS_DEVICE_KEYBOARD, "it shows the keyboard and mouse of the first player");
-    check_margin();
-    /* The second player plays on a pad, whose page has the slider and the longest labels. */
-    Test_Check(IN_ScriptPad(1, 0, 0, 0) == MOTECH_OK, "the second player has a pad");
+    check_margin(1);
+    /* The Gamepad page has the slider, the longest labels and, with two controllers, the arrows around a name. */
+    Test_Check(IN_ScriptPad(1, 0, 0, 0) == MOTECH_OK && IN_ScriptPad(2, 0, 0, 0) == MOTECH_OK, "two players have a pad");
     g_def = Players_ScreenDef(PLAYERS_SCREEN_GAMEPAD);
     Test_Check(g_def != nullptr, "the gamepad screen is registered");
-    Players_PlayerTurn(PLAYERS_SCREEN_GAMEPAD, 1);
-    Test_Check(Players_Device() == PLAYERS_DEVICE_PAD, "the page shows the pad of the second player");
     check_page(assets, theme, MWUI_SUBPAGE_W);
-    check_margin();
+    Test_Check(Players_Device() == PLAYERS_DEVICE_PAD && Players_DeviceSeat() == 1, "the page shows the first connected controller");
+    check_margin(2);
     /* The question of the reset confirmation is as tall as its two answers. */
     g_def = Players_ScreenDef(PLAYERS_SCREEN_RESET);
     Test_Check(g_def != nullptr, "the reset confirmation is registered");

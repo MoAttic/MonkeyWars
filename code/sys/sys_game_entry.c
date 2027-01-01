@@ -130,6 +130,7 @@
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pack_screen.h"
 #include "ui/screens/player_select.h"
+#include "ui/screens/players_state.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/support_state.h"
 #include "ui/screens/trial_map.h"
@@ -1845,6 +1846,9 @@ static void game_tick(void *self, double fixed_dt) {
     const int scrolled = TrialMap_Step(fixed_dt);
     if (scrolled != MOTECH_OK)
         (void)fprintf(stderr, "tick: the map of the run was refused: %s\n", motech_status_name(scrolled));
+    const int followed = Players_Step();
+    if (followed != MOTECH_OK)
+        (void)fprintf(stderr, "tick: the controllers were refused by the menu: %s\n", motech_status_name(followed));
     const int glided = UI_MatchMapStep(fixed_dt);
     if (glided != MOTECH_OK)
         (void)fprintf(stderr, "tick: the map page was refused: %s\n", motech_status_name(glided));

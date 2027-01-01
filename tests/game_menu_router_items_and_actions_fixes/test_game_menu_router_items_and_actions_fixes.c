@@ -151,12 +151,20 @@ int G_MenuContentAction(const MwuiAction *action) {
 
 /* The player pages. */
 static int s_adjusted_row = -1;
+static int s_pad_turn;
+static bool s_applies;
 
 void Players_PageEnter(bool in_match) {
     (void)in_match;
 }
-int Players_Player(void) {
+int Players_DeviceSeat(void) {
     return 0;
+}
+void Players_PadTurn(int delta) {
+    s_pad_turn = delta;
+}
+bool Players_PadApply(void) {
+    return s_applies;
 }
 void Players_PlayerTurn(int owner, int delta) {
     (void)owner;
@@ -425,6 +433,21 @@ static void check_row_ids(void) {
                "the last row turns");
 }
 
+/* The top row turns the controller by one either way, and a refused copy of the settings is no success. */
+static void check_controller_rows(void) {
+    MwuiAction turn = {.kind = MWUI_ACT_ADJUST, .id = PLAYERS_ID_PAD, .delta = -3};
+    (void)G_MenuAction(PLAYERS_SCREEN_GAMEPAD, &turn);
+    Test_Check(s_pad_turn == -1, "left turns to the controller before");
+    turn.delta = 3;
+    (void)G_MenuAction(PLAYERS_SCREEN_GAMEPAD, &turn);
+    Test_Check(s_pad_turn == 1, "right turns to the next controller");
+    const MwuiAction apply = {.kind = MWUI_ACT_ACTIVATE, .id = PLAYERS_ID_APPLY};
+    s_applies = true;
+    Test_Check(G_MenuAction(PLAYERS_SCREEN_GAMEPAD, &apply) == MOTECH_OK, "the settings are copied");
+    s_applies = false;
+    Test_Check(G_MenuAction(PLAYERS_SCREEN_GAMEPAD, &apply) == MOTECH_ERR_INVALID, "a refused copy is told");
+}
+
 static void check_router(void) {
     const MwuiAction none = {.kind = MWUI_ACT_NONE};
 
@@ -523,7 +546,8 @@ int main(int argc, char **argv) {
         void (*run)(void);
     } checks[] = {{"names", check_default_names}, {"rows", check_row_ids},
                   {"router", check_router},       {"dead", check_dead_pages},
-                  {"items", check_item_units},    {"scene", check_scene_units}};
+                  {"items", check_item_units},    {"scene", check_scene_units},
+                  {"controllers", check_controller_rows}};
     int ran = 0;
 
     for (size_t i = 0; i < sizeof checks / sizeof checks[0]; i++) {

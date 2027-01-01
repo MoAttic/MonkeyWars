@@ -3,8 +3,8 @@
  * @module The shared page state and node ids of the Controls pages.
  *
  * Controls opens Controllers, Key Bindings, Mouse and Keyboard and Gamepad, and Key Bindings opens the reset confirmation. The
- * page state names the player, the bindings tab, the device and the running capture, and the game side action handler reads and
- * moves it through this header.
+ * page state names the player, the bindings tab, the device, the controller and the running capture, and the game side action
+ * handler reads and moves it through this header.
  */
 #ifndef UI_SCREENS_PLAYERS_STATE_H
 #define UI_SCREENS_PLAYERS_STATE_H
@@ -36,6 +36,7 @@ enum {
     PLAYERS_ID_PLUGGED = 5,
     PLAYERS_ID_INPUT = 6,
     PLAYERS_ID_REFRESH = 7,
+    PLAYERS_ID_PAD = 8,
     PLAYERS_ID_VIBRATE = 9,
     PLAYERS_ID_TABS = 10,
     PLAYERS_ID_RESET = 11,
@@ -44,6 +45,7 @@ enum {
     PLAYERS_ID_BACK = 14,
     PLAYERS_ID_GAMEPAD = 15,
     PLAYERS_ID_PAD_TABS = 16,
+    PLAYERS_ID_APPLY = 17,
     PLAYERS_ID_ROW_FIRST = 100 /* row n of a device page is this plus n, cell s of bindings row n is this plus 2 n plus s */
 };
 
@@ -54,7 +56,7 @@ enum { PLAYERS_SLOTS = 2 };
 enum { PLAYERS_TUNE_LAYOUT = -2 };
 
 /** The device whose settings a device page shows. */
-typedef enum PlayersDevice { PLAYERS_DEVICE_NONE, PLAYERS_DEVICE_KEYBOARD, PLAYERS_DEVICE_PAD } PlayersDevice;
+typedef enum PlayersDevice { PLAYERS_DEVICE_KEYBOARD, PLAYERS_DEVICE_PAD } PlayersDevice;
 
 /**
  * Gives the screen definition of one owner of this slice.
@@ -64,21 +66,29 @@ typedef enum PlayersDevice { PLAYERS_DEVICE_NONE, PLAYERS_DEVICE_KEYBOARD, PLAYE
 const UI_ScreenDef *Players_ScreenDef(int owner);
 
 /**
- * Starts a visit of a page under Controls: the first bindings tab shows, and the players and
+ * Starts a visit of a page under Controls: the first bindings tab and the first controller show, and the players and
  * their inputs hold still while a match runs.
  * @param in_match True when a paused match stands behind the menu.
  */
 void Players_PageEnter(bool in_match);
 
 /**
- * Gives the player the pages edit.
+ * Follows the controllers that are plugged in and pulled while the hub or the Gamepad page stands open. The hub greys its
+ * Gamepad row while none is connected. The Gamepad page goes to the first controller when the one it edits is pulled, and
+ * closes as by Back when the last one is. The game calls it once an engine tick.
+ * @return MOTECH_OK, or the refusal of the refresh or of the close.
+ */
+int Players_Step(void);
+
+/**
+ * Gives the player that Controllers and Key Bindings show.
  * @return A zero based player.
  */
 int Players_Player(void);
 
 /**
  * Turns the player a page shows to the next one the page offers, around the ends. Controllers offers a player while the
- * one below is plugged in, Key Bindings offers the players plugged in, and the other pages offer all four.
+ * one below is plugged in, and Key Bindings offers the players plugged in.
  * @param owner The screen that is up.
  * @param delta Minus one or one.
  */
@@ -104,21 +114,39 @@ int Players_InputTurn(int delta);
 void Players_InputsRefresh(void);
 
 /**
- * Gives the device whose settings show. It changes when a device page is built or its player turned, never between,
- * so the rows on show keep their words when a pad leaves.
- * @return The device, PLAYERS_DEVICE_NONE for a player with none.
+ * Gives the device whose settings show. It changes when a device page is built, never between, so the rows on show keep
+ * their words when a pad leaves.
+ * @return The device.
  */
 PlayersDevice Players_Device(void);
 
 /**
- * Rumbles the pad of the player once.
+ * Gives the seat whose settings show.
+ * @return The zero based seat of the controller on show, or the first one, which has the keyboard and the mouse.
+ */
+int Players_DeviceSeat(void);
+
+/**
+ * Turns the Gamepad page to the next connected controller, around the ends. With none connected nothing turns.
+ * @param delta Minus one or one.
+ */
+void Players_PadTurn(int delta);
+
+/**
+ * Gives every other connected controller the settings of the one on show: each row of both tabs, the confirm button included.
+ * @return True when every setting was taken, false and the reason in UI_BindingError otherwise.
+ */
+bool Players_PadApply(void);
+
+/**
+ * Rumbles the controller on show once.
  * @return MOTECH_OK, or the refusal of the pad.
  */
 int Players_VibrationTest(void);
 
 /**
  * Counts the setting rows of the device on show.
- * @return The number of rows, 0 for no device.
+ * @return The number of rows.
  */
 int Players_DeviceRows(void);
 

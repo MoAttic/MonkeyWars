@@ -74,13 +74,25 @@ static int devices(int id, int delta)
         Players_PadTabTurn();
         return UI_ScreenRefresh(PLAYERS_SCREEN_GAMEPAD);
     }
+    if (id == PLAYERS_ID_PAD) {
+        Players_PadTurn(delta < 0 ? -1 : 1);
+        return UI_ScreenRefresh(PLAYERS_SCREEN_GAMEPAD);
+    }
+    if (id == PLAYERS_ID_APPLY) {
+        if (Players_PadApply())
+            return MOTECH_OK;
+        (void)fprintf(stderr, "players menu settings of player %d refused for another: %s\n", Players_DeviceSeat() + 1,
+                      UI_BindingError());
+        return MOTECH_ERR_INVALID;
+    }
     if (id == PLAYERS_ID_VIBRATE)
         return Players_VibrationTest();
     if (id < PLAYERS_ID_ROW_FIRST || id - PLAYERS_ID_ROW_FIRST >= Players_DeviceRows())
         return MOTECH_ERR_NOT_FOUND;
     const int row = id - PLAYERS_ID_ROW_FIRST;
     if (!Players_DeviceAdjust(row, delta < 0 ? -1 : 1)) {
-        (void)fprintf(stderr, "players menu setting %d of player %d refused: %s\n", row + 1, Players_Player() + 1, UI_BindingError());
+        (void)fprintf(stderr, "players menu setting %d of player %d refused: %s\n", row + 1, Players_DeviceSeat() + 1,
+                      UI_BindingError());
         return MOTECH_ERR_INVALID;
     }
     return MOTECH_OK;

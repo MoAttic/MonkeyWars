@@ -693,11 +693,11 @@ void Players_PageEnter(bool in_match) {
 }
 
 /**
- * Gives the player of the page.
+ * Gives the seat of the controller of the page.
  *
  * @return 0.
  */
-int Players_Player(void) {
+int Players_DeviceSeat(void) {
     return 0;
 }
 
@@ -736,6 +736,24 @@ int Players_InputTurn(int delta) {
  * Looks for controllers, of which there are none.
  */
 void Players_InputsRefresh(void) {
+}
+
+/**
+ * Turns to another controller.
+ *
+ * @param delta Not read.
+ */
+void Players_PadTurn(int delta) {
+    (void)delta;
+}
+
+/**
+ * Refuses to copy the settings of a controller.
+ *
+ * @return False.
+ */
+bool Players_PadApply(void) {
+    return false;
 }
 
 /**

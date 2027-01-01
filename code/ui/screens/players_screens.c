@@ -16,6 +16,7 @@
 #include "input/in_control_labels.h"
 #include "input/in_keyboard.h"
 #include "input/in_pad.h"
+#include "input/in_script.h"
 #include "input/in_sdl.h"
 #include "input/in_seat.h"
 #include "input/in_tune.h"
@@ -26,6 +27,7 @@
 #include "ui/screens/players_state.h"
 #include "ui/screens/rom_text.h"
 #include "ui/steel_caps.h"
+#include "ui/ui_scene.h"
 #include "qcommon/com_format.h"
 
 enum {
@@ -36,7 +38,7 @@ enum {
     BIND_CELLS = 1 + PLAYERS_SLOTS, /* the caption and the keys of a bindings row */
     BIND_NODES = IN_BINDING_PAGE_ROWS + 7,
     DEVICE_ROWS_MAX = 11,
-    DEVICE_NODES = DEVICE_ROWS_MAX + 6,
+    DEVICE_NODES = DEVICE_ROWS_MAX + 7,
     PAD_STICK_ROWS = 7, /* the rows of the first gamepad tab, the rest and the vibration test stand on the second */
     SELECT_NODES = 7,
     VIBRATION_TEST_MS = 400,
@@ -62,6 +64,7 @@ static const struct {
     {"select.input", 0, "DEVICE"},
     {"select.refresh", 0, "RESCAN DEVICES"},
     {"device.vibrate", 0, "TEST RUMBLE"},
+    {"device.apply", 0, "APPLY TO ALL"},
     {"bind.primary", 0, "PRIMARY"},
     {"bind.secondary", 0, "SECONDARY"},
     {"bind.reset", 0, "RESET TO DEFAULTS"},
@@ -105,7 +108,7 @@ static const DeviceRow keyboard_rows[] = {
     {"NUMBER KEYS", IN_TUNE_NUMBER_KEYS, FORMAT_CHOICE, 1, SWITCH_WORDS},
 };
 
-/** The rows of a gamepad. Each edits the table of the seat the page shows. */
+/** The rows of a gamepad. Each edits the table of the seat that holds the controller on show. */
 static const DeviceRow pad_rows[] = {
     {"LOOK SENSITIVITY", IN_TUNE_LOOK_SENSITIVITY, FORMAT_NUMBER, 1, {nullptr}},
     {"INVERT LOOK Y", IN_TUNE_LOOK_INVERT_Y, FORMAT_CHOICE, 1, SWITCH_WORDS},
@@ -137,6 +140,9 @@ static const struct {
 static int player;
 static int category;
 static int pad_tab;
+static int pad_seat; /* the seat of the controller the Gamepad page edits */
+static unsigned shown_pads; /* the controllers the hub or the Gamepad page was last built for, one bit for each seat */
+static char pad_title[TEXT_BYTES] = "GAMEPAD"; /* the last name of that controller, which stays while its page closes */
 static PlayersDevice shown_device = PLAYERS_DEVICE_KEYBOARD;
 static bool roster_fixed;
 static int capture_row = -1;
@@ -223,42 +229,57 @@ static bool player_turns(int owner)
 }
 
 /**
- * Tells whether the player plays on a gamepad.
- * @return True for a player with a pad, the scripted one included.
+ * Tells whether a seat plays on a gamepad.
+ * @param seat Zero based seat.
+ * @return True for a seat with a pad, a scripted one included.
  */
-static bool has_pad(void)
+static bool has_pad(int seat)
 {
-    const bool other = player > 0 && plugged(player);
-    return other || IN_SdlPadConnected(player);
+    return IN_SdlPadConnected(seat) || IN_ScriptPresent(seat);
 }
 
 /**
- * Picks the device whose settings a page shows. The keyboard and the mouse belong to the first player alone, so their page
- * turns no player.
- * @param owner The page. One that is no device page changes nothing.
+ * Lists the controllers the players hold.
+ * @return One bit for each seat with a pad.
  */
-static void settle_device(int owner)
+static unsigned connected_pads(void)
 {
-    if (owner == PLAYERS_SCREEN_KEYBOARD)
-        shown_device = PLAYERS_DEVICE_KEYBOARD;
-    else if (owner == PLAYERS_SCREEN_GAMEPAD)
-        shown_device = has_pad() ? PLAYERS_DEVICE_PAD : PLAYERS_DEVICE_NONE;
+    unsigned pads = 0;
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        pads |= has_pad(seat) ? 1u << (unsigned)seat : 0u;
+    return pads;
+}
+
+/**
+ * Tells whether a page was built for more than one controller.
+ * @return True when there is another one to turn to.
+ */
+static bool pads_turn(void)
+{
+    return (shown_pads & (shown_pads - 1u)) != 0u;
+}
+
+/**
+ * Notes the connected controllers a page is built for, and moves the Gamepad page to the first one when its own has left. With
+ * none left it stays, so its rows stand until the page has closed.
+ */
+static void settle_pads(void)
+{
+    shown_pads = connected_pads();
+    if (shown_pads != 0u && (shown_pads >> (unsigned)pad_seat & 1u) == 0u)
+        pad_seat = __builtin_ctz(shown_pads);
 }
 
 /**
  * Gives the rows of the device on show.
  * @param count Receives the number of rows.
- * @return The rows, or nullptr for no device.
+ * @return The rows.
  */
 static const DeviceRow *device_rows(int *count)
 {
-    switch (shown_device) {
-    case PLAYERS_DEVICE_KEYBOARD: *count = KEYBOARD_ROWS; return keyboard_rows;
-    case PLAYERS_DEVICE_PAD: *count = PAD_ROWS; return pad_rows;
-    case PLAYERS_DEVICE_NONE: break;
-    }
-    *count = 0;
-    return nullptr;
+    const bool pad = shown_device == PLAYERS_DEVICE_PAD;
+    *count = pad ? PAD_ROWS : KEYBOARD_ROWS;
+    return pad ? pad_rows : keyboard_rows;
 }
 
 /**
@@ -274,7 +295,7 @@ static const DeviceRow *device_row(int row)
 }
 
 /**
- * Reads the value and the limits of a setting row for the player.
+ * Reads the value and the limits of a setting row of the device on show.
  * @param row The row.
  * @param minimum Receives the smallest value.
  * @param maximum Receives the largest value.
@@ -285,10 +306,24 @@ static int device_value(const DeviceRow *row, int *minimum, int *maximum)
     if (row->tune == PLAYERS_TUNE_LAYOUT) {
         *minimum = 0;
         *maximum = 1;
-        return IN_SeatLayout(player) == MOTECH_SEAT_EAST_CONFIRM ? 1 : 0;
+        return IN_SeatLayout(Players_DeviceSeat()) == MOTECH_SEAT_EAST_CONFIRM ? 1 : 0;
     }
     (void)IN_TuneRange(row->tune, minimum, maximum);
-    return UI_BindingTuneGet(player, row->tune);
+    return UI_BindingTuneGet(Players_DeviceSeat(), row->tune);
+}
+
+/**
+ * Writes the value of a setting row for a seat.
+ * @param seat Zero based seat.
+ * @param row The row.
+ * @param value A value inside the limits of the row.
+ * @return True when the setting took the value, false and the reason in UI_BindingError otherwise.
+ */
+static bool device_set(int seat, const DeviceRow *row, int value)
+{
+    if (row->tune == PLAYERS_TUNE_LAYOUT)
+        return IN_SeatLayoutSet(seat, value ? MOTECH_SEAT_EAST_CONFIRM : MOTECH_SEAT_SOUTH_CONFIRM) == MOTECH_OK;
+    return UI_BindingTuneSet(seat, row->tune, value);
 }
 
 /**
@@ -313,15 +348,15 @@ static const char *device_value_text(const DeviceRow *row)
 }
 
 /**
- * Gives the name of the pad of the player in capitals, cut at a word end when it is longer than a row shows.
- * @return The words.
+ * Writes the name of the pad of a seat in capitals, cut at a word end when it is longer than a row shows.
+ * @param seat Zero based seat.
+ * @param text Receives the words, GAMEPAD for a pad with no name.
  */
-static const char *pad_name(void)
+static void pad_name(int seat, char text[TEXT_BYTES])
 {
-    const char *name = IN_SdlPadName(player);
+    const char *name = IN_SdlPadName(seat);
     if (!name || !*name)
-        return "GAMEPAD";
-    char *text = slot_text();
+        name = "GAMEPAD";
     size_t length = 0;
     for (; name[length] && length < NAME_CHARS; ++length) {
         const unsigned char c = (unsigned char)name[length];
@@ -336,20 +371,43 @@ static const char *pad_name(void)
     while (length > 0 && text[length - 1] == ' ')
         --length;
     text[length] = '\0';
+}
+
+/**
+ * Gives the name of the input of the player.
+ * @return The words.
+ */
+static const char *input_name(void)
+{
+    if (!has_pad(player))
+        return player == 0 ? "KEYBOARD AND MOUSE" : "NONE";
+    char *text = slot_text();
+    pad_name(player, text);
     return text;
 }
 
 /**
- * Gives the name of a device.
- * @param device The device.
- * @param none The words for no device.
+ * Gives the name of the controller on show. A number tells it from the ones of the same name in the seats before it. A
+ * controller that has left keeps the name it had.
  * @return The words.
  */
-static const char *device_name(PlayersDevice device, const char *none)
+static const char *pad_words(void)
 {
-    if (device == PLAYERS_DEVICE_PAD)
-        return pad_name();
-    return device == PLAYERS_DEVICE_KEYBOARD ? "KEYBOARD AND MOUSE" : none;
+    if (!has_pad(pad_seat))
+        return pad_title;
+    char name[TEXT_BYTES];
+    pad_name(pad_seat, name);
+    int number = 1;
+    for (int seat = 0; seat < pad_seat; ++seat) {
+        char other[TEXT_BYTES];
+        pad_name(seat, other);
+        number += has_pad(seat) && !strcmp(name, other);
+    }
+    if (number > 1)
+        Com_Text(pad_title, sizeof pad_title, "%.*s %d", (int)NAME_CHARS, name, number);
+    else
+        Com_Text(pad_title, sizeof pad_title, "%.*s", (int)NAME_CHARS, name);
+    return pad_title;
 }
 
 /**
@@ -521,13 +579,10 @@ static const char *text_of(void *state, const char *key)
         return player < ROM_PLAYERS ? RomText(player_words[player]) : more_players[player - ROM_PLAYERS];
     if (!strcmp(key, "select.plugged.value"))
         return plugged(player) ? "ON" : "OFF";
-    if (!strcmp(key, "select.input.value")) {
-        if (has_pad())
-            return device_name(PLAYERS_DEVICE_PAD, "NONE");
-        return device_name(player == 0 ? PLAYERS_DEVICE_KEYBOARD : PLAYERS_DEVICE_NONE, "NONE");
-    }
-    if (!strcmp(key, "device.name"))
-        return device_name(shown_device, "NO DEVICE ASSIGNED");
+    if (!strcmp(key, "select.input.value"))
+        return input_name();
+    if (!strcmp(key, "pad.name"))
+        return pad_words();
     const char *const tab = tab_words(key);
     if (tab)
         return tab;
@@ -553,11 +608,12 @@ static float level_of(void *state, int id)
 }
 
 /* The trees. A constant tree never holds a position, an inset or a color. */
-static const MwuiNode hub_rows[] = {
+enum { HUB_GAMEPAD = 3 }; /* the one row of the hub that greys, while no controller is connected */
+static MwuiNode hub_rows[] = {
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_SELECT, .text_key = "hub.select"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BINDINGS, .text_key = "hub.bindings"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_KEYBOARD, .text_key = "hub.keyboard"},
-    {.kind = MWUI_BUTTON, .id = PLAYERS_ID_GAMEPAD, .text_key = "hub.gamepad"},
+    [HUB_GAMEPAD] = {.kind = MWUI_BUTTON, .id = PLAYERS_ID_GAMEPAD, .text_key = "hub.gamepad"},
     {.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BACK, .text_key = "players.back"},
 };
@@ -602,6 +658,20 @@ static MwuiNode player_row(int owner)
 }
 
 /**
+ * Builds the Controls hub for the connected controllers.
+ * @param focus_id The row under the cursor, which moves to the row above when it greys.
+ * @return The root of the tree.
+ */
+static const MwuiNode *build_hub(int *focus_id)
+{
+    settle_pads();
+    hub_rows[HUB_GAMEPAD].disabled = shown_pads == 0u;
+    if (shown_pads == 0u && *focus_id == PLAYERS_ID_GAMEPAD)
+        *focus_id = PLAYERS_ID_KEYBOARD;
+    return &hub_root;
+}
+
+/**
  * Builds the Controllers page.
  * @return The root of the tree.
  */
@@ -623,23 +693,25 @@ static const MwuiNode *build_select(void)
 }
 
 /**
- * Builds a device page. The gamepad page names its player and the pad over the settings.
- * @param owner PLAYERS_SCREEN_KEYBOARD or PLAYERS_SCREEN_GAMEPAD.
+ * Builds a device page. The gamepad page turns through the connected controllers over their settings, and ends in the copy of
+ * the settings on show to all of them, which greys while there is no other.
+ * @param device The device.
+ * @param focus_id The row under the cursor, which moves to Back when the copy greys.
  * @return The root of the tree.
  */
-static const MwuiNode *build_device(int owner)
+static const MwuiNode *build_device(PlayersDevice device, int *focus_id)
 {
-    settle_device(owner);
+    const bool pad = device == PLAYERS_DEVICE_PAD;
+    shown_device = device;
     int rows = 0;
     const DeviceRow *row = device_rows(&rows);
     int count = 0;
-    if (owner == PLAYERS_SCREEN_GAMEPAD) {
-        device_nodes[count++] = player_row(owner);
-        device_nodes[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "device.name"};
-    }
     int from = 0;
     int to = rows;
-    if (shown_device == PLAYERS_DEVICE_PAD) {
+    if (pad) {
+        settle_pads();
+        device_nodes[count++] = (MwuiNode){.kind = pads_turn() ? MWUI_TABS : MWUI_BUTTON, .id = PLAYERS_ID_PAD,
+                                           .text_key = "pad.name"};
         device_nodes[count++] = (MwuiNode){.kind = MWUI_TABS, .id = PLAYERS_ID_PAD_TABS, .text_key = "pad.page"};
         device_nodes[count++] = head_gap;
         from = pad_tab ? PAD_STICK_ROWS : 0;
@@ -656,13 +728,18 @@ static const MwuiNode *build_device(int owner)
                                            .value_key = device_keys[i][1]};
     }
     float room = MWUI_ACTIONS_GAP;
-    if (shown_device == PLAYERS_DEVICE_PAD) {
-        /* Both tabs are as tall as the longer one, so BACK stays in place. */
+    if (pad) {
+        /* Both tabs are as tall as the longer one, so the actions stay in place. */
         const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
         const int shown = to - from + (pad_tab ? 1 : 0);
         room += (float)(PAD_STICK_ROWS - shown) * (spacing->compact_h + spacing->gap);
     }
     device_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = room};
+    if (pad)
+        device_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_APPLY, .text_key = "device.apply",
+                                           .disabled = !pads_turn()};
+    if (pad && !pads_turn() && *focus_id == PLAYERS_ID_APPLY)
+        *focus_id = PLAYERS_ID_BACK;
     device_nodes[count++] = back_row;
     device_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, .children = device_nodes,
                              .child_count = count};
@@ -724,7 +801,7 @@ static const MwuiNode *build_of(void *state, int *focus_id)
     switch (owner) {
     case PLAYERS_SCREEN_HUB:
         first = PLAYERS_ID_SELECT;
-        root = &hub_root;
+        root = build_hub(focus_id);
         break;
     case PLAYERS_SCREEN_RESET:
         first = PLAYERS_ID_NO;
@@ -733,9 +810,12 @@ static const MwuiNode *build_of(void *state, int *focus_id)
     case PLAYERS_SCREEN_SELECT: root = build_select(); break;
     case PLAYERS_SCREEN_KEYBOARD:
         first = PLAYERS_ID_ROW_FIRST;
-        root = build_device(owner);
+        root = build_device(PLAYERS_DEVICE_KEYBOARD, focus_id);
         break;
-    case PLAYERS_SCREEN_GAMEPAD: root = build_device(owner); break;
+    case PLAYERS_SCREEN_GAMEPAD:
+        first = PLAYERS_ID_PAD;
+        root = build_device(PLAYERS_DEVICE_PAD, focus_id);
+        break;
     case PLAYERS_SCREEN_BINDINGS: root = build_bindings(); break;
     default: return nullptr;
     }
@@ -805,7 +885,24 @@ void Players_PageEnter(bool in_match)
 {
     category = IN_BIND_MOVEMENT;
     pad_tab = 0;
+    pad_seat = 0;
     roster_fixed = in_match;
+}
+
+/**
+ * Follows the controllers that are plugged in and pulled while the hub or the Gamepad page stands open.
+ * @return MOTECH_OK, or the refusal of the refresh or of the close.
+ */
+int Players_Step(void)
+{
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
+    const bool page = top == PLAYERS_SCREEN_GAMEPAD;
+    if ((!page && top != PLAYERS_SCREEN_HUB) || !UI_SceneSettled(UI_LAYER_MENU))
+        return MOTECH_OK; /* a page that still moves is looked at once it stands */
+    const unsigned pads = connected_pads();
+    if (page && pads == 0u)
+        return UI_ScreenClose(top);
+    return pads == shown_pads ? MOTECH_OK : UI_ScreenRefresh(top);
 }
 
 /**
@@ -828,7 +925,6 @@ void Players_PlayerTurn(int owner, int delta)
     do {
         player = (player + step) % IN_PLAYERS;
     } while (!offered(owner, player));
-    settle_device(owner);
 }
 
 /**
@@ -861,7 +957,7 @@ void Players_InputsRefresh(void)
 
 /**
  * Gives the device whose settings show.
- * @return The device, PLAYERS_DEVICE_NONE for a player with none.
+ * @return The device.
  */
 PlayersDevice Players_Device(void)
 {
@@ -869,17 +965,60 @@ PlayersDevice Players_Device(void)
 }
 
 /**
- * Rumbles the pad of the player once.
+ * Gives the seat whose settings show.
+ * @return The zero based seat of the controller on show, or the first one, which has the keyboard and the mouse.
+ */
+int Players_DeviceSeat(void)
+{
+    return shown_device == PLAYERS_DEVICE_PAD ? pad_seat : 0;
+}
+
+/**
+ * Turns the Gamepad page to the next connected controller, around the ends.
+ * @param delta Minus one or one.
+ */
+void Players_PadTurn(int delta)
+{
+    const unsigned pads = connected_pads();
+    const int step = delta < 0 ? IN_PLAYERS - 1 : 1;
+    if (pads == 0u)
+        return;
+    do {
+        pad_seat = (pad_seat + step) % IN_PLAYERS;
+    } while ((pads >> (unsigned)pad_seat & 1u) == 0u);
+}
+
+/**
+ * Gives every other connected controller the settings of the one on show.
+ * @return True when every setting was taken, false and the reason in UI_BindingError otherwise.
+ */
+bool Players_PadApply(void)
+{
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
+        if (seat == pad_seat || !has_pad(seat))
+            continue;
+        for (int row = 0; row < PAD_ROWS; ++row) {
+            int minimum = 0;
+            int maximum = 0;
+            if (!device_set(seat, &pad_rows[row], device_value(&pad_rows[row], &minimum, &maximum)))
+                return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * Rumbles the controller on show once.
  * @return MOTECH_OK, or the refusal of the pad.
  */
 int Players_VibrationTest(void)
 {
-    return IN_SdlRumble(player, 1.0f, VIBRATION_TEST_MS);
+    return IN_SdlRumble(pad_seat, 1.0f, VIBRATION_TEST_MS);
 }
 
 /**
  * Counts the setting rows of the device on show.
- * @return The number of rows, 0 for no device.
+ * @return The number of rows.
  */
 int Players_DeviceRows(void)
 {
@@ -918,9 +1057,7 @@ bool Players_DeviceAdjust(int row, int delta)
         next = found->format == FORMAT_CHOICE ? minimum : maximum;
     else if (next < minimum)
         next = found->format == FORMAT_CHOICE ? maximum : minimum;
-    if (found->tune == PLAYERS_TUNE_LAYOUT)
-        return IN_SeatLayoutSet(player, next ? MOTECH_SEAT_EAST_CONFIRM : MOTECH_SEAT_SOUTH_CONFIRM) == MOTECH_OK;
-    return UI_BindingTuneSet(player, found->tune, next);
+    return device_set(Players_DeviceSeat(), found, next);
 }
 
 /**

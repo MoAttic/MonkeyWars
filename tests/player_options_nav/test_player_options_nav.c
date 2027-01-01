@@ -15,6 +15,7 @@
 #include "in_control_labels.h"
 #include "in_life.h"
 #include "in_plugin.h"
+#include "in_script.h"
 #include "in_test_support.h"
 #include "motech/config.h"
 #include "motech/status.h"
@@ -147,7 +148,7 @@ static void walk_tree(void)
     go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_KEYBOARD, PLAYERS_ID_ROW_FIRST);
     go(MWUI_IN_BACK, PLAYERS_SCREEN_HUB, PLAYERS_ID_SELECT);
     down(3);
-    go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_GAMEPAD, PLAYERS_ID_PLAYER);
+    go(MWUI_IN_ACCEPT, PLAYERS_SCREEN_GAMEPAD, PLAYERS_ID_PAD);
     go(MWUI_IN_BACK, PLAYERS_SCREEN_HUB, PLAYERS_ID_SELECT);
     press(MWUI_IN_BACK);
     TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == OPTIONS);
@@ -277,6 +278,7 @@ int main(void)
     TEST_CHECK(Options_Bind(&binding) == MOTECH_OK);
     UI_ScreensRegisterAll();
 
+    TEST_CHECK(IN_ScriptPad(0, 0, 0, 0) == MOTECH_OK); /* the Gamepad page opens with a controller alone */
     TEST_CHECK(UI_ScreenOpen(OPTIONS) == MOTECH_OK);
     settle();
     hostile_input_is_refused();

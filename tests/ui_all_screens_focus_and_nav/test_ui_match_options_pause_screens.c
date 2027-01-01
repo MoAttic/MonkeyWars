@@ -20,6 +20,7 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
+#include "input/in_script.h"
 #include "ui/screens/players_state.h"
 #include "ui/screens/steel_square.h"
 #include "ui/screens/title_state.h"
@@ -252,9 +253,9 @@ static void vanishing_rows(void) {
                    "the cursor finds a row of the new tab");
     }
     layer = open_alone(PLAYERS_SCREEN_GAMEPAD);
-    Players_PlayerTurn(PLAYERS_SCREEN_GAMEPAD, INT_MIN);
-    Test_Check(UI_ScreenRefresh(PLAYERS_SCREEN_GAMEPAD) == MOTECH_OK && on_a_row(layer),
-               "another player shows");
+    Players_PadTurn(INT_MIN);
+    Test_Check(UI_ScreenRefresh(PLAYERS_SCREEN_GAMEPAD) == MOTECH_OK && on_a_row(layer) && Players_DeviceSeat() == 0,
+               "with no controller nothing turns");
     static const int rows[] = {-1, 64, INT_MIN, INT_MAX};
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i)
         Test_Check(Players_DeviceTune(rows[i]) == -1 && !Players_DeviceAdjust(rows[i], 1) &&
@@ -372,9 +373,11 @@ static void feet(void) {
         {PLAYERS_SCREEN_HUB, 0, PLAYERS_ID_BACK, FOOT_ROWS},
         {PLAYERS_SCREEN_SELECT, 0, PLAYERS_ID_BACK, FOOT_ROWS},
         {PLAYERS_SCREEN_KEYBOARD, 0, PLAYERS_ID_BACK, FOOT_ROWS},
-        {PLAYERS_SCREEN_GAMEPAD, 0, PLAYERS_ID_BACK, FOOT_TABS},
+        {PLAYERS_SCREEN_GAMEPAD, PLAYERS_ID_APPLY, PLAYERS_ID_BACK, FOOT_TABS},
         {PLAYERS_SCREEN_BINDINGS, PLAYERS_ID_RESET, PLAYERS_ID_BACK, FOOT_TABS},
         {CONTENT_SCREEN_OWNER, 0, CONTENT_ROW_BACK, FOOT_TABS}};
+    /* A second controller lights the copy of the settings on the Gamepad page. */
+    Test_Check(IN_ScriptPad(1, 0, 0, 0) == MOTECH_OK && IN_ScriptPad(2, 0, 0, 0) == MOTECH_OK, "two players have a pad");
     for (size_t i = 0; i < sizeof menus / sizeof menus[0]; ++i)
         check_foot(menus[i].owner, menus[i].on, menus[i].back, menus[i].kind);
     for (int i = 0; i < Options_PageCount(); ++i) {

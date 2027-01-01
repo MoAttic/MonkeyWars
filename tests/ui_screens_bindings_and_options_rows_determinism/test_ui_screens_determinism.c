@@ -658,15 +658,7 @@ static void bind_pages(void) {
     Players_CapturePoll();
     TEST_CHECK(!Players_Capturing() && !strcmp(Players_CellKey(0, 0), "k"));
 
-    /* Every seat in turn on the pages that offer all four, both ways round. */
-    for (int i = 1; i <= IN_PLAYERS; ++i) {
-        Players_PlayerTurn(PLAYERS_SCREEN_GAMEPAD, 1);
-        TEST_CHECK(Players_Player() == i % IN_PLAYERS);
-    }
-    for (int i = IN_PLAYERS - 1; i >= 0; --i) {
-        Players_PlayerTurn(PLAYERS_SCREEN_GAMEPAD, -1);
-        TEST_CHECK(Players_Player() == i);
-    }
+    /* Every seat in turn once each has a player, both ways round, and no turn for one player alone. */
     Players_PlayerTurn(PLAYERS_SCREEN_BINDINGS, 1);
     TEST_CHECK(Players_Player() == 0);
     for (int seat = 1; seat < IN_PLAYERS; ++seat)
@@ -674,6 +666,10 @@ static void bind_pages(void) {
     for (int i = 1; i <= IN_PLAYERS; ++i) {
         Players_PlayerTurn(PLAYERS_SCREEN_BINDINGS, 1);
         TEST_CHECK(Players_Player() == i % IN_PLAYERS);
+    }
+    for (int i = IN_PLAYERS - 1; i >= 0; --i) {
+        Players_PlayerTurn(PLAYERS_SCREEN_BINDINGS, -1);
+        TEST_CHECK(Players_Player() == i);
     }
 }
 

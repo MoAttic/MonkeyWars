@@ -3382,6 +3382,25 @@ static int centre_ink(const UI_Font *font, const char *line, UI_FontStyle style,
 }
 
 /**
+ * Finds the box a line of a row is drawn in: fitted to its room and, centred in the frame of a bar, moved so its ink stands in
+ * the middle.
+ * @return a MoTechStatus
+ * @param words the row
+ * @param line the line
+ * @param style the glyph bank
+ * @param at the box the row offers, replaced by the box to draw the line in
+ * @param draws receives false for a line under one pixel tall
+ */
+static int line_box(const RowWords *words, const RowLine *line, UI_FontStyle style, UI_TextBox *at, bool *draws)
+{
+    const int status = fit_box(words->font, line->line, words->node->fits != 0, at, draws);
+    const bool framed = framed_by_bar(words->node) && line->align == UI_TEXT_CENTRE;
+    if (status != MOTECH_OK || !*draws || !framed)
+        return status;
+    return centre_ink(words->font, line->line, style, at);
+}
+
+/**
  * Draws one line of a row, its shadow under it in glass, and the arrows of a tab selector beside it. A keycap keeps its own colours, so
  * in the row of glass under the cursor a soft light lies behind it. The keycap is drawn after the words and so over its light.
  * @return a MoTechStatus
@@ -3400,9 +3419,7 @@ static int draw_line(const Paint *paint, const MoTechRendererApi *r, const RowWo
         return MOTECH_OK;
     UI_TextBox at = line->box;
     bool draws = false;
-    int status = fit_box(words->font, line->line, words->node->fits != 0, &at, &draws);
-    if (status == MOTECH_OK && draws && framed_by_bar(words->node) && line->align == UI_TEXT_CENTRE)
-        status = centre_ink(words->font, line->line, style, &at);
+    int status = line_box(words, line, style, &at, &draws);
     if (status != MOTECH_OK || !draws)
         return status;
     if (words->glass)

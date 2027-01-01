@@ -333,7 +333,9 @@ static bool column_inked(const UI_Font *font, const MoTechImage *atlas, unsigned
 int UI_TextInkShift(const UI_Font *font, const char *line, UI_FontStyle style, float glyph_h, float *shift)
 {
     const bool sized = glyph_h > 0.0f && isfinite(glyph_h);
-    if (!font_laid(font) || !line || !shift || !sized || bank_of(font, style) < 0)
+    const bool given = line && shift;
+    const bool usable = font_laid(font) && sized;
+    if (!given || !usable || bank_of(font, style) < 0)
         return MOTECH_ERR_INVALID;
     const MoTechImage *atlas = font->banks[bank_of(font, style)];
     const Line whole = {line, strlen(line)};

@@ -12,7 +12,31 @@ static bool group(int bit) {
     return Defs_TestBit(&g_localPlayerProfiles[0].groupFlags, bit) == 1;
 }
 
-/** A won or lost one player trial sets the unlock bits from the level count of the profile. */
+/** A won trial with the Minigame Icon reward adds an icon, and the icon that reaches a threshold unlocks its mode. Finished
+ * levels unlock nothing by themselves. */
+static void check_icons(void) {
+    enum { ICON_TRIAL = 34 };
+    static const int before[] = {TIME_TRIAL_COUNT - 1, FRAG_FEST_COUNT - 1};
+    for (size_t i = 0; i < sizeof before / sizeof before[0]; i++) {
+        Fixture_Boot(0);
+        Fixture_Seat(0, 0);
+        g_localPlayerProfiles[0].count = (u8)before[i];
+        Test_Check(k_reward_codes[ICON_TRIAL] == 53 && Fixture_PlayTrial(MODE_ONE_PLAYER, ICON_TRIAL, true) == MOTECH_OK &&
+                       g_localPlayerProfiles[0].count == before[i] + 1,
+                   "the reward is a Minigame Icon");
+        Test_Check(group(GROUP_TIME_TRIAL) && group(GROUP_FRAG_FEST) == (i == 1), "the earned icon unlocks its mode");
+    }
+
+    Fixture_Boot(0);
+    Fixture_Seat(0, 0);
+    for (int trial = 0; trial < ICON_TRIAL; trial++) {
+        Defs_SetBitValue(g_localPlayerProfiles[0].levelFlags[0], trial, 1);
+    }
+    Test_Check(Fixture_PlayTrial(MODE_ONE_PLAYER, 0, true) == MOTECH_OK && !group(GROUP_TIME_TRIAL) && !group(GROUP_FRAG_FEST),
+               "finished levels without icons unlock neither mode");
+}
+
+/** A won or lost one player trial sets the unlock bits from the Minigame Icons of the profile. */
 static void check_milestones(void) {
     static const struct {
         int count;
@@ -30,8 +54,8 @@ static void check_milestones(void) {
         Test_Check(!group(GROUP_TIME_TRIAL) && !group(GROUP_FRAG_FEST), "a new profile has neither mode");
         g_localPlayerProfiles[0].count = (u8)runs[i].count;
         Test_Check(Fixture_PlayTrial(MODE_ONE_PLAYER, 0, runs[i].won) == MOTECH_OK, "a trial");
-        Test_Check(group(GROUP_TIME_TRIAL) == runs[i].time_trial, "18 levels unlock Time Trial");
-        Test_Check(group(GROUP_FRAG_FEST) == runs[i].frag_fest, "36 levels unlock Frag Fest");
+        Test_Check(group(GROUP_TIME_TRIAL) == runs[i].time_trial, "18 Minigame Icons unlock Time Trial");
+        Test_Check(group(GROUP_FRAG_FEST) == runs[i].frag_fest, "36 Minigame Icons unlock Frag Fest");
     }
 }
 
@@ -96,6 +120,7 @@ static void check_mode(int mode) {
 }
 
 void Test_HiddenModes(void) {
+    check_icons();
     check_milestones();
     check_entry();
     check_mode(MODE_TIMED);

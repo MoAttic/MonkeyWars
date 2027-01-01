@@ -285,6 +285,7 @@ SceneEffect *SpawnModelEffect(EffectSlotPool *pool, s32 *referenceCounter, s32 m
   }
   effect->lifetime = initialLifetime;
   effect->lifetimeState = 0;
+  effect->carried = 0;
   effect->model = (s16)type;
   position.y += 10.24f;
   effect->position = position;

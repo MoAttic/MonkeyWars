@@ -15,6 +15,7 @@
 #include "COMMON/GAME_SYSTEM_CALLS.H"
 #include "PICKUP/PICKUP_CANCOLLECT.H"
 #include "PICKUP/AMMO_IN_PLAY.H"
+#include "TRIALS/TRIALS_DROPS.H"
 
 extern s32 InstHdr_GetActorType(void *prop);
 extern s32 Player_GetMaxHealth(SharedPlayer *actor);
@@ -85,7 +86,7 @@ static s32 may_take_item(void *prop, SharedPlayer *actor, s32 id) {
     return 0;
 }
 
-/* Returns whether a player actor can use the item picked up through InstHdr_GetActorType: never for non-players or disabled actors, always during a team round when the model says so, and otherwise by the item's table: a g_pickupPowerupDefinitions power-up when the actor's team matches a g_playerSpecialModelIds entry or its slot is free while not both states 3 and 7 are in use, a g_pickupWeaponDefinitions weapon when on those teams or below the level from Player_GetAmmoCapacity, a g_pickupHealthDefinitions item when Player_GetMaxHealth exceeds the actor's health, a g_pickupAmmoDefinitions item when a weapon of the match fires from one of its stores (a weapon item asks the same of its own store), and a g_pickupSpecialDefinitions item unless it is item 0xBD6. A life or timed item is refused: only a tagged player of a Frag Tag match touches one. */
+/* Returns whether a player actor can use the item picked up through InstHdr_GetActorType: never for non-players or disabled actors, always during a team round when the model says so, and otherwise by the item's table: a g_pickupPowerupDefinitions power-up when the actor's team matches a g_playerSpecialModelIds entry or its slot is free while not both states 3 and 7 are in use, a g_pickupWeaponDefinitions weapon when on those teams or below the level from Player_GetAmmoCapacity, a g_pickupHealthDefinitions item when Player_GetMaxHealth exceeds the actor's health, a g_pickupAmmoDefinitions item when a weapon of the match fires from one of its stores (a weapon item asks the same of its own store), and a g_pickupSpecialDefinitions item unless it is item 0xBD6. A life or timed item is refused: only a tagged player of a Frag Tag match touches one. An item to carry of a climb goes by TrialsDrops_MayTake alone. */
 s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     if (prop == nullptr || actor == nullptr) {
         return 0;
@@ -96,6 +97,10 @@ s32 Pickup_CanCollect(void *prop, SharedPlayer *actor) {
     }
     if (actor->health == 0) {
         return 0;
+    }
+    const TrialsItem carried = TrialsDrops_Lying(prop);
+    if (carried != TRIALS_NO_ITEM) {
+        return TrialsDrops_MayTake(actor, carried);
     }
     if (G_IsMonkey(actor->record)) {
         return 1;
@@ -174,10 +179,14 @@ static s32 dispatch_timed_or_special(SharedPlayer *actor, void *target, s32 id) 
     return special != 0 ? special->apply(actor, special) : 0;
 }
 
-/* Dispatches an item effect with the given id to an actor that can receive it: looks the id up in each pickup table in turn (powerup, weapon, health, life, ammo pack, timed and special) and returns the first nonzero handler result, clearing the given target from every actor's two lock-on slots after the ammo pack handler. */
+/* Dispatches an item effect with the given id to an actor that can receive it: puts an item to carry into the bag of the climb, or else looks the id up in each pickup table in turn (powerup, weapon, health, life, ammo pack, timed and special) and returns the first nonzero handler result, clearing the given target from every actor's two lock-on slots after the ammo pack handler. */
 s32 Pickup_DispatchHandler(SharedPlayer *actor, void *target, s32 id) {
     if (actor == nullptr || actor->health == 0) {
         return 0;
+    }
+    const TrialsItem carried = TrialsDrops_Lying(target);
+    if (carried != TRIALS_NO_ITEM) {
+        return TrialsDrops_Take(actor, carried);
     }
     s32 result = dispatch_gear(actor, target, id);
     if (result != 0) {

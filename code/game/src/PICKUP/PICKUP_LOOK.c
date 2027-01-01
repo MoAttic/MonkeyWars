@@ -16,6 +16,7 @@
 #include "PORT/GAME_FAIL.H"
 #include "PORT/PACK_AUDIO.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "TRIALS/TRIALS_DROPS.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "WORLD/STATIC_MODEL_INSTANCE_VIEWS.H"
@@ -211,6 +212,17 @@ static void shine(const StaticObject *object, const Pack_PickupLight *light, con
 }
 
 /**
+ * Adds the gold light that tells an item to carry from a plain pickup. It grows with the pickup.
+ * @param object The pickup.
+ */
+static void shine_carried(const StaticObject *object) {
+    static constexpr f32 RADIUS = 2.5f, INTENSITY = 1.5f, RED = 1.0f, GREEN = 0.72f, BLUE = 0.18f;
+    R_LightsAddWorld((uintptr_t)object, object->position.x, object->position.y + object->height, object->position.z,
+                     RADIUS * LEVEL_UNITS_PER_METRE, RED, GREEN, BLUE, INTENSITY * object->scale / GROWN,
+                     R_LIGHT_FALLOFF_DEFAULT, R_LIGHT_WRAP_DEFAULT, R_LIGHT_SPEC_DEFAULT, R_LIGHT_PICKUP);
+}
+
+/**
  * Draws the model of a pack at a pickup.
  * @param object The pickup.
  * @param key The model key.
@@ -238,7 +250,11 @@ static void draw_model(StaticObject *object, uint32_t key, const PickupPose *pos
  */
 bool Pickup_DrawDressed(StaticObject *object) {
     const s32 item = InstHdr_GetActorType(object);
+    const bool carried = TrialsDrops_Lying(object) != TRIALS_NO_ITEM;
     Pack_PickupView view;
+    if (carried) {
+        shine_carried(object);
+    }
     /* A model that does not load hides its pickup, and the second look finds the one of the game. */
     uint32_t key = 0;
     if (Pickup_ViewOf(item, &view) && dressed(&view)) {
@@ -248,7 +264,9 @@ bool Pickup_DrawDressed(StaticObject *object) {
         return false;
     }
     const PickupPose pose = Pickup_PoseOf(item, g_world.elapsed);
-    shine(object, &view.look->light, &pose);
+    if (!carried) {
+        shine(object, &view.look->light, &pose);
+    }
     if (key != 0) {
         draw_model(object, key, &pose);
     }

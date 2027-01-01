@@ -9,7 +9,7 @@
 struct StaticObject {
     u8 state;
     s8 model;
-    s8 pad2;
+    s8 carried; /* of a spawned pickup: the TrialsItem it adds to the bag of a climb plus one, 0 for a plain one */
     s8 material;
     u16 id;
     CVector3 position;

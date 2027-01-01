@@ -32,6 +32,7 @@
 #include "PORT/QUICKMATCH.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TRIAL_PARTNER.H"
+#include "TRIALS/TRIALS_ITEMS.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_cast.h"
 #include "assets/pack_unlock.h"
@@ -66,9 +67,7 @@ static TrialsRun s_run;
 static TrialsCampaign s_campaign; /* the Trial of the run */
 static int s_seat[TRIALS_RUN_SEATS]; /* the settings record of each player of the run */
 
-/** What an item is called, and the reward code of the cartridge each weapon has, 0 for none. */
-static const char *const k_item_names[TRIALS_ITEMS] = {"ALLY", "SUPPLY", "REROLL", "BULLET ROUNDS", "ENERGY ROUNDS",
-                                                       "EXPLOSIVE ROUNDS", "ULTRA HEALTH"};
+/** The reward code of the cartridge each weapon has, 0 for none. */
 static const uint8_t k_weapon_codes[TRIALS_WEAPONS] = {
     [1] = 33, [4] = 3, [5] = 31, [6] = 11, [7] = 7, [8] = 18, [9] = 26, [10] = 15, [11] = 37, [12] = 14, [13] = 25, [14] = 5, [15] = 19};
 
@@ -979,7 +978,7 @@ int TrialsFlow_AfterRacks(void) {
 void TrialsFlow_ReadBag(UI_SelectBag *bag) {
     static_assert((int)TRIALS_ITEMS == (int)UI_SELECT_BAG_ITEMS, "the page has a square for every kind of item");
     for (int i = 0; i < TRIALS_ITEMS; i++) {
-        bag->item[i] = (UI_SelectItem){.name = k_item_names[i], .held = s_run.bag[i], .brought = s_run.brought[i],
+        bag->item[i] = (UI_SelectItem){.name = TrialsItem_Look((TrialsItem)i)->name, .held = s_run.bag[i], .brought = s_run.brought[i],
                                        .usable = TrialsRun_CanUse(&s_run, (TrialsItem)i)};
     }
 }
@@ -1105,7 +1104,7 @@ static void show_spoils(void) {
         }
         break;
     case TRIALS_REWARD_LIFELINE:
-        Achieve_GiveReward(REWARD_NONE, k_item_names[spoils->item]);
+        Achieve_GiveReward(REWARD_NONE, TrialsItem_Look(spoils->item)->name);
         break;
     case TRIALS_REWARD_LIFE:
         Achieve_GiveReward(REWARD_LIFE, nullptr);

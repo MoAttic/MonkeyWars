@@ -39,6 +39,7 @@
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "SCENE/LEVEL_LIGHT.H"
 #include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_ITEMS.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "assets/pack_additive.h"
 #include "assets/pack_arsenal.h"
@@ -441,15 +442,6 @@ static void draw_loadout_items(void) {
 
 /** Draws the model of every item of a run in its square of the page of the items. */
 static void draw_bag_items(void) {
-    /* A model of each kind of item, its size, and the grid cells it stands below the middle of its square: a pickup has its origin
-     * at its foot, a head in its middle. The count of the square stays free under it. The three lifelines have no model of their
-     * own, so they borrow one, and the ultra health has none that shows, so it wears the large medical pack. */
-    static const struct {
-        s32 model;
-        f32 scale, drop;
-    } looks[UI_SELECT_BAG_ITEMS] = {{HEAD_MODEL + 1, 0.022f, -2.0f}, {3033, 0.028f, 12.0f}, {HEAD_MODEL, 0.022f, -2.0f},
-                                    {3014, 0.028f, 8.7f},            {3012, 0.028f, 10.8f}, {3016, 0.028f, 8.7f},
-                                    {1723, 0.049f, 8.8f}};
     /* The grid cells of a unit of the camera at the depth of the items, and the cell its middle looks at. The camera has its x on
      * the left. */
     constexpr f32 CELLS = 2.695f, MIDDLE_X = 142.0f, MIDDLE_Y = 109.0f;
@@ -463,11 +455,12 @@ static void draw_bag_items(void) {
         return; /* a target with no pixels shows no item */
     }
     for (int i = 0; i < UI_SELECT_BAG_ITEMS; i++) {
-        const MwuiCells at = UI_SelectBagCells(i);
-        const f32 x = at.x + 0.5f * at.w, y = at.y + 0.5f * at.h + looks[i].drop;
+        const TrialsItemLook *look = TrialsItem_Look((TrialsItem)i);
+        const MwuiCells at = UI_SelectBagCells(i); /* the count of the square stays free under the model */
+        const f32 x = at.x + 0.5f * at.w, y = at.y + 0.5f * at.h + look->drop;
         const CVector3 stand = {(MIDDLE_X - x) / CELLS, (MIDDLE_Y - y) / CELLS, ITEM_DEPTH};
         if (!placed) {
-            place(&items[i], looks[i].model, looks[i].scale, stand, ITEM_SEAT_ANGLE * (f32)i);
+            place(&items[i], look->model, look->size, stand, ITEM_SEAT_ANGLE * (f32)i);
         }
         if (UI_SelectStateGet()->bag.item[i].held > 0) {
             Menu_DrawModelIn(&items[i], picture, (float)target_w, (float)target_h, (MenuModelLook){0}, false, false);

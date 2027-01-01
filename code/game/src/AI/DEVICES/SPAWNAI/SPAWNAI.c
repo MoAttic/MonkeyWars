@@ -45,6 +45,8 @@
 #include "COMMON/TRIPLE_VECTOR.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
 #include "PORT/PICKUP_LOOK.H"
+#include "TRIALS/TRIALS_DROPS.H"
+#include "TRIALS/TRIALS_ITEMS.H"
 #include "AI/DEVICES/SPAWNAI/SPAWNAI.H"
 
 
@@ -110,9 +112,14 @@ static inline void spawn(LevelActor *object, s32 id,
             return;
         }
     }
+    const TrialsItem carried = TrialsDrops_Draw(id);
+    if (carried != TRIALS_NO_ITEM) {
+        id = TrialsItem_Look(carried)->model;
+    }
     effect = SpawnModelEffect(&g_world.system11778, &owner->actionTimer, id,
         object->position1, position, world, 0);
     if (effect) {
+        effect->carried = (s8)(carried + 1);
         effect->scaleTime = 0.0f;
         owner->actionDuration--;
         const s32 shown = Pickup_Return(id, effect->position);

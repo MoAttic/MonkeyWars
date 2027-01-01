@@ -29,7 +29,7 @@ struct ActorDefinitionHeader;
 struct SceneEffect {
     s8 active;
     s8 modelVariant;
-    s8 pad2;
+    s8 carried; /* of a spawned pickup: the TrialsItem it adds to the bag of a climb plus one, 0 for a plain one */
     s8 material;
     s16 model;
     CVector3 position;
@@ -94,7 +94,7 @@ struct EffectSlotPool;
 struct EffectSlot {
     s8 active;
     s8 modelVariant;
-    s8 pad2;
+    s8 carried; /* of a spawned pickup: the TrialsItem it adds to the bag of a climb plus one, 0 for a plain one */
     s8 material;
     s16 model;
     CVector3 position;

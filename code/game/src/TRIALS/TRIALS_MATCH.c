@@ -20,7 +20,9 @@
 #include "PORT/QUICKMATCH.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TRIAL_PARTNER.H"
+#include "TRIALS/TRIALS_DROPS.H"
 #include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_ITEMS.H"
 #include "TYPES.H"
 #include "assets/pack_cast.h"
 #include "motech/rng.h"
@@ -180,6 +182,7 @@ Preset *TrialsMatch_Start(void) {
         return nullptr;
     }
     s_supplied = false;
+    TrialsDrops_Begin();
     return ready_match(run);
 }
 
@@ -308,20 +311,15 @@ void TrialsMatch_SeatLooks(void) {
  * @param run The run.
  */
 static void supply(SharedPlayer *player, const TrialsRun *run) {
-    /* The pickups of the arenas that hold the same: their item ids. */
-    static const struct {
-        TrialsItem item;
-        s32 pickup;
-    } rounds[] = {{TRIALS_ITEM_BULLETS, 3014}, {TRIALS_ITEM_ENERGY, 3012}, {TRIALS_ITEM_EXPLOSIVES, 3016}};
-    enum { ULTRA_HEALTH = 1704 };
+    static const TrialsItem rounds[] = {TRIALS_ITEM_BULLETS, TRIALS_ITEM_ENERGY, TRIALS_ITEM_EXPLOSIVES};
 
     for (size_t i = 0; i < sizeof rounds / sizeof rounds[0]; i++) {
-        for (int n = TrialsRun_Brings(run, rounds[i].item); n > 0; n--) {
-            (void)Pickup_ApplyAmmo(player, Pickup_FindWeapon(rounds[i].pickup));
+        for (int n = TrialsRun_Brings(run, rounds[i]); n > 0; n--) {
+            (void)Pickup_ApplyAmmo(player, Pickup_FindWeapon(TrialsItem_Look(rounds[i])->pickup));
         }
     }
     if (TrialsRun_Brings(run, TRIALS_ITEM_ULTRA_HEALTH) > 0) {
-        (void)Pickup_ApplyHealth(player, Pickup_FindHealth(ULTRA_HEALTH));
+        (void)Pickup_ApplyHealth(player, Pickup_FindHealth(TrialsItem_Look(TRIALS_ITEM_ULTRA_HEALTH)->pickup));
     }
 }
 

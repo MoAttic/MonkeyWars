@@ -26,6 +26,7 @@ Every question has a random stream of its own, so the answer to one never moves 
 | `monkeywars.trials.start.item.1` | none | the item the bag of a climb starts with |
 | `monkeywars.trials.offer.1` | room times 256, plus its rerolls | the weapon or the lifeline of a won room |
 | `monkeywars.trials.ammunition.1` | room times 256, plus its rerolls | the ammunition of a won room |
+| `monkeywars.trials.drop.1` | drops of the match so far, on the seed of the match | whether a drop is an item to carry, and which |
 | `monkeywars.trials.ally.1` | none, on the seed of the match | the fighter of an ally |
 | `monkeywars.trials.match.1` | matches started | the seed of a match |
 
@@ -38,6 +39,25 @@ packs draw nothing.
 
 The bag of a climb starts with one item, any kind with the same odds. It is one for the run, not one for each fighter. A save
 holds the bag itself, so this draw does not raise `TRIALS_GENERATOR` either.
+
+## The items to carry
+
+The bag has four places, which the players of a climb share. An item of any kind takes one, and two of them at most are lifelines.
+`code/game/include/TRIALS/TRIALS_ITEMS.H` is the one list of the seven kinds: ally, supply, reroll, bullets, energy, explosives and
+ultra health.
+
+In a match of a climb one of four drops of ammunition and health is an item to carry (`odds(1, 4)`), of any kind the bag has a place
+for, each with the same odds. With a full bag every drop is a plain one. A gold light marks the item. A player of the run who walks
+over it adds it to the bag, the bot of Player 2 included. Opponents and the ally leave it. What a match finds stays after a loss,
+while a crash loses it with the match.
+
+An item is used on the page of the items over the map and works in the next match. Until that match starts it can be taken back. What
+a match uses leaves its place as the match starts. A won room fills the bag with its reward first and its ammunition after that, and
+what finds no place is lost.
+
+The Trials of the cartridge and the maps of packs have no such drops and no start item.
+
+## The arms of a match
 
 A match arms its players from the run alone. Each one starts with the first weapon of its rack in hand, in the order of the columns
 of the chooser, and with one pickup of the ammunition it draws on. The map and the notice before the match show that same rack.

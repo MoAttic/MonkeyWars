@@ -488,8 +488,8 @@ static void rom_ids_audit(void) {
                {ROM_TEXT_PLAYER_3, "PLAYER 3"},       {ROM_TEXT_PLAYER_4, "PLAYER 4"},
                {ROM_TEXT_OUT_OF_50, "/50"},           {ROM_TEXT_DEATHS, "DEATHS"},
                {ROM_TEXT_KILLS, "KILLS"},             {ROM_TEXT_MEDALS, "MEDALS"},
-               {ROM_TEXT_WINS, "WINS"},               {ROM_TEXT_FLAG_LIMIT, "FLAG LIMIT:"},
-               {ROM_TEXT_FRAG_LIMIT, "FRAG LIMIT:"},  {ROM_TEXT_TAG_LIMIT, "TAG LIMIT:"}};
+               {ROM_TEXT_WINS, "WINS"},               {ROM_TEXT_FLAG_LIMIT, "FLAG LIMIT"},
+               {ROM_TEXT_FRAG_LIMIT, "FRAG LIMIT"},  {ROM_TEXT_TAG_LIMIT, "TAG LIMIT"}};
     for (size_t i = 0; i < sizeof rom / sizeof rom[0]; i++) {
         const char *words = RomText(rom[i].id);
         Test_Check(words && strcmp(words, rom[i].words) == 0, "a cartridge id reads its US Rev 1 string");

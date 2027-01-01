@@ -1027,7 +1027,7 @@ static bool ragewars_keeps_pack(const char *user_dir, const char *edition_id, vo
 InstPackImporter inst_ragewars_importer(const InstGame *game)
 {
     const char *id = game && game->game_id && game->game_id[0] ? game->game_id : "ragewars";
-    const char *title = game && game->title ? game->title : "Turok: Rage Wars";
+    const char *title = game && game->title ? game->title : "Turok Rage Wars";
     const bool lights = inst_light_file_count > 0; /* a program without light files has nothing to end a run with */
     InstPackImporter importer = {
         .game_id = id,

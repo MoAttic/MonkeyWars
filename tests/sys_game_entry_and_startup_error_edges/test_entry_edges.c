@@ -726,7 +726,7 @@ static int inbox_step(void *context) {
     edge_write(games, "us-rev1.pk3", "this is no zip");
     const int prompts = stub_prompts;
     Test_Check(inbox_task(path) == EXIT_USER && stub_presses == 1 && stub_prompts == prompts, "a damaged pack ends the start");
-    Test_Check(!strcmp(extract_start.screen.roms[0], "Failed Rage Wars: pack corrupt") &&
+    Test_Check(!strcmp(extract_start.screen.roms[0], "Failed Turok Rage Wars: pack corrupt") &&
                    extract_start.screen.phase == MOTECH_EXTRACT_DISMISSED,
                "the screen says so until the press");
 
@@ -1063,8 +1063,8 @@ static int integrity_step(void *context) {
     integrity_user(step, "had", path);
     pack_made(path, "us-rev1", PACK_US_REV1, nullptr, nullptr, 0);
     Test_Check(inbox_task(path) == EXIT_USER && stub_presses == 1 && stub_prompts == 0, "a lost file ends the start at a press");
-    Test_Check(shows("Failed Rage Wars: 1 file missing") && shows("us-rev1.pk3/levels/0007/level.json") &&
-                   shows("No ROM found: NUS-NRWE-USA v1.1") && shows("Stopped. Rage Wars is required to play") &&
+    Test_Check(shows("Failed Turok Rage Wars: 1 file missing") && shows("us-rev1.pk3/levels/0007/level.json") &&
+                   shows("No ROM found: NUS-NRWE-USA v1.1") && shows("Stopped. Turok Rage Wars is required to play") &&
                    shows("Press any button to exit"),
                "the screen names the file, the ROM and the exit");
     Test_Check(extract_start.screen.phase == MOTECH_EXTRACT_DISMISSED && !extract_start.open, "the press takes the screen away");
@@ -1077,7 +1077,7 @@ static int integrity_step(void *context) {
     integrity_user(step, "had", path);
     stub_extract_user = path;
     Test_Check(inbox_task(path) == 0 && stub_presses == 0 && extract_start.installed, "the ROM repairs the pack");
-    Test_Check(shows("Rage Wars: 1 file missing") && shows("Extracting NUS-NRWE-USA") && shows("Kept NUS-NRWE-USA v1.1"),
+    Test_Check(shows("Turok Rage Wars: 1 file missing") && shows("Extracting NUS-NRWE-USA") && shows("Kept NUS-NRWE-USA v1.1"),
                "the screen tells the fault, the extraction and the ROM that stays");
     Test_Check(edge_exists(path, "roms/dump.z64"), "the ROM stays");
     extract_finish(false);
@@ -1089,7 +1089,7 @@ static int integrity_step(void *context) {
     Test_Check(inbox_task(path) == 0, "a whole pack");
     pack_made_path(pack_file, path, "us-rev1");
     Test_Check(!unlink(pack_file), "the pack goes");
-    Test_Check(inbox_task(path) == EXIT_USER && stub_presses == 1 && stub_prompts == 0 && shows("Failed Rage Wars: pack missing"),
+    Test_Check(inbox_task(path) == EXIT_USER && stub_presses == 1 && stub_prompts == 0 && shows("Failed Turok Rage Wars: pack missing"),
                "a lost pack is no first start");
     Test_Check(!setenv("DISPLAY", "", 1) && !unsetenv("DISPLAY"), "environment");
     Test_Check(inbox_task(path) == EXIT_USER && stub_presses == 1, "a run with no screen waits for no press");
@@ -1102,8 +1102,8 @@ static int integrity_step(void *context) {
     broken_mod(path);
     Test_Check(inbox_task(path) == 0 && stub_presses == 0 && extract_start.open, "a broken optional pack leaves a start that plays");
     extract_finish(true);
-    Test_Check(shows("Failed Turok: Dinosaur Hunter: 1 file missing") && shows("models/turok1/a.glb") &&
-                   shows("No ROM found: NUS-NTUP-EUR") && shows("Starts without Turok: Dinosaur Hunter") &&
+    Test_Check(shows("Failed Turok 1: 1 file missing") && shows("models/turok1/a.glb") &&
+                   shows("No ROM found: NUS-NTUP-EUR") && shows("Starts without Turok 1") &&
                    shows("Press any button to continue"),
                "the screen names it and goes on");
     Test_Check(UI_UnpackHoldActive() && extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE, "and waits for the press");
@@ -1114,7 +1114,7 @@ static int integrity_step(void *context) {
     startup_packs.results[INST_PACK_GTASA] = (MoTechPackResult){.state = MOTECH_PACK_READY};
     packs_mounted(&startup_packs);
     extract_finish(true);
-    Test_Check(shows("Failed GTA San Andreas: 1 file corrupt") && shows("packs/gtasa/gtasa.rompack") &&
+    Test_Check(shows("Failed San Andreas: 1 file corrupt") && shows("packs/gtasa/gtasa.rompack") &&
                    shows("Press any button to continue"),
                "a pack that the game refused is named too");
     Sys_VideoSetBootFont(nullptr);

@@ -16,11 +16,11 @@
 #include "qcommon/com_json.h"
 
 static const MoTechPackEntry k_entries[INST_PACKS_COUNT] = {
-    [INST_PACK_RAGE_WARS] = {.id = "ragewars", .title = "Rage Wars", .need = MOTECH_PACK_ESSENTIAL},
-    [INST_PACK_TUROK1] = {.id = "turok1", .title = "Turok: Dinosaur Hunter", .need = MOTECH_PACK_OPTIONAL},
+    [INST_PACK_RAGE_WARS] = {.id = "ragewars", .title = "Turok Rage Wars", .need = MOTECH_PACK_ESSENTIAL},
+    [INST_PACK_TUROK1] = {.id = "turok1", .title = "Turok 1", .need = MOTECH_PACK_OPTIONAL},
     [INST_PACK_TUROK2] = {.id = "turok2", .title = "Turok 2", .need = MOTECH_PACK_OPTIONAL},
     [INST_PACK_TUROK3] = {.id = "turok3", .title = "Turok 3", .need = MOTECH_PACK_OPTIONAL},
-    [INST_PACK_GTASA] = {.id = "gtasa", .title = "GTA San Andreas", .need = MOTECH_PACK_OPTIONAL},
+    [INST_PACK_GTASA] = {.id = "gtasa", .title = "San Andreas", .need = MOTECH_PACK_OPTIONAL},
 };
 
 static const char *const k_serials[INST_PACKS_COUNT] = {

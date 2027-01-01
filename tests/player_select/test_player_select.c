@@ -590,7 +590,7 @@ static void players_take_turns(void)
 
     /* Two players make new ones. Both go to the shared pak, each to a place of its own. */
     TEST_CHECK(press(2, PLAYER_ROW_CREATE) == MOTECH_OK && shows("- DONE") == 1 && shows("NEW PLAYER") == 1 && slots() == 4);
-    TEST_CHECK(shows("SAVED: ALPHA BETA") == 1); /* the name page lists who the pak holds */
+    TEST_CHECK(shows("SAVED ALPHA BETA") == 1); /* the name page lists who the pak holds */
     TEST_CHECK(back(2) == MOTECH_OK && PlayerSelect_Active() == 2 && PlayerSelect_State()->panel[2].phase == PLAYER_PICKING);
     TEST_CHECK(press(2, PLAYER_ROW_CREATE) == MOTECH_OK && press(2, PLAYER_ROW_LETTER) == MOTECH_OK && PlayerSelect_Active() == 3);
     TEST_CHECK(!PlayerSelect_AllReady() && press(3, PLAYER_ROW_CONTINUE) == MOTECH_ERR_NOT_FOUND && !PlayerSelect_Can(3, 2));

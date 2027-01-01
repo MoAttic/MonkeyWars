@@ -476,7 +476,7 @@ static void add_slots(const SlotLook *look)
 static void add_saved(const PlayerSelectPanel *panel)
 {
     static const char more[] = " ...";
-    char line[WORD_BYTES - 1] = "SAVED:"; /* a byte of the words of a node is the mark of literal words */
+    char line[WORD_BYTES - 1] = "SAVED"; /* a byte of the words of a node is the mark of literal words */
     size_t used = strlen(line), letters = used;
     for (int place = 0; place < PAK_PLAYERS; ++place) {
         const char *name = panel->pak.name[place];

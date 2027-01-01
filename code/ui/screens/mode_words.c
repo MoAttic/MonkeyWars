@@ -14,10 +14,10 @@ static const struct {
     {"mode_team_blood_lust", "TEAM BLOOD LUST"},
     {"mode_frag_tag", "FRAG TAG"},
     {"mode_capture_the_flag", "CAPTURE THE FLAG"},
-    {"mode_rule_frags", "FRAG LIMIT:"},
-    {"mode_rule_tags", "TAG LIMIT:"},
-    {"mode_rule_flags", "FLAG LIMIT:"},
-    {"mode_rule_match_time", "TIME LIMIT:"},
+    {"mode_rule_frags", "FRAG LIMIT"},
+    {"mode_rule_tags", "TAG LIMIT"},
+    {"mode_rule_flags", "FLAG LIMIT"},
+    {"mode_rule_match_time", "TIME LIMIT"},
 };
 
 /** How to win each mode. A line has room for about twelve letters. */

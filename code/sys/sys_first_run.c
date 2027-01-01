@@ -197,7 +197,7 @@ static Sys_FirstRunResult prompt_until_imported(const VersionList *versions, cha
     for (;;) {
         const SysPrepackScreen screen = {
             .install = true,
-            .title = "Turok: Rage Wars",
+            .title = "Turok Rage Wars",
             .body = "Select your ROM file to install and play.",
             .list_title = "Supported versions",
             .detail = versions->names,

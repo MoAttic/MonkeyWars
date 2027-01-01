@@ -92,7 +92,7 @@ static void reads(const char *words, const char *value) {
 }
 
 static void check_tabs(void) {
-    static const char *const names[] = {"RAGE WARS", "FIRST PACK", "A PACK WITH A VER...", "THIRD"};
+    static const char *const names[] = {"TUROK RAGE WARS", "FIRST PACK", "A PACK WITH A VER...", "THIRD"};
     const OptPage *page = Options_PageFind(PAGE_CHEATS);
     Test_Check(Options_TabCount(page) == 1 + MODS, "a tab for the game and one for each mod");
     for (int i = 0; i <= MODS; ++i)
@@ -100,31 +100,31 @@ static void check_tabs(void) {
     Test_Check(!Options_TabName(page, 1 + MODS) && !Options_TabName(page, -1), "and no other");
     Test_Check(UI_ScreenOpen(PAGE_CHEATS) == MOTECH_OK, "cheats opens");
     settle();
-    Test_Check(shown("RAGE WARS") && shown("ALL WEAPONS:") && shown("UNLOCK ALL TRIALS:") && shown("CREDITS"),
+    Test_Check(shown("TUROK RAGE WARS") && shown("ALL WEAPONS") && shown("UNLOCK ALL TRIALS") && shown("CREDITS"),
                "it opens on the game");
 }
 
 /** Each switch of a mod turns alone, on the page that stays open. */
 static void check_first_mod(void) {
-    walk_to("RAGE WARS");
+    walk_to("TUROK RAGE WARS");
     press(MWUI_IN_RIGHT);
-    Test_Check(shown("FIRST PACK") && !shown("RAGE WARS"), "right shows the first mod");
+    Test_Check(shown("FIRST PACK") && !shown("TUROK RAGE WARS"), "right shows the first mod");
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == OPT_TAB_ID, "the cursor stays on the tabs");
-    Test_Check(!shown("ALL WEAPONS:") && !shown("UNLOCK ALL TRIALS:") && !shown("UNLOCK ALL CHEATS:") && !shown("CREDITS"),
+    Test_Check(!shown("ALL WEAPONS") && !shown("UNLOCK ALL TRIALS") && !shown("UNLOCK ALL CHEATS") && !shown("CREDITS"),
                "the rows of the game are gone");
-    reads("UNLOCK ALL CHARACTERS:", "ON");
-    reads("UNLOCK ALL WEAPONS:", "ON");
-    walk_to("UNLOCK ALL CHARACTERS:");
+    reads("UNLOCK ALL CHARACTERS", "ON");
+    reads("UNLOCK ALL WEAPONS", "ON");
+    walk_to("UNLOCK ALL CHARACTERS");
     press(MWUI_IN_ACCEPT);
-    reads("UNLOCK ALL CHARACTERS:", "OFF");
-    reads("UNLOCK ALL WEAPONS:", "ON");
-    walk_to("UNLOCK ALL WEAPONS:");
+    reads("UNLOCK ALL CHARACTERS", "OFF");
+    reads("UNLOCK ALL WEAPONS", "ON");
+    walk_to("UNLOCK ALL WEAPONS");
     press(MWUI_IN_LEFT);
-    reads("UNLOCK ALL WEAPONS:", "OFF");
-    walk_to("UNLOCK ALL CHARACTERS:");
+    reads("UNLOCK ALL WEAPONS", "OFF");
+    walk_to("UNLOCK ALL CHARACTERS");
     press(MWUI_IN_RIGHT);
-    reads("UNLOCK ALL CHARACTERS:", "ON");
-    reads("UNLOCK ALL WEAPONS:", "OFF");
+    reads("UNLOCK ALL CHARACTERS", "ON");
+    reads("UNLOCK ALL WEAPONS", "OFF");
     Test_Check(s_switch[1][PACK_LIST_CHARACTERS] == PACK_SWITCH_ON, "the second mod keeps its own");
 }
 
@@ -133,7 +133,7 @@ static void check_other_mods(void) {
     const OptPage *page = Options_PageFind(PAGE_CHEATS);
     walk_to("FIRST PACK");
     press(MWUI_IN_RIGHT);
-    Test_Check(shown("UNLOCK ALL CHARACTERS:") && !shown("UNLOCK ALL WEAPONS:"), "a switch that the mod refuses has no row");
+    Test_Check(shown("UNLOCK ALL CHARACTERS") && !shown("UNLOCK ALL WEAPONS"), "a switch that the mod refuses has no row");
     const OptRow *weapons = nullptr;
     for (int i = 0; i < page->count; ++i)
         if (page->rows[i].kind == OPT_ROW_MOD_UNLOCK && page->rows[i].target == PACK_LIST_WEAPONS)
@@ -142,27 +142,27 @@ static void check_other_mods(void) {
                    Options_RowSetLevel(weapons, 1.0f) == MOTECH_ERR_UNSUPPORTED &&
                    s_switch[1][PACK_LIST_WEAPONS] == PACK_SWITCH_NONE,
                "and cannot be turned past the page");
-    walk_to("UNLOCK ALL CHARACTERS:");
+    walk_to("UNLOCK ALL CHARACTERS");
     press(MWUI_IN_ACCEPT);
     Test_Check(s_switch[1][PACK_LIST_CHARACTERS] == PACK_SWITCH_OFF && s_switch[0][PACK_LIST_CHARACTERS] == PACK_SWITCH_ON,
                "its characters turn alone");
     walk_to("A PACK WITH A VER...");
     press(MWUI_IN_RIGHT);
-    const MwuiNode *open = shown("UNLOCK ALL WEAPONS:");
-    Test_Check(open && open->disabled && !shown("UNLOCK ALL CHARACTERS:"), "an open list is greyed");
-    reads("UNLOCK ALL WEAPONS:", "ON");
+    const MwuiNode *open = shown("UNLOCK ALL WEAPONS");
+    Test_Check(open && open->disabled && !shown("UNLOCK ALL CHARACTERS"), "an open list is greyed");
+    reads("UNLOCK ALL WEAPONS", "ON");
     Test_Check(Options_RowAdjust(weapons, 1) == MOTECH_ERR_UNSUPPORTED && s_switch[2][PACK_LIST_WEAPONS] == PACK_SWITCH_OPEN,
                "and does not turn");
     walk_to("THIRD");
     press(MWUI_IN_RIGHT);
-    Test_Check(shown("RAGE WARS") != nullptr, "right goes around to the game");
+    Test_Check(shown("TUROK RAGE WARS") != nullptr, "right goes around to the game");
     Test_Check(Options_RowAdjust(weapons, 1) == MOTECH_ERR_UNSUPPORTED, "where no mod row turns");
 }
 
 /** The switches of the game are its own settings. */
 static void check_game(const MoTechCvarRegistry *cvars) {
     static const char *const names[] = {"g_unlockAllCharacters", "g_unlockAllWeapons", "g_unlockAllTrials"};
-    walk_to("UNLOCK ALL WEAPONS:");
+    walk_to("UNLOCK ALL WEAPONS");
     press(MWUI_IN_ACCEPT);
     for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i)
         Test_Check(motech_cvar_find(cvars, names[i])->integer == (i == 1), names[i]);
@@ -202,7 +202,7 @@ int main(void) {
     check_other_mods();
     check_game(cvars);
     s_mods = 0;
-    Test_Check(Options_TabCount(Options_PageFind(PAGE_CHEATS)) == 0 && !shown("RAGE WARS") && shown("ALL WEAPONS:"),
+    Test_Check(Options_TabCount(Options_PageFind(PAGE_CHEATS)) == 0 && !shown("TUROK RAGE WARS") && shown("ALL WEAPONS"),
                "with no mod the page has no tabs and shows the game");
     UI_ScreenReset();
     motech_config_destroy(config);

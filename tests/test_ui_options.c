@@ -26,6 +26,7 @@
 #include "ui/screens/console_frame.h"
 #include "ui/screens/headcount.h"
 #include "ui/screens/options_rows.h"
+#include "ui/screens/rom_text.h"
 #include "test_no_mods.h"
 #include "ui/ui_screen.h"
 #include "qcommon/com_format.h"
@@ -269,10 +270,10 @@ static void check_frame_limit(MoTechCvarRegistry *cvars, const OptRow *limit, in
 static void check_display(MoTechCvarRegistry *cvars) {
     char past[OPT_VALUE_BYTES];
     int size_id = 0, limit_id = 0, sync_id = 0, monitor_id = 0, focus = 0;
-    const OptRow *size = row_named(20002, "RESOLUTION:", &size_id);
-    const OptRow *limit = row_named(20002, "FRAME LIMIT:", &limit_id);
-    const OptRow *sync = row_named(20002, "VERTICAL SYNC:", &sync_id);
-    const OptRow *monitor = row_named(20002, "DISPLAY:", &monitor_id);
+    const OptRow *size = row_named(20002, "RESOLUTION", &size_id);
+    const OptRow *limit = row_named(20002, "FRAME LIMIT", &limit_id);
+    const OptRow *sync = row_named(20002, "VERTICAL SYNC", &sync_id);
+    const OptRow *monitor = row_named(20002, "DISPLAY", &monitor_id);
     Test_Check(size && limit && sync && monitor && size->section == 0 && limit->section == 0 && sync->section == 0 &&
                    monitor->section == 0,
                "the Display tab shows the resolution, the frame limit, the sync and the monitor");
@@ -293,20 +294,20 @@ static void check_display(MoTechCvarRegistry *cvars) {
     /* The monitor reads its number and name, cut to its column, and steps around. */
     Test_Check(!node_of(20002, monitor_id, &focus)->disabled && node_of(20002, monitor_id, &focus)->kind == MWUI_CHOICE,
                "the monitor is a list and no slider");
-    reads(monitor, "1: DELL U2720Q");
+    reads(monitor, "1 DELL U2720Q");
     Test_Check(turn(20002, monitor_id, 1) == MOTECH_OK, "the monitor turns");
     holds(cvars, SYS_CVAR_DISPLAY, "1");
-    reads(monitor, "2: SAMSUNG ODYSSEY G...");
+    reads(monitor, "2 SAMSUNG ODYSSEY G...");
     Test_Check(turn(20002, monitor_id, 1) == MOTECH_OK, "the monitor wraps");
     holds(cvars, SYS_CVAR_DISPLAY, "0");
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_DISPLAY, "5") == MOTECH_OK, "a monitor that is gone stays saved");
-    reads(monitor, "6: NOT CONNECTED");
+    reads(monitor, "6 NOT CONNECTED");
     Test_Check(turn(20002, monitor_id, -1) == MOTECH_OK, "a monitor that is gone turns to the first");
     holds(cvars, SYS_CVAR_DISPLAY, "0");
     s_machine.monitor_count = 1;
     Test_Check(node_of(20002, monitor_id, &focus)->disabled && turn(20002, monitor_id, 1) == MOTECH_ERR_UNSUPPORTED,
                "one monitor is greyed");
-    reads(monitor, "1: DELL U2720Q");
+    reads(monitor, "1 DELL U2720Q");
     s_machine = (OptOutputs){0};
     Test_Check(node_of(20002, monitor_id, &focus)->disabled, "no monitor is greyed");
     reads(monitor, "NONE");
@@ -351,7 +352,7 @@ static void check_display(MoTechCvarRegistry *cvars) {
 
     /* VERTICAL SYNC is one row over the vsync and the variable refresh cvars and never writes a pair the display refuses. */
     static const char *const syncs[][3] = {{"OFF", "0", "0"}, {"ON (VSYNC)", "1", "0"}, {"ADAPTIVE (VRR)", "1", "1"}};
-    Test_Check(!row_named(20002, "VSYNC:", &(int){0}) && !row_named(20002, "VARIABLE REFRESH:", &(int){0}),
+    Test_Check(!row_named(20002, "VSYNC", &(int){0}) && !row_named(20002, "VARIABLE REFRESH", &(int){0}),
                "vsync and variable refresh have no row of their own");
     Test_Check(motech_cvar_set(cvars, SYS_CVAR_VSYNC, "0") == MOTECH_OK && motech_cvar_set(cvars, SYS_CVAR_VRR, "0") == MOTECH_OK,
                "no wait sets");
@@ -426,16 +427,16 @@ static void check_picture(MoTechCvarRegistry *cvars) {
         const char *values[5];
         const char *labels[5];
     } rows[] = {
-        {"INTERNAL RESOLUTION:", "r_renderLines", 0, 5, {"0", "240", "480", "720", "1080"},
+        {"INTERNAL RESOLUTION", "r_renderLines", 0, 5, {"0", "240", "480", "720", "1080"},
          {"NATIVE", "240P (N64)", "480P", "720P", "1080P"}},
-        {"TEXTURE FILTERING:", "r_textureFilter", 2, 3, {"0", "1", "2"}, {"N64 3-POINT", "BILINEAR", "NEAREST"}},
-        {"TEXTURE ANIMATION:", "r_texAnimInterp", 2, 2, {"0", "1"}, {"ORIGINAL", "SMOOTH"}},
-        {"N64 SCREEN BLUR:", "r_renderScaleSmooth", 2, 2, {"0", "1"}, {"OFF", "ON"}},
-        {"GRAPHICS API:", SYS_CVAR_RENDERER, 0, 4, {"auto", "vulkan", "opengl", "software"},
+        {"TEXTURE FILTERING", "r_textureFilter", 2, 3, {"0", "1", "2"}, {"N64 3-POINT", "BILINEAR", "NEAREST"}},
+        {"TEXTURE ANIMATION", "r_texAnimInterp", 2, 2, {"0", "1"}, {"ORIGINAL", "SMOOTH"}},
+        {"N64 SCREEN BLUR", "r_renderScaleSmooth", 2, 2, {"0", "1"}, {"OFF", "ON"}},
+        {"GRAPHICS API", SYS_CVAR_RENDERER, 0, 4, {"auto", "vulkan", "opengl", "software"},
          {"SYSTEM DEFAULT", "VULKAN DEFAULT", "OPENGL", "SOFTWARE"}},
-        {"OLED CARE:", "r_oledCare", 2, 3, {"0", "1", "2"}, {"OFF", "GENTLE", "STRONG"}},
-        {"CRT SCANLINES:", "r_crt", 2, 2, {"0", "1"}, {"OFF", "ON"}},
-        {"ASPECT RATIO:", SYS_CVAR_ASPECT_RATIO, 0, 5, {"0", "1", "2", "3", "4"},
+        {"OLED CARE", "r_oledCare", 2, 3, {"0", "1", "2"}, {"OFF", "GENTLE", "STRONG"}},
+        {"CRT SCANLINES", "r_crt", 2, 2, {"0", "1"}, {"OFF", "ON"}},
+        {"ASPECT RATIO", SYS_CVAR_ASPECT_RATIO, 0, 5, {"0", "1", "2", "3", "4"},
          {"NATIVE", "4:3 (N64)", "16:9", "16:10", "21:9"}},
     };
     int lines_id = 0, id = 0, focus = 0;
@@ -462,8 +463,8 @@ static void check_picture(MoTechCvarRegistry *cvars) {
     }
 
     /* One row sets the size of the picture. It stands under the size of the window. */
-    Test_Check(!row_named(20002, "RENDER SCALE:", &id), "the render scale is gone");
-    Test_Check(row_named(20002, "INTERNAL RESOLUTION:", &lines_id) && row_named(20002, "RESOLUTION:", &id) && lines_id == id + 1,
+    Test_Check(!row_named(20002, "RENDER SCALE", &id), "the render scale is gone");
+    Test_Check(row_named(20002, "INTERNAL RESOLUTION", &lines_id) && row_named(20002, "RESOLUTION", &id) && lines_id == id + 1,
                "the internal resolution stands under the resolution");
     Test_Check(Options_TabSet(Options_PageFind(20002), 0) == MOTECH_OK && !node_of(20002, lines_id, &focus)->disabled,
                "fixed lines grey nothing");
@@ -494,8 +495,8 @@ static void check_antialiasing(MoTechCvarRegistry *cvars) {
         bool sampled;
     } methods[] = {{"OFF", "0", false}, {"FXAA", "fxaa", false}, {"MSAA", "msaa", true}, {"SUPERSAMPLE", "ssaa", true}};
     int id = 0, samples_id = 0, focus = 0;
-    const OptRow *method = row_named(20002, "ANTIALIASING:", &id);
-    const OptRow *samples = row_named(20002, "AA SAMPLES:", &samples_id);
+    const OptRow *method = row_named(20002, "ANTIALIASING", &id);
+    const OptRow *samples = row_named(20002, "AA SAMPLES", &samples_id);
     Test_Check(method && samples && method->section == 2 && samples_id == id + 1, "the samples stand under the method");
     Test_Check(Options_TabSet(Options_PageFind(20002), 2) == MOTECH_OK, "the Detail tab shows");
     put(cvars, "r_aaMethod", "0");
@@ -538,11 +539,11 @@ static void check_antialiasing(MoTechCvarRegistry *cvars) {
 static void check_lighting(MoTechCvarRegistry *cvars) {
     static const struct {
         const char *caption, *cvar, *best, *shown;
-    } layers[] = {{"WEAPON LIGHTS:", "r_weaponDynamicLighting", "1", "ON"},
-                  {"PROP LIGHTS:", "r_propDynamicLighting", "1", "ON"},
-                  {"SHADOW DETAIL:", "r_shadowQuality", "3", "HIGH"}};
+    } layers[] = {{"WEAPON LIGHTS", "r_weaponDynamicLighting", "1", "ON"},
+                  {"PROP LIGHTS", "r_propDynamicLighting", "1", "ON"},
+                  {"SHADOW DETAIL", "r_shadowQuality", "3", "HIGH"}};
     int id = 0, layer_id = 0, focus = 0;
-    const OptRow *light = row_named(20002, "DYNAMIC LIGHTING:", &id);
+    const OptRow *light = row_named(20002, "DYNAMIC LIGHTING", &id);
     Test_Check(light && light->section == 1 && Options_TabSet(Options_PageFind(20002), 1) == MOTECH_OK,
                "the light is on Graphics");
     for (int turns = 0; turns < 4; ++turns) {
@@ -564,7 +565,7 @@ static void check_lighting(MoTechCvarRegistry *cvars) {
             Test_Check(Options_RowSetLevel(light, on ? 0.0f : 1.0f) == MOTECH_OK, "a level turns the light");
     }
     /* A layer of its own choice stays while the light stays, and one kept on under a light that is off reads off. */
-    (void)row_named(20002, "SHADOW DETAIL:", &layer_id);
+    (void)row_named(20002, "SHADOW DETAIL", &layer_id);
     Test_Check(turn(20002, layer_id, -1) == MOTECH_OK && Options_RowSetLevel(light, 1.0f) == MOTECH_OK, "the light set again");
     holds(cvars, "r_shadowQuality", "2");
     put(cvars, "r_levelDynamicLighting", "0");
@@ -581,7 +582,7 @@ static void check_lighting(MoTechCvarRegistry *cvars) {
 static void check_ally_split(MoTechCvarRegistry *cvars) {
     static const char *const counts[] = {"1", "10", "16"};
     int id = 0;
-    const OptRow *row = row_named(20005, "ALLY BOT SPLIT SCREEN:", &id);
+    const OptRow *row = row_named(20005, "ALLY BOT SPLIT SCREEN", &id);
     Test_Check(row && row->kind == OPT_ROW_TOGGLE && row == Options_RowFind("g_allyBotSplit"), "a toggle turns the ally bot views");
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
         put(cvars, "g_allyBotSplit", counts[i]);
@@ -604,7 +605,7 @@ static void check_max_players(MoTechCvarRegistry *cvars) {
     static const char *const offered[] = {"4", "8", "16"};
     enum { OFFERED = sizeof offered / sizeof offered[0] };
     int id = 0;
-    const OptRow *row = row_named(20005, "MAX PLAYERS:", &id);
+    const OptRow *row = row_named(20005, "MAX PLAYERS", &id);
     Test_Check(row && row->kind == OPT_ROW_CHOICE && row->section == 1 && row == Options_RowFind(HEADCOUNT_MOST_CVAR),
                "a choice of the Multiplayer tab turns the most warriors");
     holds(cvars, HEADCOUNT_MOST_CVAR, "4");
@@ -720,7 +721,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
  */
 static void check_audio_device(MoTechCvarRegistry *cvars) {
     int id = 0, focus = 0;
-    const OptRow *device = row_named(20028, "OUTPUT DEVICE:", &id);
+    const OptRow *device = row_named(20028, "OUTPUT DEVICE", &id);
     s_test_devices[0] = "USB Headset";
     s_test_devices[1] = "Caf\xC3\xA9 Speakers";
     s_test_device_count = 2;
@@ -750,9 +751,9 @@ static void check_audio_rows(MoTechCvarRegistry *cvars) {
     static const struct {
         const char *caption, *cvar, *before, *after, *stored;
     } rows[] = {
-        {"SPEAKER CONFIG:", MOTECH_CVAR_S_SPEAKERS, "SYSTEM DEFAULT", "HEADPHONES", "headphones"},
-        {"MUTE WHEN UNFOCUSED:", MOTECH_CVAR_S_MUTEUNFOCUSED, "ON", "OFF", "0"},
-        {"AUDIO LATENCY:", MOTECH_CVAR_S_LATENCY, "BALANCED", "SAFE", "safe"},
+        {"SPEAKER CONFIG", MOTECH_CVAR_S_SPEAKERS, "SYSTEM DEFAULT", "HEADPHONES", "headphones"},
+        {"MUTE WHEN UNFOCUSED", MOTECH_CVAR_S_MUTEUNFOCUSED, "ON", "OFF", "0"},
+        {"AUDIO LATENCY", MOTECH_CVAR_S_LATENCY, "BALANCED", "SAFE", "safe"},
     };
     int id = 0, focus = 0;
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
@@ -763,7 +764,7 @@ static void check_audio_rows(MoTechCvarRegistry *cvars) {
         reads(row, rows[i].after);
         holds(cvars, rows[i].cvar, rows[i].stored);
     }
-    static const char *const levels[] = {"MASTER VOLUME:", "SOUND EFFECTS:", "MUSIC VOLUME:", "VOICE VOLUME:"};
+    static const char *const levels[] = {"MASTER VOLUME", "SOUND EFFECTS", "MUSIC VOLUME", "VOICE VOLUME"};
     for (size_t i = 0; i < sizeof levels / sizeof levels[0]; ++i) {
         const OptRow *row = row_named(20028, levels[i], &id);
         Test_Check(row && node_of(20028, id, &focus)->kind == MWUI_SLIDER, "each volume is a slider");
@@ -789,9 +790,9 @@ static void check_audio_rows(MoTechCvarRegistry *cvars) {
     }
     static const struct {
         const char *caption, *cvar, *before, *after, *stored;
-    } saved[] = {{"SPATIAL AUDIO:", MOTECH_CVAR_S_SPATIAL, "ON", "OFF", "0"},
-                 {"MUTE WHEN UNFOCUSED:", MOTECH_CVAR_S_MUTEUNFOCUSED, "OFF", "ON", "1"},
-                 {"AUDIO LATENCY:", MOTECH_CVAR_S_LATENCY, "SAFE", "LOW", "low"}};
+    } saved[] = {{"SPATIAL AUDIO", MOTECH_CVAR_S_SPATIAL, "ON", "OFF", "0"},
+                 {"MUTE WHEN UNFOCUSED", MOTECH_CVAR_S_MUTEUNFOCUSED, "OFF", "ON", "1"},
+                 {"AUDIO LATENCY", MOTECH_CVAR_S_LATENCY, "SAFE", "LOW", "low"}};
     for (size_t i = 0; i < sizeof saved / sizeof saved[0]; ++i) {
         const OptRow *row = row_named(20028, saved[i].caption, &id);
         reads(row, saved[i].before);
@@ -799,7 +800,7 @@ static void check_audio_rows(MoTechCvarRegistry *cvars) {
         reads(row, saved[i].after);
         holds(cvars, saved[i].cvar, saved[i].stored);
     }
-    static const char *const hardware[] = {"OUTPUT DEVICE:", "SPEAKER CONFIG:"};
+    static const char *const hardware[] = {"OUTPUT DEVICE", "SPEAKER CONFIG"};
     for (size_t i = 0; i < sizeof hardware / sizeof hardware[0]; ++i) {
         const OptRow *row = row_named(20028, hardware[i], &id);
         Test_Check(node_of(20028, id, &focus)->disabled && turn(20028, id, 1) == MOTECH_ERR_UNSUPPORTED &&
@@ -813,9 +814,9 @@ static void check_audio_rows(MoTechCvarRegistry *cvars) {
 
 /** The rows, cursor and locks of Cheats, and the credits roll it opens. */
 static void check_cheats_page(void) {
-    static const char *const captions[] = {"ALL CHARACTERS:", "ALL WEAPONS:", "UNLIMITED AMMO:", "EXTRA MODES:",
-                                           "UNLOCK ALL CHEATS:", "UNLOCK ALL CHARACTERS:", "UNLOCK ALL WEAPONS:",
-                                           "UNLOCK ALL TRIALS:", "UNLOCK ALL CHARACTERS:", "UNLOCK ALL WEAPONS:", "CREDITS",
+    static const char *const captions[] = {"ALL CHARACTERS", "ALL WEAPONS", "UNLIMITED AMMO", "EXTRA MODES",
+                                           "UNLOCK ALL CHEATS", "UNLOCK ALL CHARACTERS", "UNLOCK ALL WEAPONS",
+                                           "UNLOCK ALL TRIALS", "UNLOCK ALL CHARACTERS", "UNLOCK ALL WEAPONS", "CREDITS",
                                            "GO BACK"};
     const OptPage *cheats = Options_PageFind(20032);
     const OptPage *credits = Options_PageFind(OPT_PAGE_CREDITS);
@@ -993,11 +994,11 @@ static void check_game_tabs(void) {
     static const struct {
         int tab;
         const char *caption;
-    } rows[] = {{0, "BLOOD COLOR:"}, {0, "BLOOD:"}, {0, "RAGDOLLS:"}, {0, "GIBS:"}, {0, "CORPSE DURATION:"}, {0, "SKIP INTRO:"},
-                {1, "2P SPLIT SCREEN:"}, {1, "3P SPLIT POSITION:"}, {1, "ALLY BOT SPLIT SCREEN:"},
-                {1, "MAX PLAYERS:"},
-                {2, "ORIGINAL FRAG TAG BUG:"}, {2, "FLYOVER RUN IN PLACE BUG:"},
-                {2, "CLASSIC BOT WEAPON SWAP:"}, {2, "CENSORED MODELS:"}, {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
+    } rows[] = {{0, "BLOOD COLOR"}, {0, "BLOOD"}, {0, "RAGDOLLS"}, {0, "GIBS"}, {0, "CORPSE DURATION"}, {0, "SKIP INTRO"},
+                {1, "2P SPLIT SCREEN"}, {1, "3P SPLIT POSITION"}, {1, "ALLY BOT SPLIT SCREEN"},
+                {1, "MAX PLAYERS"},
+                {2, "ORIGINAL FRAG TAG BUG"}, {2, "FLYOVER RUN IN PLACE BUG"},
+                {2, "CLASSIC BOT WEAPON SWAP"}, {2, "CENSORED MODELS"}, {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
     static const char *const tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
     enum { ROWS = sizeof rows / sizeof rows[0], TABS = sizeof tabs / sizeof tabs[0] };
     const OptPage *game = Options_PageFind(20005);
@@ -1134,7 +1135,7 @@ static void check_menus(bool threaded) {
     Test_Check(video->tab_count == 4 && !strcmp(video->tabs[0], "DISPLAY") && !strcmp(video->tabs[1], "GRAPHICS") &&
                    !strcmp(video->tabs[2], "DETAIL") && !strcmp(video->tabs[3], "HUD"),
                "video uses the four tabs");
-    Test_Check(!row_named(20002, "FRAME INTERPOLATION", &id) && !row_named(20002, "FRAME INTERPOLATION:", &id),
+    Test_Check(!row_named(20002, "FRAME INTERPOLATION", &id) && !row_named(20002, "FRAME INTERPOLATION", &id),
                "frame interpolation is removed from video options");
     const MwuiNode *vid_tree = Options_PageBuild(video, &focus);
     Test_Check(vid_tree->children[0].kind == MWUI_TABS && vid_tree->children[0].id == OPT_TAB_ID &&
@@ -1148,8 +1149,8 @@ static void check_menus(bool threaded) {
     int ragdoll_id = 0, gibs_id = 0;
     static const char *const gib_labels[] = {"EXTREME", "OFF", "ORIGINAL", "HIGH"};
     static const char *const gib_values[] = {"3", "0", "1", "2"};
-    const OptRow *ragdoll = row_named(20005, "RAGDOLLS:", &ragdoll_id);
-    const OptRow *gibs = row_named(20005, "GIBS:", &gibs_id);
+    const OptRow *ragdoll = row_named(20005, "RAGDOLLS", &ragdoll_id);
+    const OptRow *gibs = row_named(20005, "GIBS", &gibs_id);
     Test_Check(ragdoll && gibs && gibs_id == ragdoll_id + 1 && gibs->section == ragdoll->section &&
                    !strcmp(gibs->cvar, "g_gibs"),
                "gibs has its row beside ragdolls");
@@ -1164,8 +1165,8 @@ static void check_menus(bool threaded) {
     int color_id = 0, blood_id = 0;
     static const char *const blood_labels[] = {"ORIGINAL", "HIGH", "OFF"};
     static const char *const blood_values[] = {"1", "2", "0"};
-    const OptRow *blood_color = row_named(20005, "BLOOD COLOR:", &color_id);
-    const OptRow *blood_level = row_named(20005, "BLOOD:", &blood_id);
+    const OptRow *blood_color = row_named(20005, "BLOOD COLOR", &color_id);
+    const OptRow *blood_level = row_named(20005, "BLOOD", &blood_id);
     Test_Check(blood_color && blood_level && blood_id == color_id + 1 && !strcmp(blood_color->cvar, "g_bloodColor") &&
                    !strcmp(blood_level->cvar, "g_blood"),
                "the amount of blood has its row under the color");
@@ -1177,17 +1178,17 @@ static void check_menus(bool threaded) {
     reads(blood_level, "ORIGINAL");
 
     /* A toggle turns and wraps. */
-    const OptRow *fps = row_named(20002, "SHOW FPS:", &id);
+    const OptRow *fps = row_named(20002, "SHOW FPS", &id);
     Test_Check(fps && fps->section == 3 && Options_RowValue(fps, text, sizeof text) == MOTECH_OK && !strcmp(text, "OFF"),
                "the frame counter starts off on the HUD tab");
-    Test_Check(!row_named(20002, "ENHANCED MENUS:", &(int){0}) && !row_named(20002, "SMOOTH MENU FILTER:", &(int){0}),
+    Test_Check(!row_named(20002, "ENHANCED MENUS", &(int){0}) && !row_named(20002, "SMOOTH MENU FILTER", &(int){0}),
                "the menus have one look");
     Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id, .delta = 0}) == MOTECH_OK, "accept turns the row");
     holds(cvars, "r_showFps", "1");
     Test_Check(s_refreshed == 1, "a turned row refreshes its page once");
 
     /* A range clamps at its end and formats percent when marked. */
-    const OptRow *gamma = row_named(20002, "BRIGHTNESS:", &id);
+    const OptRow *gamma = row_named(20002, "BRIGHTNESS", &id);
     for (int i = 0; i < 12; ++i)
         Test_Check(G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK, "a range turns");
     Test_Check(!strcmp(motech_cvar_find(cvars, "r_brightness")->string, "100"), "the brightness clamps at 100");
@@ -1197,7 +1198,7 @@ static void check_menus(bool threaded) {
     Test_Check(Options_RowSetLevel(gamma, 0.5f) == MOTECH_OK, "the brightness goes back to its middle");
 
     /* The field of view is a slider of whole degrees that opens on the lens of the cartridge and stops at both ends. */
-    const OptRow *fov = row_named(20002, "FIELD OF VIEW:", &id);
+    const OptRow *fov = row_named(20002, "FIELD OF VIEW", &id);
     Test_Check(fov && node_of(20002, id, &focus)->kind == MWUI_SLIDER, "the field of view is a slider");
     reads(fov, "75");
     Test_Check(Options_RowSetLevel(fov, 0.0f) == MOTECH_OK && turn(20002, id, -1) == MOTECH_OK, "a step under the narrowest");
@@ -1237,14 +1238,14 @@ static void check_menus(bool threaded) {
     vid_tree = Options_PageBuild(video, &focus);
     Test_Check(!strcmp(vid_tree->children[0].text_key, "GRAPHICS"), "GRAPHICS tab is active");
     Test_Check(focus == OPT_TAB_ID, "a turned tab keeps the cursor on the tabs");
-    const OptRow *bump = row_named(20002, "BUMP MAPPING:", &id);
+    const OptRow *bump = row_named(20002, "BUMP MAPPING", &id);
     Test_Check(bump && bump->section == 1 && Options_RowValue(bump, text, sizeof text) == MOTECH_OK && !strcmp(text, "ON"),
                "bump mapping is on the GRAPHICS tab and starts ON");
-    const OptRow *bright = row_named(20002, "BRIGHTNESS:", &id);
+    const OptRow *bright = row_named(20002, "BRIGHTNESS", &id);
     Test_Check(bright && Options_RowValue(bright, text, sizeof text) == MOTECH_OK && !strcmp(text, "50%"),
                "brightness displays 50%");
     /* FOG cycles OFF, ORIGINAL and ENHANCED, starts ENHANCED, and each step writes r_fog. */
-    const OptRow *fog = row_named(20002, "FOG:", &id);
+    const OptRow *fog = row_named(20002, "FOG", &id);
     Test_Check(fog && fog->kind == OPT_ROW_CHOICE && !strcmp(fog->cvar, "r_fog") &&
                    Options_RowValue(fog, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED") &&
                    !strcmp(motech_cvar_find(cvars, "r_fog")->string, "2"),
@@ -1267,7 +1268,7 @@ static void check_menus(bool threaded) {
                "fog steps back to OFF");
 
     /* PARTICLES is a separate row on GRAPHICS cycling ORIGINAL and ENHANCED, starting ENHANCED. */
-    const OptRow *particles = row_named(20002, "PARTICLES:", &id);
+    const OptRow *particles = row_named(20002, "PARTICLES", &id);
     Test_Check(particles && particles->section == 1 && particles->kind == OPT_ROW_CHOICE &&
                    !strcmp(particles->cvar, "r_particles") &&
                    Options_RowValue(particles, text, sizeof text) == MOTECH_OK && !strcmp(text, "ENHANCED") &&
@@ -1287,8 +1288,8 @@ static void check_menus(bool threaded) {
     static const char *const weapon_labels[] = {"HIGH", "ORIGINAL", "LOW"};
     static const char *const weapon_values[] = {"0", "1", "2"};
     int models_id = 0;
-    const OptRow *detail = row_named(20002, "MODEL DETAIL:", &id);
-    Test_Check(detail && !strcmp(detail->cvar, "g_weaponModels") && !row_named(20005, "WEAPON MODELS:", &models_id),
+    const OptRow *detail = row_named(20002, "MODEL DETAIL", &id);
+    Test_Check(detail && !strcmp(detail->cvar, "g_weaponModels") && !row_named(20005, "WEAPON MODELS", &models_id),
                "one weapon row turns g_weaponModels");
     for (int i = 0; i < 3; ++i) {
         Test_Check(i == 0 || G_MenuOptionsAction(20002, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK,
@@ -1300,7 +1301,7 @@ static void check_menus(bool threaded) {
     }
 
     /* r_smp is a toggle of the Detail tab. */
-    const OptRow *smp = row_named(20002, "THREADED RENDERING:", &id);
+    const OptRow *smp = row_named(20002, "THREADED RENDERING", &id);
     Test_Check(smp && smp->section == 2 && smp->kind == OPT_ROW_TOGGLE && !strcmp(smp->cvar, "r_smp"), "r_smp is a toggle");
     check_smp_turns(cvars, threaded, id, smp);
     for (int p = 0; p < Options_PageCount(); ++p)
@@ -1311,11 +1312,11 @@ static void check_menus(bool threaded) {
     /* No page has the Expansion Pak. */
     const OptPage *game = Options_PageFind(20005);
     for (int p = 0; p < Options_PageCount(); ++p)
-        Test_Check(!row_named(Options_PageAt(p)->owner, "EXPANSION PAK:", &(int){0}), "no page has the Expansion Pak");
+        Test_Check(!row_named(Options_PageAt(p)->owner, "EXPANSION PAK", &(int){0}), "no page has the Expansion Pak");
     static const struct {
         const char *caption, *cvar;
-    } quirks[] = {{"ORIGINAL FRAG TAG BUG:", "g_fragTagBug"}, {"FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"},
-                  {"CLASSIC BOT WEAPON SWAP:", "g_botRapidSwap"}, {"CENSORED MODELS:", "g_censoredModels"}};
+    } quirks[] = {{"ORIGINAL FRAG TAG BUG", "g_fragTagBug"}, {"FLYOVER RUN IN PLACE BUG", "g_flyoverRun"},
+                  {"CLASSIC BOT WEAPON SWAP", "g_botRapidSwap"}, {"CENSORED MODELS", "g_censoredModels"}};
     for (size_t i = 0; i < sizeof quirks / sizeof quirks[0]; ++i) {
         const OptRow *quirk = row_named(20005, quirks[i].caption, &id);
         Test_Check(quirk && !strcmp(quirk->cvar, quirks[i].cvar) && Options_RowFind(quirks[i].cvar) == quirk,
@@ -1325,11 +1326,11 @@ static void check_menus(bool threaded) {
     }
     static const struct {
         const char *caption, *shown;
-    } starts[] = {{"2P SPLIT SCREEN:", "VERTICAL"}, {"3P SPLIT POSITION:", "CENTER"}, {"RAGDOLLS:", "ON"},
-                  {"CORPSE DURATION:", "10 SECONDS"}, {"SKIP INTRO:", "OFF"}};
+    } starts[] = {{"2P SPLIT SCREEN", "VERTICAL"}, {"3P SPLIT POSITION", "CENTER"}, {"RAGDOLLS", "ON"},
+                  {"CORPSE DURATION", "10 SECONDS"}, {"SKIP INTRO", "OFF"}};
     for (size_t i = 0; i < sizeof starts / sizeof starts[0]; ++i)
         reads(row_named(20005, starts[i].caption, &id), starts[i].shown);
-    row_named(20005, "2P SPLIT SCREEN:", &id);
+    row_named(20005, "2P SPLIT SCREEN", &id);
     Test_Check(turn(20005, id, 1) == MOTECH_OK, "the split turns");
     reads(&game->rows[id - 1], "HORIZONTAL");
     holds(cvars, "g_twoPlayerLayout", "1");
@@ -1337,17 +1338,17 @@ static void check_menus(bool threaded) {
 
     /* Audio is one page. Spatial audio starts on and turns at once. */
     Test_Check(!row_named(20028, "AUDIO OUTPUT", &id), "audio has no page under it");
-    const OptRow *spatial = row_named(20028, "SPATIAL AUDIO:", &id);
+    const OptRow *spatial = row_named(20028, "SPATIAL AUDIO", &id);
     reads(spatial, "ON");
     Test_Check(turn(20028, id, 1) == MOTECH_OK, "spatial audio turns");
     holds(cvars, MOTECH_CVAR_S_SPATIAL, "0");
     Test_Check(turn(20028, id, 1) == MOTECH_OK, "and turns back");
-    const OptRow *blood = row_named(20005, "BLOOD COLOR:", &id);
+    const OptRow *blood = row_named(20005, "BLOOD COLOR", &id);
     Test_Check(Options_RowValue(blood, text, sizeof text) == MOTECH_OK && !strcmp(text, "RED"),
                "blood starts red");
 
     /* Cheats go through the hooks, links open their screen, back closes through a save. */
-    row_named(20032, "UNLIMITED AMMO:", &id);
+    row_named(20032, "UNLIMITED AMMO", &id);
     Test_Check(G_MenuOptionsAction(20032, &(MwuiAction){.kind = MWUI_ACT_ACTIVATE, .id = id, .delta = 0}) == MOTECH_OK && s_cheats[2] == 1,
                "a cheat turns on");
     row_named(20001, "VIDEO OPTIONS", &id);
@@ -1361,7 +1362,7 @@ static void check_menus(bool threaded) {
                "back on another owner closes nothing");
 
     /* A turned music volume is heard in the song that plays: it sounds no tick and starts, fades and restarts nothing. */
-    row_named(20028, "MUSIC VOLUME:", &id);
+    row_named(20028, "MUSIC VOLUME", &id);
     Test_Check(motech_cvar_set(cvars, MOTECH_CVAR_S_MUSICVOLUME, "0.5") == MOTECH_OK, "music volume sets");
     Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK && s_cues == 0 && s_tracks == 0,
                "the music volume turns with no tick and no song");
@@ -1383,12 +1384,12 @@ static void check_menus(bool threaded) {
                    s_swept_back == 20001,
                "Options over a paused match leaves behind the sweep");
     s_paused = false;
-    row_named(20028, "SOUND EFFECTS:", &id);
+    row_named(20028, "SOUND EFFECTS", &id);
     Test_Check(G_MenuOptionsAction(20028, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = -1}) == MOTECH_OK && s_cues == 0 && s_tracks == 0,
                "a volume of the effects turns and leaves its sound to the page");
-    Test_Check(say_of(20028, "SOUND EFFECTS:") == MWUI_SAY_LEVEL && say_of(20028, "MUSIC VOLUME:") == MWUI_SAY_KIND,
+    Test_Check(say_of(20028, "SOUND EFFECTS") == MWUI_SAY_LEVEL && say_of(20028, "MUSIC VOLUME") == MWUI_SAY_KIND,
                "the page hears a volume of the effects, as on the cartridge, and not the music's");
-    const OptRow *blood_row = row_named(20005, "BLOOD COLOR:", &id);
+    const OptRow *blood_row = row_named(20005, "BLOOD COLOR", &id);
     Test_Check(blood_row && G_MenuOptionsAction(20005, &(MwuiAction){.kind = MWUI_ACT_ADJUST, .id = id, .delta = 1}) == MOTECH_OK &&
                    s_mirrored == blood_row,
                "a turned row reaches the setting of the running match");
@@ -1416,7 +1417,22 @@ static void check_menus(bool threaded) {
     motech_cvar_registry_destroy(cvars);
 }
 
+/* No words of a menu label hold a colon, neither a port caption nor a cartridge word. */
+static void check_no_label_colons(void) {
+    enum { ROM_IDS = 4096 };
+    for (int id = 0; id < ROM_IDS; ++id)
+        Test_Check(!RomText(id) || !strchr(RomText(id), ':'), "a cartridge word has no colon");
+    for (int p = 0; p < Options_PageCount(); ++p) {
+        const OptPage *page = Options_PageAt(p);
+        for (int i = 0; i < page->count; ++i) {
+            const char *caption = Options_RowCaption(&page->rows[i]);
+            Test_Check(!caption || !strchr(caption, ':'), caption ? caption : "a row without words");
+        }
+    }
+}
+
 int main(void) {
+    check_no_label_colons();
     check_menus(false);
     check_menus(true);
     return 0;

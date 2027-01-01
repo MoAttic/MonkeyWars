@@ -60,7 +60,7 @@ static const char *const k_cursor[] = {"VARIANT 1", "VARIANT 2", "OFF", nullptr}
 static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "DETAIL", "HUD"};
 static const char *const k_game_tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
 /* The first tab of the Cheats page. A tab for each mod follows it. */
-#define BASE_TAB "RAGE WARS"
+#define BASE_TAB "TUROK RAGE WARS"
 /* What goes with it for every seat: no field of view of its own. */
 static const OptPresetValue k_seat_preset[] = {{"r_fov", "0"}, {nullptr, nullptr}};
 /* The settings of the original console over every options page. The audio rows and the pointer have no original of their own
@@ -200,58 +200,58 @@ static const OptRow k_options_rows[] = {
 };
 static const OptRow k_video_rows[] = {
     /* Tab 0: DISPLAY */
-    SEC_CHOICE(0, "DISPLAY MODE:", SYS_CVAR_FULLSCREEN, k_window),
+    SEC_CHOICE(0, "DISPLAY MODE", SYS_CVAR_FULLSCREEN, k_window),
     SEC_OUTPUT(0, OPT_ROW_RESOLUTION, ROM(ROM_TEXT_RESOLUTION), SYS_CVAR_WINDOW_WIDTH),
-    SEC_CHOICE_TEXT(0, "INTERNAL RESOLUTION:", "r_renderLines", k_lines, k_lines_values),
-    SEC_CHOICE(0, "ASPECT RATIO:", SYS_CVAR_ASPECT_RATIO, k_aspect),
-    SEC_RANGE(0, "FIELD OF VIEW:", "r_fov", SYS_FOV_MIN, SYS_FOV_MAX, 1, false),
-    SEC_OUTPUT(0, OPT_ROW_FRAME_LIMIT, "FRAME LIMIT:", SYS_CVAR_FPS_CAP),
-    SEC_OUTPUT(0, OPT_ROW_SYNC, "VERTICAL SYNC:", SYS_CVAR_VSYNC),
-    SEC_OUTPUT(0, OPT_ROW_MONITOR, "DISPLAY:", SYS_CVAR_DISPLAY),
-    SEC_CHOICE_TEXT(0, "GRAPHICS API:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
+    SEC_CHOICE_TEXT(0, "INTERNAL RESOLUTION", "r_renderLines", k_lines, k_lines_values),
+    SEC_CHOICE(0, "ASPECT RATIO", SYS_CVAR_ASPECT_RATIO, k_aspect),
+    SEC_RANGE(0, "FIELD OF VIEW", "r_fov", SYS_FOV_MIN, SYS_FOV_MAX, 1, false),
+    SEC_OUTPUT(0, OPT_ROW_FRAME_LIMIT, "FRAME LIMIT", SYS_CVAR_FPS_CAP),
+    SEC_OUTPUT(0, OPT_ROW_SYNC, "VERTICAL SYNC", SYS_CVAR_VSYNC),
+    SEC_OUTPUT(0, OPT_ROW_MONITOR, "DISPLAY", SYS_CVAR_DISPLAY),
+    SEC_CHOICE_TEXT(0, "GRAPHICS API", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
     /* Tab 1: GRAPHICS */
     SEC_RANGE(1, ROM(ROM_TEXT_BRIGHTNESS), "r_brightness", 0, 100, 5, true),
-    SEC_CHOICE(1, "DYNAMIC LIGHTING:", "r_levelDynamicLighting", k_lighting),
-    SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "WEAPON LIGHTS:", "r_weaponDynamicLighting", k_onoff, nullptr),
-    SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "PROP LIGHTS:", "r_propDynamicLighting", k_onoff, nullptr),
-    SEC_TOGGLE(1, "BUMP MAPPING:", "r_bumpMaps"),
-    SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "SHADOW DETAIL:", "r_shadowQuality", k_shadow, nullptr),
-    SEC_CHOICE(1, "FOG:", "r_fog", k_fog),
-    SEC_CHOICE(1, "PARTICLES:", "r_particles", k_particles),
+    SEC_CHOICE(1, "DYNAMIC LIGHTING", "r_levelDynamicLighting", k_lighting),
+    SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "WEAPON LIGHTS", "r_weaponDynamicLighting", k_onoff, nullptr),
+    SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "PROP LIGHTS", "r_propDynamicLighting", k_onoff, nullptr),
+    SEC_TOGGLE(1, "BUMP MAPPING", "r_bumpMaps"),
+    SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "SHADOW DETAIL", "r_shadowQuality", k_shadow, nullptr),
+    SEC_CHOICE(1, "FOG", "r_fog", k_fog),
+    SEC_CHOICE(1, "PARTICLES", "r_particles", k_particles),
     /* Tab 2: DETAIL */
-    SEC_CHOICE(2, "MODEL DETAIL:", "g_weaponModels", k_weapons),
-    SEC_OUTPUT(2, OPT_ROW_ANTIALIAS, "ANTIALIASING:", "r_aaMethod"),
-    SEC_NEEDS(2, OPT_NEEDS_SAMPLES, "AA SAMPLES:", "r_msaa", k_samples, k_samples_values),
-    SEC_CHOICE(2, "TEXTURE FILTERING:", "r_textureFilter", k_filter),
-    SEC_CHOICE(2, "TEXTURE ANIMATION:", "r_texAnimInterp", k_texture_motion),
-    SEC_TOGGLE(2, "N64 SCREEN BLUR:", "r_renderScaleSmooth"),
-    SEC_TOGGLE(2, "CRT SCANLINES:", "r_crt"),
-    SEC_CHOICE(2, "OLED CARE:", "r_oledCare", k_oled_care),
-    SEC_TOGGLE(2, "THREADED RENDERING:", SYS_CVAR_SMP),
+    SEC_CHOICE(2, "MODEL DETAIL", "g_weaponModels", k_weapons),
+    SEC_OUTPUT(2, OPT_ROW_ANTIALIAS, "ANTIALIASING", "r_aaMethod"),
+    SEC_NEEDS(2, OPT_NEEDS_SAMPLES, "AA SAMPLES", "r_msaa", k_samples, k_samples_values),
+    SEC_CHOICE(2, "TEXTURE FILTERING", "r_textureFilter", k_filter),
+    SEC_CHOICE(2, "TEXTURE ANIMATION", "r_texAnimInterp", k_texture_motion),
+    SEC_TOGGLE(2, "N64 SCREEN BLUR", "r_renderScaleSmooth"),
+    SEC_TOGGLE(2, "CRT SCANLINES", "r_crt"),
+    SEC_CHOICE(2, "OLED CARE", "r_oledCare", k_oled_care),
+    SEC_TOGGLE(2, "THREADED RENDERING", SYS_CVAR_SMP),
     /* Tab 3: HUD */
-    SEC_TOGGLE(3, "SHOW FPS:", "r_showFps"),
-    SEC_TOGGLE(3, "HUD STYLE:", "r_hudCorners"),
-    SEC_CHOICE(3, "CURSOR STYLE:", "ui_cursorStyle", k_cursor),
+    SEC_TOGGLE(3, "SHOW FPS", "r_showFps"),
+    SEC_TOGGLE(3, "HUD STYLE", "r_hudCorners"),
+    SEC_CHOICE(3, "CURSOR STYLE", "ui_cursorStyle", k_cursor),
     BACK,
 };
 static const OptRow k_game_rows[] = {
     /* Tab 0: GENERAL */
     SEC_CHOICE(0, ROM(ROM_TEXT_BLOOD_COLOR), "g_bloodColor", k_blood_color),
-    SEC_CHOICE(0, "BLOOD:", "g_blood", k_blood),
-    SEC_TOGGLE(0, "RAGDOLLS:", "g_ragdoll"),
-    SEC_CHOICE(0, "GIBS:", "g_gibs", k_gibs),
-    SEC_CHOICE_TEXT(0, "CORPSE DURATION:", "g_corpsefade", k_bodies, k_bodies_values),
-    SEC_TOGGLE(0, "SKIP INTRO:", "g_skipIntro"),
+    SEC_CHOICE(0, "BLOOD", "g_blood", k_blood),
+    SEC_TOGGLE(0, "RAGDOLLS", "g_ragdoll"),
+    SEC_CHOICE(0, "GIBS", "g_gibs", k_gibs),
+    SEC_CHOICE_TEXT(0, "CORPSE DURATION", "g_corpsefade", k_bodies, k_bodies_values),
+    SEC_TOGGLE(0, "SKIP INTRO", "g_skipIntro"),
     /* Tab 1: MULTIPLAYER */
-    SEC_CHOICE_TEXT(1, "2P SPLIT SCREEN:", "g_twoPlayerLayout", k_two_player, k_two_player_values),
-    SEC_CHOICE(1, "3P SPLIT POSITION:", "g_threePlayerLayout", k_three_player),
-    SEC_TOGGLE(1, "ALLY BOT SPLIT SCREEN:", "g_allyBotSplit"),
-    SEC_CHOICE_TEXT(1, "MAX PLAYERS:", HEADCOUNT_MOST_CVAR, k_max_players, k_max_players),
+    SEC_CHOICE_TEXT(1, "2P SPLIT SCREEN", "g_twoPlayerLayout", k_two_player, k_two_player_values),
+    SEC_CHOICE(1, "3P SPLIT POSITION", "g_threePlayerLayout", k_three_player),
+    SEC_TOGGLE(1, "ALLY BOT SPLIT SCREEN", "g_allyBotSplit"),
+    SEC_CHOICE_TEXT(1, "MAX PLAYERS", HEADCOUNT_MOST_CVAR, k_max_players, k_max_players),
     /* Tab 2: N64 OPTIONS */
-    SEC_TOGGLE(2, "ORIGINAL FRAG TAG BUG:", "g_fragTagBug"),
-    SEC_TOGGLE(2, "FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"),
-    SEC_TOGGLE(2, "CLASSIC BOT WEAPON SWAP:", "g_botRapidSwap"),
-    SEC_TOGGLE(2, "CENSORED MODELS:", "g_censoredModels"),
+    SEC_TOGGLE(2, "ORIGINAL FRAG TAG BUG", "g_fragTagBug"),
+    SEC_TOGGLE(2, "FLYOVER RUN IN PLACE BUG", "g_flyoverRun"),
+    SEC_TOGGLE(2, "CLASSIC BOT WEAPON SWAP", "g_botRapidSwap"),
+    SEC_TOGGLE(2, "CENSORED MODELS", "g_censoredModels"),
     FOOT_LINK(2, "RESET TO N64 EXPERIENCE", OPT_PAGE_N64_RESET),
     BACK,
 };
@@ -261,15 +261,15 @@ static const OptRow k_n64_reset_rows[] = {
     {.kind = OPT_ROW_BACK, .caption = {"CANCEL"}, .section = -1},
 };
 static const OptRow k_audio_rows[] = {
-    LEVEL("MASTER VOLUME:", MOTECH_CVAR_S_VOLUME),
-    LEVEL("SOUND EFFECTS:", MOTECH_CVAR_S_SFXVOLUME),
-    LEVEL("MUSIC VOLUME:", MOTECH_CVAR_S_MUSICVOLUME),
-    LEVEL("VOICE VOLUME:", MOTECH_CVAR_S_VOICEVOLUME),
-    AUDIO("OUTPUT DEVICE:", MOTECH_CVAR_S_DEVICE, nullptr, nullptr),
-    AUDIO("SPEAKER CONFIG:", MOTECH_CVAR_S_SPEAKERS, nullptr, nullptr),
-    AUDIO("SPATIAL AUDIO:", MOTECH_CVAR_S_SPATIAL, k_onoff, nullptr),
-    AUDIO("MUTE WHEN UNFOCUSED:", MOTECH_CVAR_S_MUTEUNFOCUSED, k_onoff, nullptr),
-    AUDIO("AUDIO LATENCY:", MOTECH_CVAR_S_LATENCY, k_latency, k_latency_values),
+    LEVEL("MASTER VOLUME", MOTECH_CVAR_S_VOLUME),
+    LEVEL("SOUND EFFECTS", MOTECH_CVAR_S_SFXVOLUME),
+    LEVEL("MUSIC VOLUME", MOTECH_CVAR_S_MUSICVOLUME),
+    LEVEL("VOICE VOLUME", MOTECH_CVAR_S_VOICEVOLUME),
+    AUDIO("OUTPUT DEVICE", MOTECH_CVAR_S_DEVICE, nullptr, nullptr),
+    AUDIO("SPEAKER CONFIG", MOTECH_CVAR_S_SPEAKERS, nullptr, nullptr),
+    AUDIO("SPATIAL AUDIO", MOTECH_CVAR_S_SPATIAL, k_onoff, nullptr),
+    AUDIO("MUTE WHEN UNFOCUSED", MOTECH_CVAR_S_MUTEUNFOCUSED, k_onoff, nullptr),
+    AUDIO("AUDIO LATENCY", MOTECH_CVAR_S_LATENCY, k_latency, k_latency_values),
     BACK,
 };
 static const OptRow k_cheats_rows[] = {
@@ -278,13 +278,13 @@ static const OptRow k_cheats_rows[] = {
     SEC_CHEAT(0, ROM(ROM_TEXT_ALL_WEAPONS), 1),
     SEC_CHEAT(0, ROM(ROM_TEXT_UNLIMITED_AMMO), 2),
     SEC_CHEAT(0, ROM(ROM_TEXT_EXTRA_MODES), 3),
-    SEC_TOGGLE(0, "UNLOCK ALL CHEATS:", "g_enableAllCheats"),
-    SEC_TOGGLE(0, "UNLOCK ALL CHARACTERS:", "g_unlockAllCharacters"),
-    SEC_TOGGLE(0, "UNLOCK ALL WEAPONS:", "g_unlockAllWeapons"),
-    SEC_TOGGLE(0, "UNLOCK ALL TRIALS:", "g_unlockAllTrials"),
+    SEC_TOGGLE(0, "UNLOCK ALL CHEATS", "g_enableAllCheats"),
+    SEC_TOGGLE(0, "UNLOCK ALL CHARACTERS", "g_unlockAllCharacters"),
+    SEC_TOGGLE(0, "UNLOCK ALL WEAPONS", "g_unlockAllWeapons"),
+    SEC_TOGGLE(0, "UNLOCK ALL TRIALS", "g_unlockAllTrials"),
     /* The mod whose tab shows */
-    MOD_UNLOCK("UNLOCK ALL CHARACTERS:", PACK_LIST_CHARACTERS),
-    MOD_UNLOCK("UNLOCK ALL WEAPONS:", PACK_LIST_WEAPONS),
+    MOD_UNLOCK("UNLOCK ALL CHARACTERS", PACK_LIST_CHARACTERS),
+    MOD_UNLOCK("UNLOCK ALL WEAPONS", PACK_LIST_WEAPONS),
     SEC_LINK(0, "CREDITS", OPT_PAGE_CREDITS),
     BACK,
 };
@@ -1023,7 +1023,7 @@ static int output_value(const OptRow *row, const char *set, char *out, size_t ca
         if (!s_outputs.monitor_count)
             return value_text(out, capacity, "NONE");
         output_label(name, sizeof name, index < 0 ? "NOT CONNECTED" : s_outputs.monitor[index]);
-        return value_text(out, capacity, "%ld: %s", number + 1, name);
+        return value_text(out, capacity, "%ld %s", number + 1, name);
     }
 }
 

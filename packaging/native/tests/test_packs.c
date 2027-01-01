@@ -314,6 +314,14 @@ static void other_editions(const char *work)
 
 static void optional_packs(const char *work)
 {
+    static const char *const titles[INST_PACKS_COUNT] = {[INST_PACK_RAGE_WARS] = "Turok Rage Wars",
+                                                         [INST_PACK_TUROK1] = "Turok 1",
+                                                         [INST_PACK_TUROK2] = "Turok 2",
+                                                         [INST_PACK_TUROK3] = "Turok 3",
+                                                         [INST_PACK_GTASA] = "San Andreas"};
+    for (size_t i = 0; i < INST_PACKS_COUNT; ++i)
+        Test_Check(!strcmp(inst_packs_entry(i)->title, titles[i]), titles[i]);
+    Test_Check(!strcmp(importer.display_name, "Turok Rage Wars"), "the importer names the game alike");
     const MoTechPackResult *mod = &results[INST_PACK_TUROK1];
     for (size_t i = 0; i < INST_PACKS_COUNT; ++i)
         Test_Check((inst_packs_entry(i)->need == MOTECH_PACK_ESSENTIAL) == (i == INST_PACK_RAGE_WARS) &&

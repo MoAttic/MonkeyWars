@@ -14,7 +14,7 @@ sh tools/ci/n64_gate.sh
 
 build=build/ci
 jobs=${JOBS:-2}
-cmake --preset linux-x86_64-release -B "$build" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --preset linux-x86_64-release -B "$build" -DRAGE_SMALL_DEBUG_INFO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build "$build" --parallel "$jobs" --target all format_check layer_audit runtime_overlay_lint fatal_lint \
     requirements_check motech_guard
 "$build/requirements_check" .

@@ -2,7 +2,7 @@
 /* Quickmatch after Quickmatch from an empty profile, through the real draw and seating. Every
  * level, every fighter and every weapon of the loadout page comes up, from the cartridge and from
  * two faked packs. An entry that did not load never does. A human never gets the same five weapons
- * twice in a row, and one fighter turns up with many loadouts. Then idle demo after idle demo. */
+ * twice in a row, and one fighter turns up with many loadouts. The first seat gets no fighter more often than another. Then idle demo after idle demo. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -188,6 +188,7 @@ static void check_rotation(void) {
     uint32_t before = 0;
     int different = 0;
     int drawn = 0;
+    int first_seat[PACK_CHARACTER_FIRST + PACK_CAST] = {0};
     CL_QuickMatch_NoteFighters(1, 3);
     for (int match = 0; match < MATCHES; ++match) {
         if (match % 2 == 0) {
@@ -200,6 +201,7 @@ static void check_rotation(void) {
         before_level = (int)g_currentResultMode.goal;
 
         const Shared_PlayerSettingsRecord *human = &g_gameSettings.playerSettings[0];
+        ++first_seat[Fighter_Number(human)];
         Test_Check(human->drawnRack == !Equip_IsFixed(human->character), "a drawn rack is marked, an own one is not");
         if (Equip_IsFixed(human->character)) {
             before = 0;
@@ -237,6 +239,12 @@ static void check_rotation(void) {
     for (int number = PACK_CHARACTER_FIRST; number < PACK_CHARACTER_FIRST + PACK_CAST; ++number) {
         Test_Check((s_fighters[number] > 0) == (number != HIDDEN_FIGHTER),
                    "every pack fighter that loads");
+    }
+    /* The fixture gives every fighter a gun, so all weigh the same: the 17 of the cartridge and the two pack fighters that load. */
+    enum { OPEN_FIGHTERS = QUICK_MATCH_CHARACTERS + PACK_CAST - 1 };
+    for (int i = 0; i < OPEN_FIGHTERS; ++i) {
+        const int number = i < QUICK_MATCH_CHARACTERS ? QuickMatch_Characters[i] : HIDDEN_FIGHTER + 1 + i - QUICK_MATCH_CHARACTERS;
+        Test_Check(abs(first_seat[number] * OPEN_FIGHTERS - MATCHES) < MATCHES / 4, "a person gets no fighter more often than another");
     }
     /* 0 to 15 are the war hammer and every item of the loadout page, the rest are pickups and
      * special weapons of single characters. */

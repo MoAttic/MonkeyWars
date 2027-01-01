@@ -95,6 +95,28 @@ static void holds(void) {
     Test_Check(Com_RngSharedWrite(after) == MOTECH_OK && memcmp(before, after, sizeof before) == 0, "a reseed drops a hold");
 }
 
+/* A match with a seed of its own repeats, and leaves the Quickmatch draw and what was held before it alone. */
+static void match_seeds(void) {
+    uint32_t fresh[COM_RNG_MODULE_COUNT];
+    Com_RngReseed(8);
+    for (int module = 0; module < COM_RNG_MODULE_COUNT; ++module)
+        fresh[module] = motech_rng_next_u32(Com_RngLocal((Com_RngModule)module));
+    const uint32_t shared = motech_rng_next_u32(Com_RngSharedAuthority());
+    const uint32_t event = Com_RngSharedEvent();
+    Com_RngReseed(7);
+    const uint32_t quickmatch = motech_rng_next_u32(Com_RngLocal(COM_RNG_QUICKMATCH));
+    const uint32_t before = motech_rng_next_u32(Com_RngSharedAuthority());
+    Com_RngReseed(7);
+    Com_RngHold();
+    Com_RngReseedMatch(8);
+    Test_Check(motech_rng_next_u32(Com_RngSharedAuthority()) == shared && Com_RngSharedEvent() == event, "the match draws from its own seed");
+    for (int module = COM_RNG_QUICKMATCH + 1; module < COM_RNG_MODULE_COUNT; ++module)
+        Test_Check(motech_rng_next_u32(Com_RngLocal((Com_RngModule)module)) == fresh[module], "and so does every module of it");
+    Test_Check(motech_rng_next_u32(Com_RngLocal(COM_RNG_QUICKMATCH)) == quickmatch, "the Quickmatch draw goes on with the seed of the run");
+    Com_RngResume();
+    Test_Check(motech_rng_next_u32(Com_RngSharedAuthority()) == before, "and what was held comes back");
+}
+
 /* What the alpha noise and a sprite draw first in a round, after a world behind the menu drew for some ticks. */
 static void round_locals(int menu_draws, uint32_t drawn[COM_RNG_MODULE_COUNT]) {
     Com_RngReseed(7);
@@ -119,6 +141,7 @@ int main(void) {
     rates();
     snapshots();
     holds();
+    match_seeds();
     local_holds();
     return 0;
 }

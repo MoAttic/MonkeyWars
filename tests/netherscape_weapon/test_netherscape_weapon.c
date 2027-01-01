@@ -24,6 +24,7 @@
 #include "motech/engine.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_rng.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
@@ -275,6 +276,7 @@ int main(void) {
     Test_Check(s_engine != nullptr && Sys_CvarsRegister(motech_engine_cvars(s_engine)) == MOTECH_OK,
                "the options a run reads");
     Sys_EngineBind(s_engine);
+    Com_RngReseed(1); /* the engine seeds at boot, before any room */
     g_localPlayerProfiles[0].player = -1; /* no card, so the save stays in memory */
     g_localPlayerProfiles[1].player = -1;
     fill_fighter();

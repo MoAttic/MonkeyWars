@@ -57,15 +57,26 @@ static uint32_t event_next(void) {
     return event_state >> 16U & 0x7FFFU;
 }
 
-void Com_RngReseed(uint64_t seed) {
+/** Starts the Shared record, the event generator and every Local generator from a module on. */
+static void start_from(uint64_t seed, size_t first) {
     motech_shared_random_start(&shared_random, seed);
     MoTechRng event_seed;
     motech_rng_seed(&event_seed, seed, motech_rng_key(event_label));
     event_state = motech_rng_next_u32(&event_seed);
-    for (size_t i = 0; i < COM_RNG_MODULE_COUNT; ++i)
+    for (size_t i = first; i < COM_RNG_MODULE_COUNT; ++i)
         motech_rng_seed(&local_random[i], seed, motech_rng_key(module_labels[i]));
+}
+
+void Com_RngReseed(uint64_t seed) {
+    start_from(seed, 0);
     held.kept = false;
     seeded = true;
+}
+
+void Com_RngReseedMatch(uint64_t seed) {
+    static_assert(COM_RNG_QUICKMATCH == 0, "the draw of the Quickmatch setups comes before the modules of a match");
+    require_seed(__func__);
+    start_from(seed, COM_RNG_QUICKMATCH + 1);
 }
 
 void Com_RngSharedAdvance(void) {

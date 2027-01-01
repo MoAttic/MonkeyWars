@@ -162,7 +162,7 @@ static Preset *ready_match(const TrialsRun *run) {
             record->partner = PARTNER_NONE;
         }
     }
-    Com_RngReseed(TrialsRun_MatchSeed(run));
+    Com_RngReseedMatch(TrialsRun_MatchSeed(run));
     arm_players(run);
     const TrialsRoom *room = TrialsPage_Room(&run->page, run->at);
     return TrialsMatch_FillPreset(room, &preset) == MOTECH_OK ? &preset : nullptr;

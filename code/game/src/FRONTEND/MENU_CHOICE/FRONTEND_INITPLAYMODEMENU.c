@@ -313,6 +313,7 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
         g_gameSettings.playerSettings[i].enabled = 0;
         g_gameSettings.playerSettings[i].locked = 0;
         g_gameSettings.playerSettings[i].watched = 0;
+        g_gameSettings.playerSettings[i].controlMode = 0; /* a boss of the Trial before had the seat, and a boss goes by another name */
     }
     for (i = 0; i < humans; i++) {
         Shared_PlayerSettingsRecord *human = &g_gameSettings.playerSettings[i];

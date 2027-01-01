@@ -64,6 +64,8 @@ game registers its own commands and settings on them.
 - Local has one generator each for Quickmatch, the noise alpha compare,
   particle sprite frames and ribbon frames. A Local draw never moves Shared and
   is not saved.
+- A room of a Trials run restarts the numbers of its match from the seed of the
+  run. The Quickmatch draw goes on with the seed of the boot.
 - The snapshot is the Shared record as 28 bytes (`COM_RNG_SNAPSHOT_BYTES`).
 
 ## Loader

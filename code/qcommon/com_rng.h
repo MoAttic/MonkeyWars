@@ -42,6 +42,14 @@ typedef enum Com_RngModule {
  */
 void Com_RngReseed(uint64_t seed);
 
+/**
+ * Restarts what a match draws from, for a match that repeats from a seed of its own: all that Com_RngReseed does but the draw of the
+ * Quickmatch setups, which goes on with the seed of the run, or each Quickmatch after the same match would be the same. It keeps what
+ * Com_RngHold kept.
+ * @param seed Seed of the match.
+ */
+void Com_RngReseedMatch(uint64_t seed);
+
 /** Moves the Shared record to the next step. The game calls it once, at the top of each fixed tick. */
 void Com_RngSharedAdvance(void);
 

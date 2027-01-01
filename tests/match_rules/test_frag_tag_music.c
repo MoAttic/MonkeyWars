@@ -186,6 +186,9 @@ Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
     (void)column;
     return nullptr;
 }
+Preset *Results_OnePlayerPreset(s32 trial, s32 character) {
+    return Achieve_CopyPreset(trial, 0, character);
+}
 void Runner_CancelRoundEnd(void) {}
 int Runner_BotPilot(void) { return 0; }
 void Runner_NoteStageOpponent(int kind, int control_mode, int shield) {

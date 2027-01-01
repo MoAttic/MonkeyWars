@@ -8,6 +8,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "FRONTEND/STAGE_PLACESTAGEOPPONENTS.H"
 #include "ACHIEVE/ACHIEVE.H"
+#include "FRONTEND/RESULTS_MARKLINKEDTRIALSAVAILABLE.H"
 #include "FRONTEND/SCREEN.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/MUSIC_TRACKS.H"
@@ -63,7 +64,7 @@ extern s32 Graphu64_NextRandom(void);
 static Preset *stage_of(int mode, int character) {
     switch (mode) {
     case 1:
-        return Achieve_CopyPreset(g_selectedLevelId, 0, character);
+        return Results_OnePlayerPreset(g_selectedLevelId, character);
     case 2:
         return Achieve_CopyPreset(g_selectedLevelId, 1, 0);
     case 3:

@@ -57,21 +57,25 @@ static void build_tables(void) {
     }
 }
 
-void Fixture_Tree(int character, bool side_stages) {
-    for (int trial = 0; trial < TRIALS; trial++) {
-        Preset preset = {0};
-        if (side_stages || (trial != MYSTIC && trial != WICKED_DANCE)) {
-            int next = trial + 1;
-            while (!side_stages && (next == MYSTIC || next == WICKED_DANCE)) {
-                next++;
+void Fixture_SideStages(int holder) {
+    for (int column = 0; column < PRESET_COLUMNS; column++) {
+        const bool holds = column == holder;
+        for (int trial = 0; trial < TRIALS; trial++) {
+            Preset preset = {0};
+            if (holds || (trial != MYSTIC && trial != WICKED_DANCE)) {
+                int next = trial + 1;
+                while (!holds && (next == MYSTIC || next == WICKED_DANCE)) {
+                    next++;
+                }
+                preset.recorded = k_reward_codes[trial];
+                preset.header[0] = next < TRIALS ? (u8)(next + 1) : UINT8_MAX;
+                preset.laps = 2;
+                preset.targetCount = 7;
+                preset.rounds = 3;
             }
-            preset.header[0] = next < TRIALS ? (u8)(next + 1) : UINT8_MAX;
-            preset.laps = 2;
-            preset.targetCount = 7;
-            preset.rounds = 3;
+            /* The one player presets are the first row. */
+            memcpy(s_tables[trial] + PRESET_HEADER + ((size_t)column * sizeof preset), &preset, sizeof preset);
         }
-        /* The one player presets are the first row. */
-        memcpy(s_tables[trial] + PRESET_HEADER + ((size_t)character * sizeof preset), &preset, sizeof preset);
     }
 }
 

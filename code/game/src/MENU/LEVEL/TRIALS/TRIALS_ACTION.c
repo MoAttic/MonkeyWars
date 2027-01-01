@@ -98,38 +98,11 @@ static int trials_read_name(int trial) {
 }
 
 /**
- * Marks the stages the tree draws. A one player tree holds the first stage and those the presets of the character lead to, any
- * other tree holds them all.
- * @param drawn Receives a mark for each stage.
- * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a trial with no preset.
- */
-static int trials_drawn(bool drawn[TRIALS_LEVEL_COUNT]) {
-    const bool all = g_gameSettings.controllerMode != TRIALS_MODE_ONE_PLAYER;
-    for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
-        drawn[i] = all || i == 0;
-    }
-    for (int i = 0; !all && i < TRIALS_LEVEL_COUNT; i++) {
-        const Preset *preset = Results_TrialPreset(i);
-        if (preset == nullptr) {
-            return MOTECH_ERR_NOT_FOUND;
-        }
-        for (size_t link = 0; link < sizeof preset->header; link++) {
-            const int linked = preset->header[link] - 1; /* a trial number plus one, 0 for no link and 0xFF for no trial */
-            if (linked >= 0 && linked < TRIALS_LEVEL_COUNT) {
-                drawn[linked] = true;
-            }
-        }
-    }
-    return MOTECH_OK;
-}
-
-/**
  * Fills the trial map: the first trial, every trial the seated player finished in this play mode and every trial those lead
- * to are open. Unlock All Trials opens them all. No trial outside the tree opens: its preset names no goal.
- * @param drawn Receives a mark for each stage of the tree.
+ * to are open. Unlock All Trials opens them all.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a play mode with no trials, or MOTECH_ERR_NOT_FOUND for a trial with no preset.
  */
-static int trials_load(bool drawn[TRIALS_LEVEL_COUNT]) {
+static int trials_load(void) {
     TrialCatalogue *map = &g_trialCatalogue;
     const int mode = g_gameSettings.controllerMode;
     const bool all = G_OptionToggle("g_unlockAllTrials");
@@ -144,13 +117,9 @@ static int trials_load(bool drawn[TRIALS_LEVEL_COUNT]) {
             break;
         }
     }
-    const int marked = trials_drawn(drawn);
-    if (marked != MOTECH_OK) {
-        return marked;
-    }
     u8 *finished = g_localPlayerProfiles[map->player].levelFlags[mode - 1];
     for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
-        Defs_SetBitValue(map->owned, i, drawn[i] && (all || Defs_TestBit(finished, i)));
+        Defs_SetBitValue(map->owned, i, all || Defs_TestBit(finished, i));
     }
     for (int i = 0; !all && i < TRIALS_LEVEL_COUNT; i++) {
         if (Defs_TestBit(finished, i)) {
@@ -506,6 +475,32 @@ int G_MenuTrialsAction(int owner, const MwuiAction *action) {
 }
 
 /**
+ * Marks the stages the tree draws. A one player tree holds the first stage and those the presets of the character lead to, any
+ * other tree holds them all.
+ * @param drawn Receives a mark for each stage.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a trial with no preset.
+ */
+static int trials_drawn(bool drawn[TRIALS_LEVEL_COUNT]) {
+    const bool all = g_gameSettings.controllerMode != TRIALS_MODE_ONE_PLAYER;
+    for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
+        drawn[i] = all || i == 0;
+    }
+    for (int i = 0; !all && i < TRIALS_LEVEL_COUNT; i++) {
+        const Preset *preset = Results_TrialPreset(i);
+        if (preset == nullptr) {
+            return MOTECH_ERR_NOT_FOUND;
+        }
+        for (size_t link = 0; link < sizeof preset->header; link++) {
+            const int linked = preset->header[link] - 1; /* a trial number plus one, 0 for no link and 0xFF for no trial */
+            if (linked >= 0 && linked < TRIALS_LEVEL_COUNT) {
+                drawn[linked] = true;
+            }
+        }
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Reads the trial map of the play mode in force from the profile of the first seated player.
  * @param catalog Receives the map.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing destination or a play mode with no trials, or MOTECH_ERR_NOT_FOUND
@@ -518,10 +513,14 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
     if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
         return TrialsFlow_Catalog(catalog);
     }
-    bool drawn[TRIALS_LEVEL_COUNT];
-    const int loaded = trials_load(drawn);
+    const int loaded = trials_load();
     if (loaded != MOTECH_OK) {
         return loaded;
+    }
+    bool drawn[TRIALS_LEVEL_COUNT];
+    const int marked = trials_drawn(drawn);
+    if (marked != MOTECH_OK) {
+        return marked;
     }
     TrialCatalogue *map = &g_trialCatalogue;
     /* A player loaded from the options may not own the trial the cursor was on. */
@@ -534,6 +533,7 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
     *catalog = (TrialsCatalog){.focus = map->selection};
     for (int i = 0; i < TRIALS_LEVEL_COUNT; i++) {
         const s32 *next = g_trialCatalogueStages[i].neighbors;
+        /* An open stage is drawn whatever the presets say: the cursor may stand on it. */
         if (Defs_TestBit(map->owned, i))
             catalog->stage[i] = all || Defs_TestBit(finished, i) ? TRIAL_STAGE_FINISHED : TRIAL_STAGE_PENDING;
         else
@@ -574,7 +574,10 @@ const char *G_TrialsGoal(void) {
         TrialsFlow_Goal(goal, sizeof goal);
     } else {
         const struct ResultsOptionEntry *stage = &g_trialCatalogueStages[g_trialCatalogue.selection];
-        const Preset *preset = Results_TrialPreset(g_trialCatalogue.selection);
+        const Preset *preset = g_gameSettings.controllerMode == TRIALS_MODE_ONE_PLAYER
+                                   ? Results_OnePlayerPreset(g_trialCatalogue.selection,
+                                                             g_gameSettings.playerSettings[g_trialCatalogue.player].character)
+                                   : Results_TrialPreset(g_trialCatalogue.selection);
         if (preset == nullptr) {
             return nullptr;
         }

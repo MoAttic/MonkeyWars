@@ -97,12 +97,11 @@ void Fixture_Start(void);
 void Fixture_Boot(uint8_t poison);
 
 /**
- * Writes the one player presets of a character as a pack with a tree holds them: each stage of the tree counts its goal and
- * leads to the next one, and a stage outside it is blank.
- * @param character Roster id.
- * @param side_stages Whether the tree holds Mystic and Wicked Dance.
+ * Writes the one player presets as a pack with a tree per character holds them: each stage of a tree counts its goal and leads
+ * to the next one, and a stage outside it is blank. Only one tree holds Mystic and Wicked Dance.
+ * @param holder Roster id of the character with that tree.
  */
-void Fixture_Tree(int character, bool side_stages);
+void Fixture_SideStages(int holder);
 
 /** Sets the two option switches the units read. */
 void Fixture_Options(bool all_unlocks, bool all_cheats);

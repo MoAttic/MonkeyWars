@@ -6,8 +6,30 @@
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "COMMON/STATERECAT91.H"
 
+/** The characters of the cartridge, and those a one player trial never offers. */
+enum { TRIAL_ROSTER = 19, TRIAL_LOCKED_FIRST = 11, TRIAL_LOCKED_LAST = 14 };
+
 /**
- * Reads the preset a trial plays in the play mode in force: the one of the character for one player, else the one of the mode.
+ * Tells whether the one player tree of a character holds a trial: the first trial, and every one a preset of the character
+ * links to. The preset of a trial outside the tree names no goal.
+ * @param trial Trial number.
+ * @param character Roster id.
+ * @return True when the map of the character shows the trial.
+ */
+bool Results_TreeHolds(s32 trial, s32 character);
+
+/**
+ * Reads the preset a one player trial plays. A trial outside the tree of the character, which Unlock All Trials and the wins of
+ * another character open, plays the preset of the first offered character whose tree holds it, with no link and no reward.
+ * @param trial Trial number.
+ * @param character Roster id.
+ * @return The preset, valid until the next read, or nullptr for a pack without the preset.
+ */
+Preset *Results_OnePlayerPreset(s32 trial, s32 character);
+
+/**
+ * Reads the preset that the map reads a trial with in the play mode in force: the one of the character for one player, else the
+ * one of the mode. Its links are the tree of the character, so a trial outside it has a blank one.
  * @param trial Trial number, 0 to TRIAL_CATALOGUE_COUNT minus one.
  * @return The preset, valid until the next read, or nullptr for a play mode with no trials or a pack without the preset.
  */

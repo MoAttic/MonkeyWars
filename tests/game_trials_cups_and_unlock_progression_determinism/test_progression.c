@@ -209,45 +209,24 @@ static const char *goal_of(int trial) {
     return goal;
 }
 
-/** One player meets only the stages of the tree of the character, so no open stage asks for a count of nothing. */
+/** Unlock All Trials opens stages outside the tree of the character too, and no stage asks for a count of nothing. */
 static void check_side_stages(void) {
-    enum { LACKS = 1, HOLDS = 2 };
+    enum { LACKS = 1, HOLDS = 5 };
     Fixture_Boot(0);
-    Fixture_Tree(LACKS, false);
-    Fixture_Tree(HOLDS, true);
+    Fixture_SideStages(HOLDS);
     Fixture_Seat(0, LACKS);
     g_gameSettings.controllerMode = MODE_ONE_PLAYER;
     Fixture_Option("g_unlockAllTrials", true);
     TrialsCatalog catalog;
     Test_Check(G_TrialsCatalog(&catalog) == MOTECH_OK, "the map is read");
     for (int trial = 0; trial < TRIALS; trial++) {
+        Test_Check(catalog.stage[trial] == TRIAL_STAGE_FINISHED, "Unlock All Trials opens every stage");
         const bool boss = trial == 4 || trial == 9 || trial == 22 || trial == 35; /* its goal names the boss */
-        if (catalog.stage[trial] >= TRIAL_STAGE_PENDING && !boss) {
+        if (!boss) {
             const char *goal = goal_of(trial);
             Test_Check(strstr(goal, " 0 ") == nullptr, goal);
         }
     }
-    for (int trial = 0; trial < TRIALS; trial++) {
-        const bool side = trial == MYSTIC || trial == WICKED_DANCE;
-        Test_Check(catalog.stage[trial] == (side ? TRIAL_STAGE_HIDDEN : TRIAL_STAGE_FINISHED),
-                   "Unlock All Trials opens the tree of the character");
-    }
-    Test_Check(press_trial(MYSTIC) == MOTECH_ERR_INVALID && press_trial(WICKED_DANCE) == MOTECH_ERR_INVALID,
-               "a stage outside the tree starts nothing");
-
-    Fixture_Option("g_unlockAllTrials", false);
-    Defs_SetBitValue(g_localPlayerProfiles[0].levelFlags[0], MYSTIC, 1);
-    Defs_SetBitValue(g_localPlayerProfiles[0].levelFlags[0], WICKED_DANCE, 1);
-    Fixture_ClearScreens();
-    Test_Check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.stage[MYSTIC] == TRIAL_STAGE_HIDDEN &&
-                   catalog.stage[WICKED_DANCE] == TRIAL_STAGE_HIDDEN,
-               "a stage finished with another character stays outside the tree");
-
-    g_gameSettings.playerSettings[0].character = HOLDS;
-    Fixture_ClearScreens();
-    Test_Check(G_TrialsCatalog(&catalog) == MOTECH_OK && catalog.stage[MYSTIC] == TRIAL_STAGE_FINISHED &&
-                   catalog.stage[WICKED_DANCE] == TRIAL_STAGE_FINISHED,
-               "a character whose tree holds the stages has them");
     Test_Check(strcmp(goal_of(MYSTIC), "TAG THE MONKEY 2 TIMES") == 0, "Mystic says its tags");
     Test_Check(strcmp(goal_of(WICKED_DANCE), "ACQUIRE 7 TEAM FRAGS") == 0, "Wicked Dance says its team frags");
 }

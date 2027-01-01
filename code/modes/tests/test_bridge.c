@@ -111,6 +111,10 @@ Preset *Achieve_CopyPreset(s32 key, s32 row, s32 column) {
     (void)column;
     return nullptr;
 }
+Preset *Results_OnePlayerPreset(s32 trial, s32 character);
+Preset *Results_OnePlayerPreset(s32 trial, s32 character) {
+    return Achieve_CopyPreset(trial, 0, character);
+}
 s32 Random_AddStageOpponent(u8 *request);
 s32 Random_AddStageOpponent(u8 *request) {
     (void)request;

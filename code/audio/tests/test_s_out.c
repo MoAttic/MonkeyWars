@@ -140,13 +140,19 @@ static void check_music_apart(void) {
     const S_OutSdlConfig headphones = {.device = "auto", .channels = 2, .spatial = true};
     size_t frames = 0, heard = 0, crossed = 0;
     int16_t *samples = disk_run("music", "512", &headphones, true, &frames);
+    /* the device writes silence until the stream is resumed, for as long as a busy machine takes, so count from the sound */
+    size_t first = 0;
+    while (first < frames && samples[2 * first] == 0)
+        ++first;
     for (size_t i = 0; i < frames; ++i) {
         heard += samples[2 * i] == 2000;
         crossed += samples[2 * i + 1] != 0;
     }
-    if (heard <= frames / 2 || crossed)
-        (void)fprintf(stderr, "of %zu frames %zu at full level, %zu crossed over\n", frames, heard, crossed);
-    check(heard > frames / 2, "headphones keep the level of the music");
+    const size_t sounding = frames - first;
+    if (heard <= sounding / 2 || crossed)
+        (void)fprintf(stderr, "of %zu frames %zu sounding, %zu at full level, %zu crossed over\n", frames, sounding, heard,
+                      crossed);
+    check(heard > sounding / 2, "headphones keep the level of the music");
     check(crossed == 0, "headphones cross no music over");
     SDL_free(samples);
 }

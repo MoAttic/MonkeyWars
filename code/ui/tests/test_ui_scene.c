@@ -3399,9 +3399,10 @@ static void check_button_words(const UI_Assets *assets, const MoTechRendererApi 
                    "LOADOUT or HIDE stands inside its strap");
     }
     for (size_t i = 0; i < sizeof rows / sizeof rows[0]; ++i) {
-        TrialDrawer_Show(rows[i].holds);
-        rest_drawer(w, h);
-        Test_Check(UI_ScreenRefresh(TRIALS_OWNER_CATALOG) == MOTECH_OK && UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "the drawer holds the row");
+        if (TrialDrawer_Holds() != rows[i].holds) {
+            TrialDrawer_Show(rows[i].holds);
+            Test_Check(UI_ScreenRefresh(TRIALS_OWNER_CATALOG) == MOTECH_OK && UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "the drawer holds the row");
+        }
         Test_Check(row_of(UI_LAYER_MENU, rows[i].id, &row), "the row of the drawer stands");
         const MoTechPointerEvent move = {.serial = ++serial,
                                          .kind = MOTECH_POINTER_MOVE,

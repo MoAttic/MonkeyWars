@@ -196,7 +196,7 @@ smoke apt zlib1g-dev
 
 # Pinned sources, fetched once into FETCHCONTENT_BASE_DIR for offline builds.
 source dep SDL3=https://github.com/libsdl-org/SDL.git@7f3ae3d57459e59943a4ecfefc8f6277ec6bf540
-source dep MoTech=https://github.com/MoAttic/MoTech.git@ac8f4daf948a4f1ac99d931396033f85192a420e
+source dep MoTech=https://github.com/MoAttic/MoTech.git@1cdebc5267314db6f7960b3d20c24f6ef8da6a57
 source dep MoAExampleMods=https://github.com/MoAttic/MoAExampleMods.git@de4b1d0bbade54a328eeaec31c75a0bcc14b0065
 source dep shimmy=https://github.com/MoAttic/Shimmy.git@dafaaa2c299e3e564a8ae0d16f7d0c61582d214c
 source dep spirv_cross=https://github.com/KhronosGroup/SPIRV-Cross.git@1a6169566c73d3da552748fc372fe2bbb856e46e

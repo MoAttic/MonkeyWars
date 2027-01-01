@@ -521,6 +521,20 @@ static int vfs_fs_remove_all(void *self, const char *path)
     return motech_fs_host()->remove_all(motech_fs_host()->self, path);
 }
 
+static int vfs_fs_write_private(void *self, const char *path, const void *data, size_t size)
+{
+    (void)self;
+    return motech_fs_host()->write_private(motech_fs_host()->self, path, data, size);
+}
+
+/* A file moves on the disk alone: the mounted layers keep what they have open until the next reload. */
+static int vfs_fs_move(void *self, const char *from, const char *to)
+{
+    (void)self;
+    if (strip_virtual(from) || strip_virtual(to)) return MOTECH_ERR_INVALID;
+    return motech_fs_host()->move(motech_fs_host()->self, from, to);
+}
+
 static PackContext *find_context(const MoTechVfs *vfs)
 {
     for (PackContext *c = g_contexts; c; c = c->next)
@@ -560,6 +574,8 @@ int Pack_MountGame(MoTechVfs *vfs, const char *user_dir, const char *game_id, co
         .mkdir = vfs_fs_mkdir,
         .list = vfs_fs_list,
         .remove_all = vfs_fs_remove_all,
+        .write_private = vfs_fs_write_private,
+        .move = vfs_fs_move,
     };
 
     motech_vfs_set_fs(vfs, &ctx->fs);

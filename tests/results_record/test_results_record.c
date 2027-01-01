@@ -233,7 +233,7 @@ static void two_humans(void)
         Test_Check(bytes[FIRST_WEAPON_LEVEL] == (player < 2 ? 2 : bytes[FIRST_WEAPON_LEVEL + 1]),
                    "two medals raise the first weapon and no other profile");
     }
-    Test_Check(s_saves == 0, "a match that is no trial writes no card");
+    Test_Check(s_saves == 1, "a match writes the card of its one saved player by itself");
 
     open_results();
     row_medals(0, 0, 0);
@@ -306,7 +306,7 @@ static void one_human(void)
                "a match of one human gives no arena and no medal");
 }
 
-/** A two player trial adds kills and deaths, won or lost, and the card of a won one holds them. */
+/** A two player trial adds kills and deaths, and the card holds them whether it was won or lost. */
 static void trial(void)
 {
     for (int won = 0; won < 2; won++) {
@@ -322,9 +322,9 @@ static void trial(void)
         Test_Check(count_of(0, BADGES_STAT_WINS) == 0 && !medal(1, MEDAL_NO_DEATH), "a trial gives no match win and no match medal");
         row_medals(0, 0, 0);
         row_medals(1, 0, 0);
-        Test_Check(s_saves == won, "only a won trial writes the card");
+        Test_Check(s_saves == 1, "a won and a lost trial write the card once");
+        Test_Check(s_saved.wins == 12 && s_saved.deaths == 3, "the card holds the kills and deaths of the trial");
     }
-    Test_Check(s_saved.wins == 12 && s_saved.deaths == 3, "the card holds the kills and deaths of the trial");
 }
 
 /** The counts stop at their cap, and a match with no player changes nothing. */

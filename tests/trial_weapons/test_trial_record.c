@@ -238,12 +238,14 @@ int main(void)
                    "leaving the results ends the match and opens the place of the button");
     }
     won(1, 35);
+    s_top = -1;
     open_results();
     Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &leave[0].action) == MOTECH_OK && s_top == CHARACTER_SELECT && s_selects == 1,
                "the last trial leads to character select");
     static const int strangers[] = {RESULTS_ROW_REMATCH, RESULTS_ROW_NEXT, RESULTS_ROW_ARENAS};
     for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
         won(1, 6);
+        s_top = -1;
         s_releases = 0;
         open_results();
         const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = strangers[i]};

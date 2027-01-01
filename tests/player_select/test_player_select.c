@@ -488,7 +488,7 @@ static void one_player_has_the_list(void)
 {
     plug(0, "one.mpk", card);
     plug(2, IN_PAK_UNPLUGGED, nullptr);
-    open_page(2, 1);
+    open_page(0, 1);
     TEST_CHECK(is_up() && shows("SELECT PLAYER") == 1 && shows("ONE") == 0 && shows("ALPHA") == 1 && shows("BETA") == 1);
     TEST_CHECK(shows("CREATE PLAYER") == 1 && shows("GO BACK") == 1 && shows("GUEST") == 1 && shows("PLAYER 1") == 0);
     TEST_CHECK(slots() == 0 && shows("CONTINUE") == 1 && !PlayerSelect_Can(0, PLAYER_ROW_CONTINUE));
@@ -507,7 +507,7 @@ static void one_player_has_the_list(void)
                           near_px(boxes[i].rect.x1, 960.0f));
     }
     TEST_CHECK(steel);
-    TEST_CHECK(press(0, 1) == MOTECH_OK && !is_up() && selections == 1);
+    TEST_CHECK(press(0, 1) == MOTECH_OK && !is_up() && on_maps());
     TEST_CHECK(!memcmp(g_localPlayerProfiles[0].name, "BETA", 5) && g_localPlayerProfiles[0].player == PAK_SHARED_SLOT &&
                g_localPlayerProfiles[0].owner == 1);
     TEST_CHECK(G_MenuPakAction(7, &(MwuiAction){.id = 1}) == MOTECH_ERR_NOT_FOUND);

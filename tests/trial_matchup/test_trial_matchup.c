@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
@@ -17,6 +18,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/STATERECAT91.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "PORT/TRIAL_MATCHUP.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "TRIALS/TRIALS_FLOW.H"
@@ -66,6 +68,13 @@ void Frontend_RequestScreenMode(s32 value) { (void)value; }
 int G_MusicArena(uint32_t track) { return (void)track, MOTECH_OK; }
 uint32_t G_PackArenaTrack(int32_t level, uint32_t draw) { return (void)level, (void)draw, 0; }
 void PackArms_Reset(void) {}
+/** What the engine does in a tick, where the menus and the match start both run. The engine of this test never boots. */
+int motech_engine_reset_rng(MoTechEngine *engine) {
+    Com_RngReseed(motech_engine_rng_seed(engine));
+    return MOTECH_OK;
+}
+s32 Random_GetStageTransitionResource(void) { return 0; }
+void Match_StartMatchTransition(GameSession *session, s32 key) { (void)session, (void)key; }
 void Control_SetControllerMode(s32 mode) { (void)mode; }
 
 /* ---- the helpers --------------------------------------------------------------------------------------------------------- */
@@ -139,6 +148,17 @@ static Seated read_bots(void) {
 
 static bool same_bots(const Seated *a, const Seated *b) { return memcmp(a, b, sizeof *a) == 0; }
 
+/** Finds the seat of a rival of two players, who have the first two seats, by the order it joined in. */
+static int rival_seat(int place) {
+    int order = 0;
+    for (;; order++) {
+        const int seat = Runner_JoinSlot(order);
+        if (seat >= 2 && place-- == 0) {
+            return seat;
+        }
+    }
+}
+
 /** Draws numbers as the world behind a menu does, and lets its ticks pass. */
 static void idle(int draws) {
     for (int i = 0; i < draws; i++) {
@@ -174,7 +194,7 @@ static void check_drawn_rivals(void) {
             const MatchupFighter *rival = &shown.side[MATCHUP_RIVALS].fighter[i], *own = &shown.side[MATCHUP_OWN].fighter[i];
             Test_Check(rival->name[0] != '\0' && rival->bust && rival->number == 0 && rival->portrait > 0, "a rival has a name, a body and no number");
             Test_Check(own->name[0] != '\0' && own->bust && own->number == i + 1, "a player has a name, a body and a number");
-            Test_Check(Matchup_Fighter(2 * i) == &g_gameSettings.playerSettings[i] && Matchup_Fighter(1 + 2 * i) == &g_gameSettings.playerSettings[met.bot[(bot ? 1 : 0) + i].seat],
+            Test_Check(Matchup_Fighter(2 * i) == &g_gameSettings.playerSettings[i] && Matchup_Fighter(1 + 2 * i) == &g_gameSettings.playerSettings[rival_seat(i)],
                        "and each stands in a corner of its side");
         }
         idle(round * 3);

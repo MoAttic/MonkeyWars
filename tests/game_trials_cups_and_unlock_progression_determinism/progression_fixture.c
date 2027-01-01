@@ -9,6 +9,7 @@
 #include "motech/engine.h"
 #include "sys/sys_public.h"
 #include "ui/screens/pause_ids.h"
+#include "ui/screens/trials_screens.h"
 
 enum {
     PRESET_HEADER = 22,
@@ -142,7 +143,7 @@ int G_PauseOpenMatchStart(void) {
     return UI_ScreenOpen(PAUSE_SCREEN_START);
 }
 int G_PauseOpenMatchup(void) {
-    return UI_ScreenOpen(PAUSE_SCREEN_START);
+    return UI_ScreenOpen(TRIALS_OWNER_MATCHUP);
 }
 
 int UI_ScreenRefresh(int owner) {

@@ -32,6 +32,7 @@
 #include "ui/screens/players_state.h"
 #include "ui/screens/select_corners.h"
 #include "ui/screens/title_state.h"
+#include "ui/screens/trials_screens.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
@@ -111,6 +112,10 @@ bool G_MatchPaused(void) {
 int G_MenuPauseAction(int owner, const MwuiAction *action) {
     (void)action;
     return owner;
+}
+int G_PauseMatchupAction(const MwuiAction *action) {
+    (void)action;
+    return TRIALS_OWNER_MATCHUP;
 }
 int G_MenuOptionsAction(int owner, const MwuiAction *action) {
     (void)action;

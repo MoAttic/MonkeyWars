@@ -16,6 +16,7 @@
 #include "ui/prompt_marks.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/rom_text.h"
+#include "ui/screens/trial_matchup.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/steel_caps.h"
 #include "ui/tests/ui_test_pack.h"
@@ -24,7 +25,7 @@
 #include "../test_text.h"
 
 
-enum { MAX_CALLS = 16, BOXES = 256, CELL_W = 4, CELL_H = 8 };
+enum { MAX_CALLS = 17, BOXES = 256, CELL_W = 4, CELL_H = 8 };
 
 static UI_ScreenDef s_results, s_preview;
 static int s_calls[MAX_CALLS];
@@ -75,6 +76,9 @@ void UI_ScreensHeadcount(void) {
 void UI_ScreensTrials(void) {
     called(-7);
 }
+void UI_ScreensMatchup(void) {
+    called(-16);
+}
 void UI_ScreensHonors(void) {
     called(-14);
 }
@@ -102,7 +106,7 @@ void G_ResultsTrialSnapshot(ResultsView *view) {
 
 static void check_register_order(void) {
     static const int order[] = {
-        -1, -15, -12, -2, -3, -4, -5, -6, -13, -7, -14, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW, -9, -10, -11};
+        -1, -15, -12, -2, -3, -4, -5, -6, -13, -7, -16, -14, RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW, -9, -10, -11};
     UI_ScreensRegisterAll();
     Test_Check(s_call_count == (int)(sizeof order / sizeof order[0]),
                "every screen group registers once");

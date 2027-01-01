@@ -16,6 +16,7 @@
 #include "PORT/FIGHTER_ROSTER.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/RUNNER_MATCH.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "modes/modes.h"
 #include "motech/status.h"
@@ -26,6 +27,8 @@ extern struct ResultsHeadingCharacter g_resultCharacterHeadings[]; /* by roster 
 
 /** The side of the people in a match with teams. */
 enum { SIDE_PEOPLE = 0 };
+
+static_assert(RUNNER_SLOTS == COM_SEAT_MAX, "every seat can be joined");
 
 /** What stood before the matchup. */
 static struct {
@@ -75,7 +78,8 @@ static int order_of(const Shared_PlayerSettingsRecord *record) {
 }
 
 /**
- * Lists the seats of a side in the order they are shown.
+ * Lists the seats of a side in the order they are shown: the players by their seats, and all others in the order they joined, which is the
+ * one the stage names them in.
  * @param side The side.
  * @param seats Receives them.
  * @return How many there are.
@@ -84,7 +88,8 @@ static int seats_of(int side, const Shared_PlayerSettingsRecord *seats[MATCHUP_S
     int count = 0;
     for (int order = 0; order < 2; order++) {
         for (int i = 0; i < COM_SEAT_MAX && count < MATCHUP_SIDE_MOST; i++) {
-            const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[i];
+            const bool players = side == MATCHUP_OWN && order == 0;
+            const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[players ? i : Runner_JoinSlot(i)];
             if (record->enabled == 1 && side_of(record) == side && order_of(record) == order) {
                 seats[count++] = record;
             }

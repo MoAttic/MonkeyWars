@@ -201,7 +201,7 @@ static void check_sides(const Page *page, int own, int rivals) {
                 Test_Check(BayView_Box(&bay, page->w, page->h, &game) == MOTECH_OK && within(view->rect, game) && within(game, view->rect), "where the game draws it");
                 Test_Check(name != nullptr && name->node->fits && within(name->rect, window) && name->rect.y0 >= view->rect.y1 - 1.0f, "over his whole name");
             }
-            const int faces = faces_in(page, window, 20 + 10 * side);
+            const int faces = lower ? faces_in(page, window, 20 + 10 * side) : 0;
             Test_Check(!lower || faces == (count > 2 ? count - 1 : 0), "and everybody past two has a face below");
         }
     }

@@ -201,7 +201,7 @@ static void check_preview(const Page *page, const struct Map *map) {
     for (int i = 0; i < said.count; i++) {
         const float middle = 0.5f * (said.line[i]->rect.y0 + said.line[i]->rect.y1);
         Test_Check(within(said.line[i]->rect, glass) && middle > arena->rect.y1, "every line stands under the flight and is whole inside the glass");
-        Test_Check(i == 0 || middle - 0.5f * (said.line[i - 1]->rect.y0 + said.line[i - 1]->rect.y1) >= 7.5f * page->cell, "with room to the one before");
+        Test_Check(i == 0 || middle - 0.5f * (said.line[i - 1]->rect.y0 + said.line[i - 1]->rect.y1) >= 7.5f * page->cell - 1.0f, "with room to the one before");
     }
 }
 

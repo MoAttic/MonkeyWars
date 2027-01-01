@@ -43,10 +43,9 @@ static void check_ladder(void) {
             Test_Check(press_trial(later) == MOTECH_ERR_INVALID, "a shut trial starts nothing");
         }
         Fixture_ClearScreens();
-        Test_Check(press_trial(trial) == MOTECH_OK && Fixture_TopScreen() < 0, "a first tap starts nothing");
         Test_Check(press_trial(trial) == MOTECH_OK &&
-                       Fixture_TopScreen() == PAUSE_SCREEN_START && g_selectedLevelId == trial,
-                   "the open trial starts its own level");
+                       Fixture_TopScreen() == TRIALS_OWNER_MATCHUP && g_selectedLevelId == trial,
+                   "one tap on the open trial leads to the matchup of its own level");
 
         const Profile before = *profile;
         Test_Check(Fixture_PlayTrial(MODE_ONE_PLAYER, trial, false) == MOTECH_OK &&

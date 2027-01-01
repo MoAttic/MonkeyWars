@@ -610,6 +610,7 @@ static void mission_tree(void) {
               arena.x0 == fighter[0].x0 && arena.x1 == fighter[1].x1,
           "the fighters stand side by side over the arena of the stage");
     check(strcmp(G_TrialsGoal(), "GOAL 100 OF 0 IN 2") == 0, "the game says the goal in capitals");
+    stand_on(TRIALS_OWNER_CATALOG, 2); /* a step builds the page that stands */
     check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_OK && strcmp(G_TrialsGoal(), "GOAL 107 OF 7 IN 2") == 0,
           "and follows the picked trial");
     G_TrialsMapClosed();

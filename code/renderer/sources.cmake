@@ -29,6 +29,7 @@ set(RW_RENDERER_SOURCES
     code/renderer/r_shots.c
     code/renderer/r_smoke.c
     code/renderer/r_smp.c
+    code/renderer/r_world.c
 )
 set(RW_RENDERER_PLATFORM_SOURCES
     code/renderer/r_host_sys.c

@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The static level on MoTech World (motech/world.h). The level walk adds every still prop once, builds the world
- * when the last one is there and then draws it in any number of views. The vertices go to the GPU once. A view costs
- * no vertex upload, and a changed light of a prop sends the colours of that prop alone.
+ * @module The static level on MoTech World (motech/world.h). The level walk adds every still prop part, builds the world
+ * and then draws it in any number of views. The vertices go to the GPU once. A view costs no vertex upload, and a changed
+ * light of a prop sends the colours of that prop alone.
  *
- * Order: R_WorldAdd for each prop, R_WorldBuild once, then R_WorldShade and R_WorldDraw, then R_WorldForget. All calls
- * belong to the thread that builds the frames.
+ * Order: R_WorldAdd for each prop part, R_WorldBuild, then in each view R_WorldShade and R_WorldShow as needed and
+ * R_WorldDraw, and R_WorldForget at the end of the level. A part added after the build, as a streamed sector brings it,
+ * builds the world anew at the next draw, which uploads the mesh again. All calls belong to the thread that builds the
+ * frames.
  */
 #ifndef R_WORLD_H
 #define R_WORLD_H
@@ -32,61 +34,65 @@ typedef struct R_WorldGpu {
 } R_WorldGpu;
 
 /**
- * Binds the GPU side. R_WorldBuild refuses to run without it.
- * @param gpu Device to bind, which is copied, or nullptr to unbind. Binding another device forgets the world.
+ * Binds the GPU side. R_WorldBuild refuses to run without it. Binding forgets the world and its props.
+ * @param gpu Device to bind, which is copied, or nullptr to unbind.
  * @return MOTECH_OK, or MOTECH_ERR_CONTRACT for a device that misses a callback.
  */
 int R_WorldDeviceBind(const R_WorldGpu *gpu);
 
 /**
- * Adds one still prop of the level, welded to the level lattice (r_weld.h). Every part of the model is a piece of its
- * material in the group.
+ * Adds one part of a still prop of the level, welded to the level lattice (r_weld.h). It starts shown.
  * @param model Registered model, which must stay registered until R_WorldForget.
+ * @param part Part of the model.
  * @param world Column major matrix that places it.
- * @param group Sector or room that a view shows or hides, counted from 0.
- * @param look State the prop is drawn with: its mix, fill, colours, blend, depth, variation, bake, caster and its light
- * now (lights or vertex_light). The view, scissor, fog, clock and step of it are not read.
- * @param prop Receives the number of the prop, counted from 0, which R_WorldShade names.
- * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND for an unknown model, MOTECH_ERR_READONLY once the world
- * is built, or MOTECH_ERR_NOMEM.
+ * @param look State the part is drawn with: its mix, fill, colours, blend, depth, variation, bake, caster and its light
+ * now (lights or vertex_light). The view, scissor, fog, clock, slides and step of it are not read.
+ * @param prop Receives the number of the prop part, counted from 0, which R_WorldShade and R_WorldShow name.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND for an unknown model, or MOTECH_ERR_NOMEM.
  */
-int R_WorldAdd(R_ModelHandle model, const float world[16], uint32_t group, const R_ModelState *look, uint32_t *prop);
+int R_WorldAdd(R_ModelHandle model, uint32_t part, const float world[16], const R_ModelState *look, uint32_t *prop);
 
 /**
- * Builds the world of the added props and uploads its mesh, once for the life of the level.
- * @return MOTECH_OK, MOTECH_ERR_INVALID with no prop, MOTECH_ERR_CONTRACT without a bound device, MOTECH_ERR_READONLY
- * once built, MOTECH_ERR_NOMEM or the failure of the device.
+ * Builds the world of the added parts and uploads its mesh.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID with no part, MOTECH_ERR_CONTRACT without a bound device, MOTECH_ERR_NOMEM or
+ * the failure of the device.
  */
 int R_WorldBuild(void);
 
 /**
- * Tells whether R_WorldBuild succeeded since the last R_WorldForget.
+ * Tells whether the world stands with every added part.
  * @return True for a built world.
  */
 bool R_WorldBuilt(void);
 
 /**
- * Gives a prop the light it has now. Its colours are sent again only when they change, so a caller may call this for
+ * Gives a prop part the light it has now. Its colours are sent again only when they change, so a caller may call this for
  * every prop it sees in every frame.
  * @param prop Number R_WorldAdd gave.
- * @param light State whose lights or vertex_light are the light of the prop.
- * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND for an unknown prop or before the build, MOTECH_ERR_NOMEM
- * or the failure of the device.
+ * @param light State whose lights or vertex_light are the light of the part.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND for an unknown prop, or MOTECH_ERR_NOMEM.
  */
 int R_WorldShade(uint32_t prop, const R_ModelState *light);
 
 /**
- * Draws the built world in the active view (R_ViewSet): each chunk of a shown group that the view sees. A frame that
- * R_ModelFrameUnseen marked records nothing.
- * @param groups Null to show every group, else one bit for each: bit g of word g / 32 shows group g. The words cover the
- * highest group that was added.
- * @param frame State whose view, scissor, fog, clock, slides and step are those of this view. The rest is not read.
- * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND without a world or a view, MOTECH_ERR_NOMEM or the
- * failure of a pass.
+ * Says whether and how a prop part shows in the draws that follow, as a view hides it, fades it or swaps it for a far
+ * model. It stays until the next call for the part.
+ * @param prop Number R_WorldAdd gave.
+ * @param look Null to hide the part. Else the state it is drawn with, whose mix, fill, colours, blend, soft, depth,
+ * solid, variation and play replace those of R_WorldAdd.
+ * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for an unknown prop.
  */
-int R_WorldDraw(const uint32_t *groups, const R_ModelState *frame);
+int R_WorldShow(uint32_t prop, const R_ModelState *look);
 
-/** Frees the world, its mesh and the added props, as at the end of a level. Safe with nothing to free. */
+/**
+ * Draws the shown parts that the active view (R_ViewSet) sees. A frame that R_ModelFrameUnseen marked records nothing.
+ * @param frame State whose view, scissor, fog, clock, slides and step are those of this view. The rest is not read.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND with no part or no view, MOTECH_ERR_NOMEM or the failure
+ * of a build or a pass.
+ */
+int R_WorldDraw(const R_ModelState *frame);
+
+/** Frees the world, its mesh and the added parts, as at the end of a level. Safe with nothing to free. */
 void R_WorldForget(void);
 
 #ifdef __cplusplus

@@ -10,6 +10,8 @@
 
 #include "assets/pack_model.h"
 #include "assets/pack_texture.h"
+#include "motech/light_reach.h"
+#include "motech/scene.h"
 #include "motech/status.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_public.h"
@@ -314,6 +316,79 @@ int R_ModelWallsAdd(R_ModelHandle handle, const float world[16], uint32_t bake);
  * @param phase How far the picture stands from the tick before, 0, to the newest tick, 1.
  */
 void R_ModelsPose(float phase);
+
+/* The calls from here to R_ModelShutdown are for r_world.c alone, which holds the still level on MoTech World. */
+
+/** One part of a still level prop as the static mesh takes it, in the world. */
+typedef struct R_ModelStaticMesh {
+    MoTechSceneVertex *vertices;
+    uint32_t *indices;
+    uint32_t vertex_count;
+    uint32_t index_count;
+    bool mirrored; /* the placement mirrors the mesh, so its faces wind the other way */
+    bool inward;   /* the normals are the turned round ones of a mirrored placement */
+    bool baked;    /* one vertex for each corner, whose red and green hold its place in the baked images */
+} R_ModelStaticMesh;
+
+/** One range of the static mesh as a view draws it. */
+typedef struct R_ModelStaticDraw {
+    R_ModelHandle model;
+    uint32_t part;
+    const R_ModelState *state;
+    bool mirrored, inward, baked; /* as R_ModelStaticMesh has them */
+    uint32_t mesh;                /* the device's handle of the static mesh */
+    uint32_t first_index;
+    uint32_t index_count;
+    uint32_t vertex_count; /* of the whole mesh */
+    MoTechLightBox box;    /* around the range, in the world */
+} R_ModelStaticDraw;
+
+/**
+ * Checks that a part of a still prop can stand in the static mesh.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND for an unknown model.
+ */
+int R_ModelStaticCheck(R_ModelHandle model, uint32_t part, const float world[16], const R_ModelState *look);
+
+/**
+ * Places a part in the world, welded to the level lattice (r_weld.h).
+ * @param out Receives the arrays, which R_ModelStaticFree releases. Empty on a failure.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND or MOTECH_ERR_NOMEM.
+ */
+int R_ModelStaticBuild(R_ModelHandle model, uint32_t part, const float world[16], const R_ModelState *look,
+                       R_ModelStaticMesh *out);
+
+/** Releases the arrays of a static mesh and zeroes it. */
+void R_ModelStaticFree(R_ModelStaticMesh *mesh);
+
+/**
+ * Gives the colours of the vertices of a part that is not baked, as the frame's lights and the draw state make them.
+ * @param rgba Receives four floats for each vertex.
+ * @param count The vertex count of the part.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
+ */
+int R_ModelStaticColors(R_ModelHandle model, uint32_t part, const float world[16], const R_ModelState *state, float *rgba,
+                        uint32_t count);
+
+/**
+ * Records the pass of one range of the static mesh in the active view.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND without a view or a model, MOTECH_ERR_NOMEM or the refusal of the pass.
+ */
+int R_ModelStaticSubmit(const R_ModelStaticDraw *draw);
+
+/** Names the level light that decides which walls are baked: 0 for none. */
+uint64_t R_ModelLevelStamp(void);
+
+/** Names what of the frame's lights the colours of the vertices hang on. */
+uint64_t R_ModelShadeStamp(void);
+
+/** Tells whether the open frame records nothing (R_ModelFrameUnseen). */
+bool R_ModelFrameSkips(void);
+
+/**
+ * Gives the matrix of the active view that the draws are placed on the screen with, with the depth range of the GPU.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND when no view was set.
+ */
+int R_ModelViewClip(float clip[16]);
 
 /**
  * Releases every model, the stored views and the draw storage, and clears the bound image source.

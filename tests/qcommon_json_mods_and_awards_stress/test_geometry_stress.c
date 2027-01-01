@@ -350,14 +350,14 @@ static void text_helpers(void) {
             spec.characters[i] = roster_id((rates[r] + i) % COM_MATCH_CHARACTERS);
             spec.weapons[i] = i % 2 ? -1 : (rates[r] + i) % COM_MATCH_WEAPONS;
         }
-        char whole[256];
+        char whole[1024];
         const size_t length = Com_MatchSpecFormat(&spec, whole, sizeof whole);
         Com_MatchSpec back;
         Test_Check(length && Com_MatchSpecParse(&back, whole, NULL, 0) &&
                        !memcmp(&back, &spec, sizeof spec),
                    "the text form carries every field");
         for (size_t capacity = 1; capacity <= length + 1; ++capacity) {
-            char out[256];
+            char out[1024];
             memset(out, 'x', sizeof out);
             const size_t written = Com_MatchSpecFormat(&spec, out, capacity);
             Test_Check(written == (capacity > length ? length : 0) && strlen(out) == written &&

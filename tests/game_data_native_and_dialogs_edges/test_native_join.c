@@ -240,8 +240,8 @@ static void check_seats(void) {
     for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
         const Shared_PlayerSettingsRecord *bot = &g_gameSettings.playerSettings[seat];
         const int row = seat < SEATS ? SEATS - 1 - seat : seat;
-        Test_Check(bot->enabled == 1 && bot->locked == 1 && bot->slot == seat && bot->character == row,
-                   "sixteen bots take the sixteen seats in the join order");
+        Test_Check(bot->enabled == 1 && bot->locked == 1 && bot->slot == seat && bot->character == row % TIER_ROWS,
+                   "bots take every seat in the join order");
     }
     enable_first(1);
     Join_ResetJoinRequestEntries();

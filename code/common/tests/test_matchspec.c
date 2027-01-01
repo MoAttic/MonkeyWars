@@ -545,10 +545,10 @@ static void console(void) {
     Test_Check(console.spec.players == 0 && console.spec.bots == 4, "no humans leaves a demo bot count");
     line(&common, "players 8");
     Test_Check(console.spec.players == 8 && console.spec.bots == 0, "eight people play without a bot");
-    line(&common, "bots 8");
-    Test_Check(console.spec.players == 8 && console.spec.bots == 8, "and beside eight bots at most");
-    line(&common, "bots 9");
-    Test_Check(console.spec.bots == 8, "a seventeenth fighter is refused");
+    line(&common, "bots 56");
+    Test_Check(console.spec.players == 8 && console.spec.bots == 56, "and beside as many bots as there are seats left");
+    line(&common, "bots 57");
+    Test_Check(console.spec.bots == 56, "a fighter past the seats is refused");
     line(&common, "bots 0");
     line(&common, "players 0");
     line(&common, "players 9");

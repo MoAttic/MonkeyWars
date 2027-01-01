@@ -100,10 +100,9 @@ static void check_rage_wars_keeps_focus(void) {
     press(MWUI_IN_DOWN);
     for (int i = 1; i <= 12; ++i) {
         press(MWUI_IN_ACCEPT);
-        press(MWUI_IN_RIGHT);
         Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK, "the page builds again");
         Test_Check(focus() == ROW_RAGE_WARS && g_visits == i && g_packs == i,
-                   "RAGE WARS opens, never turns and keeps focus while the list grows");
+                   "RAGE WARS opens and keeps focus while the list grows");
     }
     press(MWUI_IN_UP);
     Test_Check(focus() == ROW_TAB, "RAGE WARS stays the first row");
@@ -119,6 +118,9 @@ static void check_pack_rows_turn(void) {
     open_page(3);
     press(MWUI_IN_DOWN);
     Test_Check(focus() == ROW_RAGE_WARS, "down reaches RAGE WARS");
+    press(MWUI_IN_RIGHT);
+    press(MWUI_IN_LEFT);
+    Test_Check(focus() == ROW_RAGE_WARS && g_off == 0u && g_visits == 0, "which never turns");
     press(MWUI_IN_DOWN);
     Test_Check(focus() == ROW_PACK, "and then the first pack");
     press(MWUI_IN_DOWN);

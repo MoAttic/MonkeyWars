@@ -20,9 +20,11 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "FRONTEND/ENTRYRECAT4D4.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "assets/pack_cast.h"
 #include "client/cl_quick_match.h"
+#include "modes/modes.h"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 
@@ -47,8 +49,6 @@ extern void Frontend_StartQuickmatchPlayers(int humans, int bots);
 extern int Frontend_ShuffleQuickmatch(void);
 extern int Frontend_StartAttractDemo(void);
 extern void Frontend_EndAttractDemo(void);
-extern int ScenarioSetup_GetCategoryEntryCount(int index);
-extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
 
 /* The seed of the run, as motech_engine_rng_seed tells it. */
 static uint64_t s_engine_seed;
@@ -59,7 +59,7 @@ struct Profile g_localPlayerProfiles[IN_PLAYERS];
 LevelGoal g_currentResultMode;
 Shared_World g_world;
 
-/* The yard plays both kinds of Blood Lust, the shed Blood Lust and Frag Tag. */
+/* The yard plays both kinds of Blood Lust. The shed lists Blood Lust and Frag Tag, and plays the first alone: it has no pads. */
 static constexpr uint32_t YARD_MODES = 1u << PACK_MODE_FRAG | 1u << PACK_MODE_TEAM;
 static constexpr uint32_t SHED_MODES = 1u << PACK_MODE_FRAG | 1u << PACK_MODE_TAG;
 static const Pack_Arena s_yard[] = {{.level = PACK_LEVEL_FIRST, .title = "yard", .modes = YARD_MODES},
@@ -102,33 +102,43 @@ static bool pack_level_fits(int kind, int level) {
     if (level == PACK_LEVEL_FIRST) {
         return (YARD_MODES & 1u << (unsigned)kind) != 0;
     }
-    return level == PACK_LEVEL_FIRST + 2 && (SHED_MODES & 1u << (unsigned)kind) != 0;
+    return level == PACK_LEVEL_FIRST + 2 && kind == QUICK_MATCH_KIND_INDIVIDUAL;
 }
 
-/* The level ids a type of the custom game may play: its own list, or every level for Blood Lust, with those of the packs that
- * list the type. */
-static bool demo_level_fits(int kind, int level) {
+/* The level ids a type may play: the six levels with the pads of Frag Tag, the four with the bases of Capture the Flag, or every
+ * level for Blood Lust, with those of the packs that have what the type needs. */
+static bool level_fits(int kind, int level) {
     if (level >= PACK_LEVEL_FIRST) {
         return pack_level_fits(kind, level);
     }
     if (kind == QUICK_MATCH_KIND_INDIVIDUAL || kind == QUICK_MATCH_KIND_TEAM) {
         return level >= 0 && level < LEVELS;
     }
-    for (int entry = 1; entry < ScenarioSetup_GetCategoryEntryCount(kind); ++entry) {
-        if (ScenarioSetup_ResolveArenaFromSelection(kind, entry) == level) {
+    static const int pads[] = {6, 15, 21, 26, 29, 34}, bases[] = {7, 16, 23, 33};
+    const bool tag = kind == QUICK_MATCH_KIND_FRAG_TAG;
+    const int *const list = tag ? pads : bases;
+    const size_t count = tag ? sizeof pads / sizeof pads[0] : sizeof bases / sizeof bases[0];
+    for (size_t i = 0; i < count; ++i) {
+        if (list[i] == level) {
             return true;
         }
     }
     return false;
 }
 
-/* Tells whether Quickmatch may play a type on a level. Frag Tag keeps to the levels of the cartridge that list it, for those
- * alone have tag platforms. */
-static bool quickmatch_level_fits(int kind, int level) {
-    if (kind == QUICK_MATCH_KIND_FRAG_TAG) {
-        return level < LEVELS && demo_level_fits(kind, level);
+/* The arenas of every match type over the real lists, level by level. Create Match, Quickmatch and the demo all read them. */
+static void check_matrix(void) {
+    for (int kind = 0; kind < MODES_KIND_FIRST; ++kind) {
+        int offered[PACK_LEVEL_FIRST + PACK_ARENAS] = {0};
+        for (int place = 0; place < Arenas_Count(kind); ++place) {
+            const int level = (int)Arenas_Level(kind, place);
+            Test_Check(level >= 0 && level < PACK_LEVEL_FIRST + PACK_ARENAS, "an arena has a level");
+            ++offered[level];
+        }
+        for (int level = 0; level < PACK_LEVEL_FIRST + PACK_ARENAS; ++level) {
+            Test_Check(offered[level] == (level_fits(kind, level) ? 1 : 0), "each arena with what the type needs once, and no other");
+        }
     }
-    return level < LEVELS || pack_level_fits(kind, level);
 }
 
 /* Counts the level and the fighters of the seated match, which has so many. */
@@ -229,7 +239,7 @@ static void check_rotation(void) {
 
     for (int kind = QUICK_MATCH_KIND_FRAG_TAG; kind <= QUICK_MATCH_KIND_INDIVIDUAL; ++kind) {
         for (int level = 0; level < PACK_LEVEL_FIRST + PACK_ARENAS; ++level) {
-            Test_Check((s_levels[kind][level] > 0) == quickmatch_level_fits(kind, level),
+            Test_Check((s_levels[kind][level] > 0) == level_fits(kind, level),
                        "every level that plays the type and no other");
         }
     }
@@ -302,7 +312,7 @@ static struct Demo run_demo(void) {
     Test_Check(s_black_starts == black + 1, "the title is black before the start closes it");
     demo.kind = (int)g_currentResultMode.kind;
     demo.level = (int)g_currentResultMode.goal;
-    Test_Check(demo_level_fits(demo.kind, demo.level), "a level the type may play");
+    Test_Check(level_fits(demo.kind, demo.level), "a level the type may play");
     const bool teams = demo.kind == QUICK_MATCH_KIND_CTF || demo.kind == QUICK_MATCH_KIND_TEAM;
     int sides[2] = {0};
     for (int i = 0; i < SEATS; ++i) {
@@ -365,7 +375,7 @@ static void check_demos(void) {
     for (int kind = 0; kind < 4; ++kind) {
         Test_Check(kinds[kind] > 0, "every match type");
         for (int level = 0; level < PACK_LEVEL_FIRST + PACK_ARENAS; ++level) {
-            Test_Check((levels[kind][level] > 0) == demo_level_fits(kind, level), "every level that plays the type and no other");
+            Test_Check((levels[kind][level] > 0) == level_fits(kind, level), "every level that plays the type and no other");
         }
     }
     for (int i = 0; i < QUICK_MATCH_CHARACTERS; ++i) {
@@ -393,6 +403,7 @@ int main(void) {
         g_localPlayerProfiles[i].player = -1;
     }
     Com_RngReseed(1999);
+    check_matrix();
     check_rotation();
     check_finished_trials();
     check_bots_alone();

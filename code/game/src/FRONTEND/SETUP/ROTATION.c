@@ -9,6 +9,7 @@
 #include "COMMON/RESULTSOPTIONSSCREEN.H"
 #include "FRONTEND/SETUP/CUP.H"
 #include "FRONTEND/SETUP/SETUP.H"
+#include "PORT/MODE_OBJECTS.H"
 #include "modes/modes.h"
 
 extern struct ResultsOptionEntry g_trialCatalogueStages[];
@@ -24,14 +25,14 @@ static struct {
 } s_rotation;
 
 /**
- * Tells whether a match type plays on a level of the cartridge. The platforms that free the monkey and the bases of the flag stand on
- * the levels their own list names, and every other type needs places to start from alone.
+ * Tells whether a match type plays on a level of the cartridge. A type with objects of its own plays on the levels of its own list,
+ * where they stand, and every other type needs places to start from alone.
  * @param type The match type.
  * @param level The level.
  * @return True when it does.
  */
 static bool level_takes(int type, s32 level) {
-    if (type != MODES_KIND_FRAG_TAG && type != MODES_KIND_CAPTURE_THE_FLAG) {
+    if (!G_ModeNeedsObjects(type)) {
         return true;
     }
     for (int entry = 1; entry < ScenarioSetup_GetCategoryEntryCount(type); entry++) { /* entry 0 of a list is its heading */
@@ -41,6 +42,12 @@ static bool level_takes(int type, s32 level) {
     }
     return false;
 }
+
+/* A match type of the cartridge is the mode of a pack arena with its number. */
+static_assert((int)MODES_KIND_CAPTURE_THE_FLAG == (int)PACK_MODE_FLAG);
+static_assert((int)MODES_KIND_FRAG_TAG == (int)PACK_MODE_TAG);
+static_assert((int)MODES_KIND_BLOOD_LUST == (int)PACK_MODE_FRAG);
+static_assert((int)MODES_KIND_TEAM_BLOOD_LUST == (int)PACK_MODE_TEAM);
 
 /** Tells whether a pack arena takes a match type. */
 static bool pack_takes(const Pack_Arena *arena, int type) {

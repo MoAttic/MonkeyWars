@@ -34,9 +34,7 @@ extern void Join_RandomizeJoinRequestEntries(s32 count, s32 level);
 extern void Join_SpreadJoinRequestEntries(s32 count);
 extern void Join_SeatJoinRequests(void);
 extern void Join_TakeFirstJoinRequestModel(Shared_PlayerSettingsRecord *);
-extern int ScenarioSetup_GetCategoryEntryCount(int index);
 extern void Player_InitializeProfileSlot(s32);
-extern s32 ScenarioSetup_ResolveArenaFromSelection(s32 gameMode, s32 arenaSelection);
 extern void Scene_CopyLevelName(Shared_World *, s32, char *, s32);
 extern void Stage_StartConfiguredMatch(void);
 
@@ -131,82 +129,15 @@ void G_MenuTitleEnter(void) {
 #include "assets/pack_cast.h"
 #include "ui/menu_transition.h"
 #include "ui/screens/pause_ids.h"
-extern const Pack_Arena *Setup_PackArena(int index);
 void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level);
 extern void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count);
-
-/* The arena lists of the four match types. Together they name every level of the cartridge once. The arenas of Frag Tag come
- * first, so an arena has one number in every type, and a draw that bars the number of the match before never gives its level
- * again. */
-enum { QUICKMATCH_ARENA_LISTS = 4 };
-static const int s_quickmatchLists[QUICKMATCH_ARENA_LISTS] = {QUICK_MATCH_KIND_FRAG_TAG, QUICK_MATCH_KIND_CTF,
-                                                              QUICK_MATCH_KIND_INDIVIDUAL, QUICK_MATCH_KIND_TEAM};
 
 static_assert((int)EQUIP_ITEMS == (int)CL_QUICK_RACK_POOL && (int)EQUIP_GUN_COLUMNS == (int)CL_QUICK_RACK_WEAPONS,
               "a drawn rack names the items of the loadout page");
 
-/* The entries of an arena list the player can pick. Entry 0 is the list's own heading. */
-static int quickmatch_list_entries(int list) {
-    return ScenarioSetup_GetCategoryEntryCount(list) - 1;
-}
-
-/* A match type is the mode of a pack arena with its number. */
-static_assert((int)QUICK_MATCH_KIND_CTF == (int)PACK_MODE_FLAG);
-static_assert((int)QUICK_MATCH_KIND_FRAG_TAG == (int)PACK_MODE_TAG);
-static_assert((int)QUICK_MATCH_KIND_INDIVIDUAL == (int)PACK_MODE_FRAG);
-static_assert((int)QUICK_MATCH_KIND_TEAM == (int)PACK_MODE_TEAM);
-
-/* The pack arenas that loaded and list a match type. */
-static int pack_arena_count(int kind) {
-    const Pack_Arena *pack;
-    int count = 0;
-
-    for (int i = 0; (pack = Setup_PackArena(i)) != nullptr; i++) {
-        count += Pack_ArenaPlays(pack, (Pack_Mode)kind);
-    }
-    return count;
-}
-
-/* The level id of a one based entry of them. */
-static s32 pack_arena_level(int kind, int entry) {
-    const Pack_Arena *pack;
-    int left = entry;
-
-    for (int i = 0; (pack = Setup_PackArena(i)) != nullptr; i++) {
-        if (Pack_ArenaPlays(pack, (Pack_Mode)kind) && --left == 0) {
-            return (s32)pack->level;
-        }
-    }
-    G_Fatal("no pack arena is entry %d of match type %d", entry, kind);
-}
-
-/* The arenas Quickmatch draws from: every level of the cartridge, whichever type lists it, then every pack arena that
- * lists the type. Frag Tag draws from its own list alone. Those are the levels with the platforms that free the monkey, which
- * no other level and no pack arena has. The custom game still offers the type on each arena that lists it. */
-static int quickmatch_arena_count(int kind) {
-    int count = 0;
-
-    if (kind == QUICK_MATCH_KIND_FRAG_TAG) {
-        return quickmatch_list_entries(QUICK_MATCH_KIND_FRAG_TAG);
-    }
-    for (int i = 0; i < QUICKMATCH_ARENA_LISTS; i++) {
-        count += quickmatch_list_entries(s_quickmatchLists[i]);
-    }
-    return count + pack_arena_count(kind);
-}
-
-/* The level id of a one based entry of that pool. */
-static s32 quickmatch_arena_level(int kind, int arena) {
-    int entry = arena;
-
-    for (int i = 0; i < QUICKMATCH_ARENA_LISTS; i++) {
-        const int entries = quickmatch_list_entries(s_quickmatchLists[i]);
-        if (entry <= entries) {
-            return ScenarioSetup_ResolveArenaFromSelection(s_quickmatchLists[i], entry);
-        }
-        entry -= entries;
-    }
-    return pack_arena_level(kind, entry);
+/* The level of a one based arena of a match type, as the draws of Quickmatch and of the idle demo number them. */
+static int drawn_arena_level(int kind, int arena) {
+    return Arenas_Level(kind, arena - 1);
 }
 
 /* The pack fighters Quickmatch draws from. One that did not load keeps its place and is never drawn. */
@@ -219,8 +150,9 @@ static int quickmatch_pack_fighter(int place) {
     return character && Pack_CharacterOffered(character) ? PACK_CHARACTER_FIRST + place : -1;
 }
 
-/* Hands the draw its readers of the fighters. One with melee weapons alone is drawn less often. */
-static void quickmatch_register_fighters(void) {
+/* Hands the draw its readers of the arenas and the fighters. One with melee weapons alone is drawn less often. */
+static void quickmatch_register_readers(void) {
+    CL_QuickMatch_SetArenaLevels(drawn_arena_level);
     CL_QuickMatch_SetCharacterData(Fighter_IsMeleeOnly);
     CL_QuickMatch_SetPackFighters(quickmatch_pack_fighters, quickmatch_pack_fighter);
     CL_QuickMatch_SetPackWeapons(Equip_PackWeapons);
@@ -236,8 +168,8 @@ static void quickmatch_register_fighters(void) {
 void Frontend_StartQuickmatchPlayers(int humans, int bots) {
     CL_QuickMatchSetup setup;
 
-    quickmatch_register_fighters();
-    if (!CL_QuickMatch_Roll(&setup, quickmatch_arena_count)) {
+    quickmatch_register_readers();
+    if (!CL_QuickMatch_Roll(&setup, Arenas_Count)) {
         return;
     }
     setup.bots = bots;
@@ -259,8 +191,8 @@ int Frontend_ShuffleQuickmatch(void) {
     CL_QuickMatchSetup setup;
     int humans;
 
-    quickmatch_register_fighters();
-    if (!CL_QuickMatch_Shuffle(&setup, quickmatch_arena_count, &humans)) {
+    quickmatch_register_readers();
+    if (!CL_QuickMatch_Shuffle(&setup, Arenas_Count, &humans)) {
         return 0;
     }
     quickmatch_seat_setup(humans, &setup, -1, 0);
@@ -358,7 +290,7 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
     G_TeamsClear(); /* those of the Create Match before are not of this one */
     menu_sweep_reset(MENU_COVER_MAIN);
     Rotation_End();
-    Random_SetSelectedStage(setup.kind, level >= 0 ? level : quickmatch_arena_level(setup.kind, setup.arena));
+    Random_SetSelectedStage(setup.kind, level >= 0 ? level : drawn_arena_level(setup.kind, setup.arena));
     CL_QuickMatch_LogPlayer(humans > 0 ? Fighter_Number(&g_gameSettings.playerSettings[0]) : -1,
                             g_gameSettings.playerSettings[0].variant, &setup);
 }
@@ -572,25 +504,6 @@ int Frontend_EndTitleFade(void) {
     return 1;
 }
 
-/* Tells whether a match type plays on the levels of its own list alone. */
-static bool attract_own_list(int kind) {
-    return kind == QUICK_MATCH_KIND_CTF || kind == QUICK_MATCH_KIND_FRAG_TAG;
-}
-
-/* The arenas a demo of a match type may play, as the custom game offers them: both kinds of Blood Lust on every level of
- * the cartridge, Frag Tag and Capture the Flag on the levels of their own list, and each on the pack arenas that list it. */
-static int attract_arena_count(int kind) {
-    return attract_own_list(kind) ? quickmatch_list_entries(kind) + pack_arena_count(kind) : quickmatch_arena_count(kind);
-}
-
-static int attract_arena_level(int kind, int arena) {
-    if (!attract_own_list(kind)) {
-        return quickmatch_arena_level(kind, arena);
-    }
-    const int entries = quickmatch_list_entries(kind);
-    return arena <= entries ? ScenarioSetup_ResolveArenaFromSelection(kind, arena) : pack_arena_level(kind, arena - entries);
-}
-
 /* Starts the idle demo from the title: bots alone, on a type, level, fighters and weapon set drawn apart from the demo
  * before (CL_Attract_Roll). The draw follows the seed of the run, so a pinned g_rngSeed repeats the same demos in the
  * same order. The title cuts to black, which stands until the fade in of the demo, so the rock under it never shows. A press
@@ -603,8 +516,8 @@ int Frontend_StartAttractDemo(void) {
     if (g_gameSession.mode != TITLE_MODE || g_gameSession.phase == FADE_OUT) {
         return 0;
     }
-    quickmatch_register_fighters();
-    if (!CL_Attract_Roll(&draw, motech_engine_rng_seed(Sys_Engine()), attract_arena_count, attract_arena_level)) {
+    quickmatch_register_readers();
+    if (!CL_Attract_Roll(&draw, motech_engine_rng_seed(Sys_Engine()), Arenas_Count, drawn_arena_level)) {
         G_Fatal("attract demo: a match type has no arena");
     }
     demo_hold_options();

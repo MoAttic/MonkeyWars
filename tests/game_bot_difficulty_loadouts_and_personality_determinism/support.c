@@ -237,16 +237,11 @@ _Noreturn void G_Fatal(const char *format, ...) {
 }
 void Rotation_End(void);
 void Rotation_End(void) {}
-int ScenarioSetup_GetCategoryEntryCount(int kind) {
-    return Fixture_ArenaCount(kind) + 1;
+int Arenas_Count(int type) {
+    return Fixture_ArenaCount(type);
 }
-s32 ScenarioSetup_ResolveArenaFromSelection(s32 kind, s32 arena) {
-    return kind * 100 + arena;
-}
-const Pack_Arena *Setup_PackArena(int index);
-const Pack_Arena *Setup_PackArena(int index) {
-    (void)index;
-    return nullptr;
+s32 Arenas_Level(int type, int place) {
+    return type * 100 + place + 1;
 }
 void Random_SetSelectedStage(s32 kind, s32 level) {
     g_currentResultMode.kind = kind;

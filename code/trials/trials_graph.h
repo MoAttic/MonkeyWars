@@ -126,6 +126,10 @@ static inline int TrialsRoom_Floor(TrialsRoomId id) {
     return TrialsRoom_Page(id) * TRIALS_FLOORS + TrialsRoom_Cell(id) / TRIALS_COLUMNS + 1;
 }
 
+/** The levels of the cartridge with the pads that free the monkey, which a room of Frag Tag needs. */
+enum { TRIALS_TAG_LEVELS = 6 };
+extern const uint8_t g_trials_tag_levels[TRIALS_TAG_LEVELS];
+
 /**
  * Finds a room of a page.
  * @return The room, or nullptr when the page does not hold it.

@@ -1,5 +1,6 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/MATCH_ROLES.H"
+#include "PORT/MODE_OBJECTS.H"
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
@@ -289,10 +290,23 @@ void SpawnAI_InitializeActorDispatch(struct LevelActor *levelActor, struct Dest 
     }
 }
 
+/* Whether a spawner names an item of another match type than the one that plays, such as the flag in Blood Lust. */
+static bool SpawnAI_IsIdle(const LevelActor *actor) {
+    const SpawnDefinition *definition = &((const SpawnDispatchDefinition *)(actor->definition))->spawn;
+    if (definition->kind != 0) {
+        return false;
+    }
+    const s32 *entry = Scene_GetActorDefinition(&g_world, definition->selector);
+    return entry != 0 && *entry == 8 &&
+           !G_ModeHasObject(MODE_OBJECT_ITEM, Scene_GetModelIdAtIndex(&g_world, definition->id));
+}
+
 /* Starts an eligible actor action with a random delay and descriptor duration, applies its flags and callback, then clears the pending flag when required. */
-
-
 void SpawnAI_InitializeActionDelay(LevelActor *actor, struct Dest *action) {
+    if (SpawnAI_IsIdle(actor)) {
+        actor->flags = (s32)((u32)actor->flags & ~(0x100U | 0x2000U));
+        return;
+    }
     ActionInfo *info = &((struct ActorActionDescriptor *)(actor->definition))->info;
     const bool outsideMode = g_gameSettings.local == 0 || g_gameSettings.mode1E != 1;
     if (((u32)info->flags & 0x10U) != 0U && outsideMode) {

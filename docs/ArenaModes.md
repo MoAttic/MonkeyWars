@@ -7,21 +7,24 @@ An arena entry in the `pack.json` of an [additive pack](Modding.md#additive-pack
 |---|---|---|
 | `frag` | Blood Lust | Yes |
 | `team` | Team Blood Lust | Yes |
-| `tag` | Frag Tag | Yes |
+| `tag` | Frag Tag | No |
 | `flag` | Capture the Flag | Yes |
 | `monkey` | Ape Tag | No |
 | `boss` | None. An arena that lists it alone is offered nowhere | No |
 
 ```json
-"modes": ["frag", "team", "tag", "flag"]
+"modes": ["frag", "team", "flag"]
 ```
 
 Create Match asks for the mode first. Level Select then shows the arenas of that mode, with those of the packs after the arenas of
 the cartridge. Quickmatch draws the arena for Blood Lust when it lists that mode, and the attract demo for every offered mode on
-its list. Quickmatch plays Frag Tag on the arenas of the cartridge that list it alone, since no other arena has the platforms that
-free the monkey.
+its list. All three ask the same rule, `Arenas_Count` and `Arenas_Level`.
 
-An arena that lists none of `frag`, `team`, `tag` and `flag` is not on Level Select. The log names each listed mode that no menu
+Frag Tag plays on the six arenas of the cartridge that list it alone. Only they have the pads that free the monkey, and `spawns.json`
+cannot place one. Capture the Flag plays on the four of its own list and on the pack arenas with a flag. Both kinds of Blood Lust
+need places to start from alone, so they play on every arena of the cartridge.
+
+An arena that lists none of `frag`, `team` and `flag` is not on Level Select. The log names each listed mode that no menu
 offers.
 
 ## Capture the Flag
@@ -29,8 +32,14 @@ offers.
 An arena lists `flag` exactly when its `spawns.json` places a flag and its bases. An arena with one and not the other is
 hidden, with the reason in the log. [PackArenas.md](PackArenas.md#flag-and-bases) says how to place them.
 
-## Limits
+## Objects of one mode
 
-- The stand of the flag and the bases are seen in every mode of the arena, as in the levels of the cartridge. The flag itself
-  is there in Capture the Flag alone.
-- `spawns.json` cannot place the pads that free the tagged player, so in Frag Tag that player stays the monkey.
+Some objects of an arena belong to one mode. In every other mode they are not seen, and a touch or a link does not wake them.
+`code/modes/mode_objects.c` has the one table of them.
+
+| Object | Mode |
+|---|---|
+| The pad that frees the monkey | Frag Tag |
+| The boxed banana and what offers it | Frag Tag |
+| The bases | Capture the Flag |
+| The flag and its stand | Capture the Flag |

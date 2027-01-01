@@ -250,7 +250,6 @@ code/game/src/FIGHTER/FIGHTER_ROSTER.c "fighter: character select has no cell %d
 code/game/src/FIGHTER/FIGHTER_ROSTER.c "fighter: the roster has no character %d"
 code/game/src/FIGHTER/FIGHTER_SOUND.c "Fighter: player %d has no seat"
 code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c "attract demo: a match type has no arena"
-code/game/src/FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.c "no pack arena is entry %d of match type %d"
 code/game/src/FRONTEND/PAUSE/PAUSE_STATE.c "pause: motech_pause_init failed with status %d"
 code/game/src/FRONTEND/PAUSE/PAUSE_STATE.c "pause: reason %d was refused with status %d"
 code/game/src/FRONTEND/PAUSE/PAUSE_STATE.c "pause: session %d was refused with status %d"

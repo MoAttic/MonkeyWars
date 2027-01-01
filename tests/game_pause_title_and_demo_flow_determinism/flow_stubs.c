@@ -24,6 +24,7 @@ QUIET(CCollision_Initialize)
 QUIET(CL_QuickMatch_LogPlayer)
 QUIET(CL_QuickMatch_NoteFighters)
 QUIET(CL_QuickMatch_Bots)
+QUIET(CL_QuickMatch_SetArenaLevels)
 QUIET(CL_QuickMatch_SetCharacterData)
 QUIET(CL_QuickMatch_SetPackFighters)
 QUIET(CL_QuickMatch_SetPackWeapons)
@@ -119,6 +120,7 @@ QUIET(Track_RequestCameraRefresh)
 
 ZERO(Achieve_RecordTrialResult)
 ZERO(Achieve_SavePlayers)
+ZERO(Arenas_Level)
 ZERO(CCinema_ProcessPendingTrack)
 ZERO(Cinema_GetPlaybackPauseState)
 ZERO(Cinema_GetSequenceRequest)
@@ -136,15 +138,13 @@ ZERO(G_TeamsClear)
 ZERO(Menu_CountLiveNodes)
 ZERO(Player_HasProfileUnlockFlag)
 ZERO(Playerai_ZeroLimitWins)
-ZERO(ScenarioSetup_ResolveArenaFromSelection)
 ZERO(Scene_FindActorDefinition)
-ZERO(Setup_PackArena)
 ZERO(Setup_Return)
 
-/* Every arena list holds its heading and one arena. */
-int ScenarioSetup_GetCategoryEntryCount(void);
-int ScenarioSetup_GetCategoryEntryCount(void) {
-    return 2;
+/* Every match type plays on one arena. */
+int Arenas_Count(void);
+int Arenas_Count(void) {
+    return 1;
 }
 
 int Cache_FinishResourceSlot(void);

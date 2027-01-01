@@ -14,6 +14,22 @@ enum { CARTRIDGE_LEVELS = 36, FIGHTER_LAST = 10, FIGHTER_RAPTOR = 17, FIGHTER_MI
 /** The most a room may ask for. */
 enum { GOAL_MOST = 100, MINUTES_MOST = 20, RESPAWNS_MOST = 9 };
 
+const uint8_t g_trials_tag_levels[TRIALS_TAG_LEVELS] = {6, 15, 21, 26, 29, 34};
+
+/**
+ * Tells whether a level has the pads that free the monkey.
+ * @param level The level.
+ * @return True for a level of g_trials_tag_levels.
+ */
+static bool has_pads(int level) {
+    for (int i = 0; i < TRIALS_TAG_LEVELS; i++) {
+        if (g_trials_tag_levels[i] == level) {
+            return true;
+        }
+    }
+    return false;
+}
+
 /**
  * Tells whether a level number is one of a pack arena.
  * @param level The level.
@@ -132,7 +148,11 @@ static const char *plain_room_fault(const TrialsRoom *room) {
     if (is_pack_level(room->level) && room->mode != TRIALS_BLOODLUST) {
         return "a pack arena plays Bloodlust alone";
     }
-    return arena_fault(room->level);
+    const char *fault = arena_fault(room->level);
+    if (fault != nullptr) {
+        return fault;
+    }
+    return room->mode == TRIALS_FRAG_TAG && !has_pads(room->level) ? "the arena has no pads for Frag Tag" : nullptr;
 }
 
 /**

@@ -97,6 +97,27 @@ void World_OfferItem(s32 item) {
     SpawnAI_DispatchSpawnChoice(&spawner, &owner);
 }
 
+/* The flags a spawner keeps once the level starts it. */
+static u32 start_spawner(s32 item, s32 kind) {
+    SpawnDispatchDefinition definition = {.spawn.kind = kind};
+    LevelActor spawner = {.flags = OBJECT_SHOWN};
+    struct Dest owner = {0};
+    spawner.definition = &definition;
+    s_item = item;
+    SpawnAI_InitializeActionDelay(&spawner, &owner);
+    return (u32)spawner.flags;
+}
+
+/* What offers the banana or the flag stands in its own match type alone. */
+static void check_spawners(MatchMode mode) {
+    enum { NAMES_ITEM = 0, DRAWS_ITEM = 2, HEALTH = 1722 };
+    World_Boot(0x5A, mode, 1);
+    Test_Check(start_spawner(RETALIATION, NAMES_ITEM) == (mode == MODE_TAG ? OBJECT_SHOWN : 0U), "the box of the banana stands in Frag Tag alone");
+    Test_Check(start_spawner(3031, NAMES_ITEM) == (mode == MODE_FLAG ? OBJECT_SHOWN : 0U), "the stand of the flag is there in Capture the Flag alone");
+    Test_Check(start_spawner(HEALTH, NAMES_ITEM) == OBJECT_SHOWN && start_spawner(RETALIATION, DRAWS_ITEM) == OBJECT_SHOWN,
+               "any other spawner works in every match");
+}
+
 /* Runs the timer of a spawner for one tick, and the spawner when it is due. */
 static void tick_spawner(LevelActor *spawner, float frame_time) {
     const int asked = World_Events(EVENT_ACTOR_STATE);
@@ -145,6 +166,7 @@ static void check_match(MatchMode mode, int hz) {
 void Test_TagArena(void) {
     static const MatchMode modes[] = {MODE_TAG, MODE_TEAM, MODE_SOLO, MODE_FLAG};
     for (size_t mode = 0; mode < sizeof modes / sizeof modes[0]; ++mode) {
+        check_spawners(modes[mode]);
         for (int rate = 0; rate < TICK_RATES; ++rate) {
             check_match(modes[mode], k_tickRates[rate]);
         }

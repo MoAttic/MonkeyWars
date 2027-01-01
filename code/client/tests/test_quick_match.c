@@ -87,6 +87,38 @@ static void refusals(void) {
     Test_Check(!QuickMatch_FromText(nullptr, "1") && !QuickMatch_FromText(&choices, nullptr), "missing arguments");
 }
 
+/* Frag Tag has the levels 30 to 32, and Blood Lust those, first to last, behind 30 others. So one level has two numbers. */
+static int listed_count(int kind) {
+    return kind == QUICK_MATCH_KIND_FRAG_TAG ? 3 : 33;
+}
+static int listed_level(int kind, int arena) {
+    return kind == QUICK_MATCH_KIND_FRAG_TAG ? 29 + arena : 33 - arena;
+}
+
+/* No level comes twice in a row, over a change of the match type too, and a type numbers its arenas as it likes. */
+static void no_level_twice(void) {
+    const QuickMatchChoices choices = {.skill = 2};
+    CL_QuickMatchSetup setup;
+    MoTechRng random;
+    bool seen[2][33] = {{false}};
+    int last = 0, before = -1, changes = 0, kind = -1, different = 0;
+    motech_rng_seed(&random, 5, 5);
+    CL_QuickMatch_SetArenaLevels(listed_level);
+    for (int i = 0; i < 20000; ++i) {
+        Test_Check(QuickMatch_Roll(&random, &last, &choices, listed_count, &setup), "a draw");
+        const int level = listed_level(setup.kind, setup.arena);
+        Test_Check(level != before && last == level + 1, "another level than the one before");
+        bool *const known = &seen[setup.kind == QUICK_MATCH_KIND_FRAG_TAG][level];
+        different += !*known;
+        *known = true;
+        changes += kind >= 0 && setup.kind != kind;
+        before = level;
+        kind = setup.kind;
+    }
+    CL_QuickMatch_SetArenaLevels(nullptr);
+    Test_Check(changes > 1000 && different == 33 + 3, "both match types come, and every level of each");
+}
+
 static void weights(void) {
     int even[QUICK_MATCH_CHARACTERS], split[QUICK_MATCH_CHARACTERS];
     QuickMatch_CharacterWeights(even, nullptr);
@@ -456,6 +488,7 @@ int main(void) {
     any_arena_count();
     refusals();
     weights();
+    no_level_twice();
     racks_are_even();
     packs_join_the_racks();
     racks_change();

@@ -40,10 +40,11 @@ enum { LISTED = 9, LISTS = 4 };
 
 static Pack_Arena s_yard[] = {{.level = 64, .title = "yard", .modes = FRAG},
                               {.level = 65, .title = "Back Yard", .modes = FRAG | TEAM | TAG | FLAG}};
-static const Pack_Arena s_spare[] = {{.level = 66, .title = "shed", .modes = TAG},
-                                     {.level = 67, .title = "lair", .modes = 1u << PACK_MODE_BOSS}};
+static const Pack_Arena s_spare[] = {{.level = 66, .title = "shed", .modes = TAG | TEAM},
+                                     {.level = 67, .title = "lair", .modes = 1u << PACK_MODE_BOSS},
+                                     {.level = 68, .title = "cage", .modes = TAG}};
 static const Pack_Additive s_additive[] = {{.id = "fixture", .arenas = s_yard, .arena_count = 2},
-                                           {.id = "spare", .arenas = s_spare, .arena_count = 2}};
+                                           {.id = "spare", .arenas = s_spare, .arena_count = 3}};
 
 size_t Pack_AdditiveCount(void) {
     return s_packs;
@@ -120,7 +121,7 @@ static void check_modes(void) {
         const char *title;
         bool fixed, sides;
         int arenas;
-    } modes[] = {{"mode_blood_lust", false, false, TRIAL_CATALOGUE_COUNT + 2},  {"mode_frag_tag", true, false, LISTED + 2},
+    } modes[] = {{"mode_blood_lust", false, false, TRIAL_CATALOGUE_COUNT + 2},  {"mode_frag_tag", true, false, LISTED},
                  {"mode_capture_the_flag", true, true, LISTED + 1}};
     enum { MODES = sizeof modes / sizeof modes[0] };
     Test_Check(s_match.mode_count == MODES && s_match.entry == MATCH_ENTRY_RANDOM, "there are three, and the page opens on the question mark");
@@ -132,7 +133,7 @@ static void check_modes(void) {
             for (int k = 0; k < MODES; k++) {
                 if (strcmp(s_match.mode.title, modes[k].title) == 0) {
                     const bool sides = modes[k].fixed ? modes[k].sides : teams == 1;
-                    const int arenas = k == 0 && teams == 1 ? TRIAL_CATALOGUE_COUNT + 1 : modes[k].arenas; /* one pack arena takes teams */
+                    const int arenas = modes[k].arenas; /* two pack arenas take teams, and two play alone */
                     found = true;
                     Test_Check(s_match.mode.fixed == modes[k].fixed && s_match.mode.sides == sides && s_match.arenas == arenas,
                                "each has its teams and its arenas");
@@ -165,7 +166,7 @@ static void check_rows(void) {
     Test_Check(Setup_Choose(FIRST + TRIAL_CATALOGUE_COUNT + 1) == MOTECH_OK && s_match.packed && s_match.level == -1 && s_match.plan[0] == '\0' &&
                    strcmp(s_match.arena, "BACK YARD") == 0 && Setup_Confirm() == MOTECH_OK && s_level == 65,
                "those of the packs follow, and their plan is asked for");
-    go_to("mode_capture_the_flag");
+    Test_Check(Setup_TurnMode(-1) == MOTECH_OK && s_match.mode.type == MODES_KIND_CAPTURE_THE_FLAG, "the mode before Blood Lust");
     Test_Check(s_match.packed && s_match.entry == FIRST - MATCH_ROW_ENTRY + LISTED, "and one stays in a mode it lists");
     go_to("mode_frag_tag");
     for (int place = 0; place < LISTED; place++) {
@@ -230,16 +231,16 @@ static void check_return(void) {
     Test_Check(Setup_Prepare() == MOTECH_OK, "a new visit starts over");
 }
 
-/** The map of a mode has the pack arenas with the places it needs, and no square for any other one. */
+/** The map of a mode has the pack arenas with the places it needs, and no square for any other one. None has the pads of Frag Tag. */
 static void check_omitted(void) {
-    static const char *const titles[] = {"YARD", "BACK YARD", "SHED", "LAIR"};
+    static const char *const titles[] = {"YARD", "BACK YARD", "SHED", "LAIR", "CAGE"};
     enum : unsigned { YARD = 1, BACK = 2, SHED = 4 };
     static const struct {
         const char *mode;
         bool teams;
         unsigned shown;
-    } cases[] = {{"mode_blood_lust", false, YARD | BACK},          {"mode_blood_lust", true, BACK},
-                 {"mode_frag_tag", false, BACK | SHED},            {"mode_capture_the_flag", true, BACK}};
+    } cases[] = {{"mode_blood_lust", false, YARD | BACK},          {"mode_blood_lust", true, BACK | SHED},
+                 {"mode_frag_tag", false, 0},                      {"mode_capture_the_flag", true, BACK}};
     for (size_t c = 0; c < sizeof cases / sizeof cases[0]; c++) {
         go_to(cases[c].mode);
         Test_Check(s_match.mode.fixed || s_match.mode.sides == cases[c].teams || Setup_TurnSides() == MOTECH_OK, "the teams of the case");

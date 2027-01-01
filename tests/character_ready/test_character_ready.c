@@ -1360,7 +1360,7 @@ static void check_pack_modes(void) {
     for (int turn = 0; turn < 2 * s_match.mode_count; turn++) {
         const int last = s_match.arenas - 1, row = MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + last, type = s_match.mode.type;
         const bool takes = Arenas_Pack(type, last) != nullptr;
-        Test_Check(takes == (type != MODES_KIND_CAPTURE_THE_FLAG), "the arena has no flag and takes every other mode");
+        Test_Check(takes == (type != MODES_KIND_CAPTURE_THE_FLAG && type != MODES_KIND_FRAG_TAG), "the arena has no flag and no pads, and takes every other mode");
         if (takes) {
             to_maps();
             Test_Check(act(MWUI_ACT_FOCUS, row, 0) == MOTECH_OK && s_match.packed && s_match.level == -1 && strcmp(s_match.arena, "YARD") == 0,
@@ -1382,7 +1382,7 @@ static void check_pack_modes(void) {
             (void)act(MWUI_ACT_ADJUST, MATCH_ROW_MODE, 1);
         }
     }
-    Test_Check(played == 2 * (s_match.mode_count - 1), "every mode but one, each way it is played");
+    Test_Check(played == 2 * (s_match.mode_count - 2), "every mode but two, each way it is played");
     g_seam_pack = false;
     Setup_Release();
 }

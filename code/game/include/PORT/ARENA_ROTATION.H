@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The arenas Create Match offers for a match type, and the rotation that takes one match after another through them.
+ * @module The arenas of a match type, for Create Match, Quickmatch and the idle demo, and the rotation that takes one match after
+ * another through them.
  */
 #ifndef PORT_ARENA_ROTATION_H
 #define PORT_ARENA_ROTATION_H
@@ -23,7 +24,8 @@ typedef enum ArenaRotation {
 
 /**
  * Counts the arenas of a match type: the levels of the cartridge in the order of the mission tree, then the pack arenas that list
- * it. Frag Tag and Capture the Flag play on the levels made for them alone. Every other type plays on every level.
+ * it. Frag Tag and Capture the Flag play on the levels made for them alone, and no pack arena can have the pads of Frag Tag. Every
+ * other type plays on every level.
  * @param type The match type, or the kind of a mode of code/modes.
  * @return The count.
  */

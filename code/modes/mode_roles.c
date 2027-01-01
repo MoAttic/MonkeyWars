@@ -8,12 +8,10 @@
 
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MATCH_ROLES.H"
+#include "PORT/MODE_OBJECTS.H"
 #include "modes/mode_cartridge.h"
 #include "modes/mode_state.h"
 #include "modes/modes.h"
-
-/** The items that only a role can use, by object id. */
-enum { ITEM_RETALIATION = 3030, ITEM_FLAG = 3031 };
 
 ModeHost g_cartridge_host;
 
@@ -190,17 +188,11 @@ bool G_FlagIsFree(void) {
 /**
  * Tells whether a spawner of the arena may offer an item.
  * @param item The object id of the item.
- * @return False for the Retaliation outside Frag Tag, and for the flag unless it waits for a player.
+ * @return False for an item of another match type, and for the flag while a player carries it.
  */
 bool G_RolesOfferItem(int32_t item) {
-    switch (item) {
-    case ITEM_RETALIATION:
-        return G_FragTagRuns();
-    case ITEM_FLAG:
-        return G_FlagIsFree();
-    default:
-        return true;
-    }
+    const bool waits = item != MODE_ITEM_FLAG || G_FlagIsFree();
+    return waits && G_ModeHasObject(MODE_OBJECT_ITEM, item);
 }
 
 /**

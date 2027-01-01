@@ -9,6 +9,7 @@ set(tables
     "${game}/DATA/FRONTEND/I/CONSTANTS/G_REWARDITEMTIERS.c"
     "${game}/DATA/NATIVE/canonical_globals.c"
     "${game}/DATA/NATIVE/dispatch.c"
+    "${game}/DATA/NATIVE/frontend.c"
     "${game}/DATA/NATIVE/game_tables.c"
     "${game}/DATA/NATIVE/resident.c")
 set(units

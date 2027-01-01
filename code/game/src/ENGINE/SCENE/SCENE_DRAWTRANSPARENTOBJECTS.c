@@ -447,6 +447,7 @@ void Scene_NativeLavaLights(f32 x, f32 y, f32 z) {
 #include "renderer/r_prop_glow.h"
 #include "COMMON/RESULTS.H"
 #include "COMMON/SCENE_CALLS.H"
+#include "PORT/MODE_OBJECTS.H"
 /* Flags of a level actor: it takes part in the level, and it is drawn. */
 enum { ACTOR_ACTIVE = 0x100, ACTOR_DRAWN = 0x2000 };
 /* The flag of a teleporter definition that switches it off. */
@@ -511,7 +512,7 @@ void Scene_NativePropLights(f32 x, f32 y, f32 z) {
     if (!R_LightsPropsShine() || g_screenImageResourcesEnabled == 0 || g_world.modelSections == 0) {
         return;
     }
-    for (s32 i = 0; G_FragTagRuns() && i < PROP_PLATFORMS; i++) {
+    for (s32 i = 0; G_ModeHasObject(MODE_OBJECT_ACTOR, MODE_ACTOR_MONKEY_PAD) && i < PROP_PLATFORMS; i++) {
         const LevelActor *platform = g_sceneSpecialActorTables.platformActors[i];
         if (platform != 0 && platform_stands(platform)) {
             places[count++] = prop_place(R_PROP_TAG_PLATFORM, platform);

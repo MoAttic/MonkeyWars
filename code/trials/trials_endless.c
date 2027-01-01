@@ -49,7 +49,6 @@ typedef struct Pool {
 } Pool;
 
 /** The arenas of the cartridge by the TrialsMode they play. */
-static const uint8_t k_tags[] = {6, 15, 21, 26, 29, 34};
 static const uint8_t k_frags[] = {0, 1, 2, 3, 5, 11, 12, 14, 17, 18, 19, 24, 27};
 static const uint8_t k_teams[] = {8, 10, 13, 20, 25, 28, 30, 31, 32};
 
@@ -765,7 +764,7 @@ static int pick_arena(uint64_t seed, const Pack_Additive *pack, const TrialsRoom
     static const struct {
         const uint8_t *level;
         int count, number;
-    } decks[] = {[TRIALS_FRAG_TAG] = {k_tags, sizeof k_tags, 1},
+    } decks[] = {[TRIALS_FRAG_TAG] = {g_trials_tag_levels, TRIALS_TAG_LEVELS, 1},
                  [TRIALS_BLOODLUST] = {k_frags, sizeof k_frags, 0},
                  [TRIALS_TEAM] = {k_teams, sizeof k_teams, 2}};
     const uint64_t number = (uint64_t)TrialsRoom_Page(room->id) << 8U;

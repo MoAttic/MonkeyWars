@@ -92,8 +92,8 @@ static int s_released_actors;
 void Menu_CloseArenaView(void) {
     g_world.mode = 2; /* a level that starts its actors */
     for (int i = 0; i < s_released_actors; i++) {
-        struct ActorActionDescriptor descriptor = {0};
-        LevelActor actor = {.definition = (void *)&descriptor};
+        SpawnDispatchDefinition spawner = {.spawn.kind = 2}; /* one that draws its item, so it names none of the level */
+        LevelActor actor = {.definition = (void *)&spawner};
         struct Dest action = {0};
         SpawnAI_InitializeActionDelay(&actor, &action);
     }

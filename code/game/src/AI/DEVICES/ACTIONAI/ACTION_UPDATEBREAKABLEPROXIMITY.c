@@ -1,5 +1,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/MATCH_ROLES.H"
+#include "PORT/MODE_OBJECTS.H"
 #include <math.h>
 #include <stddef.h>
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
@@ -35,7 +36,7 @@ extern u8 *Playerai_FindTransientPlayer(u8 *);
 typedef struct LvDelta {
     f32 x, y, z;
 } LvDelta;
-enum { MONKEY_STATION = 1614, FIRST_FLAG_BASE = 1619, LAST_FLAG_BASE = 1622, ACTOR_ACTIVE = 0x100, ACTOR_DRAWN = 0x2000 };
+enum { ACTOR_ACTIVE = 0x100, ACTOR_DRAWN = 0x2000 };
 
 /* The station of Frag Tag: a monkey who steps on it while it is ready turns back. */
 static void Actionai_ServeMonkeyStation(Dest *hit) {
@@ -96,13 +97,13 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
     const u8 *state = (const u8 *)&((ActorDefinitionHeader *)(self->definition))->flags;
 
     switch (self->type) {
-    case MONKEY_STATION:
+    case MODE_ACTOR_MONKEY_PAD:
         Actionai_ServeMonkeyStation(hit);
         break;
-    case 1619:
+    case MODE_ACTOR_FLAG_BASE_FIRST:
     case 1620:
     case 1621:
-    case 1622:
+    case MODE_ACTOR_FLAG_BASE_LAST:
         if (!Actionai_CaptureAtBase(self, hit)) {
             return;
         }
@@ -124,15 +125,10 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
     }
 }
 
-/* A base takes the flag of Capture the Flag, and the station of Frag Tag frees the monkey. The cartridge lists the arenas that have
- * them under that match type alone and has no rule to hide them. Here such an arena plays other matches too, and either would stand
- * there with no use. The links of the arena ask one for a new state when a fighter crosses its spot, and any request shows it, so an
- * idle one takes none. */
+/* An object of another match type than the one that plays. The links of the arena ask it for a new state when a fighter crosses its
+ * spot, and any request shows it, so it takes none. */
 static bool is_idle_goal(const LevelActor *actor) {
-    if (actor->type == MONKEY_STATION) {
-        return !G_FragTagRuns();
-    }
-    return actor->type >= FIRST_FLAG_BASE && actor->type <= LAST_FLAG_BASE && !G_CaptureRuns();
+    return !G_ModeHasObject(MODE_OBJECT_ACTOR, actor->type);
 }
 
 extern void Gsky_PostTargetedScreenMessage(void *, void *, void *, intptr_t, f32);
@@ -235,7 +231,7 @@ void Action_ActivateBreakableState(struct LevelActor *levelActor, struct Dest *s
             actor->actor.flags = (s32)((u32)flags & ~0x100U);
             break;
         case 1611:
-        case MONKEY_STATION:
+        case MODE_ACTOR_MONKEY_PAD:
             actor->actor.flags = (s32)((u32)actor->actor.flags & ~0x08000000U);
             break;
             default:

@@ -2,6 +2,7 @@
 /* The roles of Frag Tag and Capture the Flag on the match of MoTech: who may take one, who holds one and what ends it. */
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/MATCH_ROLES.H"
+#include "PORT/MODE_OBJECTS.H"
 #include "modes/modes.h"
 #include "test_check.h"
 
@@ -69,6 +70,31 @@ static void check_items(void) {
     }
     start(MODES_KIND_CAPTURE_THE_FLAG, SEATS);
     Test_Check(G_FlagClaim(seat(0)) && !G_RolesOfferItem(FLAG), "no second flag is offered while a player carries it");
+}
+
+/** Every object of a match type is there in its own type alone, and every other number in all of them. */
+static void check_objects(void) {
+    static const struct {
+        ModeObjectForm form;
+        int32_t number;
+        int kind; /* -1 for an object of no match type */
+    } objects[] = {
+        {MODE_OBJECT_ACTOR, 1613, -1}, {MODE_OBJECT_ACTOR, 1614, MODES_KIND_FRAG_TAG}, {MODE_OBJECT_ACTOR, 1615, -1},
+        {MODE_OBJECT_ACTOR, 1618, -1}, {MODE_OBJECT_ACTOR, 1619, MODES_KIND_CAPTURE_THE_FLAG},
+        {MODE_OBJECT_ACTOR, 1620, MODES_KIND_CAPTURE_THE_FLAG}, {MODE_OBJECT_ACTOR, 1621, MODES_KIND_CAPTURE_THE_FLAG},
+        {MODE_OBJECT_ACTOR, 1622, MODES_KIND_CAPTURE_THE_FLAG}, {MODE_OBJECT_ACTOR, 1623, -1}, {MODE_OBJECT_ACTOR, 3030, -1},
+        {MODE_OBJECT_ITEM, 3029, -1}, {MODE_OBJECT_ITEM, 3030, MODES_KIND_FRAG_TAG},
+        {MODE_OBJECT_ITEM, 3031, MODES_KIND_CAPTURE_THE_FLAG}, {MODE_OBJECT_ITEM, 3032, -1}, {MODE_OBJECT_ITEM, 1614, -1},
+        {MODE_OBJECT_ITEM, INT32_MIN, -1}, {MODE_OBJECT_ACTOR, INT32_MAX, -1}};
+    for (int kind = -1; kind <= MODES_KIND_FIRST; kind++) {
+        start(kind, SEATS);
+        for (size_t i = 0; i < sizeof objects / sizeof objects[0]; i++) {
+            Test_Check(G_ModeHasObject(objects[i].form, objects[i].number) == (objects[i].kind < 0 || objects[i].kind == kind),
+                       "an object of a match type is there in that type alone");
+        }
+        Test_Check(G_ModeNeedsObjects(kind) == (kind == MODES_KIND_FRAG_TAG || kind == MODES_KIND_CAPTURE_THE_FLAG),
+                   "two match types need objects of their own");
+    }
 }
 
 static void check_monkeys(void) {
@@ -143,6 +169,7 @@ static void check_seats(void) {
 int main(void) {
     check_kinds();
     check_items();
+    check_objects();
     check_monkeys();
     check_flag();
     check_end();

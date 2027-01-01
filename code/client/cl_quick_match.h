@@ -21,7 +21,7 @@ enum {
 };
 typedef struct CL_QuickMatchSetup {
     int kind;       /* the match type as g_currentResultMode.kind: 1 frag tag, 2 individual deathmatch */
-    int arena;      /* the one based entry of the arena pool: every cartridge level, then every pack arena */
+    int arena;      /* the one based place of the arena among those the match type plays on */
     int minutes;    /* the time limit in minutes, 0 for none */
     int frag_limit; /* frags that win an individual match, 0 for none */
     int tag_limit;  /* tags that win a frag tag match, 0 for none */
@@ -38,6 +38,9 @@ typedef struct CL_QuickMatchSetup {
  * same five weapons as in the setup before. Returns 0, with the setup untouched, without a setup or a reader and when the
  * drawn kind has no arena. */
 int CL_QuickMatch_Roll(CL_QuickMatchSetup *setup, int (*arena_count)(int kind));
+/* Registers the reader of the level of a one based arena of a match type. Each type numbers its own arenas, so the draw compares
+ * levels to keep an arena from coming twice in a row. Without a reader it compares the numbers. */
+void CL_QuickMatch_SetArenaLevels(int (*level)(int kind, int arena));
 /* Registers the reader of the character data the draw weighs: nonzero for a character whose weapon slots hold melee
  * weapons alone. A melee only character is drawn less often. */
 void CL_QuickMatch_SetCharacterData(int (*melee_only)(int character));
@@ -130,7 +133,8 @@ bool QuickMatch_FromText(QuickMatchChoices *choices, const char *skill);
  * loadout for each seat and every weapon switch on. A loadout is five different weapons of the whole loadout page, and
  * every one is equally likely in every order. arena_count(kind) is any positive int. False, with
  * last_arena and the setup untouched, for a missing argument, a skill outside the ranks or an empty list.
- * last_arena holds the arena of the draw before, 0 for none, so an arena does not come twice in a row. */
+ * last_arena holds the arena of the draw before, 0 for none, so an arena does not come twice in a row: its level plus 1 with a
+ * reader of the levels, else its number. */
 bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices *choices,
                      int (*arena_count)(int kind), CL_QuickMatchSetup *setup);
 

@@ -544,8 +544,8 @@ static void check_modes(void)
     for (size_t i = 0; i < GOOD; ++i)
         Test_Check(pack->arenas[i].modes == read[i], "every listed mode is kept and no other");
     Test_Check(Pack_ArenaPlays(&pack->arenas[0], PACK_MODE_FRAG) && !Pack_ArenaPlays(&pack->arenas[0], PACK_MODE_TEAM) &&
-                   Pack_ArenaPlays(&pack->arenas[1], PACK_MODE_TEAM) && Pack_ArenaPlays(&pack->arenas[1], PACK_MODE_TAG),
-               "an arena plays what it lists");
+                   Pack_ArenaPlays(&pack->arenas[1], PACK_MODE_TEAM) && !Pack_ArenaPlays(&pack->arenas[1], PACK_MODE_TAG),
+               "an arena plays what it lists, but for Frag Tag, whose pads it cannot have");
     for (uint32_t mode = 0; mode < PACK_MODE_COUNT; ++mode)
         Test_Check(Pack_ArenaPlays(&pack->arenas[2], (Pack_Mode)mode) == (mode == PACK_MODE_FLAG),
                    "Capture the Flag is offered, Ape Tag and a boss match are not");

@@ -98,6 +98,7 @@ static void faults_are_refused(void) {
     REFUSED(page.room[0].level = 9, "a match in the arena of a boss");
     REFUSED(page.room[0].level = 36, "an arena that is none");
     REFUSED((page.room[0].level = PACK_LEVEL_FIRST, page.room[0].mode = TRIALS_FRAG_TAG), "tags in a pack arena");
+    REFUSED(page.room[0].mode = TRIALS_FRAG_TAG, "tags in an arena with no pads");
     REFUSED(page.room[0].mode = TRIALS_NO_MODE, "a match with no mode");
     REFUSED(page.room[0].goal = 0, "a match with no goal");
     REFUSED(page.room[0].minutes = 21, "a match of 21 minutes");

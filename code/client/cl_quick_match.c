@@ -38,10 +38,16 @@ const int QuickMatch_Characters[QUICK_MATCH_CHARACTERS] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 17, 18,
 };
 
+static int (*arena_level_of)(int kind, int arena);
 static int (*character_melee_only)(int character);
 static int (*pack_fighter_count)(void);
 static int (*pack_fighter_number)(int place);
 static int (*pack_weapon_count)(void);
+
+void CL_QuickMatch_SetArenaLevels(int (*level)(int kind, int arena))
+{
+    arena_level_of = level;
+}
 
 void CL_QuickMatch_SetCharacterData(int (*melee_only)(int character))
 {
@@ -215,24 +221,41 @@ static bool any_seat_keeps_weapons(const CL_QuickMatchSetup *a, const CL_QuickMa
     return false;
 }
 
+/* What last_arena holds for an arena. */
+static int arena_mark(int kind, int arena)
+{
+    return arena_level_of ? arena_level_of(kind, arena) + 1 : arena;
+}
+
+/* The arena of a match type that the draw before had, 0 when the type does not play on it. */
+static int barred_arena(int kind, int arenas, int last)
+{
+    int arena;
+    if (!arena_level_of) return last >= 1 && last <= arenas ? last : 0;
+    for (arena = 1; arena <= arenas; ++arena)
+        if (arena_mark(kind, arena) == last) return arena;
+    return 0;
+}
+
 bool QuickMatch_Roll(MoTechRng *random, int *last_arena, const QuickMatchChoices *choices,
                      int (*arena_count)(int kind), CL_QuickMatchSetup *setup)
 {
     const QuickMatchRule *rule;
-    int arenas, arena, i;
+    int arenas, arena, barred, i;
     const bool inputs = random && last_arena && choices;
     if (!inputs || !arena_count || !setup) return false;
     if (choices->skill < QUICK_MATCH_SKILL_MIN || choices->skill > QUICK_MATCH_SKILL_MAX) return false;
     rule = pick_weighted_rule(random);
     arenas = arena_count(rule->kind);
     if (arenas < 1) return false;
-    if (arenas > 1 && *last_arena >= 1 && *last_arena <= arenas) {
+    barred = barred_arena(rule->kind, arenas, *last_arena);
+    if (arenas > 1 && barred) {
         arena = 1 + (int)draw_below(random, (uint32_t)(arenas - 1));
-        if (arena >= *last_arena) ++arena;
+        if (arena >= barred) ++arena;
     } else {
         arena = 1 + (int)draw_below(random, (uint32_t)arenas);
     }
-    *last_arena = arena;
+    *last_arena = arena_mark(rule->kind, arena);
     memset(setup, 0, sizeof *setup);
     setup->kind = rule->kind;
     setup->arena = arena;

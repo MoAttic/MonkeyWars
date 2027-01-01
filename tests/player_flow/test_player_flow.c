@@ -297,7 +297,8 @@ static void choose(int humans, int bots) {
     press(HEADCOUNT_ID_CONTINUE);
     const int needed = choice->limits.min_total - humans;
     Test_Check(top() == HEADCOUNT_SCREEN && choice->step == HEADCOUNT_STEP_BOTS && s_focus == HEADCOUNT_ID_BOTS &&
-                   choice->count.humans == humans && choice->count.bots == (needed > 1 ? needed : 1),
+                   choice->count.humans == humans &&
+                   choice->count.bots == (needed > choice->limits.start_bots ? needed : choice->limits.start_bots),
                "the bots appear under the humans on the same screen, with the cursor on them");
     Test_Check(has_row(HEADCOUNT_ID_CONTINUE) && !has_row(HEADCOUNT_ID_ENTER) && s_thuds == 0, "at once, with no thud and no wait");
     while (choice->count.bots != bots) {

@@ -9,7 +9,7 @@
 
 /** The limits of a match of so many warriors at most. */
 #define MATCH_LIMITS(most)                                                                                              \
-    {.max_humans = (most) < IN_PLAYERS ? (most) : IN_PLAYERS, .max_bots = (most), .min_total = 2, .max_total = (most)}
+    {.max_humans = (most) < IN_PLAYERS ? (most) : IN_PLAYERS, .max_bots = (most), .min_total = 2, .max_total = (most), .start_bots = 1}
 
 /** One human against three bots, as the cartridge seats a match, until the game opens the screen for a mode. */
 static HeadcountChoice s_choice = {.limits = MATCH_LIMITS(HEADCOUNT_MOST_DEFAULT), .count = {.humans = 1, .bots = 3},
@@ -30,7 +30,7 @@ HeadcountLimits Headcount_MatchLimits(int most) {
  * @return The limits.
  */
 HeadcountLimits Headcount_TrialLimits(int seats) {
-    return (HeadcountLimits){.min_humans = 1, .max_humans = seats, .max_bots = seats - 1, .min_total = 1, .max_total = seats};
+    return (HeadcountLimits){.min_humans = 1, .max_humans = seats, .max_bots = seats - 1, .min_total = 1, .max_total = seats, .start_bots = 0};
 }
 
 /**
@@ -109,13 +109,14 @@ void Headcount_Start(HeadcountChoice *choice) {
 }
 
 /**
- * Accepts the humans. The bots start at one, or at as many as the match needs.
+ * Accepts the humans. The bots start at the start value of the mode, or at as many as the match needs.
  * @param choice The choice, on the step of the humans. Its step is that of the bots after this unless there is no place for one.
  * @return True when there is a bot to choose, false when the count stands as it is.
  */
 bool Headcount_AcceptHumans(HeadcountChoice *choice) {
-    choice->count = Headcount_Keep(&choice->limits, (Headcount){.humans = choice->count.humans, .bots = 1});
-    if (choice->count.bots == 0) {
+    const HeadcountLimits *limits = &choice->limits;
+    choice->count = Headcount_Keep(limits, (Headcount){.humans = choice->count.humans, .bots = limits->start_bots});
+    if (most_bots(limits, choice->count.humans) == 0) {
         return false;
     }
     choice->step = HEADCOUNT_STEP_BOTS;

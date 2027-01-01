@@ -125,27 +125,27 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Cancel keeps the settings"),                \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
-/* The screen every match asks for its players on. It opens on one human. A press shows one bot under the humans on the same screen, or
+/* The screen every match asks for its players on. It opens on one human. A press shows the bots under the humans on the same screen, or
  * leads on when the humans fill the match, and the next press leads on. Back folds the bots away before it leaves. Quickmatch stays on
  * the screen: its next press locks the bots and shows ENTER MATCH, and back opens them again. */
 #define WHO_PLAYS(note) OPEN(RUNNER_A, RUNNER_OWNER_WARRIORS, note)
-#define SHOW_BOTS PRESS(P1, RUNNER_A, "one bot under the humans"), IDLE(40)
+#define SHOW_BOTS PRESS(P1, RUNNER_A, "the bots under the humans"), IDLE(40)
 #define FOLD_BOTS PRESS(P1, RUNNER_B, "the bots fold away"), IDLE(40), OWNER(RUNNER_OWNER_WARRIORS, "still who plays")
 #define LOCK_BOTS PRESS(P1, RUNNER_A, "the bots are locked over ENTER MATCH"), IDLE(40), OWNER(RUNNER_OWNER_WARRIORS, "ready to enter")
 #define OPEN_BOTS PRESS(P1, RUNNER_B, "the bots turn again"), IDLE(40), OWNER(RUNNER_OWNER_WARRIORS, "back to the bots")
 #define ONE_MORE PRESS(P1, RUNNER_DR, "one more warrior"), IDLE(10)
 
-/* The Arena from the list of the Trials to a human and a bot, to Player Select and back, on to Character Select and back over every
+/* The Arena from the list of the Trials to one human and no bot, to Player Select and back, on to Character Select and back over every
  * page to the list. */
 #define TRIALS_TREE                                                                 \
     WHO_PLAYS("who plays The Arena"),                                              \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials"),                         \
     WHO_PLAYS("who plays it again"), SHOW_BOTS,                                    \
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SELECT, "Player Select for the human"),     \
-    OPEN(RUNNER_B, RUNNER_OWNER_WARRIORS, "back to the human and the bot"),        \
-    PICK_PLAYERS(P1, RUNNER_OWNER_CHARACTER_SELECT, "Character Select with a bot"), \
+    OPEN(RUNNER_B, RUNNER_OWNER_WARRIORS, "back to the human and the bots"),        \
+    PICK_PLAYERS(P1, RUNNER_OWNER_CHARACTER_SELECT, "Character Select of the human"), \
     OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_SELECT, "back to Player Select"),           \
-    OPEN(RUNNER_B, RUNNER_OWNER_WARRIORS, "back to the human and the bot"),        \
+    OPEN(RUNNER_B, RUNNER_OWNER_WARRIORS, "back to the human and the bots"),        \
     FOLD_BOTS,                                                                    \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials")
 

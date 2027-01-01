@@ -17,11 +17,11 @@
 #include "ui/ui_screen.h"
 
 /** More fighters than bots have places. */
-static const HeadcountLimits k_few_bots = {.min_humans = 1, .max_humans = 4, .max_bots = 2, .min_total = 1, .max_total = 8};
+static const HeadcountLimits k_few_bots = {.min_humans = 1, .max_humans = 4, .max_bots = 2, .min_total = 1, .max_total = 8, .start_bots = 1};
 
 /** The most people one machine seats, in a full match. */
 static const HeadcountLimits k_most_humans = {
-    .max_humans = COM_SEAT_LOCAL_MAX, .max_bots = 16, .min_total = 2, .max_total = 16};
+    .max_humans = COM_SEAT_LOCAL_MAX, .max_bots = 16, .min_total = 2, .max_total = 16, .start_bots = 1};
 
 /** The screen as it registers. */
 static UI_ScreenDef s_def;
@@ -61,7 +61,8 @@ static void check_every_count(const HeadcountLimits *limits) {
         const bool leads = Headcount_AcceptHumans(&led);
         Test_Check(leads == (most > 0) && led.count.humans == humans && Headcount_Fits(limits, led.count), "an accept keeps the humans");
         Test_Check(led.step == (leads ? HEADCOUNT_STEP_BOTS : HEADCOUNT_STEP_HUMANS), "and asks for bots while there is a place for one");
-        Test_Check(!leads || led.count.bots == (least > 1 ? least : 1), "which start at one or at as many as the match needs");
+        Test_Check(!leads || led.count.bots == (least > limits->start_bots ? least : limits->start_bots),
+                   "which start at the start value or at as many as the match needs");
         for (size_t i = 0; i < sizeof deltas / sizeof deltas[0]; i++) {
             check_turn(asked, deltas[i], limits->min_humans, limits->max_humans);
             for (int bots = least; leads && bots <= most; bots++) {
@@ -114,7 +115,7 @@ static void check_rules(void) {
         int starts, least; /* the bots it starts with and the fewest left takes them down to */
         bool trial, asks;  /* a Trial and not a match, and whether it asks for bots */
     } rules[] = {{0, 2, 2, false, true}, {1, 1, 1, false, true}, {2, 1, 0, false, true}, {3, 1, 0, false, true},
-                 {4, 0, 0, false, false}, {1, 1, 0, true, true}, {2, 0, 0, true, false}};
+                 {4, 0, 0, false, false}, {1, 0, 0, true, true}, {2, 0, 0, true, false}};
     const MwuiAction left = {.kind = MWUI_ACT_ADJUST, .id = HEADCOUNT_ID_HUMANS, .delta = -1};
     const MwuiAction right = {.kind = MWUI_ACT_ADJUST, .id = HEADCOUNT_ID_HUMANS, .delta = 1};
     const MwuiAction fewer = {.kind = MWUI_ACT_ADJUST, .id = HEADCOUNT_ID_BOTS, .delta = -1};

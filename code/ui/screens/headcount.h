@@ -35,6 +35,7 @@ typedef struct HeadcountLimits {
     int min_humans, max_humans;
     int max_bots;
     int min_total, max_total; /* of humans and bots together */
+    int start_bots;           /* the bots the row opens on, or as many as the match needs if that is more */
 } HeadcountLimits;
 
 /** What left and right turn: the humans, or the bots once the humans are accepted. Nothing turns once the whole count of a screen that
@@ -96,7 +97,7 @@ Headcount Headcount_Keep(const HeadcountLimits *limits, Headcount count);
 void Headcount_Start(HeadcountChoice *choice);
 
 /**
- * Accepts the humans. The bots start at one, or at as many as the match needs.
+ * Accepts the humans. The bots start at the start value of the mode, or at as many as the match needs.
  * @param choice The choice, on the step of the humans. Its step is that of the bots after this unless there is no place for one.
  * @return True when there is a bot to choose, false when the count stands as it is.
  */

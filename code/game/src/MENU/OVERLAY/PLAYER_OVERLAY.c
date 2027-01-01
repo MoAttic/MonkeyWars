@@ -94,7 +94,8 @@ static bool death_is_over(const PlayerOverlay *overlay) {
         return true;
     }
     /* A bot comes back by its own timer. */
-    return over || (!Player_IsHumanSeat(player) && player->health != 0);
+    const bool bot_is_back = !Player_IsHumanSeat(player) && player->health != 0;
+    return over || bot_is_back;
 }
 
 /** Counts the timer of a lost game down and ends the match once it is out. Returns true from then on. */

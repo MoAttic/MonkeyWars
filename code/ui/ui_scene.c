@@ -701,6 +701,16 @@ void UI_SceneClear(int layer)
 }
 
 /**
+ * Tells whether a number names a view.
+ * @param view the number
+ * @return true for a view in range
+ */
+static bool view_known(int view)
+{
+    return view >= 0 && view < UI_SCENE_VIEWS;
+}
+
+/**
  * Tells whether a scene can stand in a view.
  * @param place where it would stand
  * @return true for a part of the target with an area and a share from 0 to 1
@@ -711,12 +721,13 @@ static bool place_valid(const UI_ViewPlace *place)
         return false;
     const bool starts = place->box.x0 >= 0.0f && place->box.y0 >= 0.0f;
     const bool ends = place->box.x1 <= 1.0f && place->box.y1 <= 1.0f;
-    return starts && ends && place->share >= 0.0f && place->share <= 1.0f;
+    const bool shares = place->share >= 0.0f && place->share <= 1.0f;
+    return starts && ends && shares;
 }
 
 bool UI_SceneViewSet(int view, const UI_Scene *scene, const UI_ViewPlace *place)
 {
-    if (view < 0 || view >= UI_SCENE_VIEWS || !place_valid(place))
+    if (!view_known(view) || !place_valid(place))
         return false;
     if (!scene_valid(scene) || scene->backdrop != UI_BACKDROP_CLEAR || has_window(scene->root))
         return false;
@@ -1428,7 +1439,7 @@ static MoTechViewport view_pixels(MwuiRect box, float target_w, float target_h)
 
 int UI_SceneViewRows(int view, UI_SceneRow *out, int capacity)
 {
-    if (view < 0 || view >= UI_SCENE_VIEWS || !out || capacity < 0)
+    if (!view_known(view) || !out || capacity < 0)
         return -1;
     pthread_mutex_lock(&g_lock);
     const ViewScene *held = &g_view[view];
@@ -4395,6 +4406,25 @@ static int emit_view(const Paint *shared, const MoTechRendererApi *r, const View
 }
 
 /**
+ * Draws the scene of every view that holds one.
+ * @return a MoTechStatus
+ * @param shared what every scene of the frame is drawn with
+ * @param r the renderer
+ */
+static int emit_views(const Paint *shared, const MoTechRendererApi *r)
+{
+    ViewScene views[UI_SCENE_VIEWS];
+    pthread_mutex_lock(&g_lock);
+    memcpy(views, g_view, sizeof views);
+    pthread_mutex_unlock(&g_lock);
+    int status = MOTECH_OK;
+    for (int v = 0; status == MOTECH_OK && v < UI_SCENE_VIEWS; ++v)
+        if (views[v].have)
+            status = emit_view(shared, r, &views[v]);
+    return status;
+}
+
+/**
  * Draws the scene of every view and then every layer's scene from the HUD up through the renderer table, inside a begin_frame and
  * end_frame the caller owns. No scene draws nothing and is not an error.
  * @param assets the assets
@@ -4410,7 +4440,6 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
     if (!(target_w > 0.0f) || !(target_h > 0.0f))
         return MOTECH_ERR_INVALID;
     Frame frame[UI_LAYER_COUNT];
-    ViewScene views[UI_SCENE_VIEWS];
     int first = 0; /* a scene with a window hides the scenes below it, or they would stand in the window */
     bool windowed = false;
     pthread_mutex_lock(&g_lock);
@@ -4421,7 +4450,6 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
             windowed = true;
         }
     }
-    memcpy(views, g_view, sizeof views);
     const bool world_live = g_world_live;
     const double turn = (g_pulse - menu_lag()) / k_pulse_seconds;
     g_target_w = target_w;
@@ -4438,19 +4466,13 @@ int UI_SceneEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, flo
                    .pulse = (uint8_t)lroundf(255.0f * swing / k_swing_high),
                    .lit = (uint8_t)lroundf(120.0f + 130.0f * rise),
                    .glow = (200.0f + 55.0f * rise) / 255.0f};
-    for (int v = 0; !windowed && v < UI_SCENE_VIEWS; ++v) {
-        const int status = views[v].have ? emit_view(&paint, renderer, &views[v]) : MOTECH_OK;
-        if (status != MOTECH_OK)
-            return status;
-    }
-    for (int l = first; l < UI_LAYER_COUNT; ++l) {
+    int status = windowed ? MOTECH_OK : emit_views(&paint, renderer);
+    for (int l = first; status == MOTECH_OK && l < UI_LAYER_COUNT; ++l) {
         if (!frame[l].shown)
             continue;
         paint.frame = &frame[l];
         paint.scene = &frame[l].scene;
-        const int status = emit_scene(&paint, renderer, world_live);
-        if (status != MOTECH_OK)
-            return status;
+        status = emit_scene(&paint, renderer, world_live);
     }
-    return MOTECH_OK;
+    return status;
 }

@@ -137,6 +137,15 @@ int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_Text
                   float *glyph_h, float *top);
 
 /**
+ * How far a centred line has to move right for its ink, not its advances, to stand in the middle.
+ * @behavior Reads the clear columns of the glyphs from the atlas of the style's bank, at a glyph box glyph_h target pixels
+ *           tall. Writes a negative value for a line to move left and 0 for a line with no ink.
+ * @invariant Returns MOTECH_ERR_INVALID for a missing font, line or place for the shift, a glyph height that is not above zero
+ *            or a style whose bank the font does not hold. Nothing is written then.
+ */
+int UI_TextInkShift(const UI_Font *font, const char *line, UI_FontStyle style, float glyph_h, float *shift);
+
+/**
  * Draws a line from the normal bank.
  * @behavior Calls UI_TextEmitStyle with UI_FONT_STYLE_NORMAL.
  * @invariant As UI_TextEmitStyle.

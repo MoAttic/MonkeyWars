@@ -3336,7 +3336,10 @@ static bool is_glyph(const Draw *draw, const UI_Font *font)
     return false;
 }
 
-/** The glyphs of the words of one row in the last frame: how many, and the box around them. */
+/** The clear columns every glyph of the button check ends in, as the glyphs of the cartridge menu font end in clear columns. */
+enum { FONT_TRAIL = 2 };
+
+/** The glyphs of the words of one row in the last frame: how many, and the box around their inked columns. */
 typedef struct Inked {
     int glyphs;
     MwuiRect box;
@@ -3353,7 +3356,8 @@ static Inked inked_at(const UI_Font *font, MwuiRect row)
         if (!is_glyph(&rec.log[i], font) || y <= row.y0 || y >= row.y1 || x <= row.x0 - reach || x >= row.x1 + reach)
             continue;
         ++ink.glyphs;
-        ink.box = (MwuiRect){fminf(ink.box.x0, at.x), fminf(ink.box.y0, at.y), fmaxf(ink.box.x1, at.x + at.w), fmaxf(ink.box.y1, at.y + at.h)};
+        const float inked = at.w * (float)(FONT_CELL_W - FONT_TRAIL) / (float)FONT_CELL_W;
+        ink.box = (MwuiRect){fminf(ink.box.x0, at.x), fminf(ink.box.y0, at.y), fmaxf(ink.box.x1, at.x + inked), fmaxf(ink.box.y1, at.y + at.h)};
     }
     return ink;
 }
@@ -3426,7 +3430,8 @@ static void check_button_words(const UI_Assets *assets, const MoTechRendererApi 
 }
 
 /**
- * Checks the words of the buttons of a map of a run in every shape of window, 16:9 and 4:3 among them.
+ * Checks the words of the buttons of a map of a run in every shape of window, 16:9 and 4:3 among them. Every glyph ends in clear
+ * columns, so only words centred by their ink stand in the middle.
  * @param skins the skins of the assets
  * @param banks the atlases of the font
  * @param metrics the record of the font, whose letters this check sets further apart
@@ -3443,7 +3448,18 @@ static void check_trial_button_words(const MoTechImage skins[MWUI_SKIN_COUNT], c
     UI_FontMetrics wide = *metrics;
     wide.letter_spacing = FONT_CELL_W - 1; /* a word of the list at its own size is wider than its row */
     UI_Assets *assets = nullptr;
-    Test_Check(UI_AssetsBorrow(skins, banks, &wide, art, &assets) == MOTECH_OK, "assets with wide letters");
+    static uint8_t trailed_px[UI_FONT_BANKS_MAX][(UI_FONT_COLUMNS * FONT_CELL_W) * (UI_FONT_ROWS * FONT_CELL_H) * 4];
+    MoTechImage trailed[UI_FONT_BANKS_MAX];
+    const MoTechImage *trailed_banks[UI_FONT_BANKS_MAX];
+    for (int b = 0; b < wide.bank_count; ++b) {
+        memcpy(trailed_px[b], banks[b]->rgba, sizeof trailed_px[b]);
+        for (size_t texel = 0; texel < sizeof trailed_px[b] / 4; ++texel)
+            if (texel % FONT_CELL_W >= FONT_CELL_W - FONT_TRAIL)
+                trailed_px[b][4 * texel + 3] = 0;
+        trailed[b] = (MoTechImage){banks[b]->width, banks[b]->height, trailed_px[b]};
+        trailed_banks[b] = &trailed[b];
+    }
+    Test_Check(UI_AssetsBorrow(skins, trailed_banks, &wide, art, &assets) == MOTECH_OK, "assets with wide letters");
     memset(px, 255, sizeof px);
     for (int i = 0; i < 220; ++i) {
         char key[8];

@@ -2927,6 +2927,16 @@ static float round_end(MwuiRect at)
 }
 
 /**
+ * Says whether the words of a row stand in the frame of a bar with round ends.
+ * @param node the row
+ * @return true for such a row
+ */
+static bool framed_by_bar(const MwuiNode *node)
+{
+    return node->round && node->bar != MWUI_BAR_NONE;
+}
+
+/**
  * Finds the box the words of a row stand in. A row that draws a bar with round ends has the part of its box between the two ends, so
  * no word lies on an end. Every other row has its whole box.
  * @param box the solved row
@@ -2935,7 +2945,7 @@ static float round_end(MwuiRect at)
 static MwuiRect words_box(const MwuiBox *box)
 {
     MwuiRect at = box->rect;
-    if (box->node->round && box->node->bar != MWUI_BAR_NONE) {
+    if (framed_by_bar(box->node)) {
         const float end = round_end(at);
         at.x0 += end;
         at.x1 -= end;
@@ -3352,6 +3362,26 @@ static int draw_word_shadow(const Paint *paint, const MoTechRendererApi *r, cons
 }
 
 /**
+ * Moves the box of a centred line in the frame of a bar so its ink, not its advances, stands in the middle: the glyphs of the
+ * fonts end in clear columns. Such a line holds words alone.
+ * @return a MoTechStatus, MOTECH_ERR_FORMAT for a line with a keycap
+ * @param font the font
+ * @param line the line
+ * @param style the glyph bank
+ * @param at the box the line is drawn in, moved across
+ */
+static int centre_ink(const UI_Font *font, const char *line, UI_FontStyle style, UI_TextBox *at)
+{
+    if (strchr(line, MWUI_CAP_MARK[0]))
+        return MOTECH_ERR_FORMAT;
+    float shift = 0.0f;
+    const int status = UI_TextInkShift(font, line, style, at->y1 - at->y0, &shift);
+    at->x0 += shift;
+    at->x1 += shift;
+    return status;
+}
+
+/**
  * Draws one line of a row, its shadow under it in glass, and the arrows of a tab selector beside it. A keycap keeps its own colours, so
  * in the row of glass under the cursor a soft light lies behind it. The keycap is drawn after the words and so over its light.
  * @return a MoTechStatus
@@ -3371,6 +3401,8 @@ static int draw_line(const Paint *paint, const MoTechRendererApi *r, const RowWo
     UI_TextBox at = line->box;
     bool draws = false;
     int status = fit_box(words->font, line->line, words->node->fits != 0, &at, &draws);
+    if (status == MOTECH_OK && draws && framed_by_bar(words->node) && line->align == UI_TEXT_CENTRE)
+        status = centre_ink(words->font, line->line, style, &at);
     if (status != MOTECH_OK || !draws)
         return status;
     if (words->glass)

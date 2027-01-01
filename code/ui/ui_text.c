@@ -300,6 +300,62 @@ static int bank_of(const UI_Font *font, UI_FontStyle style)
 }
 
 /**
+ * Finds the first texel of a cell in an atlas with gutters.
+ * @param font the font
+ * @param index the cell
+ * @param x receives the column
+ * @param y receives the row
+ */
+static void cell_origin(const UI_Font *font, unsigned index, uint32_t *x, uint32_t *y)
+{
+    *x = index % UI_FONT_COLUMNS * (font->cell_w + 2u * UI_FONT_GUTTER) + UI_FONT_GUTTER;
+    *y = index / UI_FONT_COLUMNS * (font->cell_h + 2u * UI_FONT_GUTTER) + UI_FONT_GUTTER;
+}
+
+/**
+ * Says whether a column of the drawn part of a glyph holds any ink.
+ * @param font the font
+ * @param atlas the bank
+ * @param index the cell
+ * @param column the column of the cell
+ * @return true when a texel of it is not clear
+ */
+static bool column_inked(const UI_Font *font, const MoTechImage *atlas, unsigned index, unsigned column)
+{
+    uint32_t x, y;
+    cell_origin(font, index, &x, &y);
+    for (uint32_t row = 0; row < font->cell_h; row++)
+        if (atlas->rgba[4u * ((size_t)(y + row) * atlas->width + x + column) + 3u])
+            return true;
+    return false;
+}
+
+int UI_TextInkShift(const UI_Font *font, const char *line, UI_FontStyle style, float glyph_h, float *shift)
+{
+    const bool sized = glyph_h > 0.0f && isfinite(glyph_h);
+    if (!font_laid(font) || !line || !shift || !sized || bank_of(font, style) < 0)
+        return MOTECH_ERR_INVALID;
+    const MoTechImage *atlas = font->banks[bank_of(font, style)];
+    const Line whole = {line, strlen(line)};
+    float pen = 0.0f, first = INFINITY, last = -INFINITY;
+    Com_Letters letters = Com_LettersOf(whole.bytes, whole.size, UI_FontHas, font);
+    for (uint32_t letter = 0; Com_LettersTake(&letters, &letter);) {
+        const unsigned index = cell_of(font, letter);
+        const int wide = letter == ' ' ? 0 : font->metrics.widths[index];
+        for (int column = 0; column < wide; column++) {
+            if (!column_inked(font, atlas, index, (unsigned)column))
+                continue;
+            first = fminf(first, pen + (float)column);
+            last = fmaxf(last, pen + (float)column + 1.0f);
+        }
+        pen += (float)font->metrics.widths[index] + (float)font->metrics.letter_spacing;
+    }
+    const float off = last > first ? archive_width(font, whole) - first - last : 0.0f;
+    *shift = 0.5f * off * glyph_h / (float)font->metrics.line_height;
+    return MOTECH_OK;
+}
+
+/**
  * Emits the glyphs of a line from a style bank through the renderer table, one draw_quad per inked glyph. A quad shows
  * its whole cell, whose gutter keeps the filter off the next one.
  * @param font the font
@@ -327,9 +383,9 @@ static int line_emit(const UI_Font *font, const MoTechRendererApi *renderer, Lin
         const unsigned index = cell_of(font, letter);
         const float ink = (float)font->metrics.widths[index];
         if (letter != ' ' && ink > 0.0f) {
-            const unsigned column = index % UI_FONT_COLUMNS, row = index / UI_FONT_COLUMNS;
-            const float src_x = (float)(column * (font->cell_w + 2u * UI_FONT_GUTTER) + UI_FONT_GUTTER);
-            const float src_y = (float)(row * (font->cell_h + 2u * UI_FONT_GUTTER) + UI_FONT_GUTTER);
+            uint32_t cell_x, cell_y;
+            cell_origin(font, index, &cell_x, &cell_y);
+            const float src_x = (float)cell_x, src_y = (float)cell_y;
             const float base = (float)font->metrics.baselines[index];
             const float x0 = roundf(left + pen * scale);
             const float x1 = roundf(left + (pen + ink) * scale);

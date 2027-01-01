@@ -14,6 +14,7 @@
 #include "renderer/r_plugin.h"
 #include "renderer/r_prop_lights.h"
 #include "renderer/r_weld.h"
+#include "renderer/r_world.h"
 #include "test_check.h"
 #include "test_combiner.h"
 
@@ -175,6 +176,13 @@ static void translation(float m[16], float x, float y, float z) {
  * @return True when they differ by less than 1e-4.
  */
 static bool near(float a, float b) { return fabsf(a - b) < 1e-4f; }
+
+/** Puts one prop alone into the static world. */
+static void world_alone(R_ModelHandle model, const float at[16], const R_ModelState *look) {
+    uint32_t prop = 0;
+    R_WorldForget();
+    Test_Check(R_WorldAdd(model, 0, at, look, &prop) == MOTECH_OK && R_WorldBuild() == MOTECH_OK, "a baked wall is added");
+}
 
 /** Storage of the pack model the tests register, two triangles in two parts. */
 typedef struct Fixture {
@@ -1142,9 +1150,12 @@ static void test_level_light(void) {
     R_ModelState wall = plain_state(0);
     wall.level = true;
     wall.bake = 1;
+    float standing[16];
+    translation(standing, 0.0f, 0.0f, 0.0f);
+    world_alone(model, standing, &wall);
     frame_open();
     Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "a view of the wall");
-    Test_Check(R_ModelDraw(model, 0, bones, 2, &wall) == MOTECH_OK, "a wall of the bake");
+    Test_Check(R_WorldDraw(&wall) == MOTECH_OK, "a wall of the bake");
     frame_close(&packet);
     Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].baked && packet.list.passes[0].mesh.index_count == corners,
                "the wall is one baked draw");
@@ -1152,13 +1163,15 @@ static void test_level_light(void) {
 
     /* A self lit part of the same piece takes no light of the bake. Its colour is its light and holds no place in the images. */
     wall.mix = R_MIX_TEXEL;
+    world_alone(model, standing, &wall);
     frame_open();
     Test_Check(R_ViewSet(BOT, folded, identity) == MOTECH_OK, "a view of the glowing wall");
-    Test_Check(R_ModelDraw(model, 0, bones, 2, &wall) == MOTECH_OK, "a self lit part of a baked wall");
+    Test_Check(R_WorldDraw(&wall) == MOTECH_OK, "a self lit part of a baked wall");
     frame_close(&packet);
     Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].self_lit && !packet.list.passes[0].baked &&
-                   packet.list.passes[0].body_light && near(packet.list.passes[0].mesh.vertices[0].color[0], 1.0f) &&
-                   near(packet.list.passes[0].mesh.vertices[0].color[1], 1.0f),
+                   packet.list.passes[0].body_light &&
+                   near(R_WorldMeshFind(packet.list.passes[0].mesh.world_mesh)->vertices[0].color[0], 1.0f) &&
+                   near(R_WorldMeshFind(packet.list.passes[0].mesh.world_mesh)->vertices[0].color[1], 1.0f),
                "the self lit part keeps its own colour");
     R_FramePacketFree(&packet);
 
@@ -1528,19 +1541,19 @@ enum { YARD_PIECES = TOPSIDE };
 static void yard_frame(R_ModelHandle model, const float (*at)[16], int fighters, bool lift, R_FramePacket *packet) {
     const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 40};
     const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    frame_open();
-    Test_Check(R_ViewSet(0, folded, identity) == MOTECH_OK, "a view of the yard");
+    R_WorldForget();
     for (uint32_t piece = YARD; piece <= YARD_PIECES; ++piece) {
         R_ModelState wall = plain_state(0);
         wall.level = true;
         wall.bake = piece;
-        const float bones[2][16] = {0};
-        float placed[2][16];
-        memcpy(placed, bones, sizeof placed);
-        memcpy(placed[0], at[piece], sizeof placed[0]);
-        memcpy(placed[1], at[piece], sizeof placed[1]);
-        Test_Check(R_ModelDraw(model, 0, (const float (*)[16])placed, 2, &wall) == MOTECH_OK, "a piece of the yard");
+        uint32_t prop = 0;
+        Test_Check(R_WorldAdd(model, 0, at[piece], &wall, &prop) == MOTECH_OK, "a piece of the yard");
     }
+    Test_Check(R_WorldBuild() == MOTECH_OK, "the yard builds");
+    frame_open();
+    Test_Check(R_ViewSet(0, folded, identity) == MOTECH_OK, "a view of the yard");
+    const R_ModelState frame = plain_state(0);
+    Test_Check(R_WorldDraw(&frame) == MOTECH_OK, "the yard draws");
     if (lift) {
         float bones[2][16];
         translation(bones[0], 500.0f, 0.0f, 0.0f);

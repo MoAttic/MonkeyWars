@@ -152,7 +152,7 @@ static void launch_checks(void) {
     InstAssets assets;
     CHECK(inst_assets_check(&assets, &game, user, NULL) == INST_ASSETS_OK);
     CHECK(assets.dump == d && !strcmp(assets.cart, first));
-    verify(first, INST_ASSETS_DAMAGED, "checksum mismatch");
+    verify(first, INST_ASSETS_DAMAGED, "bad format launch-flip.pk3");
 
     /* The first usable pack in catalog order decides, whatever stands behind it. */
     install(second, "launch-hollow.pk3", hollow);

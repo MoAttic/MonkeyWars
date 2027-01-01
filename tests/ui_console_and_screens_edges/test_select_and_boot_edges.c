@@ -375,7 +375,7 @@ static void check_expansions_lists(const UI_Assets *assets)
 {
     Expansions_Bind(nullptr);
     open_screen(assets, CONTENT_SCREEN_OWNER);
-    Test_Check(spelled("RAGEWARS") && !spelled("REFRESH") && !spelled("ON:") && !spelled("VANILLA"), "no hooks lists Rage Wars alone");
+    Test_Check(spelled("TUROKRAGEWARS") && !spelled("REFRESH") && !spelled("ON:") && !spelled("VANILLA"), "no hooks lists Rage Wars alone");
 
     static const char *const none[] = {nullptr};
     static const char *const two[] = {"Dino Mod", "arcade", nullptr};
@@ -383,11 +383,11 @@ static void check_expansions_lists(const UI_Assets *assets)
     Expansions_Bind(&hooks);
     s_names = none;
     open_screen(assets, CONTENT_SCREEN_OWNER);
-    Test_Check(spelled("CONTENTPACKS") && spelled("RAGEWARS") && !spelled("VANILLA"), "an empty list has no row of its own");
+    Test_Check(spelled("CONTENTPACKS") && spelled("TUROKRAGEWARS") && !spelled("VANILLA"), "an empty list has no row of its own");
 
     s_names = two;
     open_screen(assets, CONTENT_SCREEN_OWNER);
-    Test_Check(spelled("DINOMOD:") && spelled("ARCADE:") && spelled("ON") && spelled("OFF"),
+    Test_Check(spelled("DINOMOD") && spelled("ARCADE") && !spelled(":") && spelled("ON") && spelled("OFF"),
                "each name shows in capitals with its state");
     Test_Check(!spelled("INSTALL") && !spelled("RESCAN") && !spelled("ACTIVEMOD"), "nothing installs");
 }

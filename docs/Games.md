@@ -76,8 +76,7 @@ Only the player at the first seat has badges and a career. The others play every
 Controller Pak is read for it. The file stays with the first seat, so a new name keeps the badges. When there is no such file yet, the
 game copies the `player-<NAME>.json` that Player 1 had in an earlier version once and reads the old files no more.
 
-**Player Awards** opens with the 50 medals of *Turok: Rage Wars*. The button on the strap slides the other awards in and out, and the
-setting `ui_awardsExpanded` keeps that choice. Its default is 0, the medals alone.
+**Player Awards** always opens with the 50 medals of *Turok: Rage Wars*. The button on the strap slides the other awards in and out.
 
 ## Who writes a Controller Pak
 

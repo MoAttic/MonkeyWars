@@ -3,16 +3,15 @@
  * @module HONORS: the glass hub (20053), PLAYER AWARDS (20054) and CAREER STATS (20055).
  *
  * Both pages show Player 1 alone. They read the name and the rank through the seam in trials_screens.h, and the medals, every other
- * award and the career counters through HonorsSource. PLAYER AWARDS opens with the medals of the cartridge. Its strap slides the
- * other awards in and out, and the setting ui_awardsExpanded keeps that choice. What stands where is in badge_grid.h and
- * award_slots.h, when the badges turn is in award_turn.h, and the rows of CAREER STATS are in honors_career.c.
+ * award and the career counters through HonorsSource. PLAYER AWARDS always opens with the medals of the cartridge, and its strap
+ * slides the other awards in and out. What stands where is in badge_grid.h and award_slots.h, how the badges turn is in award_turn.h,
+ * and the rows of CAREER STATS are in honors_career.c.
  */
 #ifndef UI_SCREENS_HONORS_SCREENS_H
 #define UI_SCREENS_HONORS_SCREENS_H
 
 #include <stdint.h>
 
-#include "motech/cvar.h"
 #include "ui/mwui_input.h"
 #include "ui/mwui_menu.h"
 #include "ui/screens/award_slots.h"
@@ -51,8 +50,6 @@ enum { HONORS_NAME_BYTES = 48, HONORS_GOAL_BYTES = 96, HONORS_KEY_BYTES = 24, HO
 
 /** The picture of the light behind a new award. */
 #define HONORS_GLOW_KEY "award/glow"
-/** The setting that keeps the awards of the port in view: 0 for the medals of the cartridge alone. */
-#define HONORS_EXPANDED_CVAR "ui_awardsExpanded"
 
 /** When something was earned. */
 typedef struct HonorsWhen {
@@ -110,12 +107,6 @@ typedef struct HonorsSource {
  */
 void Honors_SetSource(const HonorsSource *source);
 
-/**
- * Binds the settings that hold HONORS_EXPANDED_CVAR.
- * @param cvars The registry, which outlives the binding, or nullptr to let it go.
- */
-void Honors_Bind(MoTechCvarRegistry *cvars);
-
 /** Registers the three screens. */
 void UI_ScreensHonors(void);
 
@@ -130,17 +121,17 @@ typedef enum HonorsWish {
  * @param owner The page.
  * @param action The action.
  * @param wish Receives what is left to the program.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing argument, MOTECH_ERR_NOT_FOUND for another owner or a row the page has not,
- *         MOTECH_ERR_CONTRACT for a strap with no settings bound, or the status of the page or the setting.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a missing argument, MOTECH_ERR_NOT_FOUND for another owner or a row the page has not, or
+ *         the status of the page.
  */
 int Honors_Action(int owner, const MwuiAction *action, HonorsWish *wish);
 
-/** Puts a page at its start. On PLAYER AWARDS this ends the visit before, so what was new then is new no more. Call it before the page
- * opens. */
+/** Puts a page at its start, PLAYER AWARDS always with the medals alone. There this ends the visit before, so what was new then is
+ * new no more. Call it before the page opens. */
 void Honors_Enter(int owner);
 
 /**
- * Moves the grid, the slide of its awards and the turn of its badges, and follows the loading of the fighter.
+ * Moves the grid and the slide of its awards, with which the badges turn, and follows the loading of the fighter.
  * @param seconds Length of the step.
  * @return MOTECH_OK or the status of the page.
  */
@@ -210,7 +201,7 @@ typedef struct HonorsCoin {
 } HonorsCoin;
 
 /**
- * Names a badge that turns. One that stands under the steel at a side of the glass, whole or in part, stays flat.
+ * Names a badge that turns. One that stands under the steel at a side of the glass, whole or in part, has no coin: the page draws it.
  * @param owner The page that is drawn.
  * @param target_w The width of the target.
  * @param target_h The height of the target.

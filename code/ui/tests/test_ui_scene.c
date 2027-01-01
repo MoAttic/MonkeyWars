@@ -21,6 +21,7 @@
 #include "../screens/cover_screens.h"
 #include "../screens/console_frame.h"
 #include "../screens/console_page.h"
+#include "../screens/award_turn.h"
 #include "../screens/honors_screens.h"
 #include "../screens/pause_ids.h"
 #include "../screens/results_screens.h"
@@ -2559,9 +2560,8 @@ static float half_alpha(void *user, int id)
  * read the player and the trial map the game holds. */
 int G_MenuAction(int owner, const MwuiAction *action)
 {
-    (void)owner;
-    (void)action;
-    return MOTECH_OK;
+    HonorsWish wish;
+    return owner == HONORS_OWNER_AWARDS ? Honors_Action(owner, action, &wish) : MOTECH_OK;
 }
 void G_MenuOpened(int owner) { (void)owner; }
 void G_MenuClosed(int owner) { (void)owner; }
@@ -3460,8 +3460,9 @@ static void check_awards(const UI_Assets *assets, const MoTechRendererApi *api)
     UI_SceneClearAll();
 }
 
-/** The awards of the scrolling page: enough for more columns than the widest window holds, and none of them earned. */
-static int locked_count(void) { return 160; }
+/** The awards of the page, none of them earned. */
+static int s_locked = 0;
+static int locked_count(void) { return s_locked; }
 static bool locked_read(int index, HonorsAward *out)
 {
     *out = (HonorsAward){.name = "AN AWARD", .goal = "A GOAL", .owner = "A GAME", .picture = "award/0", .locked = "award/0/locked"};
@@ -3471,6 +3472,13 @@ static HonorsMedal locked_medal(int medal)
 {
     (void)medal;
     return (HonorsMedal){0};
+}
+
+/** Tells whether the button of the first award is on PLAYER AWARDS, so a press of the strap was heard. */
+static bool awards_open(void)
+{
+    UI_SceneRow row;
+    return row_of(UI_LAYER_MENU, HONORS_ID_ITEM_FIRST + HONORS_ITEM_AWARD, &row);
 }
 
 /**
@@ -3485,9 +3493,7 @@ static void check_awards_locked(const UI_Assets *assets, const MoTechRendererApi
     static const float sizes[][2] = {{1920, 1080}, {1920, 810}, {640, 480}};
     const uint8_t *dark = UI_AssetsImage(assets, "award/0/locked")->rgba, *own = UI_AssetsImage(assets, "award/0")->rgba;
     const uint8_t *socket = UI_AssetsImage(assets, UI_ART_SOCKET)->rgba;
-    MoTechCvarRegistry *cvars = motech_cvar_registry_create();
-    Test_Check(cvars && motech_cvar_register(cvars, HONORS_EXPANDED_CVAR, "1", 0), "the awards are kept in view");
-    Honors_Bind(cvars);
+    s_locked = 160; /* more columns than the widest window holds */
     Honors_SetSource(&source);
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -3495,9 +3501,12 @@ static void check_awards_locked(const UI_Assets *assets, const MoTechRendererApi
     Test_Check(UI_ScreenOpen(HONORS_OWNER_AWARDS) == MOTECH_OK, "PLAYER AWARDS opens with awards");
     for (int tick = 0; tick < 2 * STEPS_IN; ++tick)
         UI_SceneStep(MENU_STEP, nullptr);
+    Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, 0, 0.0f, 0.0f) == MOTECH_OK && Honors_Step(1.0) == MOTECH_OK, "the strap brings them in");
+    Test_Check(awards_open(), "and they stand");
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
         const float w = sizes[s][0], h = sizes[s][1], cell = h / 222.0f, left = 102.0f * cell, right = w - 20.0f * cell;
         Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && Honors_Step(1.0) == MOTECH_OK, "the page takes the size of the window");
+        int ran_left = 0, ran_right = 0;
         for (int frame = 0; frame < 12; ++frame) {
             int left_side = 0, right_side = 0, large = 0, all = 0;
             reset(-1);
@@ -3516,16 +3525,117 @@ static void check_awards_locked(const UI_Assets *assets, const MoTechRendererApi
             }
             Test_Check(large == 1, "one stands large in the bay");
             Test_Check(all > left_side + right_side, "the others stand on the glass");
-            Test_Check(left_side > 0 && right_side > 0, "and run on under the steel at both sides");
+            /* While the page shifts, the gap between two columns may lie on an end of the glass. */
+            Test_Check(frame > 0 || (right_side > 0 && left_side == 0), "and run on under the steel at the right from the left end");
+            ran_left += left_side;
+            ran_right += right_side;
             if (frame % 4 == 0)
                 Test_Check(UI_ScreenInput(MWUI_IN_NEXT_PAGE, 0, 0.0f, 0.0f) == MOTECH_OK, "the page shifts");
             UI_SceneStep(MENU_STEP, nullptr);
             Test_Check(Honors_Step(MENU_STEP) == MOTECH_OK, "a step is taken");
         }
+        Test_Check(ran_left > 0 && ran_right > 9, "and under that at both sides while the page shifts");
     }
     Honors_SetSource(nullptr);
-    Honors_Bind(nullptr);
-    motech_cvar_registry_destroy(cvars);
+    UI_ScreenReset();
+    UI_SceneClearAll();
+}
+
+/** Where the awards of a picture stand: how many are seen beside the steel, and the left edge of the first of them. */
+typedef struct AwardsSeen {
+    int count;
+    float first;
+} AwardsSeen;
+
+/**
+ * Draws PLAYER AWARDS and finds the awards that are seen, as a picture or as a coin. No coin may lie on steel.
+ * @param assets the assets
+ * @param api the renderer
+ * @param w the width of the window
+ * @param h its height
+ * @return what is seen
+ */
+static AwardsSeen awards_seen(const UI_Assets *assets, const MoTechRendererApi *api, float w, float h)
+{
+    const uint8_t *dark = UI_AssetsImage(assets, "award/0/locked")->rgba, *bar = UI_AssetsImage(assets, UI_ART_CONSOLE_BAR)->rgba;
+    const float cell = h / 222.0f, left = 102.0f * cell, right = w - 20.0f * cell, steel = w - 12.0f * cell;
+    AwardsSeen seen = {.first = INFINITY};
+    HonorsCoin coin;
+    int last_award = -1, bar_at = -1;
+    reset(-1);
+    Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK, "the page draws");
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
+        const Draw *d = &rec.log[i];
+        bar_at = d->pixels == bar ? i : bar_at;
+        if (d->pixels != dark)
+            continue;
+        last_award = i;
+        if (d->dst.x < steel) {
+            ++seen.count;
+            seen.first = fminf(seen.first, d->dst.x);
+        }
+    }
+    Test_Check(bar_at > last_award, "the steel of the right console is drawn over every award");
+    for (int i = 0; Honors_Coin(HONORS_OWNER_AWARDS, w, h, i, &coin); ++i) {
+        /* The picture of the camera is 296 cells wide from 6 left of the page, and the coin stands at HONORS_STAND_MEDAL in it. */
+        const float middle = coin.picture.x0 + (coin.picture.x1 - coin.picture.x0) * (HONORS_STAND_MEDAL.x + 6.0f) / 296.0f;
+        Test_Check(middle - 9.5f * cell > left - 2.0f && middle + 9.5f * cell < right + 2.0f, "no coin lies on steel");
+        if (coin.item >= HONORS_ITEM_AWARD) {
+            ++seen.count;
+            seen.first = fminf(seen.first, middle - 7.0f * cell);
+        }
+    }
+    return seen;
+}
+
+/**
+ * Checks the swap of PLAYER AWARDS at 16:9 and 4:3, with the awards of one row and with more columns: they come from behind the right
+ * steel and are all behind it again before the page lets them go, and the medals stand at the left end of the glass beside them.
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_awards_swap(const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    enum { SLIDE = 24 };
+    static const HonorsSource source = {.count = locked_count, .read = locked_read, .medal = locked_medal};
+    static const float sizes[][2] = {{1920, 1080}, {640, 480}};
+    static const int counts[] = {4, 13};
+    const uint8_t *socket = UI_AssetsImage(assets, UI_ART_SOCKET)->rgba;
+    Honors_SetSource(&source);
+    for (int test = 0; test < 4; ++test) {
+        const float w = sizes[test % 2][0], h = sizes[test % 2][1], cell = h / 222.0f, right = w - 20.0f * cell;
+        s_locked = counts[test / 2];
+        UI_ScreenReset();
+        UI_SceneClearAll();
+        Honors_Enter(HONORS_OWNER_AWARDS);
+        Test_Check(UI_ScreenOpen(HONORS_OWNER_AWARDS) == MOTECH_OK, "PLAYER AWARDS opens");
+        for (int tick = 0; tick < 2 * STEPS_IN; ++tick)
+            UI_SceneStep(MENU_STEP, nullptr);
+        (void)awards_seen(assets, api, w, h);
+        Test_Check(Honors_Step(MENU_STEP) == MOTECH_OK && awards_seen(assets, api, w, h).count == 0, "it starts with the medals alone");
+        for (int way = 1; way >= -1; way -= 2) {
+            AwardsSeen before = awards_seen(assets, api, w, h);
+            Test_Check(UI_ScreenInput(MWUI_IN_OPTIONS, 0, 0.0f, 0.0f) == MOTECH_OK, "the strap is pressed");
+            for (int tick = 1; tick <= SLIDE + 2; ++tick) {
+                UI_SceneStep(MENU_STEP, nullptr);
+                Test_Check(Honors_Step(AWARD_FOLD_SECONDS / SLIDE) == MOTECH_OK, "a step is taken");
+                const AwardsSeen now = awards_seen(assets, api, w, h);
+                Test_Check((now.count - before.count) * way >= 0, "the awards come, or go, and none turns round");
+                Test_Check(!before.count || !now.count || (before.first - now.first) * (float)way > -2.0f, "they slide one way");
+                Test_Check(before.count || !now.count || now.first > right - 80.0f * cell, "the first one is seen beside the right steel");
+                Test_Check(way > 0 || tick < SLIDE - 1 || !now.count, "and they are behind it before the slide ends");
+                before = now;
+            }
+            Test_Check((before.count > 0) == (way > 0), "the strap brings them in and takes them away");
+            float first = INFINITY;
+            for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+                if (rec.log[i].pixels == socket && rec.log[i].dst.x > 90.0f * cell)
+                    first = fminf(first, rec.log[i].dst.x);
+            const float middle = 0.5f * (w + 82.0f * cell) - 2.5f * 28.5f * cell - 7.0f * cell;
+            Test_Check(near(first, way > 0 ? 104.5f * cell : middle, 1.01f), "the medals stand at the left end beside them and in the middle alone");
+        }
+    }
+    Honors_SetSource(nullptr);
     UI_ScreenReset();
     UI_SceneClearAll();
 }
@@ -4366,6 +4476,7 @@ int main(void)
     check_title_prompt(assets, &api);
     check_awards(assets, &api);
     check_awards_locked(assets, &api);
+    check_awards_swap(assets, &api);
     check_honors_doors(assets, &api);
     check_results_words(theme, assets, &api);
     check_results_frame(theme, assets, &api);

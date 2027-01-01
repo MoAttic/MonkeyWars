@@ -5,8 +5,6 @@
 #include "ui/screens/badge_grid.h"
 
 #include <math.h>
-#include <stdlib.h>
-#include <string.h>
 
 /** The most nodes of one item. */
 enum { DRAW_MOST = 2 };
@@ -193,18 +191,31 @@ int BadgeGrid_WayTo(const BadgeGrid *grid, int item) {
 }
 
 /**
- * Puts the cursor on an item.
+ * Puts the cursor on an item and leaves the columns where they stand.
  * @param grid The grid.
  * @param item The item.
  * @return False for an item the grid has not.
  */
-bool BadgeGrid_Select(BadgeGrid *grid, int item) {
+bool BadgeGrid_Point(BadgeGrid *grid, int item) {
     int column = 0, row = 0;
     if (!find_item(grid, item, &column, &row)) {
         return false;
     }
     grid->column = column;
     grid->row = row;
+    return true;
+}
+
+/**
+ * Puts the cursor on an item.
+ * @param grid The grid.
+ * @param item The item.
+ * @return False for an item the grid has not.
+ */
+bool BadgeGrid_Select(BadgeGrid *grid, int item) {
+    if (!BadgeGrid_Point(grid, item)) {
+        return false;
+    }
     reveal(grid);
     return true;
 }
@@ -267,57 +278,6 @@ bool BadgeGrid_Page(BadgeGrid *grid, int columns) {
 }
 
 /**
- * Slides a grid that scrolls until the glass shows a column as well as that of the cursor.
- * @param grid The grid.
- * @param column The column.
- * @param seconds How long the slide takes.
- * @return Whether it slides.
- */
-bool BadgeGrid_Bring(BadgeGrid *grid, int column, double seconds) {
-    if (!BadgeGrid_Scrolls(grid)) {
-        return false;
-    }
-    const int to = (int)lroundf(grid->shift.to), along = wrapped(grid, column - to);
-    if (along < grid->shown) {
-        return false;
-    }
-    const int cursor = wrapped(grid, grid->column - to), right = along - grid->shown + 1, left = grid->columns - along;
-    if (right <= cursor) {
-        grid_shift_slide(&grid->shift, right, seconds);
-        return true;
-    }
-    if (cursor + left < grid->shown) {
-        grid_shift_slide(&grid->shift, -left, seconds);
-        return true;
-    }
-    return false;
-}
-
-/**
- * Slides a grid that scrolls until the glass shows its first columns alone, by the shortest way.
- * @param grid The grid.
- * @param kept How many columns those are.
- * @param seconds How long the slide takes.
- */
-void BadgeGrid_Home(BadgeGrid *grid, int kept, double seconds) {
-    if (!BadgeGrid_Scrolls(grid)) {
-        return;
-    }
-    const int first = wrapped(grid, (int)lroundf(grid->shift.to)), last = kept > grid->shown ? kept - grid->shown : 0;
-    int best = grid->columns;
-    for (int start = 0; start <= last; start++) {
-        const int way = grid_shift_way(wrapped(grid, start - first), grid->columns);
-        const bool holds = grid->column >= start && grid->column < start + grid->shown;
-        if (holds && abs(way) < abs(best)) {
-            best = way;
-        }
-    }
-    if (best != grid->columns) {
-        grid_shift_slide(&grid->shift, best, seconds);
-    }
-}
-
-/**
  * Ends the shift where it goes, in the first round of the ring.
  * @param grid The grid.
  */
@@ -369,79 +329,162 @@ static void add(GridNodes *nodes, MwuiNode node) {
     }
 }
 
-/** The glass a grid is laid out on and where the first column in view stands on it, in cells. */
-typedef struct GridPlace {
-    float left, right, x;
-} GridPlace;
+/** The glass a grid is laid out on, in cells. */
+typedef struct GridGlass {
+    float left, right;
+} GridGlass;
+
+/** Everything that stays alike for all badges of a grid while it is built. */
+typedef struct GridBuild {
+    const BadgeGrid *grid;
+    const BadgeGridLook *look;
+    GridGlass glass;
+    int first_id; /* of the button of item 0 */
+    bool cut;     /* a picture may reach past the glass */
+    BadgeGridDraw draw;
+    void *user;
+} GridBuild;
+
+/** One badge of a grid while it is built. */
+typedef struct GridSpot {
+    int column, row; /* the column is counted on past the end of the ring */
+    float x;
+    bool stands; /* a part of it at least is on the glass, so it takes a press */
+} GridSpot;
 
 /**
- * Finds how far the columns of a grid that folds stand from their places.
+ * Counts the columns of a grid the glass shows whole.
  * @param grid The grid.
- * @param look Its layout.
- * @param place Where it stands.
- * @param fold How far its later columns have come out.
- * @param column The column, counted on past the end of the ring.
- * @return The cells to the right, 0 for no fold.
+ * @return All of them for a grid that fits.
  */
-static float fold_offset(const BadgeGrid *grid, const BadgeGridLook *look, GridPlace place, const BadgeGridFold *fold, int column) {
-    if (fold == nullptr || fold->open >= 1.0f) {
-        return 0.0f;
-    }
-    const float shut = 1.0f - fold->open;
-    if (wrapped(grid, column) < fold->kept) {
-        const int alone = fold->kept < grid->shown ? fold->kept : grid->shown;
-        const float whole = look->pitch_x * (float)alone - (look->pitch_x - look->side);
-        return shut * (place.left + 0.5f * (place.right - place.left - whole) - place.x);
-    }
-    /* A later column stands after the first ones or, round the ring, before them, and hides behind the steel of that side. */
-    const int along = column - (int)lroundf(grid->shift.to);
-    if (along >= fold->kept) {
-        return shut * fmaxf(place.right - (place.x + look->pitch_x * (float)fold->kept), 0.0f);
-    }
-    return along < 0 ? shut * fminf(place.left - look->side - (place.x - look->pitch_x), 0.0f) : 0.0f;
+static int columns_shown(const BadgeGrid *grid) {
+    return BadgeGrid_Scrolls(grid) ? grid->shown : grid->columns;
 }
 
-/** One column of a grid while it is built. */
-typedef struct GridColumn {
-    int column; /* counted on past the end of the ring */
-    float x;
-    bool stands; /* a part of it at least is on the glass, so its badges take a press */
-    bool cut;    /* its pictures may reach past the glass */
-} GridColumn;
-
 /**
- * Adds the badges of a column, the light behind the one under the cursor and their buttons.
- * @param nodes The nodes.
+ * Finds where the first column in view stands in a grid that is in the middle of the glass.
  * @param grid The grid.
  * @param look Its layout.
- * @param first_id The id of the button of item 0.
- * @param at The column.
- * @param draw Draws an item.
- * @param user Handed to draw.
+ * @param glass The glass.
+ * @return The left edge of that column.
  */
-static void add_column(GridNodes *nodes, const BadgeGrid *grid, const BadgeGridLook *look, int first_id, GridColumn at, BadgeGridDraw draw,
-                       void *user) {
-    const bool scrolls = BadgeGrid_Scrolls(grid), under = wrapped(grid, at.column) == grid->column;
-    for (int row = 0; row < look->rows; row++) {
-        const int item = BadgeGrid_At(grid, at.column, row);
-        if (item == BADGE_GRID_NONE) {
-            continue;
-        }
-        const MwuiCells box = {at.x, look->y + look->pitch_y * (float)row, look->side, look->side};
-        if (at.stands && under && row == grid->row) {
-            add(nodes, (MwuiNode){.kind = MWUI_FILL, .glow = look->glow, .lights = MWUI_LIGHTS_ALWAYS, .cut = at.cut, .cells = box});
-        }
-        MwuiNode drawn[DRAW_MOST];
-        const int parts = draw(user, item, box, drawn);
-        for (int i = 0; i < parts; i++) {
-            drawn[i].cut = at.cut;
-            add(nodes, drawn[i]);
-        }
-        if (!at.stands) {
-            continue;
-        }
-        add(nodes, (MwuiNode){.kind = MWUI_BUTTON, .id = first_id + item, .bare = 1, .wheels = 1, .swipes = scrolls,
+static float middle_of(const BadgeGrid *grid, const BadgeGridLook *look, GridGlass glass) {
+    const int shown = columns_shown(grid);
+    const float whole = look->pitch_x * (float)shown - (look->pitch_x - look->side);
+    return glass.left + 0.5f * (glass.right - glass.left - whole);
+}
+
+/**
+ * Tells whether a badge has a part on the glass.
+ * @param build The grid.
+ * @param x The left edge of its box.
+ * @return True for one that is seen.
+ */
+static bool on_glass(const GridBuild *build, float x) {
+    return x < build->glass.right && x + build->look->side > build->glass.left;
+}
+
+/**
+ * Adds a badge, the light behind the one under the cursor and its button.
+ * @param nodes The nodes.
+ * @param build The grid.
+ * @param at The badge. A place with no item adds nothing.
+ */
+static void add_badge(GridNodes *nodes, const GridBuild *build, GridSpot at) {
+    const BadgeGrid *grid = build->grid;
+    const BadgeGridLook *look = build->look;
+    const int item = BadgeGrid_At(grid, at.column, at.row);
+    if (item == BADGE_GRID_NONE) {
+        return;
+    }
+    const bool under = wrapped(grid, at.column) == grid->column && at.row == grid->row;
+    const MwuiCells box = {at.x, look->y + look->pitch_y * (float)at.row, look->side, look->side};
+    if (at.stands && under) {
+        add(nodes, (MwuiNode){.kind = MWUI_FILL, .glow = look->glow, .lights = MWUI_LIGHTS_ALWAYS, .cut = build->cut, .cells = box});
+    }
+    MwuiNode drawn[DRAW_MOST];
+    const int parts = build->draw(build->user, item, box, drawn);
+    for (int i = 0; i < parts; i++) {
+        drawn[i].cut = build->cut;
+        add(nodes, drawn[i]);
+    }
+    if (at.stands) {
+        add(nodes, (MwuiNode){.kind = MWUI_BUTTON, .id = build->first_id + item, .bare = 1, .wheels = 1, .swipes = BadgeGrid_Scrolls(grid),
                               .say = MWUI_SAY_STRAP, .step = &nodes->step, .cells = box});
+    }
+}
+
+/**
+ * Adds the badges of a grid that is in its place, which may shift.
+ * @param nodes The nodes.
+ * @param build The grid.
+ * @param x Where its first column in view stands.
+ */
+static void add_standing(GridNodes *nodes, const GridBuild *build, float x) {
+    const BadgeGrid *grid = build->grid;
+    const bool scrolls = BadgeGrid_Scrolls(grid);
+    const int past = scrolls ? 1 : 0; /* the columns that run on behind the steel of each side */
+    const int shown = columns_shown(grid);
+    const float from = scrolls ? grid_shift_at(&grid->shift) : 0.0f;
+    const int first = (int)(floorf(from)) - past, last = (int)(ceilf(from + (float)shown)) + past;
+    for (int column = first; column < last; column++) {
+        const float along = (float)column - from, column_x = x + build->look->pitch_x * along;
+        const bool stands = along > -1.0f && along < (float)shown && on_glass(build, column_x);
+        for (int row = 0; row < build->look->rows; row++) {
+            add_badge(nodes, build, (GridSpot){column, row, column_x, stands});
+        }
+    }
+}
+
+/**
+ * Finds the first column that holds an item another grid has not.
+ * @param grid The grid.
+ * @param alone The other grid.
+ * @return The column, or the number of columns when there is none.
+ */
+static int first_added(const BadgeGrid *grid, const BadgeGrid *alone) {
+    for (int column = 0; column < grid->columns; column++) {
+        for (int row = 0; row < BADGE_GRID_ROWS; row++) {
+            int own_column = 0, own_row = 0;
+            const int item = BadgeGrid_At(grid, column, row);
+            if (item != BADGE_GRID_NONE && !find_item(alone, item, &own_column, &own_row)) {
+                return column;
+            }
+        }
+    }
+    return grid->columns;
+}
+
+/**
+ * Adds the badges of a grid that folds. Each item that is always there moves between its two places. All others on the glass are
+ * one sheet, which stands past the right steel when the fold is shut. So is a second picture of an item, which a ring shows behind
+ * its last column, and it takes no press.
+ * @param nodes The nodes.
+ * @param build The grid, which has no shift under way.
+ * @param fold How far its later items have come out.
+ */
+static void add_folding(GridNodes *nodes, const GridBuild *build, const BadgeGridFold *fold) {
+    const BadgeGrid *grid = build->grid, *alone = fold->alone;
+    const BadgeGridLook *look = build->look;
+    const float open = fold->open, shut = 1.0f - open;
+    const int first = (int)lroundf(grid->shift.to);
+    const int last = BadgeGrid_Scrolls(grid) ? first + grid->shown + 1 : grid->columns;
+    const int added = first_added(grid, alone), lead = added > first ? added - first : 0; /* the left end of the sheet */
+    const float alone_x = middle_of(alone, look, build->glass) - look->pitch_x * grid_shift_at(&alone->shift);
+    const float away = build->glass.right + look->side - (build->glass.left + look->pitch_x * (float)lead);
+    for (int column = 0; column < (last > grid->columns ? last : grid->columns); column++) {
+        const float place = build->glass.left + look->pitch_x * (float)(column - first);
+        const bool once = column < grid->columns, in_view = column >= first && column < last;
+        for (int row = 0; row < look->rows; row++) {
+            int own_column = 0, own_row = 0;
+            const bool stays = once && find_item(alone, BadgeGrid_At(grid, column, row), &own_column, &own_row);
+            if (!stays && !in_view) {
+                continue;
+            }
+            const float from = stays ? alone_x + look->pitch_x * (float)own_column : place + away;
+            const float x = open * place + shut * from;
+            add_badge(nodes, build, (GridSpot){column, row, x, once && on_glass(build, x)});
+        }
     }
 }
 
@@ -452,7 +495,7 @@ static void add_column(GridNodes *nodes, const BadgeGrid *grid, const BadgeGridL
  * @param ids Its ids.
  * @param left The left end of the glass.
  * @param width The width of the glass.
- * @param fold How far its later columns have come out, or nullptr.
+ * @param fold How far its later items have come out, or nullptr.
  * @param draw Draws an item.
  * @param user Handed to draw.
  * @return A page, valid until the next build.
@@ -460,24 +503,18 @@ static void add_column(GridNodes *nodes, const BadgeGrid *grid, const BadgeGridL
 MwuiNode BadgeGrid_Build(const BadgeGrid *grid, const BadgeGridLook *look, const BadgeGridIds *ids, float left, float width,
                          const BadgeGridFold *fold, BadgeGridDraw draw, void *user) {
     static GridNodes nodes;
-    const bool scrolls = BadgeGrid_Scrolls(grid), folds = fold != nullptr && fold->open < 1.0f;
-    const bool cut = scrolls || folds; /* a picture may reach past the glass */
-    const int past = scrolls ? 1 : 0; /* the columns that run on behind the steel of each side */
-    const int shown = scrolls ? grid->shown : grid->columns;
-    const float from = scrolls ? grid_shift_at(&grid->shift) : 0.0f;
-    const float whole = look->pitch_x * (float)shown - (look->pitch_x - look->side);
-    const float x = left + 0.5f * (width - whole);
-    const GridPlace place = {left, left + width, x};
-    const int first = (int)(floorf(from)) - past, last = (int)(ceilf(from + (float)shown)) + past;
+    const bool folds = fold != nullptr && fold->open < 1.0f;
+    const GridGlass glass = {left, left + width};
+    const GridBuild build = {.grid = grid, .look = look, .glass = glass, .first_id = ids->first,
+                             .cut = BadgeGrid_Scrolls(grid) || folds, .draw = draw, .user = user};
+    const float x = fold != nullptr ? left : middle_of(grid, look, glass);
 
     nodes.count = 0;
     nodes.step = (MwuiStep){.right = ids->right, .left = ids->left, .up = ids->up, .down = ids->down};
-    for (int column = first; column < last; column++) {
-        const float along = (float)column - from;
-        const float column_x = x + look->pitch_x * along + fold_offset(grid, look, place, fold, column);
-        const bool in_view = along > -1.0f && along < (float)shown;
-        const bool on_glass = column_x < place.right && column_x + look->side > place.left;
-        add_column(&nodes, grid, look, ids->first, (GridColumn){column, column_x, in_view && on_glass, cut}, draw, user);
+    if (folds) {
+        add_folding(&nodes, &build, fold);
+    } else {
+        add_standing(&nodes, &build, x);
     }
     /* A direction moves the focus to a button with no area, so the page hears it and no pointer finds it. */
     const int ways[] = {ids->left, ids->right, ids->up, ids->down};

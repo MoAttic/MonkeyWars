@@ -2483,7 +2483,6 @@ static bool paks_open(void) {
     const int climbs = TrialsFlow_Boot(shelf, motech_engine_fs(engine));
     if (climbs != MOTECH_OK)
         (void)fprintf(stderr, "trials: the maps of the packs are not read: %s\n", motech_status_name(climbs));
-    Honors_Bind(motech_engine_cvars(engine));
     char profiles[INST_PATH];
     int kept = MOTECH_ERR_INVALID;
     if (snprintf(profiles, sizeof profiles, "%s/achievements", user_dir) < (int)sizeof profiles)
@@ -2580,7 +2579,6 @@ static int engine_teardown(bool window, bool booted, int result) {
     Observer_Close(); /* writes its unlocks while the disk and the memory of the game are there */
     TrialsFlow_Shutdown();
     Awards_Shutdown();
-    Honors_Bind(nullptr);
     if (!CL_CaptureClose())
         result = EXIT_RUNTIME;
     Sys_FrameReconcileSet(nullptr, nullptr);

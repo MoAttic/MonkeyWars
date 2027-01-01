@@ -44,17 +44,15 @@ static struct Page {
     BadgesPlayer shown;
     int awards;
     bool open;      /* the awards of the port are in view or on their way in */
-    GridShift fold; /* how far they have come, from 0 behind the steel to 1 in their place */
-    double turned;  /* how long the badges have turned, AWARD_TURN_NONE while they stand */
-    BadgeGrid grid;
+    GridShift fold; /* how far they have come, from 0 behind the steel to 1 in their places */
+    BadgeGrid classic, all; /* the medals alone, and the medals with the awards */
     bool glows[HONORS_ITEMS_MOST]; /* what was earned since the last visit, until the cursor reaches it */
     HonorsCareerView career;
     bool waits; /* the fighter of CAREER STATS still loads */
     Turning turning[HONORS_ITEMS_MOST];
     int turning_count;
-} s_page = {.turned = AWARD_TURN_NONE};
+} s_page;
 
-static MoTechCvarRegistry *s_cvars;
 static HonorsSource s_source;
 
 /**
@@ -63,14 +61,6 @@ static HonorsSource s_source;
  */
 void Honors_SetSource(const HonorsSource *source) {
     s_source = source != nullptr ? *source : (HonorsSource){0};
-}
-
-/**
- * Binds the settings.
- * @param cvars The registry, or nullptr to let it go.
- */
-void Honors_Bind(MoTechCvarRegistry *cvars) {
-    s_cvars = cvars;
 }
 
 /* ---- the hub, owner 20053 ------------------------------------------------------------------------------------------- */
@@ -189,6 +179,59 @@ static void read_career(void) {
     if (s_source.career != nullptr) {
         s_source.career(&view->career);
     }
+}
+
+/* ---- the two grids of PLAYER AWARDS --------------------------------------------------------------------------------- */
+
+/**
+ * Tells whether the awards of the port are on their way in or out.
+ * @return False while they stand.
+ */
+static bool folding(void) {
+    return s_page.fold.at < grid_shift_length(&s_page.fold);
+}
+
+/**
+ * Tells how far the awards of the port have come.
+ * @return 0 behind the steel to 1 in their places.
+ */
+static float fold_open(void) {
+    if (folding()) {
+        return grid_shift_at(&s_page.fold);
+    }
+    return s_page.open ? 1.0f : 0.0f;
+}
+
+/**
+ * Tells whether the page shows the awards of the port, in their places or on their way.
+ * @return False with the medals alone.
+ */
+static bool unfolded(void) {
+    return s_page.open || folding();
+}
+
+/**
+ * Finds the grid the page draws.
+ * @return That of all badges until the awards are gone.
+ */
+static BadgeGrid *drawn_grid(void) {
+    return unfolded() ? &s_page.all : &s_page.classic;
+}
+
+/**
+ * Finds the grid the cursor moves on. It leaves the awards as soon as they are sent away.
+ * @return The grid.
+ */
+static BadgeGrid *cursor_grid(void) {
+    return s_page.open ? &s_page.all : &s_page.classic;
+}
+
+/**
+ * Finds the badge under the cursor.
+ * @return The item, or BADGE_GRID_NONE.
+ */
+static int under_cursor(void) {
+    return BadgeGrid_Under(cursor_grid());
 }
 
 /* ---- the steel of both pages ---------------------------------------------------------------------------------------- */
@@ -339,31 +382,51 @@ static bool item_glows(int item) {
 }
 
 /**
- * Finds the column of an item.
+ * Tells whether a badge has its coin already. A ring may show a badge twice, and the game moves one coin for each.
  * @param item The item.
- * @return The column of the ring.
+ * @return True for one that is noted.
  */
-static int column_of(int item) {
-    return is_medal(item) ? AwardSlots_Own(item).column : AwardSlots_Award(item - HONORS_ITEM_AWARD).column;
+static bool has_coin(int item) {
+    for (int i = 0; i < s_page.turning_count; i++) {
+        if (s_page.turning[i].item == item) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /**
  * Notes a badge that turns, whose coin the game draws in place of its picture. The game draws over the steel, so a badge that is
- * not whole on the glass stays flat.
+ * not whole on the glass has none.
  * @param glass The glass.
  * @param item The item.
  * @param at The box around the badge.
- * @return False for a badge that is drawn flat.
+ * @return False for a badge that the page draws.
  */
 static bool turns_there(const Glass *glass, int item, MwuiCells at) {
-    const int column = column_of(item);
+    const float open = fold_open();
     const bool whole = at.x >= glass->left && at.x + at.w <= glass->right;
-    if (!whole || !award_turns(s_page.turned, column) || s_page.turning_count == HONORS_ITEMS_MOST) {
+    if (!whole || !award_turns(open) || s_page.turning_count == HONORS_ITEMS_MOST || has_coin(item)) {
         return false;
     }
-    s_page.turning[s_page.turning_count++] = (Turning){
-        .item = item, .at = {at.x + 0.5f * at.w, at.y + 0.5f * at.h}, .angle = award_turn_angle(s_page.turned, column)};
+    s_page.turning[s_page.turning_count++] =
+        (Turning){.item = item, .at = {at.x + 0.5f * at.w, at.y + 0.5f * at.h}, .angle = award_turn_angle(open)};
     return true;
+}
+
+/**
+ * Builds the picture of a badge with no coin: as narrow as a coin of its angle looks, so it turns with the others under the steel.
+ * @param key The image key.
+ * @param at The box around the badge.
+ * @return The node.
+ */
+static MwuiNode flat_badge(const char *key, MwuiCells at) {
+    static constexpr float RADIANS = 0.017453293f;
+    MwuiNode node = badge_picture(key, at, BADGE_SIDE);
+    const float wide = BADGE_SIDE * fabsf(cosf(RADIANS * award_turn_angle(fold_open())));
+    node.cells.x += 0.5f * (BADGE_SIDE - wide);
+    node.cells.w = wide;
+    return node;
 }
 
 /**
@@ -384,7 +447,7 @@ static int draw_award(void *user, int item, MwuiCells at, MwuiNode *out) {
         out[count++] = badge_picture(HONORS_GLOW_KEY, at, GLOW_SIDE);
     }
     if (!turns_there(user, item, at)) {
-        out[count++] = badge_picture(key, at, BADGE_SIDE);
+        out[count++] = flat_badge(key, at);
     }
     return count;
 }
@@ -398,7 +461,7 @@ static void find_new(bool *left, bool *right) {
     *left = false;
     *right = false;
     for (int item = 0; item < HONORS_ITEM_AWARD + s_page.awards; item++) {
-        const int way = item_glows(item) ? BadgeGrid_WayTo(&s_page.grid, item) : 0;
+        const int way = item_glows(item) ? BadgeGrid_WayTo(drawn_grid(), item) : 0;
         *left = *left || way < 0;
         *right = *right || way > 0;
     }
@@ -410,10 +473,12 @@ static void find_new(bool *left, bool *right) {
  * @return How many there are.
  */
 static int build_arrows(MwuiNode nodes[SCROLL_ARROWS_NODES]) {
-    if (!BadgeGrid_Scrolls(&s_page.grid)) {
+    if (!BadgeGrid_Scrolls(drawn_grid())) {
         return 0;
     }
-    ScrollArrows arrows = {.steel = {SCROLL_ARROWS_CONSOLE_LEFT, SCROLL_ARROWS_BAR}, .room = SCROLL_ARROWS_ROOM,
+    /* The first picture of a grid that starts at the left end of the glass is nearest to a tab. */
+    const float room = k_honors_widen.left + 0.5f * (k_look.side - BADGE_SIDE) - SCROLL_ARROWS_CONSOLE_LEFT;
+    ScrollArrows arrows = {.steel = {SCROLL_ARROWS_CONSOLE_LEFT, SCROLL_ARROWS_BAR}, .room = room,
                            .id = {HONORS_ID_PREV_PAGE, HONORS_ID_NEXT_PAGE},
                            .say = MWUI_SAY_SHIFT};
     find_new(&arrows.calls[SCROLL_ARROW_LEFT], &arrows.calls[SCROLL_ARROW_RIGHT]);
@@ -428,7 +493,7 @@ static int build_arrows(MwuiNode nodes[SCROLL_ARROWS_NODES]) {
  */
 static int build_track(MwuiNode nodes[3], Glass glass) {
     static constexpr float TRACK_Y = 199.0f, TRACK_H = 1.0f, TRACK_SHARE = 0.33f, SHOWN_LEAST = 0.01f;
-    const BadgeGrid *grid = &s_page.grid;
+    const BadgeGrid *grid = drawn_grid();
     if (!BadgeGrid_Scrolls(grid)) {
         return 0;
     }
@@ -515,7 +580,7 @@ static constexpr float LOCKED_SIDE = 36.0f;
  */
 static MwuiNode build_badge_bay(void) {
     static MwuiNode nodes[4];
-    const int item = BadgeGrid_Under(&s_page.grid);
+    const int item = under_cursor();
     const char *open = item != BADGE_GRID_NONE && !item_held(item) ? item_picture(item) : nullptr;
     int count = 0;
     nodes[count++] = k_upper_bay[0];
@@ -539,7 +604,7 @@ static MwuiNode build_goal_bay(void) {
     static const char k_locked_words[] = "NOT EARNED YET";
     static constexpr float GOAL_Y = 136.0f, GOAL_PITCH = 11.0f, OWNER_Y = 173.0f, DAY_Y = 189.0f;
     static MwuiNode nodes[LINES_GOAL + 3];
-    const int item = BadgeGrid_Under(&s_page.grid);
+    const int item = under_cursor();
     const HonorsWhen when = item_when(item);
     HonorsAward award;
     const char *goal = nullptr, *owner = "RAGE WARS", *progress = "";
@@ -580,14 +645,6 @@ static MwuiNode build_goal_bay(void) {
 }
 
 /**
- * Tells whether the grid holds the awards of the port, in their place or on their way.
- * @return False with the medals alone.
- */
-static bool unfolded(void) {
-    return s_page.open || grid_shift_at(&s_page.fold) > 0.0f;
-}
-
-/**
  * Tells whether a new award waits out of view.
  * @return True for one the strap leads to.
  */
@@ -612,12 +669,17 @@ static MwuiNode build_strap(void) {
 }
 
 /**
- * Lays the items out on the glass.
+ * Lays the items of both grids out on the glass. The grid of all badges takes another width once its awards stand.
  * @param glass The glass.
  */
 static void lay_out(Glass glass) {
-    AwardSlots_Fill(&s_page.grid, unfolded() ? s_page.awards : 0);
-    BadgeGrid_Fit(&s_page.grid, BadgeGrid_Room(&k_look, glass.right - glass.left));
+    const int room = BadgeGrid_Room(&k_look, glass.right - glass.left);
+    AwardSlots_FillClassic(&s_page.classic);
+    BadgeGrid_Fit(&s_page.classic, room);
+    AwardSlots_FillAll(&s_page.all, s_page.awards);
+    if (!folding()) {
+        BadgeGrid_Fit(&s_page.all, room);
+    }
 }
 
 /**
@@ -634,7 +696,7 @@ static const MwuiNode *build_awards(void *state, int *focus_id) {
     }
     Glass glass = glass_now();
     const float wide = glass.right - glass.left;
-    const BadgeGridFold fold = {.kept = AWARD_SLOTS_COLUMNS, .open = grid_shift_at(&s_page.fold)};
+    const BadgeGridFold fold = {.alone = &s_page.classic, .open = fold_open()};
 
     s_picture_count = 0;
     s_page.turning_count = 0;
@@ -642,15 +704,14 @@ static const MwuiNode *build_awards(void *state, int *focus_id) {
     int count = 0;
     pages[count++] = k_awards_glass_page;
     /* The steel stands over the grid and the tabs, and hides the columns that run on past the glass. */
-    pages[count++] = BadgeGrid_Build(&s_page.grid, &k_look, &k_ids, glass.left, wide, unfolded() ? &fold : nullptr, draw_award,
-                                     &glass);
+    pages[count++] = BadgeGrid_Build(drawn_grid(), &k_look, &k_ids, glass.left, wide, unfolded() ? &fold : nullptr, draw_award, &glass);
     pages[count++] = (MwuiNode){.kind = MWUI_PAGE, .children = arrows, .child_count = build_arrows(arrows)};
     count += build_steel(&pages[count]);
     pages[count++] = build_strap();
     pages[count++] = build_badge_bay();
     pages[count++] = build_goal_bay();
     pages[count++] = (MwuiNode){.kind = MWUI_PAGE, .children = track, .child_count = build_track(track, glass)};
-    const int item = BadgeGrid_Under(&s_page.grid);
+    const int item = under_cursor();
     Com_Text(s_lines[LINE_CAPTION], sizeof s_lines[LINE_CAPTION], "%c%s", MWUI_LITERAL_PREFIX, item_name(item));
     caption = (MwuiNode)PAGE_WORDS(s_lines[LINE_CAPTION], UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, glass.left, 204,
                                    glass.right - glass.left, 9);
@@ -708,48 +769,38 @@ int Honors_Fighter(void) {
 
 /** Puts out the light of the badge under the cursor. */
 static void reach_badge(void) {
-    const int item = BadgeGrid_Under(&s_page.grid);
+    const int item = under_cursor();
     if (item != BADGE_GRID_NONE) {
         s_page.glows[item] = false;
     }
 }
 
 /**
- * Slides the awards of the port in or out and keeps that choice. Every badge turns once as they come in. A cursor on one that
- * leaves goes to the nearest medal.
- * @return MOTECH_OK, MOTECH_ERR_CONTRACT with no settings bound, or why the setting refuses.
+ * Slides the awards of the port in or out. Every badge turns once on the way. A cursor on one that leaves goes to the nearest medal.
+ * A program with the medals alone has nothing to slide.
  */
-static int toggle_awards(void) {
+static void toggle_awards(void) {
+    BadgeGrid *classic = &s_page.classic, *all = &s_page.all;
     if (s_page.awards == 0) {
-        return MOTECH_OK;
+        return;
     }
-    const bool open = !s_page.open;
-    if (s_cvars == nullptr) {
-        return MOTECH_ERR_CONTRACT;
-    }
-    const int status = motech_cvar_set(s_cvars, HONORS_EXPANDED_CVAR, open ? "1" : "0");
-    if (status != MOTECH_OK) {
-        return status;
-    }
-    BadgeGrid *grid = &s_page.grid;
-    if (!unfolded()) {
-        BadgeGrid_Settle(grid);
-    }
-    s_page.open = open;
-    grid_shift_slide(&s_page.fold, open ? 1 : -1, AWARD_FOLD_SECONDS);
-    if (open) {
-        lay_out(glass_now());
-        (void)BadgeGrid_Bring(grid, AWARD_SLOTS_COLUMNS, AWARD_FOLD_SECONDS); /* a wide glass shows it */
-        s_page.turned = 0.0;
-    } else {
-        const int item = BadgeGrid_Under(grid);
-        if (item >= HONORS_ITEM_AWARD) {
-            (void)BadgeGrid_Select(grid, AWARD_SLOTS_COLUMNS * (grid->row + 1) - 1); /* the last medal of its row */
+    const bool gone = !unfolded();
+    s_page.open = !s_page.open;
+    if (s_page.open) {
+        (void)BadgeGrid_Point(all, BadgeGrid_Under(classic)); /* the grid has every medal */
+        if (gone) {
+            all->shift = grid_shift_rest();
+            BadgeGrid_Fit(all, classic->shown);
         }
-        BadgeGrid_Home(grid, AWARD_SLOTS_COLUMNS, AWARD_FOLD_SECONDS);
+    } else {
+        const int item = BadgeGrid_Under(all);
+        const int medal = is_medal(item) ? item : AwardSlots_Nearest((AwardSlot){all->column, all->row});
+        (void)BadgeGrid_Point(all, medal);
+        (void)BadgeGrid_Select(classic, medal);
+        BadgeGrid_Settle(classic);
     }
-    (void)grid_shift_take_sound(&grid->shift); /* the strap is heard */
-    return MOTECH_OK;
+    BadgeGrid_Settle(all); /* only the fold moves the badges */
+    grid_shift_slide(&s_page.fold, s_page.open ? 1 : -1, AWARD_FOLD_SECONDS);
 }
 
 /**
@@ -757,13 +808,24 @@ static int toggle_awards(void) {
  * @return Whether anything was on its way.
  */
 static bool finish_motion(void) {
-    const bool folds = s_page.fold.at < grid_shift_length(&s_page.fold), moves = folds || s_page.turned != AWARD_TURN_NONE;
-    s_page.turned = AWARD_TURN_NONE;
+    const bool moves = folding();
     s_page.fold.at = grid_shift_length(&s_page.fold);
-    if (folds) {
-        BadgeGrid_Settle(&s_page.grid);
-    }
     return moves;
+}
+
+/**
+ * Keeps both grids together after the cursor moved while the awards slide. On the way out the light follows it among the medals. A
+ * page that turns on the way in ends that way.
+ */
+static void join_grids(void) {
+    if (!folding()) {
+        return;
+    }
+    if (!s_page.open) {
+        (void)BadgeGrid_Point(&s_page.all, BadgeGrid_Under(&s_page.classic)); /* the grid has every medal */
+    } else if (s_page.all.shift.at < grid_shift_length(&s_page.all.shift)) {
+        (void)finish_motion();
+    }
 }
 
 /**
@@ -771,7 +833,7 @@ static bool finish_motion(void) {
  * @param id The row the focus went to.
  */
 static void follow_focus(int id) {
-    BadgeGrid *grid = &s_page.grid;
+    BadgeGrid *grid = cursor_grid();
     switch (id) {
     case HONORS_ID_LEFT:
     case HONORS_ID_RIGHT:
@@ -790,20 +852,21 @@ static void follow_focus(int id) {
 /**
  * Presses a row of PLAYER AWARDS.
  * @param id The row.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a row the page has not, or the refusal of the strap.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a row the page has not.
  */
 static int press_badge(int id) {
     if (id == HONORS_ID_PREV_PAGE || id == HONORS_ID_NEXT_PAGE) {
-        (void)BadgeGrid_Page(&s_page.grid, id == HONORS_ID_NEXT_PAGE ? 1 : -1);
+        (void)BadgeGrid_Page(cursor_grid(), id == HONORS_ID_NEXT_PAGE ? 1 : -1);
         return MOTECH_OK;
     }
     if (id == HONORS_ID_STRAP) {
-        return toggle_awards();
+        toggle_awards();
+        return MOTECH_OK;
     }
     if (id < HONORS_ID_ITEM_FIRST) {
         return MOTECH_ERR_NOT_FOUND;
     }
-    (void)BadgeGrid_Select(&s_page.grid, id - HONORS_ID_ITEM_FIRST); /* a badge that just slid out leaves the cursor */
+    (void)BadgeGrid_Select(cursor_grid(), id - HONORS_ID_ITEM_FIRST); /* a badge that slides out leaves the cursor */
     return MOTECH_OK;
 }
 
@@ -816,10 +879,10 @@ static int act_on_grid(const MwuiAction *action) {
     int status = MOTECH_OK;
     switch (action->kind) {
     case MWUI_ACT_PAGE:
-        (void)BadgeGrid_Page(&s_page.grid, action->delta); /* a grid that fits stays */
+        (void)BadgeGrid_Page(cursor_grid(), action->delta); /* a grid that fits stays */
         break;
     case MWUI_ACT_ADJUST: /* a wheel up and a swipe to the right show the page before */
-        (void)BadgeGrid_Page(&s_page.grid, action->delta > 0 ? -1 : 1);
+        (void)BadgeGrid_Page(cursor_grid(), action->delta > 0 ? -1 : 1);
         break;
     case MWUI_ACT_FOCUS:
         follow_focus(action->id);
@@ -833,8 +896,9 @@ static int act_on_grid(const MwuiAction *action) {
     default:
         return MOTECH_OK;
     }
+    join_grids();
     reach_badge();
-    if (grid_shift_take_sound(&s_page.grid.shift)) {
+    if (grid_shift_take_sound(&cursor_grid()->shift)) {
         UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_SHIFT);
     }
     return status == MOTECH_OK ? UI_ScreenRefresh(HONORS_OWNER_AWARDS) : status;
@@ -877,20 +941,11 @@ static void light_new(void) {
 }
 
 /**
- * Reads the choice the setting keeps.
- * @return True with the awards of the port in view.
- */
-static bool kept_open(void) {
-    const MoTechCvar *kept = s_cvars != nullptr ? motech_cvar_find(s_cvars, HONORS_EXPANDED_CVAR) : nullptr;
-    return kept != nullptr && kept->integer != 0;
-}
-
-/**
- * Puts a page at its start. The cursor of PLAYER AWARDS starts on the first medal.
+ * Puts a page at its start. PLAYER AWARDS always starts with the medals alone and the cursor on the first of them.
  * @param owner The page.
  */
 void Honors_Enter(int owner) {
-    s_page = (struct Page){.fold = grid_shift_rest(), .turned = AWARD_TURN_NONE};
+    s_page = (struct Page){.fold = grid_shift_rest(), .classic.shift = grid_shift_rest(), .all.shift = grid_shift_rest()};
     if (read_player() != MOTECH_OK) {
         return; /* the build of the page refuses that player and is named there */
     }
@@ -898,33 +953,20 @@ void Honors_Enter(int owner) {
         read_career(); /* the build reads it again */
         return;
     }
-    s_page.open = s_page.awards > 0 && kept_open();
-    s_page.fold.from = s_page.fold.to = s_page.open ? 1.0f : 0.0f;
-    AwardSlots_Fill(&s_page.grid, s_page.open ? s_page.awards : 0);
-    s_page.grid.shown = s_page.grid.columns; /* the first build says how many the glass holds */
-    s_page.grid.shift = grid_shift_rest();
+    AwardSlots_FillClassic(&s_page.classic);
+    s_page.classic.shown = s_page.classic.columns; /* the first build says how many the glass holds */
     light_new();
     reach_badge();
 }
 
 /**
- * Moves the grid, the slide of its awards and the turn of its badges.
+ * Moves the grids and the slide of the awards.
  * @param seconds The time.
  * @return True while the picture changes.
  */
 static bool step_grid(double seconds) {
-    const bool was = unfolded();
-    bool moves = BadgeGrid_Step(&s_page.grid, seconds);
-    moves = grid_shift_step(&s_page.fold, seconds) || moves;
-    if (was && !unfolded()) {
-        BadgeGrid_Settle(&s_page.grid); /* the ring has fewer columns from here on */
-    }
-    if (s_page.turned != AWARD_TURN_NONE) {
-        s_page.turned += seconds;
-        s_page.turned = s_page.turned < award_turn_length(s_page.grid.columns) ? s_page.turned : AWARD_TURN_NONE;
-        moves = true;
-    }
-    return moves;
+    const bool classic = BadgeGrid_Step(&s_page.classic, seconds), all = BadgeGrid_Step(&s_page.all, seconds);
+    return grid_shift_step(&s_page.fold, seconds) || classic || all;
 }
 
 /**
@@ -988,7 +1030,7 @@ MwuiRect Honors_Picture(float target_w, float target_h, const MwuiWiden *widen, 
  */
 bool Honors_Model(int owner, float target_w, float target_h, HonorsModel *out) {
     static constexpr float CLOSER = 0.8f; /* the bay has the name of the player over the badge */
-    const int item = BadgeGrid_Under(&s_page.grid);
+    const int item = under_cursor();
     const bool sized = target_w > 0.0f && target_h > 0.0f;
     if (owner != HONORS_OWNER_AWARDS || !sized || !item_held(item)) {
         return false;

@@ -92,23 +92,14 @@ bool BadgeGrid_Move(BadgeGrid *grid, int across, int down);
 bool BadgeGrid_Page(BadgeGrid *grid, int columns);
 
 /**
- * Slides a grid that scrolls until the glass shows a column as well as that of the cursor.
+ * Puts the cursor on an item and leaves the columns where they stand, also when the glass does not show that item.
  * @param grid The grid.
- * @param column The column. It comes in from the right side when both fit that way, else from the left one.
- * @param seconds How long the slide takes.
- * @return False for a column in view, and for a glass too narrow for both. The grid then stays.
+ * @param item The item.
+ * @return False for an item the grid has not.
  */
-bool BadgeGrid_Bring(BadgeGrid *grid, int column, double seconds);
+bool BadgeGrid_Point(BadgeGrid *grid, int item);
 
-/**
- * Slides a grid that scrolls until the glass shows its first columns alone, and among them that of the cursor.
- * @param grid The grid, whose cursor is on one of them.
- * @param kept How many columns those are.
- * @param seconds How long the slide takes.
- */
-void BadgeGrid_Home(BadgeGrid *grid, int kept, double seconds);
-
-/** Ends the shift where it goes, in the first round of the ring, so the grid can take another number of columns. */
+/** Ends the shift where it goes, in the first round of the ring. A grid that folds stands so. */
 void BadgeGrid_Settle(BadgeGrid *grid);
 
 /** Moves the shift of the grid by a time. True while the picture changes. */
@@ -123,11 +114,12 @@ typedef struct BadgeGridLook {
     int rows;
 } BadgeGridLook;
 
-/** How far the columns after the first ones have come out. They slide out from behind the steel beside the glass, and the first
- * ones make room for them. */
+/** How far the later items of a grid have come out. Some items are always there and have a grid of their own, in whose places they
+ * stand alone. They move from there to their places in the whole grid, in the same rows. All others slide as one sheet out from
+ * behind the steel at the right of the glass. */
 typedef struct BadgeGridFold {
-    int kept;   /* the first columns, which are always there */
-    float open; /* 0 with the others behind the steel to 1 with all of them in place */
+    const BadgeGrid *alone; /* the items that are always there */
+    float open;             /* 0 with the others behind the steel to 1 with all of them in place */
 } BadgeGridFold;
 
 /** The most nodes a grid builds: the badges, their buttons, the cursor and the four ways off a badge. */
@@ -152,8 +144,9 @@ int BadgeGrid_Room(const BadgeGridLook *look, float width);
  * @param look Its layout.
  * @param ids Its ids.
  * @param left The left end of the glass in cells.
- * @param width The width of the glass. A grid that stands still is in its middle.
- * @param fold How far its later columns have come out, or nullptr for a grid with all of them in place.
+ * @param width The width of the glass. A grid that does not fold is in its middle.
+ * @param fold How far its later items have come out, or nullptr for a grid that does not fold. One that does starts at the left end
+ *        of the glass, and on its way, above 0 and below 1, it has no shift.
  * @param draw Draws an item.
  * @param user Handed to draw.
  * @return A page, valid until the next build.

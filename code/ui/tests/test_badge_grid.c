@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The sideways grid of the awards: the ring never ends left and right, up and down stop at the edges, a shift slides without a jump,
- * and awards stand in columns of their own after the medals. Those columns fold away and come back, and every badge turns once. */
+/* The sideways grid of the awards: the ring never ends left and right, up and down stop at the edges, and a shift slides without a
+ * jump. Awards fill the last row beside the medals and stand in columns of their own after them. They come from behind the right
+ * steel and go back there, and every badge turns once with them. */
 #include <math.h>
 
 #include "test_check.h"
@@ -21,31 +22,38 @@ static int item_at(const BadgeGrid *grid, int column, int row) {
     return BadgeGrid_At(grid, column, row);
 }
 
-/** Every medal has its own socket, and no award takes it: the awards make columns of their own. */
+/** The classic page has the 50 sockets of the cartridge. Beside the awards the last two medals stand at the left end of their row, the
+ * awards fill the rest of it and the columns after it, and no award takes the place of a medal. */
 static void slots(void) {
     static BadgeGrid grid;
-    AwardSlots_Fill(&grid, 0);
+    AwardSlots_FillClassic(&grid);
     Test_Check(grid.columns == 6 && item_at(&grid, 0, 0) == 0 && item_at(&grid, 5, 7) == 47 && item_at(&grid, 2, 8) == 48 &&
-                   item_at(&grid, 3, 8) == 49 && item_at(&grid, 0, 8) == BADGE_GRID_NONE,
+                   item_at(&grid, 3, 8) == 49 && item_at(&grid, 0, 8) == BADGE_GRID_NONE && item_at(&grid, 4, 8) == BADGE_GRID_NONE,
                "the 50 sockets stand as on the cartridge");
-    AwardSlots_Fill(&grid, 9);
+    AwardSlots_FillAll(&grid, 3);
+    Test_Check(grid.columns == 6 && item_at(&grid, 0, 8) == 48 && item_at(&grid, 1, 8) == 49 && item_at(&grid, 2, 8) == MEDALS &&
+                   item_at(&grid, 4, 8) == MEDALS + 2 && item_at(&grid, 5, 8) == BADGE_GRID_NONE,
+               "the first awards stand beside the last medals");
+    AwardSlots_FillAll(&grid, 14);
     for (int medal = 0; medal < MEDALS; medal++) {
-        const AwardSlot own = AwardSlots_Own(medal);
-        Test_Check(item_at(&grid, own.column, own.row) == medal, "no award stands in the place of a medal");
+        const AwardSlot at = AwardSlots_Medal(medal);
+        Test_Check(item_at(&grid, at.column, at.row) == medal && at.row == AwardSlots_Own(medal).row, "a medal keeps its row");
     }
-    Test_Check(grid.columns == 8 && item_at(&grid, 6, 0) == MEDALS && item_at(&grid, 6, 7) == MEDALS + 7 &&
-                   item_at(&grid, 6, 8) == BADGE_GRID_NONE && item_at(&grid, 7, 0) == MEDALS + 8 &&
-                   item_at(&grid, 7, 1) == BADGE_GRID_NONE,
-               "the awards make columns of their own");
-    AwardSlots_Fill(&grid, AWARD_SLOTS_AWARDS + 5);
-    Test_Check(grid.columns == BADGE_GRID_COLUMNS && item_at(&grid, BADGE_GRID_COLUMNS - 1, 7) == MEDALS + AWARD_SLOTS_AWARDS - 1,
+    Test_Check(grid.columns == 8 && item_at(&grid, 5, 8) == MEDALS + 3 && item_at(&grid, 6, 0) == MEDALS + 4 &&
+                   item_at(&grid, 6, 8) == MEDALS + 12 && item_at(&grid, 7, 0) == MEDALS + 13 && item_at(&grid, 7, 1) == BADGE_GRID_NONE,
+               "the others make columns of nine rows");
+    AwardSlots_FillAll(&grid, AWARD_SLOTS_AWARDS + 5);
+    Test_Check(grid.columns == BADGE_GRID_COLUMNS && item_at(&grid, BADGE_GRID_COLUMNS - 1, 8) == MEDALS + AWARD_SLOTS_AWARDS - 1,
                "the last place holds the last award");
+    Test_Check(AwardSlots_Nearest((AwardSlot){6, 2}) == 17 && AwardSlots_Nearest((AwardSlot){9, 8}) == 47 &&
+                   AwardSlots_Nearest((AwardSlot){2, 8}) == 44,
+               "every award has a medal beside it or above it");
 }
 
 /** The cursor goes round left and right and stops at the top and the bottom. */
 static void moves(void) {
     static BadgeGrid grid;
-    AwardSlots_Fill(&grid, 0);
+    AwardSlots_FillClassic(&grid);
     BadgeGrid_Fit(&grid, 6);
     Test_Check(BadgeGrid_Under(&grid) == 0 && !BadgeGrid_Scrolls(&grid), "the grid fits and opens on its first place");
     Test_Check(!BadgeGrid_Move(&grid, 0, -1) && BadgeGrid_Under(&grid) == 0, "up stops at the top edge");
@@ -72,7 +80,7 @@ static void moves(void) {
 /** The previous and the next page shift by a column for ever, and the cursor keeps its place on the glass. */
 static void pages(void) {
     static BadgeGrid grid;
-    AwardSlots_Fill(&grid, 16); /* eight columns */
+    AwardSlots_FillAll(&grid, 16); /* eight columns */
     BadgeGrid_Fit(&grid, 5);
     Test_Check(BadgeGrid_Scrolls(&grid) && BadgeGrid_Page(&grid, 1) && BadgeGrid_Under(&grid) == 1, "the next page brings the next column");
     const float started = grid_shift_at(&grid.shift);
@@ -87,10 +95,10 @@ static void pages(void) {
         Test_Check(BadgeGrid_Page(&grid, 1), "the ring goes on");
     }
     Test_Check(BadgeGrid_Under(&grid) == 0, "eight shifts are one round");
-    Test_Check(BadgeGrid_Page(&grid, -1) && BadgeGrid_Under(&grid) == MEDALS + 8, "the previous page goes past the seam");
+    Test_Check(BadgeGrid_Page(&grid, -1) && BadgeGrid_Under(&grid) == MEDALS + 13, "the previous page goes past the seam");
 
     /* At the edge of the glass a direction shifts by one column. */
-    AwardSlots_Fill(&grid, 16);
+    AwardSlots_FillAll(&grid, 16);
     grid.column = grid.row = 0;
     grid.shift = grid_shift_rest();
     BadgeGrid_Fit(&grid, 5);
@@ -100,9 +108,12 @@ static void pages(void) {
     Test_Check(grid.shift.to == 0.0f && BadgeGrid_Move(&grid, 1, 0) && grid.shift.to == 1.0f, "the sixth column slides in");
     (void)BadgeGrid_Fit(&grid, 3);
     Test_Check(grid.shift.to == 3.0f && !grid_shift_take_sound(&grid.shift), "a narrower glass keeps the cursor in view, unheard");
-    Test_Check(BadgeGrid_WayTo(&grid, 3) == 0 && BadgeGrid_WayTo(&grid, MEDALS) == 1 && BadgeGrid_WayTo(&grid, 1) == -1 &&
+    Test_Check(BadgeGrid_WayTo(&grid, 3) == 0 && BadgeGrid_WayTo(&grid, MEDALS + 4) == 1 && BadgeGrid_WayTo(&grid, 1) == -1 &&
                    BadgeGrid_WayTo(&grid, 999) == 0 && BadgeGrid_WayTo(&grid, BADGE_GRID_NONE) == 0,
                "an item out of view lies on the side of the shorter way");
+    Test_Check(BadgeGrid_Point(&grid, 1) && BadgeGrid_Under(&grid) == 1 && grid.shift.to == 3.0f && !BadgeGrid_Point(&grid, 999) &&
+                   BadgeGrid_Under(&grid) == 1,
+               "the cursor can be put out of view with no shift");
 }
 
 /**
@@ -125,7 +136,7 @@ static void nodes(void) {
     static const BadgeGridLook look = {.y = 20, .pitch_x = 30, .pitch_y = 20, .side = 19, .glow = 3, .rows = 9};
     static const BadgeGridIds ids = {.first = 1000, .left = 6, .right = 7, .up = 8, .down = 9};
     static BadgeGrid grid;
-    AwardSlots_Fill(&grid, 16);
+    AwardSlots_FillAll(&grid, 16);
     Test_Check(BadgeGrid_Room(&look, 169) == 6 && BadgeGrid_Room(&look, 168) == 5 && BadgeGrid_Room(&look, 1) == 1,
                "the room counts whole columns");
     BadgeGrid_Fit(&grid, 5);
@@ -151,7 +162,7 @@ static void nodes(void) {
         Test_Check(seen[i] <= 1, "no badge stands twice");
         badges += seen[i];
     }
-    Test_Check(badges == 6 * 8 + 2 && ways == 4, "six columns are in view while the grid slides");
+    Test_Check(badges == 6 * 9 && ways == 4, "six columns are in view while the grid slides");
     Test_Check(lights == 1 && lines == 0, "the badge under the cursor has a soft light behind it and no line round it");
     Test_Check(drawn > badges && drawn <= badges + 2 * 9, "the next column on each side is drawn and has no buttons");
     Test_Check(page.child_count < BADGE_GRID_NODES, "the nodes have room");
@@ -167,124 +178,159 @@ static void nodes(void) {
     Test_Check(pictures == MEDALS + 16 && buttons == pictures, "and shows every badge once");
 }
 
-/** The layout of the page and a glass of a wide and of a 4:3 window. */
+/** The layout of the page and the glass of a 16:9 and of a 4:3 window, between steel that is seen from 8 cells past each end. */
 static const BadgeGridLook k_page = {.y = 19, .pitch_x = 28.5f, .pitch_y = 20, .side = 19, .rows = 9};
 static const BadgeGridIds k_page_ids = {.first = 1000, .left = 6, .right = 7, .up = 8, .down = 9};
-static constexpr float GLASS_LEFT = 100.0f, GLASS_WIDE = 272.0f, GLASS_NARROW = 174.0f;
+static constexpr float GLASS_LEFT = 100.0f, GLASS_WIDE = 272.0f, GLASS_NARROW = 174.0f, SEEN_STEEL = 8.0f;
 
-/** Where the pictures of the page stand. */
-static float s_x[MEDALS + 4];
+enum { AWARDS = 40, STEPS = 20 };
 
-/** Notes where an item stands, the one on the glass for an item that stands twice. */
+/** Where the badges of a build stand, and how often each is drawn. */
+typedef struct Noted {
+    float x[MEDALS + AWARDS]; /* of the first picture of an item, which is the one that stays */
+    int count[MEDALS + AWARDS];
+    float last_x[MEDALS + AWARDS]; /* of its last picture */
+    int buttons;                   /* of the awards */
+} Noted;
+
+/** Notes where an item stands. */
 static int draw_noted(void *user, int item, MwuiCells at, MwuiNode *out) {
-    const float right = *(const float *)user;
-    if (s_x[item] == 0.0f || (at.x >= GLASS_LEFT && at.x < right)) {
-        s_x[item] = at.x;
+    Noted *noted = user;
+    if (noted->count[item]++ == 0) {
+        noted->x[item] = at.x;
     }
+    noted->last_x[item] = at.x;
     out[0] = (MwuiNode){.kind = MWUI_FILL, .cells = at};
     return 1;
 }
 
-/** Builds the page as far open as this, and counts the buttons of the awards. */
-static int build_fold(const BadgeGrid *grid, float width, float open) {
-    const BadgeGridFold fold = {.kept = AWARD_SLOTS_COLUMNS, .open = open};
-    float right = GLASS_LEFT + width;
-    for (int i = 0; i < MEDALS + 4; i++) {
-        s_x[i] = 0.0f;
-    }
-    const MwuiNode page = BadgeGrid_Build(grid, &k_page, &k_page_ids, GLASS_LEFT, width, &fold, draw_noted, &right);
-    int buttons = 0;
-    for (int i = 0; i < page.child_count; i++) {
-        const MwuiNode *node = &page.children[i];
-        buttons += node->kind == MWUI_BUTTON && node->id >= 1000 + MEDALS;
-        Test_Check(node->kind != MWUI_FILL || node->cut == (open < 1.0f || BadgeGrid_Scrolls(grid)), "what slides is cut at the edges");
-    }
-    return buttons;
+/** The two grids of a page on a glass. */
+typedef struct Fixture {
+    BadgeGrid alone, all;
+    float width;
+} Fixture;
+
+/** Lays out the page with some awards. */
+static void lay(Fixture *page, float width, int awards) {
+    *page = (Fixture){.width = width, .alone.shift = grid_shift_rest(), .all.shift = grid_shift_rest()};
+    AwardSlots_FillClassic(&page->alone);
+    AwardSlots_FillAll(&page->all, awards);
+    BadgeGrid_Fit(&page->alone, BadgeGrid_Room(&k_page, width));
+    BadgeGrid_Fit(&page->all, BadgeGrid_Room(&k_page, width));
 }
 
-/** On a wide glass the medals start in the middle and move half a column to the left, and the awards come from behind the right
- * steel to the place beside them. No step jumps. */
-static void folds(void) {
-    static BadgeGrid grid;
-    const float alone = GLASS_LEFT + 0.5f * (GLASS_WIDE - 6.0f * 28.5f + 9.5f);
-    float before_medal = alone, before_award = GLASS_LEFT + GLASS_WIDE;
-    AwardSlots_Fill(&grid, 4);
-    BadgeGrid_Fit(&grid, BadgeGrid_Room(&k_page, GLASS_WIDE));
-    Test_Check(!BadgeGrid_Scrolls(&grid) && !BadgeGrid_Bring(&grid, AWARD_SLOTS_COLUMNS, AWARD_FOLD_SECONDS), "seven columns fit");
-    Test_Check(build_fold(&grid, GLASS_WIDE, 0.0f) == 0 && fabsf(s_x[0] - alone) < 0.01f && fabsf(s_x[MEDALS] - before_award) < 0.01f,
-               "shut, the medals stand as they do alone and the awards are off the glass with nothing to press");
-    for (int step = 1; step <= 10; step++) {
-        (void)build_fold(&grid, GLASS_WIDE, 0.1f * (float)step);
-        Test_Check(s_x[0] < before_medal && before_medal - s_x[0] < 2.0f, "the medals move left bit by bit");
-        Test_Check(s_x[MEDALS] < before_award && before_award - s_x[MEDALS] < 10.0f, "and the awards come in");
-        Test_Check(fabsf(s_x[5] - s_x[0] - 5.0f * 28.5f) < 0.01f, "the medals keep their distance");
-        before_medal = s_x[0];
-        before_award = s_x[MEDALS];
-    }
-    Test_Check(build_fold(&grid, GLASS_WIDE, 1.0f) == 4 && fabsf(alone - s_x[0] - 0.5f * 28.5f) < 0.01f &&
-                   fabsf(s_x[MEDALS] - s_x[5] - 28.5f) < 0.01f,
-               "open, the medals stand half a column to the left with the awards beside them");
-}
-
-/** A narrow glass has room for six columns, so the ring shifts by one: from the right when the cursor stays in view that way. Home,
- * the medals stand alone again. */
-static void brings(void) {
-    static BadgeGrid grid;
-    for (int column = 0; column < AWARD_SLOTS_COLUMNS; column++) {
-        AwardSlots_Fill(&grid, 4);
-        grid.shift = grid_shift_rest();
-        grid.column = column;
-        grid.row = 0;
-        BadgeGrid_Fit(&grid, BadgeGrid_Room(&k_page, GLASS_NARROW));
-        Test_Check(BadgeGrid_Scrolls(&grid) && BadgeGrid_Bring(&grid, AWARD_SLOTS_COLUMNS, AWARD_FOLD_SECONDS), "the awards are called");
-        Test_Check(grid.shift.to == (column == 0 ? -1.0f : 1.0f) && BadgeGrid_Under(&grid) == column, "and the cursor keeps its medal");
-        (void)BadgeGrid_Step(&grid, 0.5 * AWARD_FOLD_SECONDS);
-        Test_Check(BadgeGrid_Step(&grid, 0.0), "for as long as it takes");
-        (void)BadgeGrid_Step(&grid, AWARD_FOLD_SECONDS);
-        BadgeGrid_Fit(&grid, 6);
-        Test_Check(BadgeGrid_WayTo(&grid, MEDALS) == 0 && BadgeGrid_WayTo(&grid, column) == 0, "both are in view");
-        Test_Check(build_fold(&grid, GLASS_NARROW, 1.0f) == 4, "and all four awards take a press");
-        BadgeGrid_Home(&grid, AWARD_SLOTS_COLUMNS, AWARD_FOLD_SECONDS);
-        Test_Check(grid.shift.to == 0.0f, "home is one column back");
-        (void)BadgeGrid_Step(&grid, AWARD_FOLD_SECONDS);
-        BadgeGrid_Settle(&grid);
-        AwardSlots_Fill(&grid, 0);
-        BadgeGrid_Fit(&grid, 6);
-        Test_Check(!BadgeGrid_Scrolls(&grid) && BadgeGrid_Under(&grid) == column, "with the medals alone");
-    }
-    /* Many columns: the way home is the shorter one, and the ring ends in its first round. */
-    AwardSlots_Fill(&grid, 40);
-    grid.shift = grid_shift_rest();
-    grid.shift.from = grid.shift.to = 20.0f; /* the tenth of eleven columns */
-    grid.column = 2;
-    grid.shown = 6;
-    BadgeGrid_Home(&grid, AWARD_SLOTS_COLUMNS, AWARD_FOLD_SECONDS);
-    Test_Check(grid.shift.to == 22.0f, "two on and not nine back");
-    BadgeGrid_Settle(&grid);
-    Test_Check(grid.shift.to == 0.0f && grid_shift_at(&grid.shift) == 0.0f, "which is the first column");
-}
-
-/** Every column turns once and all the way, each a little after the one before it, and all stand still within a second. */
-static void turns(void) {
-    enum { COLUMNS = 7, FRAMES = 60 };
-    float before[COLUMNS] = {0.0f};
-    bool done[COLUMNS] = {false};
-    Test_Check(fabs(award_turn_length(COLUMNS) - 0.88) < 1e-9 && award_turn_length(1) == AWARD_TURN_SECONDS, "seven columns take 0.88 seconds");
-    for (int frame = 0; frame <= FRAMES; frame++) {
-        const double at = (double)frame / FRAMES;
-        for (int column = 0; column < COLUMNS; column++) {
-            const float angle = award_turn_angle(at, column);
-            Test_Check(angle >= 0.0f && angle < 360.0f && award_turns(at, column) == (angle > 0.0f), "a turn is one round");
-            Test_Check(angle >= before[column] || !award_turns(at, column), "and goes one way");
-            Test_Check(column == 0 || angle <= award_turn_angle(at, column - 1) || !award_turns(at, column - 1), "behind the column before it");
-            done[column] = done[column] || angle > 350.0f;
-            before[column] = angle;
+/** Builds the page as far open as this. */
+static Noted build_fold(const Fixture *page, float open) {
+    const BadgeGridFold fold = {.alone = &page->alone, .open = open};
+    bool pressed[MEDALS + AWARDS] = {false};
+    Noted noted = {0};
+    const MwuiNode built = BadgeGrid_Build(&page->all, &k_page, &k_page_ids, GLASS_LEFT, page->width, &fold, draw_noted, &noted);
+    for (int i = 0; i < built.child_count; i++) {
+        const MwuiNode *node = &built.children[i];
+        Test_Check(node->kind != MWUI_FILL || node->cut == (open < 1.0f || BadgeGrid_Scrolls(&page->all)), "what slides is cut at the edges");
+        if (node->kind == MWUI_BUTTON && node->id >= 1000) {
+            Test_Check(!pressed[node->id - 1000], "a badge has one button");
+            pressed[node->id - 1000] = true;
+            noted.buttons += node->id >= 1000 + MEDALS;
         }
     }
-    for (int column = 0; column < COLUMNS; column++) {
-        Test_Check(done[column] && !award_turns(1.0, column), "every column goes round and then stands");
-        Test_Check(!award_turns(AWARD_TURN_NONE, column) && !award_turns(0.0, column), "with no turn it is flat");
+    return noted;
+}
+
+/** Finds where a medal stands on the classic page. */
+static float classic_x(float width, int medal) {
+    return GLASS_LEFT + 0.5f * (width - 6.0f * 28.5f + 9.5f) + 28.5f * (float)AwardSlots_Own(medal).column;
+}
+
+/** On both glasses the medals go from the middle to the left end, the last two of them along their row, and every award comes from
+ * behind the right steel. No step jumps, and the way back is the same one. */
+static void folds(void) {
+    static const float widths[] = {GLASS_WIDE, GLASS_NARROW};
+    static const int awards[] = {3, 4, 22};
+    static Fixture page;
+    for (int test = 0; test < 6; test++) {
+        const float width = widths[test % 2], right = GLASS_LEFT + width;
+        const int count = awards[test / 2];
+        lay(&page, width, count);
+        Noted before = build_fold(&page, 0.0f);
+        Test_Check(before.buttons == 0, "shut, no award takes a press");
+        for (int item = 0; item < MEDALS + count; item++) {
+            const bool medal = item < MEDALS;
+            Test_Check(!medal || fabsf(before.x[item] - classic_x(width, item)) < 0.01f, "shut, the medals stand as they do alone");
+            Test_Check(medal || before.count[item] == 0 || before.x[item] >= right + SEEN_STEEL, "and every award is all behind the right steel");
+        }
+        for (int step = 1; step <= STEPS; step++) {
+            const Noted now = build_fold(&page, (float)step / (float)STEPS);
+            for (int item = 0; item < MEDALS + count; item++) {
+                const float moved = before.x[item] - now.x[item], most = (width + 4.0f * 28.5f) / (float)STEPS;
+                Test_Check(before.count[item] == 0 || now.count[item] == 0 || (moved > -0.001f && moved <= most), "all go left bit by bit");
+                Test_Check(item < MEDALS || step == STEPS || now.count[item] == 0 || now.x[item] > GLASS_LEFT + 28.5f,
+                           "no award comes from the left");
+            }
+            for (int item = MEDALS + 1; item < MEDALS + 4 && item < MEDALS + count; item++) {
+                Test_Check(fabsf(now.x[item] - now.x[item - 1] - 28.5f) < 0.01f, "the awards of a row keep their distance");
+            }
+            before = now;
+        }
+        for (int item = 0; item < MEDALS + count; item++) {
+            const AwardSlot at = item < MEDALS ? AwardSlots_Medal(item) : AwardSlots_Award(item - MEDALS);
+            Test_Check(at.column > 6 || before.count[item] == 0 || fabsf(before.x[item] - GLASS_LEFT - 28.5f * (float)at.column) < 0.01f,
+                       "open, the first column stands at the left end of the glass");
+        }
+        Test_Check(before.count[0] == 1 && before.count[49] == 1 && before.count[MEDALS] == 1 && before.buttons >= (count < 4 ? count : 4),
+                   "with the awards of the last row in view");
     }
+}
+
+/** A grid that was scrolled shuts as one that was not: what is on the glass goes off to the right, each medal comes to its classic place,
+ * and none passes another. */
+static void scrolled(void) {
+    static Fixture page;
+    const float right = GLASS_LEFT + GLASS_NARROW;
+    for (int shift = 1; shift < 10; shift++) {
+        lay(&page, GLASS_NARROW, AWARDS); /* ten columns */
+        (void)BadgeGrid_Page(&page.all, shift);
+        BadgeGrid_Settle(&page.all);
+        Noted rest = build_fold(&page, 1.0f), before = build_fold(&page, 0.999999f);
+        for (int item = 0; item < MEDALS + AWARDS; item++) {
+            const bool seen = rest.count[item] > 0 && rest.last_x[item] > GLASS_LEFT - 19.0f && rest.last_x[item] < right;
+            Test_Check(!seen || fabsf(rest.last_x[item] - before.last_x[item]) < 0.01f, "nothing on the glass jumps as it leaves");
+        }
+        for (int step = STEPS - 1; step >= 0; step--) {
+            const Noted now = build_fold(&page, (float)step / (float)STEPS);
+            for (int item = 0; item < MEDALS + AWARDS; item++) {
+                Test_Check(now.count[item] == before.count[item] && (now.count[item] == 0 || now.last_x[item] > before.last_x[item] - 0.001f),
+                           "all go right");
+                const int row = item < MEDALS ? 0 : AwardSlots_Award(item - MEDALS).row;
+                const int beside = row == AWARD_SLOTS_FULL_ROWS ? MEDALS - 1 : AWARD_SLOTS_COLUMNS * (row + 1) - 1;
+                Test_Check(item < MEDALS || now.count[item] == 0 || now.x[item] > now.x[beside], "no award passes the medals of its row");
+            }
+            before = now;
+        }
+        for (int item = 0; item < MEDALS + AWARDS; item++) {
+            const bool medal = item < MEDALS;
+            Test_Check(!medal || fabsf(before.x[item] - classic_x(GLASS_NARROW, item)) < 0.01f, "each medal ends in its classic place");
+            Test_Check(before.count[item] < (medal ? 2 : 1) || before.last_x[item] >= right + SEEN_STEEL, "and all else behind the right steel");
+        }
+    }
+}
+
+/** A badge turns once, as far as the slide has come: flat at both ends, one way in and the same way back. */
+static void turns(void) {
+    GridShift fold = grid_shift_rest();
+    float before = 0.0f;
+    Test_Check(!award_turns(0.0f) && !award_turns(1.0f) && award_turn_angle(0.0f) == 0.0f && award_turn_angle(1.0f) == 0.0f,
+               "a badge in its place is flat");
+    grid_shift_slide(&fold, 1, AWARD_FOLD_SECONDS);
+    for (int tick = 1; tick < 24; tick++) {
+        (void)grid_shift_step(&fold, AWARD_FOLD_SECONDS / 24.0);
+        const float angle = award_turn_angle(grid_shift_at(&fold));
+        Test_Check(award_turns(grid_shift_at(&fold)) && angle > before && angle < 360.0f, "it turns one way for the whole slide");
+        before = angle;
+    }
+    Test_Check(before > 359.0f, "all the way round");
+    (void)grid_shift_step(&fold, AWARD_FOLD_SECONDS / 12.0);
+    Test_Check(!award_turns(grid_shift_at(&fold)), "and stands when the slide does");
 }
 
 /**
@@ -297,7 +343,7 @@ int main(void) {
     pages();
     nodes();
     folds();
-    brings();
+    scrolled();
     turns();
     return 0;
 }

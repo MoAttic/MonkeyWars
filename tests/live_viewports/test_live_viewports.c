@@ -45,7 +45,7 @@ static char s_last[160];
 
 static void keep_line(void *user, const char *text) {
     (void)user;
-    (void)snprintf(s_last, sizeof s_last, "%s", text);
+    Test_Check(snprintf(s_last, sizeof s_last, "%s", text) < (int)sizeof s_last, "the line fits");
 }
 
 /** Puts FIGHTERS players in play, the first `people` of them persons with a camera and the others bots without one. */

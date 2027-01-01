@@ -237,6 +237,20 @@ static void other_starts_wait_at_the_notice(void) {
     Test_Check(G_PauseOpenMatchStart() == MOTECH_ERR_CONTRACT && s_starts == 0 && s_cues == 0, "a refused notice starts nothing");
 }
 
+/** A Trial of two starts from its map: one whoosh, one sweep and the match, with no page opened or closed by it. */
+static void a_trial_of_two_starts_from_its_map(void) {
+    reset();
+    s_views_closed = s_setups_released = s_seated = 0;
+    Test_Check(G_PauseStartTrial() == MOTECH_OK && s_cues == 1 && s_cuts == 1 && s_starts == 0, "ENTER MATCH whooshes once");
+    Test_Check(G_PauseStartTrial() == MOTECH_OK && s_cues == 1 && s_cuts == 1, "and a second press during the wipe does nothing");
+    run_out(MENU_SWEEP_TRIALS);
+    Test_Check(s_notice_opened == 0 && s_notice_closed == 0 && s_seated == 0, "no page came between");
+    Test_Check(s_views_closed == 1 && s_setups_released == 1 && Menu_IsQuickmatchMatch() == 0, "the view of the map is let go of, and the match is no Quickmatch");
+    reset();
+    s_cue_answer = MOTECH_ERR_NOT_FOUND;
+    Test_Check(G_PauseStartTrial() == MOTECH_ERR_NOT_FOUND && s_cuts == 0 && s_starts == 0, "a refused whoosh starts nothing");
+}
+
 /** A Trial opens its matchup with the rivals seated and waits for ENTER MATCH alone. Back leaves it, and a refused page gives the seats back. */
 static void a_trial_waits_at_its_matchup(void) {
     static const MwuiAction enter = {.kind = MWUI_ACT_ACTIVATE, .id = MATCHUP_ID_ENTER}, back = {.kind = MWUI_ACT_BACK};
@@ -262,6 +276,10 @@ static void a_trial_waits_at_its_matchup(void) {
                    s_entered == 1,
                "back closes it and enters and starts nothing");
     reset();
+    static const MwuiAction decline = {.kind = MWUI_ACT_ACTIVATE, .id = MATCHUP_ID_GO_BACK}, over = {.kind = MWUI_ACT_FOCUS, .id = MATCHUP_ID_GO_BACK};
+    Test_Check(G_PauseOpenMatchup() == MOTECH_OK && G_PauseMatchupAction(&over) == MOTECH_OK && s_notice_closed == 0, "the cursor on GO BACK does nothing");
+    Test_Check(G_PauseMatchupAction(&decline) == MOTECH_OK && s_notice_closed == 1 && s_cues == 0 && s_starts == 0, "and a press on it is back");
+    reset();
     s_left = 0;
     s_open_answer = MOTECH_ERR_CONTRACT;
     Test_Check(G_PauseOpenMatchup() == MOTECH_ERR_CONTRACT && s_left == 1, "a refused matchup gives the seats back");
@@ -275,6 +293,7 @@ int main(void) {
     quickmatch_has_no_notice();
     other_starts_wait_at_the_notice();
     a_trial_waits_at_its_matchup();
+    a_trial_of_two_starts_from_its_map();
     reset();
     s_views_closed = s_setups_released = 0;
     Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_cues == 0 && s_notice_opened == 1, "opening the notice makes no whoosh");

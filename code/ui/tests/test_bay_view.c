@@ -29,11 +29,12 @@ enum { WINDOWS = sizeof k_windows / sizeof k_windows[0], BOXES = 32 };
 static const struct {
     int id;
     float x, y, w, h;
-    bool racked;
-} k_squares[] = {{MATCH_VIEW_ARENA, 18, 128, 66, 79, false},
-                 {TRIALS_ID_VIEW_LOWER, 18, 128, 66, 79, true},
-                 {PAUSE_VIEW_NOTICE_ARENA, 18, 128, 66, 79, true},
-                 {MAP_PREVIEW_VIEW, 18, 128, 66, 44, false}};
+    bool racked, right;
+} k_squares[] = {{MATCH_VIEW_ARENA, 18, 128, 66, 79, false, false},
+                 {TRIALS_ID_VIEW_LOWER, 18, 128, 66, 79, true, false},
+                 {PAUSE_VIEW_NOTICE_ARENA, 18, 128, 66, 79, true, false},
+                 {MAP_PREVIEW_VIEW, 18, 128, 66, 44, false, false},
+                 {MAP_PREVIEW_DRAWER_VIEW, 200, 128, 66, 44, false, true}};
 enum { SQUARES = sizeof k_squares / sizeof k_squares[0] };
 
 /** Tells whether two boxes are the same to a part of a pixel. */
@@ -47,7 +48,8 @@ static MwuiRect by_hand(int square, bool narrow, float w, float h) {
     const float cell = fminf(w / 284.0f, h / 222.0f), columns = fminf(w / cell, 222.0f * 16.0f / 9.0f);
     const bool widens = k_squares[square].racked && !narrow;
     const float extra = widens ? fminf(fmaxf(floorf(columns - 296.0f + 1e-3f), 0.0f), 34.0f) : 0.0f;
-    const float left = 0.5f * (w - columns * cell) + k_squares[square].x * cell, top = 0.5f * (h - 222.0f * cell) + k_squares[square].y * cell;
+    const float across = k_squares[square].x + (k_squares[square].right ? columns - 284.0f : 0.0f);
+    const float left = 0.5f * (w - columns * cell) + across * cell, top = 0.5f * (h - 222.0f * cell) + k_squares[square].y * cell;
     return (MwuiRect){left, top, left + (k_squares[square].w + extra) * cell, top + k_squares[square].h * cell};
 }
 
@@ -176,11 +178,11 @@ static void check_bay_edges(void) {
     }
 }
 
-/** Fighters with no rack fill the upper opening of the steel to the pixel in every shape of window: one alone, or two side by side. Each has the
- * number of its player in the upper inner corner, and nothing else stands over them but the line between two. */
+/** Fighters with no rack fill the openings of the steel to the pixel in every shape of window: one alone the upper one, and two both. Each has the
+ * number of its player in the upper inner corner, and nothing else stands over them. */
 static void check_plain_fighters(void) {
     static SteelPictures pictures;
-    static const MwuiCells opening = CONSOLE_BAY_WIDE;
+    static const MwuiCells openings[CONSOLE_FRAME_FIGHTERS] = {CONSOLE_BAY_WIDE, CONSOLE_BAY_WIDE_SECOND};
     static const char *const numbers[] = {"=1", "=2"};
     steel_edge_load(&pictures);
     for (int i = 0; i < WINDOWS * 2 * CONSOLE_FRAME_FIGHTERS; i++) {
@@ -193,22 +195,22 @@ static void check_plain_fighters(void) {
         const MwuiNode root = {.kind = MWUI_PAGE, .square = PageConsoleWiden(true), MWUI_CHILDREN(pages)};
         MwuiBox boxes[2 * BOXES];
         const int solved = mwui_layout(&root, mwui_theme_shared(), (MwuiRect){0.0f, 0.0f, w, h}, 1.0f, boxes, 2 * BOXES);
-        Test_Check(solved > 0 && count == 5 * crew + (crew == 2), "the console solves with a window and a number for each, and a line between two");
-        const BayView hole = BayView_Console(opening, true, false);
-        MwuiRect open;
-        Test_Check(BayView_Box(&hole, w, h, &open) == MOTECH_OK, "a bay has its box");
-        steel_edge_check(&pictures, boxes, solved, open, fminf(w / 284.0f, h / 222.0f));
-        float from = opening.x;
+        Test_Check(solved > 0 && count == 5 * crew, "the console solves with a window and a number for each");
         for (int f = 0; f < crew; f++) {
+            BayView hole = BayView_Console(openings[f], true, false);
+            hole.cells.h -= (float)f; /* the last row of the lower bay lies under the steel */
+            MwuiRect open;
+            Test_Check(BayView_Box(&hole, w, h, &open) == MOTECH_OK, "a bay has its box");
+            steel_edge_check(&pictures, boxes, solved, open, fminf(w / 284.0f, h / 222.0f));
             const MwuiNode *view = &fighters[f], *number = &fighters[crew + 4 * f];
             const MwuiCells at = view->cells;
-            Test_Check(view->kind == MWUI_VIEWPORT && view->window == 1 && view->grow.w == 0.0f && at.x == from && at.y == opening.y && at.h == opening.h &&
-                           at.w * (float)crew == opening.w,
-                       "the fighters share the window evenly");
-            from += at.w;
+            Test_Check(view->kind == MWUI_VIEWPORT && view->window == 1 && view->grow.w == 0.0f && at.x == openings[f].x && at.y == openings[f].y &&
+                           at.w == openings[f].w && at.h == openings[f].h,
+                       "each fighter has a whole window");
+            const float end = at.x + at.w;
             for (int n = 0; n < 4; n++) {
                 const MwuiCells part = number[n].cells;
-                Test_Check(number[n].kind != MWUI_IMAGE && part.x >= from - 10.0f && part.x + part.w <= from && part.y >= at.y && part.y + part.h <= at.y + 10.0f,
+                Test_Check(number[n].kind != MWUI_IMAGE && part.x >= end - 10.0f && part.x + part.w <= end && part.y >= at.y && part.y + part.h <= at.y + 10.0f,
                            "only its number stands over it, in the upper inner corner");
             }
             Test_Check(strcmp(number[3].text_key, numbers[f]) == 0, "which is that of its player");

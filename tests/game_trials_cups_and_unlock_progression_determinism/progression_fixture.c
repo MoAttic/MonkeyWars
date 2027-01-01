@@ -142,6 +142,9 @@ int UI_ScreenClose(int owner) {
 int G_PauseOpenMatchStart(void) {
     return UI_ScreenOpen(PAUSE_SCREEN_START);
 }
+int G_PauseStartTrial(void) {
+    return MOTECH_OK;
+}
 int G_PauseOpenMatchup(void) {
     return UI_ScreenOpen(TRIALS_OWNER_MATCHUP);
 }

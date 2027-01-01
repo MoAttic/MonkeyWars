@@ -131,11 +131,12 @@ static void check_signed_sizes(void) {
     }
 }
 
-/** The middle has the arena over ENTER MATCH and no other word, and neither lies over the steel or runs past it. */
+/** The middle has the arena over ENTER MATCH and GO BACK and no other word, and none lies over the steel or runs past it. */
 static void check_middle(const Page *page) {
     const float middle = 0.5f * page->w, rail = 8.0f * page->cell; /* the steel is so much slimmer beside the middle */
     const MwuiRect left = around(page, UI_ART_CONSOLE_LEFT), right = around(page, UI_ART_CONSOLE_RIGHT);
     const MwuiBox *arena = box_of(page, MWUI_VIEWPORT, TRIALS_ID_VIEW_MATCHUP), *row = box_of(page, MWUI_BUTTON, MATCHUP_ID_ENTER);
+    const MwuiBox *back = box_of(page, MWUI_BUTTON, MATCHUP_ID_GO_BACK), *says = keyed(page, MWUI_LABEL, "=GO BACK");
     MwuiRect game;
     int words = 0, rows = 0;
     Test_Check(fabsf(wide(left) - 100.0f * page->cell) <= 1.5f && fabsf(wide(right) - 100.0f * page->cell) <= 1.5f && fabsf(left.x0 + right.x1 - page->w) <= 2.0f,
@@ -143,12 +144,16 @@ static void check_middle(const Page *page) {
     Test_Check(UI_ArenaViewportRect(TRIALS_ID_VIEW_MATCHUP, true, page->w, page->h, &game) == MOTECH_OK && within(arena->rect, game) && within(game, arena->rect),
                "the arena is where the game draws it");
     Test_Check(arena->node->window == MWUI_WINDOW_ARENA && arena->node->floats, "and nothing behind it is drawn over it");
-    const MwuiRect both[] = {arena->rect, row->rect};
-    for (int i = 0; i < 2; i++) {
-        Test_Check(fabsf(both[i].x0 + both[i].x1 - 2.0f * middle) <= 2.0f, "both stand in the middle");
-        Test_Check(both[i].x0 >= left.x1 - rail && both[i].x1 <= right.x0 + rail, "clear of the steel, which is slimmer there");
+    Test_Check(back != nullptr && back->focusable && says != nullptr && within(says->rect, back->rect), "GO BACK is a row with its words inside");
+    const MwuiRect all[] = {arena->rect, row->rect, back->rect};
+    for (int i = 0; i < 3; i++) {
+        Test_Check(fabsf(all[i].x0 + all[i].x1 - 2.0f * middle) <= 2.0f, "all stand in the middle");
+        Test_Check(all[i].x0 >= left.x1 - rail && all[i].x1 <= right.x0 + rail, "clear of the steel, which is slimmer there");
     }
     Test_Check(row->rect.y0 > arena->rect.y1 && row->rect.y1 < left.y1, "ENTER MATCH stands under the arena and on the page");
+    Test_Check(back->rect.y0 >= row->rect.y1 && back->rect.y1 <= (float)MWUI_PAGE_ROWS * page->cell + 0.5f * (page->h - (float)MWUI_PAGE_ROWS * page->cell) - 20.0f * page->cell + 1.0f,
+               "and GO BACK under it, on the glass");
+    Test_Check(back->node->bar == MWUI_BAR_CURSOR && back->node->bare && !back->node->anywhere, "with the same highlight");
     Test_Check(row->node->bar == MWUI_BAR_CURSOR && row->node->bare && !row->node->round && !row->node->anywhere, "its highlight is the yellow background, and only a press on it counts");
     for (int i = 0; i < page->count; i++) {
         const MwuiBox *box = &page->boxes[i];
@@ -156,7 +161,7 @@ static void check_middle(const Page *page) {
         const bool between = box->rect.x0 > left.x1 - rail && box->rect.x1 < right.x0 + rail;
         words += box->node->kind == MWUI_LABEL && between && !box->node->waits;
     }
-    Test_Check(rows == 1 && words == 1, "no mode, no goal and no GO BACK: ENTER MATCH is the one word and the one row");
+    Test_Check(rows == 2 && words == 2, "no mode and no goal: ENTER MATCH and GO BACK are the only words and the only rows");
 }
 
 /** Tells how many faces a window shows, each whole inside it and clear of the others. */

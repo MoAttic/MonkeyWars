@@ -186,6 +186,10 @@ int G_PauseOpenMatchStart(void) {
     det_text(s_det, "match start");
     return MOTECH_OK;
 }
+int G_PauseStartTrial(void) {
+    det_text(s_det, "match start");
+    return MOTECH_OK;
+}
 int G_PauseOpenMatchup(void) {
     det_text(s_det, "match start");
     return MOTECH_OK;

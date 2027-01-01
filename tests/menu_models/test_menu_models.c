@@ -757,7 +757,7 @@ static void check_arena(void) {
     s_top = TRIALS_OWNER_CATALOG;
     Test_Check(arenas_in(30) == 0 && s_resets == 0, "back on the tree nothing was taken down");
 
-    /* The two fighters of a trial share the upper window on the tree and under its options, and the arena has the lower one. */
+    /* The two fighters of a trial have a window each on the tree and under its options, and the arena stays loaded in the place of the drawer. */
     s_top = -1;
     Menu_StepArenaView();
     g_gameSettings.controllerMode = 2;
@@ -769,12 +769,12 @@ static void check_arena(void) {
         ConsoleFrame_Set(tree ? nullptr : &(ConsoleFrame){.up = true, .fighters = 2});
         s_upper = s_lower = (BayFighter){};
         Test_Check(arenas_in(30) == (i == 0) && s_releases <= 1, "a two player trial asks for its arena once and keeps it");
-        Test_Check(UI_SelectStateGet()->narrow_bays && UI_SelectStateGet()->bays == UI_SELECT_BAYS_SHARED, "its fighters share one window of the width of the cartridge");
+        Test_Check(UI_SelectStateGet()->narrow_bays && UI_SelectStateGet()->bays == UI_SELECT_BAYS_WIDE, "its fighters fill windows of the width of the cartridge");
         static const uint32_t shapes[][2] = {{1440, 1080}, {1920, 1080}, {3344, 2074}};
         for (size_t s = 0; s < sizeof shapes / sizeof shapes[0]; s++) {
             s_width = shapes[s][0];
             s_height = shapes[s][1];
-            Test_Check(arenas_in(1) == 0 && over_square(tree ? MAP_PREVIEW_VIEW : TRIALS_ID_VIEW_LOWER), "the arena fills its window at every shape");
+            Test_Check(arenas_in(1) == 0 && over_square(MAP_PREVIEW_DRAWER_VIEW), "the arena is where the drawer shows it at every shape");
         }
         Test_Check(s_upper.model != nullptr && s_lower.model != nullptr && s_upper.model != s_lower.model, "both fighters stand");
     }
@@ -810,7 +810,8 @@ static void tick(int ticks) {
     }
 }
 
-/** The preview has the arena of each of the four maps with no drawer to wait for, and it stays while the drawer slides over the map. */
+/** The preview beside one fighter has the arena with no drawer to wait for, and it stays while the drawer slides over the map. That of two shows while the
+ * drawer stands with a match, and its glass is shut before and after. */
 static void check_trial_drawer(void) {
     static const struct {
         int mode, seats;
@@ -830,11 +831,13 @@ static void check_trial_drawer(void) {
         g_gameSettings.controllerMode = (u8)maps[m].mode;
         s_run.seats = maps[m].seats;
         s_top = TRIALS_OWNER_CATALOG;
+        const bool pair = maps[m].seats == 2;
+        const int square = pair ? MAP_PREVIEW_DRAWER_VIEW : MAP_PREVIEW_VIEW;
         tick(40);
-        Test_Check(s_waits && over_square(MAP_PREVIEW_VIEW), "the arena loads behind the glass of the preview");
+        Test_Check(s_waits && over_square(square), "the arena loads behind the glass of the preview");
         s_plays = true; /* the camera of the arena that was asked for runs */
         tick(3);
-        Test_Check(!s_waits, "and shows as soon as it runs, with no drawer out");
+        Test_Check(s_waits == pair, "and shows as soon as it runs with no drawer out, but beside two");
         s_refreshes = s_slides = s_lands = 0;
         tick(5);
         Test_Check(s_refreshes == 0 && s_slides == 0, "a map at rest is not built again");
@@ -847,16 +850,18 @@ static void check_trial_drawer(void) {
         Test_Check(s_waits, "for as long as its camera does not run");
         s_plays = true;
         tick(3);
-        Test_Check(!s_waits, "until its arena stands");
+        Test_Check(s_waits == pair, "until its arena stands");
 
-        TrialDrawer_Show();
+        TrialDrawer_Show(pair ? TRIAL_DRAWER_MATCH : TRIAL_DRAWER_LIST);
         s_settled = false;
         tick(5);
         Test_Check(s_refreshes == 0 && s_slides == 0, "the doors of the page shut before the drawer moves");
         s_settled = true;
-        tick(OUT);
-        Test_Check(!s_waits && s_refreshes == OUT && s_slides == 1 && s_lands == 1 && over_square(MAP_PREVIEW_VIEW),
-                   "each tick of a slide builds the page, and the arena stays in the preview");
+        tick(OUT - 1);
+        Test_Check(s_waits == pair, "the arena of two waits until the drawer stands");
+        tick(1);
+        Test_Check(!s_waits && s_refreshes == OUT && s_slides == 1 && s_lands == 1 && over_square(square),
+                   "each tick of a slide builds the page, and the arena stands in the preview");
 
         ConsoleFrame_Set(&(ConsoleFrame){.up = true, .narrow = true, .fighters = maps[m].seats});
         s_top = PAUSE_PAGE_OPTIONS;
@@ -867,11 +872,11 @@ static void check_trial_drawer(void) {
         s_top = TRIALS_OWNER_CATALOG;
         s_slides = s_lands = 0;
         tick(IN);
-        Test_Check(!s_waits && s_slides == 1 && s_lands == 1 && !TrialDrawer_Shows(), "back on the map it slides in within 10 ticks");
+        Test_Check(s_waits == pair && s_slides == 1 && s_lands == 1 && !TrialDrawer_Shows(), "back on the map it slides in within 10 ticks");
     }
     s_width = 0; /* a minimized window */
     s_refreshes = 0;
-    TrialDrawer_Show();
+    TrialDrawer_Show(TRIAL_DRAWER_LIST);
     Menu_StepTrialDrawer(TICK);
     Test_Check(s_refreshes == 0, "a minimized window has no page to build");
     s_width = 1920;
@@ -885,13 +890,14 @@ static void check_trial_drawer(void) {
     Test_Check(!s_waits, "no map, no glass");
 }
 
-/** The arena of the four maps of the Trials is in the preview beside the map, in the lower bay of the options over it and in the middle of the
- * matchup, and one arena stays loaded through all of them. The matchup stands a body in each corner that has one. */
+/** The arena of the maps of one fighter is in the preview beside the map, in the lower bay of the options over it and in the middle of the matchup,
+ * and that of two in the place of the drawer. One arena stays loaded through all of them. The matchup stands a body in each corner that has
+ * one. */
 static void check_map_views(void) {
     static const struct {
         int mode, seats;
         UI_SelectBays bays;
-    } maps[] = {{1, 1, UI_SELECT_BAYS_RACKED}, {2, 2, UI_SELECT_BAYS_SHARED}, {PLAY_MODE_TRIALS_GRAPH, 1, UI_SELECT_BAYS_WIDE}, {PLAY_MODE_TRIALS_GRAPH, 2, UI_SELECT_BAYS_SHARED}};
+    } maps[] = {{1, 1, UI_SELECT_BAYS_RACKED}, {2, 2, UI_SELECT_BAYS_WIDE}, {PLAY_MODE_TRIALS_GRAPH, 1, UI_SELECT_BAYS_WIDE}, {PLAY_MODE_TRIALS_GRAPH, 2, UI_SELECT_BAYS_WIDE}};
     static const struct {
         int page, square;
     } pages[] = {{TRIALS_OWNER_CATALOG, MAP_PREVIEW_VIEW}, {PAUSE_PAGE_OPTIONS, TRIALS_ID_VIEW_LOWER},     {TRIALS_OWNER_CATALOG, MAP_PREVIEW_VIEW},
@@ -924,7 +930,7 @@ static void check_map_views(void) {
             Test_Check(UI_SelectStateGet()->narrow_bays && UI_SelectStateGet()->bays == (matchup ? UI_SELECT_BAYS_MATCHUP : maps[m].bays), "the fighters stand where the page has them");
             Test_Check(s_upper.model != nullptr && (s_lower.model != nullptr) == pair, "a second fighter stands for two alone");
             Test_Check((s_right[0].model != nullptr) == matchup && (s_right[1].model != nullptr) == (matchup && pair), "and rivals in the matchup alone");
-            Test_Check(over_square(pages[p].square), "the arena fills the square of the page");
+            Test_Check(over_square(pair && !matchup ? (int)MAP_PREVIEW_DRAWER_VIEW : pages[p].square), "the arena fills the square of the page");
         }
         s_top = TRIALS_OWNER_MATCHUP;
         g_selectedLevelId = PACK_ARENA;

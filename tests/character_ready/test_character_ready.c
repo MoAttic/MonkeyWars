@@ -383,6 +383,10 @@ int G_PauseOpenMatchStart(void) {
     s_starts++;
     return MOTECH_OK;
 }
+int G_PauseStartTrial(void) {
+    s_starts++;
+    return MOTECH_OK;
+}
 int G_PauseOpenMatchup(void) {
     s_starts++;
     return MOTECH_OK;

@@ -42,7 +42,6 @@
 #include "ui/screens/trial_map.h"
 #include "ui/screens/trial_tree.h"
 #include "ui/screens/trials_screens.h"
-#include "ui/screens/map_preview.h"
 #include "ui/ui_screen.h"
 #include "qcommon/com_format.h"
 
@@ -138,6 +137,13 @@ int G_MenuOpenCharacterSelect(void) {
 /* The one way to the match of a trial. */
 int G_PauseOpenMatchup(void) {
     return UI_ScreenOpen(TRIALS_OWNER_MATCHUP);
+}
+
+/* The start of the match of a trial for two, from its map. */
+static int map_starts;
+int G_PauseStartTrial(void) {
+    ++map_starts;
+    return MOTECH_OK;
 }
 
 /* The one opener of the screens that choose the players. */
@@ -320,7 +326,7 @@ static void quit_question(int map, int mode) {
           "the question refuses an id it does not own");
 }
 
-/* The rule of the owner on a mission tree: a step and the pointer choose a stage, which the preview shows at once, one tap on any stage goes on to
+/* The rule of the owner on the mission tree of one: a step and the pointer choose a stage, which the preview shows at once, one tap on any stage goes on to
  * its matchup, and no drawer ever comes out. The chosen stage stays however often the page is built. */
 static void taps(int map, int mode) {
     const UI_ScreenDef *page = map == TRIALS_OWNER_CATALOG ? &defs[0] : &defs[1];
@@ -345,6 +351,138 @@ static void taps(int map, int mode) {
     check(sounds == 0, "no tap plays an audio event of its own");
 }
 
+/* The map of two laid out in a window. */
+typedef struct PairPage {
+    MwuiBox boxes[MWUI_HIT_MAX_BOXES];
+    int count, focus;
+    MwuiRect fighter[2], arena;
+    int fighters, arenas, colons;
+    const MwuiBox *enter, *back, *name;
+} PairPage;
+
+/* The words of a node, nullptr for a picture and for a node with none. */
+static const char *said_by(const UI_ScreenDef *def, const MwuiNode *node) {
+    if (node->kind == MWUI_IMAGE || node->text_key == nullptr) return nullptr;
+    return node->text_key[0] == MWUI_LITERAL_PREFIX ? node->text_key + 1 : def->text(def->state, node->text_key);
+}
+
+/* Builds the map with the cursor where it was and lays it out. */
+static void lay_pair(const UI_ScreenDef *def, float w, float h, PairPage *page) {
+    const MwuiNode *root = def->build(def->state, &page->focus);
+    page->count = root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, w, h}, h / 240.0f, page->boxes, MWUI_HIT_MAX_BOXES) : 0;
+    page->fighters = page->arenas = page->colons = 0;
+    page->enter = page->back = page->name = nullptr;
+    for (int i = 0; i < page->count; ++i) {
+        const MwuiBox *box = &page->boxes[i];
+        const MwuiNode *node = box->node;
+        const char *text = said_by(def, node);
+        if (node->kind == MWUI_VIEWPORT && node->window == MWUI_WINDOW_ARENA) {
+            page->arena = box->rect;
+            ++page->arenas;
+        } else if (node->kind == MWUI_VIEWPORT && page->fighters < 2) {
+            page->fighter[page->fighters++] = box->rect;
+        }
+        if (!text) continue;
+        page->colons += strchr(text, ':') != nullptr;
+        if (strcmp(text, "ENTER MATCH") == 0) page->enter = box;
+        if (strcmp(text, "GO BACK") == 0) page->back = box;
+        if (strcmp(text, G_TrialsName()) == 0) page->name = box;
+    }
+}
+
+/* Tells whether a box covers some cells of the page to a pixel, held to a side of a page as wide as the window. */
+static bool on_cells(MwuiRect box, MwuiCells cells, bool right, float w, float h) {
+    const float cell = h / (float)MWUI_PAGE_ROWS, left = right ? w - ((float)MWUI_PAGE_COLUMNS - cells.x) * cell : cells.x * cell;
+    return fabsf(box.x0 - left) <= 1.5f && fabsf(box.x1 - left - cells.w * cell) <= 1.5f && fabsf(box.y0 - cells.y * cell) <= 1.5f &&
+           fabsf(box.y1 - (cells.y + cells.h) * cell) <= 1.5f;
+}
+
+/* Tells whether the middle of a row is in some cells of the right console. */
+static bool in_right(const MwuiBox *row, float top, float foot, float w, float h) {
+    const float cell = h / (float)MWUI_PAGE_ROWS, y = 0.5f * (row->rect.y0 + row->rect.y1);
+    return row->rect.x0 >= w - 84.0f * cell - 1.0f && row->rect.x1 <= w - 18.0f * cell + 1.0f && y > top * cell && y < foot * cell;
+}
+
+/* Steps the drawer until it rests. The two fighters keep their boxes at every step. */
+static int slide_pair(const UI_ScreenDef *def, float w, float h, PairPage *page) {
+    static const MwuiWiden every = {0};
+    int ticks = 0, still = 1;
+    for (bool moved = true; moved && ticks < 300; ++ticks) {
+        const MwuiRect before[2] = {page->fighter[0], page->fighter[1]};
+        moved = TrialDrawer_Step(1.0 / 60.0, mwui_square_columns(w, h, &every)).moved;
+        lay_pair(def, w, h, page);
+        still = still && page->fighters == 2 && memcmp(before, page->fighter, sizeof before) == 0;
+    }
+    check(still && ticks < 300, "both fighters stand still while the drawer slides");
+    return ticks;
+}
+
+/* The rule of the owner on a map of two: each fighter has a whole window at all times. Moving the cursor leaves the drawer away, and a tap on a stage
+ * slides it out with ENTER MATCH and GO BACK over the preview of the stage. GO BACK and back lead to the map, and ENTER MATCH alone starts. */
+static void pair_map(int map, float w, float h) {
+    static PairPage page;
+    const UI_ScreenDef *def = map == TRIALS_OWNER_CATALOG ? &defs[0] : &defs[1];
+    const int stage = TRIALS_ID_LEVEL_FIRST + 7, other = TRIALS_ID_LEVEL_FIRST + 20;
+    static const MwuiCells upper = {18, 15, 66, 79}, lower = {18, 128, 66, 79}, preview = {200, 128, 66, 44};
+    all_unlocks = 1;
+    stand_on(map, 2);
+    map_starts = 0;
+    stage_level = -1;
+    page.focus = 0;
+    check(act(map, MWUI_ACT_FOCUS, stage, 0) == MOTECH_OK, "a step moves the cursor on a map of two");
+    lay_pair(def, w, h, &page);
+    (void)slide_pair(def, w, h, &page);
+    check(!TrialDrawer_Shows() && !page.enter && !page.back && page.arenas == 0 && page.focus == stage, "and leaves the drawer away");
+    const MwuiAction hover = {.kind = MWUI_ACT_FOCUS, .id = other, .hovers = true};
+    check(G_MenuTrialsAction(map, &hover) == MOTECH_OK && !TrialDrawer_Shows() && strcmp(G_TrialsName(), "LEVEL 20") == 0, "so does the pointer");
+    check(page.fighters == 2 && on_cells(page.fighter[0], upper, false, w, h) && on_cells(page.fighter[1], lower, false, w, h),
+          "one fighter fills the upper left window and the other one the lower left");
+
+    for (int way = 0; way < 2; ++way) {
+        check(act(map, MWUI_ACT_ACTIVATE, stage, 0) == MOTECH_OK && TrialDrawer_IsOut() && top() == map && open_count == 1 && map_starts == 0,
+              "a tap on a stage slides the drawer out over the map and opens no page");
+        check(slide_pair(def, w, h, &page) > 5, "in more than one step");
+        check(page.enter && page.back && page.enter->focusable && page.back->focusable && in_right(page.enter, 15, 95, w, h) && in_right(page.back, 15, 95, w, h) &&
+                  page.enter->rect.y1 <= page.back->rect.y0 + 1.0f,
+              "ENTER MATCH stands over GO BACK in the upper right window");
+        check(page.arenas == 1 && on_cells(page.arena, preview, true, w, h) && page.name && in_right(page.name, 172, 207, w, h),
+              "and the arena over the name of the stage in the lower right one");
+        check(page.colons == 0, "no words of the page have a colon");
+        check(page.fighters == 2 && on_cells(page.fighter[0], upper, false, w, h) && on_cells(page.fighter[1], lower, false, w, h), "the fighters have their windows still");
+        if (!page.enter || !page.back) return;
+        const int enter = page.enter->node->id, back = page.back->node->id;
+        check(page.focus == enter, "the cursor is on ENTER MATCH");
+        MwuiNav nav = {.focus = enter};
+        const MwuiAction down = mwui_nav_input(&nav, page.boxes, page.count, MWUI_IN_DOWN, 0, 0), up = mwui_nav_input(&nav, page.boxes, page.count, MWUI_IN_UP, 0, 0);
+        check(down.id == back && up.id == enter && mwui_nav_input(&nav, page.boxes, page.count, MWUI_IN_LEFT, 0, 0).kind == MWUI_ACT_NONE,
+              "a step down leads to GO BACK, one up back, and none out of the drawer");
+
+        check(G_MenuTrialsAction(map, &hover) == MOTECH_OK && strcmp(G_TrialsName(), "LEVEL 7") == 0, "the pointer over another stage chooses none");
+        lay_pair(def, w, h, &page);
+        check(page.focus == enter, "and the cursor stays in the drawer");
+        page.focus = back;
+        lay_pair(def, w, h, &page);
+        check(page.focus == back, "a page built anew leaves it on GO BACK");
+        check(act(map, MWUI_ACT_FOCUS, back, 0) == MOTECH_OK && TrialDrawer_IsOut(), "where the cursor alone does nothing");
+        check(act(map, MWUI_ACT_ACTIVATE, other, 0) == MOTECH_OK && TrialDrawer_IsOut() && strcmp(G_TrialsName(), "LEVEL 20") == 0, "a tap on another stage shows that one");
+        lay_pair(def, w, h, &page);
+        check(page.focus == enter, "with the cursor on ENTER MATCH");
+
+        check((way == 0 ? act(map, MWUI_ACT_ACTIVATE, back, 0) : act(map, MWUI_ACT_BACK, 0, 0)) == MOTECH_OK && !TrialDrawer_IsOut() && top() == map && open_count == 1,
+              way == 0 ? "GO BACK slides the drawer in and stays on the map" : "and so does back");
+        (void)slide_pair(def, w, h, &page);
+        check(!TrialDrawer_Shows() && !page.enter && !page.back && page.focus == other && map_starts == 0 && stage_level == -1, "no match starts, and the cursor is on the stage again");
+    }
+
+    check(act(map, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 35, 0) == MOTECH_OK && stage_level == -1, "a stage is chosen");
+    lay_pair(def, w, h, &page);
+    check(page.enter && act(map, MWUI_ACT_ACTIVATE, page.enter->node->id, 0) == MOTECH_OK && map_starts == 1 && stage_level == 35 && stage_kind == 135 && open_count == 1 &&
+              g_gameSettings.controllerMode == 2,
+          "ENTER MATCH starts its match in the play mode of two with no page between");
+    check(sounds == 0, "none of it plays an audio event of its own");
+    G_TrialsMapClosed();
+}
+
 static void moves(void) {
     stand_on(TRIALS_OWNER_CATALOG, 1);
     check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 3, 0) == MOTECH_OK && top() == TRIALS_OWNER_MATCHUP &&
@@ -353,11 +491,6 @@ static void moves(void) {
     quit_question(TRIALS_OWNER_CATALOG, 1);
     check(act(10, MWUI_ACT_ACTIVATE, 9999, 0) == MOTECH_ERR_NOT_FOUND, "catalog refuses an id it does not own");
 
-    stand_on(TRIALS_OWNER_OPTIONS, 2);
-    stage_kind = stage_level = -1;
-    check(act(15, MWUI_ACT_ACTIVATE, TRIALS_ID_LEVEL_FIRST + 35, 0) == MOTECH_OK && top() == TRIALS_OWNER_MATCHUP &&
-              g_gameSettings.controllerMode == 2 && stage_level == 35 && stage_kind == 135,
-          "the map of two players starts the last trial in the two player play mode");
     quit_question(TRIALS_OWNER_OPTIONS, 2);
     stand_on(TRIALS_OWNER_CATALOG, 0);
     check(act(10, MWUI_ACT_ACTIVATE, 16, 0) == MOTECH_ERR_NOT_FOUND, "the catalog does not own node 16");
@@ -589,27 +722,26 @@ static void mission_tree(void) {
     check(count_nodes(root, MWUI_VIEWPORT, 1) == 2, "one player has a fighter in one bay and the arena of the stage in the other");
     check(strcmp(def->text(def->state, "trials.heading"), "TRIAL OF BASTILLE") == 0, "the tree is headed by the character");
 
-    /* A trial for two: both fighters on the left, the tree as large as that of one, and the arena of the stage under them. */
+    /* A trial for two: a fighter in each window on the left, and the tree as large as that of one. */
     g_gameSettings.controllerMode = 2;
     G_TrialsMapClosed();
     root = def->build(def->state, &focus);
     const int pair =
         root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1920, 1080}, 4.5f, boxes, MWUI_HIT_MAX_BOXES) : -1;
-    MwuiRect fighter[2] = {{0}}, arena = {0};
+    MwuiRect fighter[2] = {{0}};
     int full = 0;
     for (int i = 0; i < pair; ++i) {
         const int id = boxes[i].node->id;
         if (id == TRIALS_ID_VIEW_UPPER || id == TRIALS_ID_VIEW_SECOND) fighter[id == TRIALS_ID_VIEW_SECOND] = boxes[i].rect;
-        if (id == MAP_PREVIEW_VIEW) arena = boxes[i].rect;
         if (!boxes[i].focusable || id < TRIALS_ID_LEVEL_FIRST) continue;
         const MwuiRect at = boxes[i].rect, one = alone[id - TRIALS_ID_LEVEL_FIRST];
         full += fabsf(at.y0 / 1080.0f - one.y0 / 960.0f) < 0.002f && fabsf(at.y1 / 1080.0f - one.y1 / 960.0f) < 0.002f &&
                 fabsf((at.x1 - at.x0) / 1080.0f - (one.x1 - one.x0) / 960.0f) < 0.002f;
     }
     check(full == TRIALS_LEVEL_COUNT, "the tree of two fighters is as large as the one of a lone fighter, stage by stage");
-    check(pair > 0 && count_nodes(root, MWUI_VIEWPORT, 1) == 3 && fighter[0].x1 == fighter[1].x0 && fighter[0].y0 == fighter[1].y0 && fighter[1].y1 < arena.y0 &&
-              arena.x0 == fighter[0].x0 && arena.x1 == fighter[1].x1,
-          "the fighters stand side by side over the arena of the stage");
+    check(pair > 0 && count_nodes(root, MWUI_VIEWPORT, 1) == 2 && fighter[0].x0 == fighter[1].x0 && fighter[0].x1 == fighter[1].x1 &&
+              fighter[1].y0 > fighter[0].y1,
+          "the fighters stand one over the other, each in a window of its own");
     check(strcmp(G_TrialsGoal(), "GOAL 100 OF 0 IN 2") == 0, "the game says the goal in capitals");
     stand_on(TRIALS_OWNER_CATALOG, 2); /* a step builds the page that stands */
     check(act(10, MWUI_ACT_FOCUS, TRIALS_ID_LEVEL_FIRST + 7, 0) == MOTECH_OK && strcmp(G_TrialsGoal(), "GOAL 107 OF 7 IN 2") == 0,
@@ -964,7 +1096,8 @@ int main(void) {
     trees();
     backdrops();
     taps(TRIALS_OWNER_CATALOG, 1);
-    taps(TRIALS_OWNER_OPTIONS, 2);
+    pair_map(TRIALS_OWNER_CATALOG, 1440, 1080);
+    pair_map(TRIALS_OWNER_OPTIONS, 1920, 1080);
     moves();
     choices();
     list_rows();

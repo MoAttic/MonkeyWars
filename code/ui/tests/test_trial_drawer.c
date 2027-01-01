@@ -32,7 +32,7 @@ static void start(float columns) {
 static void check_out(void) {
     static const float left[] = {496.0f, 287.0f, 147.0f, 62.0f, 18.0f, 2.0f, 0.0f}; /* pixels to go after 0, 2, 4 ... ticks */
     start(WIDE);
-    TrialDrawer_Show();
+    TrialDrawer_Show(TRIAL_DRAWER_LIST);
     Test_Check(TrialDrawer_IsOut() && TrialDrawer_Shows(), "the strap sends it out");
     int leaves = 0, lands = 0;
     for (int tick = 0; tick <= TICKS_OUT; tick++) {
@@ -48,7 +48,7 @@ static void check_out(void) {
         }
     }
     Test_Check(leaves == 1 && lands == 1 && !TrialDrawer_Step(TICK, WIDE).moved, "it leaves once, lands once and rests");
-    TrialDrawer_Show();
+    TrialDrawer_Show(TRIAL_DRAWER_LIST);
     Test_Check(TrialDrawer_Shift() == 0.0f && !TrialDrawer_Step(TICK, WIDE).moved, "a drawer that is out stays where it is");
 }
 
@@ -68,7 +68,7 @@ static void check_in(void) {
 /** A slide that turns round goes on from where it is, both ways, and never jumps. */
 static void check_turn(void) {
     start(WIDE);
-    TrialDrawer_Show();
+    TrialDrawer_Show(TRIAL_DRAWER_LIST);
     for (int turn = 0; turn < 6; turn++) {
         for (int tick = 0; tick < 3; tick++) {
             (void)TrialDrawer_Step(TICK, WIDE);
@@ -77,7 +77,7 @@ static void check_turn(void) {
         if (turn % 2 == 0) {
             TrialDrawer_Hide();
         } else {
-            TrialDrawer_Show();
+            TrialDrawer_Show(TRIAL_DRAWER_LIST);
         }
         Test_Check(fabsf(TrialDrawer_Shift() - before) < 0.01f, "a turn moves nothing");
         (void)TrialDrawer_Step(TICK, WIDE);
@@ -113,7 +113,7 @@ static void check_glide(void) {
         TrialDrawer_Clear(257.0f); /* the last column of the mission tree */
         (void)rest(columns);
         Test_Check(fabsf(TrialDrawer_Glide() - fmaxf(257.0f - (float)TRIAL_DRAWER_REST - aside, 0.0f)) < 0.02f, "but in a slim window, where it clears the edge of the drawer");
-        TrialDrawer_Show();
+        TrialDrawer_Show(TRIAL_DRAWER_LIST);
         (void)rest(columns);
         Test_Check(fabsf(TrialDrawer_Glide() - most[i].glide) < 0.02f, "the longest glide is that of the story");
         TrialDrawer_Clear(131.0f); /* the first column */
@@ -132,6 +132,20 @@ static void check_glide(void) {
         (void)rest(columns);
         Test_Check(TrialDrawer_Glide() == 0.0f && !TrialDrawer_Shows(), "with the drawer in, the map is in its place");
     }
+}
+
+/** The drawer takes what it holds as it comes out or where it stands, keeps it on its way in, and asks about a match and shows its arena in time. */
+static void check_holds(void) {
+    start(WIDE);
+    TrialDrawer_Show(TRIAL_DRAWER_MATCH);
+    Test_Check(TrialDrawer_Holds() == TRIAL_DRAWER_MATCH && TrialDrawer_Asks() && !TrialDrawer_ShowsArena(), "a match asks at once, and its arena waits for the slide");
+    (void)rest(WIDE);
+    Test_Check(TrialDrawer_ShowsArena(), "until the drawer stands");
+    TrialDrawer_Show(TRIAL_DRAWER_LIST);
+    Test_Check(TrialDrawer_IsOut() && TrialDrawer_Shift() == 0.0f && !TrialDrawer_Asks() && !TrialDrawer_ShowsArena(), "the list takes its place with no slide and asks nothing");
+    TrialDrawer_Show(TRIAL_DRAWER_MATCH);
+    TrialDrawer_Hide();
+    Test_Check(TrialDrawer_Shows() && TrialDrawer_Holds() == TRIAL_DRAWER_MATCH && !TrialDrawer_Asks() && !TrialDrawer_ShowsArena(), "on its way in it has its words and asks no more");
 }
 
 /** A window that changes its width builds the page once, and only one wider than the page shows what slides off it. */
@@ -153,6 +167,7 @@ int main(void) {
     check_in();
     check_turn();
     check_glide();
+    check_holds();
     check_window();
     puts("trial_drawer: ok");
     return 0;

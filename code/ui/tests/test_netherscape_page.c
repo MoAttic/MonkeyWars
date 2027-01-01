@@ -146,30 +146,28 @@ static const MwuiBox *strap_of(void) {
 
 /* ---- the checks ---------------------------------------------------------------------------------------------------------- */
 
-/** One fighter fills the upper window of the steel and two share it. None has a picture of a weapon beside it, and the lower corners are free. */
+/** One fighter fills the upper window of the steel, and two fill both. None has a picture of a weapon beside it, and the lower corners are free. */
 static void check_fighters(int fighters) {
-    const MwuiCells window = {18, 15, 66.0f / (float)fighters, 79};
+    static const MwuiCells windows[] = {{18, 15, 66, 79}, {18, 128, 66, 79}};
     int views = 0;
     for (int i = 0; i < s_laid.count; i++) {
         const MwuiBox *box = &s_laid.boxes[i];
         if (box->node->kind == MWUI_VIEWPORT && box->node->window != MWUI_WINDOW_ARENA) {
-            const MwuiCells at = {window.x + window.w * (float)views, window.y, window.w, window.h};
-            expect(views < fighters && same(box->rect, cells_at(at, MWUI_HOLD_LEFT)), "a fighter has its part of the upper window");
+            expect(views < fighters && same(box->rect, cells_at(windows[views < 2 ? views : 1], MWUI_HOLD_LEFT)), "a fighter fills its window");
             views++;
         }
         const char *key = box->node->kind == MWUI_IMAGE && box->node->text_key != nullptr ? box->node->text_key : "";
         expect(strncmp(key, "ink/ui/weapons/", 15) != 0, "no weapon stands beside a fighter");
-        const bool line = box->node->kind == MWUI_FILL && box->node->cells.w < 1.0f; /* between two */
         for (int f = 0; f < fighters && views == fighters; f++) { /* what comes after the windows in the tree is drawn over them */
-            const MwuiCells corner = {window.x + window.w * (float)(f + 1) - 13.0f, 50, 13, 44};
-            expect(!is_drawn(box) || line || !meets(box->rect, cells_at(corner, MWUI_HOLD_LEFT)), "the corner for the boosts is free");
+            const MwuiCells corner = {71, windows[f].y + 35.0f, 13, 44};
+            expect(!is_drawn(box) || !meets(box->rect, cells_at(corner, MWUI_HOLD_LEFT)), "the corner for the boosts is free");
         }
     }
     expect(views == fighters, "every fighter has a window");
 }
 
-/** The lower window has the flight over the words of the stage, with the drawer out and away. */
-static void check_preview(void) {
+/** Beside one fighter the lower window has the flight over the words of the stage, with the drawer out and away. Beside two it has the second. */
+static void check_preview(int fighters) {
     const MwuiRect lower = cells_at((MwuiCells){18, 128, 66, 79}, MWUI_HOLD_LEFT);
     const MwuiBox *name = words_in("FIRE TEMPLE", lower), *mode = words_in("BLOOD LUST", lower), *goal = words_in("ACQUIRE 6 FRAGS", lower);
     const MwuiBox *flight = nullptr;
@@ -179,6 +177,10 @@ static void check_preview(void) {
         const bool arena = box->node->kind == MWUI_VIEWPORT && box->node->window == MWUI_WINDOW_ARENA;
         flight = arena ? box : flight;
         flights += arena;
+    }
+    if (fighters == 2) {
+        expect(flights == 0 && name == nullptr && mode == nullptr && goal == nullptr, "no arena and no words stand where the second fighter does");
+        return;
     }
     expect(flights == 1 && same(flight->rect, cells_at((MwuiCells){18, 128, 66, 44}, MWUI_HOLD_LEFT)), "the flight is the upper part of the lower window");
     expect(name != nullptr && mode != nullptr && goal != nullptr, "which says the name, the mode and the goal");
@@ -290,14 +292,14 @@ int main(void) {
         TrialDrawer_Shut();
         rest(window, fighters);
         check_fighters(fighters);
-        check_preview();
+        check_preview(fighters);
         check_no_bar();
         check_strap(false);
         check_edge();
-        TrialDrawer_Show();
+        TrialDrawer_Show(TRIAL_DRAWER_LIST);
         rest(window, fighters);
         check_fighters(fighters);
-        check_preview();
+        check_preview(fighters);
         check_no_bar();
         check_strap(true);
         check_drawer();

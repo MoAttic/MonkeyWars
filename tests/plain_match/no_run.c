@@ -68,6 +68,9 @@ void TrialsFlow_Goal(char *goal, size_t size) {
 const char *TrialsFlow_Theme(void) {
     return "";
 }
+int TrialsFlow_StartRoom(void) {
+    return MOTECH_ERR_NOT_FOUND;
+}
 int TrialsFlow_MapAction(const MwuiAction *action) {
     (void)action;
     return MOTECH_ERR_NOT_FOUND;

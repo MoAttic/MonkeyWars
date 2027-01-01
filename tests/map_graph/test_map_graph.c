@@ -74,6 +74,9 @@ static void check_glides(void) {
             }
         }
         Test_Check(seen > 6 && s_pages[MAP_PAGE_ROWS].children[0].press == (glides ? MWUI_PRESS_FOCUSES : MWUI_PRESS_PICKS), "and the pointer moves its cursor");
+        map.marks = true;
+        Test_Check(build(&map) && s_pages[MAP_PAGE_ROWS].children[0].press == MWUI_PRESS_KEEPS, "but a map whose cursor is somewhere else, where it only marks a place");
+        map.marks = false;
     }
 }
 

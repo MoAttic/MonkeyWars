@@ -66,8 +66,17 @@ static int play(const char *user, const char *scenario, const char *report, FILE
         (void)fputs("runner: scenario fail-me \"failed\"\n", errors);
         return 1;
     }
+    (void)fputs("runner: scenario starts\nrng: step 600 00\ncapture: wrote menu 3 a.ppm\n"
+                "console: runner: a\n",
+                errors);
+    if (strcmp(scenario, "long-line") == 0) { /* the later parts of one long line start as no line does */
+        (void)fputs("runner: ", errors);
+        for (int i = 0; i < 3 * LINE_ROOM; i++)
+            (void)fputc('7', errors);
+        (void)fputc('\n', errors);
+    }
     if (strcmp(scenario, "refuse-me") == 0)
-        (void)fputs("music refused\n", errors);
+        (void)fputs("[warn] music refused\n", errors);
     if (report != nullptr)
         tool_test_text(report, "{\"ok\": true}");
     (void)fprintf(out, "  runner: scenario %s passed  \n", scenario);
@@ -294,8 +303,11 @@ static void check_failures(void) {
     says(printed, "runner: scenario solo passed");
     ONE("--name", "refuse-me", "--timeout", "20", "--", "--runner", "refuse-me");
     Test_Check(status_of == 1 && run_folders("refuse-me") == 1, "a refusal fails the run");
-    says(errors_printed, "music refused");
+    says(errors_printed, "unexpected line on stderr: [warn] music refused\n");
     says(errors_printed, "folder kept: ");
+    ONE("--name", "long-line", "--timeout", "20", "--", "--runner", "long-line");
+    Test_Check(status_of == 0 && run_folders("long-line") == 0, "the lines of the runner pass");
+    Test_Check(strstr(errors_printed, "unexpected line") == nullptr, "and none of them is named");
 
     PARALLEL("work5", "--rebuild-cache", "--scenarios", "menus");
     extraction_fails = true;

@@ -46,10 +46,10 @@ static const char *const default_scenarios[] = {
      * own, and none behind the menus. */
     "chickens-crossroads", "chickens-cathedral", "chickens-hopeless", "chickens-character-select"};
 
-/* Lines a passing run never prints: a frame the menus refused to draw, a refused music track or a
- * closed audio plugin. */
-static const char *const refusals[] = {"the menus were refused", "music refused",
-                                       "audio: open failed"};
+/* How the lines start that a passing run prints on stderr: the report of the runner itself, its
+ * random record, the stills it was asked for and the answers of the console. Anything else there is
+ * a warning or an error of the game and fails the run. */
+static const char *const expected_lines[] = {"runner: ", "rng: step ", "capture: ", "console: "};
 
 typedef struct {
     const char *runner, *rom, *work, *root, *floors, *name, *timeout;
@@ -414,23 +414,32 @@ static long start_run(const Options *options, const char *folder, char *const wo
     return process;
 }
 
-/** True when the run printed a line that a passing run never prints. */
-static bool refused_something(const char *folder) {
-    static const char *const names[] = {"out", "err"};
+static bool is_expected(const char *line) {
+    for (size_t i = 0; i < sizeof expected_lines / sizeof *expected_lines; i++)
+        if (strncmp(line, expected_lines[i], strlen(expected_lines[i])) == 0)
+            return true;
+    return false;
+}
+
+/** True when the run wrote a warning or an error on stderr. Each one is named. */
+static bool warned(const char *folder) {
+    FILE *file = run_file(folder, "err", "r");
+    char line[LINE_ROOM];
     bool found = false;
-    for (int i = 0; i < 2; i++) {
-        FILE *file = run_file(folder, names[i], "r");
-        char line[LINE_ROOM];
-        while (fgets(line, sizeof line, file) != nullptr)
-            for (size_t r = 0; r < sizeof refusals / sizeof *refusals; r++)
-                found = found || strstr(line, refusals[r]) != nullptr;
-        Host_Require(fclose(file) == 0, folder);
+    bool starts = true; /* a line longer than the room comes in parts, and its start tells of all */
+    while (fgets(line, sizeof line, file) != nullptr) {
+        if (starts && !is_expected(line)) {
+            (void)fprintf(stderr, "unexpected line on stderr: %.*s\n", (int)strcspn(line, "\n"), line);
+            found = true;
+        }
+        starts = strchr(line, '\n') != nullptr;
     }
+    Host_Require(!ferror(file) && fclose(file) == 0, folder);
     return found;
 }
 
 static int judged(const Run *run, int status) {
-    return status == 0 && refused_something(run->folder) ? 1 : status;
+    return status == 0 && warned(run->folder) ? 1 : status;
 }
 
 static void copy_stream(const char *folder, const char *name, FILE *to) {

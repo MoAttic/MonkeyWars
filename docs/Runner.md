@@ -77,7 +77,8 @@ match that reaches it prints it once. Unpinned, it counts from boot. Use it to c
 - The intro is skipped, every character, arena and cheat option is unlocked, and the presentation is unlocked with no
   cap and no vsync.
 - An offscreen run mixes its sound and music on SDL's silent `dummy` device, unless `SDL_AUDIODRIVER` names another. A
-  test fails when its log holds a refused menu frame, a refused music track or an audio device that did not open.
+  run fails when it prints any warning or error: its stderr may hold the lines of the runner, of its stills and of the
+  console alone. What a healthy run does, such as the match it drew, goes to `logs/` in the user folder.
 - The script waits on what the game shows, the screen owner of `code/ui/screens.h` and whether a match runs, and
   never on a count of frames. A screen that does not come fails the run and names the step.
 - Matches start where the cartridge starts its own idle demo (`Tsmos_UpdateFrontend`), with no idle wait. A runner

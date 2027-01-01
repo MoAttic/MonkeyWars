@@ -3315,7 +3315,8 @@ static int draw_word_shadow(const Paint *paint, const MoTechRendererApi *r, cons
 }
 
 /**
- * Draws one line of a row, its shadow under it in glass, and the arrows of a tab selector beside it.
+ * Draws one line of a row, its shadow under it in glass, and the arrows of a tab selector beside it. A keycap keeps its own colours, so
+ * in the row of glass under the cursor a soft light lies behind it. The keycap is drawn after the words and so over its light.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -3337,8 +3338,13 @@ static int draw_line(const Paint *paint, const MoTechRendererApi *r, const RowWo
         return status;
     if (words->glass)
         status = draw_word_shadow(paint, r, words, line, at, style);
+    const int caps = held->count;
     if (status == MOTECH_OK)
         status = emit_line(held, words->font, r, line->line, at, line->align, style, color);
+    if (status == MOTECH_OK && held->count != caps && words->glass && in_focus(paint->scene, words->node)) {
+        const MoTechRect cap = held->at[held->count - 1].dst;
+        status = draw_glow(paint->assets, r, glow_behind((MwuiRect){cap.x, cap.y, cap.x + cap.w, cap.y + cap.h}, paint->scale, paint->lit));
+    }
     const bool tabs = words->node->kind == MWUI_TABS;
     return status == MOTECH_OK && tabs ? draw_arrows(paint->assets, r, words->arrow, color.a) : status;
 }

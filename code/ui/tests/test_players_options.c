@@ -2,7 +2,8 @@
 /**
  * @file test_players_options.c
  * @brief A device page draws every row word at one text size for the keyboard and for a gamepad: a label never
- *        shrinks to fit its row and no row leaves the picture, at any window shape.
+ *        shrinks to fit its row and no row leaves the picture, at any window shape. On the bindings page a bound keycap under
+ *        the cursor or the pointer stands on a yellow background with a soft light behind it, as NONE stands on that background.
  */
 #include <math.h>
 #include <stdio.h>
@@ -18,6 +19,7 @@
 #include "../ui_assets.h"
 #include "ui_test_pack.h"
 #include "../ui_scene.h"
+#include "../ui_shade.h"
 #include "../ui_text.h"
 
 /* A cell of 24 by 24 with a glyph ink of 9, a letter spacing of 2 and a line height of 39 draws a glyph at 0.62 of the row
@@ -40,7 +42,6 @@ OK_CALLBACK(r_begin, void *, uint32_t, uint32_t);
 OK_CALLBACK(r_clear, void *, MoTechColor);
 OK_CALLBACK(r_viewport, void *, MoTechViewport);
 OK_CALLBACK(r_camera, void *, const MoTechCamera *);
-OK_CALLBACK(r_slice, void *, const MoTech9Slice *);
 OK_CALLBACK(r_mesh, void *, const MoTechMesh *);
 OK_CALLBACK(r_end, void *);
 OK_CALLBACK(r_reload, void *);
@@ -62,6 +63,58 @@ static int r_quad(void *self, const MoTechQuad *q)
         r->level_h = fmaxf(r->level_h, height);
     else if (r->count < MAX_QUADS)
         r->glyph_h[r->count++] = height;
+    return MOTECH_OK;
+}
+
+/** What a draw of the bindings page shows: the yellow background of a row, the soft light and the keycap, each where it was drawn last. */
+typedef struct Lights {
+    int backgrounds, glows, caps;
+    int glow_at, cap_at; /* the order of the last of each */
+    int draws;
+    MoTechRect background, glow, cap;
+} Lights;
+
+static Lights s_lights;
+static const UI_Assets *s_assets;
+
+/** Takes a box into another. */
+static void join(MoTechRect *all, MoTechRect one, bool first)
+{
+    if (first) {
+        *all = one;
+        return;
+    }
+    const float x1 = fmaxf(all->x + all->w, one.x + one.w), y1 = fmaxf(all->y + all->h, one.y + one.h);
+    all->x = fminf(all->x, one.x);
+    all->y = fminf(all->y, one.y);
+    all->w = x1 - all->x;
+    all->h = y1 - all->y;
+}
+
+/** Notes the soft light and the one keycap of the bindings page, whose picture is as high as a cell of the sheet of caps. */
+static int lights_quad(void *self, const MoTechQuad *q)
+{
+    (void)self;
+    Lights *seen = &s_lights;
+    seen->draws++;
+    if (q->image != nullptr && q->image == UI_AssetsImage(s_assets, UI_SHADE_GLOW)) {
+        join(&seen->glow, q->dst, seen->glows++ == 0);
+        seen->glow_at = seen->draws;
+    } else if (q->image != nullptr && q->src.h == (float)(STEEL_CAP_H * STEEL_CAP_SHEET_SCALE) && q->image->width > 64) {
+        seen->cap = q->dst;
+        seen->cap_at = seen->draws;
+        seen->caps++;
+    }
+    return MOTECH_OK;
+}
+
+static int r_slice(void *self, const MoTech9Slice *slice)
+{
+    (void)self;
+    if (s_assets != nullptr && slice->image == UI_AssetsSkin(s_assets, MWUI_SKIN_BUTTON_FOCUS)) {
+        s_lights.background = slice->dst;
+        s_lights.backgrounds++;
+    }
     return MOTECH_OK;
 }
 
@@ -167,6 +220,86 @@ static void check_page(const UI_Assets *assets, const MwuiTheme *theme, float wi
     }
 }
 
+/** Gives the words of the bindings page with W bound in the first cell and nothing in any other, so the test needs no config. */
+static const char *bound_words(void *user, const char *key)
+{
+    if (strcmp(key, "bind.cell.0") == 0)
+        return MWUI_CAP_MARK "cap/=W" MWUI_CAP_MARK;
+    return strncmp(key, "bind.cell.", 10) == 0 ? "NONE" : g_def->text(user, key);
+}
+
+/** Finds a row of the page in pixels. */
+static MoTechRect row_at(int id, float w, float h)
+{
+    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
+    for (int i = 0; i < count; ++i)
+        if (rows[i].id == id)
+            return (MoTechRect){rows[i].x0 * w, rows[i].y0 * h, (rows[i].x1 - rows[i].x0) * w, (rows[i].y1 - rows[i].y0) * h};
+    Test_Check(false, "the cell is listed");
+    return (MoTechRect){0};
+}
+
+/** Tells whether the one yellow background of the last draw is that of a row. */
+static bool stands_on(MoTechRect row)
+{
+    const MoTechRect at = s_lights.background;
+    return s_lights.backgrounds == 1 && fabsf(at.x - row.x) < 0.6f && fabsf(at.y - row.y) < 0.6f && fabsf(at.w - row.w) < 1.2f &&
+           fabsf(at.h - row.h) < 1.2f;
+}
+
+/**
+ * Checks the cells of the bindings page under the cursor of a pad and under the pointer. W and NONE stand on the same yellow background,
+ * and W, whose keycap has no words to light, has a soft light round its keycap too. The light lies behind the keycap and reaches past it.
+ * @param assets the assets
+ * @param theme the theme
+ */
+static void check_bindings(const UI_Assets *assets, const MwuiTheme *theme)
+{
+    enum { BOUND = PLAYERS_ID_ROW_FIRST, NONE, BELOW_BOUND, BELOW_NONE };
+    const float w = 1920.0f, h = 1080.0f;
+    static uint64_t serial = 1;
+    const MoTechRendererApi api = {&s_lights, r_begin, r_clear, r_viewport, r_camera, lights_quad,
+                                   r_slice,   r_mesh,  r_end,   r_read,     r_reload};
+    int focus = PLAYERS_ID_BACK;
+    const MwuiNode *root = g_def->build(g_def->state, &focus);
+    Test_Check(root != nullptr, "the bindings page builds");
+    s_assets = assets;
+    for (int pointer = 0; pointer < 2; ++pointer) {
+        static const int cells[] = {BOUND, NONE, BELOW_NONE};
+        for (size_t i = 0; i < sizeof cells / sizeof cells[0]; ++i) {
+            const UI_Scene scene = {.root = root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                    .design_h = theme->design_h, .focus_id = pointer ? PLAYERS_ID_BACK : cells[i], .text = bound_words,
+                                    .level = level_half, .user = g_def->state};
+            UI_SceneClearAll();
+            Test_Check(UI_SceneSet(UI_LAYER_MENU, &scene), "the bindings page sets");
+            for (int step = 0; step < STEPS_IN; ++step)
+                UI_SceneStep(MENU_STEP, nullptr);
+            const MoTechRect row = row_at(cells[i], w, h);
+            if (pointer) {
+                MwuiAction action;
+                const MoTechPointerEvent move = {.serial = ++serial, .kind = MOTECH_POINTER_MOVE, .point = {row.x + 0.5f * row.w, row.y + 0.5f * row.h}};
+                Test_Check(UI_ScenePointer(&move, w, h, &action) == MOTECH_OK, "the pointer moves to a cell");
+            }
+            s_lights = (Lights){0};
+            Test_Check(UI_SceneEmit(assets, &api, w, h) == MOTECH_OK, "the bindings page draws");
+            Test_Check(stands_on(row), "the cell alone stands on the yellow background, bound or not");
+            Test_Check(s_lights.caps == 1, "the one bound key shows its keycap");
+            const MoTechRect cap = s_lights.cap, glow = s_lights.glow;
+            if (cells[i] != BOUND) {
+                Test_Check(s_lights.glows == 0, "and its keycap does not glow while another cell is chosen");
+                continue;
+            }
+            Test_Check(s_lights.glows > 0 && s_lights.glow_at < s_lights.cap_at, "a chosen keycap has a soft light behind it");
+            Test_Check(glow.x < cap.x - 4.0f && glow.y < cap.y - 4.0f && glow.x + glow.w > cap.x + cap.w + 4.0f &&
+                           glow.y + glow.h > cap.y + cap.h + 4.0f,
+                       "which shows on every side of it");
+        }
+    }
+    UI_SceneClearAll();
+    s_assets = nullptr;
+}
+
 /**
  * Checks that room stands between the last setting of a device page and BACK.
  */
@@ -230,6 +363,11 @@ int main(void)
     g_def = Players_ScreenDef(PLAYERS_SCREEN_RESET);
     Test_Check(g_def != nullptr, "the reset confirmation is registered");
     check_page(assets, theme, theme->spacing.panel_min_w);
+    ui_test_pack_load();
+    g_def = Players_ScreenDef(PLAYERS_SCREEN_BINDINGS);
+    Test_Check(g_def != nullptr, "the bindings page is registered");
+    check_bindings(assets, theme);
+    SteelPack_Unload();
     UI_SceneClearAll();
     UI_AssetsFree(assets);
     for (int i = 0; i < MWUI_SKIN_COUNT; i++)

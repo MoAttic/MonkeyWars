@@ -37,14 +37,22 @@ static struct {
     Preset *preset;
 } s_before;
 
+/** Whether the match of the matchup was entered and has not taken its random numbers yet. */
+static bool s_entered;
+
 void Matchup_Seat(void) {
     Matchup_Leave();
+    s_entered = false;
     s_before.settings = g_gameSettings;
     s_before.preset = g_currentStagePreset;
     s_before.stands = true;
     G_MatchReseed();
     Com_RngHold();
     Stage_SeatShown();
+}
+
+void Matchup_Enter(void) {
+    s_entered = s_before.stands;
 }
 
 void Matchup_Leave(void) {
@@ -54,7 +62,16 @@ void Matchup_Leave(void) {
     s_before.stands = false;
     g_gameSettings = s_before.settings;
     g_currentStagePreset = s_before.preset;
-    Com_RngResume();
+    if (!s_entered) {
+        Com_RngResume();
+    }
+}
+
+void Matchup_TakeDraws(void) {
+    if (s_entered) {
+        s_entered = false;
+        Com_RngResume();
+    }
 }
 
 /** Tells whether a seat is a person or the bot chosen for Player 2, who both have a number. */

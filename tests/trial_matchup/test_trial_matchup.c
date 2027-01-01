@@ -3,11 +3,18 @@
  * @module The rivals of a Trial before its match. The matchup seats them through the real stage code and the real random numbers, closes, and the
  * real stage start then seats the very same ones, for the Trials of the cartridge and for rooms of The Netherscape. Until then nothing of the
  * match is kept: a player who goes back finds the seats, the settings, the random numbers and the run as they were.
+ *
+ * Both starts run through the real pages and their real sweep too. A Trial lets go of the arena behind its matchup on the way, which starts the
+ * actors of another level, and each of those draws from the numbers the rivals come from. A Quickmatch fights with the fighters it drew.
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "../test_menu_steps.h"
+#include "AI/DEVICES/SPAWNAI/SPAWNAI.H"
+#include "COMMON/ANIMATIONTRIGGERDEFINITION.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_GOAL.H"
@@ -17,13 +24,18 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/STATERECAT91.H"
+#include "COMMON/WORLD.H"
 #include "ENGINE/SCENE_MODEL_RECORD.H"
+#include "FRONTEND/JOIN_PLAYER_NAMES.H"
+#include "PORT/FIGHTER_ROSTER.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/RUNNER_MATCH.H"
 #include "PORT/TRIAL_MATCHUP.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "TYPES.H"
+#include "client/cl_quick_match.h"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "sys/sys_cvars.h"
@@ -31,13 +43,18 @@
 #include "test_check.h"
 #include "test_text.h"
 #include "trials/trials_graph.h"
+#include "ui/menu_transition.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trial_matchup.h"
+#include "ui/screens/trials_screens.h"
+#include "ui/ui_screen.h"
 
 extern void Random_SetSelectedStage(s32 kind, s32 level);
 extern void Stage_StartConfiguredMatch(void);
 extern void Player_InitializeProfiles(void);
 extern s32 Graphu64_NextRandom(void);
+extern void Frontend_StartQuickmatchPlayers(int humans, int bots);
 
 enum { STAGES = 36, PLAY_MODES = 4, COLUMNS = 20, HEADER = 22 };
 /** The match types of the cartridge, and the kind of a preset that draws its fighter. */
@@ -62,7 +79,32 @@ void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
     Test_Text(name, (size_t)capacity, "level %d", (int)level);
 }
 int UI_ScreenOpen(int owner) { return (void)owner, MOTECH_OK; }
-int UI_ScreenClose(int owner) { return (void)owner, MOTECH_OK; }
+int UI_ScreenCut(int owner, UI_CutHow how) { return (void)owner, (void)how, MOTECH_OK; }
+/** The router gives the seats of a matchup back once its page has closed. */
+int UI_ScreenClose(int owner) {
+    if (owner == TRIALS_OWNER_MATCHUP) {
+        Matchup_Leave();
+    }
+    return MOTECH_OK;
+}
+/** Lets go of the arena behind a page: the level behind the menus loads and starts its placed actors, each with a delay of its own. */
+static int s_released_actors;
+void Menu_CloseArenaView(void) {
+    g_world.mode = 2; /* a level that starts its actors */
+    for (int i = 0; i < s_released_actors; i++) {
+        struct ActorActionDescriptor descriptor = {0};
+        LevelActor actor = {.definition = (void *)&descriptor};
+        struct Dest action = {0};
+        SpawnAI_InitializeActionDelay(&actor, &action);
+    }
+}
+/** The setup a Quickmatch was seated from, and how many matches started. */
+static CL_QuickMatchSetup s_drawn;
+static int s_starts;
+void CL_QuickMatch_LogPlayer(int character, int variant, const CL_QuickMatchSetup *setup) {
+    (void)character, (void)variant;
+    s_drawn = *setup;
+}
 void G_FrontendRequestClose(void) {}
 void Frontend_RequestScreenMode(s32 value) { (void)value; }
 int G_MusicArena(uint32_t track) { return (void)track, MOTECH_OK; }
@@ -75,7 +117,7 @@ int motech_engine_reset_rng(MoTechEngine *engine) {
 }
 s32 Random_GetStageTransitionResource(void) { return 0; }
 void Match_StartMatchTransition(GameSession *session, s32 key) { (void)session, (void)key; }
-void Control_SetControllerMode(s32 mode) { (void)mode; }
+void Control_SetControllerMode(s32 mode) { s_starts += mode == 1; }
 
 /* ---- the helpers --------------------------------------------------------------------------------------------------------- */
 
@@ -260,6 +302,79 @@ static void check_sides(void) {
     Matchup_Leave();
 }
 
+/** Runs the sweep of a start until its match has started, while the world behind it draws. */
+static void sweep_to_match(MenuSweep sweep) {
+    s_starts = 0;
+    for (int step = 0; step <= SWEEP_STEPS(sweep) && s_starts == 0; step++) {
+        idle(1);
+        G_PauseStartTick(MENU_STEP);
+    }
+    Test_Check(s_starts == 1, "the match starts at the end of its sweep");
+    g_gameSession.mode = 1; /* the session leaves the menu, and comes back to it */
+    G_PauseStartTick(MENU_STEP);
+    g_gameSession.mode = 0;
+}
+
+/** One person and a bot, or two people, enter a drawn Trial through the page that shows their rivals, and fight the very ones shown, by name
+ * and body, whatever the arena behind the page draws as it goes. */
+static void check_entered_rivals(void) {
+    static const u8 drawn[][4] = {{DRAWN, DRAWN_TIER, 1, 0}, {DRAWN, DRAWN_TIER, 1, 0}};
+    static const MwuiAction enter = {.kind = MWUI_ACT_ACTIVATE, .id = MATCHUP_ID_ENTER};
+    write_presets(drawn, 2);
+    for (int round = 0; round < SEEDS; round++) {
+        TrialMatchup shown;
+        char seed[16];
+        const bool bot = round % 2 == 0;
+        Com_RngReseed((uint64_t)round + 1);
+        Test_Text(seed, sizeof seed, "%d", round % 4 >= 2 ? 1000 + round : 0);
+        pin(seed);
+        choose(2, BLOOD_LUST, 2, bot);
+        Test_Check(G_PauseOpenMatchup() == MOTECH_OK && G_TrialMatchup(&shown) == MOTECH_OK, "the matchup opens");
+        const Seated met = read_bots();
+        s_released_actors = round % 5;
+        Test_Check(G_PauseMatchupAction(&enter) == MOTECH_OK, "the match is entered");
+        sweep_to_match(MENU_SWEEP_TRIALS);
+        const Seated fought = read_bots();
+        Test_Check(met.count == (bot ? 3 : 2) && same_bots(&met, &fought), "the rivals of the page are those of the match, whatever the arena behind it drew");
+    }
+    s_released_actors = 0;
+    pin("0");
+}
+
+/* ---- Quickmatch ---------------------------------------------------------------------------------------------------------- */
+
+/** A Quickmatch fights with the fighters it drew, people first and then bots in the order they join, each bot by the name of its body in its
+ * costume, with nothing left of the boss Trial before it. */
+static void check_quickmatch_fighters(void) {
+    static const u8 boss[][4] = {{BOSS_BASTILLE, 1, 1, 0}, {5, 1, 1, 0}, {6, 1, 1, 0}};
+    write_presets(boss, 3);
+    for (int round = 0; round < SEEDS; round++) {
+        const int humans = round % 3, bots = 2 + round % 5;
+        Com_RngReseed((uint64_t)round + 1);
+        choose(2, BLOOD_LUST, 2, true);
+        Stage_StartConfiguredMatch();
+        Frontend_StartQuickmatchPlayers(humans, bots);
+        const Seated seated = read_bots();
+        sweep_to_match(MENU_SWEEP_MATCH);
+        const Seated fought = read_bots();
+        Test_Check(Menu_IsQuickmatchMatch() == 1 && g_gameSettings.controllerMode == 0, "a Quickmatch runs");
+        Test_Check(fought.count == bots && same_bots(&seated, &fought), "its bots are the ones it seated");
+        for (int i = 0; i < humans; i++) {
+            const Shared_PlayerSettingsRecord *human = &g_gameSettings.playerSettings[i];
+            Test_Check(human->enabled == 1 && human->locked == 0 && Fighter_Number(human) == s_drawn.characters[i], "a person has the fighter drawn for the seat");
+        }
+        for (int order = 0, bot = 0; bot < bots; order++) {
+            const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[Runner_JoinSlot(order)];
+            if (record->enabled != 1 || record->locked != 1) {
+                continue;
+            }
+            const char *name = (const char *)joinTeamName(record->variant * 17 + Fighter_RosterRow(record->character));
+            Test_Check(Fighter_Number(record) == s_drawn.characters[humans + bot++], "a bot has the fighter drawn for it");
+            Test_Check(strcmp(Fighter_Label(record), name) == 0 && record->controlMode == 0, "and the name of that fighter in its costume");
+        }
+    }
+}
+
 /* ---- The Netherscape ------------------------------------------------------------------------------------------------------ */
 
 /** The room under the cursor of a run is shown and not entered: its phase, its match count and its bag stay, and the start then enters it once and
@@ -302,19 +417,81 @@ static void check_rooms(void) {
     TrialsFlow_Shutdown();
 }
 
+static int nine_arenas(int kind) { return (void)kind, 9; }
+
+/** The fighter the next Quickmatch gives the first person. The seed of the run alone decides it. */
+static int next_quickmatch_fighter(void) {
+    CL_QuickMatchSetup setup;
+    Test_Check(CL_QuickMatch_Roll(&setup, nine_arenas) == 1, "a Quickmatch is drawn");
+    return setup.characters[0];
+}
+
+/** A room repeats its match from the seed of its run, and a Quickmatch after it still draws its own fighters: those it would have drawn without
+ * the room, whether its matchup was only looked at or its match was played. */
+static void check_quickmatch_after_room(void) {
+    int others = 0, last = -1;
+    choose(PLAY_MODE_TRIALS_GRAPH, BLOOD_LUST, 1, false);
+    pin("77");
+    UI_SelectStateGet()->trial.campaign = (TrialsCampaign){.graph = TRIALS_ENDLESS_KEY};
+    Test_Check(TrialsFlow_Begin() == MOTECH_OK, "a run starts");
+    pin("0");
+    const TrialsRun stood = *TrialsFlow_Run();
+    const TrialsRoom *room = TrialsPage_Room(&TrialsFlow_Run()->page, TrialsFlow_Run()->at);
+    Random_SetSelectedStage((s32)room->mode, room->level);
+    for (int round = 0; round < SEEDS; round++) {
+        Com_RngReseed((uint64_t)round + 1);
+        const int alone = next_quickmatch_fighter();
+        Com_RngReseed((uint64_t)round + 1);
+        Matchup_Seat();
+        Matchup_Leave();
+        if (round % 2 != 0) {
+            Stage_StartConfiguredMatch();
+            *TrialsFlow_Run() = stood; /* the same room again, as a kept run opens it each time */
+        }
+        const int after = next_quickmatch_fighter();
+        Test_Check(after == alone, "a room changes no Quickmatch after it");
+        others += last >= 0 && after != last;
+        last = after;
+    }
+    Test_Check(others > SEEDS / 2, "whose fighters differ from run to run");
+    /* A way back from a room gives the world its own numbers again. */
+    Com_RngReseed(5);
+    Matchup_Seat();
+    Matchup_Leave();
+    const s32 after = Graphu64_NextRandom();
+    Com_RngReseed(5);
+    Test_Check(after == Graphu64_NextRandom(), "a room that is only looked at leaves the random numbers where they were");
+    TrialsFlow_Shutdown();
+}
+
+/** The checks by the name of their test. */
+static const struct {
+    const char *name;
+    void (*run)(void);
+} k_checks[] = {{"drawn", check_drawn_rivals},  {"back", check_way_back},
+                {"sides", check_sides},         {"rooms", check_rooms},
+                {"entered", check_entered_rivals}, {"quickmatch", check_quickmatch_fighters},
+                {"quickmatch_after_room", check_quickmatch_after_room}};
+
 /**
- * Runs the checks.
- * @return 0 when every check passed
+ * Runs one check.
+ * @param argc 2
+ * @param argv The program and the name of the check.
+ * @return 0 when it passed
  */
-int main(void) {
+int main(int argc, char **argv) {
     s_engine = motech_engine_create(nullptr);
     Test_Check(s_engine != nullptr && Sys_CvarsRegister(motech_engine_cvars(s_engine)) == MOTECH_OK, "the option table registers");
     Sys_EngineBind(s_engine);
     Com_RngReseed(1);
-    check_drawn_rivals();
-    check_way_back();
-    check_sides();
-    check_rooms();
+    bool known = false;
+    for (size_t i = 0; argc == 2 && i < sizeof k_checks / sizeof k_checks[0]; i++) {
+        if (strcmp(argv[1], k_checks[i].name) == 0) {
+            known = true;
+            k_checks[i].run();
+        }
+    }
+    Test_Check(known, "the argument names a check");
     Sys_EngineBind(nullptr);
     motech_engine_destroy(s_engine);
     puts("trial_matchup: ok");

@@ -171,8 +171,10 @@ static int start_match(void) {
     return leave_for_match(PAUSE_SCREEN_START);
 }
 
-/** Starts the match of a Trial. Its matchup gives the seats back as it closes, and the match start seats the same rivals again. */
+/** Starts the match of a Trial. Its matchup gives the seats back as it closes, and the match start seats the same rivals again, from the random
+ * numbers the matchup keeps for it past all that closes on the way. */
 static int start_trial(void) {
+    Matchup_Enter();
     return leave_for_match(TRIALS_OWNER_MATCHUP);
 }
 

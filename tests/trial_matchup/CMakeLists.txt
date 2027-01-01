@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The rivals of a Trial before its match, through the real stage code, the real random numbers and the real run over the real game library.
+# The rivals of a Trial before its match and the fighters of a Quickmatch, through the real stage code, the real random numbers and the real
+# run over the real game library.
 if(NOT TARGET rw_engine)
     return()
 endif()
@@ -13,5 +14,7 @@ target_compile_options(test_trial_matchup PRIVATE -w -Werror=incompatible-pointe
 target_link_libraries(test_trial_matchup PRIVATE rw_engine)
 # The test stands in for the screens, the sound and the level data.
 target_link_options(test_trial_matchup PRIVATE -Wl,--allow-multiple-definition)
-add_test(NAME trial_matchup COMMAND test_trial_matchup)
-set_tests_properties(trial_matchup PROPERTIES LABELS unit TIMEOUT 10)
+foreach(check drawn back sides rooms entered quickmatch quickmatch_after_room)
+    add_test(NAME trial_matchup_${check} COMMAND test_trial_matchup ${check})
+    set_tests_properties(trial_matchup_${check} PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()

@@ -15,7 +15,9 @@ int TrialsFlow_Level(void) {
     return -1;
 }
 void Matchup_Seat(void) {}
+void Matchup_Enter(void) {}
 void Matchup_Leave(void) {}
+void Matchup_TakeDraws(void) {}
 const struct Shared_PlayerSettingsRecord *Matchup_Fighter(int corner) {
     (void)corner;
     return nullptr;

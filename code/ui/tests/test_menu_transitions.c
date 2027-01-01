@@ -356,6 +356,8 @@ void Matchup_Seat(void) {
     s_seated++;
 }
 
+void Matchup_Enter(void) {}
+
 void Matchup_Leave(void) {
     s_left++;
 }

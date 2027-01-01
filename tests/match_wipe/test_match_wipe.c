@@ -63,12 +63,17 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
     return s_cue_answer;
 }
 
-/** The page that waits for its match, and the seats of its Trial: how often they were filled and given back. */
-static int s_waits = PAUSE_SCREEN_START, s_seated, s_left;
+/** The page that waits for its match, and the seats of its Trial: how often they were filled, entered and given back. */
+static int s_waits = PAUSE_SCREEN_START, s_seated, s_entered, s_left;
 
 void Matchup_Seat(void) {
     Test_Check(s_notice_opened == 0, "the rivals sit down before the matchup opens");
     ++s_seated;
+}
+
+void Matchup_Enter(void) {
+    Test_Check(s_notice_closed == 0, "the matchup is entered before it closes");
+    ++s_entered;
 }
 
 void Matchup_Leave(void) {
@@ -238,7 +243,7 @@ static void a_trial_waits_at_its_matchup(void) {
     static const MwuiAction other = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START}, focus = {.kind = MWUI_ACT_FOCUS, .id = MATCHUP_ID_ENTER};
     s_waits = TRIALS_OWNER_MATCHUP;
     reset();
-    s_seated = s_left = s_views_closed = s_setups_released = 0;
+    s_seated = s_entered = s_left = s_views_closed = s_setups_released = 0;
     Test_Check(G_PauseOpenMatchup() == MOTECH_OK && s_notice_opened == 1 && s_seated == 1 && s_left == 0, "the matchup opens with its rivals");
     for (int step = 0; step < 4 * SWEEP_STEPS(MENU_SWEEP_TRIALS); ++step) {
         G_PauseStartTick(MENU_STEP);
@@ -247,12 +252,15 @@ static void a_trial_waits_at_its_matchup(void) {
     Test_Check(s_cues == 0 && s_cuts == 0 && s_starts == 0 && s_notice_closed == 0, "and nothing starts before ENTER MATCH");
     Test_Check(G_PauseMatchupAction(&enter) == MOTECH_OK && s_cues == 1 && s_cuts == 1 && s_starts == 0, "which whooshes once");
     Test_Check(G_PauseMatchupAction(&back) == MOTECH_OK && s_notice_closed == 0, "back during the wipe does nothing");
+    Test_Check(s_entered == 0, "nothing is entered while the wipe runs");
     run_out(MENU_SWEEP_TRIALS);
     Test_Check(s_notice_closed == 1 && Menu_IsQuickmatchMatch() == 0 && s_views_closed == 1, "the match starts once the matchup is closed");
+    Test_Check(s_entered == 1, "and was entered from it once");
 
     reset();
-    Test_Check(G_PauseOpenMatchup() == MOTECH_OK && G_PauseMatchupAction(&back) == MOTECH_OK && s_notice_closed == 1 && s_cues == 0 && s_starts == 0,
-               "back closes it and starts nothing");
+    Test_Check(G_PauseOpenMatchup() == MOTECH_OK && G_PauseMatchupAction(&back) == MOTECH_OK && s_notice_closed == 1 && s_cues == 0 && s_starts == 0 &&
+                   s_entered == 1,
+               "back closes it and enters and starts nothing");
     reset();
     s_left = 0;
     s_open_answer = MOTECH_ERR_CONTRACT;

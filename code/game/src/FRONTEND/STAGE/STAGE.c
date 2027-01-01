@@ -28,6 +28,7 @@
 #include "PORT/MENU_SEAM.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/TEAM_ASSIGN.H"
+#include "PORT/TRIAL_MATCHUP.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
@@ -200,12 +201,14 @@ static void start_arena_music(void) {
 
 void Stage_StartConfiguredMatch(void) {
     Runner_CancelRoundEnd();
-    G_MatchReseed();
     /* A match plays the same whichever menu tick starts it, so its authored frames count from here. */
     Game_AuthoredClockReset();
     G_FrontendRequestClose();
     G_ScreenSwitch(STAGE_GAME_SCREEN);
     const u8 *settings = (const u8 *)&g_gameSettings;
+    /* Nothing may draw between these and the seats, or a Trial seats other rivals than its matchup showed. */
+    Matchup_TakeDraws();
+    G_MatchReseed();
     seat_match(settings[13], true);
     apply_profiles(settings[13]);
     /* After both places above that clear the team of a person. A mode gives each seat its team itself. */

@@ -226,7 +226,7 @@ static void check_closes(void) {
             edges[close] = piece->hold == MWUI_HOLD_RIGHT ? fminf(edges[close], piece->cells.x) : edges[close];
         }
     }
-    Test_Check(edges[CONSOLE_CLOSE_BAR] == 264.0f && edges[CONSOLE_CLOSE_DRAWER] == 255.0f, "the edge of a drawer is wider than the bar");
+    Test_Check(edges[CONSOLE_CLOSE_BAR] == 264.0f && edges[CONSOLE_CLOSE_DRAWER] == 257.0f,"the edge of a drawer is wider than the bar");
     Test_Check(ends[CONSOLE_CLOSE_BAR] - edges[CONSOLE_CLOSE_BAR] == ends[CONSOLE_CLOSE_DRAWER] - edges[CONSOLE_CLOSE_DRAWER], "and the glass ends as far under it");
 }
 

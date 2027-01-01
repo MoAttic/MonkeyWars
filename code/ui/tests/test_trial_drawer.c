@@ -108,9 +108,9 @@ static void check_glide(void) {
         const float columns = most[i].columns;
         start(columns);
         const float aside = 0.5f * (TrialDrawer_Columns() - 284.0f);
-        TrialDrawer_Clear(255.0f + aside);
+        TrialDrawer_Clear((float)TRIAL_DRAWER_REST + aside);
         Test_Check(!TrialDrawer_Step(TICK, columns).moved, "a step to a stage moves no map while the drawer is away");
-        TrialDrawer_Clear(257.0f); /* the last column of the mission tree */
+        TrialDrawer_Clear((float)TRIAL_DRAWER_REST + 2.0f); /* a stage 2 cells under the edge at 4:3 */
         (void)rest(columns);
         Test_Check(fabsf(TrialDrawer_Glide() - fmaxf(2.0f - aside, 0.0f)) < 0.02f, "but in a slim window, where it clears the edge of the drawer");
         TrialDrawer_Show();

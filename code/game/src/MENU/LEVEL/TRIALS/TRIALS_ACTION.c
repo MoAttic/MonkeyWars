@@ -162,12 +162,14 @@ static int trials_pads(void) {
 }
 
 /**
- * Opens the Options page over the mission tree, on the glass of the steel console with the loadout of each fighter of the
- * trial beside them. The cursor of the tree stands on the same trial when the page closes.
+ * Opens the Options page over the map, on the glass of the steel console with the fighters as they stand beside the map: each with its
+ * loadout on the mission tree, and as wide as its window in The Netherscape. The cursor of the map stands on the same trial when the page
+ * closes.
  * @return MOTECH_OK or the refusal of the Options page, which leaves the tree as it was.
  */
 static int trials_options(void) {
-    ConsoleFrame frame = {.up = true, .narrow = true, .fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1};
+    ConsoleFrame frame = {.up = true, .narrow = true, .wide = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH,
+                          .fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1};
     int seats[MENU_TRIAL_FIGHTERS];
     const int seated = Menu_TrialSeats(seats);
     for (int i = 0; i < seated; i++) {
@@ -265,7 +267,7 @@ static int trials_back(int owner, bool run) {
 /**
  * Answers the mission tree. A step moves the cursor to a stage. A tap on a stage slides the drawer out and shows it there, and a tap on
  * the stage the drawer shows, or on the drawer, starts its trial. Back slides the drawer in, and with no drawer out it asks whether to
- * leave. Back on the map of a run leads to the list then, for the run is kept. The strap opens the options.
+ * leave. Back on the map of a run leads to the list then, for the run is kept. The strap of the tree and the list of a run open the options.
  * @param owner The page of the tree.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the tree does not own, or MOTECH_ERR_INVALID for a trial that is not open.

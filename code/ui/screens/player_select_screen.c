@@ -196,6 +196,7 @@ static MwuiStep *add_row(MwuiKind kind, int row, MwuiCells cells)
     (void)add((MwuiNode){.kind = kind, .id = PlayerSelect_Id(player, row), .bare = 1, .cells = cells, .step = step,
                          .turns_back = turns_back,
                          .bar = PlayerSelect_Focus(player) == PlayerSelect_Id(player, row) ? MWUI_BAR_STANDS : MWUI_BAR_NONE,
+                         .round = row == PLAYER_ROW_CONTINUE || row == PLAYER_ROW_BACK,
                          .disabled = !PlayerSelect_Can(player, row)});
     return step;
 }
@@ -240,7 +241,9 @@ static MwuiStep *add_action(int row, const MwuiNode *button, MwuiNode words)
     words.id = 0; /* the page lights its words itself */
     words.disabled = light >= LIGHT_IDLE;
     words.undimmed = light == LIGHT_IDLE;
-    words.alpha = light == LIGHT_CURSOR ? ALPHA_CURSOR : 0;
+    if (light == LIGHT_CURSOR) {
+        words.bank = UI_FONT_STYLE_THIN_WHITE; /* as on every other bar with round ends */
+    }
     (void)add(words);
     return add_row(MWUI_BUTTON, row, button->cells);
 }

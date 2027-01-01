@@ -26,14 +26,14 @@ enum {
     PLAIN_FOOT = 120
 };
 
-/** A console: its plain picture and the box of that part of it, and the boxes of its strap. */
+/** A console: its plain picture, the warm steel of its strap and the box of that part of both, and the boxes of its strap. */
 static const struct {
-    const char *plain;
+    const char *plain, *warm;
     MwuiCells steel, words, socket, reach;
     MwuiHold hold;
 } k_sides[CONSOLE_SIDES] = {
-    {UI_ART_CONSOLE_PLAIN_LEFT, {7, 101, 73, 21}, {16, 105, 44, 13}, PAGE_SOCKET_LEFT, {15, 103, 62, 15}, MWUI_HOLD_LEFT},
-    {UI_ART_CONSOLE_PLAIN_RIGHT, {204, 101, 73, 21}, {224, 105, 44, 13}, PAGE_SOCKET_RIGHT, {207, 103, 62, 15}, MWUI_HOLD_RIGHT},
+    {UI_ART_CONSOLE_PLAIN_LEFT, UI_ART_CONSOLE_WARM_LEFT, {7, 101, 73, 21}, {16, 105, 44, 13}, PAGE_SOCKET_LEFT, {15, 103, 62, 15}, MWUI_HOLD_LEFT},
+    {UI_ART_CONSOLE_PLAIN_RIGHT, UI_ART_CONSOLE_WARM_RIGHT, {204, 101, 73, 21}, {224, 105, 44, 13}, PAGE_SOCKET_RIGHT, {207, 103, 62, 15}, MWUI_HOLD_RIGHT},
 };
 static_assert(PLAIN_END - PLAIN_FIRST == 73 && PLAIN_FOOT - PLAIN_TOP == 21, "the box holds all that is painted");
 
@@ -86,6 +86,63 @@ void ConsoleStrap_Plain(uint8_t *rgba, uint32_t width, uint32_t height, ConsoleS
     }
 }
 
+/** Holds a share between 0 and 1. */
+static float share_of(float value) {
+    return fminf(fmaxf(value, 0.0f), 1.0f);
+}
+
+/**
+ * Finds how warm a texel of the left console gets. The strap narrows from the outline to its round socket, and its gold line and its shadow
+ * stay as they are. All numbers are columns and rows of the picture.
+ * @param x The column.
+ * @param y The row.
+ * @return 0 outside of the strap to 1 at the socket.
+ */
+static float heat_at(int x, int y) {
+    /* the upper and the lower edge of the steel of the strap at column 0, how each runs, and where the steel meets the socket */
+    static constexpr float TOP = 101.8f, TOP_RUNS = 0.054f, FOOT = 117.2f, FOOT_RUNS = -0.075f, MEETS = 60.0f;
+    static constexpr float SOCKET_X = 67.5f, SOCKET_Y = 109.5f, SOCKET_INSIDE = 7.5f;
+    static constexpr float COLD = 12.0f, HOT = 58.0f; /* the warmth begins at the first column and is whole at the second */
+    const float across = (float)x + 0.5f, down = (float)y + 0.5f;
+    const float over = down - TOP - TOP_RUNS * across, under = FOOT + FOOT_RUNS * across - down;
+    const float line = across < MEETS ? share_of(fminf(over, under) + 0.5f) : 0.0f;
+    const float socket = share_of(SOCKET_INSIDE - hypotf(across - SOCKET_X, down - SOCKET_Y) + 0.5f);
+    return fmaxf(line * share_of((across - COLD) / (HOT - COLD)), socket);
+}
+
+void ConsoleStrap_Heat(uint8_t *rgba, uint32_t width, uint32_t height, ConsoleSide side) {
+    /* how the amber of the steel goes with its light, and the most it covers */
+    static constexpr float AMBER[3] = {2.3f, 1.35f, 0.25f}, STRENGTH = 0.75f;
+    if (width != (uint32_t)PLATE_WIDE || height != (uint32_t)PLATE_HIGH) {
+        return;
+    }
+    const Plate plate = {.rgba = rgba, .mirrored = side == CONSOLE_SIDE_RIGHT};
+    for (int i = 0; i < PLATE_WIDE * PLATE_HIGH; i++) {
+        const int x = i % PLATE_WIDE, y = i / PLATE_WIDE;
+        uint8_t *steel = texel(plate, x, y);
+        const float light = (float)(steel[0] + steel[1] + steel[2]) / 3.0f;
+        for (int channel = 0; channel < 3; channel++) {
+            steel[channel] = (uint8_t)lroundf(fminf(light * AMBER[channel], 255.0f));
+        }
+        steel[3] = (uint8_t)lroundf(255.0f * STRENGTH * heat_at(x, y));
+    }
+}
+
+/** Builds the part of a picture of a console that holds its strap, in its place on the console. */
+static MwuiNode strap_piece(ConsoleSide side, const char *key) {
+    const MwuiCells steel = k_sides[side].steel;
+    const float first = side == CONSOLE_SIDE_RIGHT ? (float)(PLATE_WIDE - PLAIN_END) : (float)PLAIN_FIRST;
+    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .hold = k_sides[side].hold, .cells = steel,
+                      .part = {first, (float)PLAIN_TOP, steel.w, steel.h}};
+}
+
+MwuiNode ConsoleStrap_Warm(int id, ConsoleSide side) {
+    MwuiNode warm = strap_piece(side, k_sides[side].warm);
+    warm.id = id;
+    warm.lights = MWUI_LIGHTS_CHOSEN;
+    return warm;
+}
+
 /**
  * Builds a strap that is off.
  * @param side The console.
@@ -93,10 +150,7 @@ void ConsoleStrap_Plain(uint8_t *rgba, uint32_t width, uint32_t height, ConsoleS
  * @return How many nodes there are.
  */
 static int build_off(ConsoleSide side, MwuiNode nodes[CONSOLE_STRAP_NODES]) {
-    const MwuiCells steel = k_sides[side].steel;
-    const float first = side == CONSOLE_SIDE_RIGHT ? (float)(PLATE_WIDE - PLAIN_END) : (float)PLAIN_FIRST;
-    nodes[0] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = k_sides[side].plain, .fit = MWUI_FIT_STRETCH, .cells = steel,
-                          .part = {first, (float)PLAIN_TOP, steel.w, steel.h}};
+    nodes[0] = strap_piece(side, k_sides[side].plain);
     return 1;
 }
 
@@ -138,7 +192,8 @@ static int build_on(const ConsoleStrap *strap, ConsoleSide side, ConsoleStrapPag
     }
     page->node[2] = ConsoleStrap_Press(strap->id, strap->seat);
     page->node[2].cells = k_sides[side].reach;
-    page->node[2].bar = MWUI_BAR_CURSOR;
+    page->node[2].bar = MWUI_BAR_PAGE;
+    page->node[3] = ConsoleStrap_Warm(strap->id, side);
     return CONSOLE_STRAP_NODES;
 }
 

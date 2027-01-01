@@ -10,10 +10,12 @@
 #include "ui/screens/console_page.h"
 #include "ui/screens/console_steel.h"
 #include "ui/screens/console_strap.h"
+#include "ui/screens/seat_badge.h"
+#include "ui/screens/seat_colours.h"
 #include "qcommon/com_format.h"
 
 /** The slots of a rack, and the pages that can wear the console: every options page and every player page. */
-enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 * (1 + CONSOLE_RACK_NODES), ROOT_PAGES = CONSOLE_FRAME_PAGES + 3 };
+enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = 2 * CONSOLE_FIGHTER_NODES, ROOT_PAGES = CONSOLE_FRAME_PAGES + 3 };
 
 /** One page on the glass. A page that closes and the one that follows it are drawn at once, so each keeps its own nodes. */
 typedef struct WrappedPage {
@@ -74,16 +76,33 @@ static MwuiNode rack_picture(const char *key, MwuiCells cells) {
     return node;
 }
 
-void ConsoleFrame_Console(MwuiNode pages[CONSOLE_FRAME_PAGES]) {
-    enum { GLASS_LAYERS = sizeof k_glass / sizeof k_glass[0] };
-    static MwuiNode glass[GLASS_LAYERS], sides[CONSOLE_STEEL_NODES + 1];
-    for (int i = 0; i < GLASS_LAYERS; i++) {
-        glass[i] = PageGlassGives(k_glass[i], 1.0f, 0.0f);
+/** Ends a layer of the glass so many cells further to the left. */
+static MwuiNode ends_before(MwuiNode layer, float cells) {
+    if (layer.hold == MWUI_HOLD_SPAN) {
+        layer.cells.w -= cells;
+    } else if (layer.hold == MWUI_HOLD_RIGHT) {
+        layer.cells.x -= cells;
     }
+    return layer;
+}
+
+void ConsoleFrame_Console(ConsoleClose close, MwuiNode pages[CONSOLE_FRAME_PAGES]) {
+    enum { GLASS_LAYERS = sizeof k_glass / sizeof k_glass[0], SIDE_NODES = CONSOLE_STEEL_NODES + CONSOLE_REST_NODES };
+    static MwuiNode s_glass[CONSOLE_CLOSES][GLASS_LAYERS], s_sides[CONSOLE_CLOSES][SIDE_NODES];
+    MwuiNode *const glass = s_glass[close], *const sides = s_sides[close];
     static const MwuiCells bay = CONSOLE_BAY_FIGHTER;
     int count = ConsoleSteel_Build(CONSOLE_SIDE_LEFT, bay.x + bay.w, 1.0f, sides);
-    sides[count++] = k_bar;
-    pages[0] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(glass)};
+    const MwuiNode *const end = &sides[count];
+    if (close == CONSOLE_CLOSE_DRAWER) {
+        ConsoleSteel_Rest(&sides[count]);
+        count += CONSOLE_REST_NODES;
+    } else {
+        sides[count++] = k_bar;
+    }
+    for (int i = 0; i < GLASS_LAYERS; i++) { /* the glass runs as far under the edge of a drawer as under the bar */
+        glass[i] = ends_before(PageGlassGives(k_glass[i], 1.0f, 0.0f), k_bar.cells.x - end->cells.x);
+    }
+    pages[0] = (MwuiNode){.kind = MWUI_PAGE, .children = glass, .child_count = GLASS_LAYERS};
     pages[1] = (MwuiNode){.kind = MWUI_PAGE, .children = sides, .child_count = count};
 }
 
@@ -119,22 +138,32 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, in
     return count;
 }
 
+int ConsoleFrame_Fighter(MwuiNode *out, int count, const ConsoleFighter *fighter) {
+    static const MwuiCells racked[2] = {CONSOLE_BAY_FIGHTER, CONSOLE_BAY_SECOND}, wide[2] = {CONSOLE_BAY_WIDE, CONSOLE_BAY_WIDE_SECOND};
+    const int player = fighter->lower ? 1 : 0;
+    if (!fighter->wide) {
+        out[count++] = ConsoleFrame_Bay(fighter->id, racked[player]);
+        return ConsoleFrame_Rack(out, count, fighter->lower, fighter->loadout->badge, fighter->loadout->badges);
+    }
+    static_assert(1 + SEAT_BADGE_NODES <= CONSOLE_FIGHTER_NODES, "a fighter with no rack has room for its number");
+    out[count] = ConsoleFrame_Bay(fighter->id, wide[player]);
+    out[count++].grow = (MwuiGrow){0}; /* it has all of the window in every shape of the page */
+    SeatBadge_Build(wide[player], false, Seat_Colour((uint32_t)player), player + 1, &out[count]);
+    return count + SEAT_BADGE_NODES;
+}
+
 /**
- * Builds the two bays: the window on the turning fighter with the rack beside it, and below it the window on the arena or on
- * the second fighter with their rack.
+ * Builds the two bays: the turning fighter above, and below it the window on the arena or the second fighter.
  * @param out Receives the nodes.
  * @return How many there are.
  */
 static int build_bays(MwuiNode out[BAY_NODES]) {
-    int count = 0;
-    out[count++] = ConsoleFrame_Bay(0, (MwuiCells)CONSOLE_BAY_FIGHTER);
-    count = ConsoleFrame_Rack(out, count, false, s_frame.loadout[0].badge, s_frame.loadout[0].badges);
+    int count = ConsoleFrame_Fighter(out, 0, &(ConsoleFighter){.wide = s_frame.wide, .loadout = &s_frame.loadout[0]});
     if (s_frame.fighters == 1) {
         out[count++] = ConsoleFrame_Bay(0, (MwuiCells)CONSOLE_BAY_ARENA);
         return count;
     }
-    out[count++] = ConsoleFrame_Bay(0, (MwuiCells)CONSOLE_BAY_SECOND);
-    return ConsoleFrame_Rack(out, count, true, s_frame.loadout[1].badge, s_frame.loadout[1].badges);
+    return ConsoleFrame_Fighter(out, count, &(ConsoleFighter){.lower = true, .wide = s_frame.wide, .loadout = &s_frame.loadout[1]});
 }
 
 void ConsoleFrame_Set(const ConsoleFrame *frame) {
@@ -171,7 +200,7 @@ const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page) {
     wrapped->column[2] = wrapped->column[0];
     wrapped->glass = (MwuiNode){.kind = MWUI_VBOX, MWUI_CHILDREN(wrapped->column), .grow = PAGE_MIDDLE_GROWS,
                                 .cells = k_rows_room};
-    ConsoleFrame_Console(wrapped->pages);
+    ConsoleFrame_Console(CONSOLE_CLOSE_BAR, wrapped->pages);
     wrapped->pages[2] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = wrapped->bays,
                                    .child_count = build_bays(wrapped->bays)};
     wrapped->pages[3] = (MwuiNode){.kind = MWUI_PAGE, .children = &wrapped->glass, .child_count = 1};

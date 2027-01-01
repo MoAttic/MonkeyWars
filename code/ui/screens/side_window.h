@@ -20,8 +20,15 @@
 extern "C" {
 #endif
 
-/** The windows. */
-typedef enum SideWindow { SIDE_WINDOW_UPPER, SIDE_WINDOW_LOWER, SIDE_WINDOW_RIGHT_UPPER, SIDE_WINDOW_RIGHT_LOWER, SIDE_WINDOWS } SideWindow;
+/** The windows. The preview is the upper part of the upper right one. */
+typedef enum SideWindow {
+    SIDE_WINDOW_UPPER,
+    SIDE_WINDOW_LOWER,
+    SIDE_WINDOW_RIGHT_UPPER,
+    SIDE_WINDOW_RIGHT_LOWER,
+    SIDE_WINDOW_RIGHT_PREVIEW,
+    SIDE_WINDOWS
+} SideWindow;
 
 /** The box of each window. The glass of the upper one runs a cell under the steel. The lower one is where the game draws the arena. */
 #define SIDE_WINDOW_UPPER_CELLS {18, 15, 66, 80}

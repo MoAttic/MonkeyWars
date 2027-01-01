@@ -55,14 +55,16 @@ enum {
     TRIALS_ID_OK = 4,
     TRIALS_ID_VIEW_UPPER = 6, /* the upper bay: the fighter of the first player */
     TRIALS_ID_VIEW_LOWER = 7, /* the lower bay: the fighter of the second player. The options over a map of one show its arena there */
-    TRIALS_ID_OPTIONS = 8,    /* the button on the strap or on the steel bar of a run, which opens the options over the tree */
+    TRIALS_ID_OPTIONS = 8,    /* the strap of the mission tree or a row in the drawer of a run, which opens the options over the map */
     TRIALS_ID_YES = 9,        /* leaves the tree for the main menu */
     TRIALS_ID_NO = 10,        /* stays on the tree */
     TRIALS_ID_VIEW_DRAWER = 11, /* the window on the arena in the drawer over the map (trial_drawer.h) */
-    TRIALS_ID_LOADOUT = 12,   /* on the steel bar of a run: opens the weapon chooser over the map */
-    TRIALS_ID_ITEMS = 13,     /* on the steel bar of a run: opens the items over the map */
-    TRIALS_ID_DRAWER = 14,    /* the drawer, a tap on which is one on the stage it shows */
-    TRIALS_ID_CONSOLE = 15,   /* the left console, which takes the pointer from what glides under it and does nothing */
+    TRIALS_ID_LOADOUT = 12,   /* in the drawer of a run: opens the weapon chooser over the map */
+    TRIALS_ID_INVENTORY = 13, /* in the drawer of a run: opens the items over the map */
+    TRIALS_ID_DRAWER = 14,    /* the drawer, or on a run its upper window, a tap on which is one on the stage it shows */
+    TRIALS_ID_CONSOLE = 15,   /* the steel that takes the pointer from what lies under it and does nothing */
+    TRIALS_ID_PULL = 16,      /* the strap of a run: slides the drawer out and in */
+    TRIALS_ID_VIEW_PREVIEW = 17, /* the window on the arena in the drawer of a run, over the words */
     TRIALS_ID_LEVEL_FIRST = 100,
     TRIALS_ID_LIST_FIRST = 1000, /* plus the place in the list of the Trials */
     TRIALS_ID_PEEK_UP = 2000,    /* the map of a run: a step up past the last open room moves the camera */
@@ -123,7 +125,7 @@ typedef struct TrialsCatalog {
     TrialNeighbours next[TRIALS_LEVEL_COUNT];
     int focus;                            /* the trial the cursor starts on, always an open one */
     int fighters;                         /* 1, or 2 with a fighter in each bay. The arena is in the drawer over the map */
-    ConsoleLoadout loadout[TRIALS_FIGHTERS];
+    ConsoleLoadout loadout[TRIALS_FIGHTERS]; /* their racks on the mission tree. The fighters of a run have none */
 } TrialsCatalog;
 
 /**

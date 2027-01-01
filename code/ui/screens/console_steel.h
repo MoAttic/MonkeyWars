@@ -35,6 +35,9 @@ enum {
     CONSOLE_LOWER_FOOT = 206
 };
 
+/** The cells of the inner rail and of the outer trim of the right console in the edge of a drawer that is away. */
+enum { CONSOLE_REST_RAIL = 15, CONSOLE_REST_TRIM = 12 };
+
 /** A piece of the steel of the left console that stands still, by the columns and rows it starts and ends at. */
 #define CONSOLE_STEEL_PIECE(from, top, to, foot)                                                                        \
     {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_LEFT, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_LEFT,              \
@@ -64,6 +67,16 @@ constexpr int CONSOLE_STEEL_STILL_NODES = 6, CONSOLE_STEEL_NODES = 12;
  * @return How many there are.
  */
 int ConsoleSteel_Build(ConsoleSide side, float bay_end, float gives, MwuiNode out[CONSOLE_STEEL_NODES]);
+
+/** The pieces of the edge a drawer leaves at the right of the page while it is away. */
+constexpr int CONSOLE_REST_NODES = 2;
+
+/**
+ * Builds the edge a drawer of the right console leaves while it is away: the inner rail of that console joined to its outer trim, with no
+ * strap. It ends where the console itself ends, so nothing of it is seen beside the drawer that is out.
+ * @param out Receives the pieces, held to the right.
+ */
+void ConsoleSteel_Rest(MwuiNode out[CONSOLE_REST_NODES]);
 
 /**
  * Seals the edges of the openings in the picture of a console: the clear texels along the inside of each edge become the steel beside them,

@@ -19,7 +19,8 @@ static constexpr float DOTS_H = 12.0f;
 static const MwuiCells k_windows[SIDE_WINDOWS] = {[SIDE_WINDOW_UPPER] = SIDE_WINDOW_UPPER_CELLS,
                                                   [SIDE_WINDOW_LOWER] = SIDE_WINDOW_LOWER_CELLS,
                                                   [SIDE_WINDOW_RIGHT_UPPER] = SIDE_WINDOW_RIGHT_UPPER_CELLS,
-                                                  [SIDE_WINDOW_RIGHT_LOWER] = SIDE_WINDOW_RIGHT_LOWER_CELLS};
+                                                  [SIDE_WINDOW_RIGHT_LOWER] = SIDE_WINDOW_RIGHT_LOWER_CELLS,
+                                                  [SIDE_WINDOW_RIGHT_PREVIEW] = CONSOLE_BAY_PREVIEW};
 
 MwuiCells SideWindow_Room(SideWindow window) {
     const MwuiCells at = k_windows[window];
@@ -128,6 +129,6 @@ void SideWindow_AddCaption(SideWindowPage *page, const char *key) {
 }
 
 MwuiNode SideWindow_Page(const SideWindowPage *page) {
-    const bool right = page->window == SIDE_WINDOW_RIGHT_UPPER || page->window == SIDE_WINDOW_RIGHT_LOWER;
+    const bool right = page->window >= SIDE_WINDOW_RIGHT_UPPER;
     return (MwuiNode){.kind = MWUI_PAGE, .hold = right ? MWUI_HOLD_RIGHT : MWUI_HOLD_LEFT, .children = page->node, .child_count = page->count};
 }

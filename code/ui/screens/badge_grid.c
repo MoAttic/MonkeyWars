@@ -6,6 +6,8 @@
 
 #include <math.h>
 
+#include "ui/ui_shade.h"
+
 /** The most nodes of one item. */
 enum { DRAW_MOST = 2 };
 
@@ -400,7 +402,9 @@ static void add_badge(GridNodes *nodes, const GridBuild *build, GridSpot at) {
     const bool under = wrapped(grid, at.column) == grid->column && at.row == grid->row;
     const MwuiCells box = {at.x, look->y + look->pitch_y * (float)at.row, look->side, look->side};
     if (at.stands && under) {
-        add(nodes, (MwuiNode){.kind = MWUI_FILL, .glow = look->glow, .lights = MWUI_LIGHTS_ALWAYS, .cut = build->cut, .cells = box});
+        const float past = 0.5f * (look->glow - look->side);
+        add(nodes, (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_SHADE_GLOW_ROUND, .fit = MWUI_FIT_STRETCH, .lights = MWUI_LIGHTS_ALWAYS,
+                              .cut = build->cut, .cells = {box.x - past, box.y - past, look->glow, look->glow}});
     }
     MwuiNode drawn[DRAW_MOST];
     const int parts = build->draw(build->user, item, box, drawn);

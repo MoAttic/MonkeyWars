@@ -330,25 +330,24 @@ static const MwuiNode notice_arena_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_a
 static const MwuiNode notice_gauntlet_root = PAGE_SETUP_ROOT(MWUI_CHILDREN(notice_gauntlet_pages));
 
 /**
- * Builds the notice of a trial: the bays of the mission tree, a window on the turning fighter with the rack of their loadout,
- * and below it the arena of the trial or, in a trial for two, the second fighter with their rack.
+ * Builds the notice of a trial: the bays of the map it stands over, a window on the turning fighter, and below it the arena of the trial
+ * or, in a trial for two, the second fighter. Each has the rack of their loadout, or its number in The Netherscape.
  * @param view The snapshot, which gives the fighters and their loadouts.
  * @return The root.
  */
 static const MwuiNode *pause_build_trial_notice(const PauseView *view) {
-    static MwuiNode bays[1 + SIDE_WINDOW_ARENA_NODES + 2 * CONSOLE_RACK_NODES], pages[CONSOLE_FRAME_PAGES + 3], root;
+    static MwuiNode bays[SIDE_WINDOW_ARENA_NODES + 2 * CONSOLE_FIGHTER_NODES], pages[CONSOLE_FRAME_PAGES + 3], root;
     static_assert(sizeof notice_arena / sizeof notice_arena[0] == SIDE_WINDOW_ARENA_NODES);
-    int count = 0;
-    bays[count++] = ConsoleFrame_Bay(PAUSE_VIEW_NOTICE_FIGHTER, (MwuiCells)CONSOLE_BAY_FIGHTER);
-    count = ConsoleFrame_Rack(bays, count, false, view->loadout[0].badge, view->loadout[0].badges);
+    const ConsoleFighter first = {.id = PAUSE_VIEW_NOTICE_FIGHTER, .wide = view->wide, .loadout = &view->loadout[0]};
+    const ConsoleFighter second = {.id = PAUSE_VIEW_NOTICE_SECOND, .lower = true, .wide = view->wide, .loadout = &view->loadout[1]};
+    int count = ConsoleFrame_Fighter(bays, 0, &first);
     if (view->fighters == CONSOLE_FRAME_FIGHTERS) {
-        bays[count++] = ConsoleFrame_Bay(PAUSE_VIEW_NOTICE_SECOND, (MwuiCells)CONSOLE_BAY_SECOND);
-        count = ConsoleFrame_Rack(bays, count, true, view->loadout[1].badge, view->loadout[1].badges);
+        count = ConsoleFrame_Fighter(bays, count, &second);
     } else {
         count = ConsoleFrame_BayParts(bays, count, notice_arena, SIDE_WINDOW_ARENA_NODES);
     }
     MwuiNode *page = pages + CONSOLE_FRAME_PAGES;
-    ConsoleFrame_Console(pages);
+    ConsoleFrame_Console(CONSOLE_CLOSE_BAR, pages);
     page[0] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, MWUI_CHILDREN(notice_trial_strap)};
     page[1] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = bays, .child_count = count};
     page[2] = (MwuiNode){.kind = MWUI_PAGE, .grow = PAGE_MIDDLE_GROWS, MWUI_CHILDREN(notice_lines)};

@@ -6,6 +6,9 @@
  * its strap off draws plain steel over both and the plate runs on unbroken. That steel is the clean one beside the socket, mirrored. A page that turns its strap on says two things:
  * the words and what stands in the socket. The words have a most length and shrink to their room, so they stay clear of the socket in every
  * window.
+ *
+ * A strap that is chosen warms up: its own steel turns to amber toward the socket, in the shape the strap has in the picture, and nothing is
+ * laid over it. That is the one highlight of every strap.
  */
 #ifndef UI_SCREENS_CONSOLE_STRAP_H
 #define UI_SCREENS_CONSOLE_STRAP_H
@@ -25,8 +28,9 @@ typedef enum ConsoleSide { CONSOLE_SIDE_LEFT, CONSOLE_SIDE_RIGHT, CONSOLE_SIDES 
 /** The most letters of the words of a strap, and of a number that stands in the socket in place of a keycap. */
 constexpr int CONSOLE_STRAP_LETTERS = 12, CONSOLE_STRAP_DIGITS = 2;
 
-/** The most nodes of a strap: the words, what stands in the socket and the reach of a press. One that is off is one piece of steel. */
-constexpr int CONSOLE_STRAP_NODES = 3;
+/** The most nodes of a strap: the words, what stands in the socket, the reach of a press and its warm steel. One that is off is one piece of
+ * steel. */
+constexpr int CONSOLE_STRAP_NODES = 4;
 
 /** A strap that is on. */
 typedef struct ConsoleStrap {
@@ -63,6 +67,24 @@ MwuiNode ConsoleStrap_Build(const ConsoleStrap *strap, ConsoleSide side, Console
  * @return The button.
  */
 MwuiNode ConsoleStrap_Press(int id, int seat);
+
+/**
+ * Builds the warm steel of a strap, which shows while its row is chosen. The row itself has the bar MWUI_BAR_PAGE.
+ * @param id The row.
+ * @param side The console.
+ * @return The picture, held to its console.
+ */
+MwuiNode ConsoleStrap_Warm(int id, ConsoleSide side);
+
+/**
+ * Makes the warm steel of a strap out of the picture of its console: each texel of the strap in amber as light as its steel is, stronger toward
+ * the socket, and every other texel clear.
+ * @param rgba The picture, 4 bytes a texel, changed in place. One that has not the size of the archive's console stays as it is.
+ * @param width Its width.
+ * @param height Its height.
+ * @param side The console.
+ */
+void ConsoleStrap_Heat(uint8_t *rgba, uint32_t width, uint32_t height, ConsoleSide side);
 
 /**
  * Paints the strap out of the picture of a console. The clean steel between the socket and the inner edge is mirrored over it, in the shade

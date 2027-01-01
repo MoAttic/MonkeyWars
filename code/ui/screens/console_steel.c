@@ -95,6 +95,17 @@ int ConsoleSteel_Build(ConsoleSide side, float bay_end, float gives, MwuiNode ou
     return count;
 }
 
+void ConsoleSteel_Rest(MwuiNode out[CONSOLE_REST_NODES]) {
+    static constexpr float RIGHT = (float)(MWUI_PAGE_COLUMNS - CONSOLE_STEEL_LEFT), HIGH = (float)STEEL_HIGH;
+    static constexpr float RAIL = (float)CONSOLE_REST_RAIL, TRIM = (float)CONSOLE_REST_TRIM;
+    const MwuiNode piece = {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_PLAIN_RIGHT, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_RIGHT};
+    out[0] = out[1] = piece;
+    out[0].cells = (MwuiCells){RIGHT - TRIM - RAIL, CONSOLE_STEEL_TOP, RAIL, HIGH};
+    out[0].part = (MwuiCells){0.0f, 0.0f, RAIL, HIGH};
+    out[1].cells = (MwuiCells){RIGHT - TRIM, CONSOLE_STEEL_TOP, TRIM, HIGH};
+    out[1].part = (MwuiCells){(float)STEEL_WIDE - TRIM, 0.0f, TRIM, HIGH};
+}
+
 /**
  * Finds the texel of the steel beside an edge texel of an opening.
  * @param at The column or row of the texel.

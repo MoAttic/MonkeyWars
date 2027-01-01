@@ -32,12 +32,16 @@
 /** The image key of the soft yellow light behind an arrow, a keycap, a badge or a stage. It has no edge. The scene draws it in nine parts
  * (MwuiNode.glow), so its light fades over the same length on every side of a box of any shape. */
 #define UI_SHADE_GLOW "shade/glow"
+/** The image key of the same light behind a round picture: it is whole up to UI_SHADE_ROUND_WHOLE of its radius and clears evenly all
+ * round from there to its edge. */
+#define UI_SHADE_GLOW_ROUND "shade/glow/round"
 /** All the keys above, the shades an asset set holds from its creation. */
 #define UI_SHADE_KEYS                                                                                                   \
     {UI_SHADE_VEIL_LEFT,        UI_SHADE_VEIL_RIGHT,        UI_SHADE_TAB_LEFT,            UI_SHADE_TAB_RIGHT,            \
      UI_SHADE_TAB_LIT_LEFT,     UI_SHADE_TAB_LIT_RIGHT,     UI_SHADE_TAB_NARROW_LEFT,     UI_SHADE_TAB_NARROW_RIGHT,     \
      UI_SHADE_TAB_NARROW_LIT_LEFT, UI_SHADE_TAB_NARROW_LIT_RIGHT, UI_SHADE_PORTRAIT,       UI_SHADE_TAB_UP,              \
-     UI_SHADE_TAB_DOWN,            UI_SHADE_TAB_LIT_UP,           UI_SHADE_TAB_LIT_DOWN,   UI_SHADE_GLOW}
+     UI_SHADE_TAB_DOWN,            UI_SHADE_TAB_LIT_UP,           UI_SHADE_TAB_LIT_DOWN,   UI_SHADE_GLOW,                \
+     UI_SHADE_GLOW_ROUND}
 
 /** The size of a tab in cells of the menu grid, and the width of the narrow one, which is as high. */
 constexpr int UI_SHADE_TAB_WIDE = 11, UI_SHADE_TAB_HIGH = 38, UI_SHADE_TAB_NARROW = 8;
@@ -51,6 +55,9 @@ constexpr int UI_SHADE_PORTRAIT_WIDE = 27, UI_SHADE_PORTRAIT_HIGH = 30;
 /** The side of the picture of the glow in texels and how many of them the light fades over at each side, and how far the glow reaches past
  * what it lies behind, in cells of the menu grid or in design units. */
 constexpr int UI_SHADE_GLOW_SIDE = 34, UI_SHADE_GLOW_FADE = 16, UI_SHADE_GLOW_REACH = 3;
+/** The side of the picture of the round glow in texels, and the share of its radius up to which it is whole. */
+constexpr int UI_SHADE_ROUND_SIDE = 44;
+static constexpr float UI_SHADE_ROUND_WHOLE = 0.58f;
 
 /**
  * Gives how far the veil covers what lies under it.

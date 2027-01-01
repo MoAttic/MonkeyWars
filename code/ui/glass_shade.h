@@ -16,6 +16,8 @@
 /** The image keys of the bar and of its light. */
 #define GLASS_SHADE_BAR "glass/bar"
 #define GLASS_SHADE_BAR_LIT "glass/bar/lit"
+/** The texels of the picture of the bar that hold one of its round ends. */
+enum { GLASS_SHADE_BAR_END = 16 };
 /** The image keys of the arrows, and of those under the pointer with their glow. */
 #define GLASS_SHADE_ARROW_LEFT "glass/arrow/left"
 #define GLASS_SHADE_ARROW_RIGHT "glass/arrow/right"

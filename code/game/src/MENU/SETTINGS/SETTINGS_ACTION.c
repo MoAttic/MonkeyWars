@@ -23,6 +23,7 @@
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/GAME_SESSION.H"
 #include "MENU/PAUSELOADOUT.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "PORT/CHEATS.H"
 #include "modes/modes.h"
 #include "motech/status.h"
@@ -138,6 +139,7 @@ static void pause_trial_loadouts(PauseView *view) {
     const int seated = Menu_TrialSeats(seats);
     view->fighters = Menu_TrialPair() ? MENU_TRIAL_FIGHTERS : 1;
     view->narrow = true; /* as on the map it stands over, whose drawer has its room beside narrow bays */
+    view->wide = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
     for (int i = 0; i < seated; i++) {
         view->loadout[i].badges = Menu_TrialLoadout(seats[i], view->loadout[i].badge, CONSOLE_FRAME_BADGES);
     }
@@ -190,7 +192,7 @@ void G_PauseSnapshot(PauseView *view) {
     view->notice = G_PauseNoticeKind();
     pause_name_place(view->notice, view->place);
     view->fighters = 0;
-    view->narrow = false;
+    view->narrow = view->wide = false;
     memset(view->loadout, 0, sizeof view->loadout);
     if (view->notice == PAUSE_NOTICE_TRIAL) {
         pause_trial_loadouts(view);

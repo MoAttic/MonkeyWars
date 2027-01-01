@@ -66,14 +66,6 @@ void Sheet_Fill(Sheet *sheet, const BayView *at, MwuiCells cells, uint32_t rgb);
 MwuiNode Sheet_Image(const char *key, MwuiCells cells, int alpha);
 
 /**
- * Makes the number of a fighter. It is in the bold font: the thin one is seven texels high, and its 8 closes up to a crossed 0.
- * @param fighter The number, from 1.
- * @param cells The box it stands in the middle of.
- * @return The label.
- */
-MwuiNode Sheet_Digits(int fighter, MwuiCells cells);
-
-/**
  * Closes a page over the nodes of a sheet.
  * @param sheet The sheet.
  * @return The page, or a node the layout refuses when the sheet ran out of room.
@@ -212,13 +204,10 @@ void Rack_Free(Sheet *sheet, int seat, const BayView *bay);
  * while a panel stands open on character select. It lies over the window, whose fighter goes on breathing under it. */
 enum { WAITING_DIM = 150 };
 
-/** The colour of the plate of a badge and of the steel between two windows, as 0xRRGGBB. */
-enum { RACK_PLATE_RGB = 0x23272E };
-
 /**
- * Adds the badge of a player to the window of a fighter, in its top corner on the side of the grid: a dark metal plate in a rim, a thin
- * bar in the colour of the player on the edge of the window itself and the number of the fighter beside the bar. The numbers of the
- * archive's badges count costumes and end at 3, so the number comes from the font.
+ * Adds the badge of a player to the window of a fighter (seat_badge.h), in its top corner on the side of the grid: a dark metal plate in a
+ * rim, a thin bar in the colour of the player on the edge of the window itself and the number of the fighter beside the bar. The numbers of
+ * the archive's badges count costumes and end at 3, so the number comes from the font.
  * @param sheet The sheet.
  * @param seat The seat.
  * @param bay The part of the bay the window takes.

@@ -284,7 +284,33 @@ static int compose_glow(uint8_t **rgba) {
     return MOTECH_OK;
 }
 
+/**
+ * Makes the round glow. Every texel is as light as it is far from the middle, so no side and no corner shows.
+ * @param rgba Receives the pixels, which the caller frees.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int compose_round_glow(uint8_t **rgba) {
+    constexpr int SIDE = UI_SHADE_ROUND_SIDE;
+    static constexpr float HALF = 0.5f * (float)SIDE;
+    uint8_t *pixels = calloc((size_t)SIDE * (size_t)SIDE, 4);
+    if (!pixels) {
+        return MOTECH_ERR_NOMEM;
+    }
+    for (int i = 0; i < SIDE * SIDE; i++) {
+        const float across = (float)(i % SIDE) + 0.5f - HALF, down = (float)(i / SIDE) + 0.5f - HALF;
+        const float in = unit((1.0f - hypotf(across, down) / HALF) / (1.0f - UI_SHADE_ROUND_WHOLE));
+        put(pixels + 4 * (size_t)i, GLOW_YELLOW, 1.0f, GLOW_ALPHA * Com_Smoothstep(in));
+    }
+    *rgba = pixels;
+    return MOTECH_OK;
+}
+
 int UI_ShadeCompose(const char *key, uint8_t **rgba, uint32_t *width, uint32_t *height) {
+    if (strcmp(key, UI_SHADE_GLOW_ROUND) == 0) {
+        *width = (uint32_t)UI_SHADE_ROUND_SIDE;
+        *height = (uint32_t)UI_SHADE_ROUND_SIDE;
+        return compose_round_glow(rgba);
+    }
     if (strcmp(key, UI_SHADE_GLOW) == 0) {
         *width = (uint32_t)UI_SHADE_GLOW_SIDE;
         *height = (uint32_t)UI_SHADE_GLOW_SIDE;

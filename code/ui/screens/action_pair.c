@@ -7,17 +7,19 @@
 #include "ui/screens/steel_square.h"
 #include "ui/ui_text.h"
 
-/** The width of a row, which holds the longest words of the pair, and its height: the way from one row to the other, so the two
- * meet and never overlap. */
-static constexpr float PAIR_WIDE = 90.0f, PAIR_HIGH = (STEEL_GO_BACK - STEEL_CONTINUE) / STEEL_GRID_PX;
+/** The width of a row, whose bar with round ends stands a little wider than the longest words of the pair, and its height: the way from one
+ * row to the other, so the two meet and never overlap. */
+static constexpr float PAIR_WIDE = 72.0f, PAIR_HIGH = (STEEL_GO_BACK - STEEL_CONTINUE) / STEEL_GRID_PX;
+/** The cells between the words and each end of the bar at least. */
+static constexpr float PAIR_ENDS = 3.0f;
 
 /** Builds the row and the words of one way around the middle of its line, in pixels of the reference window. */
 static void build_way(const ActionWay *way, float middle, float line, MwuiNode *row, MwuiNode *words) {
     const MwuiCells cells = {middle - 0.5f * PAIR_WIDE, line / STEEL_GRID_PX - 0.5f * PAIR_HIGH, PAIR_WIDE, PAIR_HIGH};
-    *row = (MwuiNode){.kind = MWUI_BUTTON, .id = way->id, .bare = 1, .bar = MWUI_BAR_CURSOR, .step = way->step, .cells = cells};
-    *words = (MwuiNode){.kind = MWUI_LABEL, .id = way->id, .text_key = way->text_key, .bare = 1, .thin = 1,
+    *row = (MwuiNode){.kind = MWUI_BUTTON, .id = way->id, .bare = 1, .bar = MWUI_BAR_CURSOR, .round = 1, .step = way->step, .cells = cells};
+    *words = (MwuiNode){.kind = MWUI_LABEL, .id = way->id, .text_key = way->text_key, .bare = 1, .thin = 1, .round = 1,
                         .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE, .letters = STEEL_ACTION_LETTERS, .fits = 1,
-                        .cells = cells};
+                        .cells = {cells.x + PAIR_ENDS, cells.y, cells.w - 2.0f * PAIR_ENDS, cells.h}};
 }
 
 void ActionPair_Build(const ActionWay *on, const ActionWay *back, float middle, MwuiNode out[ACTION_PAIR_NODES]) {

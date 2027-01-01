@@ -4,6 +4,9 @@
  * The rows of the page stand on the glass, the player's fighter turns in the upper bay beside a rack with the loadout, and the
  * lower bay shows the arena, or the second fighter and their rack in a trial for two. Nothing else of it shows: the rock stands behind the glass and black around it. An
  * options page opened from the main menu wears no console.
+ *
+ * On the pages of The Netherscape a fighter fills the whole window, with no rack beside it and its number in the upper inner corner. The
+ * lower inner corner of that window stays free for the badges of what a player uses.
  */
 #ifndef UI_SCREENS_CONSOLE_FRAME_H
 #define UI_SCREENS_CONSOLE_FRAME_H
@@ -34,6 +37,7 @@ typedef struct ConsoleFrame {
     bool up;      /* the options pages wear the console */
     bool narrow;  /* the bays keep the width of the cartridge in every window: over a paused match and the map of a run. Those of two
                      fighters always do */
+    bool wide;    /* the fighters fill their windows and have no rack: over the map of The Netherscape */
     int fighters; /* 1 with the arena in the lower bay, 2 with a fighter in each */
     ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS];
 } ConsoleFrame;
@@ -58,14 +62,18 @@ const ConsoleFrame *ConsoleFrame_Get(void);
  */
 const MwuiNode *ConsoleFrame_Wrap(const MwuiNode *page);
 
-/** The pages of the glass and the steel around it, and the nodes of each. */
+/** The pages of the glass and the steel around it. */
 enum { CONSOLE_FRAME_PAGES = 2 };
 
+/** What closes the right side of a page: the narrow bar of the cartridge, or the edge a drawer comes out of (ConsoleSteel_Rest). */
+typedef enum ConsoleClose { CONSOLE_CLOSE_BAR, CONSOLE_CLOSE_DRAWER, CONSOLE_CLOSES } ConsoleClose;
+
 /**
- * Builds the glass and the steel of a console whose bays have a rack beside them.
- * @param pages Receives the page of the glass and the page of the steel, whose nodes are the same at every call.
+ * Builds the glass and the steel of a console with its two bays on the left.
+ * @param close What closes the right side. The glass ends under it.
+ * @param pages Receives the page of the glass and the page of the steel, whose nodes are the same at every call with one close.
  */
-void ConsoleFrame_Console(MwuiNode pages[CONSOLE_FRAME_PAGES]);
+void ConsoleFrame_Console(ConsoleClose close, MwuiNode pages[CONSOLE_FRAME_PAGES]);
 
 /**
  * Builds the window on what the game draws in a bay beside a rack.
@@ -98,6 +106,26 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, bool lower, const int *badge, in
 
 /** The most nodes ConsoleFrame_Rack adds: the rack and its six slots. */
 enum { CONSOLE_RACK_NODES = 7 };
+
+/** A turning fighter in a bay of the left console. */
+typedef struct ConsoleFighter {
+    int id;     /* of the window on it, 0 for none */
+    bool lower; /* the second player, in the lower bay */
+    bool wide;  /* it fills the window of the steel and has its number in place of the rack */
+    const ConsoleLoadout *loadout; /* of the rack, which a wide one does not read */
+} ConsoleFighter;
+
+/** The most nodes of a fighter: the window on it and the rack. */
+enum { CONSOLE_FIGHTER_NODES = 1 + CONSOLE_RACK_NODES };
+
+/**
+ * Adds the window on a turning fighter and what stands beside it. The window is the first node.
+ * @param out The nodes, with room for CONSOLE_FIGHTER_NODES more.
+ * @param count How many nodes it holds.
+ * @param fighter The fighter.
+ * @return The new count.
+ */
+int ConsoleFrame_Fighter(MwuiNode *out, int count, const ConsoleFighter *fighter);
 
 #ifdef __cplusplus
 }

@@ -17,8 +17,7 @@
 /** The cells of the strip: the middle of column 0, one column to the next, how far the camera floor lies
  * over the foot of the pane and one floor to the next. */
 static constexpr float COLUMN_X = 117.0f, COLUMN_STEP = 22.5f, FLOOR_UP = 15.0f, FLOOR_STEP = 30.0f;
-/** The two ends of the pane of glass the strip stands on, which ends over the steel bar of the buttons, and the rows each end clears
- * in. The fog clears over as many. */
+/** The two ends of the pane of glass the strip stands on and the rows each end clears in. The fog clears over as many. */
 static constexpr float PANE_TOP = 19.0f, PANE_FOOT = 201.0f, PANE_SOFT = 14.0f;
 /** The floors over the frontier that show, and how far over the last of them the edge of the fog lies. */
 static constexpr float SIGHT_FLOORS = 2.0f, FOG_EDGE = 0.75f;
@@ -78,12 +77,15 @@ static int row_of(int32_t number) {
 
 /**
  * Names where the directions lead from a room. Up with no open room that way peeks, and during a peek it always does. Down brings a
- * camera that peeks up back, and with no open room that way it goes to the steel bar under the map.
+ * camera that peeks up back. Right and down with no open room that way go to the list in the drawer, which is there while the drawer is out.
  * @param room The room.
  * @return The steps.
  */
 static MwuiStep step_of(const TrialMapRoom *room) {
-    MwuiStep step = {.right = row_of(room->next[0]), .left = row_of(room->next[1]), .up = TRIALS_ID_PEEK_UP, .down = TRIALS_ID_LOADOUT};
+    MwuiStep step = {.right = TRIALS_ID_INVENTORY, .left = row_of(room->next[1]), .up = TRIALS_ID_PEEK_UP, .down = TRIALS_ID_INVENTORY};
+    if (room->next[0] >= 0) {
+        step.right = row_of(room->next[0]);
+    }
     if (s_view.peek == 0 && room->next[2] >= 0) {
         step.up = row_of(room->next[2]);
     }

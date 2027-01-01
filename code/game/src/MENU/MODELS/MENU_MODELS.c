@@ -539,13 +539,13 @@ static bool map_page(int top) {
     return top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
 }
 
-/** Names the square the arena shows in: the window of the drawer over a Trials map (trial_drawer.h), the lower bay beside the rack of the
+/** Names the square the arena shows in: its window in the drawer over a Trials map (trial_drawer_page.h), the lower bay beside the rack of the
  * options and the notice over one, and of the options over a match, or the bay of the match setup, which has no rack. The options and the
  * notice over a map of two have a fighter in that bay, so the arena stays behind their glass where the drawer was. */
 static int arena_square(void) {
     const bool keeps_drawer = Menu_TrialPair() || map_page(UI_ScreenTop(UI_LAYER_MENU));
     if (s_view_trial && keeps_drawer) {
-        return TRIALS_ID_VIEW_DRAWER;
+        return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? TRIALS_ID_VIEW_PREVIEW : TRIALS_ID_VIEW_DRAWER;
     }
     return s_view_trial || s_flight.camera != nullptr ? TRIALS_ID_VIEW_LOWER : MATCH_VIEW_ARENA;
 }
@@ -779,6 +779,7 @@ static void step_pause(int top) {
         close_flight();
     }
     UI_SelectStateGet()->narrow_bays = ConsoleFrame_Get()->narrow;
+    UI_SelectStateGet()->wide_bays = false;
     Menu_ShowTreeFighters(console ? stand_fighter(&s_paused_fighter, s_paused, PREVIEW_BAY_UPPER)
                                   : (BayFighter){},
                           (BayFighter){});
@@ -799,7 +800,7 @@ static void show_career(void) {
     if (number != Fighter_Number(&s_seat)) {
         Fighter_Seat(&s_seat, number);
     }
-    UI_SelectStateGet()->narrow_bays = false;
+    UI_SelectStateGet()->narrow_bays = UI_SelectStateGet()->wide_bays = false;
     Menu_ShowCareerFighter(stand_fighter(&s_fighters[0], &s_seat, PREVIEW_BAY_UPPER));
 }
 
@@ -818,6 +819,7 @@ static void show_fighters(void) {
                                     i == 0 ? PREVIEW_BAY_UPPER : PREVIEW_BAY_LOWER);
     }
     UI_SelectStateGet()->narrow_bays = true;
+    UI_SelectStateGet()->wide_bays = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
     Menu_ShowTreeFighters(fighters[0], fighters[1]);
 }
 

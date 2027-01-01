@@ -157,6 +157,8 @@ typedef enum {
 typedef enum {
     MWUI_BAR_NONE = 0,
     MWUI_BAR_CURSOR, /* while the row has the focus or the pointer is on it */
+    MWUI_BAR_PAGE,   /* the row takes the highlight as with CURSOR and its page draws it: a picture with the id of the row that shows
+                        while the row is chosen, as the warm steel of a strap */
     MWUI_BAR_STANDS  /* always, for a page that keeps a cursor for every seat and names the row each one is on */
 } MwuiBar;
 
@@ -208,6 +210,8 @@ struct MwuiNode {
     int bare;            /* 1 draws a row or label with no skin: the focus shows in the light of its words and its highlight.
                              letters sizes its words too, never past the height or the width of its box */
     MwuiBar bar;          /* a bare row: when it shows the highlight over its box */
+    int round;            /* a bare row or the label of one: 1 draws its highlight as a bar with round ends, and its words are
+                             white while the row is chosen */
     int even;             /* a bare label: 1 draws it with the other such labels of its page at one share of their letters, the
                              one the widest of them needs, so no line of them is smaller than its neighbors */
     int leads;            /* a choice: 1 makes a pointer press left of its value accept the row as a button does. A press on

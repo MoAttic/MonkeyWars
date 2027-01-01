@@ -5,6 +5,7 @@
  */
 #include "ui_scene.h"
 #include "archive_art.h"
+#include "glass_shade.h"
 
 #include <math.h>
 #include <pthread.h>
@@ -3247,6 +3248,10 @@ static MoTechColor words_color(const Paint *paint, const MwuiBox *box, bool glas
         color = plain_color(scene, node);
     if (node->refusal)
         color = color_of(theme[MWUI_COLOR_REFUSAL]);
+    if (node->round && in_focus(scene, node)) { /* gold words do not read on the yellow bar */
+        *style = UI_FONT_STYLE_THIN_WHITE;
+        color = (MoTechColor){255, 255, 255, 255};
+    }
     if (scene->backdrop == UI_BACKDROP_PAUSE && !node->plain) {
         *style = node->disabled ? UI_FONT_STYLE_NORMAL : UI_FONT_STYLE_HIGHLIGHT;
         color = color_of(theme[node->disabled ? MWUI_COLOR_PAUSE_TEXT_DISABLED : MWUI_COLOR_PAUSE_TEXT]);
@@ -3632,6 +3637,16 @@ static bool shows_bar(const Paint *paint, const MwuiBox *box)
 }
 
 /**
+ * Tells whether a bare row takes the highlight of the scene under the pointer.
+ * @param node the row
+ * @return true for a row whose highlight the scene or its page draws
+ */
+static bool takes_bar(const MwuiNode *node)
+{
+    return node->bar == MWUI_BAR_CURSOR || node->bar == MWUI_BAR_PAGE;
+}
+
+/**
  * Finds the row that holds the one highlight of a scene: the row the pointer marks and does not focus, when that row can show
  * it, else the focused row.
  * @param marked the row the pointer marks, 0 for none
@@ -3644,7 +3659,7 @@ static int highlit_row(int marked, int focus, const MwuiBox *boxes, int n)
 {
     for (int i = 0; marked != 0 && i < n; ++i) {
         const MwuiBox *box = &boxes[i];
-        const bool shows = wears_skin(box) || is_glass_row(box) || box->node->bar == MWUI_BAR_CURSOR;
+        const bool shows = wears_skin(box) || is_glass_row(box) || takes_bar(box->node);
         if (box->focusable && box->node->id == marked && shows)
             return marked;
     }
@@ -3652,8 +3667,30 @@ static int highlit_row(int marked, int focus, const MwuiBox *boxes, int n)
 }
 
 /**
+ * Draws the highlight of a row as a bar with round ends, which keep their shape in a box of any width. It pulses as every highlight.
+ * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for assets with no such bar
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved row, which has area
+ */
+static int draw_round_bar(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box)
+{
+    const MoTechImage *image = UI_AssetsImage(paint->assets, GLASS_SHADE_BAR_LIT);
+    if (!image || image->height == 0)
+        return MOTECH_ERR_NOT_FOUND;
+    const MwuiRect at = box->rect;
+    const float end = fminf((float)GLASS_SHADE_BAR_END * (at.y1 - at.y0) / (float)image->height, 0.5f * (at.x1 - at.x0));
+    const MoTech9Slice slice = {.dst = {at.x0, at.y0, at.x1 - at.x0, at.y1 - at.y0},
+                                .dst_border = {.left = end, .right = end},
+                                .image = image,
+                                .src_border = {.left = (float)GLASS_SHADE_BAR_END, .right = (float)GLASS_SHADE_BAR_END},
+                                .color = {255, 255, 255, blend_alpha(paint->pulse, box->node)}};
+    return r->draw_9slice(r->self, &slice);
+}
+
+/**
  * Draws the highlight of a row: the yellow background and the light over it, which pulse together. Every row that has a highlight, with
- * a skin, bare, in glass or on the pause menu, shows this one, and none has a line around it.
+ * a skin, bare, in glass or on the pause menu, shows this one or the bar with round ends, and none has a line around it.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -3661,6 +3698,8 @@ static int highlit_row(int marked, int focus, const MwuiBox *boxes, int n)
  */
 static int draw_highlight(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box)
 {
+    if (box->node->round)
+        return draw_round_bar(paint, r, box);
     const MwuiTheme *theme = paint->scene->theme;
     const uint8_t alpha = blend_alpha(paint->pulse, box->node);
     const int status = draw_skin(paint->assets, r, theme, MWUI_SKIN_FOCUS_BAR, box->rect, paint->scale, alpha);

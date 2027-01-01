@@ -900,8 +900,8 @@ static void add_pins(Sheet *page, const UI_SelectState *state, SelectWindow wind
         const float y = (float)(GRID_Y + GRID_CELL * at.row + 1 + PIN_STEP * Rack_CornerOf(i).index);
         const MwuiCells plate = {right ? x + 1 : x + (float)PIN_BAR, y + 1, PIN_WIDTH - PIN_BAR - 1, PIN_HEIGHT - 2};
         Sheet_Fill(page, nullptr, (MwuiCells){x, y, PIN_WIDTH, PIN_HEIGHT}, Rack_CornerOf(i).colour);
-        Sheet_Fill(page, nullptr, plate, RACK_PLATE_RGB);
-        Sheet_Put(page, nullptr, Sheet_Digits(state->seat[i].number, (MwuiCells){plate.x, y, plate.w, PIN_HEIGHT}));
+        Sheet_Fill(page, nullptr, plate, SEAT_BADGE_PLATE_RGB);
+        Sheet_Put(page, nullptr, SeatBadge_Digits(state->seat[i].number, (MwuiCells){plate.x, y, plate.w, PIN_HEIGHT}));
     }
 }
 
@@ -1156,7 +1156,7 @@ static MwuiNode build_seats(const UI_SelectState *state, bool snaps) {
             strip.cells.x += split * bay.cells.w - 0.5f * SELECT_HALF_GAP;
             strip.cells.w = SELECT_HALF_GAP;
             strip.grow = (MwuiGrow){.x = bay.grow.x + split * bay.grow.w};
-            Sheet_Fill(&page, &strip, strip.cells, RACK_PLATE_RGB);
+            Sheet_Fill(&page, &strip, strip.cells, SEAT_BADGE_PLATE_RGB);
         }
         for (int seat = corner; seat < UI_SELECT_SEATS; seat += SELECT_CORNERS) {
             if (UI_SelectSeatOnShow(seat)) {
@@ -1409,6 +1409,10 @@ static bool view_of(int node_id, BayView *out) {
     const int tree = UI_SelectIdPlace(node_id, UI_SELECT_ID_TREE_VIEW, SELECT_CORNERS);
     if (seat >= 0) {
         *out = seat_window(seat, Rack_Fit());
+        return true;
+    }
+    if (tree >= 0 && s_state.wide_bays) { /* a fighter of The Netherscape fills its window */
+        *out = BayView_Console(Rack_CornerOf(tree).lower ? (MwuiCells)CONSOLE_BAY_WIDE_SECOND : (MwuiCells)CONSOLE_BAY_WIDE, s_state.narrow_bays, false);
         return true;
     }
     if (tree >= 0) { /* its console has the two bays of the left side alone */

@@ -725,9 +725,6 @@ int TrialsFlow_Catalog(TrialsCatalog *catalog) {
     }
     join_strip(&map);
     *catalog = (TrialsCatalog){.map = &map, .fighters = s_run.seats};
-    for (int i = 0; i < s_run.seats; i++) {
-        catalog->loadout[i].badges = TrialsFlow_Loadout(s_seat[i], catalog->loadout[i].badge, CONSOLE_FRAME_BADGES);
-    }
     return MOTECH_OK;
 }
 
@@ -810,9 +807,22 @@ static int take_room(int room, bool tapped) {
 }
 
 /**
+ * Slides the drawer the other way than it went last.
+ * @return MOTECH_OK or the refusal of the page.
+ */
+static int pull_drawer(void) {
+    if (TrialDrawer_IsOut()) {
+        TrialDrawer_Hide();
+    } else {
+        TrialDrawer_Show();
+    }
+    return UI_ScreenRefresh(TRIALS_OWNER_CATALOG);
+}
+
+/**
  * Answers the map of a run. The cursor moves to a room, and a step up past the last one or the wheel peeks. A tap on a room slides the
- * drawer out and shows it there, and a tap on the room the drawer shows, or on the drawer, leads to the notice of its match. The
- * weapon chooser and the items open from their own buttons alone.
+ * drawer out and shows it there, also after the strap hid it, and a tap on the room the drawer shows, or on the stage in the drawer, leads to
+ * the notice of its match. The strap slides the drawer out and in, and the weapon chooser and the items open from the list in it alone.
  * @param action The action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the map does not own, or a refusal.
  */
@@ -825,7 +835,10 @@ int TrialsFlow_MapAction(const MwuiAction *action) {
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
         return MOTECH_OK;
     }
-    if (action->id == TRIALS_ID_LOADOUT || action->id == TRIALS_ID_ITEMS) {
+    if (action->id == TRIALS_ID_PULL) {
+        return action->kind == MWUI_ACT_ACTIVATE ? pull_drawer() : MOTECH_OK;
+    }
+    if (action->id == TRIALS_ID_LOADOUT || action->id == TRIALS_ID_INVENTORY) {
         if (action->kind == MWUI_ACT_FOCUS) {
             return MOTECH_OK;
         }

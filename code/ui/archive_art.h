@@ -15,6 +15,9 @@
 /* The consoles with their strap painted out (console_strap.h), made from the two pictures above. */
 #define UI_ART_CONSOLE_PLAIN_RIGHT "plain/" UI_ART_CONSOLE_RIGHT
 #define UI_ART_CONSOLE_PLAIN_LEFT "plain/" UI_ART_CONSOLE_LEFT
+/* The warm steel of their straps alone, clear everywhere else, made from the same two. */
+#define UI_ART_CONSOLE_WARM_RIGHT "warm/" UI_ART_CONSOLE_RIGHT
+#define UI_ART_CONSOLE_WARM_LEFT "warm/" UI_ART_CONSOLE_LEFT
 #define UI_ART_GLASS_RIGHT "0008"
 #define UI_ART_GLASS_LEFT "0009"
 #define UI_ART_SCANLINE "0187"

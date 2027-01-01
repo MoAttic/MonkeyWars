@@ -44,7 +44,8 @@ int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_
     } squares[] = {{MATCH_VIEW_ARENA, CONSOLE_BAY_ARENA, false, MWUI_HOLD_LEFT},
                    {TRIALS_ID_VIEW_LOWER, CONSOLE_BAY_ARENA, true, MWUI_HOLD_LEFT},
                    {PAUSE_VIEW_NOTICE_ARENA, CONSOLE_BAY_ARENA, true, MWUI_HOLD_LEFT},
-                   {TRIALS_ID_VIEW_DRAWER, CONSOLE_BAY_DRAWER, false, MWUI_HOLD_RIGHT}};
+                   {TRIALS_ID_VIEW_DRAWER, CONSOLE_BAY_DRAWER, false, MWUI_HOLD_RIGHT},
+                   {TRIALS_ID_VIEW_PREVIEW, CONSOLE_BAY_PREVIEW, false, MWUI_HOLD_RIGHT}};
     for (size_t i = 0; i < sizeof squares / sizeof squares[0]; i++) {
         if (squares[i].id == node_id) {
             BayView view = BayView_Console(squares[i].cells, narrow, squares[i].racked);

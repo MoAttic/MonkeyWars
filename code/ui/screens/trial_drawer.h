@@ -4,7 +4,8 @@
  * glides to keep the chosen stage clear of it.
  *
  * It is one drawer for the mission tree and for the map of a run, for one fighter and for two. Steps and the pointer move through the
- * map and leave it alone. A tap on a stage slides it out, a second tap goes on to the match, and back slides it in.
+ * map and leave it alone. A tap on a stage slides it out, a second tap goes on to the match, and back slides it in. On the map of a run the
+ * strap of the left console slides it out and in too.
  *
  * The map keeps its full size under it. While the drawer is out, the map glides to the left as far as the chosen stage needs to stand
  * clear, and it glides back once the drawer is in.

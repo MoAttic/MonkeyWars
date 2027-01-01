@@ -110,7 +110,7 @@ typedef struct BadgeGridLook {
     float y;                /* the top of the first row */
     float pitch_x, pitch_y; /* from one badge to the next */
     float side;             /* of the box of a badge */
-    float glow;             /* how far the light behind the badge under the cursor fades inside the edge of that box */
+    float glow;             /* the side of the round light behind the badge under the cursor, which has one middle with the badge */
     int rows;
 } BadgeGridLook;
 

@@ -184,6 +184,7 @@ typedef struct UI_SelectState {
     UI_SelectTrial trial;
     UI_SelectBag bag;
     bool narrow_bays; /* the fighter bays of the mission tree or of the options console keep one width in every window */
+    bool wide_bays;   /* and those of The Netherscape take the whole window of the steel, as they have no rack */
     MwuiCells career_bay; /* the window on the fighter of CAREER STATS as the page was last built, in cells */
     bool career_waits;    /* its fighter still loads, so the window shows none */
 } UI_SelectState;

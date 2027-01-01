@@ -301,13 +301,14 @@ static MwuiNode mode_choice(void) {
 static MwuiNode mode_actions(void) {
     static MwuiStep on;
     static const MwuiStep back = {.up = MATCH_ROW_CONTINUE}, strap = {.right = MATCH_ROW_CONTINUE};
-    static MwuiNode nodes[ACTION_PAIR_NODES + 1];
+    static MwuiNode nodes[ACTION_PAIR_NODES + 2];
     on = (MwuiStep){.up = match_state.mode.fixed ? MATCH_ROW_MODE : MATCH_ROW_SIDES, .down = MATCH_ROW_BACK, .left = MATCH_ROW_STRAP};
     ActionPair_Build(&(const ActionWay){MATCH_ROW_CONTINUE, "match.continue", &on}, &(const ActionWay){MATCH_ROW_BACK, "match.back", &back},
                      GLASS_MIDDLE, nodes);
     nodes[ACTION_PAIR_NODES] =
-        (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .say = MWUI_SAY_STRAP,
+        (MwuiNode){.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_PAGE, .strap = 1, .say = MWUI_SAY_STRAP,
                    .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}};
+    nodes[ACTION_PAIR_NODES + 1] = ConsoleStrap_Warm(MATCH_ROW_STRAP, CONSOLE_SIDE_LEFT);
     return (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(nodes)};
 }
 
@@ -744,10 +745,11 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
     enum { PAGE_GRID = 3, PAGE_NAMES = PAGE_GRID + MAP_PAGES, PAGE_AWAY = PAGE_NAMES + 1, PAGE_WORD = PAGE_AWAY + 1,
            PAGE_ENDS = PAGE_WORD + 1, PAGE_COUNT = PAGE_ENDS + 1 };
     static MwuiStep strap;
-    static const MwuiNode ends[] = {
+    static MwuiNode ends[] = {
         PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 93, 203, 180, 10),
-        {.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .say = MWUI_SAY_STRAP,
-         .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}}};
+        {.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_PAGE, .strap = 1, .say = MWUI_SAY_STRAP,
+         .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}},
+        {0}};
     static MwuiNode pages[PAGE_COUNT];
     static MwuiNode root;
     (void)state;
@@ -755,6 +757,7 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
         return nullptr;
     }
     strap = (MwuiStep){.right = MATCH_ROW_ENTRY + match_state.entry};
+    ends[sizeof ends / sizeof ends[0] - 1] = ConsoleStrap_Warm(MATCH_ROW_STRAP, CONSOLE_SIDE_LEFT);
     const bool opens = *focus_id == 0;
     if (opens || match_state.entry != s_aimed || !emblem_entry()) {
         s_emblem = 0.0f;

@@ -188,17 +188,26 @@ static bool is_ink(const char *key)
     return strncmp(key, k_ink, sizeof k_ink - 1) == 0;
 }
 
-/** What the key of a console with its strap painted out starts with. */
-static const char k_plain[] = "plain/";
+/** A picture made from that of a console: what its key starts with, before the key of the console, and what makes it in place. */
+typedef struct ConsolePaint {
+    const char *prefix;
+    void (*paint)(uint8_t *rgba, uint32_t width, uint32_t height, ConsoleSide side);
+} ConsolePaint;
+
+/** The console with its strap painted out, and the warm steel of its strap. */
+static const ConsolePaint k_paints[] = {{"plain/", ConsoleStrap_Plain}, {"warm/", ConsoleStrap_Heat}};
 
 /**
- * Tells whether a key names a console with its strap painted out.
+ * Finds how the picture of a key is made from that of a console.
  * @param key the key
- * @return true for "plain/" and the key of the console
+ * @return the way, nullptr for a key with a picture of its own
  */
-static bool is_plain(const char *key)
+static const ConsolePaint *paint_of(const char *key)
 {
-    return strncmp(key, k_plain, sizeof k_plain - 1) == 0;
+    for (size_t i = 0; i < sizeof k_paints / sizeof k_paints[0]; ++i)
+        if (strncmp(key, k_paints[i].prefix, strlen(k_paints[i].prefix)) == 0)
+            return &k_paints[i];
+    return nullptr;
 }
 
 /**
@@ -1029,15 +1038,16 @@ static int load_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
 }
 
 /**
- * Makes the picture of a console with its strap painted out from that of the console, which the set then holds too.
+ * Makes a picture from that of a console, which the set then holds too.
  * @param assets the assets
  * @param vfs the vfs
  * @param key the key, which is not held yet
+ * @param way how it is made
  * @return MOTECH_OK or a negative MoTechStatus
  */
-static int make_plain(UI_Assets *assets, MoTechVfs *vfs, const char *key)
+static int paint_console(UI_Assets *assets, MoTechVfs *vfs, const char *key, const ConsolePaint *way)
 {
-    const char *console = key + sizeof k_plain - 1;
+    const char *console = key + strlen(way->prefix);
     int status = slot_of(assets, console) ? MOTECH_OK : load_key(assets, vfs, console);
     if (status != MOTECH_OK)
         return status;
@@ -1050,8 +1060,8 @@ static int make_plain(UI_Assets *assets, MoTechVfs *vfs, const char *key)
     if (!slot->composed)
         return MOTECH_ERR_NOMEM;
     memcpy(slot->composed, from.rgba, bytes);
-    ConsoleStrap_Plain(slot->composed, from.width, from.height,
-                       strcmp(console, UI_ART_CONSOLE_RIGHT) == 0 ? CONSOLE_SIDE_RIGHT : CONSOLE_SIDE_LEFT);
+    way->paint(slot->composed, from.width, from.height,
+               strcmp(console, UI_ART_CONSOLE_RIGHT) == 0 ? CONSOLE_SIDE_RIGHT : CONSOLE_SIDE_LEFT);
     slot->image = (MoTechImage){from.width, from.height, slot->composed};
     assets->image_count++;
     return MOTECH_OK;
@@ -1072,8 +1082,10 @@ static int ready_key(UI_Assets *assets, MoTechVfs *vfs, const char *key)
         return steel_cap_from_key(key, &cap) == 0 ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
     }
     ImageSlot *held = slot_of(assets, key);
-    if (!held)
-        return is_plain(key) ? make_plain(assets, vfs, key) : load_key(assets, vfs, key);
+    if (!held) {
+        const ConsolePaint *way = paint_of(key);
+        return way ? paint_console(assets, vfs, key, way) : load_key(assets, vfs, key);
+    }
     held->used = assets->turn;
     return MOTECH_OK;
 }

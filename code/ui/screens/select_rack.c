@@ -14,6 +14,7 @@
 #include "ui/screens/console_page.h"
 #include "ui/screens/console_steel.h"
 #include "ui/screens/rom_text.h"
+#include "ui/screens/seat_badge.h"
 #include "ui/screens/seat_colours.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
@@ -37,16 +38,6 @@ void Sheet_Fill(Sheet *sheet, const BayView *at, MwuiCells cells, uint32_t rgb) 
 
 MwuiNode Sheet_Image(const char *key, MwuiCells cells, int alpha) {
     return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .alpha = alpha, .cells = cells};
-}
-
-MwuiNode Sheet_Digits(int fighter, MwuiCells cells) {
-    /* The bold font is 24 texels high, so the number is about seven cells high. */
-    static constexpr float LETTERS = 0.26f;
-    static const char *const words[COM_SEAT_MAX] = {"=1", "=2",  "=3",  "=4",  "=5",  "=6",  "=7",  "=8",
-                                                    "=9", "=10", "=11", "=12", "=13", "=14", "=15", "=16"};
-    const bool seated = fighter >= 1 && fighter <= COM_SEAT_MAX;
-    return (MwuiNode){.kind = MWUI_LABEL, .text_key = seated ? words[fighter - 1] : "=", .bare = 1, .bold = 1, .letters = LETTERS,
-                      .align = MWUI_ALIGN_CENTRE, .cells = cells};
 }
 
 MwuiNode Sheet_Close(const Sheet *sheet) {
@@ -216,19 +207,15 @@ void Rack_Free(Sheet *sheet, int seat, const BayView *bay) {
 }
 
 void Rack_Number(Sheet *sheet, int seat, const BayView *bay, int fighter) {
-    /* its side, the widths of its rim and of its bar in cells, and the colour of the rim */
-    static constexpr float SIDE = 10.0f, RIM = 0.5f, BAR = 1.5f;
-    enum { RIM_RGB = 0x8A919C };
     const RackCorner corner = Rack_CornerOf(seat);
-    const float inner = corner.right ? bay->cells.x : bay->cells.x + bay->cells.w - SIDE;
+    MwuiNode badge[SEAT_BADGE_NODES];
     /* it moves with the wall it stands at */
     BayView wall = *bay;
     wall.grow = (MwuiGrow){.x = corner.right ? bay->grow.x : bay->grow.x + bay->grow.w};
-    const MwuiCells plate = {inner + (corner.right ? BAR : RIM), bay->cells.y + RIM, SIDE - RIM - BAR, SIDE - 2.0f * RIM};
-    Sheet_Fill(sheet, &wall, (MwuiCells){inner, bay->cells.y, SIDE, SIDE}, RIM_RGB);
-    Sheet_Fill(sheet, &wall, plate, RACK_PLATE_RGB);
-    Sheet_Fill(sheet, &wall, (MwuiCells){corner.right ? inner : inner + SIDE - BAR, bay->cells.y, BAR, SIDE}, corner.colour);
-    Sheet_Put(sheet, &wall, Sheet_Digits(fighter, plate));
+    SeatBadge_Build(bay->cells, corner.right, corner.colour, fighter, badge);
+    for (int i = 0; i < SEAT_BADGE_NODES; i++) {
+        Sheet_Put(sheet, &wall, badge[i]);
+    }
 }
 
 /* ---- the steel and the glass around them ------------------------------------------------------------------------ */

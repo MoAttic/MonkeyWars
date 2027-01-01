@@ -110,6 +110,7 @@ typedef struct PauseView {
     char place[PAUSE_PLACE_BYTES];       /* where the match of the notice is entered: its arena, trial or Gauntlet, in capitals */
     int fighters;                        /* of a trial's notice: 1 with the arena below, 2 with a fighter in each bay */
     bool narrow;                         /* of a trial's notice: its bays keep the width of those of the map it stands over */
+    bool wide;                           /* and its fighters fill their windows with no rack, as on the map of The Netherscape */
     ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS]; /* their racks */
 } PauseView;
 

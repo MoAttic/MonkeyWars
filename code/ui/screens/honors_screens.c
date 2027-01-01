@@ -241,10 +241,10 @@ static int under_cursor(void) {
     PAGE_WIDE_GLASS(90, 18, 187, 183),                                                                                  \
     PAGE_WIDE_GLOW(UI_ART_GLASS_LEFT, MWUI_HOLD_LEFT, 90, 18, 0, 183, 18, 201),                                         \
     PAGE_WIDE_GLOW(UI_ART_GLASS_RIGHT, MWUI_HOLD_RIGHT, 255, 18, 0, 183, 18, 201)
-/** The glass of PLAYER AWARDS and the button of its strap, which has the highlight under the pointer and leaves the cursor where it stands. */
+/** The glass of PLAYER AWARDS and the button of its strap, whose steel warms up under the pointer. It leaves the cursor where it stands. */
 static const MwuiNode k_awards_glass[] = {
     HONORS_GLASS,
-    {.kind = MWUI_BUTTON, .id = HONORS_ID_STRAP, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .press = MWUI_PRESS_KEEPS,
+    {.kind = MWUI_BUTTON, .id = HONORS_ID_STRAP, .bare = 1, .bar = MWUI_BAR_PAGE, .strap = 1, .press = MWUI_PRESS_KEEPS,
      .hold = MWUI_HOLD_LEFT, .cells = {15, 103, 62, 15}},
 };
 /** That of CAREER STATS, which has nothing to press. Its focus rests on a button with no area. */
@@ -304,8 +304,9 @@ static const BadgeGridIds k_ids = {.first = HONORS_ID_ITEM_FIRST,
                                    .right = HONORS_ID_RIGHT,
                                    .up = HONORS_ID_UP,
                                    .down = HONORS_ID_DOWN};
-/** The badges are a fifth smaller than on the cartridge and the columns stand further apart. */
-static const BadgeGridLook k_look = {.y = 19.0f, .pitch_x = 28.5f, .pitch_y = 20.0f, .side = 19.0f, .glow = 3.0f, .rows = BADGE_GRID_ROWS};
+/** The badges are a fifth smaller than on the cartridge and the columns stand further apart. The light behind one ends before the badge of
+ * the next row begins. */
+static const BadgeGridLook k_look = {.y = 19.0f, .pitch_x = 28.5f, .pitch_y = 20.0f, .side = 19.0f, .glow = 24.0f, .rows = BADGE_GRID_ROWS};
 static constexpr float BADGE_SIDE = 14.0f, GLOW_SIDE = 26.0f;
 
 /** The words a page builds with literal keys, each in its own place. */
@@ -666,7 +667,13 @@ static MwuiNode build_strap(void) {
     static ConsoleStrapPage page;
     const ConsoleStrap strap = {.text = s_page.open ? "CLASSIC" : "ALL AWARDS", .tall_as = "=ALL AWARDS", .button = PAGE_STRAP_CAP_KEY,
                                 .gold = award_waits()};
-    return ConsoleStrap_Build(s_page.awards > 0 ? &strap : nullptr, CONSOLE_SIDE_LEFT, &page);
+    if (s_page.awards == 0) {
+        return ConsoleStrap_Build(nullptr, CONSOLE_SIDE_LEFT, &page);
+    }
+    MwuiNode built = ConsoleStrap_Build(&strap, CONSOLE_SIDE_LEFT, &page);
+    static_assert(CONSOLE_STRAP_NODES > 2, "the words, the keycap and the warm steel");
+    page.node[built.child_count++] = ConsoleStrap_Warm(HONORS_ID_STRAP, CONSOLE_SIDE_LEFT);
+    return built;
 }
 
 /**

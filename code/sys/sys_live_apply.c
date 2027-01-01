@@ -242,6 +242,29 @@ static bool apply_lighting(const SysLivePlatform *platform, const Lighting *want
 }
 
 /**
+ * Applies the filters of the shown picture.
+ *
+ * @param platform The platform calls.
+ * @param oled_care The mode of OLED Care.
+ * @param crt Whether the CRT lines are on.
+ * @param error Receives the refusal.
+ * @param capacity Size of the buffer.
+ * @return True when both are in force.
+ */
+static bool apply_filters(const SysLivePlatform *platform, int oled_care, bool crt, char *error, size_t capacity) {
+    char cause[SYS_LIVE_ERROR] = "";
+    char what[64];
+    if (!platform->oled_care(platform->user, oled_care, cause, sizeof cause)) {
+        Com_Text(what, sizeof what, "r_oledCare %d", oled_care);
+        return refuse(error, capacity, what, cause);
+    }
+    if (platform->crt(platform->user, crt, cause, sizeof cause))
+        return true;
+    Com_Text(what, sizeof what, "r_crt %d", crt ? 1 : 0);
+    return refuse(error, capacity, what, cause);
+}
+
+/**
  * Applies the graphics domain: the MSAA render targets, the sampler filter and the brightness, light and field of view
  * uniforms. The MSAA level comes first, since it is the one a device refuses most.
  *
@@ -282,14 +305,8 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
         Com_Text(what, sizeof what, "r_textureFilter %d", filter);
         return refuse(error, capacity, what, cause);
     }
-    if (!platform->oled_care(platform->user, oled_care, cause, sizeof cause)) {
-        Com_Text(what, sizeof what, "r_oledCare %d", oled_care);
-        return refuse(error, capacity, what, cause);
-    }
-    if (!platform->crt(platform->user, crt != 0, cause, sizeof cause)) {
-        Com_Text(what, sizeof what, "r_crt %d", crt);
-        return refuse(error, capacity, what, cause);
-    }
+    if (!apply_filters(platform, oled_care, crt != 0, error, capacity))
+        return false;
     if (!platform->brightness(platform->user, brightness, cause, sizeof cause)) {
         Com_Text(what, sizeof what, "r_brightness %d", brightness);
         return refuse(error, capacity, what, cause);

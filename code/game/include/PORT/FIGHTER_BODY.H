@@ -43,7 +43,7 @@ bool Fighter_Ready(int number);
  * the frames go on. False for a hidden one. */
 bool Fighter_PortraitReady(int number, int seat);
 /* Asked by the question mark, which shows another fighter in each built frame. True for a look that can be drawn now. A worker
- * reads the others one after another, and seldom once as many are loaded as are kept. */
+ * reads the others one after another, the longest refused first, and seldom once as many are loaded as are kept. */
 bool Fighter_WheelReady(int number);
 /* Waits for the look a worker reads and lets it go. Call it before the packs are mounted again. */
 void Fighter_DropReading(void);

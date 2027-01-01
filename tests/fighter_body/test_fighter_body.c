@@ -639,6 +639,35 @@ static void check_wheel(void) {
         Test_Check(seen[i] || s_cast[i].hidden, "every fighter has his turn");
 }
 
+/* The question mark gives every fighter a turn from every starting state. A state is a walk as the game draws one: its first
+ * place and a step that shares no factor with the count of the cast. */
+static void check_wheel_from_every_start(const MoTechAnimationApi *animation, const MoTechPhysicsApi *physics) {
+    enum { FRAMES = 1500 }; /* a load for each fighter, one in 30 frames, and one lap more */
+    static const int steps[] = {1, 3, 7, 9, 11, 13, 17, 19, 21, 23, 27, 29, 31, 33, 37, 39};
+    const int states = CAST * (int)(sizeof steps / sizeof steps[0]);
+    int skipping = 0;
+    for (int state = 0; state < states; state++) {
+        const int first = state % CAST, step = steps[state / CAST];
+        Fighter_Shutdown();
+        Fighter_Bind(animation, physics);
+        bool seen[CAST] = {false};
+        g_gameLoopFrameCount += 100; /* past the rest of the run before */
+        for (int frame = 0; frame < FRAMES; frame++) {
+            const int at = (first + frame * step) % CAST;
+            g_gameLoopFrameCount++;
+            seen[at] = Fighter_WheelReady(PACK_CHARACTER_FIRST + at) || seen[at];
+            FakeJobs_Run();
+        }
+        bool skips = false;
+        for (int i = 0; i < CAST; i++)
+            skips = skips || (!seen[i] && !s_cast[i].hidden);
+        skipping += skips;
+    }
+    if (skipping != 0)
+        (void)fprintf(stderr, "the wheel skips a fighter from %d of %d starting states\n", skipping, states);
+    Test_Check(skipping == 0, "every fighter has his turn from every starting state");
+}
+
 /* A look a worker still reads when the packs are mounted again is let go of with all it made. */
 static void check_reload(void) {
     int missing = 0;
@@ -817,9 +846,10 @@ int main(void) {
     Test_Check(Fighter_Ready(near), "a good look is ready");
     check_bays();
     check_preview();
+    check_shown(&player); /* before the wheel, which has to give every turn whatever looks are loaded when it starts */
     check_wheel();
     check_reload();
-    check_shown(&player); /* after the wheel, whose turns depend on the looks that are loaded when it starts */
+    check_wheel_from_every_start(&animation, &physics);
     Fighter_Shutdown();
     Test_Check(s_models == 0 && s_rigs == 0, "and gives every model back to the renderer and every rig to the plugin");
     for (int i = 0; i < CAST; i++)

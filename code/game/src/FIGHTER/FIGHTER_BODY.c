@@ -88,6 +88,7 @@ typedef struct Look {
     uint32_t used; /* the turn it was last asked for */
     float top;     /* the highest vertex of what a bay shows at rest, in metres */
     bool previewed; /* a bay shows a model of its own */
+    uint32_t waits; /* the place in the line for the question mark, 0 for a look that does not wait */
 } Look;
 
 /* One wearer: a player of the match or a bay of the menu. */
@@ -118,9 +119,11 @@ static uint32_t s_look_turn;
 /* The built frames a bay rests on a character before its look is loaded: a third of a second. */
 enum { PORTRAIT_REST_FRAMES = 10 };
 /* The built frames between two looks the question mark takes in once the kept ones are full: it shows the others meanwhile, and a
- * cast larger than that takes its turn without a load in every frame. */
+ * cast larger than that takes its turn without a load in every frame. A look the question mark is refused joins a line, and the one
+ * that waited longest is read first: were it the one asked when the rest ends, a walk in step with the rest would pass some for ever. */
 enum { WHEEL_REST_FRAMES = 30 };
 static uint32_t s_wheel_since;
+static uint32_t s_wheel_line; /* the last place given in the line */
 /* The one look that is read now. A worker reads its files and registers its model with the images. The animation plugin takes one
  * thread at a time, so the game thread builds the rig afterwards, a few pieces in each built frame. So no picture waits for a look,
  * and one at a time gives a flick through the cast a bound in memory. The game thread touches this, and the fighter of the look,
@@ -322,6 +325,7 @@ static void take_look(void) {
     look->rig = s_reading.rig;
     look->top = s_reading.top;
     look->used = ++s_look_turn;
+    look->waits = 0;
     s_looks_loaded++;
     s_looks_made++;
 }
@@ -334,6 +338,10 @@ void Fighter_DropReading(void) {
     wait_reading();
     if (s_reading.number != 0)
         drop_reading();
+    for (size_t i = 0; i < s_look_slots; ++i) {
+        if (s_looks[i] != NULL)
+            s_looks[i]->waits = 0; /* the packs mounted next may number their characters anew */
+    }
 }
 
 void Fighter_Shutdown(void) {
@@ -387,8 +395,8 @@ static const Look *look_of(int number) {
     return look;
 }
 
-/* Asks for a look and never waits. While another one is read it has to be asked for again. True once it is loaded. */
-static bool ask_look(int number) {
+/* Builds pieces of the look that is read, once in a built frame, and takes it in when it is whole. */
+static void advance_reading(void) {
     if (s_reading.number != 0 && Sys_JobFenceDone(&s_reading.fence) && s_reading.piece_frame != g_gameLoopFrameCount) {
         s_reading.piece_frame = g_gameLoopFrameCount;
         const uint64_t began = Sys_Nanoseconds();
@@ -398,6 +406,11 @@ static bool ask_look(int number) {
         if (whole)
             take_look();
     }
+}
+
+/* Asks for a look and never waits. While another one is read it has to be asked for again. True once it is loaded. */
+static bool ask_look(int number) {
+    advance_reading();
     if (loaded_look(number) != NULL)
         return true;
     if (s_reading.number == 0 && !hidden(number))
@@ -421,13 +434,38 @@ bool Fighter_PortraitReady(int number, int seat) {
     return g_gameLoopFrameCount - s_rest[seat].since >= PORTRAIT_REST_FRAMES && ask_look(number);
 }
 
+/* The number that waited longest in the line of the question mark and may be shown, 0 for none. */
+static int first_in_line(void) {
+    int first = 0;
+    uint32_t place = 0;
+    for (size_t i = 0; i < s_look_slots; ++i) {
+        const Look *look = s_looks[i];
+        const int number = PACK_CHARACTER_FIRST + (int)i;
+        if (look == NULL || look->waits == 0 || hidden(number))
+            continue;
+        if (first == 0 || look->waits < place) {
+            first = number;
+            place = look->waits;
+        }
+    }
+    return first;
+}
+
 bool Fighter_WheelReady(int number) {
     if (loaded_look(number) != NULL)
         return true;
+    if (!hidden(number) && look_slot(number)->waits == 0)
+        look_slot(number)->waits = ++s_wheel_line;
     if (s_looks_loaded >= LOOKS_KEPT && g_gameLoopFrameCount - s_wheel_since < WHEEL_REST_FRAMES)
         return false;
     s_wheel_since = g_gameLoopFrameCount;
-    return ask_look(number);
+    advance_reading();
+    if (s_reading.number == 0) {
+        const int next = first_in_line();
+        if (next != 0)
+            begin_look(next);
+    }
+    return loaded_look(number) != NULL;
 }
 
 /* Makes a seat ready to wear a look, with a fresh pose. first is the key that its models count from. */

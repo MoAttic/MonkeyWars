@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # ADD CONTENT: what the game gives the content installer of MoTech, the overlay from its opening to the packs that are loaded again, and
-# the file table of the mounted packs. The ROMs are the made ones of the installer tests (tests/install). The library of the other games is faked with
-# --wrap, so this needs a GNU style linker.
+# the file table of the mounted packs. The ROMs are the made ones of the installer tests (tests/install). The library of the other
+# games is faked with --wrap, so this needs a GNU style linker. cmake/test_layers.cmake names the two that install whole ROMs.
 if(NOT RAGE_INSTALL_TEST OR NOT TARGET rw_engine OR NOT UNIX OR APPLE)
     return()
 endif()
 rage_test_scratch(scratch)
-# Two of them install whole ROMs, which takes more than a unit test may.
 function(add_content_test name)
-    cmake_parse_arguments(PARSE_ARGV 1 own "" "LAYER" "WRAP;LINK")
+    cmake_parse_arguments(PARSE_ARGV 1 own "" "" "WRAP;LINK")
     add_executable(test_${name} test_${name}.c)
     target_include_directories(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/tests")
     target_compile_definitions(test_${name} PRIVATE _GNU_SOURCE)
@@ -18,11 +17,11 @@ function(add_content_test name)
     endforeach()
     rw_warnings(test_${name})
     add_test(NAME ${name} COMMAND test_${name} "${RAGE_INSTALL_FIXTURES}" "${scratch}/${name}")
-    set_tests_properties(${name} PROPERTIES LABELS ${own_LAYER} TIMEOUT 30)
+    set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 30)
 endfunction()
-add_content_test(add_content_host LAYER slice WRAP moa_mods_install)
-add_content_test(add_content_overlay LAYER slice LINK rw_engine rw_crash_deps WRAP motech_installer_frame)
-add_content_test(add_content_files LAYER unit LINK rw_engine rw_crash_deps WRAP motech_vfs_set_fs motech_fs_host)
+add_content_test(add_content_host WRAP moa_mods_install)
+add_content_test(add_content_overlay LINK rw_engine rw_crash_deps WRAP motech_installer_frame)
+add_content_test(add_content_files LINK rw_engine rw_crash_deps WRAP motech_vfs_set_fs motech_fs_host)
 # The pack of a real cartridge of another game, made as a player adds it, when RAGE_ADD_CONTENT_ROM names one. It skips without.
 add_executable(test_add_content_real test_add_content_real.c)
 target_include_directories(test_add_content_real PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/tests")

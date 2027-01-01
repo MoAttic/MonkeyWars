@@ -93,6 +93,7 @@ rage_test_layer(slice tests/gles2_device device_pictures_desktop device_pictures
     device_pictures_same_gles2 device_pictures_same_gles3)
 # Three seconds of mouse motion stepped by the microsecond, twice for every rate of the matrix.
 rage_test_layer(slice code/input/tests in_test_look_math)
+rage_test_layer(slice tests/add_content add_content_host add_content_overlay)
 # The tests that read a real ROM (RAGE_INSTALL_ROM_DIR) are slice tests: a fast test mocks the ROM.
 rage_test_layer(slice tests/install install_game2 install_module install_catalog_real)
 rage_test_layer(slice packaging/native/tests pack_world pack_export_rom pack_multi_rom_real)

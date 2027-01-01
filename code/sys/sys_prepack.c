@@ -10,6 +10,7 @@
 #include "input/in_runner.h"
 #include "motech/font.h"
 #include "motech/status.h"
+#include "sys/sys_process.h"
 #include "sys/sys_public.h"
 #include "sys/sys_video_policy.h"
 #include "qcommon/com_format.h"
@@ -1024,6 +1025,13 @@ static void showing_open_pads(Showing *show) {
     SDL_free(ids);
 }
 
+static void showing_close_pads(Showing *show) {
+    for (size_t i = 0; i < show->pad_count; ++i)
+        SDL_CloseGamepad(show->pads[i]);
+    if (show->own_gamepad)
+        SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+}
+
 /** Gives the frame the size of the window. False when memory ran out. */
 static bool showing_resize(Showing *show, uint32_t w, uint32_t h) {
     if (show->rgba && w == show->width && h == show->height)
@@ -1118,13 +1126,41 @@ SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen) {
         result = showing_events(&show, w, h);
     }
 
-    for (size_t i = 0; i < show.pad_count; ++i)
-        SDL_CloseGamepad(show.pads[i]);
-    if (show.own_gamepad)
-        SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
+    showing_close_pads(&show);
     free(show.rgba);
     presenter_close(&show.pres);
     return result;
+}
+
+static const Uint32 k_presses[] = {SDL_EVENT_KEY_DOWN, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_GAMEPAD_BUTTON_DOWN,
+                                   SDL_EVENT_FINGER_DOWN};
+
+static bool is_press(const SDL_Event *ev) {
+    bool press = false;
+    for (size_t i = 0; i < sizeof k_presses / sizeof k_presses[0]; ++i)
+        press = press || ev->type == k_presses[i];
+    return press && !(ev->type == SDL_EVENT_KEY_DOWN && ev->key.repeat);
+}
+
+bool Sys_PrepackWaitPress(void (*draw)(void)) {
+    Showing show = {0};
+    showing_open_pads(&show);
+    SDL_PumpEvents();
+    for (size_t i = 0; i < sizeof k_presses / sizeof k_presses[0]; ++i)
+        SDL_FlushEvent(k_presses[i]);
+    bool pressed = false, closed = false;
+    while (!pressed && !closed) {
+        draw();
+        SDL_Event ev;
+        for (bool got = SDL_WaitEventTimeout(&ev, 100); got && !pressed && !closed; got = SDL_PollEvent(&ev)) {
+            showing_pads(&show, &ev);
+            closed = ev.type == SDL_EVENT_QUIT || ev.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED;
+            pressed = is_press(&ev);
+        }
+        closed = closed || Sys_WakeRequested();
+    }
+    showing_close_pads(&show);
+    return pressed;
 }
 
 bool Sys_PrepackNotice(const char *title, const char *text, bool error) {

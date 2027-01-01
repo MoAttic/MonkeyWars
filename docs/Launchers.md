@@ -27,8 +27,19 @@ Standalone setups, the installers that carry the game and install it:
 ## The ROM folder
 
 MonkeyWars keeps your cartridge copy in the `roms` folder of your user folder and never deletes it. When an update needs
-new game data, it extracts it again from that copy by itself. A file there that is not a supported ROM or a Controller
-Pak moves to `roms/rejected/`.
+new game data, or a game pack lost a file, it extracts it again from that copy by itself. A file there that is not a supported
+ROM or a Controller Pak stays where it is and is passed over.
+
+## When a pack lost a file
+
+Every start checks that each installed pack still holds its files. With all of them there the game starts without any ROM.
+Files of your own in `overrides/ragewars/` and in mods are never a fault, and stand in for a file that a pack lost.
+
+- **Rage Wars** is required. Its files are recorded in `config/packs/ragewars/` when they are extracted. When one is gone and
+  its ROM is not there, the start names it and any button exits. To give up an edition for good, delete its `.pk3` in
+  `games/ragewars/` and its `.files` in `config/packs/ragewars/`.
+- **Turok 1 to 3 and GTA San Andreas** are optional. When one of them is broken and its image is not there, the start names it
+  and any button continues without what it lacks.
 
 The same folder takes the cartridge and disc images of other games whose characters
 [MoAExampleMods](https://github.com/MoAttic/MoAExampleMods) makes into a pack. At startup MonkeyWars installs each one that

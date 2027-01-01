@@ -179,15 +179,15 @@ static void controller_paks(const InstPackImporter *importer) {
     CHECK(has(user, "saves/alpha.mpk") && has(user, "saves/bravo.mpk"));
     CHECK(has(user, "saves/charlie.mpk") && !has(user, "saves/delta.mpk"));
     CHECK(!has(user, "roms/alpha.pak") && !has(user, "roms/charlie" INST_DEX_DRIVE_EXT));
-    CHECK(has(user, "roms/rejected/delta.mpk") && has(user, "roms/rejected/echo.pak"));
-    CHECK(has(user, "roms/rejected/foxtrot.dex") && !has(user, "roms/foxtrot.dex"));
+    CHECK(has(user, "roms/delta.mpk") && has(user, "roms/echo.pak") && has(user, "roms/foxtrot.dex"));
+    CHECK(!has(user, "roms/rejected"));
     CHECK(rejection(&r, "delta.mpk") && rejection(&r, "delta.mpk")->reason[0]);
     CHECK(!inst_inbox_has_pending(user, nullptr, importer, 1));
 
-    /* a second bad file of a name never replaces the first one */
+    /* a second bad file of a name is looked at again, and it alone */
     drop(user, "roms/delta.mpk", "second", 6);
     CHECK(inst_inbox_process(user, nullptr, importer, 1, nullptr, nullptr, &r) == 0);
-    CHECK(has(user, "roms/rejected/delta.mpk") && has(user, "roms/rejected/delta.mpk.1"));
+    CHECK(r.rejected_count == 1 && rejection(&r, "delta.mpk") && has(user, "roms/delta.mpk"));
 }
 
 static void rejected_roms(const InstPackImporter *importer) {
@@ -224,9 +224,8 @@ static void rejected_roms(const InstPackImporter *importer) {
     CHECK(inst_inbox_process(user, nullptr, importer, 1, nullptr, nullptr, &r) == 0);
     CHECK(r.candidates_found == 10 && r.rejected_count == 10 && !r.installed_count && !r.io_error);
     for (size_t i = 0; i < r.rejected_count; ++i) {
-        CHECK(r.rejected[i].reason[0] && exists(r.rejected[i].rejected_path));
         Test_Text(name, sizeof name, "roms/%s", r.rejected[i].filename);
-        CHECK(!has(user, name));
+        CHECK(r.rejected[i].reason[0] && has(user, name));
     }
     const InstInboxRejected *huge = rejection(&r, "huge.rom");
     const InstInboxRejected *twins = rejection(&r, "twins.zip");
@@ -247,14 +246,21 @@ static void more_than_reported(const InstPackImporter *importer) {
     }
     CHECK(inst_inbox_process(user, nullptr, importer, 1, nullptr, nullptr, &r) == 0);
     CHECK(r.candidates_found == (size_t)files && r.rejected_count == INST_INBOX_MAX_ITEMS);
-    CHECK(!inst_inbox_has_pending(user, nullptr, importer, 1) && has(user, "roms/rejected/junk34.z64"));
+    CHECK(!inst_inbox_has_pending(user, nullptr, importer, 1) && has(user, "roms/junk34.z64"));
+    CHECK(!inst_inbox_finds_rom(user, nullptr, importer, 1) && !inst_inbox_finds_rom(nullptr, nullptr, importer, 1));
 }
 
 static void install(const InstPackImporter *importer, const uint8_t rom[TINY_ROM]) {
     char user[FIXTURE_PATH];
     static InstInboxResult r;
     user_folder(user, "install");
+    drop(user, "roms/save.mpk", g_blank, PAK);
+    CHECK(!inst_inbox_finds_rom(user, nullptr, importer, 1) && has(user, "roms/save.mpk"));
+    char save[FIXTURE_PATH];
+    join_path(save, user, "roms/save.mpk");
+    CHECK(unlink(save) == 0);
     drop(user, "roms/good.z64", rom, TINY_ROM);
+    CHECK(inst_inbox_finds_rom(user, nullptr, importer, 1));
     g_calls = 0;
     g_last = 0;
     CHECK(inst_inbox_process(user, nullptr, importer, 1, progress, &r, &r) == 0);
@@ -262,6 +268,7 @@ static void install(const InstPackImporter *importer, const uint8_t rom[TINY_ROM
     CHECK(!strcmp(g_first, "Reading good.z64  (0 / 1)") && !strcmp(g_text, "Checking edge.pk3  (1 / 1)") && g_last == 1.0f);
     CHECK(!strcmp(r.installed[0].edition_id, "edge") && !strcmp(r.installed[0].game_id, "edges"));
     CHECK(has(user, "games/edges/edge.pk3") && has(user, "roms/good.z64"));
+    CHECK(has(user, "config/packs/edges/edge.files") && !inst_inbox_finds_rom(user, nullptr, importer, 1));
 
     static Zip z; /* the same cartridge, zipped beside a macOS dropping */
     const ZipMember members[] = {{"__MACOSX/._good.z64", "x", 1, 0, 0},

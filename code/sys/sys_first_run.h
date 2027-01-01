@@ -49,7 +49,7 @@ typedef enum {
  * Runs the install screen until either a valid ROM is picked and extracted or the player leaves it.
  * @param dumps The known dumps. The supported ones are listed, one a line.
  * @param dump_count How many dumps.
- * @param initial_notice Optional notice text (e.g. if a rejected file was moved to roms/rejected/).
+ * @param initial_notice Optional notice text (e.g. why a file of the ROM folder was refused).
  * @param import_fn Callback processing the picked ROM path.
  * @param ctx Opaque context for import_fn.
  * @return SYS_FIRST_RUN_FAILED when the screen cannot open or draw, the window stays fullscreen or the list does not fit

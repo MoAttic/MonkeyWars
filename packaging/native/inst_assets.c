@@ -9,6 +9,7 @@
 #include "packaging/native/inst_images.h"
 #include "packaging/native/inst_import.h"
 #include "packaging/native/inst_light.h"
+#include "packaging/native/inst_record.h"
 #include "packaging/native/inst_zip.h"
 #include <dirent.h>
 #include <errno.h>
@@ -411,7 +412,7 @@ static void fail_point(const char *point, uint64_t written) {
 #define fail_point(point, written) ((void)0)
 #endif
 
-static const char *game_id_of(const InstGame *game) {
+const char *inst_game_id(const InstGame *game) {
     if (game && game->game_id && game->game_id[0])
         return game->game_id;
     return game && game->game ? game->game : "ragewars";
@@ -480,7 +481,7 @@ static bool pack_line_current(const char *line, const RageWarsPackRecipe *recipe
 static void manifest_for_pk3(InstManifest *m, const InstGame *game, const InstRom *rom, const RageWarsPackRecipe *beside) {
     const InstDump *dump = rom->dump;
     *m = (InstManifest){.format = INST_FORMAT, .file_count = 0};
-    snprintf(m->game, sizeof m->game, "%s", game_id_of(game));
+    snprintf(m->game, sizeof m->game, "%s", inst_game_id(game));
     snprintf(m->dump, sizeof m->dump, "%s", dump->id);
     snprintf(m->dump_sha256, sizeof m->dump_sha256, "%s", dump->sha256);
     snprintf(m->source_order, sizeof m->source_order, "%s", inst_order_name(rom->order));
@@ -496,7 +497,7 @@ static InstAssetsStatus set(InstAssets *a, InstAssetsStatus status, const char *
 }
 
 /* Required converted files inside a Rage Wars .pk3 archive. */
-static bool pk3_media_complete(const Pack_Pk3 *pk3) {
+const char *const *inst_assets_required(size_t *count) {
     static const char *const required[] = {
         "data/catalog.json",
         "data/audio/cues.json",
@@ -523,7 +524,14 @@ static bool pk3_media_complete(const Pack_Pk3 *pk3) {
         "textures/world/index.txt",
         "levels/0000/level.json",
     };
-    for (size_t i = 0; i < sizeof required / sizeof required[0]; ++i) {
+    *count = sizeof required / sizeof required[0];
+    return required;
+}
+
+static bool pk3_media_complete(const Pack_Pk3 *pk3) {
+    size_t count = 0;
+    const char *const *required = inst_assets_required(&count);
+    for (size_t i = 0; i < count; ++i) {
         if (!Pack_Pk3Exists(pk3, required[i]))
             return false;
     }
@@ -538,6 +546,7 @@ static bool pk3_media_complete(const Pack_Pk3 *pk3) {
 typedef struct {
     const InstDump *dump;
     const char *beside; /* the edition whose whole pack this one stands beside, NULL for a whole pack */
+    bool lacking;       /* sound but for a file that the game asks for, which makes the pack INST_ASSETS_DAMAGED */
 } PackFound;
 
 /* Checks the entries of an open pack: their CRC-32 when asked, and that no cartridge image is among them. */
@@ -585,7 +594,7 @@ static InstAssetsStatus read_pack_index(const Pack_Pk3 *pk3, const char *pk3_pat
 
 /* The dump a pack index names, when this version can run it. */
 static const InstDump *index_dump(const InstGame *game, const InstManifest *m) {
-    const char *gid = game_id_of(game);
+    const char *gid = inst_game_id(game);
     const InstDump *dump =
         (!strcmp(m->game, gid) || !strcmp(m->game, game->game)) ? inst_dump_by_id(game, m->dump) : NULL;
     if (!dump || !dump->supported || strcmp(dump->sha256, m->dump_sha256))
@@ -619,10 +628,32 @@ static InstAssetsStatus judge_index(const InstGame *game, const Pack_Pk3 *pk3, c
     if (recipe && !beside && !pk3_media_complete(pk3)) {
         if (err && err_cap)
             snprintf(err, err_cap, "%s", MEDIA_MISSING);
+        *seen = (PackFound){.dump = dump, .lacking = true};
         return INST_ASSETS_DAMAGED;
     }
     *seen = (PackFound){.dump = dump, .beside = beside ? beside->cart : NULL};
     return INST_ASSETS_OK;
+}
+
+InstAssetsStatus inst_assets_pack_index(const InstGame *game, const Pack_Pk3 *pk3, InstPackIndex *out) {
+    *out = (InstPackIndex){0};
+    if (!Pack_Pk3Exists(pk3, INST_PACK_FILE))
+        return INST_ASSETS_MISSING;
+    InstManifest m;
+    InstAssetsStatus status = check_entries(pk3, "", false, NULL, 0);
+    if (status == INST_ASSETS_OK)
+        status = read_pack_index(pk3, "", &m, NULL, 0);
+    if (status != INST_ASSETS_OK)
+        return status;
+    const InstDump *dump = index_dump(game, &m);
+    if (!dump)
+        return INST_ASSETS_DAMAGED;
+    const RageWarsPackRecipe *recipe = ragewars_recipe(dump->id);
+    const RageWarsPackRecipe *beside = m.beside[0] ? recipe_of_version(m.beside) : NULL;
+    const bool older = pack_outdated(&m, recipe, beside);
+    snprintf(out->stamp, sizeof out->stamp, "%s", m.extracted);
+    out->media = recipe && !older && !beside;
+    return older ? INST_ASSETS_OLDER : INST_ASSETS_OK;
 }
 
 /* Checks one .pk3 through its central directory and pack.json. payload_crc also reads every byte of every entry against
@@ -646,10 +677,10 @@ static InstAssetsStatus check_pk3(const InstGame *game, const char *pk3_path, bo
     if (status == INST_ASSETS_OK)
         status = judge_index(game, pk3, &m, &seen, err, err_cap);
     Pack_Pk3Close(pk3);
-    if (status != INST_ASSETS_OK)
-        return status;
     if (found)
         *found = seen;
+    if (status != INST_ASSETS_OK)
+        return status;
     if (err && err_cap)
         snprintf(err, err_cap, "verified");
     return seen.beside ? INST_ASSETS_BESIDE : INST_ASSETS_OK;
@@ -660,7 +691,7 @@ InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_pa
     PackFound found;
     const InstAssetsStatus status = check_pk3(game, pk3_path, true, &found, err, err_cap);
     if (out_dump)
-        *out_dump = found.dump;
+        *out_dump = found.lacking ? NULL : found.dump;
     return status;
 }
 
@@ -668,7 +699,7 @@ InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_pa
 static InstAssetsStatus check_edition(const InstGame *game, const char *user, const char *edition_id, PackFound *found) {
     char pk3[INST_PATH];
     struct stat st;
-    if (snprintf(pk3, sizeof pk3, "%s/games/%s/%s.pk3", user, game_id_of(game), edition_id) >= (int)sizeof pk3)
+    if (snprintf(pk3, sizeof pk3, "%s/games/%s/%s.pk3", user, inst_game_id(game), edition_id) >= (int)sizeof pk3)
         return INST_ASSETS_IO;
     if (stat(pk3, &st) != 0 || !S_ISREG(st.st_mode))
         return INST_ASSETS_MISSING;
@@ -684,9 +715,9 @@ bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *e
     PackFound found = {0};
     const InstAssetsStatus status = check_edition(game, user, edition_id, &found);
     if (status == INST_ASSETS_OK)
-        return true;
+        return inst_edition_whole(game, user, edition_id);
     if (status == INST_ASSETS_BESIDE)
-        return edition_whole(game, user, found.beside);
+        return edition_whole(game, user, found.beside) && inst_edition_whole(game, user, edition_id);
     if (status != INST_ASSETS_MISSING)
         return false; /* an installed pack is mounted, so a stale or damaged one is always made again */
     const RageWarsPackRecipe *recipe = ragewars_recipe(edition_id);
@@ -711,7 +742,7 @@ static const InstDump *lit_edition(const InstGame *game, const char *games_dir, 
 
 int inst_assets_light(const InstGame *game, const char *user, InstExtractProgressFn cb, void *cb_ctx, char *err, size_t capacity) {
     char games_dir[INST_PATH], pack[INST_PATH], light[INST_PATH], partial[INST_PATH];
-    if (snprintf(games_dir, sizeof games_dir, "%s/games/%s", user, game_id_of(game)) >= (int)sizeof games_dir ||
+    if (snprintf(games_dir, sizeof games_dir, "%s/games/%s", user, inst_game_id(game)) >= (int)sizeof games_dir ||
         join(light, sizeof light, games_dir, LIGHT_FILE) ||
         snprintf(partial, sizeof partial, "%s/." LIGHT_FILE ".tmp.%ld", games_dir, (long)getpid()) >= (int)sizeof partial) {
         snprintf(err, capacity, "path too long");
@@ -776,6 +807,20 @@ static bool check_catalog(InstAssets *a, const InstGame *game, const char *games
     return false;
 }
 
+InstAssetsStatus inst_assets_check_covered(InstAssets *assets, const InstGame *game, const char *user) {
+    for (size_t i = 0; i < game->dump_count; ++i) {
+        char pk3[INST_PATH];
+        PackFound found = {0};
+        if (snprintf(pk3, sizeof pk3, "%s/games/%s/%s.pk3", user, inst_game_id(game), game->dumps[i].id) >= (int)sizeof pk3)
+            continue;
+        if (access(pk3, F_OK) || check_pk3(game, pk3, false, &found, NULL, 0) != INST_ASSETS_DAMAGED || !found.lacking)
+            continue;
+        take_pack(assets, pk3, found.dump);
+        return set(assets, INST_ASSETS_OK, "verified");
+    }
+    return assets->status;
+}
+
 /* Checks for a .pk3 in the games folder that the catalog does not name. */
 static void check_strays(InstAssets *a, const InstGame *game, const char *games_dir, Worst *worst) {
     DIR *dir = opendir(games_dir);
@@ -811,7 +856,7 @@ static void check_strays(InstAssets *a, const InstGame *game, const char *games_
 static InstAssetsStatus check_games_root(InstAssets *a, const InstGame *game, const char *root) {
     *a = (InstAssets){0};
     char games_dir[INST_PATH];
-    const char *gid = game_id_of(game);
+    const char *gid = inst_game_id(game);
     if (snprintf(games_dir, sizeof games_dir, "%s/games/%s", root, gid) >= (int)sizeof games_dir)
         return set(a, INST_ASSETS_IO, "path too long");
     snprintf(a->dir, sizeof a->dir, "%s", games_dir);
@@ -865,7 +910,7 @@ static const RageWarsPackRecipe *pack_beside(const InstGame *game, const char *u
         const RageWarsPackRecipe *recipe = ragewars_recipe(game->dumps[i].id);
         if (!recipe || check_edition(game, user, recipe->cart, NULL) != INST_ASSETS_OK)
             continue;
-        const int n = snprintf(path, capacity, "%s/games/%s/%s.pk3", user, game_id_of(game), recipe->cart);
+        const int n = snprintf(path, capacity, "%s/games/%s/%s.pk3", user, inst_game_id(game), recipe->cart);
         return n > 0 && (size_t)n < capacity ? recipe : NULL;
     }
     return NULL;
@@ -1041,7 +1086,7 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
         snprintf(err, capacity, "only a supported dump can be extracted");
         return -1;
     }
-    const char *gid = game_id_of(game), *edition = rom->dump->id;
+    const char *gid = inst_game_id(game), *edition = rom->dump->id;
     if (inst_user_prepare_game(user, gid) != 0) {
         snprintf(err, capacity, "cannot prepare %s/games/%s: %s", user, gid, strerror(errno));
         return -1;
@@ -1075,6 +1120,7 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
     rc = finish_extraction(rc, progress, rom->size, tmp_pk3, final_pk3, games_dir, err, capacity);
     if (rc)
         return rc;
+    inst_edition_renew(game, user, edition);
     if (out_pk3_path && out_pk3_cap)
         snprintf(out_pk3_path, out_pk3_cap, "%s", final_pk3);
     if (cb)

@@ -205,6 +205,17 @@ if(TARGET rage_install)
     endif()
     add_test(NAME pack_multi_rom COMMAND test_multi_rom "${CMAKE_CURRENT_BINARY_DIR}/multi_rom")
     set_tests_properties(pack_multi_rom PROPERTIES LABELS unit)
+    # The audit of the installed packs: what a start does with a whole, a lost and a broken pack. A text file stands for the cartridge of
+    # a mod, through --wrap of the GNU linker.
+    if(UNIX AND NOT APPLE)
+        add_executable(test_packs test_packs.c)
+        set_target_properties(test_packs PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
+        target_link_libraries(test_packs PRIVATE rage_install motech_pack)
+        target_compile_options(test_packs PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        target_link_options(test_packs PRIVATE "LINKER:--wrap=moa_mods_identify")
+        add_test(NAME pack_integrity COMMAND test_packs "${CMAKE_CURRENT_BINARY_DIR}/packs")
+        set_tests_properties(pack_integrity PROPERTIES LABELS unit TIMEOUT 30)
+    endif()
     # The same over the real ROMs, when RAGE_INSTALL_ROM_DIR holds all five baserom.<edition>.z64, else it skips.
     set(RAGE_INSTALL_ROM_DIR "" CACHE PATH "Directory holding baserom.<id>.z64 files for real-ROM installer tests")
     add_test(NAME pack_multi_rom_real COMMAND test_multi_rom "${CMAKE_CURRENT_BINARY_DIR}/multi_rom_real"

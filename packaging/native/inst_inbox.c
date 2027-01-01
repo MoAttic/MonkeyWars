@@ -387,31 +387,9 @@ int inst_inbox_import_cpak(const char *user_dir, const char *src_path, char *out
     return 0;
 }
 
-static int move_to_rejected(const char *roms_dir, const char *filename, const char *src_path, char *out_path,
-                            size_t out_cap)
-{
-    char rej_dir[INST_PATH];
-    if (snprintf(rej_dir, sizeof rej_dir, "%s/rejected", roms_dir) >= (int)sizeof rej_dir) return -1;
-    if (mkdir(rej_dir, 0755) != 0 && errno != EEXIST) return -1;
-
-    char dst[INST_PATH];
-    if (snprintf(dst, sizeof dst, "%s/%s", rej_dir, filename) >= (int)sizeof dst) return -1;
-    /* Never overwrite an existing rejected file: append -1, -2, ... */
-    for (int n = 1; access(dst, F_OK) == 0 && n < 1000; ++n) {
-        if (snprintf(dst, sizeof dst, "%s/%s.%d", rej_dir, filename, n) >= (int)sizeof dst) return -1;
-    }
-    if (rename(src_path, dst) != 0) {
-        char copy_err[128] = "";
-        if (copy_file_atomic(src_path, dst, copy_err, sizeof copy_err) != 0) return -1;
-        (void)unlink(src_path);
-    }
-    if (out_path && out_cap) snprintf(out_path, out_cap, "%s", dst);
-    return 0;
-}
-
 /* The ROM files already identified, in <user_dir>/cache/roms.seen, so that a launch does not read every retained ROM
- * again. One line per file: size, modification time, build version, game id, edition id (SEEN_NO_ROM for no supported
- * ROM, SEEN_MOD_ROM for one that example mods are made from) and path. A file that changed, or another build, is identified
+ * again. One line per file: size, modification time, build version, game id, edition id (SEEN_NO_ROM for a refused file,
+ * SEEN_MOD_ROM for one that example mods are made from) and path. A file that changed, or another build, is identified
  * again. */
 #define SEEN_FILE "cache/roms.seen"
 #define SEEN_NO_ROM "-"
@@ -567,17 +545,18 @@ static bool is_mod_rom(const char *path)
 }
 
 /* A Controller Pak of the inbox asks to be imported, a file not seen before and a ROM whose pack is not kept to be
- * extracted. The ROM of an example mod asks for nothing once it was seen. */
+ * extracted. The ROM of an example mod and a refused file ask for nothing once they were seen. */
 static PendingWork pending_work(const char *user_dir, const char *filename, const char *path, bool own,
                                 const InstPackImporter *importers, size_t count)
 {
-    if (is_cpak_drop(filename, path)) return own ? WORK_CPAK : WORK_NONE;
+    const bool cpak = is_cpak_drop(filename, path);
+    if (cpak && !own) return WORK_NONE;
     const InstPackImporter *matched = nullptr;
     char edition[64] = "";
     const SeenKind seen = seen_find(user_dir, path, importers, count, &matched, edition, sizeof edition);
+    if (seen == SEEN_MOD || seen == SEEN_OTHER) return WORK_NONE;
+    if (cpak) return WORK_CPAK;
     if (seen == SEEN_NONE) return WORK_ROM;
-    if (seen == SEEN_MOD) return WORK_NONE;
-    if (seen == SEEN_OTHER) return own ? WORK_ROM : WORK_NONE;
     return matched->keeps_pack(user_dir, edition, matched->ctx) ? WORK_NONE : WORK_ROM;
 }
 
@@ -679,22 +658,20 @@ static void show_progress(const Inbox *in, float part, InstStepActivity activity
     in->progress(((float)in->done + part) / (float)in->total, step, in->progress_ctx);
 }
 
-/** Moves a file to roms/rejected/ and lists it with the reason. */
+/** Lists a refused file with the reason. It stays where the player put it, and is remembered so that no later start asks again. */
 static void reject(const Inbox *in, const Candidate *file, const char *kind, const char *why)
 {
     InstInboxResult *result = in->result;
-    char rejected[INST_PATH] = "";
-    (void)move_to_rejected(in->roms_dir, file->filename, file->path, rejected, sizeof rejected);
-    fprintf(stderr, "inbox: rejected %s%s -> %s (%s)\n", kind, file->filename, rejected, why);
+    fprintf(stderr, "inbox: refused %s%s, which stays where it is (%s)\n", kind, file->filename, why);
+    seen_put(in->user_dir, file->path, &in->importers[0], SEEN_NO_ROM);
     if (result->rejected_count >= INST_INBOX_MAX_ITEMS) return;
     InstInboxRejected *r = &result->rejected[result->rejected_count++];
     snprintf(r->filename, sizeof r->filename, "%s", file->filename);
-    snprintf(r->rejected_path, sizeof r->rejected_path, "%s", rejected);
     snprintf(r->reason, sizeof r->reason, "%s", why[0] ? why : "invalid Controller Pak");
 }
 
 /** Imports a Controller Pak drop-in (.mpk/.pak/.dex, or 32 KiB/DexDrive .n64) to <USER_DIR>/saves/ and deletes the
- * consumed inbox file. An invalid one moves safely to roms/rejected/. */
+ * consumed inbox file. An invalid one stays. */
 static void take_cpak(const Inbox *in, const Candidate *file)
 {
     char saved_path[INST_PATH] = "", why[512] = "";
@@ -830,7 +807,7 @@ static void refuse_rom(Inbox *in, const Candidate *file, const char *reason)
     ++in->done;
 }
 
-/** Takes one ROM file: one that is known and kept is left alone, one no importer knows is rejected, any other waits for its
+/** Takes one ROM file: one that is known and kept is left alone, one no importer knows is refused, any other waits for its
  * extraction. */
 static int take_rom(Inbox *in, Candidate *file)
 {
@@ -842,8 +819,7 @@ static int take_rom(Inbox *in, Candidate *file)
         ++in->done;
         return 0;
     }
-    const bool ignored = seen == SEEN_OTHER && !file->own;
-    if (seen == SEEN_MOD || ignored) {
+    if (seen == SEEN_MOD || seen == SEEN_OTHER) {
         ++in->done;
         return 0;
     }
@@ -858,15 +834,53 @@ static int take_rom(Inbox *in, Candidate *file)
     return 0;
 }
 
+/** Whether an earlier start refused a file that has not changed since. */
+static bool refused_before(const Inbox *in, const Candidate *file)
+{
+    const InstPackImporter *matched = nullptr;
+    char edition[64] = "";
+    return seen_find(in->user_dir, file->path, in->importers, in->importer_count, &matched, edition, sizeof edition) == SEEN_OTHER;
+}
+
 /** Takes one file of the run. */
 static int take_file(Inbox *in, const char *filename, size_t index, bool own)
 {
     Candidate file = {.filename = filename, .index = index, .own = own};
     const bool named = candidate_path(file.path, sizeof file.path, own ? in->roms_dir : in->extra_dir, filename);
     if (named && !is_cpak_drop(filename, file.path)) return take_rom(in, &file);
-    if (named && own) take_cpak(in, &file);
+    if (named && own && !refused_before(in, &file)) take_cpak(in, &file);
     ++in->done;
     return 0;
+}
+
+/** Whether a file is a ROM of a game whose pack is not kept. */
+static bool asks_for_pack(const Inbox *in, Candidate *file)
+{
+    char reason[512] = "";
+    const SeenKind seen = seen_find(in->user_dir, file->path, in->importers, in->importer_count, &file->importer,
+                                    file->edition, sizeof file->edition);
+    if (seen == SEEN_MOD || seen == SEEN_OTHER) return false;
+    if (seen == SEEN_NONE && !identify(in, file, reason, sizeof reason)) return false;
+    release(file);
+    return !pack_kept(in, file);
+}
+
+bool inst_inbox_finds_rom(const char *user_dir, const char *extra_dir, const InstPackImporter *importers, size_t importer_count)
+{
+    char roms_dir[INST_PATH];
+    if (!given(user_dir) || snprintf(roms_dir, sizeof roms_dir, "%s/roms", user_dir) >= (int)sizeof roms_dir) return false;
+    CandidateList list = {0};
+    size_t own_count = 0;
+    if (list_candidates(roms_dir, extra_dir, &list, &own_count) != 0) return false;
+    const Inbox in = {.user_dir = user_dir, .importers = importers, .importer_count = importer_count};
+    bool found = false;
+    for (size_t i = 0; !found && i < list.count; ++i) {
+        Candidate file = {.filename = list.items[i]};
+        if (!candidate_path(file.path, sizeof file.path, i < own_count ? roms_dir : extra_dir, list.items[i])) continue;
+        found = !is_cpak_drop(file.filename, file.path) && asks_for_pack(&in, &file);
+    }
+    candidates_free(&list);
+    return found;
 }
 
 /** Orders the ROMs by importer, then by the rank of their edition, then as they were found. */

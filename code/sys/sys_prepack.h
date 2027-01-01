@@ -121,6 +121,13 @@ SysPrepackAction Sys_PrepackEvent(const SDL_Event *event, const SysPrepackFrame 
  */
 SysPrepackAction Sys_PrepackShow(const SysPrepackScreen *screen);
 
+/**
+ * Waits for a press of any key, mouse button, gamepad button or touch. What was pressed before the call does not count.
+ * @param draw Draws the picture that waits, ten times a second and after every press that is none.
+ * @return True for a press, false when the window is closed or the run is told to end.
+ */
+bool Sys_PrepackWaitPress(void (*draw)(void));
+
 /** Shows a single button notice. Returns false when no display could open. */
 bool Sys_PrepackNotice(const char *title, const char *text, bool error);
 

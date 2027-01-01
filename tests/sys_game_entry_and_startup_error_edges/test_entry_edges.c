@@ -8,6 +8,7 @@
 #include "../test_text.h"
 #include "edge_support.h"
 #include "packaging/native/inst_png.h"
+#include "packaging/native/tests/pack_made.h"
 
 #include <stdlib.h>
 #include <signal.h>
@@ -28,6 +29,8 @@ static char stub_notice_title[256];
 static char stub_prompt_notice[512];
 static const char *stub_prompt_pick; /* the file the first run screen "picks", null to quit */
 static bool stub_prompt_fails;       /* the first run screen cannot be shown */
+static int stub_prompts, stub_presses; /* first run screens shown, and presses that ended a start */
+static const char *stub_extract_user;  /* the user folder whose pack an extraction makes, null for one that fails */
 
 #if MOTECH_PROFILE
 /* A fake profiler: no profile folder is made and no run is recorded. */
@@ -61,9 +64,16 @@ EDGE_STUB(InstRomClass, inst_rom_load, InstRom *rom, const InstGame *game, const
 EDGE_STUB(int, inst_assets_extract_pk3, const InstGame *game, const char *user, const InstRom *rom,
           InstProgress *progress, InstExtractProgressFn cb, void *cb_ctx, char *out_path,
           size_t out_cap, char *err, size_t capacity) {
-    (void)game, (void)user, (void)rom, (void)progress, (void)out_path, (void)out_cap;
+    (void)game, (void)user, (void)rom, (void)progress;
     if (cb)
         cb(0.5f, "Checking a.z64  (1 / 2)", cb_ctx);
+    if (stub_extract_user) {
+        static const char *const level[] = {"levels/0007/level.json"};
+        pack_made(stub_extract_user, "us-rev1", PACK_US_REV1, nullptr, level, 1);
+        pack_made_path(out_path, stub_extract_user, "us-rev1");
+        Test_Check(strlen(out_path) < out_cap, "the path of the pack fits");
+        return 0;
+    }
     Test_Text(err, capacity, "stub extraction failed");
     return -1;
 }
@@ -116,10 +126,18 @@ EDGE_STUB(bool, Sys_PrepackNotice, const char *title, const char *text, bool err
     return false;
 }
 
+/* The player presses a button as soon as the screen that exits is up. */
+EDGE_STUB(bool, Sys_PrepackWaitPress, void (*draw)(void)) {
+    draw();
+    ++stub_presses;
+    return true;
+}
+
 EDGE_STUB(Sys_FirstRunResult, Sys_FirstRunPromptRom, const InstDump *dumps, size_t dump_count, const char *notice,
           Sys_FirstRunImportFn import, void *context) {
     Test_Check(dumps == inst_game.dumps && dump_count == inst_game.dump_count, "the screen lists the known dumps");
     Test_Text(stub_prompt_notice, sizeof stub_prompt_notice, "%s", notice ? notice : "");
+    ++stub_prompts;
     char err[512] = "";
     if (stub_prompt_fails)
         return SYS_FIRST_RUN_FAILED;
@@ -460,8 +478,7 @@ static void rom_argument(void) {
     edge_write(edge_root, "junk.z64", "not a cartridge");
     edge_path(rom, sizeof rom, edge_root, "junk.z64");
     expect(ARGS("--user-dir", user, "--rom", rom), 3, "junk.z64", "a file that is no ROM");
-    Test_Check(!edge_exists(user, "roms/junk.z64") && !edge_exists(user, "roms/rejected/junk.z64"),
-               "a refused --rom leaves the inbox empty");
+    Test_Check(!edge_exists(user, "roms/junk.z64"), "a refused --rom leaves the inbox empty");
 }
 
 static void pack_states(void) {
@@ -495,14 +512,14 @@ static void pack_states(void) {
     char games[EDGE_PATH];
     edge_path(games, sizeof games, user, "games/ragewars");
     edge_write(games, "us-rev1.pk3", "this is no zip");
-    expect_crash(ARGS("--user-dir", user), "startup error: damaged game pack", "a damaged pack");
-    Test_Check(crash_recorded(user), "the damaged pack left a crash record");
+    expect(ARGS("--user-dir", user), EXIT_USER, "needs your game cartridge data", "a damaged pack");
+    Test_Check(strstr(output, "us-rev1.pk3 is unreadable") && !crash_recorded(user), "says why and is no crash");
 
     user = user_folder("unrecognized");
     pack(user, "stray.pk3",
          "{\n  \"format\": 1,\n  \"game\": \"ragewars\",\n  \"dump\": \"nobody\",\n  "
          "\"dumpSha256\": \"0\"\n}\n");
-    expect_crash(ARGS("--user-dir", user), "startup error: damaged game pack", "a pack of an unrecognized dump");
+    expect(ARGS("--user-dir", user), EXIT_USER, "needs your game cartridge data", "a pack of an unrecognized dump");
 }
 
 /* Runs that pass the data check on an inbox candidate and fail inside the engine start. */
@@ -602,7 +619,7 @@ static void task_start(void) {
     stub_frame_open = true;
     expect(ARGS("--user-dir", user), 3, "needs your game cartridge data",
            "the startup task's exit code is the program's");
-    Test_Check(edge_exists(user, "roms/rejected/junk.z64"), "the refused file is kept aside");
+    Test_Check(edge_exists(user, "roms/junk.z64") && !edge_exists(user, "roms/rejected"), "the refused file stays");
     stub_assets_ok = true;
     expect(ARGS("--user-dir", user, "+quit"), 0, "",
            "+quit ends after the window and the data check");
@@ -676,18 +693,14 @@ static int assets_step(void *context) {
     return 0;
 }
 
-static int inbox_fatal(void *context) {
-    return inbox_task(context);
-}
-
 static int inbox_step(void *context) {
     const Step *step = context;
     char path[EDGE_PATH];
 
-    /* Headless: the refused candidate is kept aside and the run ends with the data message. */
+    /* Headless: the refused candidate stays and the run ends with the data message. */
     roms_file(step->user, "junk.z64");
     Test_Check(inbox_task(step->user) == EXIT_USER, "headless with no pack");
-    Test_Check(edge_exists(step->user, "roms/rejected/junk.z64"), "rejected, never deleted");
+    Test_Check(edge_exists(step->user, "roms/junk.z64") && !edge_exists(step->user, "roms/rejected"), "refused, never moved");
     Test_Check(stub_notices == 0, "no dialog without a display");
 
     /* Interactive: the first run screen shows why, and quitting it is a user exit. */
@@ -695,7 +708,7 @@ static int inbox_step(void *context) {
     roms_file(step->user, "again.z64");
     Test_Check(inbox_task(step->user) == EXIT_USER, "the first run screen was quit");
     Test_Check(strstr(stub_prompt_notice, "again.z64") != nullptr,
-               "the screen names the rejected file");
+               "the screen names the refused file");
     stub_prompt_pick = step->file;
     Test_Check(inbox_task(step->user) == EXIT_USER, "a picked file that is no ROM");
 
@@ -706,12 +719,16 @@ static int inbox_step(void *context) {
     Test_Check(inbox_task(path) == EXIT_USER && strstr(stub_prompt_notice, "the format of another version"),
                "an older pack says why the screen is back");
 
-    /* A damaged pack never reaches a screen. */
+    /* A damaged pack is named on the extraction screen, whose press exits. */
     edge_path(path, sizeof path, step->user, "broken");
     char games[EDGE_PATH];
     edge_path(games, sizeof games, path, "games/ragewars");
     edge_write(games, "us-rev1.pk3", "this is no zip");
-    expect_fatal(inbox_fatal, path, "startup error: damaged game pack", "a damaged pack at the startup task");
+    const int prompts = stub_prompts;
+    Test_Check(inbox_task(path) == EXIT_USER && stub_presses == 1 && stub_prompts == prompts, "a damaged pack ends the start");
+    Test_Check(!strcmp(extract_start.screen.roms[0], "Failed Rage Wars: pack corrupt") &&
+                   extract_start.screen.phase == MOTECH_EXTRACT_DISMISSED,
+               "the screen says so until the press");
 
     /* The inbox cannot prepare the user tree: a file stands where a folder belongs. */
     edge_path(path, sizeof path, step->user, "blocked");
@@ -803,13 +820,15 @@ static int bar_step(void *context) {
     startup_bar_progress(0.5f, "Reading a.z64  (0 / 1)", &bar);
     Test_Check(!extract_start.open && drawn.bars == 1 && !drawn.frames, "with no screen the bar takes the report");
 
-    extract_open(inst_game.dump_count + 1u, 0u);
+    extract_open(inst_game.dump_count + 1u, 0u, 0u);
     Test_Check(extract_start.open && extract_start.screen.rom_slots == inst_game.dump_count, "a place for every edition");
-    extract_open(inst_game.dump_count + 1u, 2u);
+    extract_open(inst_game.dump_count + 1u, 2u, 0u);
     Test_Check(extract_start.screen.rom_slots == inst_game.dump_count + 2u, "and one for every mod that waits");
-    extract_open(inst_game.dump_count, MOTECH_EXTRACT_MAX_ROMS);
+    extract_open(1u, 1u, 3u);
+    Test_Check(extract_start.screen.rom_slots == 5u, "and for what is said of the packs");
+    extract_open(inst_game.dump_count, MOTECH_EXTRACT_MAX_ROMS, 0u);
     Test_Check(extract_start.open && extract_start.screen.rom_slots == MOTECH_EXTRACT_MAX_ROMS, "the list has an end");
-    extract_open(1u, 0u);
+    extract_open(1u, 0u, 0u);
     Test_Check(extract_start.open && extract_start.screen.phase == MOTECH_EXTRACT_FONTS &&
                    extract_start.screen.rom_slots == 1u,
                "a screen at its font step with a place for the ROM");
@@ -833,7 +852,7 @@ static int bar_step(void *context) {
     extract_finish(false);
     Test_Check(!extract_start.open && extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE, "a completed screen");
 
-    extract_open(0u, 0u);
+    extract_open(0u, 0u, 0u);
     extract_finish(false);
     Test_Check(!extract_start.open && extract_start.screen.phase != MOTECH_EXTRACT_COMPLETE,
                "a screen that installed nothing completes nothing");
@@ -951,7 +970,7 @@ static int mods_step(void *context) {
     mods_start(step, "kept", (ModsStub){.count = 1}, path);
     roms_file(path, "turok.z64");
     Test_Check(startup_font_from_pack(whole) && inbox_task(path) == 0, "a start with the cartridge of a mod");
-    Test_Check(edge_exists(path, "roms/turok.z64") && !edge_exists(path, "roms/rejected"), "the cartridge stays");
+    Test_Check(edge_exists(path, "roms/turok.z64"), "the cartridge stays");
     Test_Check(extract_start.screen.rom_slots == 1u && extract_start.screen.rom_count == 1u, "one place for one ROM");
     extract_finish(false);
 
@@ -991,6 +1010,112 @@ static int mods_step(void *context) {
     extract_finish(true);
     Test_Check(extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE && UI_UnpackHoldActive(), "the screen waits for the press");
     mods_stub = (ModsStub){0};
+    Sys_VideoSetBootFont(nullptr);
+    Sys_BootFontRelease();
+    return 0;
+}
+
+/* A user folder below the one of the step, which the start uses. */
+static void integrity_user(const Step *step, const char *name, char path[EDGE_PATH]) {
+    edge_path(path, EDGE_PATH, step->user, name);
+    Test_Check(!inst_user_prepare_game(path, inst_game.game_id), "the user folder");
+    drawn = (Drawn){0};
+    stub_prompts = stub_presses = 0;
+}
+
+/* Whether the last picture has a line. The menu font holds capitals alone. */
+static bool shows(const char *text) {
+    for (size_t i = 0; i < drawn.last.line_count; ++i)
+        if (!SDL_strcasecmp(drawn.last.lines[i].text, text))
+            return true;
+    return false;
+}
+
+/* The pack of a mod whose manifest lists a file that it lacks. */
+static void broken_mod(const char *user) {
+    static const char listed[] = "{\"files\":{\"models/turok1/a.glb\":{}}}";
+    char folder[EDGE_PATH], path[EDGE_PATH], err[256] = "";
+    edge_path(folder, sizeof folder, user, "packs/turok1");
+    edge_mkdirs(folder);
+    edge_path(path, sizeof path, folder, "turok1.rompack");
+    InstZipWriter *writer = inst_zip_writer_create(path, err, sizeof err);
+    Test_Check(writer && !inst_zip_writer_add(writer, "data/turok1/extract-manifest.json", listed, strlen(listed)) &&
+                   !inst_zip_writer_finish(writer, err, sizeof err),
+               err);
+}
+
+/* What a start shows and asks when a pack is whole, lost or broken. */
+static int integrity_step(void *context) {
+    static const char *const level[] = {"levels/0007/level.json"};
+    const Step *step = context;
+    char path[EDGE_PATH], pack_file[INST_PATH], font[EDGE_PATH];
+    Test_Check(!setenv("DISPLAY", ":0", 1), "environment");
+
+    integrity_user(step, "never", path);
+    Test_Check(inbox_task(path) == EXIT_USER && stub_prompts == 1 && stub_presses == 0, "a first start opens the ROM picker");
+
+    integrity_user(step, "had", path);
+    pack_made(path, "us-rev1", PACK_US_REV1, nullptr, level, 1);
+    Test_Check(inbox_task(path) == 0 && drawn.frames == 0 && drawn.bars > 0, "a whole pack boots with no ROM and no question");
+    Test_Check(edge_exists(path, "config/packs/ragewars/us-rev1.files"), "the config records it");
+
+    integrity_user(step, "had", path);
+    pack_made(path, "us-rev1", PACK_US_REV1, nullptr, nullptr, 0);
+    Test_Check(inbox_task(path) == EXIT_USER && stub_presses == 1 && stub_prompts == 0, "a lost file ends the start at a press");
+    Test_Check(shows("Failed Rage Wars: 1 file missing") && shows("us-rev1.pk3/levels/0007/level.json") &&
+                   shows("No ROM found: NUS-NRWE-USA v1.1") && shows("Stopped. Rage Wars is required to play") &&
+                   shows("Press any button to exit"),
+               "the screen names the file, the ROM and the exit");
+    Test_Check(extract_start.screen.phase == MOTECH_EXTRACT_DISMISSED && !extract_start.open, "the press takes the screen away");
+
+    /* The ROM brings it back on the same screen, and stays. */
+    integrity_user(step, "had", path);
+    roms_file(path, "dump.z64");
+    stub_rom_loads = 100;
+    Test_Check(inbox_task(path) == EXIT_USER && shows("Failed NUS-NRWE-USA"), "an extraction that fails repairs nothing");
+    integrity_user(step, "had", path);
+    stub_extract_user = path;
+    Test_Check(inbox_task(path) == 0 && stub_presses == 0 && extract_start.installed, "the ROM repairs the pack");
+    Test_Check(shows("Rage Wars: 1 file missing") && shows("Extracting NUS-NRWE-USA") && shows("Kept NUS-NRWE-USA v1.1"),
+               "the screen tells the fault, the extraction and the ROM that stays");
+    Test_Check(edge_exists(path, "roms/dump.z64"), "the ROM stays");
+    extract_finish(false);
+    stub_extract_user = nullptr;
+    stub_rom_loads = -1;
+
+    integrity_user(step, "gone", path);
+    pack_made(path, "us-rev1", PACK_US_REV1, nullptr, level, 1);
+    Test_Check(inbox_task(path) == 0, "a whole pack");
+    pack_made_path(pack_file, path, "us-rev1");
+    Test_Check(!unlink(pack_file), "the pack goes");
+    Test_Check(inbox_task(path) == EXIT_USER && stub_presses == 1 && stub_prompts == 0 && shows("Failed Rage Wars: pack missing"),
+               "a lost pack is no first start");
+    Test_Check(!setenv("DISPLAY", "", 1) && !unsetenv("DISPLAY"), "environment");
+    Test_Check(inbox_task(path) == EXIT_USER && stub_presses == 1, "a run with no screen waits for no press");
+
+    /* A broken optional pack: the game starts without what it lacks, after a press. */
+    font_pack(font, "integrity.pk3", true);
+    Test_Check(startup_font_from_pack(font), "the menu font");
+    integrity_user(step, "mod", path);
+    pack_made(path, "us-rev1", PACK_US_REV1, nullptr, nullptr, 0);
+    broken_mod(path);
+    Test_Check(inbox_task(path) == 0 && stub_presses == 0 && extract_start.open, "a broken optional pack leaves a start that plays");
+    extract_finish(true);
+    Test_Check(shows("Failed Turok: Dinosaur Hunter: 1 file missing") && shows("models/turok1/a.glb") &&
+                   shows("No ROM found: NUS-NTUP-EUR") && shows("Starts without Turok: Dinosaur Hunter") &&
+                   shows("Press any button to continue"),
+               "the screen names it and goes on");
+    Test_Check(UI_UnpackHoldActive() && extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE, "and waits for the press");
+
+    /* One that holds every file and that the game refuses as it mounts it. */
+    drawn = (Drawn){0};
+    startup_packs = (StartupPacks){0};
+    startup_packs.results[INST_PACK_GTASA] = (MoTechPackResult){.state = MOTECH_PACK_READY};
+    packs_mounted(&startup_packs);
+    extract_finish(true);
+    Test_Check(shows("Failed GTA San Andreas: 1 file corrupt") && shows("packs/gtasa/gtasa.rompack") &&
+                   shows("Press any button to continue"),
+               "a pack that the game refused is named too");
     Sys_VideoSetBootFont(nullptr);
     Sys_BootFontRelease();
     return 0;
@@ -1255,6 +1380,8 @@ int main(int argc, char **argv) {
         step(steady_step, "steady");
     } else if (!strcmp(argv[1], "mods")) {
         step(mods_step, "mods");
+    } else if (!strcmp(argv[1], "integrity")) {
+        step(integrity_step, "integrity");
     } else if (!strcmp(argv[1], "determinism")) {
         determinism();
     } else {

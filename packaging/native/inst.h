@@ -200,6 +200,25 @@ typedef struct {
 InstAssetsStatus inst_assets_check(InstAssets *assets, const InstGame *game, const char *user,
                                    const char *prog);
 
+/* Takes the first pack that is sound but for files the game asks for, once an audit found that the files of the player bring
+ * each of them (inst_packs.h). INST_ASSETS_OK with the pack in assets, else the status that assets has. */
+InstAssetsStatus inst_assets_check_covered(InstAssets *assets, const InstGame *game, const char *user);
+
+/* The name of the game's folder below games/, overrides/ and saves/. */
+const char *inst_game_id(const InstGame *game);
+
+/* The files that every whole pack of Rage Wars holds. */
+const char *const *inst_assets_required(size_t *count);
+
+/* What the pack.json of an open pack says. */
+typedef struct {
+    char stamp[256]; /* the extraction that made the pack, "" for a pack of another format */
+    bool media;      /* a whole pack of this version, which holds the files of inst_assets_required */
+} InstPackIndex;
+struct Pack_Pk3;
+/* INST_ASSETS_OK, INST_ASSETS_OLDER, INST_ASSETS_MISSING for a pack with no pack.json or INST_ASSETS_DAMAGED. */
+InstAssetsStatus inst_assets_pack_index(const InstGame *game, const struct Pack_Pk3 *pk3, InstPackIndex *out);
+
 typedef struct {
     atomic_uint_fast64_t done, total;
     atomic_int cancel; /* set by the caller: the extraction stops and leaves no partial tree */
@@ -234,9 +253,9 @@ int inst_assets_light(const InstGame *game, const char *user, InstExtractProgres
 InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_path, const InstDump **out_dump,
                                         char *err, size_t err_cap);
 
-/* True when the ROM of an edition needs no extraction: its pack is whole and current, or it stands beside a whole
- * pack that is still installed. An edition without a pack that a later revision supersedes needs none
- * either while the whole pack of that revision is installed. Reads the central directories and pack.json only. */
+/* True when the ROM of an edition needs no extraction: its pack is current and holds every file of its record
+ * (inst_record.h), and when it stands beside a whole pack, that one is still installed. An edition without a pack that a later revision supersedes needs none
+ * either while the whole pack of that revision is installed. Reads the central directories, pack.json and the records only. */
 bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *edition_id);
 
 /* Test builds only (RAGE_INSTALL_TEST): RAGE_INSTALL_FAIL_AFTER=<bytes>|manifest|rename ends the

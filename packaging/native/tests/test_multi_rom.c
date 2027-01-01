@@ -20,6 +20,7 @@
 #include "audit/rom_matrix.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
+#include "pack_made.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_import.h"
 #include "packaging/native/inst_inbox.h"
@@ -28,16 +29,16 @@
 
 enum { SKIPPED = 77, EDITIONS = 5, FILE_LIMIT = 256 << 20 };
 
-#define US_REV1 "ragewars-us-rev1-recipe-4"
-#define US "ragewars-us-recipe-4"
-#define EU "ragewars-eu-recipe-4"
-#define DE "ragewars-de-recipe-4"
+#define US_REV1 PACK_US_REV1
+#define US PACK_US
+#define EU PACK_EU
+#define DE PACK_DE
 
 static const char *const k_editions[EDITIONS] = {"us-rev1", "us", "eu", "eu-x", "de"};
 
 static void pack_path(char out[INST_PATH], const char *user, const char *edition)
 {
-    Test_Text(out, INST_PATH, "%s/games/%s/%s.pk3", user, inst_game.game_id, edition);
+    pack_made_path(out, user, edition);
 }
 
 static void drop_pack(const char *user, const char *edition)
@@ -59,30 +60,7 @@ static void new_user(char out[INST_PATH], const char *work, const char *name)
 /** Installs a pack of an edition that holds pack.json and, when it is whole, every file a playing pack must hold. */
 static void put_pack(const char *user, const char *edition, const char *version, const char *beside)
 {
-    static const char *const required[] = {
-        "data/catalog.json", "data/audio/cues.json", "audio/music/0052.mid", "data/music/0052.json", "textures/ui/0000.png",
-        "fonts/menu_font.png", "fonts/prompt_font.png", "fonts/hud_font.png", "data/ui/buttons/atlas.json", "data/ui/buttons/cap-metrics.json",
-        "data/ui_menu_font.bin", "data/ui_prompt_font.bin", "data/ui_hud_font_widths.bin", "textures/ui/focus_bar.png",
-        "textures/ui/cursor.png", "textures/ui/cursor_hover.png", "textures/ui/cursor_tekbow.png",
-        "textures/ui/cursor_tekbow_hover.png", "textures/ui/logo.png", "textures/ui/rock.png", "textures/ui/rock_inset.png",
-        "textures/ui/whoosh_00.png", "textures/world/index.txt", "levels/0000/level.json",
-    };
-    const InstDump *dump = inst_dump_by_id(&inst_game, edition);
-    Test_Check(dump != nullptr, "the game knows the edition");
-    InstManifest m = {.format = INST_FORMAT};
-    Test_Text(m.game, sizeof m.game, "%s", inst_game.game_id);
-    Test_Text(m.dump, sizeof m.dump, "%s", dump->id);
-    Test_Text(m.dump_sha256, sizeof m.dump_sha256, "%s", dump->sha256);
-    Test_Text(m.extracted, sizeof m.extracted, "%s 2026-12-28T00:00:00Z test", version);
-    Test_Text(m.beside, sizeof m.beside, "%s", beside ? beside : "");
-    char path[INST_PATH], text[1024], err[256] = "";
-    pack_path(path, user, edition);
-    const size_t length = inst_manifest_format(&m, text, sizeof text);
-    InstZipWriter *writer = inst_zip_writer_create(path, err, sizeof err);
-    Test_Check(length && writer && !inst_zip_writer_add(writer, INST_PACK_FILE, text, length), "a pack is started");
-    for (size_t i = 0; !beside && i < sizeof required / sizeof required[0]; ++i)
-        Test_Check(!inst_zip_writer_add(writer, required[i], "x", 1), required[i]);
-    Test_Check(!inst_zip_writer_finish(writer, err, sizeof err), err);
+    pack_made(user, edition, version, beside, nullptr, 0);
 }
 
 static bool kept(const char *user, const char *edition)
@@ -136,6 +114,19 @@ static void pack_beside_needs_its_whole_one(const char *work)
                "a pack made beside an older version is made again");
     put_pack(user, "de", DE, nullptr);
     Test_Check(kept(user, "de"), "an installed whole pack of a lower edition stays as it is");
+}
+
+static void lost_file_is_extracted_again(const char *work)
+{
+    static const char *const level[] = {"levels/0007/level.json"};
+    char user[INST_PATH];
+    new_user(user, work, "lost");
+    pack_made(user, "us-rev1", US_REV1, nullptr, level, 1);
+    Test_Check(kept(user, "us-rev1"), "a whole pack is kept");
+    pack_made(user, "us-rev1", US_REV1, nullptr, nullptr, 0);
+    Test_Check(!kept(user, "us-rev1"), "a pack that lost a file it was extracted with is made again");
+    pack_made(user, "us-rev1", US_REV1, nullptr, level, 1);
+    Test_Check(kept(user, "us-rev1"), "with the file it is whole");
 }
 
 /* ---- the five ROMs ---- */
@@ -361,6 +352,7 @@ int main(int argc, char **argv)
     if (argc == 3) return five_roms(argv[1], argv[2]);
     later_revision_supersedes(argv[1]);
     pack_beside_needs_its_whole_one(argv[1]);
+    lost_file_is_extracted_again(argv[1]);
     puts("multi rom: ok");
     return 0;
 }

@@ -109,18 +109,18 @@ static void rejected_and_consumed(const InstPackImporter *importer) {
     CHECK(inst_user_prepare(user) == 0);
     CHECK(scan(user, importer) == 0 && result.candidates_found == 0 && !result.io_error);
 
-    /* Refused files are moved aside whole, never deleted and never over an earlier one. */
+    /* Refused files stay as they are, and one that changed is looked at again. */
     for (int round = 0; round < 2; ++round) {
         spill_text(path_of("%s/junk.z64", roms), round ? "second" : "first");
         CHECK(scan(user, importer) == 0 && result.rejected_count == 1 &&
               result.installed_count == 0);
     }
-    CHECK(holds(path_of("%s/rejected/junk.z64", roms), "first", 5));
-    CHECK(holds(path_of("%s/rejected/junk.z64.1", roms), "second", 6));
+    CHECK(holds(path_of("%s/junk.z64", roms), "second", 6) && !exists(path_of("%s/rejected", roms)));
     spill(path_of("%s/cut.z64", roms), plain, sizeof plain / 2);
     CHECK(scan(user, importer) == 0 && result.rejected_count == 1);
     CHECK(strstr(result.rejected[0].reason, "truncated") != NULL);
-    CHECK(scan(user, importer) == 0 && result.candidates_found == 0);
+    CHECK(scan(user, importer) == 0 && result.candidates_found == 2 && result.rejected_count == 0);
+    CHECK(!inst_inbox_has_pending(user, NULL, importer, 1));
 
     /* An extraction that fails keeps the ROM for the next launch. */
     const char *kept = path_of("%s/recipe.z64", roms);

@@ -372,7 +372,7 @@ static void stage_tests(void) {
     CHECK(inst_inbox_stage_rom(user, "", staged, sizeof staged, err, sizeof err) == -1);
 }
 
-/* The real Rage Wars importer refuses junk, which is set aside and never deleted. */
+/* The real Rage Wars importer refuses junk, which stays where it is. */
 static void refusal_tests(void) {
     const InstPackImporter real = inst_ragewars_importer(&inst_game);
     CHECK(!strcmp(real.game_id, inst_game.game_id) && real.identify && real.extract_pk3);
@@ -385,17 +385,17 @@ static void refusal_tests(void) {
     int rc = inst_inbox_process(user, nullptr, &real, 1, fold_progress, &ticks, result);
     fold_result(rc, result);
     CHECK(!rc && result->candidates_found == 3 && result->rejected_count == 3);
-    CHECK(exists(under("user/roms/rejected/outside.z64")));
-    CHECK(exists(under("user/roms/rejected/noext.rom")));
-    CHECK(exists(under("user/roms/rejected/bad.mpk")));
-    CHECK(!exists(under("user/roms/outside.z64")) && !inst_inbox_has_pending(user, nullptr, &real, 1));
+    CHECK(exists(under("user/roms/outside.z64")) && exists(under("user/roms/noext.rom")));
+    CHECK(exists(under("user/roms/bad.mpk")) && !exists(under("user/roms/rejected")));
+    CHECK(!inst_inbox_has_pending(user, nullptr, &real, 1));
     CHECK(exists(under("user/roms/trap.z64")));
-    /* a second file of the same name does not replace the first */
-    write_file(under("user/roms/bad.mpk"), "other", 5);
+    /* a second file of the same name is looked at again, and it alone */
+    write_file(under("user/roms/bad.mpk"), "another", 7);
     CHECK(inst_inbox_has_pending(user, nullptr, &real, 1));
     rc = inst_inbox_process(user, nullptr, &real, 1, nullptr, nullptr, result);
     fold_result(rc, result);
-    CHECK(!rc && exists(under("user/roms/rejected/bad.mpk.1")));
+    CHECK(!rc && result->rejected_count == 1 && exists(under("user/roms/bad.mpk")));
+    CHECK(!unlink(under("user/roms/bad.mpk")) && !unlink(under("user/roms/outside.z64")) && !unlink(under("user/roms/noext.rom")));
 
     CHECK(inst_inbox_process(user, nullptr, nullptr, 0, nullptr, nullptr, result) == -1 && result->io_error);
     CHECK(inst_inbox_process("", nullptr, &real, 1, nullptr, nullptr, nullptr) == -1);

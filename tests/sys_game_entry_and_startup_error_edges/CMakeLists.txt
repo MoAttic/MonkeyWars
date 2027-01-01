@@ -20,7 +20,7 @@ endfunction()
 
 sys_edge_test(test_entry_edges LINK rage_install motech_retroachievements WRAP inst_rom_load inst_assets_extract_pk3 inst_assets_hud_font
     inst_assets_verify_pk3
-    inst_assets_check Sys_TeeStderr Sys_PrepackNotice Sys_FirstRunPromptRom Sys_VideoSetStartupTask Sys_FrameOpen
+    inst_assets_check Sys_TeeStderr Sys_PrepackNotice Sys_PrepackWaitPress Sys_FirstRunPromptRom Sys_VideoSetStartupTask Sys_FrameOpen
     Sys_VideoDrawLoadingBar Sys_VideoSetBootExtract Sys_VideoDrawExtract SDL_Delay SysLive_Reconcile
     Scene_LevelLoads R_ModelsMade Fighter_LooksMade Sys_GetRenderStats Sys_PlayClockLoaded
     moa_mods_scan moa_mods_install moa_mods_identify)
@@ -31,7 +31,7 @@ target_compile_options(test_entry_edges PRIVATE
 # The game headers are older C than the strict test unit.
 target_include_directories(test_entry_edges SYSTEM PRIVATE "${PROJECT_SOURCE_DIR}/code/game/include"
     "${PROJECT_SOURCE_DIR}/code/game")
-foreach(group cli rom packs engine task steps scripts inbox steady mods determinism)
+foreach(group cli rom packs engine task steps scripts inbox steady mods integrity determinism)
     add_test(NAME sys_edges_entry_${group} COMMAND test_entry_edges ${group})
     set_tests_properties(sys_edges_entry_${group} PROPERTIES LABELS unit TIMEOUT 20)
 endforeach()

@@ -129,7 +129,6 @@ static void run(Transcript *t) {
     /* The pack was extracted above, so the inbox keeps it. */
     CHECK(result.rejected_count == 1 && !result.installed_count && result.current_count == 1);
     note(t, "rejected", (long long)result.rejected_count, result.rejected[0].reason);
-    note(t, "rejected_path", 0, result.rejected[0].rejected_path);
     note(t, "current", (long long)result.current_count, "");
 
     memset(&assets, t->poison, sizeof assets);

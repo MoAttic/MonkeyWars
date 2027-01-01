@@ -337,9 +337,9 @@ static void put_name(char *out, size_t cap, const char *text) {
 
 /* 3. Launch-time roms/ inbox scanner with a mocked InstPackImporter:
  *    - Recognized ROM -> builds atomic .pk3 -> the ROM stays in roms/ and is not extracted again while its pack is kept.
- *    - Rejects unrecognized/corrupt file -> NEVER deletes -> moves safely to roms/rejected/.
+ *    - Refuses an unrecognized or corrupt file once and leaves it where it is.
  *    - Auto-imports valid 32 KiB and DexDrive Controller Paks into saves/ and deletes consumed inbox file,
- *      rejects invalid pak files to roms/rejected/, and stays silent with zero error when absent. */
+ *      refuses invalid pak files, which stay, and stays silent with zero error when absent. */
 typedef struct {
     int calls;
     int identified;
@@ -500,13 +500,12 @@ MoaModsStatus stub_moa_mods_identify(const char *path, MoaModsRom *out) {
 
 /* The ROM of an example mod stays in roms/, asks for no place among the ROMs of the game and is asked about once. */
 static void test_mod_rom_stays(const char *root) {
-    char user[1024], mod[1100], junk[1100], moved[1100], rejected[1100];
+    char user[1024], mod[1100], junk[1100], rejected[1100];
     join_path(user, sizeof user, root, "mod_user");
     expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare the user root of a mod ROM");
     join_path(mod, sizeof mod, user, "roms/turok.z64");
     join_path(junk, sizeof junk, user, "roms/junk.z64");
-    join_path(moved, sizeof moved, user, "roms/rejected/turok.z64");
-    join_path(rejected, sizeof rejected, user, "roms/rejected/junk.z64");
+    join_path(rejected, sizeof rejected, user, "roms/rejected");
     expect(write_text(mod, "MODROM_OF_ANOTHER_GAME") == 0 && write_text(junk, "SOME_JUNK") == 0, "seed both files");
 
     FakePluginCtx ctx = {0};
@@ -515,8 +514,8 @@ static void test_mod_rom_stays(const char *root) {
     expect(inst_inbox_has_pending(user, NULL, &plugin, 1), "a new file is pending");
     expect(inst_inbox_pending_roms(user, NULL, &plugin, 1) == 1, "only the unknown file may be a ROM of the game");
     expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "a run over a mod ROM");
-    expect(holds(mod, "MODROM_OF_ANOTHER_GAME") && access(moved, F_OK) != 0, "the mod ROM stays in roms/");
-    expect(access(junk, F_OK) != 0 && holds(rejected, "SOME_JUNK"), "a file that nobody knows is rejected as before");
+    expect(holds(mod, "MODROM_OF_ANOTHER_GAME"), "the mod ROM stays in roms/");
+    expect(holds(junk, "SOME_JUNK") && access(rejected, F_OK) != 0, "a file that nobody knows is refused and stays");
     expect(res.rejected_count == 1 && res.installed_count == 0 && ctx.loaded == 0, "one rejection and no pack");
 
     const int asked = g_mod_questions, read = ctx.identified;
@@ -730,24 +729,22 @@ static void test_roms_inbox_scanner(const char *root) {
     join_path(pk3_out, sizeof pk3_out, user, "games/ragewars/us-rev1.pk3");
     expect(access(pk3_out, F_OK) == 0, "atomic us-rev1.pk3 exists");
 
-    /* Corrupt file was NOT deleted; moved safely to roms/rejected/. */
-    expect(access(junk_rom, F_OK) != 0, "corrupt file removed from roms/ root");
-    char rejected_file[1100];
-    join_path(rejected_file, sizeof rejected_file, user, "roms/rejected/corrupt_dump.bin");
-    expect(access(rejected_file, F_OK) == 0, "corrupt file preserved in roms/rejected/");
+    /* The corrupt file was neither deleted nor moved. */
+    expect(holds(junk_rom, "NOT_A_VALID_CARTRIDGE"), "the corrupt file stays as it was");
+    char rejected_dir[1100];
+    join_path(rejected_dir, sizeof rejected_dir, user, "roms/rejected");
+    expect(access(rejected_dir, F_OK) != 0, "no file is set aside");
 
     /* Non-candidate readme.txt stays untouched. */
     expect(access(ignored_txt, F_OK) == 0, "non-ROM readme untouched");
     expect(!inst_inbox_has_pending(user, NULL, &plugin, 1), "nothing is pending after the scan");
 
-    /* Dropping another file with the same rejected filename suffixes safely without overwriting. */
+    /* Another file under the name of a refused one is looked at again. */
     expect(write_text(junk_rom, "SECOND_CORRUPT") == 0, "seed duplicate corrupt filename");
     memset(&res, 0, sizeof res);
     expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "second inbox scan completes");
     expect(res.rejected_count == 1, "second corrupt file rejected");
-    char rejected_dup[1100];
-    join_path(rejected_dup, sizeof rejected_dup, user, "roms/rejected/corrupt_dump.bin.1");
-    expect(access(rejected_dup, F_OK) == 0, "duplicate rejected file preserved with suffix");
+    expect(holds(junk_rom, "SECOND_CORRUPT"), "the second corrupt file stays too");
 
     /* Controller Pak boot inbox intake: valid 32 KiB .mpk, valid DexDrive .dex, and invalid .mpk. */
     uint8_t raw_pak[32768];
@@ -771,13 +768,13 @@ static void test_roms_inbox_scanner(const char *root) {
     expect(res.rejected_count == 1, "invalid Controller Pak rejected");
     expect(access(raw_inbox, F_OK) != 0 && access(dex_inbox, F_OK) != 0, "consumed Controller Paks deleted from roms/");
 
-    char saved_raw[1100], saved_dex[1100], rej_pak[1100];
+    char saved_raw[1100], saved_dex[1100];
     join_path(saved_raw, sizeof saved_raw, user, "saves/my_save.mpk");
     join_path(saved_dex, sizeof saved_dex, user, "saves/dex_card.mpk");
-    join_path(rej_pak, sizeof rej_pak, user, "roms/rejected/broken.mpk");
     expect(access(saved_raw, F_OK) == 0, "32 KiB Controller Pak copied into saves/");
     expect(access(saved_dex, F_OK) == 0, "DexDrive Controller Pak copied into saves/");
-    expect(access(rej_pak, F_OK) == 0, "invalid Controller Pak moved safely to roms/rejected/");
+    expect(holds(bad_inbox, "TOO_SHORT_PAK"), "the invalid Controller Pak stays");
+    expect(!inst_inbox_has_pending(user, NULL, &plugin, 1), "and no later start asks for it again");
     expect(strcmp(res.last_cpak_path, saved_raw) == 0 || strcmp(res.last_cpak_path, saved_dex) == 0,
            "last_cpak_path names imported save");
 }

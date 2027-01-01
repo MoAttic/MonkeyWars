@@ -81,6 +81,7 @@
 #include "moa_example_mods.h"
 #include "motech/config.h"
 #include "motech/engine.h"
+#include "motech/extract_packs.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
 #include "motech_jolt.h"
@@ -89,6 +90,8 @@
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_import.h"
 #include "packaging/native/inst_inbox.h"
+#include "packaging/native/inst_packs.h"
+#include "packaging/native/inst_record.h"
 #include "packaging/native/inst_step.h"
 #include "packaging/native/inst_portable.h"
 #include "packaging/native/inst_shimmy.h"
@@ -227,10 +230,13 @@ static const char *supported_label(void) {
  *
  * @param dialogs True when a message box may open.
  * @param user The user folder.
+ * @param assets The check, which says why for a pack that cannot be used.
  * @return EXIT_USER.
  */
-static int missing_data(bool dialogs, const char *user) {
+static int missing_data(bool dialogs, const char *user, const InstAssets *assets) {
     char title[256], text[2048];
+    if (assets->status == INST_ASSETS_DAMAGED)
+        (void)fprintf(stderr, "%s: %s\n", inst_game.game, assets->message);
     Com_Text(title, sizeof title, "%s needs your game cartridge data", inst_game.product);
     Com_Text(text, sizeof text,
              "%s does not include any game data. Drop your dump of %s (%s) into %s/roms, or start %s with: %s --rom /path/to/rom.z64",
@@ -240,18 +246,18 @@ static int missing_data(bool dialogs, const char *user) {
 }
 
 /**
- * Ends a start whose game data cannot be used in the crash reporter: a damaged pack, or a file or setting of the user
- * folder that cannot be read. Every other status returns.
+ * Ends a start whose user folder cannot be read in the crash reporter. Every other status returns: the audit of the packs
+ * names what a broken pack lacks.
  *
  * @param status The status of the check.
  * @param assets The check.
  */
-static void refuse_broken_data(InstAssetsStatus status, const InstAssets *assets) {
-    if (status != INST_ASSETS_DAMAGED && status != INST_ASSETS_IO)
+static void refuse_unreadable_data(InstAssetsStatus status, const InstAssets *assets) {
+    if (status != INST_ASSETS_IO)
         return;
     char error[1024];
     Com_Text(error, sizeof error, "%s. Drop your ROM into %s/roms to extract the game data again", assets->message, user_dir);
-    Sys_CrashFatal(status == INST_ASSETS_DAMAGED ? "damaged game pack" : "unreadable game data", assets->dir, error);
+    Sys_CrashFatal("unreadable game data", assets->dir, error);
 }
 
 /* The optional folder of ROMs the player keeps elsewhere. It is only read. nullptr when unset. */
@@ -261,7 +267,7 @@ static const char *extra_rom_dir(void) {
 
 /**
  * Stages the ROM named by --rom into <user>/roms/ and runs the unified MoTech inbox pipeline.
- * Validates the ROM before staging so an invalid CLI --rom exits cleanly without cluttering roms/rejected/.
+ * Validates the ROM before staging so an invalid CLI --rom exits cleanly and never enters the inbox.
  */
 static int stage_cli_rom(const SysOptions *options, const char *user) {
     InstRom rom;
@@ -407,11 +413,16 @@ static void extract_keep_font(void) {
         (void)fprintf(stderr, "%s: the extraction screen did not keep its font\n", inst_game.game);
 }
 
-/* Opens the screen for a run over that many ROMs of the game and of example mods. The list keeps a place for each, at most
- * one for every edition of the game, and one place for a run that has none. The first report of the run draws it, so its
- * first picture has text. A screen that shows the look for the ROMs already goes on: no row stands on it yet. */
-static void extract_open(size_t roms, size_t mods) {
+/* Opens the screen for a run over that many ROMs of the game and of example mods, and that many rows about the packs. The list
+ * keeps a place for each, at most one for every edition of the game, and one place for a run that has none. The first report of
+ * the run draws it, so its first picture has text. A screen that shows the look for the ROMs already goes on, and one with a row
+ * on it keeps its list. */
+static void extract_open(size_t roms, size_t mods, size_t packs) {
     const bool goes_on = extract_start.open;
+    if (goes_on && extract_start.screen.rom_count > 0) {
+        extract_span(SYS_EXTRACT_PREWARM_FROM);
+        return;
+    }
     const bool swapped = goes_on && extract_start.screen.phase == MOTECH_EXTRACT_ROMS;
     const float filled = goes_on ? extract_start.screen.fraction : 0.0f;
     extract_start = (StartupExtract){.began_ns = goes_on ? extract_start.began_ns : Sys_Nanoseconds()};
@@ -419,6 +430,7 @@ static void extract_open(size_t roms, size_t mods) {
     roms = roms < inst_game.dump_count ? roms : inst_game.dump_count;
     size_t slots = roms + mods;
     const float share = slots ? (float)roms / (float)slots : 1.0f; /* the mods fill the rest of the bar */
+    slots += packs;
     slots = slots < MOTECH_EXTRACT_MAX_ROMS ? slots : MOTECH_EXTRACT_MAX_ROMS;
     if (motech_extract_screen_init(&extract_start.screen, slots ? slots : 1u, sounds) != MOTECH_OK) {
         (void)fprintf(stderr, "%s: the extraction screen did not start\n", inst_game.game);
@@ -479,6 +491,14 @@ static void extract_row(const char *serial) {
     extract_draw();
 }
 
+/* Says on the screen that the ROM of the last row was not extracted. */
+static void extract_row_failed(void) {
+    const int failed = motech_extract_screen_fail_rom(&extract_start.screen, nullptr);
+    if (failed != MOTECH_OK)
+        (void)fprintf(stderr, "%s: the extraction screen marks no failed row: %s\n", inst_game.game, motech_status_name(failed));
+    extract_draw();
+}
+
 /* Takes the menu font from the ROM itself before it is extracted, unless an installed pack gave it already. */
 static bool extract_rom_font(const InstRom *rom, char *err, size_t err_cap) {
     if (Sys_BootFontGet())
@@ -520,12 +540,15 @@ static int extract_rom(const void *media, const char *user, InstImportProgressFn
     char serial[SYS_ROM_SERIAL_MAX];
     Sys_RomSerial(rom->dump, serial, sizeof serial);
     extract_row(serial);
-    if (!extract_rom_font(rom, err, err_cap))
-        return -1;
-    extract_take_font();
-    const int result = rom_extract(media, user, progress, progress_ctx, out_pk3, out_cap, err, err_cap, ctx);
+    int result = -1;
+    if (extract_rom_font(rom, err, err_cap)) {
+        extract_take_font();
+        result = rom_extract(media, user, progress, progress_ctx, out_pk3, out_cap, err, err_cap, ctx);
+    }
     if (result == 0)
         extract_count(out_pk3);
+    else
+        extract_row_failed();
     return result;
 }
 
@@ -537,17 +560,19 @@ static InstPackImporter startup_importer(void) {
     return importer;
 }
 
-/* Ends the screen of the start. One that installed a pack completes and is held for the press, where there is a screen to
- * show it on. */
+/* Ends the screen of the start. One that installed a pack or names one that did not load completes and is held for the press,
+ * where there is a screen to show it on. */
 static void extract_finish(bool hold) {
     if (!extract_start.open)
         return;
-    if (!extract_start.installed) {
+    const bool failures = extract_start.screen.failures > 0;
+    if (!extract_start.installed && !failures) {
         extract_close();
         return;
     }
     extract_start.summary.seconds = (double)(Sys_Nanoseconds() - extract_start.began_ns) * 1e-9;
-    const int completed = motech_extract_screen_complete(&extract_start.screen, &extract_start.summary);
+    const int completed = failures ? motech_extract_screen_stop(&extract_start.screen)
+                                   : motech_extract_screen_complete(&extract_start.screen, &extract_start.summary);
     if (completed != MOTECH_OK) {
         (void)fprintf(stderr, "%s: the extraction screen did not complete: %s\n", inst_game.game,
                       motech_status_name(completed));
@@ -557,7 +582,7 @@ static void extract_finish(bool hold) {
     extract_draw();
     extract_close();
     if (hold)
-        UI_UnpackHoldArm(&extract_start.screen, Sys_BootFontGet());
+        UI_UnpackHoldArm(&extract_start.screen, extract_font());
 }
 
 /* Draws the bar at a stage's own progress with the live text of the work, in the font held now. False when the frame could
@@ -629,7 +654,7 @@ static bool mods_find_progress(const MoaModsProgress *progress, void *ctx) {
     if (!extract_start.open) {
         if (Sys_Nanoseconds() - *began < SYS_EXTRACT_SCAN_QUIET_NS)
             return true;
-        extract_open(0u, 0u);
+        extract_open(0u, 0u, 0u);
         extract_span(SYS_EXTRACT_SCAN_TO);
     }
     mods_report(progress);
@@ -650,11 +675,18 @@ static void mods_find(void) {
     mods_found.count = 0;
 }
 
+/* Ends the row of a mod, which says when it was refused. */
+static void mods_row_end(const MoaModsRom *row) {
+    if (row && row->state == MOA_MODS_REFUSED)
+        extract_row_failed();
+}
+
 /* Shows the install of a mod under a row of its own. */
 static bool mods_install_progress(const MoaModsProgress *progress, void *ctx) {
     const MoaModsRom **row = ctx;
     mods_report(progress);
     if (progress->rom && progress->rom != *row) {
+        mods_row_end(*row);
         *row = progress->rom;
         extract_row(progress->rom->serial);
     }
@@ -662,18 +694,16 @@ static bool mods_install_progress(const MoaModsProgress *progress, void *ctx) {
     return true;
 }
 
-/* Installs the mods that mods_find found, before the packs mount. A mod that is refused says why and leaves the others, the
- * game and its own older pack as they are. */
-static void mods_install(void) {
-    if (mods_found.count == 0)
-        return;
+/* Installs the mods of a scan and says on stderr what became of each. */
+static void mods_run(MoaModsScan *scan) {
     char roms[INST_PATH];
     const MoaModsFolders folders = mods_folders(roms);
     const MoaModsRom *row = nullptr;
     extract_span(SYS_EXTRACT_PREWARM_FROM);
-    const MoaModsStatus status = moa_mods_install(&folders, &mods_found, mods_install_progress, (void *)&row);
-    for (size_t i = 0; i < mods_found.count; ++i) {
-        const MoaModsRom *rom = &mods_found.roms[i];
+    const MoaModsStatus status = moa_mods_install(&folders, scan, mods_install_progress, (void *)&row);
+    mods_row_end(row);
+    for (size_t i = 0; i < scan->count; ++i) {
+        const MoaModsRom *rom = &scan->roms[i];
         if (rom->state != MOA_MODS_INSTALLED) {
             (void)fprintf(stderr, "mods: %s is not installed from %s: %s\n", rom->id, rom->path, rom->message);
             continue;
@@ -685,7 +715,30 @@ static void mods_install(void) {
     }
     if (status != MOA_MODS_OK)
         (void)fprintf(stderr, "mods: not every mod is installed (%d)\n", (int)status);
+}
+
+/* Installs the mods that mods_find found, before the packs mount. A mod that is refused says why and leaves the others, the
+ * game and its own older pack as they are. */
+static void mods_install(void) {
+    if (mods_found.count == 0)
+        return;
+    mods_run(&mods_found);
     mods_found.count = 0;
+}
+
+/* Makes the pack of one mod again, which mods_install then leaves alone. */
+static bool mods_repair(const MoaModsRom *rom) {
+    static MoaModsScan one;
+    one = (MoaModsScan){.count = 1, .roms = {*rom}};
+    one.roms[0].state = MOA_MODS_PENDING;
+    mods_run(&one);
+    size_t left = 0;
+    for (size_t i = 0; i < mods_found.count; ++i) {
+        if (strcmp(mods_found.roms[i].id, rom->id) != 0)
+            mods_found.roms[left++] = mods_found.roms[i];
+    }
+    mods_found.count = left;
+    return one.roms[0].state == MOA_MODS_INSTALLED;
 }
 
 typedef struct {
@@ -709,7 +762,7 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     InstInboxResult res = {0};
     StartupBarProgress bar = {.plan = sys_boot_plan()};
     mods_find();
-    extract_open(inst_inbox_pending_roms(user_dir, nullptr, &importer, 1), mods_found.count);
+    extract_open(inst_inbox_pending_roms(user_dir, nullptr, &importer, 1), mods_found.count, 0u);
     if (inst_inbox_process(user_dir, nullptr, &importer, 1, startup_bar_progress, &bar, &res) != 0) {
         extract_close();
         Com_Text(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
@@ -742,6 +795,26 @@ static void startup_unpack_failed(StartupInboxCtx *s, const char *error) {
 }
 
 /**
+ * Runs the inbox behind the extraction screen, which is open.
+ *
+ * @param bar The progress of the start, which reports to the screen while it is open.
+ * @param res Receives the result.
+ * @return False when the run failed.
+ */
+static bool inbox_run(StartupBarProgress *bar, InstInboxResult *res) {
+    const InstPackImporter importer = startup_importer();
+    const bool failed =
+        inst_inbox_process(user_dir, extra_rom_dir(), &importer, 1, startup_bar_progress, bar, res) != 0;
+    if (failed)
+        (void)fprintf(stderr, "%s: %s\n", inst_game.game, res->error);
+    if (!failed && res->installed_count > 0)
+        extract_start.installed = true;
+    if (res->last_cpak_path[0])
+        Com_Text(boot_cpak_path, sizeof boot_cpak_path, "%s", res->last_cpak_path);
+    return !failed;
+}
+
+/**
  * Installs the ROMs of the inbox behind the extraction screen, which stays open for the rest of a start that goes on. A
  * failed update leaves an installed pack whole, so a start with one that plays goes on.
  *
@@ -752,20 +825,239 @@ static void startup_unpack_failed(StartupInboxCtx *s, const char *error) {
  * @return False when the start ends here.
  */
 static bool startup_unpack(StartupInboxCtx *s, StartupBarProgress *bar, InstInboxResult *res, bool playable) {
-    const InstPackImporter importer = startup_importer();
-    extract_open(inst_inbox_pending_roms(user_dir, extra_rom_dir(), &importer, 1), mods_found.count);
-    const bool failed =
-        inst_inbox_process(user_dir, extra_rom_dir(), &importer, 1, startup_bar_progress, bar, res) != 0;
-    if (failed)
-        (void)fprintf(stderr, "%s: %s\n", inst_game.game, res->error);
-    if (failed && !playable) {
-        startup_unpack_failed(s, res->error);
-        return false;
+    const InstPackImporter importer = inst_ragewars_importer(&inst_game);
+    extract_open(inst_inbox_pending_roms(user_dir, extra_rom_dir(), &importer, 1), mods_found.count, 0u);
+    if (inbox_run(bar, res) || playable)
+        return true;
+    startup_unpack_failed(s, res->error);
+    return false;
+}
+
+/* ---- The audit of the packs ---- */
+
+/* The packs of the start (inst_packs.h) and how each one stands. */
+typedef struct {
+    InstPacks packs;
+    InstPackImporter importer;
+    MoTechPackResult results[INST_PACKS_COUNT];
+    bool told[INST_PACKS_COUNT]; /* the screen names the pack as one that did not load */
+    StartupBarProgress *bar;
+    InstInboxResult *inbox;
+} StartupPacks;
+
+static StartupPacks startup_packs;
+
+/* Makes a pack again for the audit. */
+static int packs_extract(void *ctx, size_t pack, const MoaModsRom *rom) {
+    const StartupPacks *p = ctx;
+    const bool made = pack == INST_PACK_RAGE_WARS ? inbox_run(p->bar, p->inbox) : mods_repair(rom);
+    return made ? MOTECH_OK : MOTECH_ERR_IO;
+}
+
+/* What the screen says of a pack that lacks something. */
+typedef struct {
+    MoTechExtractFailure row;
+    const char *items[MOTECH_PACK_ITEMS_MAX];
+    char rom[SYS_ROM_SERIAL_MAX + 64];
+} PackFault;
+
+/* Names the ROM that a pack is made from. */
+static void packs_rom_name(const StartupPacks *p, size_t pack, char *out, size_t capacity) {
+    const char *serial = inst_packs_serial(pack);
+    if (serial) {
+        Com_Text(out, capacity, "%s", serial);
+        return;
     }
-    extract_start.installed = !failed && res->installed_count > 0;
-    if (res->last_cpak_path[0])
-        Com_Text(boot_cpak_path, sizeof boot_cpak_path, "%s", res->last_cpak_path);
+    /* Two editions share a serial, so the label tells them apart. It starts with the country, which the serial ends on. */
+    const InstDump *dump = inst_packs_edition(&p->packs, &p->results[pack]);
+    char name[SYS_ROM_SERIAL_MAX];
+    Sys_RomSerial(dump, name, sizeof name);
+    if (strncmp(dump->label, "USA ", 4) == 0)
+        Com_Text(out, capacity, "%s %s", name, dump->label + 4);
+    else
+        Com_Text(out, capacity, "%s", name);
+}
+
+static void packs_fault(const StartupPacks *p, size_t pack, PackFault *out) {
+    const MoTechPackResult *result = &p->results[pack];
+    const MoTechPackEntry *entry = inst_packs_entry(pack);
+    *out = (PackFault){.row = {.pack = entry->title,
+                               .missing = result->missing,
+                               .corrupt = result->corrupt,
+                               .items = out->items,
+                               .item_count = result->item_count,
+                               .essential = entry->need == MOTECH_PACK_ESSENTIAL}};
+    if (result->whole)
+        out->row.fault = result->status == MOTECH_ERR_NOT_FOUND ? MOTECH_EXTRACT_FAULT_PACK_MISSING
+                                                                : MOTECH_EXTRACT_FAULT_PACK_CORRUPT;
+    for (size_t i = 0; i < result->item_count; ++i)
+        out->items[i] = result->items[i];
+    packs_rom_name(p, pack, out->rom, sizeof out->rom);
+    out->row.rom = result->rom_found ? nullptr : out->rom;
+}
+
+/* Names a row that the screen refused on stderr. */
+static void packs_row(const char *what, const char *title, int status) {
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "%s: the extraction screen has no %s row for %s: %s\n", inst_game.game, what, title,
+                      motech_status_name(status));
+}
+
+/* Lists the packs that did not load on the screen and on stderr, each one once. */
+static void packs_tell(StartupPacks *p) {
+    enum { ROWS_MOST = MOTECH_EXTRACT_FAILURE_ROWS };
+    size_t rows = 0;
+    for (size_t i = 0; i < INST_PACKS_COUNT; ++i) {
+        const size_t files = p->results[i].missing + p->results[i].corrupt;
+        if (p->results[i].state == MOTECH_PACK_FAILED && !p->told[i])
+            rows += files < ROWS_MOST ? files + 1u : ROWS_MOST;
+    }
+    if (rows == 0)
+        return;
+    extract_open(0u, mods_found.count, rows + 1u); /* and one for the ROMs that were not found */
+    for (size_t i = 0; i < INST_PACKS_COUNT; ++i) {
+        if (p->results[i].state != MOTECH_PACK_FAILED || p->told[i])
+            continue;
+        PackFault fault;
+        packs_fault(p, i, &fault);
+        (void)fprintf(stderr, "packs: %s did not load (%s), files missing: %zu, corrupt: %zu, the first is %s\n", fault.row.pack,
+                      motech_status_name(p->results[i].status), fault.row.missing, fault.row.corrupt,
+                      fault.row.item_count ? fault.items[0] : "the pack");
+        packs_row("failure", fault.row.pack, motech_extract_screen_add_failure(&extract_start.screen, &fault.row));
+        p->told[i] = true;
+    }
+    extract_draw();
+    extract_take_font();
+}
+
+/* Makes one pack again from its ROM, with the fault and the ROM that stays on the screen. */
+static void packs_repair(StartupPacks *p, size_t pack) {
+    PackFault fault;
+    packs_fault(p, pack, &fault);
+    if (p->results[pack].state == MOTECH_PACK_FAILED)
+        packs_row("repair", fault.row.pack, motech_extract_screen_add_repair(&extract_start.screen, &fault.row));
+    extract_draw();
+    MoTechPackResult *result = &p->results[pack];
+    const int status = inst_packs_repair(&p->packs, pack, result);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "packs: %s is not audited: %s\n", fault.row.pack, motech_status_name(status));
+    if (result->state == MOTECH_PACK_READY && result->reextract_status == MOTECH_OK)
+        packs_row("ROM", fault.row.pack, motech_extract_screen_add_kept(&extract_start.screen, fault.rom));
+}
+
+/* Makes every pack again that lacks a file and whose ROM is there. A Rage Wars that stays broken ends the start, so no other
+ * pack is worth the wait then. Returns whether one was tried. */
+static bool packs_repair_all(StartupPacks *p) {
+    enum { RAGE_WARS_ROWS = 2, MOD_ROWS = 3 }; /* the fault and the ROM, and for a mod its extraction too */
+    bool repair[INST_PACKS_COUNT] = {false};
+    size_t rows = 0;
+    for (size_t i = 0; i < INST_PACKS_COUNT; ++i) {
+        repair[i] = inst_packs_repairable(&p->packs, i, &p->results[i]);
+        if (repair[i])
+            rows += i == INST_PACK_RAGE_WARS ? (size_t)RAGE_WARS_ROWS : (size_t)MOD_ROWS;
+    }
+    if (rows == 0)
+        return false;
+    const size_t roms = repair[INST_PACK_RAGE_WARS] ? inst_inbox_pending_roms(user_dir, extra_rom_dir(), &p->importer, 1) : 0u;
+    extract_open(roms, mods_found.count, rows);
+    for (size_t i = 0; i < INST_PACKS_COUNT; ++i) {
+        if (repair[i])
+            packs_repair(p, i);
+        if (p->results[INST_PACK_RAGE_WARS].state == MOTECH_PACK_FAILED)
+            break;
+    }
     return true;
+}
+
+/* A pack whose lost files the player's own stand in for plays as a whole one does. */
+static InstAssetsStatus packs_settle(const StartupPacks *p, InstAssets *assets, InstAssetsStatus status) {
+    const MoTechPackResult *rage = &p->results[INST_PACK_RAGE_WARS];
+    const bool covered = status == INST_ASSETS_DAMAGED && rage->state == MOTECH_PACK_READY && rage->covered > 0;
+    return covered ? inst_assets_check_covered(assets, &inst_game, user_dir) : status;
+}
+
+/**
+ * Looks at the files of every installed pack and makes those again that lack one and whose ROM is there.
+ *
+ * @param bar The progress of the start.
+ * @param res Receives the result of the inbox when it runs.
+ * @param base The program folder.
+ * @param assets The installed data, checked again after an extraction.
+ * @return What is wrong with the installed data.
+ */
+static InstAssetsStatus packs_audit(StartupBarProgress *bar, InstInboxResult *res, const char *base, InstAssets *assets) {
+    StartupPacks *p = &startup_packs;
+    *p = (StartupPacks){.importer = inst_ragewars_importer(&inst_game), .bar = bar, .inbox = res};
+    const char *mod = engine ? Sys_CvarText(motech_engine_cvars(engine), SYS_CVAR_FS_GAME) : nullptr;
+    p->packs = (InstPacks){.game = &inst_game,
+                           .importer = &p->importer,
+                           .user = user_dir,
+                           .extra_roms = extra_rom_dir(),
+                           .mod = mod ? mod : "",
+                           .extract = packs_extract,
+                           .ctx = p};
+    const int status = inst_packs_look(&p->packs, p->results);
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "packs: the installed packs are not audited: %s\n", motech_status_name(status));
+    /* A program that brings its own packs has the one that the user folder lost. */
+    MoTechPackResult *rage = &p->results[INST_PACK_RAGE_WARS];
+    const bool gone = rage->state == MOTECH_PACK_FAILED && rage->whole && rage->status == MOTECH_ERR_NOT_FOUND;
+    if (gone && assets->status == INST_ASSETS_OK && assets->predistributed)
+        *rage = (MoTechPackResult){.state = MOTECH_PACK_READY};
+    if (!packs_repair_all(p))
+        return packs_settle(p, assets, assets->status);
+    return packs_settle(p, assets, inst_assets_check(assets, &inst_game, user_dir, base));
+}
+
+/**
+ * Ends a start without Rage Wars: the screen names what is missing or broken, and a press of any button exits. A run with no
+ * screen says it on stderr.
+ *
+ * @param s The start. Receives its exit code.
+ * @return The start ended.
+ */
+static Sys_StartupResult packs_stop(StartupInboxCtx *s) {
+    packs_tell(&startup_packs);
+    (void)fprintf(stderr, "%s: Rage Wars is required to play. Put your ROM into %s/roms to extract it again\n", inst_game.game,
+                  user_dir);
+    s->exit_code = EXIT_USER;
+    const int stopped = motech_extract_screen_stop(&extract_start.screen);
+    if (stopped != MOTECH_OK) {
+        (void)fprintf(stderr, "%s: the extraction screen did not stop: %s\n", inst_game.game, motech_status_name(stopped));
+        s->exit_code = EXIT_RUNTIME;
+    } else {
+        extract_draw();
+        const bool pressed = !Sys_CrashDetectHeadless() && Sys_PrepackWaitPress(extract_draw);
+        if (pressed && motech_extract_screen_press(&extract_start.screen) != MOTECH_EXTRACT_PRESS_EXIT)
+            (void)fprintf(stderr, "%s: the press did not exit the extraction screen\n", inst_game.game);
+    }
+    extract_close();
+    return SYS_STARTUP_ENDED;
+}
+
+/* Names the optional packs that hold every file and that the game refused as it mounted them. */
+static void packs_mounted(StartupPacks *p) {
+    bool refused = false;
+    for (size_t i = 0; i < INST_PACKS_COUNT; ++i) {
+        const char *id = inst_packs_entry(i)->id;
+        bool taken = i == INST_PACK_RAGE_WARS || p->results[i].state != MOTECH_PACK_READY;
+        for (size_t k = 0; !taken && k < Pack_AdditiveCount(); ++k)
+            taken = !strcmp(Pack_AdditiveAt(k)->id, id);
+        if (taken)
+            continue;
+        char archive[64];
+        Com_Text(archive, sizeof archive, "packs/%s/%s.rompack", id, id);
+        refused = motech_pack_result_fail(&p->results[i], archive, MOTECH_ERR_FORMAT) == MOTECH_OK || refused;
+        p->results[i].rom_found = true; /* its ROM made this very pack, so it is not what is missing */
+    }
+    if (!refused)
+        return;
+    if (!extract_start.open) {
+        extract_open(0u, 0u, 1u);
+        if (Sys_BootFontGet())
+            extract_keep_font();
+    }
+    packs_tell(p);
 }
 
 /**
@@ -807,17 +1099,17 @@ static void startup_open(StartupBarProgress *bar, const InstAssets *assets) {
  */
 static Sys_StartupResult startup_first_run(StartupInboxCtx *s, InstAssetsStatus st, const InstAssets *assets,
                                            const InstInboxResult *res) {
-    refuse_broken_data(st, assets);
+    refuse_unreadable_data(st, assets);
     /* No pack installed yet: headless/CLI exits cleanly with EXIT_USER; interactive shows authentic screen. */
     if (Sys_CrashDetectHeadless()) {
-        s->exit_code = missing_data(false, user_dir);
+        s->exit_code = missing_data(false, user_dir, assets);
         return SYS_STARTUP_ENDED;
     }
-    /* A refused file says why. Else stale data says why the screen of a first run is back. */
+    /* A refused file says why. Else stale data, or a pack that is none of the game's, says why the screen is back. */
     const char *notice = nullptr;
     if (res->rejected_count > 0)
         notice = res->rejected[0].reason;
-    else if (st == INST_ASSETS_OLDER)
+    else if (st == INST_ASSETS_OLDER || st == INST_ASSETS_DAMAGED)
         notice = assets->message;
     switch (Sys_FirstRunPromptRom(inst_game.dumps, inst_game.dump_count, notice, first_run_import_cb, s)) {
     case SYS_FIRST_RUN_IMPORTED:
@@ -837,7 +1129,7 @@ static Sys_StartupResult startup_inbox_task(void *ctx) {
     StartupInboxCtx *s = (StartupInboxCtx *)ctx;
     const InstPackImporter importer = inst_ragewars_importer(&inst_game);
     InstInboxResult res = {0};
-    const bool pending = inst_inbox_has_pending(user_dir, extra_rom_dir(), &importer, 1);
+    bool pending = inst_inbox_has_pending(user_dir, extra_rom_dir(), &importer, 1);
     StartupBarProgress bar = {.plan = sys_boot_plan()};
 
     /* The screen has text from its first frame: the built in font, and an installed pack gives the menu font now. Packs
@@ -851,12 +1143,16 @@ static Sys_StartupResult startup_inbox_task(void *ctx) {
         startup_font_default();
         mods_find();
     }
+    st = packs_audit(&bar, &res, s->base, &assets);
+    if (inst_packs_verdict(&startup_packs.packs, startup_packs.results) == MOTECH_PACK_EXIT)
+        return packs_stop(s);
+    pending = pending && inst_inbox_has_pending(user_dir, extra_rom_dir(), &importer, 1);
     if (pending) {
         if (!startup_unpack(s, &bar, &res, playable))
             return SYS_STARTUP_ENDED;
-        st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
+        st = packs_settle(&startup_packs, &assets, inst_assets_check(&assets, &inst_game, user_dir, s->base));
     } else if (mods_found.count > 0) {
-        extract_open(0u, mods_found.count);
+        extract_open(0u, mods_found.count, 0u);
     } else if (playable && !extract_start.open) {
         (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f, "Checking the installed game packs");
     }
@@ -865,6 +1161,7 @@ static Sys_StartupResult startup_inbox_task(void *ctx) {
         return startup_first_run(s, st, &assets, &res);
     }
     mods_install();
+    packs_tell(&startup_packs);
     startup_open(&bar, &assets);
     return SYS_STARTUP_READY;
 }
@@ -1042,13 +1339,11 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     static InstAssets assets;
     static char auto_rom[INST_PATH];
     InstAssetsStatus status = inst_assets_check(&assets, &inst_game, user, base);
-    if (status == INST_ASSETS_IO)
-        refuse_broken_data(status, &assets);
+    refuse_unreadable_data(status, &assets);
     /* An archive install has no setup to run: a ROM in the program folder is staged on first launch. */
     const InstPackImporter importer = inst_ragewars_importer(&inst_game);
     const char *extra = extra_rom_dir();
-    const bool lacking = status == INST_ASSETS_MISSING || status == INST_ASSETS_OLDER;
-    const bool wanted = !options->rom && lacking;
+    const bool wanted = !options->rom && status != INST_ASSETS_OK;
     const bool idle = wanted && !inst_inbox_has_pending(user, extra, &importer, 1);
     if (idle && inst_portable_auto_rom(base, false, auto_rom, sizeof auto_rom)) {
         (void)fprintf(stderr, "%s: first launch, staging %s\n", inst_game.game, auto_rom);
@@ -1064,16 +1359,15 @@ static bool prepare_assets(SysOptions *options, const char *user, const char *ba
     /* A headless run with no ROM to extract and no pack that plays fails fast before the window opens. */
     const bool headless = Sys_CrashDetectHeadless();
     const bool missing = status != INST_ASSETS_OK && !inst_inbox_has_pending(user, extra, &importer, 1);
-    /* A --rom or an inbox ROM replaces a damaged pack; with neither there is nothing to start. */
-    if (missing)
-        refuse_broken_data(status, &assets);
     if (headless && missing) {
-        *exit_code = missing_data(false, user);
+        *exit_code = missing_data(false, user, &assets);
         return false;
     }
 #ifndef SDL_PLATFORM_ANDROID
-    /* The install screen opens the file picker, which would drop a fullscreen window: open windowed instead. */
-    if (missing)
+    /* The install screen opens the file picker, which would drop a fullscreen window: open windowed instead. A player who lost
+     * the game data is told so and sees no picker. */
+    const bool lost = status != INST_ASSETS_OLDER && inst_edition_recorded(&inst_game, user);
+    if (missing && !lost)
         Sys_VideoHoldWindowed();
 #endif
     return true;
@@ -1898,7 +2192,8 @@ static void unpack_hold_tick(void) {
     const bool pressed = IN_ConsumeAnyButtonPress() && !(con && motech_console_is_open(con));
     IN_ClearMenuInputs();
     IN_PadClearPending();
-    UI_UnpackHoldTick(pressed, tick_seconds);
+    if (UI_UnpackHoldTick(pressed, tick_seconds))
+        Sys_FrameRequestQuit();
 }
 
 /** Tells the pause of the game about the console and the window. A scripted run has no player to wait for a focus. */
@@ -2855,7 +3150,9 @@ static int run_engine(const SysOptions *options, const char *base) {
         (void)fprintf(stderr, "live: the live apply seam did not start\n");
         goto done;
     }
-    /* A start that extracted a ROM holds its screen until a press. A run with no screen has nobody to press. */
+    packs_mounted(&startup_packs);
+    /* A start that extracted a ROM or lacks an optional pack holds its screen until a press. A run with no screen has nobody to
+     * press. */
     extract_finish(!Sys_CrashDetectHeadless());
     service_open(base);
     result = engine_play();

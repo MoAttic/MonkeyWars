@@ -276,6 +276,8 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_catalog_cart.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_text.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_inbox.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_packs.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_record.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_zip.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_code.c

@@ -132,6 +132,32 @@ static void no_window(void) {
     Test_Check(SDL_ResetHint(SDL_HINT_VIDEO_DRIVER), "the driver of the machine again");
 }
 
+static int press_draws;
+static Uint32 press_event; /* what the player does once the picture is up */
+
+static void press_draw(void) {
+    SDL_Event event = {.type = press_event};
+    if (++press_draws == 2)
+        Test_Check(SDL_PushEvent(&event), "push the press");
+}
+
+/* A press made before the picture is up does not count, a later one and a closed window end the wait. */
+static void wait_press(void) {
+    static const Uint32 presses[] = {SDL_EVENT_KEY_DOWN, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_GAMEPAD_BUTTON_DOWN,
+                                     SDL_EVENT_FINGER_DOWN};
+    SDL_Event stale = {.type = SDL_EVENT_KEY_DOWN};
+    for (size_t i = 0; i < sizeof presses / sizeof presses[0]; ++i) {
+        Test_Check(SDL_PushEvent(&stale), "push a stale press");
+        press_draws = 0;
+        press_event = presses[i];
+        Test_Check(Sys_PrepackWaitPress(press_draw) && press_draws == 2, "a press after the picture ends the wait");
+    }
+    Test_Check(SDL_PushEvent(&stale), "push a stale press");
+    press_draws = 0;
+    press_event = SDL_EVENT_QUIT;
+    Test_Check(!Sys_PrepackWaitPress(press_draw) && press_draws == 2, "a closed window is no press");
+}
+
 static uint64_t game_window(void) {
     stub_reset();
     stub.in_game = true;
@@ -161,6 +187,7 @@ static uint64_t game_window(void) {
     queue_quit();
     Test_Check(Sys_PrepackShow(&screen) == SYS_PREPACK_CANCEL, "a quit cancels the screen");
     Test_Check(Sys_Window() != nullptr, "the game window is not closed by the screen");
+    wait_press();
     SDL_Quit();
     return stub.pixels;
 }

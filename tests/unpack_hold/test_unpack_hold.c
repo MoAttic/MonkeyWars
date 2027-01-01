@@ -4,10 +4,12 @@
    2. A start that did holds the completed screen for as long as no press arrives, and drops a press made before its first
       tick.
    3. A press sounds the whoosh once and sweeps the screen to black, and the boot sequence waits for the end of the sweep.
-   4. A cover that cannot be shown ends the hold at the press, so the start never stays behind it. */
+   4. A cover that cannot be shown ends the hold at the press, so the start never stays behind it.
+   5. A press on a screen that names a lost essential pack ends the game, and one that names an optional pack goes on. */
 #include <assert.h>
 #include <stdio.h>
 
+#include "motech/extract_packs.h"
 #include "motech/status.h"
 #include "ui/menu_transition.h"
 #include "ui/screens/cover_screens.h"
@@ -107,10 +109,43 @@ static void a_refused_cover_ends_the_hold(void) {
     cut_status = MOTECH_OK;
 }
 
+/* A screen that names a pack that did not load. */
+static void stopped(MoTechExtractScreen *screen, bool essential) {
+    static const char *const items[] = {"us-rev1.pk3/levels/0007/level.json"};
+    const MoTechExtractFailure lost = {.pack = essential ? "Rage Wars" : "Turok 2", .missing = 1, .items = items, .item_count = 1,
+                                       .essential = essential};
+    sets = whooshes = cuts = closes = 0;
+    assert(motech_extract_screen_init(screen, 3u, (MoTechExtractSounds){whoosh, &whooshes}) == MOTECH_OK);
+    assert(motech_extract_screen_add_failure(screen, &lost) == MOTECH_OK);
+    assert(motech_extract_screen_stop(screen) == MOTECH_OK);
+}
+
+static void a_lost_essential_pack_ends_the_game(void) {
+    static MoTechExtractScreen screen;
+    stopped(&screen, true);
+    UI_UnpackHoldArm(&screen, font());
+    assert(!UI_UnpackHoldTick(true, tick) && !UI_UnpackHoldTick(false, tick)); /* the stale press does not end it */
+    assert(UI_UnpackHoldTick(true, tick) && whooshes == 0 && cuts == 0);
+    assert(UI_UnpackHoldActive() && shown == &screen && UI_UnpackHoldTick(false, tick)); /* black until the game has ended */
+}
+
+static void a_lost_optional_pack_goes_on(void) {
+    static MoTechExtractScreen screen;
+    stopped(&screen, false);
+    UI_UnpackHoldArm(&screen, font());
+    assert(!UI_UnpackHoldTick(false, tick) && !UI_UnpackHoldTick(true, tick));
+    assert(whooshes == 1 && cuts == 1 && menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_RUNS);
+    for (int i = 0; UI_UnpackHoldActive() && i < 600; ++i)
+        assert(!UI_UnpackHoldTick(false, tick));
+    assert(!UI_UnpackHoldActive() && closes == 1);
+}
+
 int main(void) {
     no_screen_boots_at_once();
     holds_until_a_press_then_sweeps();
     a_refused_cover_ends_the_hold();
+    a_lost_optional_pack_goes_on();
+    a_lost_essential_pack_ends_the_game();
     puts("unpack_hold: ok");
     return 0;
 }

@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Generic pack importer interface and launch-time ROM inbox scanner over <USER_DIR>/roms/ and an
- * optional read-only extra folder. A player's ROM is never deleted: it stays, and a later build extracts from it again.
+ * optional read-only extra folder. A player's ROM is only read: it is never deleted, moved or renamed, and a later build
+ * extracts from it again.
  *
  * Rage Wars registers itself as an InstPackImporter ("ragewars") so future game importers
  * plug into the exact same inbox -> .pk3 extraction -> VFS pipeline.
@@ -77,7 +78,6 @@ typedef struct {
 
 typedef struct {
     char filename[256];
-    char rejected_path[INST_PATH];
     char reason[512];
 } InstInboxRejected;
 
@@ -114,6 +114,17 @@ InstPackImporter inst_ragewars_importer(const InstGame *game);
  */
 bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const InstPackImporter *importers,
                             size_t importer_count);
+
+/**
+ * Tells whether a ROM is there whose pack inst_inbox_process would make, now that its pack is missing or lost a file. It reads
+ * a ROM it has not seen before, and a file that is no ROM of a game is none.
+ * @param user_dir User root directory.
+ * @param extra_dir Read-only extra ROM folder, or NULL.
+ * @param importers Array of registered MoTech pack importers.
+ * @param importer_count Number of importers.
+ * @return true when a run would extract a pack.
+ */
+bool inst_inbox_finds_rom(const char *user_dir, const char *extra_dir, const InstPackImporter *importers, size_t importer_count);
 
 /**
  * Counts the ROM files inst_inbox_process has work for, which is the most it extracts. Controller Paks do not count. Reads
@@ -195,8 +206,8 @@ int inst_inbox_replace_cpak(const char *user_dir, const char *src_path, char *ou
  * loaded once. All are identified first, and then extracted in the order of their editions (InstPackImporter.rank):
  *   - A recognized ROM whose pack is not kept is extracted atomically into <user_dir>/games/<game_id>/<edition>.pk3 and
  *     verified. The ROM is never deleted. A second copy of an edition is not extracted.
- *   - An unrecognized or corrupt file in <user_dir>/roms/ is NEVER deleted: it is moved to <user_dir>/roms/rejected/
- *     with a logged reason.
+ *   - An unrecognized or corrupt file stays where it is. The result lists one of <user_dir>/roms/ with the reason, once: a
+ *     later run passes over it until the file or the build changes.
  *   - extra_dir is only read: nothing in it is written, moved or deleted, and its Controller Paks are ignored.
  *   - A Controller Pak in <user_dir>/roms/ is imported into <user_dir>/saves/ and consumed.
  * @param user_dir User root directory.
@@ -206,8 +217,8 @@ int inst_inbox_replace_cpak(const char *user_dir, const char *src_path, char *ou
  * @param progress Optional live progress callback spanning [0.0, 1.0]. It is also called right after each pack is installed
  *                 and counted in result.
  * @param progress_ctx Opaque callback context.
- * @param result Receives summary of installed, kept and rejected items.
- * @return 0 on completion (even if some files were rejected), -1 on fatal I/O error.
+ * @param result Receives summary of installed, kept and refused items.
+ * @return 0 on completion (even if some files were refused), -1 on fatal I/O error.
  */
 int inst_inbox_process(const char *user_dir, const char *extra_dir, const InstPackImporter *importers,
                        size_t importer_count, InstImportProgressFn progress, void *progress_ctx,

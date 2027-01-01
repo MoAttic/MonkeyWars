@@ -110,7 +110,7 @@ static void frames_become_rectangles(void) {
                "letters on a clear ground");
     free(mark);
 
-    Test_Check(motech_extract_screen_press(&screen) &&
+    Test_Check(motech_extract_screen_press(&screen) == MOTECH_EXTRACT_PRESS_CONTINUE &&
                    motech_extract_screen_frame(&screen, 1280.0f, 720.0f, &frame) == MOTECH_OK,
                "a press dismisses it");
     sys_extract_paint(&frame, &font, 1280, 720, &paint);
@@ -353,7 +353,7 @@ static void labels_and_checks_stand_in_every_font(void) {
     Test_Check(motech_extract_screen_frame(&screen, 16000.0f, 9000.0f, &huge) == MOTECH_OK, "a huge target");
     sys_extract_check_size(&huge, &wide, &high);
     Test_Check(wide <= SYS_EXTRACT_CHECK_MAX && high <= SYS_EXTRACT_CHECK_MAX, "the picture stays in its bounds");
-    Test_Check(motech_extract_screen_press(&screen) &&
+    Test_Check(motech_extract_screen_press(&screen) == MOTECH_EXTRACT_PRESS_CONTINUE &&
                    motech_extract_screen_frame(&screen, 1280.0f, 720.0f, &done) == MOTECH_OK,
                "a dismissed screen");
     sys_extract_check_size(&done, &wide, &high);

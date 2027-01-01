@@ -13,7 +13,7 @@
 #include "ui_screen.h"
 
 /* STALE is the first tick. */
-typedef enum { HOLD_OFF, HOLD_STALE, HOLD_ON, HOLD_SWEEP } HoldPhase;
+typedef enum { HOLD_OFF, HOLD_STALE, HOLD_ON, HOLD_SWEEP, HOLD_EXIT } HoldPhase;
 
 static HoldPhase g_phase;
 static MoTechExtractScreen *g_screen;
@@ -64,15 +64,19 @@ bool UI_UnpackHoldActive(void)
     return g_phase != HOLD_OFF;
 }
 
-void UI_UnpackHoldTick(bool pressed, double seconds)
+bool UI_UnpackHoldTick(bool pressed, double seconds)
 {
     if (g_phase == HOLD_STALE) {
         g_phase = HOLD_ON;
     } else if (g_phase == HOLD_ON && pressed) {
         const MoTechExtractScreen shown = *g_screen;
-        if (motech_extract_screen_press(g_screen))
+        const MoTechExtractPress press = motech_extract_screen_press(g_screen);
+        if (press == MOTECH_EXTRACT_PRESS_CONTINUE)
             sweep_begin(&shown);
+        else if (press == MOTECH_EXTRACT_PRESS_EXIT)
+            g_phase = HOLD_EXIT;
     } else if (g_phase == HOLD_SWEEP && menu_sweep_step(MENU_COVER_MATCH, seconds) == MENU_SWEEP_OVER) {
         hold_end();
     }
+    return g_phase == HOLD_EXIT;
 }

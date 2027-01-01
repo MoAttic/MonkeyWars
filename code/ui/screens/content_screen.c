@@ -113,8 +113,9 @@ static void pak_lines(void)
     Com_Text(s_question, sizeof s_question, "DELETE %s?", s_players.name[s_place]);
     Pak_ShownName(s_picked, name);
     Com_Text(s_file_line, sizeof s_file_line, "%s", name);
-    Com_Text(s_found_line, sizeof s_found_line, "%d %s  %d OF %d NOTES", s_found.count, s_found.count == 1 ? "PROFILE" : "PROFILES",
-             s_readable ? Pak_NotesUsed(s_image) : 0, (int)PAK_NOTES);
+    const char *counted = s_found.count == 1 ? "PROFILE" : "PROFILES";
+    const int notes = s_readable ? Pak_NotesUsed(s_image) : 0;
+    Com_Text(s_found_line, sizeof s_found_line, "%d %s  %d OF %d NOTES", s_found.count, counted, notes, (int)PAK_NOTES);
     const uint32_t letter = NameEdit_Letter(s_name, s_cursor);
     Com_Text(s_letter_line, sizeof s_letter_line, "LETTER %d", s_cursor + 1);
     memset(s_letter, 0, sizeof s_letter);

@@ -33,10 +33,14 @@ extern "C" {
 #define STEEL_GO_BACK 930.0f
 #define STEEL_ACTIONS_CLEAR 110.0f
 
-/** How many times larger the words are than those of a page of the archive, for the room of the square: the heading, and the two
- * ways off the page. */
+/** How many times larger the words are than those of a page of the archive, for the room of the square: the heading, and the lines
+ * under it. */
 #define STEEL_HEADING_LETTERS 1.2f
-#define STEEL_ACTION_LETTERS 1.3f
+#define STEEL_WORDS_LETTERS 1.3f
+/** How many times larger the words of the two ways off a page are, as those of the teams on the mode page, and the cells of the box
+ * they stand in. A line is no taller than its box, so the box is what sets their size. */
+#define STEEL_WAY_LETTERS 1.6f
+#define STEEL_WAY_HIGH 14.0f
 
 /** The size of an arrow of the archive in its own pixels. */
 enum { STEEL_ARROW_LONG = 10, STEEL_ARROW_DEEP = 4 };

@@ -57,6 +57,9 @@ static MwuiRect s_window_words[MAX_WINDOW_GLYPHS];
 static int s_window_count;
 /* The glyphs drawn on the glass under the grid, where no page has words but the foot of a map. */
 static int s_foot_glyphs;
+/* The boxes of the glyphs drawn right of the left console, where the ways off a page stand. */
+static MwuiRect s_glass_words[MAX_NAME_GLYPHS];
+static int s_glass_count;
 
 int Setup_Prepare(void) {
     return MOTECH_OK;
@@ -114,6 +117,9 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         s_mode_left = fminf(s_mode_left, quad->dst.x);
         s_mode_right = fmaxf(s_mode_right, quad->dst.x + quad->dst.w);
         s_mode_glyphs++;
+    }
+    if (glyph && quad->dst.x > s_page_left + CONSOLE_END * cell && s_glass_count < MAX_NAME_GLYPHS) {
+        s_glass_words[s_glass_count++] = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
     }
     s_foot_glyphs += glyph && quad->dst.y >= 200.0f * cell && quad->dst.x > s_page_left + CONSOLE_END * cell;
     const bool strap = quad->dst.y > 97.0f * cell && quad->dst.y < 126.0f * cell;
@@ -209,6 +215,7 @@ static void draw_page(const UI_Assets *assets, int owner, float w) {
     s_mode_right = -1e9f;
     s_mode_glyphs = 0;
     s_window_count = 0;
+    s_glass_count = 0;
     s_page_left = fmaxf(0.0f, 0.5f * (w - 1920.0f));
     Test_Check(UI_SceneEmit(assets, &k_api, w, FRAME_H) == MOTECH_OK, "the page draws");
 }
@@ -304,6 +311,58 @@ static void check_mode_steps(const UI_Assets *assets) {
     draw_page(assets, MATCH_SCREEN_MODE, 1920.0f);
     Test_Check(!find_row(MATCH_ROW_SIDES, 1920.0f, &box), "a mode that is played one way alone has nothing to turn");
     Test_Check(step_to(MWUI_IN_DOWN) == MATCH_ROW_CONTINUE && step_to(MWUI_IN_UP) == MATCH_ROW_MODE, "so the mode leads to CONTINUE");
+}
+
+/** The glyphs around one height of the glass: how many there are, their least and most height and how far they reach. */
+typedef struct Line {
+    int glyphs;
+    float low, high, left, right;
+} Line;
+
+static Line line_at(float middle) {
+    Line line = {.low = 1e9f, .left = 1e9f, .right = -1e9f};
+    for (int i = 0; i < s_glass_count; i++) {
+        const MwuiRect *at = &s_glass_words[i];
+        if (fabsf(0.5f * (at->y0 + at->y1) - middle) <= 3.0f * CELL) {
+            line.glyphs++;
+            line.low = fminf(line.low, at->y1 - at->y0);
+            line.high = fmaxf(line.high, at->y1 - at->y0);
+            line.left = fminf(line.left, at->x0);
+            line.right = fmaxf(line.right, at->x1);
+        }
+    }
+    return line;
+}
+
+/** CONTINUE and GO BACK are as large as the line of the teams of the mode is at most, on the mode page and the options, in every window
+ * shape. Their words are whole and keep to their bar, and the ink of the two, the middle six of the nine rows of a line, does not meet. */
+static void check_way_words(const UI_Assets *assets) {
+    static const struct {
+        int page, row;
+        float middle;
+        const char *words;
+    } ways[] = {{MATCH_SCREEN_MODE, MATCH_ROW_CONTINUE, STEEL_CONTINUE, "CONTINUE"},
+                {MATCH_SCREEN_MODE, MATCH_ROW_BACK, STEEL_GO_BACK, "GO BACK"},
+                {MATCH_SCREEN_OPTIONS, MATCH_ROW_START, STEEL_CONTINUE, "START GAME"},
+                {MATCH_SCREEN_OPTIONS, MATCH_ROW_BACK, STEEL_GO_BACK, "GO BACK"}};
+    for (size_t i = 0; i < sizeof k_widths / sizeof k_widths[0]; i++) {
+        const float full = STEEL_WAY_HIGH * CELL * (float)GLYPH_CELL / (float)FONT_LINE;
+        for (size_t w = 0; w < sizeof ways / sizeof ways[0]; w++) {
+            set_state(CARTRIDGE, 0);
+            draw_page(assets, ways[w].page, k_widths[i]);
+            const Line way = line_at(ways[w].middle);
+            const MwuiRect bar = row_box(ways[w].row, k_widths[i]);
+            if (fabsf(way.high - full) > 1.0f) {
+                (void)fprintf(stderr, "%.0f wide, %s: %.1f high, not %.1f\n", (double)k_widths[i], ways[w].words, (double)way.high,
+                              (double)full);
+            }
+            Test_Check(way.glyphs == letters(ways[w].words), "a way off is drawn whole");
+            Test_Check(fabsf(way.low - full) <= 1.0f && fabsf(way.high - full) <= 1.0f, "as large as the line of the teams");
+            Test_Check(way.left >= bar.x0 && way.right <= bar.x1, "within its bar");
+            Test_Check(way.high * (float)FONT_LINE / (float)GLYPH_CELL * 6.0f / 9.0f < STEEL_GO_BACK - STEEL_CONTINUE,
+                       "with room between the ink of the two");
+        }
+    }
 }
 
 /** Checks that some words stand in each window and that every glyph of the console keeps to the room of its window. The thin font of the
@@ -927,6 +986,7 @@ int main(void) {
     UI_Assets *assets = fixture_assets();
     UI_ScreensMatch();
     check_mode_names(assets);
+    check_way_words(assets);
     check_mode_steps(assets);
     check_record(assets);
     check_windows(assets);

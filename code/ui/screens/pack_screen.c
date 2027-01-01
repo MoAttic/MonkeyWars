@@ -88,7 +88,7 @@ static void write_lines(const PackFacts *facts) {
 /** Builds one line in the middle of the square: the title in the gold of the headings, the others in the large font. */
 static MwuiNode line_node(int line) {
     const bool title = line == LINE_TITLE;
-    const float letters = title ? STEEL_HEADING_LETTERS : STEEL_ACTION_LETTERS, half = STEEL_LINE * letters;
+    const float letters = title ? STEEL_HEADING_LETTERS : STEEL_WORDS_LETTERS, half = STEEL_LINE * letters;
     const float y = title ? STEEL_HEADING : STATUS_Y + LINE_STEP * (float)(line - LINE_STATUS);
     return (MwuiNode){.kind = MWUI_LABEL,
                       .text_key = s_words[line],

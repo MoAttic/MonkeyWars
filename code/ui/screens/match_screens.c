@@ -275,11 +275,11 @@ static MwuiNode on_glass(MwuiNode node, MwuiHold hold) {
 static constexpr float NAME_Y = 93.0f, HEAD_H = 58.0f;
 static constexpr float HEAD_Y = NAME_Y - GRAPHIC_ROW_GAP / STEEL_GRID_PX - 0.5f * HEAD_H;
 /** The row of the mode, which is as wide as the glass with an arrow at each end, the box of the name and those of the teams under both. */
-static const MwuiCells k_mode_box = {103, 25, 162, 87}, k_sides_box = {115, 125, 137, 16}, k_sides_name = {128, 126, 111, 14};
+static const MwuiCells k_mode_box = {103, 25, 162, 87}, k_sides_box = {115, 125, 137, 16}, k_sides_name = {128, 126, 111, STEEL_WAY_HIGH};
 static constexpr float MODE_ARROW_LEFT = 106.0f, MODE_ARROW_RIGHT = 253.0f;
 static const ArrowSize k_mode_arrow = {9.0f, 21.0f}, k_sides_arrow = {5.0f, 12.0f};
 /** How much larger than the words of a page the name of the mode and that of its teams are at most. Longer words are as large as fits. */
-static constexpr float NAME_LARGE = 2.6f, SIDES_LARGE = 1.6f;
+static constexpr float NAME_LARGE = 2.6f, SIDES_LARGE = STEEL_WAY_LETTERS;
 
 /**
  * Builds the model and the name of the mode between two arrows, and under them what it is played in. A mode that is played one way

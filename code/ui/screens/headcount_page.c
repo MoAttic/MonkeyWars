@@ -121,7 +121,7 @@ static void add_small(int id, float y, const char *words, float letters) {
 static void add_count(int id, float y, int count, const char *kind) {
     char words[WORD_BYTES - 1];
     Com_Text(words, sizeof words, "%d %s%s", count, kind, count == 1 ? "" : "S");
-    (void)add_words(id, y, words, STEEL_ACTION_LETTERS);
+    (void)add_words(id, y, words, STEEL_WORDS_LETTERS);
 }
 
 /**
@@ -191,7 +191,7 @@ static MwuiCells graphic_of(const RowLook *look) {
  * @return The middle down of the count in pixels of the reference window.
  */
 static float count_y(const RowLook *look) {
-    return STEEL_GRID_PX * GraphicRow_Caption(graphic_of(look), 0.0f, 0.0f, 0.0f).y + STEEL_LINE * STEEL_ACTION_LETTERS;
+    return STEEL_GRID_PX * GraphicRow_Caption(graphic_of(look), 0.0f, 0.0f, 0.0f).y + STEEL_LINE * STEEL_WORDS_LETTERS;
 }
 
 /**
@@ -210,7 +210,7 @@ static void add_turned(const HeadcountChoice *choice, int id, const RowLook *loo
     MwuiNode node[GRAPHIC_ROW_NODES];
     GraphicRow_Build(&(const GraphicRow){.mode = GRAPHIC_ROW_COUNTER, .id = id, .step = step,
                                          .box = Steel_Px(STEEL_MIDDLE - STEEL_WIDE_HALF, top, STEEL_MIDDLE + STEEL_WIDE_HALF,
-                                                         count_y(look) + STEEL_LINE * STEEL_ACTION_LETTERS),
+                                                         count_y(look) + STEEL_LINE * STEEL_WORDS_LETTERS),
                                          .graphic = graphic_of(look), .left = left.x, .right = right.x, .arrow_w = left.w,
                                          .arrow_h = left.h, .takes = Headcount_Turns(choice, -1), .adds = Headcount_Turns(choice, 1)},
                      node);

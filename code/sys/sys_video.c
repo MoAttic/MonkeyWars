@@ -1370,7 +1370,10 @@ static void prewarm_count_frame(PrewarmLoop *loop, uint32_t count, uint64_t fram
 /** Lays the next frame out for the size the window has now: a rotated or resized window has a new target. */
 static void prewarm_follow_window(PrewarmAssets *assets, PrewarmLoop *loop) {
     uint32_t w = 0, h = 0;
-    if (!window_target_size(&w, &h) || (w == assets->width && h == assets->height))
+    if (!window_target_size(&w, &h))
+        return;
+    const bool same = w == assets->width && h == assets->height;
+    if (same)
         return;
     assets->width = w;
     assets->height = h;

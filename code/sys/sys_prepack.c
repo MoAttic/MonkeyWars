@@ -429,8 +429,10 @@ typedef struct Column {
 
 static Column column_of(uint32_t width, uint32_t height) {
     const float fw = (float)width, fh = (float)height;
-    const float ref_w = height > width ? 1080.0f : 1920.0f, ref_h = height > width ? 1920.0f : 1080.0f;
-    float s = fw / ref_w < fh / ref_h ? fw / ref_w : fh / ref_h;
+    const bool tall = height > width;
+    const float ref_w = tall ? 1080.0f : 1920.0f;
+    const float ref_h = tall ? 1920.0f : 1080.0f;
+    float s = fminf(fw / ref_w, fh / ref_h);
     if (s < 0.2f)
         s = 0.2f;
     const float margin = 96.0f * s;

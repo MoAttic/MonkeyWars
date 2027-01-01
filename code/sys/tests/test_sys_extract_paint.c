@@ -248,7 +248,10 @@ static void the_layout_hangs_on_the_edges(void) {
         Test_Check(label->x > w * 0.5f && label->x < mark.x + mark.w && label->baseline_y < h * 0.25f && label->size < prompt->size * 0.5f,
                    "the small label stands left of the wordmark at the top right");
         const float left = frame.track.x, right = w - frame.track.x - frame.track.w;
-        Test_Check(fabsf(left - right) < 0.01f * w && left < 0.05f * w && frame.track.y > h * 0.8f, "the bar spans the bottom edge");
+        /* the screen's design surface is 1280 by 720, turned for a tall window, and the bar's margin is 40 of its pixels */
+        const float scale = h > w ? fminf(w / 720.0f, h / 1280.0f) : fminf(w / 1280.0f, h / 720.0f);
+        Test_Check(fabsf(left - right) < 0.01f * w && fabsf(left - 40.0f * scale) < 0.5f && frame.track.y > h * 0.8f,
+                   "the bar spans the bottom edge");
         Test_Check(frame.fill.w == frame.track.w, "and is full");
         Test_Check(status->align == MOTECH_EXTRACT_ALIGN_CENTER && fabsf(status->x - w * 0.5f) < 0.5f &&
                        status->size < prompt->size * 0.5f &&

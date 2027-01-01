@@ -27,7 +27,7 @@ typedef struct CL_QuickMatchSetup {
     int tag_limit;  /* tags that win a frag tag match, 0 for none */
     int bots;       /* the bots beside the humans */
     int skill;      /* the bot rank, 0 easiest to 4 hardest */
-    int characters[CL_QUICK_COMBATANTS]; /* deduplicated fighter numbers, cartridge and pack: the humans, then the bots */
+    int characters[CL_QUICK_COMBATANTS]; /* fighter numbers, cartridge and pack: the humans, then the bots. None twice while another is free */
     /* The drawn loadout of each seat: different places, from 0, in the order Equip_ArmDrawn counts the loadout page. */
     int racks[CL_QUICK_COMBATANTS][CL_QUICK_RACK_WEAPONS];
     unsigned char weapons[CL_QUICK_WEAPON_BYTES]; /* the multiplayer weapon switches, all on */

@@ -92,7 +92,7 @@ static bool netplay_is_ready(MoTechCvarRegistry *cvars)
     ready = net_cvar_holds(cvars, SYS_CVAR_NET_NAME, "Player", "Thirty one bytes is the longest", "Thirty two bytes is one too long") && ready;
     ready = net_cvar_holds(cvars, SYS_CVAR_NET_NAME, "Player", "Mo", "a\"b") && ready;
     ready = net_cvar_holds(cvars, SYS_CVAR_NET_MAX_PEERS, "7", "15", "16") && ready;
-    ready = net_cvar_holds(cvars, SYS_CVAR_NET_MAX_PLAYERS, "8", "16", "17") && ready;
+    ready = net_cvar_holds(cvars, SYS_CVAR_NET_MAX_PLAYERS, "8", "64", "65") && ready;
     ready = net_cvar_holds(cvars, SYS_CVAR_NET_RATE, "30", "1", "31") && ready;
     ready = net_cvar_holds(cvars, SYS_CVAR_NET_PREDICT, "1", "0", "2") && ready;
     MoTechNetUdp *transport = nullptr;

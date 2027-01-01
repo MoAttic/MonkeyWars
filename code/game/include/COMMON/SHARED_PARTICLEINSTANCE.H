@@ -226,6 +226,7 @@ struct Shared_Particle {
     struct LevelActor *lastHit; /* the last actor a contact projectile struck */
     f32 frameMoved; /* how far its last update moved frame */
     u32 frameBuild; /* g_gameFrameCounter of the frame of that update */
+    u64 seenBy; /* one bit for each view that had it in sight */
 };
 #if defined(__i386__)
 _Static_assert(offsetof(struct Shared_Particle, flags) == 0x5C, "particle layout");

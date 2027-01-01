@@ -35,7 +35,7 @@ function(add_results_screen_program name)
 endfunction()
 
 add_results_screen_program(test_results_screen)
-set(results_cases seats_matrix score_table goal_columns action_row save_line arena_page sweep refusals no_countdown
+set(results_cases seats_matrix crowd score_table goal_columns action_row save_line arena_page sweep refusals no_countdown
     split_combos medals uniform_height column_lines level_name plain_glass trial_lines)
 foreach(test_case IN LISTS results_cases)
     add_test(NAME "results_screen_${test_case}" COMMAND test_results_screen "${test_case}")

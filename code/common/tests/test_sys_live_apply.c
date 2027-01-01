@@ -408,12 +408,12 @@ static void test_graphics_live(void) {
     for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
         char name[20], value[16];
         Test_Check(snprintf(name, sizeof name, "r_fov%d", seat + 1) < (int)sizeof name, "the name fits");
-        Test_Check(snprintf(value, sizeof value, "%d", 60 + seat) >= 0, "the text formats");
+        Test_Check(snprintf(value, sizeof value, "%d", 60 + seat % 50) >= 0, "the text formats");
         set(&rig, name, value);
     }
     Test_Check(SysLive_Reconcile(&rig.live) == 0, "the seat fields of view apply");
     for (int seat = 0; seat < COM_SEAT_MAX; ++seat)
-        Test_Check(rig.platform.fov_player[seat] == 60 + seat, "each seat field of view reached the platform");
+        Test_Check(rig.platform.fov_player[seat] == 60 + seat % 50, "each seat field of view reached the platform");
     rig_close(&rig);
 }
 

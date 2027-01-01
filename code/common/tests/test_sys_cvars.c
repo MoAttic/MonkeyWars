@@ -133,15 +133,15 @@ int main(void) {
     Test_Check(Sys_CvarInt(registry, "g_allyBotSplit", &allies) == MOTECH_OK && allies == 1,
                "one ally bot is shown in a split screen at first");
     Test_Check(takes(registry, "g_allyBotSplit", "0") && takes(registry, "g_allyBotSplit", "1") &&
-                   takes(registry, "g_allyBotSplit", "10") && takes(registry, "g_allyBotSplit", "16"),
+                   takes(registry, "g_allyBotSplit", "10") && takes(registry, "g_allyBotSplit", COM_SEAT_MAX_TEXT),
                "from no ally bot to one in every seat may be shown");
-    Test_Check(!takes(registry, "g_allyBotSplit", "-1") && !takes(registry, "g_allyBotSplit", "17") &&
+    Test_Check(!takes(registry, "g_allyBotSplit", "-1") && !takes(registry, "g_allyBotSplit", "65") &&
                    !takes(registry, "g_allyBotSplit", "") && !takes(registry, "g_allyBotSplit", "one"),
-               "a count of ally bots outside 0 to 16 is refused");
+               "a count of ally bots below none or past the seats is refused");
     int warriors = -1;
     Test_Check(Sys_CvarInt(registry, "g_maxWarriors", &warriors) == MOTECH_OK && warriors == 4 &&
                    takes(registry, "g_maxWarriors", "2") && takes(registry, "g_maxWarriors", COM_SEAT_MAX_TEXT) &&
-                   !takes(registry, "g_maxWarriors", "1") && !takes(registry, "g_maxWarriors", "33") &&
+                   !takes(registry, "g_maxWarriors", "1") && !takes(registry, "g_maxWarriors", "65") &&
                    !takes(registry, "g_maxWarriors", ""),
                "a match holds four warriors at first and as many as there are seats at most");
     int gibs = -1;
@@ -186,6 +186,11 @@ int main(void) {
     Test_Check(Sys_CvarInt(registry, SYS_CVAR_NET_MAX_PLAYERS, &players) == MOTECH_OK && players == 8 &&
                    takes(registry, SYS_CVAR_NET_MAX_PLAYERS, COM_SEAT_MAX_TEXT) && !takes(registry, SYS_CVAR_NET_MAX_PLAYERS, "1"),
                "a hosted match holds as many fighters as there are seats at most");
+    static const char *const counts[] = {"16", "17", "32", "33", "48", "64"};
+    for (size_t i = 0; i < sizeof counts / sizeof *counts; ++i)
+        Test_Check(takes(registry, "g_maxWarriors", counts[i]) && takes(registry, SYS_CVAR_NET_MAX_PLAYERS, counts[i]),
+                   "a match of 32 warriors and of more is taken, here and on the network");
+    Test_Check(!takes(registry, SYS_CVAR_NET_MAX_PLAYERS, "65"), "and one past the participants of MoTech is not");
     Test_Check(takes(registry, SYS_CVAR_FS_GAME, "my-mod_1.2") && !takes(registry, SYS_CVAR_FS_GAME, "../escape") &&
                    takes(registry, SYS_CVAR_FS_GAME, ""),
                "a mod name is one folder name");

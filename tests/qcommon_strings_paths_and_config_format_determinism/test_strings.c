@@ -98,7 +98,8 @@ static void check_seat_lists(void) {
     Test_Check(!strcmp(err, "list: \"wwww"), "the refusal is cut and ends");
     Suite_Untouched(err, 12, sizeof err, "nothing past the refusal buffer");
     Suite_Note(err);
-    Test_Check(!Com_MatchParseSeats("1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17",
+    Test_Check(!Com_MatchParseSeats("1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,"
+                                    "1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1",
                                     Com_MatchCharacterFind, seats, "list", nullptr, 0),
                "a seventeenth seat");
     Test_Check(!Com_MatchParseSeats("1,,3", Com_MatchCharacterFind, seats, "list", nullptr, 0),
@@ -132,9 +133,10 @@ static void check_format_bounds(void) {
             Test_Check(!written && (!capacity || !out[0]), "a short buffer holds an empty text");
         Suite_Untouched(out, capacity, sizeof out, "nothing past the seed buffer");
     }
-    static const int seats[COM_MATCH_SEATS] = {18, -1, 0,  21, -1, -1, -1, -1,
-                                               -1, -1, -1, -1, -1, -1, -1, -1};
-    static const char list[] = "18,-,0,21,-,-,-,-,-,-,-,-,-,-,-,-";
+    int seats[COM_MATCH_SEATS] = {18, -1, 0, 21};
+    for (int seat = 4; seat < COM_MATCH_SEATS; ++seat)
+        seats[seat] = -1;
+    static const char list[] = "18,-,0,21";
     for (size_t capacity = 0; capacity <= sizeof list; ++capacity) {
         char out[64];
         Suite_Poison(out, sizeof out);

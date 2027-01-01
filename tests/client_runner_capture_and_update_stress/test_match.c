@@ -63,8 +63,8 @@ static void spec_text(void) {
                                       "bots=2147483647",
                                       "players=-2147483648",
                                       "chars=,",
-                                      "chars=1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17",
-                                      "weapons=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,random",
+                                      "chars=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1",
+                                      "weapons=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1",
                                       "mapx=1",
                                       "ma=1",
                                       "\tmap=1",
@@ -228,9 +228,9 @@ static void quickmatch_draws(void) {
                            "an arena of the list");
                 Test_Check(counts[c] == 1 || setup.arena != last[l], "not the arena before");
                 for (int a = 0; a < QUICK_MATCH_COMBATANTS; ++a)
-                    for (int b = a + 1; b < QUICK_MATCH_COMBATANTS; ++b)
+                    for (int b = a + 1; b < QUICK_MATCH_COMBATANTS && b / QUICK_MATCH_CHARACTERS == a / QUICK_MATCH_CHARACTERS; ++b)
                         Test_Check(setup.characters[a] != setup.characters[b],
-                                   "no character twice");
+                                   "no character again before all of them came");
             }
         }
     CL_QuickMatch_SetCharacterData(NULL);

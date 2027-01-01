@@ -86,7 +86,7 @@ static void test_catalog(void)
             CHECK(m->humans == 0 && m->bots >= RUNNER_DEMO_BOTS_MIN && m->bots <= RUNNER_DEMO_BOTS_MAX, "%s bots",
                   s->id);
         } else {
-            const int fighters = m->humans > 4 ? RUNNER_SEATS : 4; /* a machine past the cartridge's four plays a full match */
+            const int fighters = m->humans > 4 ? 16 : 4; /* a machine past the cartridge's four plays the largest match of the menus */
             CHECK(m->humans >= 1 && m->humans <= RUNNER_HUMANS && m->humans + m->bots == fighters, "%s seats", s->id);
         }
         /* A gated scenario measures: it has a MEASURE step. */
@@ -651,8 +651,8 @@ static void test_seeds(void)
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_LOADOUTS, "minigun,nothing", err, sizeof err) && strstr(err, "nothing"),
           "a bad weapon is refused and named: %s", err);
     CHECK(m.loadouts[0] == 6 && m.loadouts[1] == -1, "a refused list changes nothing");
-    CHECK(!runner_seed_apply(&m, RUNNER_SEED_LOADOUTS, "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17", err, sizeof err),
-          "seventeen seats are too many");
+    CHECK(!runner_seed_apply(&m, RUNNER_SEED_LOADOUTS, "1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1", err, sizeof err),
+          "a list past the seats is refused");
 
     CHECK(runner_seed_apply(&m, RUNNER_SEED_CHARACTERS, "0,3,random,5", err, sizeof err), "characters: %s", err);
     CHECK(m.characters[0] == 0 && m.characters[1] == 3 && m.characters[2] == -1 && m.characters[3] == 5, "characters");
@@ -668,10 +668,10 @@ static void test_seeds(void)
 
     CHECK(runner_seed_apply(&m, RUNNER_SEED_BOTS, "3", err, sizeof err) && m.bots == 3, "bots");
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "1", err, sizeof err) && m.bots == 3, "bots below the demo's two");
-    CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "17", err, sizeof err), "bots above the seats");
+    CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "65", err, sizeof err), "bots above the seats");
     CHECK(runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "4", err, sizeof err) && m.viewports == 4, "viewports");
     CHECK(runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "0", err, sizeof err) && m.viewports == 0, "viewports back to the draw");
-    CHECK(!runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "17", err, sizeof err), "viewports above the seats");
+    CHECK(!runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "65", err, sizeof err), "viewports above the seats");
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_VIEWPORTS, "x", err, sizeof err), "viewports not a number");
     CHECK(!runner_seed_apply(&m, RUNNER_SEED_BOTS, "", err, sizeof err), "an empty seed");
     CHECK(!runner_seed_apply(NULL, RUNNER_SEED_BOTS, "3", err, sizeof err), "no match");

@@ -173,7 +173,7 @@ static void check_every_seat(s32 selection) {
             rules->m_FragTagPlayerChosen = pick - 1;
             s_draw = pick;
             for (int steps = 0; rules->m_FragTagMode != ROUND_PLAY; ++steps) {
-                Test_Check(steps < 100, "a pick ends");
+                Test_Check(steps < 100 + 10 * players, "a pick ends");
                 step();
             }
             int it = 0;

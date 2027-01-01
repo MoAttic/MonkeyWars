@@ -9,6 +9,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "qcommon/com_seat.h"
+
 struct Shared_PlayerSettingsRecord;
 
 /**
@@ -26,14 +28,14 @@ void G_MatchResetSeat(const struct Shared_PlayerSettingsRecord *record);
  * @param people One bit for the settings record of each person and of the partner of a Trial.
  * @return True when the match is over, by time or at its goal.
  */
-bool G_MatchClock(uint32_t people);
+bool G_MatchClock(Com_SeatMask people);
 
 /**
  * Judges the match now, between two ticks too. In a Trial the winner reaches humanWon.
  * @param people One bit for the settings record of each person and of the partner of a Trial.
  * @return True when a side reached the goal of the match, now or before.
  */
-bool G_MatchReached(uint32_t people);
+bool G_MatchReached(Com_SeatMask people);
 
 /** Tells whether the last match ended at its goal. The results ask this when the match itself is gone. */
 bool G_MatchEndedAtGoal(void);

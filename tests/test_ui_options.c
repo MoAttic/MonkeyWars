@@ -596,8 +596,8 @@ static void check_ally_split(MoTechCvarRegistry *cvars) {
 }
 
 /**
- * MAX PLAYERS turns the most warriors of a match through 4, 8 and 16 and writes each at once. The largest is every seat of a
- * match. A number set in the console that it does not offer shows as it is, and a turn goes back to the first offer.
+ * MAX PLAYERS turns the most warriors of a match through 4, 8 and 16 and writes each at once. The console takes as many as there
+ * are seats. A number set in the console that it does not offer shows as it is, and a turn goes back to the first offer.
  * @param cvars Registry.
  */
 static void check_max_players(MoTechCvarRegistry *cvars) {
@@ -615,11 +615,13 @@ static void check_max_players(MoTechCvarRegistry *cvars) {
     }
     Test_Check(turn(20005, id, -1) == MOTECH_OK, "and down past the first offer");
     holds(cvars, HEADCOUNT_MOST_CVAR, offered[OFFERED - 1]);
-    Test_Check(!strcmp(offered[OFFERED - 1], COM_SEAT_MAX_TEXT), "the largest offer is every seat of a match");
-    put(cvars, HEADCOUNT_MOST_CVAR, "6");
-    reads(row, "6");
-    Test_Check(Options_RowIndex(row) == -1 && turn(20005, id, 1) == MOTECH_OK, "a number that is not offered turns");
-    holds(cvars, HEADCOUNT_MOST_CVAR, offered[0]);
+    static const char *const others[] = {"6", "32", "33", COM_SEAT_MAX_TEXT};
+    for (size_t i = 0; i < sizeof others / sizeof others[0]; ++i) {
+        put(cvars, HEADCOUNT_MOST_CVAR, others[i]);
+        reads(row, others[i]);
+        Test_Check(Options_RowIndex(row) == -1 && turn(20005, id, 1) == MOTECH_OK, "a number that is not offered turns");
+        holds(cvars, HEADCOUNT_MOST_CVAR, offered[0]);
+    }
 }
 
 /**

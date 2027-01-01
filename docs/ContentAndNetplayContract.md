@@ -155,7 +155,7 @@ A fighter record also holds the held buttons and the score, from which a joined 
 | `say <text>` | talks to everyone |
 
 Three limits stay apart. `net_max_peers` counts the machines that may join (1 to 15). `net_max_players` counts the fighters, people
-and bots (2 to 16, the length of every table of the game). `local_seats` counts the people on one machine (up to 4, its pads).
+and bots (2 to 64, the participants MoTech tells apart and the length of every table of the game). `local_seats` counts the people on one machine (up to 4, its pads).
 A machine claims all its seats in one handshake and sends their commands in one packet a step over one encrypted UDP connection.
 It draws a view for its own seats alone.
 

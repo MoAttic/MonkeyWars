@@ -331,7 +331,8 @@ void G_ResultsSnapshot(ResultsView *view) {
         if (!results_seat(slots[i], &view->seat[i])) {
             return;
         }
-        if (!results_bot(slots[i])) {
+        view->person[i] = !results_bot(slots[i]);
+        if (view->person[i]) {
             add_awards(slots[i], &view->seat[i]);
         }
     }

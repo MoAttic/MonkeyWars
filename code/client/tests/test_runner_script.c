@@ -167,7 +167,7 @@ static void arms_of_a_pack(void) {
 
 /** A count seed is a whole number in range: no blank, no sign, nothing after it. */
 static void count_seeds(void) {
-    static const char *const bad[] = {"", " 3", "+3", "3 ", "3x", "1", "17", "99999999999999999999", "4294967299"};
+    static const char *const bad[] = {"", " 3", "+3", "3 ", "3x", "1", "65", "99999999999999999999", "4294967299"};
     RunnerMatch match = {.bots = 2};
     char err[128];
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i)

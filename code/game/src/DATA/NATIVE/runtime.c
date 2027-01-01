@@ -24,7 +24,7 @@
 u64 g_sceneCollisionStorage[0x5000 / 8];
 u64 g_worldSnapshotNoteData[22528 / 8];
 int g_playerHitCounts[COM_SEAT_MAX];
-int g_playerCountedShots[28];
+int g_playerCountedShots[COM_SEAT_MAX];
 Box g_cameraVolumeBounds;
 Box g_stepVolumeBounds;
 const NetSeam *g_netSeam;
@@ -99,9 +99,9 @@ s32 g_creditsTextDrawingEnabled;
 struct t_resource g_frontendResourceState;
 void *g_frontendResourceScreenFlags;
 /* No bot waits for a seat: an entry with an id of 0 or more is one. */
-#define EMPTY_REQUESTS {.id = -1}, {.id = -1}, {.id = -1}, {.id = -1}
-struct PlayerJoinRequestEntry g_joinRequestEntries[] = {EMPTY_REQUESTS, EMPTY_REQUESTS, EMPTY_REQUESTS, EMPTY_REQUESTS};
+#define FOUR(entry) entry, entry, entry, entry
+struct PlayerJoinRequestEntry g_joinRequestEntries[] = {FOUR(FOUR(FOUR({.id = -1})))};
 static_assert(sizeof g_joinRequestEntries / sizeof g_joinRequestEntries[0] == JOIN_REQUESTS);
-#undef EMPTY_REQUESTS
+#undef FOUR
 LevelGoal g_currentResultMode;
 s32 g_initialMatchStartPending;

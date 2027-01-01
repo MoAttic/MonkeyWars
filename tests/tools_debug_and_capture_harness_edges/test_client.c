@@ -243,7 +243,7 @@ static void script_text(void) {
                                           "level=-1",
                                           "boss=11",
                                           "boss=16",
-                                          "bots=17",
+                                          "bots=65",
                                           "match=2",
                                           "combat= 1",
                                           "measure=+1",

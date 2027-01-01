@@ -45,7 +45,7 @@ enum { CONTROL_CHAMPION = 2, CHAMPION_STAMINA = 1 };
 enum { HEALTH_ONE = 256 };
 
 /** The seats taken before the bots of the room sat down, one bit each, and whether the players got what they brought. */
-static unsigned s_taken;
+static Com_SeatMask s_taken;
 static bool s_supplied;
 
 /**
@@ -237,7 +237,7 @@ void TrialsMatch_SeatOthers(void) {
     }
     s_taken = 0;
     for (int i = 0; i < COM_SEAT_MAX; i++) {
-        s_taken |= g_gameSettings.playerSettings[i].enabled == 1 ? 1U << (unsigned)i : 0U;
+        s_taken |= g_gameSettings.playerSettings[i].enabled == 1 ? Com_SeatBit(i) : 0;
     }
 }
 
@@ -255,7 +255,7 @@ void TrialsMatch_SeatLooks(void) {
     for (int order = 0; room != nullptr && order < RUNNER_SLOTS && row < room->bots; order++) {
         const int seat = Runner_JoinSlot(order);
         Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[seat];
-        if (record->enabled != 1 || (s_taken >> (unsigned)seat & 1U) != 0) {
+        if (record->enabled != 1 || Com_SeatIn(s_taken, seat)) {
             continue;
         }
         const int character = row >= 0 ? room->bot[row].character : lead;

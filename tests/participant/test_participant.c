@@ -156,14 +156,15 @@ static void a_swap_keeps_the_fighter(void) {
         "the fighter stays");
 }
 
-/* One to every seat of a match, each with input of its own, seated from the last id down. */
+/* One to every seat of a match, seated from the last id down. Each has input of its own, as far as the command table holds the
+ * players and the pads of this test beside each other. */
 static void every_count_plays(void) {
     const MoTechController bot = controller_of(MOTECH_CONTROLLER_BOT_AI);
     for (unsigned count = 1; count <= G_PARTICIPANTS_MAX; count++) {
         start();
         for (unsigned id = count; id-- > 0;)
             seat(id, &bot);
-        for (uint64_t tick = 0; tick < 20; tick++) {
+        for (uint64_t tick = 0; 2 * count <= G_PARTICIPANTS_MAX && tick < 20; tick++) {
             G_ParticipantsFill(tick);
             for (unsigned id = 0; id < count; id++) {
                 G_ParticipantApply(&s_pool[id]);

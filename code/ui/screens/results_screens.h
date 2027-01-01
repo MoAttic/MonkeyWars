@@ -27,8 +27,9 @@ enum {
 /** Room of the words of a trial reward. */
 enum { RESULTS_REWARD_CAPACITY = 64 };
 
-/** Limits of the snapshot. The table has a row for every seat of a match, humans and bots. */
-enum { RESULTS_MAX_SEATS = COM_SEAT_MAX,RESULTS_NAME_CAPACITY = 20, RESULTS_TITLE_CAPACITY = 32, RESULTS_LEVEL_CAPACITY = 64,
+/** Limits of the snapshot, which holds every seat of a match, humans and bots. The table has RESULTS_TABLE_MOST rows that one can
+ * read. In a larger match they show the best, and the people of this machine who rank below them in the last rows. */
+enum { RESULTS_MAX_SEATS = COM_SEAT_MAX, RESULTS_TABLE_MOST = 16, RESULTS_NAME_CAPACITY = 20, RESULTS_TITLE_CAPACITY = 32, RESULTS_LEVEL_CAPACITY = 64,
        RESULTS_SAVE_CAPACITY = 32, RESULTS_MAX_MEDALS = 2, RESULTS_AWARD_CAPACITY = 24 };
 
 /** Draw alphas of the cartridge results page, of 255, as ScenarioSetup_FillResultRows sets them. */
@@ -86,6 +87,7 @@ typedef enum ResultsNotice {
 typedef struct ResultsView {
     ResultsGoal goal;
     int seats;                              /* 1 to RESULTS_MAX_SEATS, or 0 for a match the table cannot show */
+    bool person[RESULTS_MAX_SEATS];         /* a person of this machine holds the seat of this place */
     ResultsSeat seat[RESULTS_MAX_SEATS];    /* best first */
     char level[RESULTS_LEVEL_CAPACITY];     /* the level name as the pack holds it */
     char save[RESULTS_SAVE_CAPACITY];       /* how the save of the players went, empty for no player of a card */

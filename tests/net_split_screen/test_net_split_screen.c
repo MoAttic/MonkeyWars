@@ -388,7 +388,7 @@ static void commands(void) {
         {"net_host 0", "usage: net_host"},
         {"net_host 27960 hopeless 9", "usage: net_host"},
         {"net_host 27960 hopeless 1 16", "usage: net_host"},
-        {"net_host 27960 hopeless 1 1 17", "usage: net_host"},
+        {"net_host 27960 hopeless 1 1 65", "usage: net_host"},
         {"net_host 27960 nowhere", "net_host: no arena is named nowhere"},
         {"net_host 27960 hopeless 8 1 7", "net_host: 8 local seats do not fit in 7 players"},
         {"net_connect", "usage: net_connect"},

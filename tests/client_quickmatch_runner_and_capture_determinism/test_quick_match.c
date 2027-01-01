@@ -38,8 +38,8 @@ static void take_setup(Digest *digest, const CL_QuickMatchSetup *setup, int bots
     Test_Check(setup->arena >= 1 && setup->arena <= arenas(setup->kind), "an arena of the kind");
     Test_Check(setup->bots == bots && setup->skill == 2, "the bots and the default skill");
     for (int i = 0; i < CL_QUICK_COMBATANTS; ++i)
-        for (int j = 0; j < i; ++j)
-            Test_Check(setup->characters[i] != setup->characters[j], "no character sits twice");
+        for (int j = i - i % CL_QUICK_CHARACTER_ROSTER; j < i; ++j)
+            Test_Check(setup->characters[i] != setup->characters[j], "no character sits again before all of them sat");
     for (int i = 0; i < CL_QUICK_WEAPON_BYTES; ++i)
         Test_Check(setup->weapons[i] == 1, "every weapon is on");
     Digest_Int(digest, setup->kind);

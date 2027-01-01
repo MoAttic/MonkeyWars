@@ -40,9 +40,9 @@ void Cartridge_ReadTeams(void) {
 
 /** Reads from the records of the game who counts together, which is nobody outside a run. */
 static void read_together(void) {
-    uint32_t seats = 0;
+    Com_SeatMask seats = 0;
     for (uint32_t i = 0; i < MODE_HOST_SEATS; i++) {
-        seats |= Seat_CountsTogether(&g_gameSettings.playerSettings[i]) ? UINT32_C(1) << i : 0;
+        seats |= Seat_CountsTogether(&g_gameSettings.playerSettings[i]) ? Com_SeatBit((int)i) : 0;
     }
     Cartridge_SetTogether(&g_cartridge_host.match, seats);
 }
@@ -98,7 +98,7 @@ void G_MatchResetSeat(const Shared_PlayerSettingsRecord *record) {
  * and no trial by its flags.
  * @param people The seats of the people.
  */
-static void prepare(uint32_t people) {
+static void prepare(Com_SeatMask people) {
     const int trial = g_gameSettings.controllerMode;
     CartridgeSides sides = trial == 1 || G_CaptureRuns() ? CARTRIDGE_PEOPLE_ALONE : CARTRIDGE_FIRST_SIDE;
     if (trial == 0) {
@@ -126,7 +126,7 @@ static void note_end(void) {
  * @param people The seats of the people.
  * @return True when the match is over.
  */
-bool G_MatchClock(uint32_t people) {
+bool G_MatchClock(Com_SeatMask people) {
     if (in_play()) {
         prepare(people);
         Cartridge_Require(ModeHost_FollowClock(&g_cartridge_host, g_gameSettings.counters.timeLimit), "the clock");
@@ -140,7 +140,7 @@ bool G_MatchClock(uint32_t people) {
  * @param people The seats of the people.
  * @return True when a side reached the goal. A match that is gone reached none.
  */
-bool G_MatchReached(uint32_t people) {
+bool G_MatchReached(Com_SeatMask people) {
     if (in_play()) {
         prepare(people);
         if (Cartridge_Reached(&g_cartridge_host.match)) {

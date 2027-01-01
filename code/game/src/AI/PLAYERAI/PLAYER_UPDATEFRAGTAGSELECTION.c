@@ -52,7 +52,7 @@
 #include "AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.H"
 
 extern void Playerai_EndRound(void *);
-static uint32_t people_of(const CPlayerPool *world);
+static Com_SeatMask people_of(const CPlayerPool *world);
 
 /* 80225D10_4.CPP */
 
@@ -441,13 +441,12 @@ static inline CGameStatus *gameStatus(void) {
  * @param world The players.
  * @return One bit for each settings record of a person and of the partner of a Trial.
  */
-static uint32_t people_of(const CPlayerPool *world) {
-    static_assert(COM_SEAT_MAX <= 32, "every seat has a bit");
-    uint32_t people = 0;
+static Com_SeatMask people_of(const CPlayerPool *world) {
+    Com_SeatMask people = 0;
     for (const SharedPlayer *player = world->m_ActiveList.head; player != nullptr; player = player->next) {
         const ptrdiff_t seat = player->record - g_gameSettings.playerSettings;
         if (seat >= 0 && seat < COM_SEAT_MAX && Player_IsTrialSide(player)) {
-            people |= UINT32_C(1) << (uint32_t)seat;
+            people |= Com_SeatBit((int)seat);
         }
     }
     return people;
@@ -560,7 +559,7 @@ static bool decided_elsewhere(CPlayerPool *world) {
 }
 
 /* Runs the match clock while anyone plays and ends the match when it expires. */
-static void tick_match_clock(CPlayerPool *world, CGameStatus *rules, uint32_t people) {
+static void tick_match_clock(CPlayerPool *world, CGameStatus *rules, Com_SeatMask people) {
     if (Playerai_CountActivePlayers(world) != 0) {
         rules->timeLimit -= g_frameElapsedTime;
     }
@@ -611,7 +610,7 @@ static bool match_has_messages(GameSessionState *game) {
 }
 
 /* Ends a round that a limit of the match has decided, once no message is left to read. */
-static void end_at_limits(CPlayerPool *world, const CGameStatus *rules, uint32_t people) {
+static void end_at_limits(CPlayerPool *world, const CGameStatus *rules, Com_SeatMask people) {
     if (match_has_messages(&g_gameSession.match)) {
         return;
     }
@@ -633,7 +632,7 @@ void Playerai_UpdateRoundLimits(CPlayerPool *world) {
     if (rules->elapsed != 0 || g_gameSettings.local == 0) {
         return;
     }
-    const uint32_t people = people_of(world);
+    const Com_SeatMask people = people_of(world);
     GameSessionState *game = &g_gameSession.match;
     if (!match_has_messages(game) && rules->timeLimit > 0.0f && g_gameSession.simFrozen == 0) {
         tick_match_clock(world, rules, people);

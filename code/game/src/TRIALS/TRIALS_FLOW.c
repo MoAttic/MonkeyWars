@@ -210,9 +210,8 @@ typedef enum AllyKind { ALLY_CHOSEN, ALLY_OF_RUN, ALLY_OF_TEAM, ALLY_NONE } Ally
 /** The views the g_allyBotSplit option gave in the match in play: how many it asked for and the seats that got one. */
 static struct {
     int asked;
-    uint32_t seats; /* one bit each */
+    Com_SeatMask seats;
 } s_ally_views;
-static_assert(COM_SEAT_MAX <= 32, "every seat has a bit");
 
 /**
  * Tells whether a bot is on the team of a person.
@@ -257,7 +256,7 @@ static void deal_ally_views(void) {
             }
             record->watched = left > 0;
             if (left > 0) {
-                s_ally_views.seats |= 1U << (unsigned)seat;
+                s_ally_views.seats |= Com_SeatBit(seat);
                 left--;
             }
         }
@@ -299,7 +298,7 @@ void TrialsFlow_FollowViews(void) {
         return;
     }
     for (int i = 0; i < COM_SEAT_MAX; i++) {
-        if ((s_ally_views.seats >> (unsigned)i & 1U) != 0) {
+        if (Com_SeatIn(s_ally_views.seats, i)) {
             g_gameSettings.playerSettings[i].watched = 0; /* a mode may have moved the bot to another team since */
         }
     }

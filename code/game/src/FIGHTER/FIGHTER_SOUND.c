@@ -35,15 +35,13 @@ enum { SEATS = COM_SEAT_MAX, WALKS = 3, TURNS = 4, JUMPS = 5, LEAPS = 8 }; /* th
 
 extern float g_playerWalkingStepInterval, g_playerWalkingStepSpeedThreshold;
 
-static_assert((int)SEATS <= (int)FIGHTER_FOES, "a fighter tells every seat of a match apart");
-
 /* How far to each side of its heading a fighter spots an enemy. */
 static const float SPOT_ANGLE = RW_PI_F6 / 4;
 
 static struct {
     FighterVoice voice;
     uint32_t turn; /* counts the looks, one player each */
-    uint32_t seen; /* the seats of the foes in view at the last look at each */
+    Com_SeatMask seen; /* the seats of the foes in view at the last look at each */
 } s_seats[SEATS];
 
 /** Gives the place of a player among the seats. */
@@ -83,7 +81,7 @@ static bool has_in_view(SharedPlayer *player, const SharedPlayer *other) {
 
 /** Looks at one player of the match, the next one at each call, since a look crosses the whole arena. Gives the foes in view, none
  * for the dead. */
-static uint32_t look_around(SharedPlayer *player) {
+static Com_SeatMask look_around(SharedPlayer *player) {
     const size_t seat = seat_of(player);
     uint32_t count = 0;
     for (const SharedPlayer *other = g_transientPlayerList; other != NULL; other = other->next)
@@ -96,7 +94,7 @@ static uint32_t look_around(SharedPlayer *player) {
     const SharedPlayer *other = g_transientPlayerList;
     while (skip-- > 0)
         other = other->next;
-    const uint32_t bit = 1u << seat_of(other);
+    const Com_SeatMask bit = Com_SeatBit((int)seat_of(other));
     s_seats[seat].seen = has_in_view(player, other) ? s_seats[seat].seen | bit : s_seats[seat].seen & ~bit;
     return s_seats[seat].seen;
 }

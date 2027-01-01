@@ -9,6 +9,7 @@
 #include <stdint.h>
 
 #include "audio/s_cues.h"
+#include "qcommon/com_seat.h"
 
 /** The cues that a step can start, one bit each. */
 enum : uint32_t {
@@ -20,8 +21,8 @@ enum : uint32_t {
     FIGHTER_CUE_ENEMY_SPOT = 32
 };
 
-/** The most foes that a fighter can tell apart, one bit of FighterMoves.seen each. */
-enum { FIGHTER_FOES = 16 };
+/** The most foes that a fighter can tell apart, every seat of a match. */
+enum { FIGHTER_FOES = COM_SEAT_MAX };
 
 /** Seconds without a shot after which the next one starts a new attack. */
 static constexpr float FIGHTER_ATTACK_GAP = 0.75f;
@@ -45,7 +46,7 @@ typedef struct FighterMoves {
     bool swimming;  /* a jump that ends here ends in a splash */
     float stride;   /* the share of a stride that the step covers, 0 for a fighter that does not walk */
     bool shooting;
-    uint32_t seen;  /* the foes in view, one bit each */
+    Com_SeatMask seen; /* the foes in view */
     float draw;     /* a random number from 0 up to 1 */
 } FighterMoves;
 

@@ -6,8 +6,8 @@
 
 #include "motech/state.h"
 
-/** The places of the four numbers that a table of the cartridge keeps in its match. */
-enum { AT_JUDGED = 0, AT_SIDES = 4, AT_PEOPLE = 8, AT_TOGETHER = 12 };
+/** The places of the four numbers that a table of the cartridge keeps in its match. The last two have a bit for each seat. */
+enum { AT_JUDGED = 0, AT_SIDES = 4, AT_PEOPLE = 8, AT_TOGETHER = AT_PEOPLE + sizeof(Com_SeatMask) };
 
 /**
  * Tells whether teams play the match. The people choose theirs after the start, so the table says it and not the seats.
@@ -44,7 +44,7 @@ static uint32_t side_count(const MoTechGameMatch *match) {
  * @return True when it does.
  */
 static bool together(const MoTechGameMatch *match, uint32_t seat) {
-    return (motech_state_get_u32(&match->bytes[AT_TOGETHER]) & (UINT32_C(1) << seat)) != 0;
+    return Com_SeatIn(motech_state_get_u64(&match->bytes[AT_TOGETHER]), (int)seat);
 }
 
 /**
@@ -98,7 +98,7 @@ static int32_t total_of(const MoTechGameMatch *match, uint32_t side) {
  */
 static bool is_people(const MoTechGameMatch *match, uint32_t side) {
     if (!by_teams(match)) {
-        return (motech_state_get_u32(&match->bytes[AT_PEOPLE]) & (UINT32_C(1) << side)) != 0;
+        return Com_SeatIn(motech_state_get_u64(&match->bytes[AT_PEOPLE]), (int)side);
     }
     uint32_t first = 0;
     while (first < match->seat_count && !present(match, first)) {
@@ -173,9 +173,9 @@ static void end_match(MoTechGameMatch *match, uint32_t side, uint32_t rule) {
  * @param sides Who may.
  * @param people The seats of the people.
  */
-void Cartridge_SetSides(MoTechGameMatch *match, CartridgeSides sides, uint32_t people) {
+void Cartridge_SetSides(MoTechGameMatch *match, CartridgeSides sides, Com_SeatMask people) {
     motech_state_put_u32(&match->bytes[AT_SIDES], sides);
-    motech_state_put_u32(&match->bytes[AT_PEOPLE], people);
+    motech_state_put_u64(&match->bytes[AT_PEOPLE], people);
 }
 
 /**
@@ -183,8 +183,8 @@ void Cartridge_SetSides(MoTechGameMatch *match, CartridgeSides sides, uint32_t p
  * @param match The match.
  * @param seats One bit for each seat.
  */
-void Cartridge_SetTogether(MoTechGameMatch *match, uint32_t seats) {
-    motech_state_put_u32(&match->bytes[AT_TOGETHER], seats);
+void Cartridge_SetTogether(MoTechGameMatch *match, Com_SeatMask seats) {
+    motech_state_put_u64(&match->bytes[AT_TOGETHER], seats);
 }
 
 /**

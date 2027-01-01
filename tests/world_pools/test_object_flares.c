@@ -7,14 +7,15 @@
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
 #include "COMMON/WORLD.H"
+#include "qcommon/com_seat.h"
 #include "test_check.h"
 
 #include <string.h>
 
 extern void Gsky_DrawObjectFlares(GameplayCamera *view);
 
-/* A view sees a particle by the flag 8 shifted by its index. */
-enum { VIEW = 1, SEEN = 16, SEEN_BY_OTHER = 8, SPRITES = 7, PARTICLES = 5 };
+/* A view sees a particle by the bit of its index, which every view of a full match has. */
+enum { SPRITES = 7, PARTICLES = 5 };
 
 Shared_World g_world;
 s32 g_hudReferenceViewportWidth = 320;
@@ -49,25 +50,28 @@ void OnScreen_DrawFlareSpriteNative(s32 resource, s16, s16, f32, f32, const u8 e
     alphas[sprites++] = env[3];
 }
 
-static void place(int index, struct EffectEntry *effect, int flags, float alpha)
+static void place(int index, struct EffectEntry *effect, Com_SeatMask seen, float alpha)
 {
     particles[index].desc = effect;
-    particles[index].flags = flags;
+    particles[index].seenBy = seen;
     particles[index].alpha = alpha;
     particles[index].groupNext = index + 1 < PARTICLES ? &particles[index + 1] : nullptr;
 }
 
-int main(void)
+static void check_view(int index)
 {
-    view.index = VIEW;
+    const Com_SeatMask seen = Com_SeatBit(index), seen_by_other = Com_SeatBit((index + 1) % COM_SEAT_MAX);
+    projections = sprites = 0;
+    view.index = index;
+    g_world.batchSlotPool.groups.head = nullptr;
     Gsky_DrawObjectFlares(&view);
     Test_Check(sprites == 0, "an empty draw list draws no flare");
 
-    place(0, &dull, SEEN, 255.0f);
-    place(1, &flaring, SEEN, 255.0f);
-    place(2, &flaring, SEEN_BY_OTHER, 255.0f);
-    place(3, &flaring, SEEN, 0.0f);
-    place(4, &flaring, SEEN + SEEN_BY_OTHER, 127.5f);
+    place(0, &dull, seen, 255.0f);
+    place(1, &flaring, seen, 255.0f);
+    place(2, &flaring, seen_by_other, 255.0f);
+    place(3, &flaring, seen, 0.0f);
+    place(4, &flaring, seen | seen_by_other, 127.5f);
     g_world.batchSlotPool.groups.head = particles;
     Gsky_DrawObjectFlares(&view);
     Test_Check(projections == 3 && projected[0] == &particles[1].inst.pos && projected[1] == &particles[3].inst.pos &&
@@ -77,6 +81,12 @@ int main(void)
     /* The source is 80 of 200 units off the middle, so a full flare keeps six tenths of its sprites' alpha. */
     Test_Check(alphas[0] >= 59 && alphas[0] <= 60, "an opaque particle flares in full");
     Test_Check(alphas[SPRITES] >= 29 && alphas[SPRITES] <= 30, "a half clear particle flares half as bright");
+}
+
+int main(void)
+{
+    for (int index = 0; index < COM_SEAT_MAX; index++)
+        check_view(index);
     puts("object_flares: ok");
     return 0;
 }

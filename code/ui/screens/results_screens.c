@@ -44,7 +44,7 @@ enum { WORDS_NAME, WORDS_TITLE, WORDS_FRAGS, WORDS_DEATHS, WORDS_FIRST, WORDS_SE
 
 /** Children of a page: the glass, the headings, the players, the lines, the two lines of a trial, the save line, the level
  * name and the actions. */
-enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_MAX_SEATS + 1 + 2 + 1 + 1 + 1, RESULTS_ACTIONS = 3 };
+enum { RESULTS_MAX_CHILDREN = 1 + 1 + RESULTS_TABLE_MOST + 1 + 2 + 1 + 1 + 1, RESULTS_ACTIONS = 3 };
 
 /** Room of one cell's words, with the literal mark before them, and of a picture's key as UI_PortraitKey writes it. */
 enum { RESULTS_WORDS_CAPACITY = RESULTS_TITLE_CAPACITY + 1, RESULTS_KEY_CAPACITY = 16 };
@@ -110,10 +110,10 @@ static const MwuiNode k_trial_lines[] = {TABLE_LINE(137, TRIAL_LINE_H), TABLE_LI
 static ResultsView s_view;
 static char s_level_text[RESULTS_LEVEL_CAPACITY];
 static char s_unlock_text[RESULTS_REWARD_CAPACITY];
-static char s_words[RESULTS_MAX_SEATS][WORDS_COUNT][RESULTS_WORDS_CAPACITY];
-static char s_portrait_keys[RESULTS_MAX_SEATS][RESULTS_KEY_CAPACITY];
-static char s_badge_keys[RESULTS_MAX_SEATS][RESULTS_KEY_CAPACITY];
-static char s_medal_keys[RESULTS_MAX_SEATS][RESULTS_MAX_MEDALS][RESULTS_KEY_CAPACITY];
+static char s_words[RESULTS_TABLE_MOST][WORDS_COUNT][RESULTS_WORDS_CAPACITY];
+static char s_portrait_keys[RESULTS_TABLE_MOST][RESULTS_KEY_CAPACITY];
+static char s_badge_keys[RESULTS_TABLE_MOST][RESULTS_KEY_CAPACITY];
+static char s_medal_keys[RESULTS_TABLE_MOST][RESULTS_MAX_MEDALS][RESULTS_KEY_CAPACITY];
 
 /** Text keys of the last two headings by goal. */
 static const char *const k_goal_headings[RESULTS_GOAL_COUNT][2] = {
@@ -198,12 +198,12 @@ static MwuiNode picture_cell(char out[RESULTS_KEY_CAPACITY], int record, int alp
 
 /**
  * Builds the team cell of a seat: its badge, or an empty cell for a seat of no team.
- * @param index The seat.
+ * @param index The row.
+ * @param team The team of the seat.
  * @param cells The box.
  * @return The cell.
  */
-static MwuiNode team_cell(int index, MwuiCells cells) {
-    const int team = s_view.seat[index].team;
+static MwuiNode team_cell(int index, int team, MwuiCells cells) {
     if (team == RESULTS_TEAM_NONE) {
         return (MwuiNode){.kind = MWUI_SPACER, .cells = cells};
     }
@@ -212,13 +212,13 @@ static MwuiNode team_cell(int index, MwuiCells cells) {
 
 /**
  * Builds the medal cell of a seat: its new medals and under them its new awards, or an empty cell for a seat without one.
- * @param index The seat.
+ * @param index The row.
+ * @param seat The seat.
  * @param cells The box.
  * @return The cell.
  */
-static MwuiNode medal_cell(int index, MwuiCells cells) {
-    static MwuiNode pictures[RESULTS_MAX_SEATS][RESULTS_MAX_MEDALS];
-    const ResultsSeat *seat = &s_view.seat[index];
+static MwuiNode medal_cell(int index, const ResultsSeat *seat, MwuiCells cells) {
+    static MwuiNode pictures[RESULTS_TABLE_MOST][RESULTS_MAX_MEDALS];
     const int count = seat->medals + seat->awards;
     if (count == 0) {
         return (MwuiNode){.kind = MWUI_SPACER, .cells = cells};
@@ -316,17 +316,19 @@ static MwuiNode heading_row(void) {
 }
 
 /**
- * Builds the table row of a seat. The name and every value share one line height, so they all draw at one size whatever the
+ * Builds a row of the table. The name and every value share one line height, so they all draw at one size whatever the
  * height of the row. A table of more players than TABLE_ROWS packs its rows closer.
- * @param index The seat.
+ * @param index The row.
+ * @param place The place of the seat in the snapshot.
+ * @param rows How many rows the table has.
  * @return The row.
  */
-static MwuiNode seat_row(int index) {
-    static MwuiNode cells[RESULTS_MAX_SEATS][CELL_COUNT];
-    const ResultsSeat *seat = &s_view.seat[index];
+static MwuiNode seat_row(int index, int place, int rows) {
+    static MwuiNode cells[RESULTS_TABLE_MOST][CELL_COUNT];
+    const ResultsSeat *seat = &s_view.seat[place];
     MwuiNode *cell = cells[index];
     char(*words)[RESULTS_WORDS_CAPACITY] = s_words[index];
-    const float pitch = TABLE_H / (float)(s_view.seats > TABLE_ROWS ? s_view.seats : TABLE_ROWS);
+    const float pitch = TABLE_H / (float)(rows > TABLE_ROWS ? rows : TABLE_ROWS);
     const float top = TABLE_Y + (float)index * pitch, height = 0.97f * pitch;
     const float line_h = fminf(VALUE_H, 0.6f * pitch), title_h = fminf(SMALL_H, 0.36f * pitch);
     const float title_y = top + height - title_h, line_y = title_y - line_h;
@@ -345,14 +347,14 @@ static MwuiNode seat_row(int index) {
     cell[CELL_DEATHS] = value_label(literal_number(words[WORDS_DEATHS], seat->deaths, ""), MWUI_ALIGN_CENTRE,
                                     line[CELL_DEATHS]);
     cell[CELL_FIRST] = s_view.goal == RESULTS_GOAL_FLAGS
-                           ? team_cell(index, whole[CELL_FIRST])
+                           ? team_cell(index, seat->team, whole[CELL_FIRST])
                            : value_label(literal_number(words[WORDS_FIRST], seat->hit_percent, "%"), MWUI_ALIGN_RIGHT,
                                          line[CELL_FIRST]);
     cell[CELL_SECOND] = s_view.goal == RESULTS_GOAL_TEAM_FRAGS
-                            ? team_cell(index, whole[CELL_SECOND])
+                            ? team_cell(index, seat->team, whole[CELL_SECOND])
                             : value_label(literal_number(words[WORDS_SECOND], seat->objective, ""), MWUI_ALIGN_CENTRE,
                                           line[CELL_SECOND]);
-    cell[CELL_MEDALS] = medal_cell(index, whole[CELL_MEDALS]);
+    cell[CELL_MEDALS] = medal_cell(index, seat, whole[CELL_MEDALS]);
     return (MwuiNode){.kind = MWUI_PAGE, .children = cell, .child_count = CELL_COUNT};
 }
 
@@ -410,6 +412,27 @@ static const MwuiNode *page_finish(MwuiNode *children, int count, const MwuiNode
 }
 
 /**
+ * Picks the places the table shows: all of them while it has the rows, else the best, and in the last rows the people of this
+ * machine who rank below.
+ * @param places Receives the places, the best first.
+ * @return How many rows there are.
+ */
+static int places_shown(int places[RESULTS_TABLE_MOST]) {
+    const int rows = s_view.seats < RESULTS_TABLE_MOST ? s_view.seats : RESULTS_TABLE_MOST;
+    int best = rows, last = rows;
+    for (int place = s_view.seats - 1; place >= best; place--) {
+        if (s_view.person[place]) {
+            places[--last] = place;
+            best--;
+        }
+    }
+    for (int i = 0; i < last; i++) {
+        places[i] = i;
+    }
+    return rows;
+}
+
+/**
  * Starts a page from the snapshot: the glass, the headings and the rows of its players.
  * @param children Receives the children.
  * @return How many there are, or 0 for a snapshot the page cannot show, which is then forgotten.
@@ -423,8 +446,10 @@ static int page_start(MwuiNode *children) {
     }
     children[count++] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_glass)};
     children[count++] = heading_row();
-    for (int i = 0; i < s_view.seats; i++) {
-        children[count++] = seat_row(i);
+    int places[RESULTS_TABLE_MOST];
+    const int rows = places_shown(places);
+    for (int i = 0; i < rows; i++) {
+        children[count++] = seat_row(i, places[i], rows);
     }
     return count;
 }

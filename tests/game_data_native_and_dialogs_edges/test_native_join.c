@@ -100,7 +100,7 @@ static void check_outside_indices(void) {
                    Join_GetJoinRankThreshold(1, INT_MAX) == 0,
                "a level outside the table has no threshold");
     Test_Check(Join_GetJoinRankThreshold(5, 4) == 100 && Join_GetJoinRankThreshold(6, 4) == 120 &&
-                   Join_GetJoinRankThreshold(JOIN_REQUESTS, 4) == 320 && Join_GetJoinRankThreshold(6, 0) == 30,
+                   Join_GetJoinRankThreshold(JOIN_REQUESTS, 4) == 20 * JOIN_REQUESTS && Join_GetJoinRankThreshold(6, 0) == 30,
                "more than five bots spend the last column again");
 }
 

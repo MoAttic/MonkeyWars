@@ -430,14 +430,14 @@ static void most_warriors(void) {
     for (size_t i = 0; i < sizeof mosts / sizeof mosts[0]; i++) {
         s_most = mosts[i];
         enter(PLAYER_FLOW_MATCH);
-        for (int turn = 0; turn < 40; turn++) {
+        for (int turn = 0; turn < COM_SEAT_MAX + 8; turn++) {
             act(MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1);
         }
         const int most = mosts[i] < IN_PLAYERS ? mosts[i] : IN_PLAYERS;
         Test_Check(choice->count.humans == most, "the humans stop at the pads or at the most warriors");
         act(MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, -1);
         press(HEADCOUNT_ID_HUMANS);
-        for (int turn = 0; turn < 40; turn++) {
+        for (int turn = 0; turn < COM_SEAT_MAX + 8; turn++) {
             act(MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, 1);
         }
         Test_Check(choice->count.bots == mosts[i] - most + 1, "and the bots fill the rest");

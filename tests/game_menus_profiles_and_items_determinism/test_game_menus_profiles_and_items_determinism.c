@@ -612,7 +612,7 @@ static void case_random_teams(void) {
             g_gameSettings.playerSettings[i].character = 1;
         }
         for (int join = 0; join <= COM_SEAT_MAX; join++) {
-            u8 request[3] = {(u8)(join == 2 ? 20 : join + 1), (u8)(join % 4), (u8)(join % 5)};
+            u8 request[3] = {(u8)(join == 2 ? 20 : join % 16 + 1), (u8)(join % 4), (u8)(join % 5)};
             const s32 slot = Random_AddStageOpponent(request);
             MIX(slot);
             Test_Check((slot < 0) == (join == COM_SEAT_MAX), "every seat is taken and no more");

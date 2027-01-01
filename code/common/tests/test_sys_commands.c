@@ -258,7 +258,7 @@ static bool fake_show_slot(void *context, int slot, char *err, size_t err_size) 
 }
 
 /**
- * The view commands say when no game or match runs, step both ways, name a slot from 1 to 8 and refuse every other word.
+ * The view commands say when no game or match runs, step both ways, name a slot from 1 to the last seat and refuse every other word.
  *
  * @param engine The engine, with no command of its own registered.
  * @param hooks Hooks with no view call.
@@ -292,13 +292,13 @@ static void check_view_commands(MoTechEngine *engine, const SysCommandHooks *hoo
                    !strcmp(last, "usage: view_next"),
                "view_next takes no argument");
     Test_Check(motech_console_exec(console, "view_slot 1") == MOTECH_OK && view_slot == 0 &&
-                   motech_console_exec(console, "view_slot 16") == MOTECH_OK && view_slot == 15 && view_slots == 2,
+                   motech_console_exec(console, "view_slot 64") == MOTECH_OK && view_slot == 63 && view_slots == 2,
                "view_slot counts from one");
-    static const char *const bad[] = {"view_slot", "view_slot 0", "view_slot 17", "view_slot two", "view_slot 1 2"};
+    static const char *const bad[] = {"view_slot", "view_slot 0", "view_slot 65", "view_slot two", "view_slot 1 2"};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; ++i) {
         last[0] = '\0';
         Test_Check(motech_console_exec(console, bad[i]) == MOTECH_OK && view_slots == 2 &&
-                       !strcmp(last, "usage: view_slot <1-16>"),
+                       !strcmp(last, "usage: view_slot <1-64>"),
                    "view_slot refuses every other word");
     }
     Sys_CommandsUnregister(engine);

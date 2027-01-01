@@ -32,8 +32,9 @@ enum { PAGE_NODES = STEEL_SQUARE_NODES + STEEL_SLOT_NODES * COM_SEAT_MAX + OTHER
 /** The room of a full row of slots and the gap between two of them, in pixels of the reference window. */
 static constexpr float ROW_WIDE = 984.0f, SLOT_GAP = 15.0f;
 
-/** The slots with which a row reaches the whole room of a line, and the most slots of a line. */
-enum { ROW_GROWS = 4, ROW_COLUMNS = 8 };
+/** The slots with which a row reaches the whole room of a line, the slots of a full line, and the lines of a row of bots that one
+ * line does not hold. A row of more than two full lines makes the slots of both slimmer. */
+enum { ROW_GROWS = 4, ROW_COLUMNS = 8, ROW_LINES = 2 };
 
 /** The rows of cells between the top of the row that turns and its slots. */
 static constexpr float ROW_CLEAR = 2.0f;
@@ -48,8 +49,8 @@ typedef struct RowLook {
 
 /** The people have one look. The bots have one of a single line and one of two, for more than a line holds. */
 static const RowLook k_humans_look = {8, 24, {66, 0}};
-static const RowLook k_bots_looks[] = {{8, 24, {110, 0}}, {16, 17, {110, 130}}};
-static_assert(COM_SEAT_LOCAL_MAX == 8 && COM_SEAT_MAX == 16, "the looks have a slot for every person and for every seat");
+static const RowLook k_bots_looks[] = {{8, 24, {110, 0}}, {COM_SEAT_MAX, 17, {110, 130}}};
+static_assert(COM_SEAT_LOCAL_MAX <= ROW_COLUMNS, "one line has a slot for every person");
 
 /** The page being built. It stays until the next build. */
 typedef struct Page {
@@ -138,20 +139,23 @@ static void add_slot(MwuiCells cells, const SteelSlot *kind) {
 
 /**
  * Appends a row of warriors, whose lines each stand in the middle of the page. It grows to the whole room of a line with slots of one
- * width, and past that it fills the room with slimmer slots until a line is full.
+ * width, and past that it fills the room with slimmer slots until a line is full. More than all lines hold share them evenly.
  * @param look How it stands.
  * @param kind Who is in it.
  * @param count How many.
  */
 static void add_row(const RowLook *look, const SteelSlot *kind, int count) {
+    const int shared = (count + ROW_LINES - 1) / ROW_LINES;
+    const int full = shared > ROW_COLUMNS ? shared : ROW_COLUMNS;
     const int grown = count > ROW_GROWS ? count : ROW_GROWS;
-    const int across = grown < ROW_COLUMNS ? grown : ROW_COLUMNS;
-    const float pitch = (ROW_WIDE + SLOT_GAP) / (float)across;
+    const int across = grown < full ? grown : full;
+    const float gap = SLOT_GAP * (float)ROW_COLUMNS / (float)full;
+    const float pitch = (ROW_WIDE + gap) / (float)across;
     for (int i = 0; i < count; i++) {
-        const int line = i / ROW_COLUMNS, left_over = count - line * ROW_COLUMNS;
-        const int in_line = left_over < ROW_COLUMNS ? left_over : ROW_COLUMNS;
-        const float left = STEEL_MIDDLE + pitch * ((float)(i % ROW_COLUMNS) - 0.5f * (float)in_line) + 0.5f * SLOT_GAP;
-        MwuiCells cells = Steel_Px(left, 0.0f, left + pitch - SLOT_GAP, 0.0f);
+        const int line = i / full, left_over = count - line * full;
+        const int in_line = left_over < full ? left_over : full;
+        const float left = STEEL_MIDDLE + pitch * ((float)(i % full) - 0.5f * (float)in_line) + 0.5f * gap;
+        MwuiCells cells = Steel_Px(left, 0.0f, left + pitch - gap, 0.0f);
         cells.y = (float)look->top[line];
         cells.h = (float)look->high;
         add_slot(cells, kind);

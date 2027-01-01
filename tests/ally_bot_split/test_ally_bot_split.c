@@ -23,7 +23,7 @@ extern CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *te
 
 /** The sides of a match, and the play mode of a match that is no Trial. */
 enum { PEOPLE = 0, OPPONENTS = 1, MODE_MATCH = 0 };
-#define SEAT(number) (1U << (unsigned)(number))
+#define SEAT(number) Com_SeatBit(number)
 
 static MoTechCvarRegistry *s_cvars;
 
@@ -45,10 +45,10 @@ static void add_bot(int seat, int side, TrialPartner partner) {
 }
 
 /** Gives the seats that are watched, one bit each. */
-static uint32_t watched(void) {
-    uint32_t seats = 0;
+static Com_SeatMask watched(void) {
+    Com_SeatMask seats = 0;
     for (int i = 0; i < COM_SEAT_MAX; i++) {
-        seats |= g_gameSettings.playerSettings[i].watched ? SEAT(i) : 0U;
+        seats |= g_gameSettings.playerSettings[i].watched ? SEAT(i) : 0;
     }
     return seats;
 }
@@ -58,7 +58,7 @@ static void ask(const char *count) {
 }
 
 /** Starts the match that is seated and gives the seats that are watched. */
-static uint32_t started(const char *count) {
+static Com_SeatMask started(const char *count) {
     ask(count);
     TrialsFlow_ViewPartners();
     return watched();
@@ -93,7 +93,11 @@ static void run_allies(void) {
 }
 
 static void team_mates(void) {
-    enum { EVERY_BOT = 0xFFFE };
+    const Com_SeatMask every_bot = Com_SeatsFirst(COM_SEAT_MAX) & ~SEAT(0);
+    Com_SeatMask mates = 0;
+    for (int i = 2; i < COM_SEAT_MAX; i += 2) {
+        mates |= SEAT(i);
+    }
     open_match(MODE_MATCH, true);
     for (int i = 1; i < COM_SEAT_MAX; i++) {
         add_bot(i, i % 2 ? OPPONENTS : PEOPLE, PARTNER_NONE);
@@ -101,16 +105,16 @@ static void team_mates(void) {
     Test_Check(started("0") == 0, "no count, no view");
     Test_Check(started("1") == SEAT(6), "the first team mate to join has the one view");
     Test_Check(started("3") == (SEAT(6) | SEAT(4) | SEAT(2)), "more follow in the order they join");
-    Test_Check(started("16") == 0x5554, "every team mate has a view, and no opponent has");
+    Test_Check(started(COM_SEAT_MAX_TEXT) == mates, "every team mate has a view, and no opponent has");
     g_gameSettings.playerSettings[1].locked = 0;
     g_gameSettings.playerSettings[1].rank = OPPONENTS;
-    Test_Check(started("16") == 0xFFFC, "with a person on each team every bot is beside one");
+    Test_Check(started(COM_SEAT_MAX_TEXT) == (every_bot & ~SEAT(1)), "with a person on each team every bot is beside one");
     g_gameSettings.playerSettings[1].locked = 1;
     for (int i = 1; i < COM_SEAT_MAX; i++) {
         g_gameSettings.playerSettings[i].rank = PEOPLE;
     }
-    Test_Check(started("10") == 0x07FE, "ten of fifteen team mates have a view");
-    Test_Check(started("16") == EVERY_BOT, "and at most every seat");
+    Test_Check(started("10") == 0x07FE, "ten of the team mates have a view");
+    Test_Check(started(COM_SEAT_MAX_TEXT) == every_bot, "and at most every seat");
 }
 
 static void left_alone(void) {

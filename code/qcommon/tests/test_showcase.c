@@ -73,7 +73,7 @@ static void check_title(void) {
  * @param steps The steps asked for.
  * @return The seat.
  */
-static int after(uint32_t seats, int current, int steps) {
+static int after(Com_SeatMask seats, int current, int steps) {
     Com_ViewAsk ask = {0};
     Com_ViewAskStep(&ask, steps);
     return Com_ViewAskPick(seats, current, &ask);
@@ -89,6 +89,10 @@ static void check_seats(void) {
     check(after((1U << 31U) | 1U, 0, 1) == 31 && after((1U << 31U) | 1U, 0, -1) == 31 &&
               after((1U << 31U) | 1U, 31, 1) == 0,
           "the highest seat is found both ways");
+    for (int last = 31; last < COM_SEAT_MAX; last += 1) {
+        const Com_SeatMask ends = Com_SeatBit(last) | 1U;
+        check(after(ends, 0, 1) == last && after(ends, 0, -1) == last && after(ends, last, 1) == 0, "so is every seat past 32");
+    }
     check(after(0, 2, 1) == -1 && after(1U << 3U, 2, 1) == -1, "a view on no seat goes nowhere");
 }
 
@@ -106,7 +110,7 @@ static void check_asks(void) {
     check(Com_ViewAsked(&ask) && Com_ViewAskPick(seats, 1, &ask) == 5, "a seat replaces the steps before it");
     Com_ViewAskStep(&ask, 1);
     check(Com_ViewAskPick(seats, 2, &ask) == 1, "and the steps after it count from it");
-    static const int absent[] = {-1, 0, 4, 32, 1000};
+    static const int absent[] = {-1, 0, 4, 32, 63, 64, 1000};
     for (size_t i = 0; i < sizeof absent / sizeof absent[0]; ++i) {
         Com_ViewAskSeat(&ask, absent[i]);
         check(Com_ViewAsked(&ask) && Com_ViewAskPick(seats, 1, &ask) == -1, "a seat with no bot is refused");

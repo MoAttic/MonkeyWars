@@ -46,7 +46,7 @@ s32 g_sessionUpdateResetFlag;
 int g_sessionUpdateCount;
 int g_gameModeTransitionFrames;
 int g_playerHitCounts[COM_SEAT_MAX];
-int g_playerCountedShots[28];
+int g_playerCountedShots[COM_SEAT_MAX];
 float g_respawnPlayerInitialFade = 1.0f;
 float g_respawnPlayerInitialBob = 60.0f;
 unsigned int g_gameLoopFrameCount;

@@ -121,7 +121,7 @@ static void refused_lines(Digest *digest) {
         {"--runner", "menus", "--runner-steps", "start nonsense"},
         {"--runner", "menus", "--runner-arena", "nowhere"},
         {"--runner", "menus", "--runner-bots", "1"},
-        {"--runner", "menus", "--runner-viewports", "17"},
+        {"--runner", "menus", "--runner-viewports", "65"},
     };
     for (size_t i = 0; i < sizeof lines / sizeof lines[0]; ++i) {
         size_t count = 0;
@@ -153,7 +153,9 @@ static void catalog_and_seeds(Digest *digest, const Cell *cell) {
     } seeds[] = {
         {"4", RUNNER_SEED_BOTS, 1},
         {"16", RUNNER_SEED_BOTS, 1},
-        {"17", RUNNER_SEED_BOTS, 0},
+        {"33", RUNNER_SEED_BOTS, 1},
+        {"64", RUNNER_SEED_BOTS, 1},
+        {"65", RUNNER_SEED_BOTS, 0},
         {"35", RUNNER_SEED_ARENA, 1},
         {"36", RUNNER_SEED_ARENA, 0},
         {"0,-,random,18", RUNNER_SEED_CHARACTERS, 1},

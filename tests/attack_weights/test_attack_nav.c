@@ -14,7 +14,7 @@
 #include <math.h>
 #include <string.h>
 
-enum { NODES = 90, LINKS = 100, ROOM = 64, TWO_WAY = 1, ONE_WAY = 2 };
+enum { NODES = 90, LINKS = 100, STAGE_LINKS = AI_CANDIDATE_SLOTS + 4, ROOM = 64, TWO_WAY = 1, ONE_WAY = 2 };
 
 s32 Portal_CollectDirectedNeighbors(CNavData *graph, s32 node, s32 preferred, s32 *out, s32 reverse);
 s32 Portal_CollectIncidentLinks(CNavData *graph, s32 node, s32 *partners, s32 *indices);
@@ -260,7 +260,7 @@ static void test_pickup_stage_room(void)
     static AiController selection;
 
     build_nodes(NODES);
-    for (int i = 1; i <= 20; ++i) link_nodes(0, i, 6);
+    for (int i = 1; i <= STAGE_LINKS; ++i) link_nodes(0, i, 6);
     selection.word1C0 = 0;
     selection.node1BC = AI_CANDIDATE_SLOTS;
     selection.mode = 1;

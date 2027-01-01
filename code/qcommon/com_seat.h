@@ -9,12 +9,14 @@
 #define COM_SEAT_H
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-/** The seats of a match, people and bots. Every table of seats, views and player records takes its length from this number.
- * It is a macro so that a help text can hold it, as COM_SEAT_MAX_TEXT. */
-#define COM_SEAT_MAX 16
+/** The seats of a match, people and bots. Every table of seats, views and player records takes its length from this number,
+ * which is as many participants as MoTech tells apart (MOTECH_PARTICIPANT_MAX, compared in com_seat.c). How many fight in one
+ * match is a choice of g_maxWarriors and net_max_players. It is a macro so that a help text can hold it, as COM_SEAT_MAX_TEXT. */
+#define COM_SEAT_MAX 64
 #define COM_SEAT_QUOTE(number) #number
 #define COM_SEAT_TEXT(number) COM_SEAT_QUOTE(number)
 #define COM_SEAT_MAX_TEXT COM_SEAT_TEXT(COM_SEAT_MAX)
@@ -24,6 +26,25 @@
 #define COM_SEAT_LOCAL_MAX 8
 #define COM_SEAT_LOCAL_MAX_TEXT COM_SEAT_TEXT(COM_SEAT_LOCAL_MAX)
 _Static_assert(COM_SEAT_LOCAL_MAX <= COM_SEAT_MAX, "every person of a machine has a seat in a match");
+
+/** Seats of a match, one bit for each. */
+typedef uint64_t Com_SeatMask;
+_Static_assert(COM_SEAT_MAX <= 8 * sizeof(Com_SeatMask), "every seat has a bit");
+
+/** Gives the bit of a seat, 0 to COM_SEAT_MAX - 1. */
+static inline Com_SeatMask Com_SeatBit(int seat) {
+    return (Com_SeatMask)1 << (unsigned)seat;
+}
+
+/** Tells whether a seat is one of the seats. Any other number is none. */
+static inline bool Com_SeatIn(Com_SeatMask seats, int seat) {
+    return seat >= 0 && seat < COM_SEAT_MAX && (seats & Com_SeatBit(seat)) != 0;
+}
+
+/** Gives the first seats, 0 to COM_SEAT_MAX of them. */
+static inline Com_SeatMask Com_SeatsFirst(int count) {
+    return count > 0 ? ~(Com_SeatMask)0 >> (unsigned)(8 * (int)sizeof(Com_SeatMask) - count) : 0;
+}
 
 enum { COM_SEAT_PROFILE_BYTES = 32, COM_SEAT_NO_DEVICE = -1 };
 

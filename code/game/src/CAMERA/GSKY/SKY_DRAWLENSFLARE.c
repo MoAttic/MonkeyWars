@@ -214,15 +214,15 @@ static inline void ProjectToScreen(GameplayCamera *view, CVector3 *point, f32 *s
     *screenY = value.y * (f32)downHalfHeight + (f32)halfHeight;
 }
 
-/* Draws a lens flare for every particle in the world's draw list that the view sees (flag bit 3 + view index) and whose
+/* Draws a lens flare for every particle in the world's draw list that the view sees and whose
  * effect sizes with its opacity, as bright as the particle's alpha (0..255). */
 void Gsky_DrawObjectFlares(GameplayCamera *view) {
     Shared_Particle *source;
     f32 x, y;
-    const u32 mask = 8U << (u32)view->index;
+    const u64 mask = (u64)1 << (u32)view->index;
 
     for (source = g_world.batchSlotPool.groups.head; source != 0; source = source->groupNext) {
-        if (((u32)source->flags & mask) && ((u32)source->desc->flags & (u32)PARTICLE_EFFECT_OPACITY_SIZE)) {
+        if ((source->seenBy & mask) != 0 && ((u32)source->desc->flags & (u32)PARTICLE_EFFECT_OPACITY_SIZE)) {
             ProjectToScreen(view, &source->inst.pos, &x, &y);
             Sky_DrawLensFlare(view, x, y, source->alpha * (1.0f / 255.0f), 0, 0);
         }

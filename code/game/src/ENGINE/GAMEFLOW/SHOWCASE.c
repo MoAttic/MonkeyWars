@@ -100,12 +100,12 @@ static const char *pass_view(const Com_ViewAsk *ask) {
     SharedPlayer *const holder = view_holder();
     if (!holder)
         return "no camera follows a bot";
-    uint32_t seats = 0;
+    Com_SeatMask seats = 0;
     for (SharedPlayer *player = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; player;
          player = (SharedPlayer *)player->next) {
         const bool free_to_show = player == holder || !player->view;
         if (player->computerControlled && free_to_show)
-            seats |= 1U << (unsigned)slot_of(player);
+            seats |= Com_SeatBit(slot_of(player));
     }
     const int slot = Com_ViewAskPick(seats, slot_of(holder), ask);
     if (slot < 0)

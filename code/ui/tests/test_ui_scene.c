@@ -2848,7 +2848,7 @@ static void check_results_frame(const MwuiTheme *theme, const UI_Assets *assets,
 static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
 {
     const UI_Font *font = UI_AssetsFont(assets);
-    for (g_results_seats = 1; g_results_seats <= RESULTS_MAX_SEATS; ++g_results_seats) {
+    for (g_results_seats = 1; g_results_seats <= RESULTS_TABLE_MOST; ++g_results_seats) {
         UI_ScreenReset();
         UI_SceneClearAll();
         Test_Check(UI_ScreenOpen(RESULTS_OWNER_RESULTS) == MOTECH_OK, "the match results open");

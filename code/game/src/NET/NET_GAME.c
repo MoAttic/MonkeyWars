@@ -536,7 +536,7 @@ static int world_correct(void *self, MoTechParticipantId fighter, uint64_t tick,
 
 static uint64_t world_fighters(void *self) {
     (void)self;
-    return (UINT64_C(1) << s_players) - 1;
+    return Com_SeatsFirst((int)s_players);
 }
 
 static uint32_t world_views(void *self) {

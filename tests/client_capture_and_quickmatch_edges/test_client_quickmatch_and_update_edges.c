@@ -75,8 +75,8 @@ static void skills_and_arenas(void) {
             for (int i = 0; i < CL_QUICK_WEAPON_BYTES; ++i)
                 Test_Check(setup.weapons[i] == 1, "every weapon on");
             for (int i = 0; i < CL_QUICK_COMBATANTS; ++i)
-                for (int k = 0; k < i; ++k)
-                    Test_Check(setup.characters[i] != setup.characters[k], "no character twice");
+                for (int k = i - i % CL_QUICK_CHARACTER_ROSTER; k < i; ++k)
+                    Test_Check(setup.characters[i] != setup.characters[k], "no character again before all of them came");
         }
 }
 

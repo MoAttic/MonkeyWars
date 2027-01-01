@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "com_showcase.h"
 
-enum { TITLE_HOLD_SECONDS = 3, TITLE_OPAQUE = 255, SEAT_BITS = 32 };
+enum { TITLE_HOLD_SECONDS = 3, TITLE_OPAQUE = 255 };
 
 int Com_ShowcaseTitleAlpha(const Com_Showcase *clock, uint32_t frames_per_second) {
     const uint32_t hold = TITLE_HOLD_SECONDS * frames_per_second;
@@ -48,29 +48,19 @@ bool Com_ViewAsked(const Com_ViewAsk *ask) {
     return ask->seated || ask->steps != 0;
 }
 
-/**
- * Tells whether a seat is one of the seats.
- * @param seats One bit for every seat.
- * @param seat Any number.
- * @return True for a seat with its bit set.
- */
-static bool has_seat(uint32_t seats, int seat) {
-    return seat >= 0 && seat < SEAT_BITS && (seats & (1U << (unsigned)seat)) != 0;
-}
-
-int Com_ViewAskPick(uint32_t seats, int current, const Com_ViewAsk *ask) {
+int Com_ViewAskPick(Com_SeatMask seats, int current, const Com_ViewAsk *ask) {
     int seat = ask->seated ? ask->seat : current;
-    if (!has_seat(seats, current) || !has_seat(seats, seat))
+    if (!Com_SeatIn(seats, current) || !Com_SeatIn(seats, seat))
         return -1;
     int count = 0;
-    for (uint32_t left = seats; left; left &= left - 1U)
+    for (Com_SeatMask left = seats; left; left &= left - 1U)
         ++count;
-    const int direction = ask->steps < 0 ? SEAT_BITS - 1 : 1;
+    const int direction = ask->steps < 0 ? COM_SEAT_MAX - 1 : 1;
     const int rest = ask->steps % count; /* a full round ends where it began */
     for (int step = rest < 0 ? -rest : rest; step > 0; --step) {
         do {
-            seat = (seat + direction) % SEAT_BITS;
-        } while (!has_seat(seats, seat));
+            seat = (seat + direction) % COM_SEAT_MAX;
+        } while (!Com_SeatIn(seats, seat));
     }
     return seat;
 }

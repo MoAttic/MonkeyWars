@@ -117,7 +117,7 @@ static void check_both(void) {
 /** A foe is spotted once as it comes into view, another one anew, and all of it within one cooldown. */
 static void check_sight(void) {
     static constexpr FighterLines always = {.spot = {.chance = 1.0f}}, rare = {.spot = {.chance = 1.0f, .cooldown = 8.0f}};
-    const FighterMoves none = {0}, one = {.seen = 1u}, both = {.seen = 1u | 1u << (FIGHTER_FOES - 1u)};
+    const FighterMoves none = {0}, one = {.seen = 1u}, both = {.seen = Com_SeatBit(0) | Com_SeatBit(FIGHTER_FOES - 1)};
     FighterVoice voice = {0};
     CHECK(count(&voice, one, &SILENT, 1.0f, ~0u) == 0); /* a fighter without a line */
     voice = (FighterVoice){0};

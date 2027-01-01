@@ -21,7 +21,7 @@ static const HeadcountLimits k_few_bots = {.min_humans = 1, .max_humans = 4, .ma
 
 /** The most people one machine seats, in a full match. */
 static const HeadcountLimits k_most_humans = {
-    .max_humans = COM_SEAT_LOCAL_MAX, .max_bots = COM_SEAT_MAX, .min_total = 2, .max_total = COM_SEAT_MAX};
+    .max_humans = COM_SEAT_LOCAL_MAX, .max_bots = 16, .min_total = 2, .max_total = 16};
 
 /** The screen as it registers. */
 static UI_ScreenDef s_def;
@@ -139,7 +139,7 @@ static void check_rules(void) {
 
 /* ---- the screen -------------------------------------------------------------------------------------------------- */
 
-static MwuiBox s_boxes[160];
+static MwuiBox s_boxes[MWUI_HIT_MAX_BOXES];
 static int s_box_count;
 
 /** Builds the screen and solves it in a window of 1080 lines. */
@@ -252,6 +252,13 @@ static const struct {
 } k_widths[] = {{234.75f, 234.75f}, {234.75f, 484.5f}, {234.75f, 734.25f}, {234.75f, 984.0f},
                 {184.8f, 984.0f},   {151.5f, 984.0f},  {127.714f, 984.0f}, {109.875f, 984.0f}};
 
+/** The width of a slot in a row of any length. Two lines hold more than 16, with slots and gaps that get slimmer alike. */
+static float slot_width(int in_row) {
+    const int line = (in_row + 1) / 2;
+    const float gap = 120.0f / (float)line;
+    return line > 8 ? (984.0f + gap) / (float)line - gap : k_widths[(in_row < 8 ? in_row : 8) - 1].slot;
+}
+
 /** Tells whether a box is so wide. The layout puts each edge on a whole pixel, so a width is off by less than one. */
 static bool wide(float x0, float x1, float want) {
     return fabsf(x1 - x0 - want) <= 1.0f;
@@ -271,7 +278,7 @@ static int check_slots(int humans, int bots) {
         }
         Test_Check(at.x0 >= 466.0f && at.x1 <= 1454.0f && at.y0 > 300.0f && at.y1 < 720.0f, "a slot stands between the arrows");
         const int in_row = slots < humans ? humans : bots;
-        Test_Check(in_row > 0 && wide(at.x0, at.x1, k_widths[(in_row < 8 ? in_row : 8) - 1].slot), "a slot is as wide as its row asks");
+        Test_Check(in_row > 0 && wide(at.x0, at.x1, slot_width(in_row)), "a slot is as wide as its row asks");
         const bool same_line = slots > 0 && at.y0 == before.y0;
         Test_Check(slots == 0 || (same_line ? at.x0 > before.x1 : at.y0 > before.y1), "and beside or under the one before");
         Test_Check(slots == 0 || same_line || centred((MwuiRect){from, 0.0f, before.x1, 0.0f}), "a line of slots stands in the middle");
@@ -472,6 +479,22 @@ static void check_every_picture(const HeadcountLimits *limits) {
     }
 }
 
+/** A match past 16: every bot has a slot between the arrows, on two lines at the heights of a match of 16. */
+static void check_crowds(void) {
+    static const int totals[] = {16, 17, 32, 33, 48, COM_SEAT_MAX};
+    for (size_t i = 0; i < sizeof totals / sizeof totals[0]; i++) {
+        const HeadcountLimits limits = Headcount_MatchLimits(totals[i]);
+        for (int humans = 0; humans <= limits.max_humans; humans += limits.max_humans) {
+            const int bots = totals[i] - humans;
+            Test_Check(open_on(&limits, (Headcount){humans, bots}, HEADCOUNT_STEP_BOTS) == HEADCOUNT_ID_BOTS, "a full match opens");
+            Test_Check(check_slots(humans, bots) == totals[i] && pictures(UI_ART_SKULL) == bots && pictures(UI_ART_FIGURE) == humans,
+                       "every warrior of a full match has a slot");
+            Test_Check(count_of(bots, "BOT") && !lit(UI_ART_ARROW_RIGHT, HEADCOUNT_ID_BOTS), "and there is no place for one more");
+            check_rows(HEADCOUNT_ID_BOTS, UI_ART_SKULL, count_of(bots, "BOT"));
+        }
+    }
+}
+
 /** What stands does not move when the bots appear, the humans turn dimmer, and CONTINUE stands over GO BACK apart from the counts. */
 static void check_steps(void) {
     const HeadcountLimits limits = Headcount_MatchLimits(4);
@@ -596,8 +619,8 @@ static void check_refusals(void) {
                                    {match, {3, 9}, HEADCOUNT_STEP_BOTS, false},
                                    {match, {1, 0}, HEADCOUNT_STEP_READY, true},
                                    {match, {1, 3}, HEADCOUNT_STEP_READY, false}, /* a screen that leads on is never ready */
-                                   {{.max_humans = 9, .max_bots = 40, .max_total = 40}, {9, 0}, HEADCOUNT_STEP_HUMANS, false},
-                                   {{.max_humans = 4, .max_bots = 40, .max_total = 40}, {1, COM_SEAT_MAX}, HEADCOUNT_STEP_BOTS, false}};
+                                   {{.max_humans = 9, .max_bots = 90, .max_total = 90}, {9, 0}, HEADCOUNT_STEP_HUMANS, false},
+                                   {{.max_humans = 4, .max_bots = 90, .max_total = 90}, {1, COM_SEAT_MAX}, HEADCOUNT_STEP_BOTS, false}};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         int focus = 0;
         *Headcount_Choice() = bad[i];
@@ -607,7 +630,7 @@ static void check_refusals(void) {
 }
 
 int main(void) {
-    const HeadcountLimits modes[] = {Headcount_MatchLimits(4), Headcount_MatchLimits(2), Headcount_MatchLimits(COM_SEAT_MAX),
+    const HeadcountLimits modes[] = {Headcount_MatchLimits(4), Headcount_MatchLimits(2), Headcount_MatchLimits(16),
                                      Headcount_TrialLimits(1), Headcount_TrialLimits(2), k_few_bots, k_most_humans};
     const HeadcountChoice *fresh = Headcount_Choice();
     Test_Check(fresh->count.humans == 1 && fresh->count.bots == 3 && Headcount_Fits(&fresh->limits, fresh->count) &&
@@ -625,6 +648,7 @@ int main(void) {
         check_every_count(&modes[i]);
         check_every_picture(&modes[i]);
     }
+    check_crowds();
     check_steps();
     check_entry();
     check_refusals();

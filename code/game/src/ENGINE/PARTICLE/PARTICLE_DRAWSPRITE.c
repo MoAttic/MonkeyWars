@@ -500,7 +500,7 @@ void Particle_DrawSprite(Shared_Particle *particle, GameplayCamera *view) {
         return;
     }
     if (fade_by_sight(particle, view)) {
-        particle->flags = (__typeof__(particle->flags))((u32)particle->flags | (8U << (u32)view->index));
+        particle->seenBy |= (u64)1 << (u32)view->index;
         particle->alpha = 255.0f;
         /* The flash of a gun is the brightest thing in the picture. */
         glow = R_ShotGlow(R_ShotFor(particle->inst.type), particle->life);

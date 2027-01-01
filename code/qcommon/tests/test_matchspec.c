@@ -53,7 +53,8 @@ static void refusals(void) {
     Test_Check(!Com_MatchParseSeats(NULL, Com_MatchCharacterFind, seats, "list", err, sizeof err) &&
                    !Com_MatchParseSeats("1", NULL, seats, "list", err, sizeof err) &&
                    !Com_MatchParseSeats("1", Com_MatchCharacterFind, NULL, "list", err, sizeof err) &&
-                   !Com_MatchParseSeats("1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17", Com_MatchCharacterFind, seats, "list", err, sizeof err) &&
+                   !Com_MatchParseSeats("1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,"
+                                         "1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1", Com_MatchCharacterFind, seats, "list", err, sizeof err) &&
                    !Com_MatchParseSeats("1,", Com_MatchCharacterFind, seats, "list", err, sizeof err) && seats[0] == 1,
                "a refused seat list changes nothing");
 
@@ -81,6 +82,7 @@ static void text_form(void) {
                    Com_MatchSpecFormat(&spec, NULL, sizeof tight) == 0,
                "a text form that does not fit leaves nothing");
     char seats[5] = "old";
+    spec.characters[COM_MATCH_SEATS - 1] = 1;
     Test_Check(Com_MatchWeaponsFormat(spec.characters, seats, sizeof seats) == 0 && seats[0] == '\0' &&
                    Com_MatchWeaponsFormat(NULL, seats, sizeof seats) == 0 &&
                    Com_MatchWeaponsFormat(spec.characters, NULL, 0) == 0,
@@ -110,7 +112,7 @@ static void pack_characters(void) {
     Test_Check(Com_MatchCharacterFind("fixture:scout") == 64 && Com_MatchCharacterFind("64") < 0 &&
                    Com_MatchSpecValidate(&spec, err, sizeof err),
                "the source names its character, never its number");
-    Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) && strstr(text, " chars=0,fixture:scout,-,") &&
+    Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) && strstr(text, " chars=0,fixture:scout ") &&
                    Com_MatchSpecParse(&back, text, err, sizeof err) && back.characters[1] == 64,
                "the text form writes the name and reads it back");
     spec.characters[1] = 65;
@@ -118,7 +120,7 @@ static void pack_characters(void) {
                "a number the source does not name");
     spec.characters[1] = -1;
     spec.weapons[0] = 21;
-    Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) && strstr(text, " weapons=21,"),
+    Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) && strstr(text, " weapons=21"),
                "a weapon stays a number");
     Com_MatchCharactersSet(NULL, NULL);
 }

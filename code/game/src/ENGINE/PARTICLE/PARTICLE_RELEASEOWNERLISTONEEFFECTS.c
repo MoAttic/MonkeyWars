@@ -158,6 +158,7 @@ void Particle_InitializeObjectLinks(void *particle) {
     p->inst.definition = &g_particleActorDefinition;
     p->inst.kind = 2;
     p->flags = 0;
+    p->seenBy = 0;
     p->initialMotion = 0.0f;
     p->list = NULL;
 }

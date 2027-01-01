@@ -100,7 +100,7 @@ LevelGoal g_currentResultMode;
 struct Profile g_localPlayerProfiles[IN_PLAYERS];
 struct PlayerSettingsOptionRow g_characterPortraitRecords[4];
 int g_playerHitCounts[COM_SEAT_MAX];
-int g_playerCountedShots[28];
+int g_playerCountedShots[COM_SEAT_MAX];
 int g_resultAchievementBadgeImages[52];
 s32 g_selectedLevelId;
 
@@ -401,7 +401,7 @@ static void seats_matrix(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
-        for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
+        for (int seats = 1; seats <= RESULTS_TABLE_MOST; seats++) {
             int focus = 0;
             seat(seats);
             const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
@@ -430,6 +430,32 @@ static void seats_matrix(void) {
     }
 }
 
+/** Past the rows of the table the best are shown, and the people of this machine who rank below take the last rows. */
+static void crowd(void) {
+    static const int totals[] = {17, 32, 33, RESULTS_MAX_SEATS};
+    for (size_t t = 0; t < sizeof totals / sizeof totals[0]; t++) {
+        const int seats = totals[t];
+        seat(RESULTS_TABLE_MOST);
+        s_view.seats = seats;
+        for (int i = 0; i < seats; i++) {
+            s_view.seat[i] = s_view.seat[i % RESULTS_TABLE_MOST];
+            s_view.seat[i].frags = 900 - i;
+        }
+        for (int people = 0; people < 2; people++) {
+            int focus = 0;
+            char last[8], above[8];
+            s_view.person[3] = s_view.person[seats - 1] = people != 0;
+            const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+            Test_Check(root && root->child_count == RESULTS_TABLE_MOST + 5, "the table fills its rows and no more");
+            Com_Text(last, sizeof last, "%d", people ? 900 - (seats - 1) : 900 - (RESULTS_TABLE_MOST - 1));
+            Com_Text(above, sizeof above, "%d", 900 - (RESULTS_TABLE_MOST - 2));
+            shows(&root->children[ROWS].children[FRAGS], "900");
+            shows(&root->children[ROWS + RESULTS_TABLE_MOST - 2].children[FRAGS], above);
+            shows(&root->children[ROWS + RESULTS_TABLE_MOST - 1].children[FRAGS], last);
+        }
+    }
+}
+
 /**
  * Every name and value of the table has a box of one height, whatever its digits and the height of its row, and none is as
  * tall as the portrait beside it. All of them read the large font, the headings and titles the small one.
@@ -437,7 +463,7 @@ static void seats_matrix(void) {
 static void uniform_height(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
-        for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
+        for (int seats = 1; seats <= RESULTS_TABLE_MOST; seats++) {
             int focus = 0;
             seat(seats);
             s_view.seat[0].frags = 7;
@@ -473,7 +499,7 @@ static void uniform_height(void) {
 static void column_lines(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
-        for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
+        for (int seats = 1; seats <= RESULTS_TABLE_MOST; seats++) {
             int focus = 0;
             seat(seats);
             const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
@@ -608,18 +634,18 @@ static void goal_columns(void) {
     static const char *const badges[RESULTS_TEAM_COUNT] = {"0099", "0098", "0097", "0095", "0096"};
     for (size_t g = 0; g < sizeof goals / sizeof goals[0]; g++) {
         int focus = 0;
-        seat(RESULTS_MAX_SEATS);
+        seat(RESULTS_TABLE_MOST);
         s_view.goal = goals[g].goal;
-        s_view.seat[RESULTS_MAX_SEATS - 1].team = RESULTS_TEAM_NONE;
+        s_view.seat[RESULTS_TABLE_MOST - 1].team = RESULTS_TEAM_NONE;
         const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
         shows(&root->children[HEADINGS].children[FIRST - FRAGS], goals[g].first);
         shows(&root->children[HEADINGS].children[SECOND - FRAGS], goals[g].second);
-        for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
+        for (int i = 0; i < RESULTS_TABLE_MOST; i++) {
             const MwuiNode *cells = root->children[ROWS + i].children;
             for (int c = FIRST; c < MEDALS; c++) {
                 if (c != goals[g].badge) {
                     Test_Check(cells[c].kind == MWUI_LABEL, "a value column shows a number");
-                } else if (i == RESULTS_MAX_SEATS - 1) {
+                } else if (i == RESULTS_TABLE_MOST - 1) {
                     Test_Check(cells[c].kind == MWUI_SPACER, "a player of no team shows no badge");
                 } else {
                     pictures(&cells[c], badges[i % RESULTS_TEAM_COUNT]);
@@ -710,7 +736,7 @@ static void action_row(void) {
     static const int full[] = {RESULTS_ROW_SAVE, RESULTS_ROW_CONTINUE, RESULTS_ROW_QUIT};
     static const char *const words[] = {"SAVE", "CONTINUE", "QUIT"};
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
-    for (int seats = 1; seats <= RESULTS_MAX_SEATS; seats++) {
+    for (int seats = 1; seats <= RESULTS_TABLE_MOST; seats++) {
         for (int quick = 0; quick < 2; quick++) {
             for (int card = 0; card < 2; card++) {
                 int focus = 0;
@@ -1169,7 +1195,7 @@ int main(int argc, char **argv) {
         const char *name;
         void (*run)(void);
     } cases[] = {
-        {"seats_matrix", seats_matrix}, {"score_table", score_table},   {"goal_columns", goal_columns},
+        {"seats_matrix", seats_matrix}, {"crowd", crowd}, {"score_table", score_table},   {"goal_columns", goal_columns},
         {"action_row", action_row},     {"save_line", save_line},       {"arena_page", arena_page},
         {"sweep", sweep},               {"refusals", refusals},         {"no_countdown", no_countdown},
         {"split_combos", split_combos_centred}, {"medals", medals},     {"uniform_height", uniform_height},

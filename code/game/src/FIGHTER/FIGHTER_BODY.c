@@ -111,8 +111,8 @@ static const MoTechAnimationApi *s_animation;
 static Look **s_looks;
 static size_t s_look_slots;
 static Seat s_seats[SEATS], s_bays[BAYS];
-/* The looks held loaded: one for every wearer and a few more, so a player who steps back does not wait for a load. */
-enum { LOOKS_KEPT = SEATS + BAYS + 4 };
+/* The looks that stay loaded, so a player who steps back does not wait for a load. Only looks that are worn go past it. */
+enum { LOOKS_KEPT = 28 };
 static size_t s_looks_loaded;
 static uint64_t s_looks_made; /* since the program started, dropped ones too */
 static uint32_t s_look_turn;
@@ -203,7 +203,7 @@ static bool worn(int number) {
     return false;
 }
 
-/* Drops the looks that nobody wears, the longest unused first, until one more fits. */
+/* Drops the looks that nobody wears, the longest unused first, until one more fits or all of them are worn. */
 static void make_room(void) {
     while (s_looks_loaded >= LOOKS_KEPT) {
         int oldest = -1;
@@ -219,7 +219,7 @@ static void make_room(void) {
             }
         }
         if (oldest < 0)
-            G_Fatal("Fighter: %zu looks are all worn", s_looks_loaded);
+            return;
         drop_look(oldest);
     }
 }

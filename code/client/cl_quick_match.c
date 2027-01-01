@@ -135,8 +135,9 @@ static uint32_t fighter_weight(int place, const int *weights, const int *taken, 
     return place < QUICK_MATCH_CHARACTERS ? (uint32_t)weights[place] : (uint32_t)QUICK_MATCH_WEIGHT_FULL;
 }
 
-/* A weighted draw without replacement over the whole pool of fighters. No seat gets one of the barred fighters. The seats and
- * the barred together are QUICK_MATCH_COMBATANTS at most, one less than the cartridge alone has. */
+/* A weighted draw without replacement over the whole pool of fighters. No seat gets one of the barred fighters. Once every
+ * other fighter has a seat, the draw starts over, so a fighter comes again only after all of them came. The seats and the barred
+ * together are QUICK_MATCH_COMBATANTS at most, and the barred alone are fewer than the cartridge has. */
 static void draw_fighters(MoTechRng *random, int *characters, int seats, const int *barred, int bars)
 {
     const int places = QUICK_MATCH_CHARACTERS + (pack_fighter_count ? pack_fighter_count() : 0);
@@ -149,6 +150,10 @@ static void draw_fighters(MoTechRng *random, int *characters, int seats, const i
         uint32_t total = 0, ticket, weight;
         int place = 0;
         for (i = 0; i < places; ++i) total += fighter_weight(i, weights, taken, count);
+        if (total == 0) {
+            count = bars;
+            for (i = 0; i < places; ++i) total += fighter_weight(i, weights, taken, count);
+        }
         ticket = draw_below(random, total);
         /* The ticket is below the total, so it falls on a place of the pool. */
         weight = fighter_weight(place, weights, taken, count);

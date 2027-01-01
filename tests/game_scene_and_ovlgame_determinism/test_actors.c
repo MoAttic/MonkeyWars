@@ -305,7 +305,9 @@ static void crowded_start(Run *run) {
     s_crowd = true;
     WalkGrid_Lay((CVector3){0});
     Com_RngReseed((uint64_t)run->variant.width);
-    for (int fighters = PLAYERS + 1; fighters <= COM_SEAT_MAX; fighters++) {
+    /* The floor of the grid has room for this many. */
+    enum { CROWD = 33 };
+    for (int fighters = PLAYERS + 1; fighters <= CROWD; fighters++) {
         memset(s_stood, 0, sizeof s_stood);
         const int idle = COM_SEAT_MAX - fighters;
         placed_actors(run, COM_SEAT_MAX, idle);

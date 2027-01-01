@@ -34,6 +34,15 @@ static void seats(void) {
                    Com_MatchSpecParse(&back, text, err, sizeof err) &&
                    !memcmp(&spec, &back, sizeof spec),
                "the text form holds every seat");
+    for (int bots = 31; bots < COM_MATCH_SEATS; bots += 32) {
+        Com_MatchSpecDefault(&spec);
+        spec.bots = bots;
+        spec.characters[bots] = 18;
+        spec.weapons[bots] = 21;
+        Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) && Com_MatchSpecParse(&back, text, err, sizeof err) &&
+                       !memcmp(&spec, &back, sizeof spec),
+                   "and the last seat of a match of 32 and of 64");
+    }
     const char *six[] = {"6", "6"};
     Com_MatchSpecDefault(&spec);
     Test_Check(Com_MatchSpecDemoArgs(&spec, 1, six, err, sizeof err) && spec.bots == 6 &&
@@ -56,8 +65,10 @@ static void views(void) {
 
 /** The attract seats take different slots, and each seat's weapon pins its own slot alone. */
 static void attract_slots(void) {
-    static const int slots[RUNNER_SEATS] = {4, 5, 6, 7, 3, 2, 1, 0, 8, 9, 10, 11, 12, 13, 14, 15};
+    int slots[RUNNER_SEATS] = {4, 5, 6, 7, 3, 2, 1, 0};
     RunnerMatch demo = {.start = RUNNER_ATTRACT};
+    for (int seat = 8; seat < RUNNER_SEATS; ++seat)
+        slots[seat] = seat;
     for (int seat = 0; seat < RUNNER_SEATS; ++seat) {
         Test_Check(Runner_AttractSlot(seat) == slots[seat],
                    "the cartridge's four slots, its other slots downward, then the new ones upward");

@@ -6,7 +6,7 @@
  * choice of each model are the game's own. The arena, the clips, the routes of the bots and the
  * renderer are stand ins.
  *
- * The first match of a mode seats the characters 0 to 15 and the second one 4 to 19, so each mode
+ * The seats of a match take the characters in turn, and the second match of a mode starts in the middle, so each mode
  * shows every character. The test stands beside the sanitizers: a definition whose character has no
  * entry in the model table ends it.
  */
@@ -269,7 +269,7 @@ static void start_match(int kind, int first_slot) {
         record->enabled = 1;
         record->locked = seat >= PEOPLE;
         record->slot = (u8)seat;
-        record->character = (s8)(first_slot + seat);
+        record->character = (s8)((first_slot + seat) % SLOTS);
         record->variant = (u8)(seat % 3);
         record->rank = (u8)(seat % 2);
         record->yawSensitivity = record->sensitivity = 128;
@@ -384,9 +384,8 @@ int main(void) {
     for (int match = 0; match < MATCHES; ++match) {
         for (int kind = 0; kind < MODES_KIND_FIRST; ++kind) {
             const MoTechGameModeDef *mode = Modes_Cartridge(kind);
-            const int first = match * (SLOTS - SEATS);
-            (void)fprintf(stderr, "attract_soak: %s, characters %d to %d\n", mode->id, first,
-                          first + SEATS - 1);
+            const int first = match * (SLOTS / MATCHES);
+            (void)fprintf(stderr, "attract_soak: %s, %d seats from character %d\n", mode->id, (int)SEATS, first);
             memset(s_shown, 0, sizeof s_shown);
             start_match(kind, first);
             play(kind);

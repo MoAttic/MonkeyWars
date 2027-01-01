@@ -31,16 +31,17 @@ static void test_parse_refusals(void) {
         "map=1 map=1",
         "mode=0",
         "players=9",
-        "bots=16",
+        "bots=64",
         "players=0 bots=1",
         "skill=+1",
         "skill=99999999999999999999",
         "min=121",
         "frags=1000",
         "tags=-1",
-        "bots=15 views=17",
+        "bots=63 views=65",
         "players=0 bots=2 views=3",
-        "chars=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16",
+        "chars=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,"
+        "1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1",
         "chars=0,",
         "chars=,",
         "chars=19",
@@ -85,8 +86,8 @@ static void test_format(void) {
                "match: nothing to format");
     int seats[COM_MATCH_SEATS];
     for (int i = 0; i < COM_MATCH_SEATS; ++i)
-        seats[i] = -1;
-    /* A dash for each seat, a comma between them and the end mark. */
+        seats[i] = 0;
+    /* A digit for each seat, a comma between them and the end mark. */
     char list[2 * COM_MATCH_SEATS];
     Test_Check(Com_MatchWeaponsFormat(seats, list, sizeof list - 1) == 0 &&
                    Com_MatchWeaponsFormat(seats, list, sizeof list) == sizeof list - 1,
@@ -140,7 +141,7 @@ static void test_console(void) {
     static const char *const hostile[] = {
         "map 36",           "map \"\"",
         "map 1 2",          "mode x",
-        "players -1",       "bots 17",
+        "players -1",       "bots 65",
         "weapons ,,,,,",    "skill 1e3",
         "timelimit -0x1",   "fraglimit 99999999999999999999",
         "demo 1",           "demo 4 5",

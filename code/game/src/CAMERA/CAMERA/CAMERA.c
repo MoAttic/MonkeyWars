@@ -193,7 +193,7 @@ static int camera_owner_port(const void *owner) {
 
 /* More slots than cameras can live at once (every seat and the rendering camera), so only a slot left by a camera that
  * is gone, after a level reload moved the pool, is ever taken over. */
-enum { CAMERA_HUD_SLOTS = 32, CAMERA_HUD_BUFFERS = 3 };
+enum { CAMERA_HUD_SLOTS = 2 * COM_SEAT_MAX, CAMERA_HUD_BUFFERS = 3 };
 static_assert(CAMERA_HUD_SLOTS > COM_SEAT_MAX + 1, "a live camera never loses its HUD projection");
 
 typedef struct CameraHudSlot {

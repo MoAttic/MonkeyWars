@@ -50,8 +50,8 @@ static void any_arena_count(void) {
             Test_Check(arenas == 1 || a.arena != before, "an arena does not come twice in a row");
             Test_Check(a.bots == QUICK_MATCH_BOTS && a.skill == QUICK_MATCH_SKILL_MAX, "bots at the chosen skill");
             for (int i = 0; i < QUICK_MATCH_COMBATANTS; ++i)
-                for (int k = i + 1; k < QUICK_MATCH_COMBATANTS; ++k)
-                    Test_Check(a.characters[i] != a.characters[k], "a different character for each seat");
+                for (int k = i + 1; k < QUICK_MATCH_COMBATANTS && k / QUICK_MATCH_CHARACTERS == i / QUICK_MATCH_CHARACTERS; ++k)
+                    Test_Check(a.characters[i] != a.characters[k], "no character comes again before all of them came");
         }
     }
 }
@@ -221,9 +221,9 @@ static int pack_fighter(int place) {
     return place == PACK_BROKEN ? -1 : PACK_FIRST + place;
 }
 
-/* 21 fighters of one weight share the seats: each sits in 16 of 21 matches, and the one that did not load in none. */
+/* 21 fighters of one weight share the seats in equal parts, and the one that did not load has none. */
 static void pack_fighters_join(void) {
-    enum { ROLLS = 2100, EACH = ROLLS * QUICK_MATCH_COMBATANTS / (QUICK_MATCH_CHARACTERS + PACK_FIGHTERS - 1) };
+    enum { ROLLS = 525, POOL = QUICK_MATCH_CHARACTERS + PACK_FIGHTERS - 1, EACH = ROLLS * QUICK_MATCH_COMBATANTS / POOL };
     int seen[PACK_FIRST + PACK_FIGHTERS] = {0};
     const QuickMatchChoices choices = {.skill = 2};
     MoTechRng random;
@@ -237,7 +237,8 @@ static void pack_fighters_join(void) {
         for (int i = 0; i < QUICK_MATCH_COMBATANTS; ++i) {
             Test_Check(setup.characters[i] >= 0 && setup.characters[i] < PACK_FIRST + PACK_FIGHTERS, "a fighter");
             ++seen[setup.characters[i]];
-            for (int k = 0; k < i; ++k) Test_Check(setup.characters[i] != setup.characters[k], "no fighter twice");
+            for (int k = i - i % POOL; k < i; ++k)
+                Test_Check(setup.characters[i] != setup.characters[k], "no fighter again before all of them came");
         }
     }
     CL_QuickMatch_SetPackFighters(nullptr, nullptr);

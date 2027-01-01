@@ -8,6 +8,7 @@
 #define MODES_MODE_CARTRIDGE_H
 
 #include "motech/gamemode.h"
+#include "qcommon/com_seat.h"
 
 /** The longest time that fits in the ticks of a match. */
 #define CARTRIDGE_SECONDS_MAX (INT32_MAX / 60)
@@ -25,14 +26,14 @@ typedef enum CartridgeSides : uint32_t {
  * @param sides Who may.
  * @param people One bit for each seat of the people. In a team match the first seat names their team.
  */
-void Cartridge_SetSides(MoTechGameMatch *match, CartridgeSides sides, uint32_t people);
+void Cartridge_SetSides(MoTechGameMatch *match, CartridgeSides sides, Com_SeatMask people);
 
 /**
  * Sets the seats that count as one side in a match without teams. The game calls it before each fall and each judgement.
  * @param match The match.
  * @param seats One bit for each seat, 0 when everyone plays alone.
  */
-void Cartridge_SetTogether(MoTechGameMatch *match, uint32_t seats);
+void Cartridge_SetTogether(MoTechGameMatch *match, Com_SeatMask seats);
 
 /** Tells whether two seats are one, or count as one side in a match without teams. */
 bool Cartridge_AreTogether(const MoTechGameMatch *match, uint32_t one, uint32_t other);

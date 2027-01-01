@@ -30,7 +30,7 @@ struct PlayerSettingsOptionRow g_characterPortraitRecords[ROSTER];
 static const char *s_lord = "LORD OF THE DEAD";
 struct ResultsHeadingCharacter g_resultCharacterHeadings[ROSTER] = {[6] = {.name = (void *)&s_lord}};
 int g_playerHitCounts[COM_SEAT_MAX];
-int g_playerCountedShots[28];
+int g_playerCountedShots[COM_SEAT_MAX];
 int g_resultAchievementBadgeImages[52];
 
 static const char *s_easy = "EASY", *s_medium = "MEDIUM", *s_hard = "HARD";

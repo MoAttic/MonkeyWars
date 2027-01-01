@@ -45,7 +45,8 @@ static void check_roll(void)
         assert(setup.arena >= 1 && setup.arena <= 3);
         assert(setup.kind == QUICK_MATCH_KIND_INDIVIDUAL || setup.kind == QUICK_MATCH_KIND_FRAG_TAG);
         for (int a = 0; a < QUICK_MATCH_COMBATANTS; ++a)
-            for (int b = a + 1; b < QUICK_MATCH_COMBATANTS; ++b) assert(setup.characters[a] != setup.characters[b]);
+            for (int b = a + 1; b < QUICK_MATCH_COMBATANTS && b / QUICK_MATCH_CHARACTERS == a / QUICK_MATCH_CHARACTERS; ++b)
+                assert(setup.characters[a] != setup.characters[b]);
     }
     /* An empty arena list refuses the draw. */
     assert(!QuickMatch_Roll(&random, &last_arena, &choices, no_arenas, &setup));

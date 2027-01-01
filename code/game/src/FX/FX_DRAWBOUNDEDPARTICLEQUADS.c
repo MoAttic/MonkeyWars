@@ -7,6 +7,7 @@
 #include <string.h>
 #include "CAMERA/CAMERA_VIEW.H"
 #include "COMMON/FIXED_STEP.H"
+#include "qcommon/com_seat.h"
 #include "renderer/r_decals.h"
 #include "renderer/r_prop_glow.h"
 #include "renderer/r_smoke.h"
@@ -292,7 +293,6 @@ static f32 ViewDepth(const FxView *view, const f32 point[3]) {
 /* Reads the view being drawn from the gradients of its clip x, y and w. False outside a camera draw. */
 static bool ReadView(FxView *view) {
     const CameraViewState *active = Camera_ActiveViewState();
-    const CameraViewState *seat;
     f32 projection[16];
     s32 player = 0;
     s32 k;
@@ -300,11 +300,11 @@ static bool ReadView(FxView *view) {
     if (active == 0) {
         return false;
     }
-    while ((seat = Camera_ViewState(player)) != active) {
-        if (seat == 0 && player > 16) {
-            return false;
-        }
+    while (player < COM_SEAT_MAX && Camera_ViewState(player) != active) {
         player++;
+    }
+    if (player == COM_SEAT_MAX) {
+        return false;
     }
     if (R_ViewGet(player, projection, 0) != MOTECH_OK) {
         return false;

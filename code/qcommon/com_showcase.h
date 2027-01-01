@@ -9,6 +9,8 @@
 
 #include <stdint.h>
 
+#include "qcommon/com_seat.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -96,11 +98,11 @@ bool Com_ViewAsked(const Com_ViewAsk *ask);
 /**
  * Picks the seat the asked passes lead to, in rising order for steps ahead and falling for steps back, around the ends.
  * @param seats One bit for every seat that can hold the view, the current one among them.
- * @param current The seat that holds it, 0 to 31.
+ * @param current The seat that holds it.
  * @param ask The passes asked for.
  * @return The seat, current itself when it is the only one, or -1 when the current or the asked seat is not in seats.
  */
-int Com_ViewAskPick(uint32_t seats, int current, const Com_ViewAsk *ask);
+int Com_ViewAskPick(Com_SeatMask seats, int current, const Com_ViewAsk *ask);
 
 /**
  * Steps a track time back and forth between two ends, so a looped camera never jumps. A time short of the lower end runs

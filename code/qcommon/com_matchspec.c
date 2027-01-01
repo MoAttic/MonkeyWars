@@ -467,7 +467,7 @@ bool Com_MatchSpecDemoArgs(Com_MatchSpec *spec, int argc, const char *const *arg
     return true;
 }
 
-/* Seat ids as text, "-" for -1: "0,3,8,5". A character past the cartridge is written by the name of the source.
+/* Seat ids as text, "-" for -1, up to the last seat that has one: "0,3,-,5", or "-" when none has. A character past the cartridge is written by the name of the source.
  * Returns the bytes written or 0 when they do not fit or a name is missing. */
 static size_t seats_format(const int *seats, int numbers, const char *(*source)(int number), char *out, size_t capacity) {
     size_t used = 0;
@@ -476,7 +476,10 @@ static size_t seats_format(const int *seats, int numbers, const char *(*source)(
     out[0] = '\0';
     if (!seats)
         return 0;
-    for (int i = 0; i < COM_MATCH_SEATS; ++i) {
+    int listed = COM_MATCH_SEATS;
+    while (listed > 1 && seats[listed - 1] < 0)
+        --listed;
+    for (int i = 0; i < listed; ++i) {
         char number[16];
         const char *piece = number;
         if (seats[i] < 0)

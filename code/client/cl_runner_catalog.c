@@ -398,9 +398,9 @@ static const RunnerStep chicken_select_steps[] = {
 };
 
 #define NO_LIMIT 0
-/* The four seats a scenario names, then the ones past them left to the cartridge. */
-#define SEATS(a, b, c, d) {a, b, c, d, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}
-static_assert(sizeof((int[])SEATS(0, 0, 0, 0)) == sizeof(int[RUNNER_SEATS]), "SEATS gives every seat a value");
+/* The four seats a scenario names. leave_others gives the ones past them to the cartridge. */
+enum { SEATS_NAMED = 4 };
+#define SEATS(a, b, c, d) {a, b, c, d}
 #define ATTRACT(bots, level) \
     {RUNNER_ATTRACT, 0, bots, level, RUNNER_DEMO_KIND, 0, 0, 0, 2, SEATS(-1, -1, -1, -1), 0, SEATS(-1, -1, -1, -1), 0}
 #define QUICK(humans, level, minutes, chars) \
@@ -482,7 +482,7 @@ static const RunnerScenario scenarios[] = {
     {"demo-4bot-prey", "Attract Demo with 4 Bots on Prey", "Cartridge attract demo, 4 bots on PREY", RUNNER_SUITE_DEMO, 1, 1, 2,
      ATTRACT(4, 8), demo_steps, "attract demo"},
     {"8p-splitscreen-hopeless", "8 Player Split Screen on Hopeless", "8 players and 8 bots on HOPELESS, active combat", RUNNER_SUITE_DEMO, 1, 0, 2,
-     {RUNNER_QUICKMATCH, RUNNER_HUMANS, RUNNER_SEATS - RUNNER_HUMANS, RUNNER_LEVEL_HOPELESS, 2, NO_LIMIT, 0, 0, 2, SEATS(0, 3, 8, 5), 0,
+     {RUNNER_QUICKMATCH, RUNNER_HUMANS, 16 - RUNNER_HUMANS, RUNNER_LEVEL_HOPELESS, 2, NO_LIMIT, 0, 0, 2, SEATS(0, 3, 8, 5), 0,
       SEATS(-1, -1, -1, -1), 0}, full_split_steps, "Main Menu, 8 views, 16 fighters"},
 };
 
@@ -495,6 +495,26 @@ static const RunnerStep perm_steps[] = {
     COMBAT(ALL, 120, "active combat"),
     END,
 };
+/* Leaves the character and the weapon of every seat past the named ones to the cartridge. */
+static void leave_others(RunnerMatch *match)
+{
+    for (int seat = SEATS_NAMED; seat < RUNNER_SEATS; ++seat) match->characters[seat] = match->loadouts[seat] = -1;
+}
+
+#define BASE_COUNT (sizeof scenarios / sizeof scenarios[0])
+static RunnerScenario base[BASE_COUNT];
+static bool base_built;
+
+static void build_base(void)
+{
+    if (base_built) return;
+    base_built = true;
+    for (size_t i = 0; i < BASE_COUNT; ++i) {
+        base[i] = scenarios[i];
+        leave_others(&base[i].match);
+    }
+}
+
 static RunnerScenario perm[PERM_TOTAL];
 static char perm_text[PERM_TOTAL][3][PERM_TEXT];
 static int perm_built;
@@ -543,6 +563,7 @@ static void build_permutations(void)
                 s->gated = 0;
                 s->priority = 2;
                 s->match = (RunnerMatch)QUICK(humans, level, NO_LIMIT, SEATS(-1, -1, -1, -1));
+                leave_others(&s->match);
                 s->match.kind = kind;
                 s->steps = perm_steps;
                 s->covers = "Quickmatch match with this player count, mode and level";
@@ -605,19 +626,20 @@ static void build_arms(void)
         s->gated = 0;
         s->priority = 2;
         s->match = (RunnerMatch)QUICK(4, RUNNER_LEVEL_HOPELESS, NO_LIMIT, SEATS(0, 3, 8, 5));
+        leave_others(&s->match);
         for (int seat = 0; seat < RUNNER_ARMS_SEATS; ++seat) s->match.loadouts[seat] = (first + seat) % RUNNER_WEAPONS;
         s->steps = arms_steps;
         s->covers = "primary and alternate fire of four weapons, supplied, empty, one round short and locked";
     }
 }
 
-#define BASE_COUNT (sizeof scenarios / sizeof scenarios[0])
 size_t runner_scenario_count(void) { return BASE_COUNT + PERM_TOTAL + RUNNER_ARMS_SCENARIOS; }
 const RunnerScenario *runner_scenario(size_t index)
 {
+    build_base();
     build_permutations();
     build_arms();
-    if (index < BASE_COUNT) return &scenarios[index];
+    if (index < BASE_COUNT) return &base[index];
     if (index < BASE_COUNT + PERM_TOTAL) return &perm[index - BASE_COUNT];
     return index < runner_scenario_count() ? &arms[index - BASE_COUNT - PERM_TOTAL] : NULL;
 }

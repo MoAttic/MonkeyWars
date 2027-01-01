@@ -10,7 +10,7 @@
 #include <stdint.h>
 #include <string.h>
 
-enum { TRACE_CAPACITY = 256, POISON_A = 0xA5, POISON_B = 0x5A };
+enum { TRACE_CAPACITY = 1024, POISON_A = 0xA5, POISON_B = 0x5A };
 
 typedef struct TraceCall {
     int id;

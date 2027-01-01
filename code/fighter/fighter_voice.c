@@ -36,7 +36,7 @@ static uint32_t walk(FighterVoice *voice, float stride) {
 static uint32_t spot(FighterVoice *voice, const FighterMoves *moves, const FighterLines *lines) {
     bool fresh = false, begins = true;
     for (uint32_t foe = 0; foe < FIGHTER_FOES; ++foe) {
-        const bool seen = moves->seen >> foe & 1u, known = voice->known[foe] > 0.0f;
+        const bool seen = Com_SeatIn(moves->seen, (int)foe), known = voice->known[foe] > 0.0f;
         const bool arrives = seen && !known;
         fresh = fresh || arrives;
         begins = begins && !known;

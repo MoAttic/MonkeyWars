@@ -7,6 +7,10 @@
 
 #include <string.h>
 
+#include "motech/participant.h"
+
+static_assert(COM_SEAT_MAX == MOTECH_PARTICIPANT_MAX, "a match seats every participant MoTech tells apart");
+
 static bool seat_in_range(const Com_SeatTable *table, int seat) {
     return table != NULL && seat >= 0 && seat < table->count;
 }

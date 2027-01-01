@@ -117,11 +117,12 @@ static void setting(void) {
     } bad[] = {
         {COM_MATCH_FIELD_MAP, "36", "no such arena"},         {COM_MATCH_FIELD_MAP, "nowhere", "nowhere"},
         {COM_MATCH_FIELD_MODE, "3", "no such mode"},          {COM_MATCH_FIELD_PLAYERS, "9", "players take 0 to 8"},
-        {COM_MATCH_FIELD_BOTS, "-1", "bots take 0 to 16"},     {COM_MATCH_FIELD_DIFFICULTY, "5", "difficulty"},
+        {COM_MATCH_FIELD_BOTS, "-1", "bots take 0 to 64"},     {COM_MATCH_FIELD_DIFFICULTY, "5", "difficulty"},
         {COM_MATCH_FIELD_MINUTES, "121", "minutes"},          {COM_MATCH_FIELD_FRAGS, "1000", "limits"},
-        {COM_MATCH_FIELD_TAGS, "x", "limits"},                {COM_MATCH_FIELD_VIEWPORTS, "17", "viewports"},
+        {COM_MATCH_FIELD_TAGS, "x", "limits"},                {COM_MATCH_FIELD_VIEWPORTS, "65", "viewports"},
         {COM_MATCH_FIELD_WEAPONS, "minigun,nothing", "nothing"},
-        {COM_MATCH_FIELD_WEAPONS, "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17", "weapon list"},
+        {COM_MATCH_FIELD_WEAPONS, "1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,"
+         "1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1", "weapon list"},
         {COM_MATCH_FIELD_CHARACTERS, "0,19", "character list"}, {COM_MATCH_FIELD_CHARACTERS, "0,,1", "character list"},
         {COM_MATCH_FIELD_MAP, "", "empty seed"},
     };
@@ -233,12 +234,12 @@ static void cameras(void) {
     Test_Check(Com_MatchSpecDemoArgs(&spec, 0, NULL, err, sizeof err) && spec.bots == COM_MATCH_FILL &&
                    spec.viewports == COM_MATCH_FILL,
                "a spec with too few bots seats four");
-    const char *many[] = {"16", "6"};
+    const char *many[] = {"64", "6"};
     Com_MatchSpecDefault(&spec);
-    Test_Check(Com_MatchSpecDemoArgs(&spec, 1, many, err, sizeof err) && spec.bots == 16 &&
+    Test_Check(Com_MatchSpecDemoArgs(&spec, 1, many, err, sizeof err) && spec.bots == COM_MATCH_SEATS &&
                    spec.viewports == COM_MATCH_VIEWS_UNASKED,
                "sixteen bots with no camera count share four cameras");
-    Test_Check(Com_MatchSpecDemoArgs(&spec, 2, many, err, sizeof err) && spec.bots == 16 && spec.viewports == 6,
+    Test_Check(Com_MatchSpecDemoArgs(&spec, 2, many, err, sizeof err) && spec.bots == COM_MATCH_SEATS && spec.viewports == 6,
                "and show six when asked");
     const char *by_name[] = {"2", "2", "The Pit", "frag-tag"};
     Test_Check(Com_MatchSpecDemoArgs(&spec, 4, by_name, err, sizeof err) && spec.map == 18 &&
@@ -253,8 +254,8 @@ static void cameras(void) {
         int count;
         const char *why;
     } bad[] = {
-        {{"1"}, 1, "players take 2 to 16: \"1\""},       {{"17"}, 1, "players take 2 to 16: \"17\""},
-        {{""}, 1, "players take 2 to 16: \"\""},         {{"2x"}, 1, "players take"},
+        {{"1"}, 1, "players take 2 to 64: \"1\""},       {{"65"}, 1, "players take 2 to 64: \"65\""},
+        {{""}, 1, "players take 2 to 64: \"\""},         {{"2x"}, 1, "players take"},
         {{"-3"}, 1, "players take"},                     {{"3", "4"}, 2, "cameras take 1 to 3: \"4\""},
         {{"3", "0"}, 2, "cameras take 1 to 3: \"0\""}, {{"3", "-1"}, 2, "cameras take 1 to 3"},
         {{"3", "two"}, 2, "cameras take 1 to 3: \"two\""}, {{"3", "3", "36"}, 3, "no such arena: \"36\""},
@@ -285,9 +286,9 @@ static void validating(void) {
     spec.players = 0;
     for (int bots = 0; bots <= COM_MATCH_SEATS + 1; ++bots) {
         spec.bots = bots;
-        Test_Check(Com_MatchSpecValidate(&spec, NULL, 0) == (bots >= 2 && bots <= 16), "a demo seats 2 to 16 bots");
+        Test_Check(Com_MatchSpecValidate(&spec, NULL, 0) == (bots >= 2 && bots <= COM_MATCH_SEATS), "a demo seats 2 bots to one for every seat");
     }
-    Test_Check(!Com_MatchSpecValidate(&spec, err, sizeof err) && strstr(err, "2 to 16 bots"), "demo reason");
+    Test_Check(!Com_MatchSpecValidate(&spec, err, sizeof err) && strstr(err, "2 to 64 bots"), "demo reason");
     Com_MatchSpecDefault(&spec);
     spec.bots = 0;
     spec.viewports = 2;
@@ -324,14 +325,15 @@ static void validating(void) {
 }
 
 static void serialization(void) {
-    char text[256], again[256], err[128];
+    static char text[COM_MATCH_TEXT_BYTES], again[COM_MATCH_TEXT_BYTES];
+    char err[128];
     Com_MatchSpec spec, parsed;
     Com_MatchSpecDefault(&spec);
     Test_Check(Com_MatchSpecFormat(&spec, text, sizeof text) &&
-                   !strcmp(text, "map=0 mode=2 players=1 bots=3 skill=2 min=0 frags=0 tags=0 views=0 chars=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,- weapons=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-"),
+                   !strcmp(text, "map=0 mode=2 players=1 bots=3 skill=2 min=0 frags=0 tags=0 views=0 chars=- weapons=-"),
                "the default's exact bytes");
     Test_Check(Com_MatchSpecDemo(10, &spec) && Com_MatchSpecFormat(&spec, text, sizeof text) &&
-                   !strcmp(text, "map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,- weapons=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-"),
+                   !strcmp(text, "map=27 mode=2 players=0 bots=4 skill=2 min=0 frags=0 tags=0 views=0 chars=- weapons=-"),
                "demo 10's exact bytes");
     /* Every arena with both modes and every player count: equal specs give equal bytes, and the text parses back. */
     size_t checked = 0;
@@ -384,8 +386,8 @@ static void serialization(void) {
         {"colour=red", "not a match seed"},
         {"map", "not a match seed"},
         {"map=99", "no such arena"},
-        {"players=0 bots=1", "2 to 16 bots"},
-        {"players=2 bots=15", "2 players seat 0 to 14 bots"},
+        {"players=0 bots=1", "2 to 64 bots"},
+        {"players=2 bots=63", "2 players seat 0 to 62 bots"},
         {"weapons=a,b", "weapon list"},
         {"mode=1 mode=2", "seed given twice"},
     };
@@ -468,18 +470,18 @@ static void console(void) {
     line(&common, "players 3");
     Test_Check(console.spec.mode == 2 && console.spec.players == 3 && console.spec.bots == 1 && starts.starts == 1,
                "mode and players only edit the pending spec");
-    line(&common, "bots 14");
-    Test_Check(console.spec.bots == 1 && strstr(last_line(&common), "3 players seat 0 to 13 bots"),
+    line(&common, "bots 62");
+    Test_Check(console.spec.bots == 1 && strstr(last_line(&common), "3 players seat 0 to 61 bots"),
                "bots that break the seat rule are refused");
     line(&common, "weapons minigun,-,sentry-turret");
     Test_Check(console.spec.weapons[0] == 6 && console.spec.weapons[1] == -1 && console.spec.weapons[2] == 21,
                "weapons seat by seat");
     line(&common, "weapons");
-    Test_Check(!strcmp(last_line(&common), "\"weapons\" is \"6,-,21,-,-,-,-,-,-,-,-,-,-,-,-,-\""), "weapons answers with the list");
+    Test_Check(!strcmp(last_line(&common), "\"weapons\" is \"6,-,21\""), "weapons answers with the list");
     line(&common, "weapons minigun,nothing");
     Test_Check(strstr(last_line(&common), "nothing") && console.spec.weapons[0] == 6, "a bad weapon changes nothing");
     line(&common, "matchspec");
-    Test_Check(!strcmp(last_line(&common), "map=27 mode=2 players=3 bots=1 skill=2 min=0 frags=0 tags=0 views=0 chars=-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,- weapons=6,-,21,-,-,-,-,-,-,-,-,-,-,-,-,-"),
+    Test_Check(!strcmp(last_line(&common), "map=27 mode=2 players=3 bots=1 skill=2 min=0 frags=0 tags=0 views=0 chars=- weapons=6,-,21"),
                "matchspec prints the pending seed");
 
     line(&common, "demo");
@@ -500,8 +502,8 @@ static void console(void) {
     }
     line(&common, "views");
     Test_Check(!strcmp(last_line(&common), "\"views\" is \"4\""), "views answers");
-    line(&common, "views 17");
-    Test_Check(strstr(last_line(&common), "viewports take 0 to 16") && console.spec.viewports == 4, "views out of range");
+    line(&common, "views 65");
+    Test_Check(strstr(last_line(&common), "viewports take 0 to 64") && console.spec.viewports == 4, "views out of range");
     line(&common, "skill 4");
     Test_Check(console.spec.difficulty == 4, "skill sets the bot rank");
     line(&common, "skill");
@@ -525,8 +527,8 @@ static void console(void) {
     static const struct {
         const char *text, *why;
     } refused[] = {
-        {"demo 1", "players take 2 to 16"},          {"demo 17", "players take 2 to 16"},
-        {"demo x", "players take 2 to 16"},          {"demo 3 4", "cameras take 1 to 3"},
+        {"demo 1", "players take 2 to 64"},          {"demo 65", "players take 2 to 64"},
+        {"demo x", "players take 2 to 64"},          {"demo 3 4", "cameras take 1 to 3"},
         {"demo 4 0", "cameras take 1 to 4"},        {"demo 4 x", "cameras take 1 to 4"},
         {"demo 4 4 nowhere", "no such arena"},      {"demo 4 4 hopeless nothing", "no such mode"},
         {"demo 2 2 1 1 1", "usage: demo [players [cameras [arena [mode]]]]"},
@@ -537,7 +539,7 @@ static void console(void) {
                    "a refused demo says why and starts nothing");
     }
     line(&common, "demo 0");
-    Test_Check(starts.starts == 5 && strstr(last_line(&common), "players take 2 to 16"), "a demo of no bots is refused");
+    Test_Check(starts.starts == 5 && strstr(last_line(&common), "players take 2 to 64"), "a demo of no bots is refused");
     starts.starts = 3;
     line(&common, "players 0");
     Test_Check(console.spec.players == 0 && console.spec.bots == 4, "no humans leaves a demo bot count");

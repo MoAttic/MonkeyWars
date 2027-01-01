@@ -17,7 +17,8 @@
 #define O_NOFOLLOW 0
 #endif
 
-/* Implemented in win_posix.c (library rage_win). */
+/* Implemented in win_posix.c (library rage_win). Every macro below is function-like: an object-like one also rewrites
+ * each struct member of that name, such as the .open of a MoTechPackStore. */
 int rage_win_mkdir(const char *path);
 int rage_win_rename(const char *from, const char *to);
 int rage_win_kill(long long pid, int signal);
@@ -29,9 +30,9 @@ struct tm *rage_win_gmtime_r(const time_t *when, struct tm *out); /* time_t is 3
 #define mkdir(path, mode) rage_win_mkdir(path)
 #define rename(from, to) rage_win_rename(from, to)
 #define kill(pid, sig) rage_win_kill(pid, sig)
-#define open rage_win_open
-#define fsync rage_win_fsync
+#define open(...) rage_win_open(__VA_ARGS__)
+#define fsync(fd) rage_win_fsync(fd)
 #define remove(path) rage_win_remove(path) /* the CRT remove() cannot delete a directory */
-#define gmtime_r rage_win_gmtime_r
+#define gmtime_r(when, out) rage_win_gmtime_r(when, out)
 #endif
 #endif

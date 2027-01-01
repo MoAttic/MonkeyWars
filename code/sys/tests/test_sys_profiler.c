@@ -65,7 +65,7 @@ int main(int argc, char **argv) {
     Sys_ProfilerStop();
 
     Test_Check(run_holds(root, "*/spans.jsonl", "test-version"), "the run names the build");
-    Test_Check(run_holds(root, "*/calls.txt", "      timed_work"), "the call tree names a function inside its zone");
+    Test_Check(run_holds(root, "*/calls.txt", " 1    timed_work\n"), "the call tree names a function inside its zone");
     puts("profiler: ok");
     return 0;
 }

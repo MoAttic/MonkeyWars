@@ -9,7 +9,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "packaging/native/inst_i18n.h"
-#include "motech/pack_archive.h"
+
+typedef struct MoTechArchive MoTechArchive;
 
 /* The one pack layout this build reads and writes. A pack of any other number is refused, never converted: the player
  * supplies the ROM again and setup extracts it fresh, keeping saves and settings. */

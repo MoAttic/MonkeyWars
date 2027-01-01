@@ -14,8 +14,6 @@
 #include <stddef.h>
 
 #include "packaging/native/inst.h"
-#include "motech/pack_archive.h"
-
 
 /** The installed pack of one edition beside the files it should hold. */
 typedef struct {

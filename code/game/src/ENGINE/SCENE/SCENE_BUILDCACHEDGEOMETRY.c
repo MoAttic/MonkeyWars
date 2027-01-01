@@ -474,7 +474,9 @@ static void world_prop(PlacedProp *prop, s32 variant, bool faded, f32 alpha, boo
 
 /* Starts the props of one view. The world of another level is forgotten. */
 static void world_open(const Shared_World *world) {
-    if (s_world_level != (const void *)world->sceneIndexData || (s_added != 0 && !R_WorldBuilt())) {
+    const bool moved = s_world_level != (const void *)world->sceneIndexData;
+    const bool lost = s_added != 0 && !R_WorldBuilt();
+    if (moved || lost) {
         forget_world();
         s_world_level = (const void *)world->sceneIndexData;
     }

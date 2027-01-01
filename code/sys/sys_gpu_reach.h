@@ -146,6 +146,17 @@ static inline bool Sys_GpuOwnLook(const R_Pass *pass, const R_Material *material
 }
 
 /**
+ * Tells what a batch is that no level lights.
+ * @param pass The pass.
+ * @param relief Whether its surface is mapped.
+ * @return SYS_ROLE_PREVIEW for one with a light of its own, a light behind it or relief, else SYS_ROLE_LOOSE.
+ */
+static inline Sys_GpuRole Sys_GpuRoleLoose(const R_Pass *pass, bool relief) {
+    const bool rimmed = pass->lighting.enabled && pass->lighting.rim > 0.0f;
+    return pass->own_shadow != 0 || relief || rimmed ? SYS_ROLE_PREVIEW : SYS_ROLE_LOOSE;
+}
+
+/**
  * Tells what a lit batch is. A light of its own, a light behind it and relief are of a pass that no level lights (own_shadow_ok in
  * r_main.c and pass_own in r_model.c), or of a self lit one. A mapped surface that the level lights takes its map in that light.
  * @param set Light set of the pass, or NULL.
@@ -158,10 +169,8 @@ static inline Sys_GpuRole Sys_GpuRoleOf(const R_LightSet *set, const R_Pass *pas
     if (!set)
         return SYS_ROLE_NONE;
     const bool relief = pass->relief && material->normal_map != 0;
-    if (!pass->rig) {
-        const bool rimmed = pass->lighting.enabled && pass->lighting.rim > 0.0f;
-        return pass->own_shadow != 0 || relief || rimmed ? SYS_ROLE_PREVIEW : SYS_ROLE_LOOSE;
-    }
+    if (!pass->rig)
+        return Sys_GpuRoleLoose(pass, relief);
     if (pass->self_lit)
         return SYS_ROLE_SELF;
     if (!set->linear)

@@ -753,14 +753,17 @@ static SDL_GPUGraphicsPipeline *create_pipeline(Sys_GpuBody body, bool depth_tes
     const SDL_GPUVertexBufferDescription buffer_descriptions[2] = {
         {.slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX},
         {.slot = 1, .pitch = COLOUR_BYTES, .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX}};
+    /* The colours of a kept mesh stand in a buffer of their own. */
+    const Uint32 buffer_count = kept ? 2 : 1;
+    const Uint32 colour_offset = kept ? 0 : (Uint32)offsetof(R_Vertex, color);
     const SDL_GPUVertexAttribute attributes[3] = {{.location = 0,
                                                    .buffer_slot = 0,
                                                    .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
                                                    .offset = offsetof(R_Vertex, position)},
                                                   {.location = 1,
-                                                   .buffer_slot = kept ? 1 : 0,
+                                                   .buffer_slot = buffer_count - 1u,
                                                    .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4,
-                                                   .offset = kept ? 0 : offsetof(R_Vertex, color)},
+                                                   .offset = colour_offset},
                                                   {.location = 2,
                                                    .buffer_slot = 0,
                                                    .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
@@ -771,7 +774,7 @@ static SDL_GPUGraphicsPipeline *create_pipeline(Sys_GpuBody body, bool depth_tes
         .vertex_shader = vertex_shader,
         .fragment_shader = fragment_shaders[body],
         .vertex_input_state = {.vertex_buffer_descriptions = buffer_descriptions,
-                               .num_vertex_buffers = kept ? 2 : 1,
+                               .num_vertex_buffers = buffer_count,
                                .vertex_attributes = attributes,
                                .num_vertex_attributes = 3},
         .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
@@ -836,7 +839,7 @@ static SDL_GPUGraphicsPipeline *get_pipeline(Sys_GpuBody body, bool depth_test, 
     const bool unknown_use = blend_mode > R_BLEND_SCREEN || sampler_slot >= SYS_PIPELINE_SAMPLERS;
     if (unknown_shape || unknown_use)
         return NULL;
-    PipelineSlot *slot = &pipelines[body][dt][dw][cull_mode][blend_mode][kept ? 1 : 0];
+    PipelineSlot *slot = &pipelines[body][dt][dw][cull_mode][blend_mode][kept];
     if (!slot->pipeline) {
         if (!device || !vertex_shader || !fragment_shaders[body])
             return NULL;
@@ -1449,6 +1452,59 @@ static bool upload_colours(SDL_GPUCommandBuffer *buffer, const R_WorldData *data
 }
 
 /**
+ * Finds the buffers of a static mesh.
+ *
+ * @param id The mesh.
+ * @return Its buffers, or NULL for one that is not uploaded.
+ */
+static KeptBuffers *find_kept(uint32_t id) {
+    for (size_t i = 0; i < kept_count; ++i)
+        if (kept_buffers[i].id == id)
+            return &kept_buffers[i];
+    return NULL;
+}
+
+/**
+ * Uploads the colours of a static mesh that changed.
+ *
+ * @param buffer The command buffer the copy joins.
+ * @param data The mesh.
+ * @param kept Its buffers.
+ * @return True when they hold its colours.
+ */
+static bool recolour_kept(SDL_GPUCommandBuffer *buffer, const R_WorldData *data, KeptBuffers *kept) {
+    if (kept->colors != data->colors && !upload_colours(buffer, data, kept))
+        return false;
+    kept->colors = data->colors;
+    return true;
+}
+
+/**
+ * Uploads a static mesh, once.
+ *
+ * @param buffer The command buffer the copy joins.
+ * @param data The mesh.
+ * @return True when it is on the device.
+ */
+static bool add_kept(SDL_GPUCommandBuffer *buffer, const R_WorldData *data) {
+    if (kept_count == kept_capacity) {
+        const size_t next = kept_capacity ? kept_capacity * 2u : 8u;
+        KeptBuffers *grown = SDL_realloc(kept_buffers, next * sizeof *grown);
+        if (!grown)
+            return Sys_VideoFail("allocate the static meshes");
+        kept_buffers = grown;
+        kept_capacity = next;
+    }
+    KeptBuffers made = {.id = data->id, .colors = data->colors};
+    if (!upload_kept(buffer, data, &made)) {
+        release_kept(&made);
+        return false;
+    }
+    kept_buffers[kept_count++] = made;
+    return true;
+}
+
+/**
  * Brings the kept buffers to the meshes the passes name: releases those of meshes that are gone, uploads new ones once
  * and recoloured ranges when their colours changed.
  *
@@ -1472,30 +1528,10 @@ static bool sync_kept(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t
         const R_WorldData *data = R_WorldMeshFind(passes[p].mesh.world_mesh);
         if (!data)
             return Sys_VideoFail("a pass of a static mesh that is gone");
-        KeptBuffers *kept = NULL;
-        for (size_t i = 0; i < kept_count && !kept; ++i)
-            if (kept_buffers[i].id == data->id)
-                kept = &kept_buffers[i];
-        if (kept) {
-            if (kept->colors != data->colors && !upload_colours(buffer, data, kept))
-                return false;
-            kept->colors = data->colors;
-            continue;
-        }
-        if (kept_count == kept_capacity) {
-            const size_t next = kept_capacity ? kept_capacity * 2u : 8u;
-            KeptBuffers *grown = SDL_realloc(kept_buffers, next * sizeof *grown);
-            if (!grown)
-                return Sys_VideoFail("allocate the static meshes");
-            kept_buffers = grown;
-            kept_capacity = next;
-        }
-        KeptBuffers made = {.id = data->id, .colors = data->colors};
-        if (!upload_kept(buffer, data, &made)) {
-            release_kept(&made);
+        KeptBuffers *kept = find_kept(data->id);
+        const bool there = kept ? recolour_kept(buffer, data, kept) : add_kept(buffer, data);
+        if (!there)
             return false;
-        }
-        kept_buffers[kept_count++] = made;
     }
     return true;
 }

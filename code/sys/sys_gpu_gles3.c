@@ -72,9 +72,6 @@ typedef struct KeptBuffers {
     GLuint vertices, colours, indices, normals;
 } KeptBuffers;
 
-/* The bytes of one vertex of a colour stream. */
-enum { COLOUR_BYTES = 4 * sizeof(float) };
-
 /* A texture of RGBA32F texels that grows by rows. */
 typedef struct DataTexture {
     GLuint name;
@@ -470,7 +467,7 @@ static void point_at(const R_Pass *pass, const PassOffsets *offsets) {
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(from + offsetof(R_Vertex, uv)));
     if (kept) {
         glBindBuffer(GL_ARRAY_BUFFER, kept->colours);
-        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, COLOUR_BYTES, (const void *)0);
+        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, SYS_GL_COLOUR_BYTES, (const void *)0);
         return;
     }
     glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(from + offsetof(R_Vertex, color)));
@@ -515,25 +512,6 @@ static void delete_kept(const KeptBuffers *kept) {
 }
 
 /**
- * Sends the colours of a run of vertices to the bound colour buffer.
- *
- * @param data The mesh.
- * @param range The run.
- * @return True when sent.
- */
-static bool send_colours(const R_WorldData *data, R_VertexRange range) {
-    float *packed = SDL_malloc((size_t)range.count * COLOUR_BYTES);
-    if (!packed)
-        return Sys_VideoFail("allocate the colours of a static mesh");
-    for (size_t v = 0; v < range.count; ++v)
-        memcpy(packed + v * 4u, data->vertices[range.first + v].color, COLOUR_BYTES);
-    glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)range.first * COLOUR_BYTES, (GLsizeiptr)range.count * COLOUR_BYTES, packed);
-    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, (uint64_t)range.count * COLOUR_BYTES);
-    SDL_free(packed);
-    return true;
-}
-
-/**
  * Makes the buffers of a kept mesh and uploads it once. The vertex array of the device is bound.
  *
  * @param data The mesh.
@@ -567,14 +545,29 @@ static bool upload_kept(const R_WorldData *data) {
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, made.indices);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)indices, data->indices, GL_STATIC_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, made.colours);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(data->vertex_count * COLOUR_BYTES), NULL, GL_DYNAMIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(data->vertex_count * SYS_GL_COLOUR_BYTES), NULL, GL_DYNAMIC_DRAW);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, vertices + normals + indices);
-    if (!send_colours(data, (R_VertexRange){0, (uint32_t)data->vertex_count})) {
+    if (!Sys_GlColoursSend(data, (R_VertexRange){0, (uint32_t)data->vertex_count})) {
         delete_kept(&made);
         return false;
     }
     gl.kept[gl.kept_count++] = made;
     return true;
+}
+
+/**
+ * Finds the colours of an uploaded mesh.
+ *
+ * @param id The mesh.
+ * @param buffer Receives its colour buffer.
+ * @return The revision that buffer holds, or NULL for a mesh that is not uploaded.
+ */
+static uint64_t *kept_colours(uint32_t id, uint32_t *buffer) {
+    KeptBuffers *kept = kept_of(id);
+    if (!kept)
+        return NULL;
+    *buffer = kept->colours;
+    return &kept->colors;
 }
 
 /**
@@ -593,28 +586,7 @@ static bool sync_kept(const R_CommandList *commands) {
         delete_kept(&gl.kept[i]);
         gl.kept[i] = gl.kept[--gl.kept_count];
     }
-    for (size_t p = 0; p < commands->pass_count; ++p) {
-        const R_Pass *pass = &commands->passes[p];
-        if (!pass->has_mesh || !pass->mesh.world_mesh)
-            continue;
-        const R_WorldData *data = R_WorldMeshFind(pass->mesh.world_mesh);
-        if (!data)
-            return Sys_VideoFail("a pass of a static mesh that is gone");
-        KeptBuffers *kept = kept_of(data->id);
-        if (!kept) {
-            if (!upload_kept(data))
-                return false;
-            continue;
-        }
-        if (kept->colors == data->colors)
-            continue;
-        glBindBuffer(GL_ARRAY_BUFFER, kept->colours);
-        for (size_t r = 0; r < data->recolored_count; ++r)
-            if (!send_colours(data, data->recolored[r]))
-                return false;
-        kept->colors = data->colors;
-    }
-    return true;
+    return Sys_GlKeptSync(commands, &(const SysGlKept){.find = kept_colours, .upload = upload_kept});
 }
 
 /**

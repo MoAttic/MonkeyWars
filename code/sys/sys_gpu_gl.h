@@ -187,4 +187,33 @@ void Sys_GlPackRgb(unsigned char *packed, const unsigned char *rgba, int width, 
  */
 [[nodiscard]] bool Sys_GlRead(SysGlPicture *out, int width, int height);
 
+/** The bytes of one vertex of a colour stream. */
+enum { SYS_GL_COLOUR_BYTES = 4 * sizeof(float) };
+
+/** What Sys_GlKeptSync asks of a device. */
+typedef struct SysGlKept {
+    /** Finds an uploaded mesh: gives the revision its colour buffer holds, and that buffer, or NULL for one not uploaded. */
+    uint64_t *(*find)(uint32_t id, uint32_t *buffer);
+    /** Uploads a mesh, once. */
+    bool (*upload)(const R_WorldData *data);
+} SysGlKept;
+
+/**
+ * Sends the colours of a run of vertices to the bound colour buffer.
+ *
+ * @param data The mesh.
+ * @param range The run.
+ * @return True when sent.
+ */
+bool Sys_GlColoursSend(const R_WorldData *data, R_VertexRange range);
+
+/**
+ * Brings the static meshes of a frame to the device: uploads new ones once, and the colours that changed.
+ *
+ * @param commands The frame.
+ * @param kept How the device keeps them.
+ * @return True when every static mesh of the frame is there.
+ */
+bool Sys_GlKeptSync(const R_CommandList *commands, const SysGlKept *kept);
+
 #endif

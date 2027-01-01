@@ -105,7 +105,9 @@ void R_WorldForget(void) {
 }
 
 int R_WorldDeviceBind(const R_WorldGpu *device) {
-    if (device && (!device->create_mesh || !device->recolor || !device->destroy_mesh))
+    const bool whole = !device || (device->create_mesh && device->recolor);
+    const bool frees = !device || device->destroy_mesh;
+    if (!whole || !frees)
         return MOTECH_ERR_CONTRACT;
     R_WorldForget();
     gpu = device ? *device : (R_WorldGpu){0};
@@ -122,7 +124,7 @@ int R_WorldDeviceBind(const R_WorldGpu *device) {
 static int prop_light(Prop *prop, const R_ModelState *from) {
     const size_t bytes = from->vertex_light ? (size_t)from->vertex_light_count * sizeof *prop->light : 0u;
     if (bytes != 0) {
-        uint8_t (*copy)[3] = realloc(prop->light, bytes);
+        void *copy = realloc(prop->light, bytes);
         if (!copy)
             return MOTECH_ERR_NOMEM;
         memcpy(copy, from->vertex_light, bytes);
@@ -229,11 +231,14 @@ int R_WorldBuild(void) {
     if (prop_count == 0)
         return MOTECH_ERR_INVALID;
     world_drop();
-    Gather g = {.list = calloc(prop_count, sizeof *g.list), .meshes = calloc(prop_count, sizeof *g.meshes)};
     const size_t words = (prop_count + 31u) / 32u;
+    Gather g = {0};
+    g.list = calloc(prop_count, sizeof *g.list);
+    g.meshes = calloc(prop_count, sizeof *g.meshes);
     shown = malloc(words * sizeof *shown);
     built_stamp = R_ModelLevelStamp();
-    int status = g.list && g.meshes && shown ? gather(&g) : MOTECH_ERR_NOMEM;
+    const bool room = g.list && g.meshes && shown;
+    int status = room ? gather(&g) : MOTECH_ERR_NOMEM;
     if (status == MOTECH_OK)
         status = world_load(&g);
     for (size_t i = 0; g.meshes && i < prop_count; ++i)
@@ -253,6 +258,17 @@ int R_WorldBuild(void) {
 
 bool R_WorldBuilt(void) { return world != nullptr; }
 
+/** Tells whether two states are lit by the same ambient and diffuse light, bit for bit. */
+static bool same_lights(const R_ModelState *a, const R_ModelState *b) {
+    if (a->lights.enabled != b->lights.enabled)
+        return false;
+    if (memcmp(a->lights.ambient, b->lights.ambient, sizeof a->lights.ambient) != 0)
+        return false;
+    if (memcmp(a->lights.diffuse_color, b->lights.diffuse_color, sizeof a->lights.diffuse_color) != 0)
+        return false;
+    return memcmp(a->lights.diffuse_direction, b->lights.diffuse_direction, sizeof a->lights.diffuse_direction) == 0;
+}
+
 int R_WorldShade(uint32_t prop, const R_ModelState *light) {
     if (!light)
         return MOTECH_ERR_INVALID;
@@ -265,12 +281,7 @@ int R_WorldShade(uint32_t prop, const R_ModelState *light) {
         same = at->look.vertex_light_count == light->vertex_light_count &&
                memcmp(at->light, light->vertex_light, (size_t)light->vertex_light_count * sizeof *at->light) == 0;
     /* A changed bit is a changed light. The rim is in no vertex. */
-    same = same && at->look.lights.enabled == light->lights.enabled &&
-           memcmp(at->look.lights.ambient, light->lights.ambient, sizeof light->lights.ambient) == 0 &&
-           memcmp(at->look.lights.diffuse_color, light->lights.diffuse_color, sizeof light->lights.diffuse_color) == 0 &&
-           memcmp(at->look.lights.diffuse_direction, light->lights.diffuse_direction,
-                  sizeof light->lights.diffuse_direction) == 0;
-    if (same)
+    if (same && same_lights(&at->look, light))
         return MOTECH_OK;
     const int status = prop_light(at, light);
     if (status == MOTECH_OK)
@@ -343,7 +354,8 @@ int R_WorldDraw(const R_ModelState *frame) {
     const uint64_t shades = R_ModelShadeStamp();
     for (size_t i = 0; i < prop_count; ++i) {
         Prop *prop = &props[i];
-        const bool due = prop->stale || (!prop->baked && shades != shade_stamp);
+        const bool faded = !prop->baked && shades != shade_stamp;
+        const bool due = prop->stale || faded;
         if (!due)
             continue;
         const int sent = prop_send((uint32_t)i);

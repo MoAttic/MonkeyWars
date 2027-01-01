@@ -2629,6 +2629,16 @@ static void tiles_sort(MoTechShadowPlan *plan) {
     }
 }
 
+/** Forgets the eased light of the weapon of every view when the level changed. The caller holds the lock. */
+static void weapons_forget(void) {
+    const uint64_t level = frame_lights.level ? frame_lights.level->serial : 0u;
+    if (weapon_level == level)
+        return;
+    weapon_level = level;
+    for (size_t i = 0; i < view_count; ++i)
+        memset(views[i].weapon, 0, sizeof views[i].weapon);
+}
+
 /**
  * Plans the shadow tiles of the frame's bodies, the nearest body first. Each body is planned alone, since a wall holds a lamp
  * off one body and not off the next. The caller holds the lock.
@@ -2639,12 +2649,7 @@ static int shadows_plan(void) {
     MoTechShadowPlan *plan = &frame_lights.plan;
     const size_t world = frame_lights.set.world_light_count;
     *plan = (MoTechShadowPlan){0};
-    const uint64_t level = frame_lights.level ? frame_lights.level->serial : 0u;
-    if (weapon_level != level) {
-        weapon_level = level;
-        for (size_t i = 0; i < view_count; ++i)
-            memset(views[i].weapon, 0, sizeof views[i].weapon);
-    }
+    weapons_forget();
     if (!frame_lights.casting || world + frame_lights.set.preview_count == 0)
         return MOTECH_OK;
     if (body_count == 0 || view_count == 0 || body_count > MOTECH_SHADOW_MAX_ID)
@@ -4234,7 +4239,8 @@ static const R_LevelLight *level_now(void) {
 }
 
 int R_ModelStaticCheck(R_ModelHandle model, uint32_t part, const float world[16], const R_ModelState *look) {
-    if (!state_ok(look) || !variation_ok(look) || !world || !all_finite(world, 16))
+    const bool drawn = state_ok(look) && variation_ok(look);
+    if (!drawn || !world || !all_finite(world, 16))
         return fail(MOTECH_ERR_INVALID, "a still prop needs a state, a known texture variation and a finite world matrix");
     pthread_mutex_lock(&lock);
     const Model *m = nullptr;
@@ -4423,7 +4429,9 @@ uint64_t R_ModelLevelStamp(void) {
 uint64_t R_ModelShadeStamp(void) {
     pthread_mutex_lock(&lock);
     lights_fill();
-    const uint64_t stamp = 1u | (frame_lights.set.rig_on ? 2u : 0u) | (frame_lights.relief ? 4u : 0u);
+    const uint64_t rig = frame_lights.set.rig_on ? 2u : 0u;
+    const uint64_t relief = frame_lights.relief ? 4u : 0u;
+    const uint64_t stamp = 1u | rig | relief;
     pthread_mutex_unlock(&lock);
     return stamp;
 }

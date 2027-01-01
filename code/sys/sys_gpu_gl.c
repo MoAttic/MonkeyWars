@@ -763,3 +763,52 @@ uint64_t Sys_GpuWindowFlags(void) {
     (void)SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
     return SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL | SDL_WINDOW_FULLSCREEN;
 }
+
+bool Sys_GlColoursSend(const R_WorldData *data, R_VertexRange range) {
+    float *packed = SDL_malloc((size_t)range.count * SYS_GL_COLOUR_BYTES);
+    if (!packed)
+        return Sys_VideoFail("allocate the colours of a static mesh");
+    for (size_t v = 0; v < range.count; ++v)
+        memcpy(packed + v * 4u, data->vertices[range.first + v].color, SYS_GL_COLOUR_BYTES);
+    glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)range.first * SYS_GL_COLOUR_BYTES, (GLsizeiptr)range.count * SYS_GL_COLOUR_BYTES,
+                    packed);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, (uint64_t)range.count * SYS_GL_COLOUR_BYTES);
+    SDL_free(packed);
+    return true;
+}
+
+/**
+ * Uploads a static mesh, or the colours of it that changed.
+ *
+ * @param data The mesh.
+ * @param kept How the device keeps it.
+ * @return True when the device holds it as it is.
+ */
+static bool sync_mesh(const R_WorldData *data, const SysGlKept *kept) {
+    uint32_t buffer = 0;
+    uint64_t *held = kept->find(data->id, &buffer);
+    if (!held)
+        return kept->upload(data);
+    if (*held == data->colors)
+        return true;
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    for (size_t r = 0; r < data->recolored_count; ++r)
+        if (!Sys_GlColoursSend(data, data->recolored[r]))
+            return false;
+    *held = data->colors;
+    return true;
+}
+
+bool Sys_GlKeptSync(const R_CommandList *commands, const SysGlKept *kept) {
+    for (size_t p = 0; p < commands->pass_count; ++p) {
+        const R_Pass *pass = &commands->passes[p];
+        if (!pass->has_mesh || !pass->mesh.world_mesh)
+            continue;
+        const R_WorldData *data = R_WorldMeshFind(pass->mesh.world_mesh);
+        if (!data)
+            return Sys_VideoFail("a pass of a static mesh that is gone");
+        if (!sync_mesh(data, kept))
+            return false;
+    }
+    return true;
+}

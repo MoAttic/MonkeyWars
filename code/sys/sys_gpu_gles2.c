@@ -74,9 +74,6 @@ typedef struct KeptBuffers {
     size_t run_count;
 } KeptBuffers;
 
-/* The bytes of one vertex of a colour stream. */
-enum { COLOUR_BYTES = 4 * sizeof(float) };
-
 /* One draw call: where its indices start in the index buffer, in indices, and its run. */
 typedef struct Draw {
     size_t first;
@@ -430,7 +427,8 @@ static void point_at(size_t at) {
     if (gl.source) {
         /* The colour stream has its own stride, so the same vertex starts elsewhere in it. */
         glBindBuffer(GL_ARRAY_BUFFER, gl.source->colours);
-        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, COLOUR_BYTES, (const void *)(at / sizeof(R_Vertex) * COLOUR_BYTES));
+        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, SYS_GL_COLOUR_BYTES,
+                              (const void *)(at / sizeof(R_Vertex) * SYS_GL_COLOUR_BYTES));
         return;
     }
     glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(at + offsetof(R_Vertex, color)));
@@ -472,25 +470,6 @@ static void take_buffers(const R_Pass *pass) {
 static void delete_kept(const KeptBuffers *kept) {
     glDeleteBuffers(3, (const GLuint[3]){kept->vertices, kept->colours, kept->indices});
     SDL_free(kept->runs);
-}
-
-/**
- * Sends the colours of a run of vertices to the bound colour buffer.
- *
- * @param data The mesh.
- * @param range The run.
- * @return True when sent.
- */
-static bool send_colours(const R_WorldData *data, R_VertexRange range) {
-    float *packed = SDL_malloc((size_t)range.count * COLOUR_BYTES);
-    if (!packed)
-        return Sys_VideoFail("allocate the colours of a static mesh");
-    for (size_t v = 0; v < range.count; ++v)
-        memcpy(packed + v * 4u, data->vertices[range.first + v].color, COLOUR_BYTES);
-    glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)range.first * COLOUR_BYTES, (GLsizeiptr)range.count * COLOUR_BYTES, packed);
-    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, (uint64_t)range.count * COLOUR_BYTES);
-    SDL_free(packed);
-    return true;
 }
 
 /**
@@ -552,15 +531,30 @@ static bool upload_kept(const R_WorldData *data) {
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(data->index_count * sizeof *shorts), shorts, GL_STATIC_DRAW);
     SDL_free(shorts);
     glBindBuffer(GL_ARRAY_BUFFER, made.colours);
-    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(data->vertex_count * COLOUR_BYTES), NULL, GL_DYNAMIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(data->vertex_count * SYS_GL_COLOUR_BYTES), NULL, GL_DYNAMIC_DRAW);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, vertices + data->index_count * sizeof(uint16_t));
-    if (!send_colours(data, (R_VertexRange){0, (uint32_t)data->vertex_count})) {
+    if (!Sys_GlColoursSend(data, (R_VertexRange){0, (uint32_t)data->vertex_count})) {
         delete_kept(&made);
         --gl.kept.count;
         return false;
     }
     *slot = made;
     return true;
+}
+
+/**
+ * Finds the colours of an uploaded mesh.
+ *
+ * @param id The mesh.
+ * @param buffer Receives its colour buffer.
+ * @return The revision that buffer holds, or NULL for a mesh that is not uploaded.
+ */
+static uint64_t *kept_colours(uint32_t id, uint32_t *buffer) {
+    KeptBuffers *kept = kept_of(id);
+    if (!kept)
+        return NULL;
+    *buffer = kept->colours;
+    return &kept->colors;
 }
 
 /**
@@ -580,28 +574,7 @@ static bool sync_kept(const R_CommandList *commands) {
         delete_kept(&all[i]);
         all[i] = all[--gl.kept.count];
     }
-    for (size_t p = 0; p < commands->pass_count; ++p) {
-        const R_Pass *pass = &commands->passes[p];
-        if (!pass->has_mesh || !pass->mesh.world_mesh)
-            continue;
-        const R_WorldData *data = R_WorldMeshFind(pass->mesh.world_mesh);
-        if (!data)
-            return Sys_VideoFail("a pass of a static mesh that is gone");
-        KeptBuffers *kept = kept_of(data->id);
-        if (!kept) {
-            if (!upload_kept(data))
-                return false;
-            continue;
-        }
-        if (kept->colors == data->colors)
-            continue;
-        glBindBuffer(GL_ARRAY_BUFFER, kept->colours);
-        for (size_t r = 0; r < data->recolored_count; ++r)
-            if (!send_colours(data, data->recolored[r]))
-                return false;
-        kept->colors = data->colors;
-    }
-    return true;
+    return Sys_GlKeptSync(commands, &(const SysGlKept){.find = kept_colours, .upload = upload_kept});
 }
 
 /**
@@ -873,6 +846,17 @@ static bool draw_mesh(const R_Pass *pass, Target *into, const R_PassTarget *targ
 static void discard_depth(void) { gl.discard(GL_FRAMEBUFFER, 1, &(const GLenum){GL_DEPTH_ATTACHMENT}); }
 
 /**
+ * Gives the world target the size that a frame asks for.
+ *
+ * @param commands The frame.
+ * @return True when it has it, or the frame has no world of its own.
+ */
+static bool fit_world(const R_CommandList *commands) {
+    const bool sized = gl.world.width == (int)commands->world_width && gl.world.height == (int)commands->world_height;
+    return !commands->world_width || sized || make_target(&gl.world, commands->world_width, commands->world_height);
+}
+
+/**
  * Draws a frame into the target.
  *
  * @param commands The frame, with at least one pass.
@@ -888,10 +872,7 @@ static bool es2_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
     size_t composite_at = 0;
     if (!Sys_GlCompositeAt(commands, &composite_at))
         return false;
-    const bool sized = gl.world.width == (int)commands->world_width && gl.world.height == (int)commands->world_height;
-    if (commands->world_width && !sized && !make_target(&gl.world, commands->world_width, commands->world_height))
-        return false;
-    if (!sync_kept(commands) || !upload_geometry(commands))
+    if (!fit_world(commands) || !sync_kept(commands) || !upload_geometry(commands))
         return false;
     turn_composite(commands, composite_at);
     glActiveTexture(GL_TEXTURE0);

@@ -156,8 +156,9 @@ static bool kept_fill(KeptMesh *mesh, const MoTechSceneVertex *vertices, size_t 
         mesh->normals[i][0] = from->normal.x;
         mesh->normals[i][1] = from->normal.y;
         mesh->normals[i][2] = from->normal.z;
-        if (!finite_array(to->position, 3) || !finite_array(to->color, 4) || !finite_array(to->uv, 2) ||
-            !finite_array(mesh->normals[i], 3))
+        const bool placed = finite_array(to->position, 3) && finite_array(mesh->normals[i], 3);
+        const bool painted = finite_array(to->color, 4) && finite_array(to->uv, 2);
+        if (!placed || !painted)
             return false;
     }
     return true;
@@ -175,25 +176,46 @@ static bool kept_room(void) {
     return true;
 }
 
-int R_WorldMeshCreate(const MoTechSceneVertex *vertices, size_t vertex_count, const uint32_t *indices, size_t index_count,
-                      uint32_t *out) {
-    if (!vertices || !indices || !out || !vertex_count || !index_count || index_count % 3)
+/* MOTECH_OK for triangles whose corners are all there. */
+static int kept_check(size_t vertex_count, const uint32_t *indices, size_t index_count) {
+    if (!vertex_count || !index_count || index_count % 3)
         return MOTECH_ERR_INVALID;
-    if ((uint64_t)vertex_count > UINT32_MAX || (uint64_t)index_count > UINT32_MAX || kept.last_id == UINT32_MAX)
+    if ((uint64_t)vertex_count > UINT32_MAX || (uint64_t)index_count > UINT32_MAX)
         return MOTECH_ERR_FULL;
     for (size_t i = 0; i < index_count; ++i)
         if (indices[i] >= vertex_count)
             return MOTECH_ERR_INVALID;
+    return MOTECH_OK;
+}
+
+/* A mesh with room for its arrays and its place in the list, or NULL without memory. */
+static KeptMesh *kept_new(size_t vertex_count, size_t index_count) {
     KeptMesh *mesh = calloc(1, sizeof *mesh);
-    if (mesh) {
-        mesh->vertices = calloc(vertex_count, sizeof *mesh->vertices);
-        mesh->normals = calloc(vertex_count, sizeof *mesh->normals);
-        mesh->indices = calloc(index_count, sizeof *mesh->indices);
-    }
-    if (!mesh || !mesh->vertices || !mesh->normals || !mesh->indices || !kept_room()) {
+    if (!mesh)
+        return NULL;
+    mesh->vertices = calloc(vertex_count, sizeof *mesh->vertices);
+    mesh->normals = calloc(vertex_count, sizeof *mesh->normals);
+    mesh->indices = calloc(index_count, sizeof *mesh->indices);
+    const bool corners = mesh->vertices && mesh->normals;
+    if (!corners || !mesh->indices || !kept_room()) {
         kept_free(mesh);
-        return MOTECH_ERR_NOMEM;
+        return NULL;
     }
+    return mesh;
+}
+
+int R_WorldMeshCreate(const MoTechSceneVertex *vertices, size_t vertex_count, const uint32_t *indices, size_t index_count,
+                      uint32_t *out) {
+    if (!vertices || !indices || !out)
+        return MOTECH_ERR_INVALID;
+    const int checked = kept_check(vertex_count, indices, index_count);
+    if (checked != MOTECH_OK)
+        return checked;
+    if (kept.last_id == UINT32_MAX)
+        return MOTECH_ERR_FULL;
+    KeptMesh *mesh = kept_new(vertex_count, index_count);
+    if (!mesh)
+        return MOTECH_ERR_NOMEM;
     if (!kept_fill(mesh, vertices, vertex_count)) {
         kept_free(mesh);
         return MOTECH_ERR_INVALID;
@@ -260,7 +282,8 @@ void R_WorldMeshDestroy(uint32_t id) {
 
 /* True for a range inside a mesh that is kept, named without arrays of its own. */
 static bool kept_range_ok(const R_Mesh *mesh) {
-    if (mesh->vertices || mesh->indices || mesh->normals || mesh->first_index % 3)
+    const bool arrays = mesh->vertices || mesh->indices || mesh->normals;
+    if (arrays || mesh->first_index % 3)
         return false;
     const R_WorldData *data = R_WorldMeshFind(mesh->world_mesh);
     return data && mesh->vertex_count == data->vertex_count &&
@@ -695,7 +718,8 @@ static bool pass_rig_ok(const R_Pass *pass, const R_LightSet *set) {
 /* The light set of a lit pass and the normals it reads. */
 static bool pass_lit_ok(const R_Pass *pass, R_Checked known) {
     const R_LightSet *set = pass->lights;
-    if (!set || !pass->has_mesh || (!pass->mesh.normals && !pass->mesh.world_mesh))
+    const bool normals = pass->mesh.normals || pass->mesh.world_mesh;
+    if (!set || !pass->has_mesh || !normals)
         return false;
     if (!finite_array(pass->model, 16) || !light_counts_ok(set) || !light_values_ok(set))
         return false;

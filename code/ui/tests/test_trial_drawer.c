@@ -108,7 +108,7 @@ static void check_glide(void) {
         const float columns = most[i].columns;
         start(columns);
         const float aside = 0.5f * (TrialDrawer_Columns() - 284.0f);
-        TrialDrawer_Clear((float)TRIAL_DRAWER_REST + aside);
+        TrialDrawer_Clear((float)TRIAL_DRAWER_REST + aside - 0.01f); /* a hair short of the edge, since the sum may round past it */
         Test_Check(!TrialDrawer_Step(TICK, columns).moved, "a step to a stage moves no map while the drawer is away");
         TrialDrawer_Clear(257.0f); /* the last column of the mission tree */
         (void)rest(columns);

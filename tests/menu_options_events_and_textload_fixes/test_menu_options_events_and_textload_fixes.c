@@ -36,7 +36,6 @@
 
 
 extern int G_MenuOptionsSetLevel(int owner, int id, float level);
-extern void Menu_SetQuickmatchOptionsTransition(int active);
 extern int Menu_IsQuickmatchMatch(void);
 extern int Menu_ResolveMatchExitScreen(int screen);
 extern int G_PauseNoticeKind(void);
@@ -365,14 +364,11 @@ static void check_notice(void) {
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a one player match is a trial, which has its own notice");
     g_gameSettings.controllerMode = 0;
 
-    Menu_SetQuickmatchOptionsTransition(INT_MIN);
-    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_BOX, "any nonzero mark is Quickmatch");
-    const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
+    seen.opened = 0;
     wipe.cue_status = MOTECH_ERR_INVALID;
-    Test_Check(G_PauseStartAction(&accept) == MOTECH_ERR_INVALID && !wiping(),
-               "a refused cue starts nothing");
+    Test_Check(G_PauseStartQuickmatch() == MOTECH_ERR_INVALID && !wiping(), "a refused cue starts nothing");
     wipe.cue_status = MOTECH_ERR_CONTRACT;
-    Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && wiping(), "a silent run still wipes");
+    Test_Check(G_PauseStartQuickmatch() == MOTECH_OK && wiping() && seen.opened == 0, "a silent run still wipes, with no notice");
     seen.closed = 0;
     const MwuiAction back = {.kind = MWUI_ACT_BACK};
     Test_Check(G_PauseStartAction(&back) == MOTECH_OK && seen.closed == 0,

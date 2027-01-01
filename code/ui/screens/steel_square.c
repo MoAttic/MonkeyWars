@@ -28,7 +28,9 @@ enum { GLOW_TOP = 38, GLOW_ROWS = 84, GLOW_PARTS = 2, GLOW_NEXT = 26 };
 const SteelSlot STEEL_SLOT_HUMAN = {HUMAN_SLOT, .ink = 0x2C1A00, .light = 0xFFAB00, .ground = 0xC88500};
 const SteelSlot STEEL_SLOT_HUMAN_DIM = {HUMAN_SLOT, .ink = 0x261600, .light = 0xB07600, .ground = 0x8A5C00};
 const SteelSlot STEEL_SLOT_HUMAN_DARK = {HUMAN_SLOT, .ink = 0x1C1000, .light = 0x684500, .ground = 0x523600};
-const SteelSlot STEEL_SLOT_BOT = {UI_ART_SKULL, {0, 0, 32, 32}, 32.0f, 32.0f, 0xF8FBFF, 0x666E7A, 0x505862};
+#define BOT_SLOT .symbol = UI_ART_SKULL, .part = {0, 0, 32, 32}, .across = 32.0f, .down = 32.0f
+const SteelSlot STEEL_SLOT_BOT = {BOT_SLOT, .ink = 0xF8FBFF, .light = 0x666E7A, .ground = 0x505862};
+const SteelSlot STEEL_SLOT_BOT_DIM = {BOT_SLOT, .ink = 0xABADB0, .light = 0x464C54, .ground = 0x373D44};
 
 /** The nodes written so far. */
 typedef struct Parts {

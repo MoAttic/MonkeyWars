@@ -6,6 +6,7 @@
 
 #include "../MATCH/MATCH_INTERNAL.h"
 #include "COMMON/SHARED_GAMESLOT.H"
+#include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
 #include "motech/status.h"
@@ -23,7 +24,7 @@ static constexpr int FLOW_PLAY_MODE_MATCH = 0;
 typedef enum Wish {
     WISH_NOTHING = 0, /* the cursor moved */
     WISH_TURN,        /* one warrior more or less in the row in force */
-    WISH_ON,          /* the row or CONTINUE is pressed */
+    WISH_ON,          /* the row in force or CONTINUE is pressed */
     WISH_BACK,        /* the back button or GO BACK */
     WISH_UNKNOWN      /* a press on a row the screen does not have now */
 } Wish;
@@ -31,6 +32,12 @@ typedef enum Wish {
 /** What the players are chosen for, and the controller whose pak a Trial for one player reads. */
 static PlayerFlowMode s_mode = PLAYER_FLOW_MATCH;
 static int s_slot;
+
+/** How long the thud of a confirmed row stands alone before what follows it shows, and how near to its end a tick has to come. */
+static constexpr double CONFIRM_SECONDS = 0.25, CONFIRM_NEAR = 1e-6;
+
+/** What is left of that time, 0 while no row waits. */
+static double s_confirming;
 
 /**
  * Finds the mode of the play mode in force. Quickmatch has no page after the count, so nothing leads back to it.
@@ -48,11 +55,13 @@ static PlayerFlowMode mode_in_force(void) {
 static int choose_for(PlayerFlowMode mode) {
     HeadcountChoice *choice = Headcount_Choice();
     s_mode = mode;
+    s_confirming = 0.0;
     if (mode == PLAYER_FLOW_TRIAL) {
         return G_TrialsSeats(choice);
     }
     choice->limits = Headcount_MatchLimits(G_OptionInt(HEADCOUNT_MOST_CVAR));
     choice->count = Headcount_Keep(&choice->limits, Match_StateGet()->count);
+    choice->enters = mode == PLAYER_FLOW_QUICKMATCH;
     return MOTECH_OK;
 }
 
@@ -79,11 +88,7 @@ int G_PlayerFlowReturn(void) {
     if (chosen != MOTECH_OK) {
         return chosen;
     }
-    HeadcountChoice *choice = Headcount_Choice();
-    choice->step = HEADCOUNT_STEP_BOTS;
-    if (choice->count.bots == 0 && !Headcount_Turns(choice, 1)) {
-        choice->step = HEADCOUNT_STEP_HUMANS; /* the humans filled the match, so no bot was asked for */
-    }
+    Headcount_Reopen(Headcount_Choice());
     return UI_ScreenOpen(HEADCOUNT_SCREEN);
 }
 
@@ -132,10 +137,10 @@ static int follow_with(int (*open)(void)) {
 }
 
 /**
- * Starts a Quickmatch with the humans and bots chosen, over the page Quickmatch was chosen on.
+ * Enters a Quickmatch with the humans and bots chosen. The screen stands under the sweep to black, and the match start closes it.
  * @return MOTECH_OK.
  */
-static int start_quickmatch(void) {
+static int enter_quickmatch(void) {
     const Headcount count = Headcount_Choice()->count;
     Match_StateGet()->count = count;
     Frontend_StartQuickmatchPlayers(count.humans, count.bots);
@@ -156,14 +161,11 @@ static int begin_match(void) {
 }
 
 /**
- * Starts what the players were chosen for.
+ * Leads Create Match or a Trial on from the players that were chosen.
  * @param seat The seat of the player who pressed.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 static int begin(int seat) {
-    if (s_mode == PLAYER_FLOW_QUICKMATCH) {
-        return follow_with(start_quickmatch);
-    }
     if (s_mode == PLAYER_FLOW_MATCH) {
         return follow_with(begin_match);
     }
@@ -177,29 +179,74 @@ static int begin(int seat) {
 }
 
 /**
- * Takes an accept: the humans lead to the bots on the same screen, which light up with the static of steel that has landed, and the
- * bots lead on. Humans that fill the match lead on at once.
+ * Shows the next step of the screen, which lights up with the static of steel that has landed.
+ * @return MOTECH_OK or the refusal of the page.
+ */
+static int show_step(void) {
+    UI_SceneCrackle(UI_LAYER_MENU);
+    return UI_ScreenRefresh(HEADCOUNT_SCREEN);
+}
+
+void G_PlayerFlowTick(double seconds) {
+    if (s_confirming <= 0.0) {
+        return;
+    }
+    if (UI_ScreenTop(UI_LAYER_MENU) != HEADCOUNT_SCREEN) {
+        s_confirming = 0.0;
+        return;
+    }
+    s_confirming -= seconds;
+    if (s_confirming > CONFIRM_NEAR) {
+        return;
+    }
+    s_confirming = 0.0;
+    HeadcountChoice *choice = Headcount_Choice();
+    if (choice->step != HEADCOUNT_STEP_HUMANS || !Headcount_AcceptHumans(choice)) {
+        choice->step = HEADCOUNT_STEP_READY;
+    }
+    const int status = show_step();
+    if (status != MOTECH_OK) {
+        /* invariant: the count is inside its limits here, so the open page always builds */
+        G_Fatal("the players of a Quickmatch could not be shown: status %d", status);
+    }
+}
+
+/**
+ * Takes an accept: the humans lead to the bots on the same screen, and the bots lead on. Humans that fill the match lead on at once.
+ * Quickmatch locks the row in with a thud first and goes on after a short wait. Its ready count enters the match.
  * @param seat The seat of the player who pressed.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
 static int accept(int seat) {
     HeadcountChoice *choice = Headcount_Choice();
+    if (choice->step == HEADCOUNT_STEP_READY) {
+        return enter_quickmatch();
+    }
+    if (choice->enters) {
+        UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_CHOICE);
+        s_confirming = CONFIRM_SECONDS;
+        return MOTECH_OK;
+    }
     if (choice->step == HEADCOUNT_STEP_HUMANS && Headcount_AcceptHumans(choice)) {
-        UI_SceneCrackle(UI_LAYER_MENU);
-        return UI_ScreenRefresh(HEADCOUNT_SCREEN);
+        return show_step();
     }
     return begin(seat);
 }
 
 /**
- * Undoes one step: the bots fold away with the tick of a row, and from the humans the page that asked comes back. A page that lies
- * under the closed screen is not opened twice.
+ * Undoes one step with the tick of a row: a ready count opens its last row again and the bots fold away. From the humans the page
+ * that asked comes back. A page that lies under the closed screen is not opened twice. A row that was confirmed waits no more.
  * @return MOTECH_OK or the first failing status.
  */
 static int undo(void) {
     HeadcountChoice *choice = Headcount_Choice();
-    if (choice->step == HEADCOUNT_STEP_BOTS) {
-        Headcount_FoldBots(choice);
+    s_confirming = 0.0;
+    if (choice->step != HEADCOUNT_STEP_HUMANS) {
+        if (choice->step == HEADCOUNT_STEP_READY) {
+            Headcount_Reopen(choice);
+        } else {
+            Headcount_FoldBots(choice);
+        }
         UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_MOVE_SOUND);
         return UI_ScreenRefresh(HEADCOUNT_SCREEN);
     }
@@ -212,23 +259,24 @@ static int undo(void) {
 }
 
 /**
- * Reads what an action wants of the screen as it stands. A turn is applied by this.
+ * Reads what an action wants of the screen as it stands. A turn is applied by this. While a confirmed row waits, only back is heard.
  * @param choice The choice.
  * @param action The solved action.
  * @return The wish.
  */
 static Wish wish_of(HeadcountChoice *choice, const MwuiAction *action) {
-    if (action->kind == MWUI_ACT_BACK) {
+    const bool pressed = action->kind == MWUI_ACT_ACTIVATE;
+    if (action->kind == MWUI_ACT_BACK || (pressed && action->id == HEADCOUNT_ID_BACK)) {
         return WISH_BACK;
     }
-    if (action->kind != MWUI_ACT_ACTIVATE) {
+    if (s_confirming > 0.0) {
+        return WISH_NOTHING;
+    }
+    if (!pressed) {
         return Headcount_Act(choice, action) ? WISH_TURN : WISH_NOTHING;
     }
-    if (action->id == HEADCOUNT_ID_BACK) {
-        return WISH_BACK;
-    }
-    const int row = choice->step == HEADCOUNT_STEP_BOTS ? HEADCOUNT_ID_BOTS : HEADCOUNT_ID_HUMANS;
-    return action->id == HEADCOUNT_ID_CONTINUE || action->id == row ? WISH_ON : WISH_UNKNOWN;
+    const bool leads = action->id == HEADCOUNT_ID_CONTINUE && !choice->enters;
+    return leads || action->id == Headcount_Row(choice) ? WISH_ON : WISH_UNKNOWN;
 }
 
 /**
@@ -253,7 +301,7 @@ int G_MenuPlayerFlowAction(int owner, const MwuiAction *action) {
         return undo();
     case WISH_UNKNOWN:
         return MOTECH_ERR_NOT_FOUND;
-    case WISH_NOTHING:
+    case WISH_NOTHING: /* the cursor moved, or a confirmed row waits */
         break;
     }
     return MOTECH_OK;

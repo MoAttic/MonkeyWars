@@ -412,9 +412,7 @@ void Random_SetSelectedStage(s32 kind, s32 level) {
     g_currentResultMode.kind = kind;
     g_currentResultMode.goal = level;
 }
-void Menu_SetQuickmatchOptionsTransition(s32 active) {
-    (void)active;
-}
-int G_PauseOpenMatchStart(void) {
+int G_PauseStartQuickmatch(void);
+int G_PauseStartQuickmatch(void) {
     return MOTECH_OK;
 }

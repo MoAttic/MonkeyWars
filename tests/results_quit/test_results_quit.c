@@ -162,7 +162,7 @@ void Achieve_SelectPostResultScreen(void) {
 }
 
 /**
- * Starts a match through the start notice and ends it on the match results.
+ * Starts a match, one set up by hand through the start notice, and ends it on the match results.
  * @param quick 1 for a Quickmatch match, 0 for one set up by hand.
  */
 static void play(int quick) {
@@ -171,9 +171,8 @@ static void play(int quick) {
     memset(&g_gameSession, 0, sizeof g_gameSession);
     s_starts = s_releases = s_continues = s_saves = s_refreshes = s_trials = 0;
     s_cup = 2; /* a cup with stages left */
-    Menu_SetQuickmatchOptionsTransition(quick);
-    s_top = PAUSE_SCREEN_START;
-    Test_Check(G_PauseStartAction(&accept) == MOTECH_OK, "the notice accepts");
+    s_top = quick ? NO_SCREEN : PAUSE_SCREEN_START;
+    Test_Check((quick ? G_PauseStartQuickmatch() : G_PauseStartAction(&accept)) == MOTECH_OK, "the match is entered");
     G_PauseStartTick(SWEEP_WHOLE);
     Test_Check(s_starts == 1 && s_top == NO_SCREEN, "the match starts and the notice closes");
     Test_Check(Menu_IsQuickmatchMatch() == quick, "the match knows whether Quickmatch started it");

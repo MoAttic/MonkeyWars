@@ -16,12 +16,13 @@ is no game by itself.
 The Trials list holds THE ARENA, the campaign of *Turok: Rage Wars*, and THE NETHERSCAPE. No other game, mod or pack adds an
 entry. A player can choose either.
 
-A new climb of The Netherscape opens with its intro, one sentence on the page that also stands before every match. Any
-button leads on to character select. Continue and the Trials of The Arena never show it.
+A new climb of The Netherscape opens with its intro, one sentence on the page of the match entry screen. Any button leads
+on to character select. Continue and the Trials of The Arena never show it.
 
-The match entry screen stands before a match that starts from Quickmatch, Create Match, The Gauntlet or Trials. It reads ENTERING
-and the name of the place: the arena, RANDOM ARENA, THE GAUNTLET or the trial. Any button starts the match. No option turns the
-screen off. Inside a Gauntlet or a run of random arenas the next match follows the results at once.
+The match entry screen stands before a match that starts from Create Match, The Gauntlet or Trials. It reads ENTERING and the name
+of the place: the arena, RANDOM ARENA, THE GAUNTLET or the trial. Any button starts the match. No option turns the screen off.
+A Quickmatch has no such screen: ENTER MATCH under its players starts it. Inside a Gauntlet or a run of random arenas, and after a
+Quickmatch, the next match follows the results at once.
 
 An id with no row is a mod or a pack, and its progress goes to the save file. The Netherscape belongs to MonkeyWars and uses the save
 file too.

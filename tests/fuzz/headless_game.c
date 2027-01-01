@@ -30,7 +30,6 @@
 enum { BOOT_SEED = 7 };
 
 extern void Player_InitializeProfiles(void);
-extern void Menu_SetQuickmatchOptionsTransition(int active);
 extern int Menu_ResolveMatchExitScreen(int screen);
 
 /* ---- the stand ins */
@@ -119,7 +118,6 @@ void Fuzz_GameClear(void) {
     g_gameSession.mode++;
     G_PauseStartTick(0.0);
     g_gameSession.mode = 0;
-    Menu_SetQuickmatchOptionsTransition(0);
     (void)Menu_ResolveMatchExitScreen(PAUSE_EXIT_MULTIPLAYER_SETUP);
 }
 

@@ -2,6 +2,7 @@
 /* The way through the two screens that choose the players, from the main menu for Quickmatch, Create Match and the Trials. The real
  * router, the real pages and the real Player Select run, and every page that opens is built. The screen stack, character select, the
  * match start and the controllers are faked. */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +25,7 @@
 #include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
 #include "ui/screens/trials_screens.h"
+#include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
 
 enum { DEPTH = 8, SCREENS = 96, NOBODY = -100 };
@@ -33,6 +35,7 @@ enum { DEPTH = 8, SCREENS = 96, NOBODY = -100 };
 static UI_ScreenDef s_defs[SCREENS];
 static int s_def_count;
 static int s_stack[DEPTH], s_depth, s_focus;
+static const MwuiNode *s_page; /* the newest build of a page of the flow */
 
 int UI_ScreenRegister(const UI_ScreenDef *def) {
     Test_Check(s_def_count < SCREENS, "the registry has room");
@@ -45,7 +48,8 @@ static void build(int owner) {
     const bool flow = owner == HEADCOUNT_SCREEN || owner == PLAYER_SELECT_OWNER;
     for (int i = 0; flow && i < s_def_count; i++) {
         if (s_defs[i].owner == owner) {
-            Test_Check(s_defs[i].build(s_defs[i].state, &s_focus) != nullptr && s_focus > 0, "the page builds with a cursor");
+            s_page = s_defs[i].build(s_defs[i].state, &s_focus);
+            Test_Check(s_page != nullptr && s_focus > 0, "the page builds with a cursor");
             return;
         }
     }
@@ -92,6 +96,19 @@ int UI_ScreenRefresh(int owner) {
 
 int UI_ScreenTop(int layer) {
     return layer == UI_LAYER_MENU && s_depth > 0 ? s_stack[s_depth - 1] : -1;
+}
+
+/** The thuds of a lock and the bursts of static the flow raised on the page. */
+static int s_thuds, s_bursts;
+
+void UI_SceneRaise(int layer, int events) {
+    Test_Check(layer == UI_LAYER_MENU, "the page on top sounds");
+    s_thuds += events == MWUI_EVENT_CHOICE;
+}
+
+void UI_SceneCrackle(int layer) {
+    Test_Check(layer == UI_LAYER_MENU, "the page on top crackles");
+    s_bursts++;
 }
 
 /* ---- what lies around the flow -------------------------------------------------------------------------------------- */
@@ -179,7 +196,7 @@ static void back_to(int owner, int depth) {
 
 /** A fresh game on the main menu. */
 static void fresh(void) {
-    s_depth = s_starts = 0;
+    s_depth = s_starts = s_thuds = s_bursts = 0;
     s_humans = s_bots = NOBODY;
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     Match_StateGet()->count = (Headcount){1, 3};
@@ -202,6 +219,64 @@ static void enter(PlayerFlowMode mode) {
     Test_Check(top() == HEADCOUNT_SCREEN, "every mode asks who plays first");
 }
 
+/** Tells whether the page on top has a row that takes the cursor. */
+static bool has_row(int id) {
+    for (int i = 0; i < s_page->child_count; i++) {
+        const MwuiNode *node = &s_page->children[i];
+        if (node->id == id && (node->kind == MWUI_BUTTON || node->kind == MWUI_CHOICE)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** Turns the row in force until it holds so many. */
+static void turn_to(int want) {
+    const HeadcountChoice *choice = Headcount_Choice();
+    const int *value = choice->step == HEADCOUNT_STEP_BOTS ? &choice->count.bots : &choice->count.humans;
+    while (*value != want) {
+        act(MWUI_ACT_ADJUST, Headcount_Row(choice), *value < want ? 1 : -1);
+    }
+}
+
+/** Presses a row the screen does not have. */
+static void refused(int id) {
+    const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = id};
+    Test_Check(!has_row(id) && G_MenuAction(top(), &action) == MOTECH_ERR_NOT_FOUND && top() == HEADCOUNT_SCREEN, "no such row now");
+}
+
+/** The ways to step a second of the menu, in ticks. */
+static const int k_rates[] = {15, 30, 60, 144};
+
+/** Locks the row in force of a Quickmatch in: one thud, a wait of a quarter of a second in which nothing but back is heard, then the
+ * next step with its cursor. The tick is that of the whole menu, so the router drives it. */
+static void lock_in(int rate, HeadcountStep next) {
+    const HeadcountChoice *choice = Headcount_Choice();
+    const HeadcountStep before = choice->step;
+    const Headcount count = choice->count;
+    const int row = Headcount_Row(choice), thuds = s_thuds, bursts = s_bursts;
+    Test_Check(has_row(HEADCOUNT_ID_BACK), "GO BACK stands under the row");
+    refused(HEADCOUNT_ID_CONTINUE);
+    refused(HEADCOUNT_ID_ENTER);
+    press(row);
+    Test_Check(s_thuds == thuds + 1 && choice->step == before, "a confirm thuds and the screen waits");
+    press(row);
+    act(MWUI_ACT_ADJUST, row, 1);
+    act(MWUI_ACT_ADJUST, row, -1);
+    Test_Check(s_thuds == thuds + 1 && choice->count.humans == count.humans && choice->count.bots == count.bots,
+               "a second confirm and a turn are not heard");
+    int ticks = 0;
+    while (choice->step == before && ticks < rate) {
+        Test_Check(s_bursts == bursts, "nothing lights up before its time");
+        G_MenuFrameTick(1.0 / rate, false);
+        ticks++;
+    }
+    const double waited = (double)ticks / rate;
+    Test_Check(waited > 0.25 - 1e-5 && waited < 0.25 + 1.0 / rate + 1e-5, "the wait is a quarter of a second at every rate");
+    Test_Check(choice->step == next && s_focus == Headcount_Row(choice) && s_bursts == bursts + 1 && s_thuds == thuds + 1 && s_starts == 0,
+               "the next step lights up with the cursor on it");
+}
+
 /** Turns the humans and accepts them, then turns the bots that appear under them. */
 static void choose(int humans, int bots) {
     const HeadcountChoice *choice = Headcount_Choice();
@@ -216,12 +291,14 @@ static void choose(int humans, int bots) {
     if (humans == choice->limits.max_total) {
         return; /* no bot has a place, so CONTINUE leads straight on */
     }
+    Test_Check(has_row(HEADCOUNT_ID_CONTINUE) && !has_row(HEADCOUNT_ID_ENTER), "CONTINUE leads on");
     act(MWUI_ACT_FOCUS, HEADCOUNT_ID_CONTINUE, 0);
     press(HEADCOUNT_ID_CONTINUE);
     const int needed = choice->limits.min_total - humans;
     Test_Check(top() == HEADCOUNT_SCREEN && choice->step == HEADCOUNT_STEP_BOTS && s_focus == HEADCOUNT_ID_BOTS &&
                    choice->count.humans == humans && choice->count.bots == (needed > 1 ? needed : 1),
                "the bots appear under the humans on the same screen, with the cursor on them");
+    Test_Check(has_row(HEADCOUNT_ID_CONTINUE) && !has_row(HEADCOUNT_ID_ENTER) && s_thuds == 0, "at once, with no thud and no wait");
     while (choice->count.bots != bots) {
         const int before = choice->count.bots, way = before < bots ? 1 : -1;
         act(MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, way);
@@ -264,24 +341,85 @@ static void take_map(void) {
 
 /* ---- the three modes ------------------------------------------------------------------------------------------------ */
 
-/** Quickmatch starts from its bots for every count its pads allow, and no profile is ever asked for. */
+/** Quickmatch locks the humans in, then the bots, and enters its match from the ready count, with no page between. */
 static void quickmatch(void) {
     static const Headcount counts[] = {{0, 2}, {1, 1}, {2, 0}, {1, 3}, {2, 6}, {4, 0}, {4, 12}, {5, 3}, {8, 0}, {8, 8}, {0, 16}};
+    const HeadcountChoice *choice = Headcount_Choice();
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; i++) {
+        const int rate = k_rates[i % (sizeof k_rates / sizeof k_rates[0])];
         enter(PLAYER_FLOW_QUICKMATCH);
-        choose(counts[i].humans, counts[i].bots);
-        press(i % 2 ? HEADCOUNT_ID_CONTINUE : HEADCOUNT_ID_BOTS);
-        Test_Check(s_starts == 1 && s_humans == counts[i].humans && s_bots == counts[i].bots, "CONTINUE or the bots start the match");
-        Test_Check(top() == MATCH_SCREEN_MULTIPLAYER && s_depth == 2, "straight from the bots, with no profile page");
-        press(MATCH_ROW_QUICKMATCH);
-        Test_Check(Headcount_Choice()->count.humans == 1 && s_focus == HEADCOUNT_ID_HUMANS, "the next one starts over");
+        Test_Check(choice->count.humans == 1 && choice->count.bots == 0 && s_focus == HEADCOUNT_ID_HUMANS, "every one starts on one human");
+        turn_to(counts[i].humans);
+        lock_in(rate, HEADCOUNT_STEP_BOTS);
+        turn_to(counts[i].bots);
+        lock_in(rate, HEADCOUNT_STEP_READY);
+        Test_Check(has_row(HEADCOUNT_ID_ENTER) && has_row(HEADCOUNT_ID_BACK) && !has_row(HEADCOUNT_ID_HUMANS) && !has_row(HEADCOUNT_ID_BOTS),
+                   "ENTER MATCH stands over GO BACK and both rows are locked");
+        refused(HEADCOUNT_ID_BOTS);
+        press(HEADCOUNT_ID_ENTER);
+        Test_Check(s_starts == 1 && s_humans == counts[i].humans && s_bots == counts[i].bots, "ENTER MATCH starts the match");
+        Test_Check(top() == HEADCOUNT_SCREEN && s_depth == 3 && Match_StateGet()->count.humans == counts[i].humans &&
+                       Match_StateGet()->count.bots == counts[i].bots && s_thuds == 2,
+                   "from the screen itself, which stays for the sweep");
     }
+
+    /* GO BACK opens the bots again as they were, then folds them away, then leaves. */
     enter(PLAYER_FLOW_QUICKMATCH);
-    choose(5, 3);
+    turn_to(5);
+    lock_in(60, HEADCOUNT_STEP_BOTS);
+    turn_to(3);
+    lock_in(60, HEADCOUNT_STEP_READY);
+    press(HEADCOUNT_ID_BACK);
+    Test_Check(top() == HEADCOUNT_SCREEN && choice->step == HEADCOUNT_STEP_BOTS && choice->count.bots == 3 && s_focus == HEADCOUNT_ID_BOTS,
+               "GO BACK leads from the ready count to the bots");
+    lock_in(60, HEADCOUNT_STEP_READY);
+    back_to(HEADCOUNT_SCREEN, 3);
     fold(5, 3);
     back_to(MATCH_SCREEN_MULTIPLAYER, 2);
     back_to(TITLE_OWNER_MAIN, 1);
     Test_Check(s_starts == 0, "no match started on the way back");
+
+    /* Humans that fill the match leave no bot to ask for. */
+    s_most = 4;
+    enter(PLAYER_FLOW_QUICKMATCH);
+    turn_to(4);
+    lock_in(60, HEADCOUNT_STEP_READY);
+    back_to(HEADCOUNT_SCREEN, 3);
+    Test_Check(choice->step == HEADCOUNT_STEP_HUMANS && choice->count.humans == 4, "and back finds the four humans");
+    lock_in(60, HEADCOUNT_STEP_READY);
+    press(HEADCOUNT_ID_ENTER);
+    Test_Check(s_starts == 1 && s_humans == 4 && s_bots == 0, "four humans of four play alone");
+    s_most = COM_SEAT_MAX;
+}
+
+/** Steps a whole second of the menu. */
+static void wait_long(void) {
+    for (int tick = 0; tick < 60; tick++) {
+        G_MenuFrameTick(1.0 / 60.0, false);
+    }
+}
+
+/** Back is heard while a confirmed row waits, and what was confirmed comes no more. Neither does it once another page is on top. */
+static void confirm_taken_back(void) {
+    const HeadcountChoice *choice = Headcount_Choice();
+    enter(PLAYER_FLOW_QUICKMATCH);
+    press(HEADCOUNT_ID_HUMANS);
+    back_to(MATCH_SCREEN_MULTIPLAYER, 2);
+    wait_long();
+    press(MATCH_ROW_QUICKMATCH);
+    wait_long();
+    Test_Check(choice->step == HEADCOUNT_STEP_HUMANS && s_bursts == 0, "the humans that were left do not come back confirmed");
+    lock_in(60, HEADCOUNT_STEP_BOTS);
+    press(HEADCOUNT_ID_BOTS);
+    press(HEADCOUNT_ID_BACK);
+    wait_long();
+    Test_Check(choice->step == HEADCOUNT_STEP_HUMANS && choice->count.bots == 0 && s_bursts == 1, "and neither do the bots");
+    press(HEADCOUNT_ID_HUMANS);
+    (void)UI_ScreenOpen(MATCH_SCREEN_MODE);
+    wait_long();
+    (void)UI_ScreenClose(MATCH_SCREEN_MODE);
+    wait_long();
+    Test_Check(choice->step == HEADCOUNT_STEP_HUMANS && s_bursts == 1, "a page over the screen drops the confirm");
 }
 
 /** The option for the most warriors rules the match. */
@@ -446,7 +584,8 @@ static void rows(void) {
     press(HEADCOUNT_ID_BACK);
     Test_Check(top() == HEADCOUNT_SCREEN && Headcount_Choice()->step == HEADCOUNT_STEP_HUMANS, "GO BACK folds the bots away");
     const MwuiAction strangers[] = {{.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_BOTS},
-                                    {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_CONTINUE + 1}};
+                                    {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_ENTER},
+                                    {.kind = MWUI_ACT_ACTIVATE, .id = HEADCOUNT_ID_ENTER + 1}};
     for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
         Test_Check(G_MenuAction(top(), &strangers[i]) == MOTECH_ERR_NOT_FOUND && top() == HEADCOUNT_SCREEN, "no such row now");
     }
@@ -466,6 +605,7 @@ static void rows(void) {
 int main(void) {
     UI_ScreensRegisterAll();
     quickmatch();
+    confirm_taken_back();
     most_warriors();
     create_match();
     trials();

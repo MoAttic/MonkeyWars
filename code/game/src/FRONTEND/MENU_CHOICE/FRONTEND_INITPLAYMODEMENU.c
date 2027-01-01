@@ -132,7 +132,6 @@ void G_MenuTitleEnter(void) {
 #include "ui/menu_transition.h"
 #include "ui/screens/pause_ids.h"
 extern const Pack_Arena *Setup_PackArena(int index);
-extern void Menu_SetQuickmatchOptionsTransition(s32 active);
 void Frontend_StartQuickmatchSetup(int humans, CL_QuickMatchSetup *setup_in, int level);
 extern void Join_ApplyQuickmatchBotCharacters(const int *characters, s32 count);
 
@@ -233,7 +232,7 @@ static void quickmatch_register_fighters(void) {
  * packs is in the draw, whatever the profile has unlocked. The bots take their difficulty tiers from
  * quickmatch_deal_tiers before Join_ApplyQuickmatchBotCharacters assigns the remaining deduplicated fighters,
  * and Join_SeatJoinRequests seats them in the join order. No scenario setup opens: the match then starts
- * through G_PauseOpenMatchStart, as every hand built match does. */
+ * through G_PauseStartQuickmatch, with no notice before it. */
 void Frontend_StartQuickmatchPlayers(int humans, int bots) {
     CL_QuickMatchSetup setup;
 
@@ -365,8 +364,7 @@ static void quickmatch_seat_setup(int humans, CL_QuickMatchSetup *setup_in, int 
 
 /* Starts the match a setup seated as a Quickmatch. A refused start leaves the menu as it was and is named on stderr. */
 static void start_seated_quickmatch(void) {
-    Menu_SetQuickmatchOptionsTransition(1);
-    const int status = G_PauseOpenMatchStart();
+    const int status = G_PauseStartQuickmatch();
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "quick-match: the match start was refused, status %d\n", status);
     }
@@ -473,7 +471,7 @@ int Frontend_RunRunnerRequest(int owner) {
     Random_PinRunnerWeapons(&seated);
     quickmatch_seat_setup(seated.humans, &setup, seated.level, &seated);
     if (g_netSeam != NULL) {
-        /* Nobody stands at the start notice of a network match, so the arena opens at once on every machine. */
+        /* The arena of a network match opens at once on every machine, with no sweep before it. */
         g_netSeam->seat();
         Stage_StartConfiguredMatch();
         Control_SetControllerMode(1);

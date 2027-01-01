@@ -2,7 +2,8 @@
 /*
  * Accepting the match start notice sounds the menu whoosh, sweeps the notice to black, holds it for half a second
  * and then starts the match. A match that starts at once is the defect this guards against: the menu panel folds
- * away in the open, the picture cuts to black part way through a fade and the whoosh never sounds.
+ * away in the open, the picture cuts to black part way through a fade and the whoosh never sounds. A Quickmatch has no
+ * notice: it whooshes and sweeps from its own page, and the next one starts behind the black that left the results.
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -60,13 +61,10 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice) {
 }
 
 int UI_ScreenOpen(int owner) {
-    Test_Check(owner == PAUSE_SCREEN_START, "only the notice opens");
+    Test_Check(owner == PAUSE_SCREEN_START, "no other page opens");
     ++s_notice_opened;
     return s_open_answer;
 }
-
-/** Set while a sweep leads to a page. The accept of the notice leads to none. */
-static bool s_leads_to_page;
 
 void UI_SceneClear(int layer) {
     (void)layer;
@@ -74,7 +72,7 @@ void UI_SceneClear(int layer) {
 
 bool UI_SceneChanging(int layer) {
     (void)layer;
-    Test_Check(s_leads_to_page, "the wipe over the notice waits for no page");
+    Test_Check(false, "the wipe of a match start waits for no page");
     return false;
 }
 
@@ -170,29 +168,44 @@ static void run_out(MenuSweep sweep) {
     G_PauseStartTick(MENU_STEP);
 }
 
-/** Starts the next Quickmatch behind the black of the sweep that left its results, as the results do. */
-static int arrive_at_next(void) {
-    Menu_SetQuickmatchOptionsTransition(1);
-    return G_PauseOpenMatchStart();
+/** A Quickmatch never opens the notice: it whooshes and sweeps from the page it was entered on, and the next one starts behind the black
+ * of the sweep that left the results, with no whoosh of its own. */
+static void quickmatch_has_no_notice(void) {
+    reset();
+    s_views_closed = s_setups_released = 0;
+    Test_Check(G_PauseStartQuickmatch() == MOTECH_OK && s_cues == 1 && s_cuts == 1 && s_starts == 0, "it whooshes once and sweeps");
+    Test_Check(G_PauseStartQuickmatch() == MOTECH_OK && s_cues == 1 && s_cuts == 1, "a second start during the sweep does nothing");
+    run_out(MENU_SWEEP_MATCH);
+    Test_Check(s_notice_opened == 0 && s_notice_closed == 0, "no notice came between");
+    Test_Check(Menu_IsQuickmatchMatch() == 1 && s_setups_released == 0 && s_views_closed == 0, "the match knows its origin and had no setup");
+
+    reset();
+    Test_Check(G_PauseSweep(MENU_SWEEP_MATCH, G_PauseStartQuickmatch) == MOTECH_OK && s_cues == 1, "CONTINUE leaves the results of a Quickmatch");
+    run_out(MENU_SWEEP_MATCH);
+    Test_Check(s_notice_opened == 0 && s_cues == 1 && s_cuts == 1 && Menu_IsQuickmatchMatch() == 1, "the next one starts in the same black");
+
+    reset();
+    s_cue_answer = MOTECH_ERR_NOT_FOUND;
+    Test_Check(G_PauseStartQuickmatch() == MOTECH_ERR_NOT_FOUND && s_cuts == 0 && menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_IDLE,
+               "a pack without the whoosh is refused and starts nothing");
 }
 
-/** Every kind of match opens the notice and waits there: nothing whooshes, wipes or starts before the accept. */
-static void every_start_waits_at_the_notice(void) {
+/** Every match set up by hand, a Gauntlet and a trial open the notice and wait there: nothing whooshes, wipes or starts before the
+ * accept. */
+static void other_starts_wait_at_the_notice(void) {
     static const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
     static const struct {
-        int quick, trial, entry;
+        int trial, entry;
         MenuSweep sweep;
         int notice;
-    } kinds[] = {{1, 0, MATCH_ENTRY_ARENA, MENU_SWEEP_MATCH, PAUSE_NOTICE_BOX},
-                 {0, 0, MATCH_ENTRY_ARENA, MENU_SWEEP_MATCH, PAUSE_NOTICE_ARENA},
-                 {0, 0, MATCH_ENTRY_GAUNTLET, MENU_SWEEP_MATCH, PAUSE_NOTICE_GAUNTLET},
-                 {0, 1, MATCH_ENTRY_ARENA, MENU_SWEEP_TRIALS, PAUSE_NOTICE_TRIAL}};
+    } kinds[] = {{0, MATCH_ENTRY_ARENA, MENU_SWEEP_MATCH, PAUSE_NOTICE_ARENA},
+                 {0, MATCH_ENTRY_GAUNTLET, MENU_SWEEP_MATCH, PAUSE_NOTICE_GAUNTLET},
+                 {1, MATCH_ENTRY_ARENA, MENU_SWEEP_TRIALS, PAUSE_NOTICE_TRIAL}};
     for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; ++i) {
         reset();
         s_views_closed = s_setups_released = 0;
         g_gameSettings.controllerMode = (u8)kinds[i].trial;
         s_match.entry = kinds[i].entry;
-        Menu_SetQuickmatchOptionsTransition(kinds[i].quick);
         Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_notice_opened == 1, "the start opens the notice");
         Test_Check(G_PauseNoticeKind() == kinds[i].notice, "of its own kind");
         for (int step = 0; step < SWEEP_STEPS(kinds[i].sweep); ++step) {
@@ -201,37 +214,21 @@ static void every_start_waits_at_the_notice(void) {
         Test_Check(s_cues == 0 && s_cuts == 0 && s_starts == 0 && s_notice_closed == 0, "and nothing starts before the accept");
         Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && s_cues == 1 && s_cuts == 1, "the accept whooshes once");
         run_out(kinds[i].sweep);
-        Test_Check(s_notice_closed == 1 && Menu_IsQuickmatchMatch() == kinds[i].quick && s_setups_released == !kinds[i].quick,
-                   "the match keeps its origin");
+        Test_Check(s_notice_closed == 1 && Menu_IsQuickmatchMatch() == 0 && s_setups_released == 1, "the match is no Quickmatch");
     }
     g_gameSettings.controllerMode = 0;
 
     reset();
-    s_leads_to_page = true;
-    Test_Check(G_PauseSweep(MENU_SWEEP_MATCH, arrive_at_next) == MOTECH_OK && s_cues == 1, "CONTINUE leaves the results of a Quickmatch");
-    for (int step = 0; step <= SWEEP_STEPS(MENU_SWEEP_MATCH); ++step) {
-        G_PauseStartTick(MENU_STEP);
-    }
-    s_leads_to_page = false;
-    Test_Check(s_notice_opened == 1 && s_starts == 0 && s_wipe_closed == 1 && !G_PauseStartBlack(),
-               "and the next one waits at the notice, in the clear");
-    s_wipe_closed = 0;
-    Test_Check(G_PauseStartAction(&accept) == MOTECH_OK && s_cues == 2, "its accept whooshes again");
-    run_out(MENU_SWEEP_MATCH);
-    Test_Check(Menu_IsQuickmatchMatch() == 1, "and starts a Quickmatch");
-
-    reset();
     s_open_answer = MOTECH_ERR_CONTRACT;
-    Menu_SetQuickmatchOptionsTransition(1);
     Test_Check(G_PauseOpenMatchStart() == MOTECH_ERR_CONTRACT && s_starts == 0 && s_cues == 0, "a refused notice starts nothing");
-    Test_Check(G_PauseNoticeKind() != PAUSE_NOTICE_BOX, "and the match after it is no Quickmatch");
 }
 
 int main(void) {
     const MwuiAction accept = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
     const MwuiAction back = {.kind = MWUI_ACT_BACK};
 
-    every_start_waits_at_the_notice();
+    quickmatch_has_no_notice();
+    other_starts_wait_at_the_notice();
     reset();
     s_views_closed = s_setups_released = 0;
     Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_cues == 0 && s_notice_opened == 1, "opening the notice makes no whoosh");
@@ -290,8 +287,6 @@ int main(void) {
     s_match.entry = MATCH_ENTRY_GAUNTLET;
     g_gameSettings.controllerMode = 1;
     Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_TRIAL, "a trial keeps its fighter, whatever Create Match chose last");
-    Menu_SetQuickmatchOptionsTransition(1);
-    Test_Check(G_PauseNoticeKind() == PAUSE_NOTICE_BOX, "a Quickmatch has no setup page and shows the box");
     puts("match wipe: ok");
     return 0;
 }

@@ -132,12 +132,44 @@ void Headcount_FoldBots(HeadcountChoice *choice) {
 }
 
 /**
+ * Goes back to the row that was chosen last and keeps the count: the bots, or the humans when they leave no place for one.
+ * @param choice The choice, its count inside the limits.
+ */
+void Headcount_Reopen(HeadcountChoice *choice) {
+    choice->step = most_bots(&choice->limits, choice->count.humans) > 0 ? HEADCOUNT_STEP_BOTS : HEADCOUNT_STEP_HUMANS;
+}
+
+/**
+ * Tells whether the row of the bots is on show: on its own step, and on the ready step when there was a place for one.
+ * @param choice The choice.
+ * @return True when it is.
+ */
+bool Headcount_ShowsBots(const HeadcountChoice *choice) {
+    const bool ready = choice->step == HEADCOUNT_STEP_READY;
+    return choice->step == HEADCOUNT_STEP_BOTS || (ready && most_bots(&choice->limits, choice->count.humans) > 0);
+}
+
+/**
+ * Gives the row in force, which the cursor starts on and a press confirms.
+ * @param choice The choice.
+ * @return HEADCOUNT_ID_HUMANS, HEADCOUNT_ID_BOTS or HEADCOUNT_ID_ENTER.
+ */
+int Headcount_Row(const HeadcountChoice *choice) {
+    static const int rows[] = {
+        [HEADCOUNT_STEP_HUMANS] = HEADCOUNT_ID_HUMANS, [HEADCOUNT_STEP_BOTS] = HEADCOUNT_ID_BOTS, [HEADCOUNT_STEP_READY] = HEADCOUNT_ID_ENTER};
+    return rows[choice->step];
+}
+
+/**
  * Tells whether a turn of the row in force finds room.
  * @param choice The choice.
  * @param delta Below zero to take a warrior away, above zero to add one.
  * @return True when it does.
  */
 bool Headcount_Turns(const HeadcountChoice *choice, int delta) {
+    if (choice->step == HEADCOUNT_STEP_READY) {
+        return false;
+    }
     const HeadcountLimits *limits = &choice->limits;
     const int humans = choice->count.humans;
     const bool bots = choice->step == HEADCOUNT_STEP_BOTS;
@@ -152,15 +184,15 @@ bool Headcount_Turns(const HeadcountChoice *choice, int delta) {
  * Applies a turn of the row in force, which takes one warrior away or adds one.
  * @param choice The choice, left alone by a turn that finds no room.
  * @param action The solved action.
- * @return True for a turn of that row, whether it found room or not.
+ * @return True for a turn of that row, whether it found room or not. The ready step has none.
  */
 bool Headcount_Act(HeadcountChoice *choice, const MwuiAction *action) {
-    const bool bots = choice->step == HEADCOUNT_STEP_BOTS;
-    if (action->kind != MWUI_ACT_ADJUST || action->id != (bots ? HEADCOUNT_ID_BOTS : HEADCOUNT_ID_HUMANS)) {
+    const bool turns = action->kind == MWUI_ACT_ADJUST && choice->step != HEADCOUNT_STEP_READY;
+    if (!turns || action->id != Headcount_Row(choice)) {
         return false;
     }
     if (Headcount_Turns(choice, action->delta)) {
-        int *turned = bots ? &choice->count.bots : &choice->count.humans;
+        int *turned = choice->step == HEADCOUNT_STEP_BOTS ? &choice->count.bots : &choice->count.humans;
         *turned += action->delta < 0 ? -1 : 1;
     }
     return true;

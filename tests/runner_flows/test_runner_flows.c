@@ -213,7 +213,6 @@ static void create_match_notice_back(void)
 static void create_match_continue(void)
 {
     reset();
-    Menu_SetQuickmatchOptionsTransition(0);
     Rotation_End();
     Frontend_ContinueCupOrOpenResults();
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODE && !s_starts,
@@ -271,11 +270,11 @@ static void match_results_win(void)
 static void match_results_quit(void)
 {
     reset();
-    Menu_SetQuickmatchOptionsTransition(1);
-    (void)UI_ScreenOpen(PAUSE_SCREEN_START);
-    const MwuiAction start = activate(PAUSE_ROW_NOTICE_START), quit = activate(RESULTS_ROW_QUIT);
-    (void)G_PauseStartAction(&start);
+    const MwuiAction quit = activate(RESULTS_ROW_QUIT);
+    (void)G_PauseStartQuickmatch();
+    Test_Check(s_depth == 0 && s_starts == 0, "a Quickmatch opens no notice");
     G_PauseStartTick(SWEEP_WHOLE);
+    Test_Check(s_starts == 1, "and starts behind the black of its sweep");
     (void)UI_ScreenOpen(RESULTS_OWNER_RESULTS);
     (void)G_MenuResultsAction(RESULTS_OWNER_RESULTS, &quit);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_EXIT_MAIN_MENU && s_releases == 1,

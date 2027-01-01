@@ -79,9 +79,7 @@ extern const UI_ScreenType UI_SCREEN_MEDALS;
 extern const UI_ScreenType UI_SCREEN_CAREER;
 /** A question or a notice in the middle of the screen. */
 extern const UI_ScreenType UI_SCREEN_DIALOG;
-/** The match start notice: it arrives as its frame does and departs with the whoosh. */
-extern const UI_ScreenType UI_SCREEN_NOTICE;
-/** The same notice in the console of the page that opened it. */
+/** The match start notice, in the console of the page that opened it: it arrives as its frame does and departs with the whoosh. */
 extern const UI_ScreenType UI_SCREEN_NOTICE_STEEL;
 /** A full screen sweep over a page change. The game sounds its whoosh as it starts the sweep. */
 extern const UI_ScreenType UI_SCREEN_COVER;

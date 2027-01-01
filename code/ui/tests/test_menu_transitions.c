@@ -6,7 +6,8 @@
  *        the Main Menu closes and opens, and Options opens from the pause bay and leaves for it behind the menu
  *        whoosh. CONTINUE leaves the match results behind the same whoosh as a quit. A change within one frame sounds nothing
  *        for the frame and a change between frames sounds the old page going and the new one coming, for every pair of frames.
- *        The notice arrives as its frame does and leaves with the whoosh.
+ *        The notice arrives as its frame does and leaves with the whoosh. A Quickmatch has no notice and leaves its own page with
+ *        one whoosh.
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -83,7 +84,6 @@ void G_PauseSnapshot(PauseView *view) {
     view->notice = s_notice;
     memcpy(view->place, "WATER TEMPLE", sizeof "WATER TEMPLE");
     view->fighters = 1;
-    view->notice_leaves = G_PauseNoticeLeaves();
     view->skip_row = PAUSE_SKIP_HIDDEN;
 }
 
@@ -145,8 +145,17 @@ static int play_cue(uint32_t cue) {
     return S_EventPlay(cue, nullptr, nullptr);
 }
 
+/** How many matches started. */
+static int s_starts;
+
+/** The match start closes every page, as it does in the game. */
 void Stage_StartConfiguredMatch(void);
-void Stage_StartConfiguredMatch(void) {}
+void Stage_StartConfiguredMatch(void) {
+    s_starts++;
+    for (int top = UI_ScreenTop(UI_LAYER_MENU); top != -1; top = UI_ScreenTop(UI_LAYER_MENU)) {
+        Test_Check(UI_ScreenClose(top) == MOTECH_OK, "the pages close under the black");
+    }
+}
 
 void CL_QuickMatch_ClearIntroOverlay(void);
 void CL_QuickMatch_ClearIntroOverlay(void) {}
@@ -247,20 +256,6 @@ static bool panel_change(Change change) {
 }
 
 static void check_match_entry_change(void) {
-    /* Quickmatch: the players and bots close back to the Multiplayer menu and the notice opens in the same tick. */
-    s_notice = PAUSE_NOTICE_BOX;
-    stand(MATCH_SCREEN_MULTIPLAYER);
-    Test_Check(UI_ScreenOpen(HEADCOUNT_SCREEN) == MOTECH_OK, "the player panel opens");
-    (void)run_change();
-    Test_Check(UI_ScreenClose(HEADCOUNT_SCREEN) == MOTECH_OK && UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK,
-               "the players are chosen");
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && UI_ScreenTop(UI_LAYER_NOTICE) == -1 &&
-                   !UI_SceneSettled(UI_LAYER_MENU),
-               "the notice is a change of the menu and waits for the panel to close");
-    const Change quickmatch = run_change();
-    Test_Check(quickmatch.ticks >= STEPS_DOORS_OUT + STEPS_BARE + STEPS_IN,
-               "the menu panel closes, holds and the match entry panel opens");
-
     /* Create Match: the notice stands in the console of the match options and takes the page's place in it. */
     static const int consoles[] = {PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET, PAUSE_NOTICE_TRIAL};
     for (size_t i = 0; i < sizeof consoles / sizeof consoles[0]; i++) {
@@ -314,9 +309,7 @@ static void stand_quiet(int owner) {
 /** A way into the notice before a match, and what the change into it and the Back out of it sound. */
 typedef struct Entry {
     const char *name;
-    int under;  /* the screen that stays beneath the one a press closes, -1 for none */
-    int from;   /* the screen that stands on top before the press, -1 for an empty menu layer */
-    bool closes; /* the press closes it before the notice opens */
+    int from;   /* the screen that stands before the press */
     int notice; /* PAUSE_NOTICE_* */
     uint32_t in[3], out[4]; /* the cues in order, ended by 0 when fewer */
 } Entry;
@@ -332,33 +325,19 @@ static int cue_count(const uint32_t *cues, int most) {
 /** The notice arrives as its frame does, and Back leaves it with the whoosh before the page beneath comes. */
 static void check_notice_entries(void) {
     static const Entry entries[] = {
-        {"Quickmatch player panel", MATCH_SCREEN_MULTIPLAYER, HEADCOUNT_SCREEN, true, PAUSE_NOTICE_BOX,
-         {3704, 3703}, {3715, 3703}},
-        {"runner request on the Main Menu", -1, TITLE_OWNER_MAIN, false, PAUSE_NOTICE_BOX, {3702, 3703}, {3715, 3703}},
-        {"empty menu layer", -1, -1, false, PAUSE_NOTICE_BOX, {3703}, {3715}},
-        {"match results", -1, RESULTS_OWNER_RESULTS, false, PAUSE_NOTICE_BOX, {3702, 3703}, {3715, 3703}},
-        {"Create Match arena", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_ARENA, {0}, {3715}},
-        {"Create Match Gauntlet", -1, MATCH_SCREEN_OPTIONS, false, PAUSE_NOTICE_GAUNTLET, {0}, {3715}},
-        {"Trials map", -1, TRIALS_OWNER_CATALOG, false, PAUSE_NOTICE_TRIAL, {0}, {3715}},
-        {"Trials map options", -1, TRIALS_OWNER_OPTIONS, false, PAUSE_NOTICE_TRIAL, {0}, {3715}},
-        {"a console notice from a pane of glass", -1, TITLE_OWNER_MAIN, false, PAUSE_NOTICE_ARENA, {3702, 3704, 3705},
-         {3715, 3703}},
+        {"Create Match arena", MATCH_SCREEN_OPTIONS, PAUSE_NOTICE_ARENA, {0}, {3715}},
+        {"Create Match Gauntlet", MATCH_SCREEN_OPTIONS, PAUSE_NOTICE_GAUNTLET, {0}, {3715}},
+        {"Trials map", TRIALS_OWNER_CATALOG, PAUSE_NOTICE_TRIAL, {0}, {3715}},
+        {"Trials map options", TRIALS_OWNER_OPTIONS, PAUSE_NOTICE_TRIAL, {0}, {3715}},
+        {"a console notice from a pane of glass", TITLE_OWNER_MAIN, PAUSE_NOTICE_ARENA, {3702, 3704, 3705}, {3715, 3703}},
     };
     for (size_t i = 0; i < sizeof entries / sizeof entries[0]; i++) {
         const Entry *entry = &entries[i];
         s_notice = entry->notice;
         UI_ScreenReset();
         UI_SceneClearAll();
-        const int stack[] = {entry->under, entry->from};
-        for (size_t page = 0; page < sizeof stack / sizeof stack[0]; page++) {
-            if (stack[page] >= 0) {
-                stand_on(stack[page]);
-            }
-        }
+        stand_on(entry->from);
         listen();
-        if (entry->closes) {
-            Test_Check(UI_ScreenClose(entry->from) == MOTECH_OK, entry->name);
-        }
         Test_Check(G_PauseOpenMatchStart() == MOTECH_OK && s_heard.count == 0, entry->name);
         Test_Check(heard(entry->in, cue_count(entry->in, 3)) && UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START &&
                        UI_SceneSettled(UI_LAYER_MENU),
@@ -370,45 +349,48 @@ static void check_notice_entries(void) {
     }
 }
 
-/** Tells whether the menu layer holds the prompt of the notice. */
-static bool prompt_stands(void) {
-    UI_SceneRow rows[UI_SCENE_MAX_BOXES];
-    const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
-    for (int i = 0; i < count; i++) {
-        if (rows[i].id == PAUSE_ROW_NOTICE_START) {
-            return true;
-        }
+/** Steps the sweep and the menus as the game does, until the match has started and everything is quiet. */
+static void run_start(int page) {
+    for (int tick = 0; tick < MOST_TICKS * 2; tick++) {
+        Test_Check(UI_ScreenTop(UI_LAYER_MENU) == (s_starts == 0 ? page : -1), "the page stands until the match starts");
+        G_PauseStartTick(MENU_STEP);
+        Test_Check(UI_ScreenStep(MENU_STEP, play_cue) == MOTECH_OK, "the menus tick");
     }
-    return false;
+    Test_Check(s_starts == 1 && s_heard.count == 1 && s_heard.cue[0] == MENU_SOUND_WHOOSH, "one whoosh, one match and no other sound");
+    Test_Check(UI_ScreenTop(UI_LAYER_COVER) == -1 && G_PauseStartBlack(), "the match takes the black over");
+    g_gameSession.mode = 1; /* the match runs on: the held black is let go */
+    G_PauseStartTick(MENU_STEP);
+    g_gameSession.mode = 0;
 }
 
-/** The start of a match leaves the notice with the one whoosh of its sweep and nothing from behind the black. The box of a
- * Quickmatch folds away while the sweep still runs, and a notice in a console stands under it. */
+/** The start of a match leaves the notice with the one whoosh of its sweep and nothing from behind the black. The notice stands under it
+ * until the match starts. */
 static void check_notice_start_whoosh(void) {
-    static const int notices[] = {PAUSE_NOTICE_BOX, PAUSE_NOTICE_ARENA};
-    for (size_t i = 0; i < sizeof notices / sizeof notices[0]; i++) {
-        s_notice = notices[i];
-        const bool box = notices[i] == PAUSE_NOTICE_BOX;
-        Menu_SetQuickmatchOptionsTransition(box);
-        stand_quiet(PAUSE_SCREEN_START);
-        const MwuiAction start = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
-        Test_Check(G_PauseStartAction(&start) == MOTECH_OK, "the start is taken");
-        Test_Check(UI_SceneSettled(UI_LAYER_MENU) == !box && prompt_stands(), "the box of a Quickmatch starts to fold");
-        for (int tick = 0; tick < MOST_TICKS * 2; tick++) {
-            if (tick == STEPS_OUT + STEPS_BARE + 1) {
-                Test_Check(menu_sweep_shown(MENU_COVER_MATCH).picture < MENU_SWEEP_SOLID && prompt_stands() == !box &&
-                               UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START,
-                           "it is gone before the sweep is black, and the notice is still the screen on top");
-            }
-            G_PauseStartTick(MENU_STEP);
-            Test_Check(UI_ScreenStep(MENU_STEP, play_cue) == MOTECH_OK, "the menus tick");
-        }
-        Test_Check(s_heard.count == 1 && s_heard.cue[0] == 3715 && UI_ScreenTop(UI_LAYER_MENU) != PAUSE_SCREEN_START,
-                   "the start whooshes once");
-        g_gameSession.mode = 1; /* the match runs on: the held black is let go */
-        G_PauseStartTick(MENU_STEP);
-        g_gameSession.mode = 0;
+    s_notice = PAUSE_NOTICE_ARENA;
+    stand_quiet(PAUSE_SCREEN_START);
+    s_starts = 0;
+    const MwuiAction start = {.kind = MWUI_ACT_ACTIVATE, .id = PAUSE_ROW_NOTICE_START};
+    Test_Check(G_PauseStartAction(&start) == MOTECH_OK && UI_SceneSettled(UI_LAYER_MENU), "the start is taken and the notice does not move");
+    run_start(PAUSE_SCREEN_START);
+}
+
+/** A Quickmatch goes from its page straight to black and into the match: from ENTER MATCH, from a runner request on the Main Menu and
+ * from CONTINUE on the results of the one before. The match entry screen never stands between. */
+static void check_quickmatch_start(void) {
+    static const int pages[] = {HEADCOUNT_SCREEN, TITLE_OWNER_MAIN};
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; i++) {
+        stand(pages[i] == HEADCOUNT_SCREEN ? (int)MATCH_SCREEN_MULTIPLAYER : pages[i]);
+        stand_on(pages[i]);
+        listen();
+        s_starts = 0;
+        Test_Check(G_PauseStartQuickmatch() == MOTECH_OK && UI_SceneTopLayer() == UI_LAYER_COVER && UI_SceneSettled(UI_LAYER_MENU),
+                   "the sweep covers the page, which does not move");
+        run_start(pages[i]);
     }
+    stand_quiet(RESULTS_OWNER_RESULTS);
+    s_starts = 0;
+    Test_Check(G_PauseSweep(MENU_SWEEP_MATCH, G_PauseStartQuickmatch) == MOTECH_OK, "CONTINUE leaves the results");
+    run_start(RESULTS_OWNER_RESULTS);
 }
 
 /** What a change from a page of one frame to a page of another sounds, for every pair. */
@@ -485,7 +467,8 @@ static void check_locks_thud(void) {
     UI_SceneClearAll();
 }
 
-/** The bots of a match light up under its humans with the static of a landing, while the steel stands. */
+/** The bots of a match light up under its humans with the static of a landing, while the steel stands. A row Quickmatch locks in has the
+ * thud of a fighter that is locked in. */
 static void check_bots_crackle(void) {
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -498,6 +481,9 @@ static void check_bots_crackle(void) {
     Test_Check(alone && all && s_static.tick[0] == 0, "the burst crackles from the first tick on and nothing else sounds");
     listen();
     Test_Check(heard(nullptr, 0) && s_static.count == 0 && UI_SceneSettled(UI_LAYER_MENU), "and the steel is silent after it");
+    listen();
+    UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_CHOICE);
+    Test_Check(HEARD(MENU_SOUND_LAND) && s_static.count == 0, "a lock thuds once, with no static");
 }
 
 /** The Options of a paused match in steel sound as every console: a slide, a thud and its static, and a slide away. */
@@ -605,7 +591,6 @@ static void check_same_frame(void) {
 }
 
 static void check_pause_options_whoosh(void) {
-    s_notice = PAUSE_NOTICE_BOX;
     stand(PAUSE_SCREEN_ROOT);
     s_whooshes = 0;
     memset(&s_music, 0, sizeof s_music);
@@ -641,7 +626,6 @@ static void check_pause_options_whoosh(void) {
 
 /** Leaving Options for the pause bay sounds the same whoosh, and the page closes only behind the black. */
 static void check_pause_return_whoosh(void) {
-    s_notice = PAUSE_NOTICE_BOX;
     stand(PAUSE_SCREEN_ROOT);
     Test_Check(UI_ScreenOpen(PAUSE_PAGE_OPTIONS) == MOTECH_OK, "the Options page opens");
     (void)run_change();
@@ -707,10 +691,9 @@ static void check_exit_whoosh(void) {
     } ways[] = {
         {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, TITLE_OWNER_MAIN, {3703}},
         {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT, MATCH_SCREEN_MODE, {3704, 3705}},
-        {RESULTS_OWNER_RESULTS, -1, PAUSE_SCREEN_START, {3703}},
+        {RESULTS_OWNER_RESULTS, -1, TITLE_OWNER_MAIN, {3703}},
         {RESULTS_OWNER_RESULTS, -1, MATCH_SCREEN_MODE, {3704, 3705}},
     };
-    s_notice = PAUSE_NOTICE_BOX;
     for (size_t i = 0; i < sizeof ways / sizeof ways[0]; i++) {
         s_exit = ways[i].exit;
         s_exits = s_whooshes = 0;
@@ -787,6 +770,7 @@ int main(void) {
     check_match_entry_change();
     check_notice_entries();
     check_notice_start_whoosh();
+    check_quickmatch_start();
     check_frame_table();
     check_steel_lands();
     check_locks_thud();

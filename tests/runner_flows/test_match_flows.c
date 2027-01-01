@@ -23,6 +23,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
+#include "test_menu_steps.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/players_state.h"
@@ -187,7 +188,7 @@ static void demo_3bot_stronghold(void)
 static int s_net_seated;
 static void net_seat(void) { ++s_net_seated; }
 
-/* A network match has nobody at the match entry screen. It opens the arena itself, and any other match waits at the screen. */
+/* A network match opens its arena at once. Any other one sweeps to black first, and no notice stands before it. */
 static void match_of_the_net_starts(void)
 {
     game_up();
@@ -195,8 +196,10 @@ static void match_of_the_net_starts(void)
     RunnerMatch match = quickmatch(0, 27, 2);
     match.bots = 9;
     request(&match);
-    Test_Check(s_started == 0 && s_opened == PAUSE_SCREEN_START, "a match of this machine waits at the match entry screen");
-    s_opened = -1;
+    Test_Check(s_started == 0 && s_opened == -1, "a match of this machine opens no notice");
+    G_PauseStartTick(SWEEP_WHOLE);
+    Test_Check(s_started == 1 && s_opened == -1, "it starts behind the black of its sweep");
+    s_started = 0;
     g_netSeam = &seam;
     request(&match);
     g_netSeam = NULL;

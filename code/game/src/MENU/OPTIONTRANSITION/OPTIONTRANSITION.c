@@ -1,5 +1,5 @@
 /**
- * @module The match entry screen, screen 25, the Quickmatch origin of a match, and the menu sweeps inside a match session.
+ * @module The match entry screen, screen 25, the start and the origin of a Quickmatch, and the menu sweeps inside a match session.
  *
  * Every sweep holds its solid black for MENU_SWEEP_HOLD_SECONDS before the screen under it changes.
  *
@@ -9,12 +9,13 @@
  * Options change with no sweep. The menu music starts with the whoosh to Options. It fades out with the whoosh back, and the
  * track of the match returns behind the black (PORT/PAUSE_STATE.H). A confirmed quit and a confirmed skip sweep to black, whatever started the match.
  *
- * Every match a menu starts (Quickmatch, Create Match, a Gauntlet and Trials) waits at this notice, which names the place it is
- * entered at. A Quickmatch that follows another opens it behind the black that left the results. Create Match and Trials show it in
- * the steel console of the setup pages, with the arena of the match in the lower bay. A trial keeps its fighter in the upper one. Accepting the notice sounds the
- * menu whoosh and wipes the notice and all below it to black with the cartridge's options image transition, which darkens
- * as long as the original's (menu_transition.h). The box of a Quickmatch folds away under the wipe. The end of the wipe releases the setup scene, remembers whether Quickmatch built the match, and starts
- * the configured match. The screen stays black until the session leaves the mode of the menu, whose own fade in follows.
+ * A match set up by hand, a Gauntlet and a trial wait at the notice, which names the place they are entered at. It stands in the steel
+ * console of the setup pages, with the arena of the match in the lower bay. A trial keeps its fighter in the upper one. Accepting the
+ * notice sounds the menu whoosh and wipes the notice and all below it to black with the cartridge's options image transition, which
+ * darkens as long as the original's (menu_transition.h). The end of the wipe releases the setup scene and starts the configured match.
+ *
+ * A Quickmatch has no notice. It whooshes and wipes from the page it was entered on, and one that follows another starts behind the
+ * black that left the results. The screen stays black until the session leaves the mode of the menu, whose own fade in follows.
  */
 #include "COMMON/ACCESS_S8_10F.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
@@ -42,12 +43,6 @@ extern void Stage_StartConfiguredMatch(void);
 extern void CL_QuickMatch_ClearIntroOverlay(void);
 extern void Setup_Release(void);
 
-/** Set while the notice opens a Quickmatch match, which builds its match from the main menu with no setup scene open. */
-static int s_quickmatch_start;
-
-/** Set while the box of the notice folds away under the sweep that starts its match. */
-static bool s_notice_leaves;
-
 /** Set when the running match was started by Quickmatch, read once by the match exit and cleared by every match start. */
 static int s_quickmatch_origin;
 
@@ -56,14 +51,6 @@ enum { NO_MODE = -1 };
 
 /** The session mode the wipe ended in, held black until the session leaves it. */
 static int s_black_mode = NO_MODE;
-
-/**
- * Marks that the next match start comes from Quickmatch, or clears the mark.
- * @param active Nonzero for Quickmatch.
- */
-void Menu_SetQuickmatchOptionsTransition(int active) {
-    s_quickmatch_start = active != 0;
-}
 
 /**
  * Whether the running match was started by Quickmatch. The pause menu and the results screen read it.
@@ -88,18 +75,11 @@ int Menu_ResolveMatchExitScreen(int screen) {
 }
 
 int G_PauseNoticeKind(void) {
-    if (s_quickmatch_start) {
-        return PAUSE_NOTICE_BOX;
-    }
     /* A trial has its arena and its fighter, whatever Create Match chose last. */
     if (g_gameSettings.controllerMode != 0) {
         return PAUSE_NOTICE_TRIAL;
     }
     return Match_StateGet()->entry < MATCH_ENTRY_ARENA ? PAUSE_NOTICE_GAUNTLET : PAUSE_NOTICE_ARENA;
-}
-
-bool G_PauseNoticeLeaves(void) {
-    return s_notice_leaves;
 }
 
 /** What the running sweep does behind its black, nullptr while none runs. */
@@ -176,26 +156,36 @@ static int start_match(void) {
     if (closed != MOTECH_OK) {
         return closed;
     }
-    if (!s_quickmatch_start) {
-        CL_QuickMatch_ClearIntroOverlay();
-        Menu_CloseArenaView();
-        Setup_Release();
-    }
-    s_quickmatch_origin = s_quickmatch_start;
-    s_quickmatch_start = 0;
-    s_notice_leaves = false;
+    CL_QuickMatch_ClearIntroOverlay();
+    Menu_CloseArenaView();
+    Setup_Release();
+    s_quickmatch_origin = 0;
     Stage_StartConfiguredMatch();
     Control_SetControllerMode(1);
     return MOTECH_OK;
 }
 
 int G_PauseOpenMatchStart(void) {
-    s_notice_leaves = false;
-    const int opened = UI_ScreenOpen(PAUSE_SCREEN_START);
-    if (opened != MOTECH_OK) {
-        s_quickmatch_start = 0;
+    return UI_ScreenOpen(PAUSE_SCREEN_START);
+}
+
+/**
+ * Starts the Quickmatch the game settings hold. The match start closes the pages under the black. It has no setup scene to release.
+ * @return MOTECH_OK.
+ */
+static int start_quickmatch(void) {
+    G_PauseHoldBlack(); /* before any screen under the solid last frame closes */
+    s_quickmatch_origin = 1;
+    Stage_StartConfiguredMatch();
+    Control_SetControllerMode(1);
+    return MOTECH_OK;
+}
+
+int G_PauseStartQuickmatch(void) {
+    if (menu_sweep_stage(MENU_COVER_MATCH) == MENU_SWEEP_OVER) {
+        return start_quickmatch();
     }
-    return opened;
+    return G_PauseSweep(MENU_SWEEP_MATCH, start_quickmatch);
 }
 
 bool G_PauseStartBlack(void) {
@@ -257,17 +247,9 @@ int G_PauseStartAction(const MwuiAction *action) {
     }
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == PAUSE_ROW_NOTICE_START) {
         /* A notice's start is a trial's while a trial mode stands, as its arena view reads it. */
-        const bool trial = !s_quickmatch_start && g_gameSettings.controllerMode != 0;
-        const int swept = G_PauseSweep(trial ? MENU_SWEEP_TRIALS : MENU_SWEEP_MATCH, start_match);
-        if (swept != MOTECH_OK || !s_quickmatch_start) {
-            return swept;
-        }
-        /* The whoosh is the sound of the box: it folds under the sweep, and the notice stays on top until the match starts. */
-        s_notice_leaves = true;
-        return UI_ScreenOpen(PAUSE_SCREEN_START);
+        return G_PauseSweep(g_gameSettings.controllerMode != 0 ? MENU_SWEEP_TRIALS : MENU_SWEEP_MATCH, start_match);
     }
     if (action->kind == MWUI_ACT_BACK) {
-        s_quickmatch_start = 0;
         return UI_ScreenClose(PAUSE_SCREEN_START);
     }
     return MOTECH_OK;

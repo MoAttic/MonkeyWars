@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Who plays: the screen Quickmatch, Create Match and the Trials share before each human loads a profile on Player Select. It
- * asks for the humans first. Once they are accepted, the bots appear under them on the same screen, up to the limit of the mode. The
- * game leads through it in code/game/src/FRONTEND/PLAYERCOUNT/PLAYERFLOW.c.
+ * asks for the humans first. Once they are accepted, the bots appear under them on the same screen, up to the limit of the mode.
+ * Create Match and the Trials lead on from either row with CONTINUE. Quickmatch has no page after this one: each row is confirmed
+ * alone over GO BACK, and ENTER MATCH shows once both are. The game leads through it in
+ * code/game/src/FRONTEND/PLAYERCOUNT/PLAYERFLOW.c.
  */
 #ifndef UI_SCREENS_HEADCOUNT_H
 #define UI_SCREENS_HEADCOUNT_H
@@ -35,19 +37,21 @@ typedef struct HeadcountLimits {
     int min_total, max_total; /* of humans and bots together */
 } HeadcountLimits;
 
-/** What left and right turn: the humans, or the bots once the humans are accepted. */
-typedef enum HeadcountStep { HEADCOUNT_STEP_HUMANS = 0, HEADCOUNT_STEP_BOTS } HeadcountStep;
+/** What left and right turn: the humans, or the bots once the humans are accepted. Nothing turns once the whole count of a screen that
+ * enters its match is ready. */
+typedef enum HeadcountStep { HEADCOUNT_STEP_HUMANS = 0, HEADCOUNT_STEP_BOTS, HEADCOUNT_STEP_READY } HeadcountStep;
 
 /** What the screen shows: the limits of the mode, the count chosen so far and the step. The humans are always inside the limits, and
- * on the step of the bots the whole count is. */
+ * past their step the whole count is. */
 typedef struct HeadcountChoice {
     HeadcountLimits limits;
     Headcount count;
     HeadcountStep step;
+    bool enters; /* the match is entered from this screen, with ENTER MATCH on the ready step and no CONTINUE before it */
 } HeadcountChoice;
 
 /** Row ids. */
-enum { HEADCOUNT_ID_BACK = 1, HEADCOUNT_ID_HUMANS = 40, HEADCOUNT_ID_BOTS = 41, HEADCOUNT_ID_CONTINUE = 42 };
+enum { HEADCOUNT_ID_BACK = 1, HEADCOUNT_ID_HUMANS = 40, HEADCOUNT_ID_BOTS = 41, HEADCOUNT_ID_CONTINUE = 42, HEADCOUNT_ID_ENTER = 43 };
 
 /**
  * The limits of Quickmatch and Create Match: two warriors at least, no more humans than pads, and a match of bots alone is one.
@@ -105,6 +109,26 @@ bool Headcount_AcceptHumans(HeadcountChoice *choice);
 void Headcount_FoldBots(HeadcountChoice *choice);
 
 /**
+ * Goes back to the row that was chosen last and keeps the count: the bots, or the humans when they leave no place for one.
+ * @param choice The choice, its count inside the limits.
+ */
+void Headcount_Reopen(HeadcountChoice *choice);
+
+/**
+ * Tells whether the row of the bots is on show: on its own step, and on the ready step when there was a place for one.
+ * @param choice The choice.
+ * @return True when it is.
+ */
+bool Headcount_ShowsBots(const HeadcountChoice *choice);
+
+/**
+ * Gives the row in force, which the cursor starts on and a press confirms.
+ * @param choice The choice.
+ * @return HEADCOUNT_ID_HUMANS, HEADCOUNT_ID_BOTS or HEADCOUNT_ID_ENTER.
+ */
+int Headcount_Row(const HeadcountChoice *choice);
+
+/**
  * Tells whether a turn of the row in force finds room.
  * @param choice The choice.
  * @param delta Below zero to take a warrior away, above zero to add one.
@@ -116,7 +140,7 @@ bool Headcount_Turns(const HeadcountChoice *choice, int delta);
  * Applies a turn of the row in force, which takes one warrior away or adds one.
  * @param choice The choice, left alone by a turn that finds no room.
  * @param action The solved action.
- * @return True for a turn of that row, whether it found room or not.
+ * @return True for a turn of that row, whether it found room or not. The ready step has none.
  */
 bool Headcount_Act(HeadcountChoice *choice, const MwuiAction *action);
 

@@ -22,7 +22,6 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/GAME_SESSION.H"
-#include "COMMON/WORLD.H"
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/CHEATS.H"
 #include "modes/modes.h"
@@ -36,7 +35,6 @@
 #include "ui/ui_screen.h"
 
 extern void Join_ResetJoinRequestEntries(void);
-extern void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity);
 
 static_assert(PAUSE_PLACE_BYTES >= (int)MATCH_ARENA_NAME_CAPACITY, "the match entry screen holds the name of every arena");
 
@@ -146,19 +144,13 @@ static void pause_trial_loadouts(PauseView *view) {
 }
 
 /**
- * Names the place the match of a notice is entered at. A Quickmatch has its level drawn by then. A match on a random arena keeps
- * its arena to itself.
+ * Names the place the match of a notice is entered at. A match on a random arena keeps its arena to itself.
  * @param notice PAUSE_NOTICE_*.
  * @param place Receives the name in capitals.
  */
 static void pause_name_place(int notice, char place[PAUSE_PLACE_BYTES]) {
     const MatchState *match = Match_StateGet();
     switch (notice) {
-    case PAUSE_NOTICE_BOX:
-        /* The copy fills its whole limit, so the limit leaves the last byte as the end. */
-        memset(place, 0, PAUSE_PLACE_BYTES);
-        Scene_CopyLevelName(&g_world, g_selectedLevelId, place, PAUSE_PLACE_BYTES - 1);
-        break;
     case PAUSE_NOTICE_GAUNTLET:
         Com_Text(place, PAUSE_PLACE_BYTES, "%s", match->entry == MATCH_ENTRY_RANDOM ? "RANDOM ARENA" : "THE GAUNTLET");
         break;
@@ -197,7 +189,6 @@ void G_PauseSnapshot(PauseView *view) {
     }
     view->notice = G_PauseNoticeKind();
     pause_name_place(view->notice, view->place);
-    view->notice_leaves = G_PauseNoticeLeaves();
     view->fighters = 0;
     view->narrow = false;
     memset(view->loadout, 0, sizeof view->loadout);

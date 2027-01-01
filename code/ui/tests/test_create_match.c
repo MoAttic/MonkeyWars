@@ -2853,7 +2853,7 @@ static void check_notice_click(void) {
     static const float at[][3] = {{1920.0f, 1.0f, 1.0f},       {1920.0f, 1919.0f, 1.0f},  {1920.0f, 1.0f, 1079.0f},
                                   {1920.0f, 1919.0f, 1079.0f}, {1920.0f, 960.0f, 540.0f}, {2560.0f, 5.0f, 540.0f}};
     uint64_t serial = 0;
-    for (s_notice = PAUSE_NOTICE_BOX; s_notice <= PAUSE_NOTICE_TRIAL; s_notice++) {
+    for (s_notice = PAUSE_NOTICE_ARENA; s_notice <= PAUSE_NOTICE_TRIAL; s_notice++) {
         open_page(MATCH_SCREEN_OPTIONS);
         Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the notice opens over the options");
         for (int i = 0; i < 2 * STEPS_IN; i++)
@@ -2870,7 +2870,7 @@ static void check_notice_click(void) {
         }
         Test_Check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK, "the notice closes");
     }
-    s_notice = PAUSE_NOTICE_BOX;
+    s_notice = PAUSE_NOTICE_ARENA;
 }
 
 /** Draws the page at full HD and gives where its two arrows stand. */

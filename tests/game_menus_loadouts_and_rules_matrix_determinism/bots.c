@@ -142,6 +142,20 @@ static void wipe_to_start(void) {
     g_gameSession.mode = MENU_MODE;
 }
 
+/** Starts a Quickmatch from the page on top, which opens no notice, and ticks until the match starts. */
+static void sweep_to_quickmatch(void) {
+    const int starts = g_seen.starts, page = UI_ScreenTop(UI_LAYER_MENU);
+    Test_Check(G_PauseStartQuickmatch() == MOTECH_OK && g_seen.starts == starts && UI_ScreenTop(UI_LAYER_MENU) == page,
+               "a Quickmatch sweeps from the page that stands");
+    for (int tick = 0; tick < SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
+        G_PauseStartTick(MENU_STEP);
+    }
+    Test_Check(g_seen.starts == starts + 1 && G_PauseStartBlack(), "and starts once behind a black screen");
+    g_gameSession.mode = TRANSITION_MODE;
+    G_PauseStartTick(MENU_STEP);
+    g_gameSession.mode = MENU_MODE;
+}
+
 /** A second match set up after a full one carries the rules of the record and nothing of the bots
  * before. */
 static void check_wipe_and_re_entry(void) {
@@ -150,7 +164,6 @@ static void check_wipe_and_re_entry(void) {
     Harness_OpenOptions(MODES_KIND_BLOOD_LUST, MATCH_ENTRY_ARENA);
     Harness_ChooseBots(3, 4);
     g_gameSettings.players = 25;
-    Menu_SetQuickmatchOptionsTransition(0);
     wipe_to_start();
     check_seated(1, 3);
     Test_Check(!Menu_IsQuickmatchMatch() && Match_StateGet()->mode_count == 0,
@@ -174,8 +187,11 @@ static void check_wipe_and_re_entry(void) {
         Join_ResetJoinRequestEntries();
         Harness_SeatHumans(2);
         Harness_OpenOptions(MODES_KIND_BLOOD_LUST, MATCH_ENTRY_ARENA);
-        Menu_SetQuickmatchOptionsTransition(origins[i]);
-        wipe_to_start();
+        if (origins[i]) {
+            sweep_to_quickmatch();
+        } else {
+            wipe_to_start();
+        }
         Test_Check(Menu_IsQuickmatchMatch() == origins[i], "each start takes its own origin");
     }
     Test_Check(Menu_ResolveMatchExitScreen(PAUSE_EXIT_MULTIPLAYER_SETUP) == PAUSE_EXIT_MAIN_MENU &&

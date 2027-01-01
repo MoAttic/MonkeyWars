@@ -65,7 +65,7 @@ static void check_every_count(const HeadcountLimits *limits) {
         for (size_t i = 0; i < sizeof deltas / sizeof deltas[0]; i++) {
             check_turn(asked, deltas[i], limits->min_humans, limits->max_humans);
             for (int bots = least; leads && bots <= most; bots++) {
-                check_turn((HeadcountChoice){*limits, {humans, bots}, HEADCOUNT_STEP_BOTS}, deltas[i], least, most);
+                check_turn((HeadcountChoice){.limits = *limits, .count = {humans, bots}, .step = HEADCOUNT_STEP_BOTS}, deltas[i], least, most);
             }
         }
         Headcount_FoldBots(&led);
@@ -154,7 +154,7 @@ static void show_in(int *focus, float width) {
 /** Shows a count as an open does and gives the row the cursor starts on. */
 static int open_on(const HeadcountLimits *limits, Headcount count, HeadcountStep step) {
     int focus = 0;
-    *Headcount_Choice() = (HeadcountChoice){*limits, count, step};
+    *Headcount_Choice() = (HeadcountChoice){.limits = *limits, .count = count, .step = step};
     show_in(&focus, 1920.0f);
     return focus;
 }
@@ -378,7 +378,7 @@ static void check_clicks(HeadcountStep step) {
         Test_Check(action.kind == MWUI_ACT_FOCUS && action.id == row && nav.focus == row, "a hover anywhere on the row lights it");
         static const MoTechPointerEventKind clicks[] = {MOTECH_POINTER_PRESS, MOTECH_POINTER_BACK};
         for (size_t click = 0; click < sizeof clicks / sizeof clicks[0]; click++) {
-            HeadcountChoice choice = {limits, start, step};
+            HeadcountChoice choice = {.limits = limits, .count = start, .step = step};
             const bool on_right = places[i].left_click == 1;
             const int right_click = on_right ? NOTHING : -1;
             const int want = clicks[click] == MOTECH_POINTER_PRESS ? places[i].left_click : right_click;
@@ -512,15 +512,92 @@ static void check_steps(void) {
     Test_Check(focus == HEADCOUNT_ID_HUMANS, "another step moves the cursor to its row");
 }
 
+/** Shows a count of the screen Quickmatch enters its match from and gives the row the cursor starts on. */
+static int open_entry(const HeadcountLimits *limits, Headcount count, HeadcountStep step) {
+    int focus = 0;
+    *Headcount_Choice() = (HeadcountChoice){.limits = *limits, .count = count, .step = step, .enters = true};
+    show_in(&focus, 1920.0f);
+    return focus;
+}
+
+/** Counts the rows that take the cursor. */
+static int rows_lit(void) {
+    int lights = 0;
+    for (int i = 0; i < s_box_count; i++) {
+        lights += s_boxes[i].node->bar != MWUI_BAR_NONE;
+    }
+    return lights;
+}
+
+/** Quickmatch has GO BACK alone under the row that turns, and ENTER MATCH over it once both rows are locked. */
+static void check_entry(void) {
+    const HeadcountLimits limits = Headcount_MatchLimits(4);
+    (void)open_on(&limits, (Headcount){2, 1}, HEADCOUNT_STEP_BOTS);
+    const MwuiRect on = line_of("CONTINUE")->rect, back = line_of("GO BACK")->rect, human = picture(UI_ART_FIGURE, 0)->rect,
+                   bot = picture(UI_ART_SKULL, 0)->rect;
+    const uint32_t dim = picture(UI_ART_FIGURE, 0)->node->rgb, lit_bot = picture(UI_ART_SKULL, 0)->node->rgb;
+
+    static const struct {
+        Headcount count;
+        HeadcountStep step;
+        int row;
+    } turning[] = {{{2, 0}, HEADCOUNT_STEP_HUMANS, HEADCOUNT_ID_HUMANS}, {{2, 1}, HEADCOUNT_STEP_BOTS, HEADCOUNT_ID_BOTS}};
+    for (size_t i = 0; i < sizeof turning / sizeof turning[0]; i++) {
+        const int row = turning[i].row;
+        Test_Check(open_entry(&limits, turning[i].count, turning[i].step) == row && Headcount_Row(Headcount_Choice()) == row,
+                   "the cursor starts on the row that turns");
+        Test_Check(!line_of("CONTINUE") && !line_of("ENTER MATCH") && !row_of(HEADCOUNT_ID_CONTINUE) && !row_of(HEADCOUNT_ID_ENTER) &&
+                       rows_lit() == 2,
+                   "only GO BACK stands under it");
+        Test_Check(same(line_of("GO BACK")->rect, back), "where it stands under CONTINUE");
+        Test_Check(mwui_focus_step(s_boxes, s_box_count, row, MWUI_DIR_DOWN) == HEADCOUNT_ID_BACK &&
+                       mwui_focus_step(s_boxes, s_box_count, HEADCOUNT_ID_BACK, MWUI_DIR_UP) == row,
+                   "down leads to it and up leads back");
+    }
+    Test_Check(picture(UI_ART_SKULL, 0)->node->rgb == lit_bot, "the bots are lit while they turn");
+
+    Test_Check(open_entry(&limits, (Headcount){2, 1}, HEADCOUNT_STEP_READY) == HEADCOUNT_ID_ENTER, "the cursor starts on ENTER MATCH");
+    Test_Check(same(line_of("ENTER MATCH")->rect, on) && same(line_of("GO BACK")->rect, back) && rows_lit() == 2,
+               "which stands over GO BACK in the place of CONTINUE");
+    Test_Check(!row_of(HEADCOUNT_ID_HUMANS) && !row_of(HEADCOUNT_ID_BOTS) && !picture(UI_ART_ARROW_LEFT, 0) && !picture(UI_ART_ARROW_RIGHT, 0),
+               "no row turns any more");
+    Test_Check(same(picture(UI_ART_FIGURE, 0)->rect, human) && same(picture(UI_ART_SKULL, 0)->rect, bot) &&
+                   picture(UI_ART_FIGURE, 0)->node->rgb == dim && picture(UI_ART_SKULL, 0)->node->rgb < lit_bot,
+               "both rows stand where they stood, dim");
+    Test_Check(count_of(2, "HUMAN")->node->id == 0 && count_of(1, "BOT")->node->id == 0, "and so do their counts");
+    Test_Check(mwui_focus_step(s_boxes, s_box_count, HEADCOUNT_ID_ENTER, MWUI_DIR_DOWN) == HEADCOUNT_ID_BACK &&
+                   mwui_focus_step(s_boxes, s_box_count, HEADCOUNT_ID_BACK, MWUI_DIR_UP) == HEADCOUNT_ID_ENTER,
+               "down leads to GO BACK and up leads back");
+
+    /* A ready count turns nothing, and it opens again on the row that was chosen last. */
+    HeadcountChoice *choice = Headcount_Choice();
+    static const int ids[] = {HEADCOUNT_ID_HUMANS, HEADCOUNT_ID_BOTS, HEADCOUNT_ID_ENTER};
+    for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
+        const MwuiAction turn = {.kind = MWUI_ACT_ADJUST, .id = ids[i], .delta = 1};
+        Test_Check(!Headcount_Act(choice, &turn) && choice->count.humans == 2 && choice->count.bots == 1, "a locked row does not turn");
+    }
+    Test_Check(!Headcount_Turns(choice, 1) && !Headcount_Turns(choice, -1), "and has no room");
+    Headcount_Reopen(choice);
+    Test_Check(choice->step == HEADCOUNT_STEP_BOTS && choice->count.bots == 1, "the bots open again as they were");
+    (void)open_entry(&limits, (Headcount){4, 0}, HEADCOUNT_STEP_READY);
+    Test_Check(count_of(4, "HUMAN") && !count_of(0, "BOT") && !Headcount_ShowsBots(choice), "humans that fill the match have no row of bots");
+    Headcount_Reopen(choice);
+    Test_Check(choice->step == HEADCOUNT_STEP_HUMANS && choice->count.humans == 4, "and open again themselves");
+    (void)open_entry(&limits, (Headcount){2, 0}, HEADCOUNT_STEP_READY);
+    Test_Check(count_of(0, "BOT") && Headcount_ShowsBots(choice), "no bot where one had a place is a choice, and it is shown");
+}
+
 /** A count the screen cannot show is refused. */
 static void check_refusals(void) {
     const HeadcountLimits match = Headcount_MatchLimits(4);
-    const HeadcountChoice bad[] = {{match, {5, 0}, HEADCOUNT_STEP_HUMANS},
-                                   {match, {-1, 0}, HEADCOUNT_STEP_HUMANS},
-                                   {match, {1, 0}, HEADCOUNT_STEP_BOTS},
-                                   {match, {3, 9}, HEADCOUNT_STEP_BOTS},
-                                   {{.max_humans = 9, .max_bots = 40, .max_total = 40}, {9, 0}, HEADCOUNT_STEP_HUMANS},
-                                   {{.max_humans = 4, .max_bots = 40, .max_total = 40}, {1, COM_SEAT_MAX}, HEADCOUNT_STEP_BOTS}};
+    const HeadcountChoice bad[] = {{match, {5, 0}, HEADCOUNT_STEP_HUMANS, false},
+                                   {match, {-1, 0}, HEADCOUNT_STEP_HUMANS, false},
+                                   {match, {1, 0}, HEADCOUNT_STEP_BOTS, false},
+                                   {match, {3, 9}, HEADCOUNT_STEP_BOTS, false},
+                                   {match, {1, 0}, HEADCOUNT_STEP_READY, true},
+                                   {match, {1, 3}, HEADCOUNT_STEP_READY, false}, /* a screen that leads on is never ready */
+                                   {{.max_humans = 9, .max_bots = 40, .max_total = 40}, {9, 0}, HEADCOUNT_STEP_HUMANS, false},
+                                   {{.max_humans = 4, .max_bots = 40, .max_total = 40}, {1, COM_SEAT_MAX}, HEADCOUNT_STEP_BOTS, false}};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
         int focus = 0;
         *Headcount_Choice() = bad[i];
@@ -549,6 +626,7 @@ int main(void) {
         check_every_picture(&modes[i]);
     }
     check_steps();
+    check_entry();
     check_refusals();
     return 0;
 }

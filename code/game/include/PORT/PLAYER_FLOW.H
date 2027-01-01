@@ -3,7 +3,8 @@
  * @module The screens that choose the players of a match, one way for Quickmatch, Create Match and the Trials: the one that asks
  * for the humans and then for the bots under them (ui/screens/headcount.h), and Player Select right after it, which Quickmatch and a
  * match of bots alone leave out. The map page of Create Match follows, so character select knows whether the match plays in teams. Each
- * page takes the place of the one before and back opens that one again.
+ * page takes the place of the one before and back opens that one again. Quickmatch confirms each row with the thud of a lock and a
+ * short wait, then enters its match from the same screen.
  */
 #ifndef PORT_PLAYER_FLOW_H
 #define PORT_PLAYER_FLOW_H
@@ -51,6 +52,13 @@ int G_PlayerFlowBeforeMaps(void);
  * @return MOTECH_OK or the refusal of the page.
  */
 int G_PlayerFlowBeforeFighters(void);
+
+/**
+ * Steps the short wait between the thud of a row Quickmatch has confirmed and what follows it: the bots, or ENTER MATCH. The menu tick
+ * calls it. A screen that is no longer on top drops what it had confirmed.
+ * @param seconds Length of the tick.
+ */
+void G_PlayerFlowTick(double seconds);
 
 /**
  * Handles the actions of the screen that asks who plays.

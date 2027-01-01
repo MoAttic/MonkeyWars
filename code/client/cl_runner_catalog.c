@@ -124,10 +124,13 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
 /* The screen every match asks for its players on. It opens on one human. A press shows one bot under the humans on the same screen, or
- * leads on when the humans fill the match, and the next press leads on. Back folds the bots away before it leaves. */
+ * leads on when the humans fill the match, and the next press leads on. Back folds the bots away before it leaves. Quickmatch stays on
+ * the screen: its next press locks the bots and shows ENTER MATCH, and back opens them again. */
 #define WHO_PLAYS(note) OPEN(RUNNER_A, RUNNER_OWNER_WARRIORS, note)
 #define SHOW_BOTS PRESS(P1, RUNNER_A, "one bot under the humans"), IDLE(40)
 #define FOLD_BOTS PRESS(P1, RUNNER_B, "the bots fold away"), IDLE(40), OWNER(RUNNER_OWNER_WARRIORS, "still who plays")
+#define LOCK_BOTS PRESS(P1, RUNNER_A, "the bots are locked over ENTER MATCH"), IDLE(40), OWNER(RUNNER_OWNER_WARRIORS, "ready to enter")
+#define OPEN_BOTS PRESS(P1, RUNNER_B, "the bots turn again"), IDLE(40), OWNER(RUNNER_OWNER_WARRIORS, "back to the bots")
 #define ONE_MORE PRESS(P1, RUNNER_DR, "one more warrior"), IDLE(10)
 
 /* The Arena from the list of the Trials to a human and a bot, to Player Select and back, on to Character Select and back over every
@@ -144,16 +147,9 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     FOLD_BOTS,                                                                    \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials")
 
-/* The match entry screen (25) every match of a menu waits at. A press there starts the match, as a player's does. */
-#define ENTER_MATCH                                                                \
-    OWNER(RUNNER_OWNER_MATCH_ENTRY, "match entry"),                               \
-    IDLE(20),                                                                     \
-    PRESS(P1, RUNNER_A, "start the match")
-
-/* Quickmatch from the main menu. */
+/* Quickmatch from the main menu, which sweeps to black and starts with no notice before it. */
 #define START_QUICKMATCH(note)                                                     \
     START_MATCH(note),                                                            \
-    ENTER_MATCH,                                                                  \
     MATCH_ON("match in play")
 
 /* A demo is watched with neutral pads: any press returns the cartridge's demo to the menu. */
@@ -289,7 +285,7 @@ static const RunnerStep menu_steps[] = {
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
     WHO_PLAYS("who plays a Quickmatch"),
-    SHOW_BOTS, FOLD_BOTS,
+    SHOW_BOTS, LOCK_BOTS, OPEN_BOTS, FOLD_BOTS,
     OPEN(RUNNER_B, RUNNER_OWNER_MULTIPLAYER, "back to Multiplayer"),
     DOWN,
     WHO_PLAYS("who plays a Create Match"),
@@ -325,14 +321,13 @@ static const RunnerStep menu_steps[] = {
     END,
 };
 
-/* Quickmatch seated by console commands: mode, players, then map, which opens the match entry screen. The seated match must be
- * the scenario's, and the level the running match shows too. */
+/* Quickmatch seated by console commands: mode, players, then map, which starts it. The seated match must be the scenario's, and the
+ * level the running match shows too. */
 #define CONSOLE_QUICKMATCH(mode_line, players_line, map_line, level)                             \
     TO_MAIN_MENU,                                                                               \
     CONSOLE(mode_line),                                                                         \
     CONSOLE(players_line),                                                                      \
     CONSOLE(map_line),                                                                          \
-    ENTER_MATCH,                                                                                \
     MATCH_ON("match in play"),                                                                  \
     SEATED,                                                                                     \
     {RUNNER_STEP_LEVEL, P1, 0, level, LOAD, "the console's arena is the one in play"},        \
@@ -438,10 +433,10 @@ static const RunnerScenario scenarios[] = {
     /* The in game console starts the match: its commands are typed as key events, and the game must seat what they asked for. */
     {"console-quickmatch-2p-hopeless", "Console Quickmatch with 2 Players on Hopeless",
      "mode bloodlust, players 2, map hopeless typed at the console", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
-     QUICK_KIND(2, RUNNER_LEVEL_HOPELESS, 2), console_2p_steps, "Main Menu, console, match entry, 2 views"},
+     QUICK_KIND(2, RUNNER_LEVEL_HOPELESS, 2), console_2p_steps, "Main Menu, console, 2 views"},
     {"console-quickmatch-3p-cathedral", "Console Quickmatch with 3 Players on Cathedral",
      "mode fragtag, players 3, map cathedral typed at the console", RUNNER_SUITE_GAMEPLAY, 0, 0, 1,
-     QUICK_KIND(3, RUNNER_LEVEL_CATHEDRAL, 1), console_3p_steps, "Main Menu, console, match entry, 3 views"},
+     QUICK_KIND(3, RUNNER_LEVEL_CATHEDRAL, 1), console_3p_steps, "Main Menu, console, 3 views"},
     {"console-demo-3bot-stronghold", "Console Demo with 3 Bots on Stronghold",
      "players 0, bots 3, map stronghold typed at the console", RUNNER_SUITE_DEMO, 0, 0, 1,
      ATTRACT(3, 33), console_demo_steps, "Main Menu, console, attract demo"},

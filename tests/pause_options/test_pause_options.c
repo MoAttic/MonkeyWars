@@ -138,12 +138,13 @@ static void collect_ids(const MwuiNode *node, int ids[MAX_IDS], int *count) {
 }
 
 /**
- * Requires every text and value key of a tree to resolve to words.
+ * Requires every text and value key of a tree to resolve to words. A picture names its image and has none.
  * @param def The screen.
  * @param node The subtree.
  */
 static void check_words(const UI_ScreenDef *def, const MwuiNode *node) {
-    if (node->text_key && node->text_key[0] != MWUI_LITERAL_PREFIX) {
+    const bool words = node->text_key && node->kind != MWUI_IMAGE;
+    if (words && node->text_key[0] != MWUI_LITERAL_PREFIX) {
         Test_Check(def->text(def->state, node->text_key) != nullptr, "every text key resolves");
     }
     if (node->value_key) {
@@ -411,47 +412,32 @@ static int captions(const MwuiNode *node) {
     return count;
 }
 
-/** Screen 25 names the place a match is entered at in one pane of glass: ENTERING, the lit name, a blank and the prompt of every
- * notice, with no Back row. */
+/** Screen 25 names the place a match is entered at in the steel console of its setup pages: ENTERING, the lit name and the prompt of
+ * every notice, with no Back row. */
 static void match_entry(void) {
     int focus = 0;
     registered();
     memset(&s_view, 0, sizeof s_view);
-    const MwuiNode *root = build(25, &focus);
     const UI_ScreenDef *def = def_of(25);
-    Test_Check(mwui_node_is_glass(root), "the notice is one pane of glass");
-    Test_Check(root->child_count == 5 && root->children[2].kind == MWUI_SPACER,
-               "ENTERING, the place, a blank, the prompt and the continue line");
-    for (int i = 0; i < root->child_count; i++) {
-        Test_Check(root->children[i].caption == (i != 2) && mwui_node_skin(&root->children[i]) == MWUI_SKIN_NONE,
-                   "every line is a caption of the notice, with no skin");
-        Test_Check(root->children[i].lit == (i == 1), "the place alone is lit");
-    }
-    Test_Check(root->children[0].kind == MWUI_LABEL && strcmp(def->text(def->state, root->children[0].text_key), "ENTERING") == 0,
-               "the first line reads ENTERING");
-    Test_Check(root->children[1].kind == MWUI_LABEL && root->children[1].fits &&
-                   strcmp(def->text(def->state, root->children[1].text_key), "WATER TEMPLE") == 0,
-               "the second names the place, whatever its length");
-    Test_Check(focus == PAUSE_ROW_NOTICE_START && root->children[3].id == PAUSE_ROW_NOTICE_START &&
-                   root->children[3].kind == MWUI_BUTTON && root->children[3].anywhere &&
-                   strcmp(root->children[3].text_key, "=PRESS ANY BUTTON") == 0,
-               "the prompt asks for any button and takes the focus");
-    Test_Check(root->children[4].kind == MWUI_LABEL && strcmp(root->children[4].text_key, "=TO CONTINUE") == 0,
-               "the prompt reads on to TO CONTINUE");
-
-    /* The steel console of a match set up by hand, of a Gauntlet and of a trial holds the same lines. */
+    Test_Check(def->type == &UI_SCREEN_NOTICE_STEEL && !def->console_type, "the notice always stands in steel");
     s_view.fighters = 1;
     for (s_view.notice = PAUSE_NOTICE_ARENA; s_view.notice <= PAUSE_NOTICE_TRIAL; s_view.notice++) {
         const MwuiNode *console = build(25, &focus);
-        const MwuiNode *entering = line_of(console, root->children[0].text_key), *place = line_of(console, root->children[1].text_key);
+        const MwuiNode *entering = line_of(console, "entry.entering"), *place = line_of(console, "entry.place");
         const MwuiNode *prompt = find(console, PAUSE_ROW_NOTICE_START);
-        Test_Check(captions(console) == 4 && entering && place && prompt, "a console holds the four lines and no other");
-        Test_Check(!entering->lit && place->lit && place->fits && !prompt->lit, "and lights the place alone");
+        Test_Check(!mwui_node_is_glass(console) && captions(console) == 4 && entering && place && prompt, "a console holds the four lines and no other");
+        Test_Check(strcmp(def->text(def->state, entering->text_key), "ENTERING") == 0 &&
+                       strcmp(def->text(def->state, place->text_key), "WATER TEMPLE") == 0,
+                   "they read ENTERING and the place");
+        Test_Check(focus == PAUSE_ROW_NOTICE_START && prompt->kind == MWUI_BUTTON && prompt->anywhere &&
+                       strcmp(prompt->text_key, "=PRESS ANY BUTTON") == 0 && line_of(console, "=TO CONTINUE"),
+                   "the prompt asks for any button and takes the focus");
+        Test_Check(!entering->lit && place->lit && place->fits && !prompt->lit, "and the place alone is lit, whatever its length");
         Test_Check(entering->cells.y == 65.0f && place->cells.y == 78.0f && prompt->cells.y == 156.0f, "each on its own row of cells");
     }
 
     s_place = "";
-    for (s_view.notice = PAUSE_NOTICE_BOX; s_view.notice <= PAUSE_NOTICE_TRIAL; s_view.notice++) {
+    for (s_view.notice = PAUSE_NOTICE_ARENA; s_view.notice <= PAUSE_NOTICE_TRIAL; s_view.notice++) {
         Test_Check(def->build(def->state, &focus) == nullptr, "a match with no place to name is refused");
     }
     s_place = "WATER TEMPLE";

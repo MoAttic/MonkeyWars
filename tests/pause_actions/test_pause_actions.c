@@ -135,18 +135,12 @@ int Frontend_ShuffleQuickmatch(void) {
 }
 
 /** The notice the game is asked to show. */
-static int s_notice_kind = PAUSE_NOTICE_BOX;
-
-/** No notice of this test leaves for its match. */
-bool G_PauseNoticeLeaves(void) {
-    return false;
-}
+static int s_notice_kind = PAUSE_NOTICE_ARENA;
 
 int G_PauseNoticeKind(void) {
     return s_notice_kind;
 }
 
-s32 g_selectedLevelId;
 static MatchState s_match;
 
 MatchState *Match_StateGet(void) {
@@ -155,15 +149,6 @@ MatchState *Match_StateGet(void) {
 
 const char *G_TrialsName(void) {
     return "PROVING GROUNDS";
-}
-
-/** The pack names a level in small letters and fills the whole room it is given. */
-void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity);
-void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity) {
-    static const char longest[] = "a level with a name that is as long as the room for one, or longer";
-    Test_Check(world == &g_world && capacity < PAUSE_PLACE_BYTES && (size_t)capacity < sizeof longest, "the name keeps its end");
-    memset(name, 0, (size_t)capacity);
-    memcpy(name, level == 7 ? "Water Temple" : longest, level == 7 ? sizeof "Water Temple" : (size_t)capacity);
 }
 
 static int s_seated_player;
@@ -632,7 +617,6 @@ static void the_trial_notice_holds_the_loadout(void) {
     s_notice_kind = PAUSE_NOTICE_ARENA;
     G_PauseSnapshot(&view);
     Test_Check(view.fighters == 0 && view.loadout[0].badges == 0, "a match set up by hand has none");
-    s_notice_kind = PAUSE_NOTICE_BOX;
     g_gameSettings.playerSettings[0].enabled = 0;
     s_seated_player = COM_SEAT_MAX - 1;
     g_gameSettings.playerSettings[s_seated_player].enabled = 1;
@@ -654,7 +638,6 @@ static void the_trial_notice_holds_the_loadout(void) {
     g_gameSettings.controllerMode = 0;
     g_gameSettings.playerSettings[0].enabled = 0;
     s_second_player = -1;
-    s_notice_kind = PAUSE_NOTICE_BOX;
     g_gameSettings.playerSettings[s_seated_player].enabled = 0;
     s_seated_player = 0;
 }
@@ -664,14 +647,12 @@ static void the_notice_names_the_place(void) {
     static const struct {
         int notice, entry;
         const char *place;
-    } kinds[] = {{PAUSE_NOTICE_BOX, MATCH_ENTRY_ARENA, "WATER TEMPLE"},
-                 {PAUSE_NOTICE_ARENA, MATCH_ENTRY_ARENA + 3, "BOTTLENECK"},
+    } kinds[] = {{PAUSE_NOTICE_ARENA, MATCH_ENTRY_ARENA + 3, "BOTTLENECK"},
                  {PAUSE_NOTICE_GAUNTLET, MATCH_ENTRY_GAUNTLET, "THE GAUNTLET"},
                  {PAUSE_NOTICE_GAUNTLET, MATCH_ENTRY_RANDOM, "RANDOM ARENA"},
                  {PAUSE_NOTICE_TRIAL, MATCH_ENTRY_ARENA + 3, "PROVING GROUNDS"}};
     PauseView view;
-    g_selectedLevelId = 7;
-    Test_Text(s_match.arena, sizeof s_match.arena, "BOTTLENECK");
+    Test_Text(s_match.arena, sizeof s_match.arena, "Bottleneck");
     for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
         s_notice_kind = kinds[i].notice;
         s_match.entry = kinds[i].entry;
@@ -679,12 +660,7 @@ static void the_notice_names_the_place(void) {
         G_PauseSnapshot(&view);
         Test_Check(strcmp(view.place, kinds[i].place) == 0, kinds[i].place);
     }
-    s_notice_kind = PAUSE_NOTICE_BOX;
-    g_selectedLevelId = 8;
-    memset(&view, 0x5A, sizeof view);
-    G_PauseSnapshot(&view);
-    Test_Check(strlen(view.place) == PAUSE_PLACE_BYTES - 1 && strncmp(view.place, "A LEVEL WITH", 12) == 0, "a long name is kept to its room");
-    g_selectedLevelId = 0;
+    s_notice_kind = PAUSE_NOTICE_ARENA;
     s_match = (MatchState){0};
 }
 

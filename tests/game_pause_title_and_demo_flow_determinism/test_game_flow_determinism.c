@@ -397,8 +397,9 @@ int Menu_IsQuickmatchMatch(void) {
     return s_quick;
 }
 
-void Menu_SetQuickmatchOptionsTransition(int active) {
-    s_quick = active;
+int G_PauseStartQuickmatch(void) {
+    s_quick = 1;
+    return MOTECH_OK;
 }
 
 int Menu_ResolveMatchExitScreen(int screen) {

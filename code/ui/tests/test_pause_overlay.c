@@ -2,9 +2,8 @@
 /**
  * @file test_pause_overlay.c
  * @brief The pause screens over a live match: a confirmation draws alone over the pause bay and closing it shows the bay
- *        again, and the Options pages dim the live match and never draw the rock wallpaper. The match entry screen stands on
- *        the rock in place of the menu that opened it: one box, amber lines and the keycap of the confirm key. The notice and
- *        the Controller Pak menu open and close on the measured curve, also between two menu ticks.
+ *        again, and the Options pages dim the live match and never draw the rock wallpaper. A pane of glass and the Controller Pak
+ *        menu open and close on the measured curve, also between two menu ticks.
  */
 #include <limits.h>
 #include <math.h>
@@ -18,7 +17,6 @@
 #include "../../../tests/split_combos.h"
 #include "../../../tests/test_check.h"
 #include "../../../tests/test_matrix.h"
-#include "../../../tests/test_text.h"
 #include "../../game/include/PORT/MENU_SEAM.H"
 #include "input/in_life.h"
 #include "input/in_plugin.h"
@@ -42,12 +40,9 @@ enum { CELL_W = 24, CELL_H = 24, INK_W = 9, ROCK_SIDE = 100, INSET_SIDE = 90, SE
 /** What a frame draws after the last opaque rock that covers the whole target: all that can be seen of it. */
 typedef struct Seen {
     int glyphs;
-    int amber_glyphs;        /* glyphs of the normal bank in the tint of an idle row */
-    int lit_glyphs;          /* and in the tint of a chosen row, with no swing of the focus pulse */
-    float glyph_h_min, glyph_h_max;
+    float glyph_h_max;
     int panel_quads;
     float panel_x0, panel_y0, panel_x1, panel_y1; /* the box every panel quad lies in */
-    int row_skins;           /* draws of the focus bar and the button skins */
     int caps;                /* pictures that are no glyph, rock or skin */
     MoTechQuad cap;
     float before_cap_x1, after_cap_x0; /* the end of the glyph before the cap and the start of the glyph after it */
@@ -126,14 +121,6 @@ static void see_neighbors(Seen *s)
     }
 }
 
-/** Tells whether a glyph of the normal bank is drawn in exactly a colour of the theme. */
-static bool in_tint(const MoTechQuad *q, int tint)
-{
-    const uint32_t color = mwui_theme_shared()->color[tint];
-    return q->image->rgba != g_white_px && q->color.r == (uint8_t)(color >> 16u) && q->color.g == (uint8_t)(color >> 8u) &&
-           q->color.b == (uint8_t)color && q->color.a == (uint8_t)(color >> 24u);
-}
-
 /**
  * Keeps what a quad leaves to be seen. An opaque rock over the whole target covers all that was drawn before it.
  * @param r the recorder
@@ -158,16 +145,11 @@ static void see_quad(Recorder *r, const MoTechQuad *q)
             *s = (Seen){0};
     } else if (q->src.w == (float)INK_W && ui_test_cell_height(q->dst.h, q->src.h, CELL_H) >= 0.0f) {
         const float height = ui_test_cell_height(q->dst.h, q->src.h, CELL_H);
-        s->glyph_h_min = s->glyphs == 0 ? height : fminf(s->glyph_h_min, height);
         s->glyph_h_max = fmaxf(s->glyph_h_max, height);
         if (s->glyphs < SEEN_GLYPHS)
             s->at[s->glyphs] = q->dst;
         ++s->glyphs;
-        s->amber_glyphs += in_tint(q, MWUI_COLOR_ROW);
-        s->lit_glyphs += in_tint(q, MWUI_COLOR_ROW_FOCUS);
-    } else if (row_skin(q->image)) {
-        ++s->row_skins;
-    } else {
+    } else if (!row_skin(q->image)) {
         s->cap = *q;
         ++s->caps;
         see_neighbors(s);
@@ -218,7 +200,6 @@ static int r_slice(void *self, const MoTech9Slice *s)
     Recorder *r = self;
     ++r->slices;
     r->cover_last = false;
-    r->seen.row_skins += row_skin(s->image);
     r->highlights += s->image != nullptr && s->image == UI_AssetsSkin(g_assets, MWUI_SKIN_BUTTON_FOCUS);
     if (s->image != nullptr && s->image == UI_AssetsSkin(g_assets, MWUI_SKIN_PAUSE_BACKING)) {
         ++r->backing_slices;
@@ -256,18 +237,15 @@ void G_MenuClosed(int owner)
 }
 
 static int s_skip_row = PAUSE_SKIP_HIDDEN;
-static int s_notice = PAUSE_NOTICE_BOX;
-static const char *s_place = "WATER TEMPLE";
-static bool s_notice_leaves;
+static int s_notice = PAUSE_NOTICE_ARENA;
 
 void G_PauseSnapshot(PauseView *view)
 {
     memset(view, 0, sizeof *view);
     view->skip_row = s_skip_row;
     view->notice = s_notice;
-    Test_Text(view->place, sizeof view->place, "%s", s_place);
+    memcpy(view->place, "WATER TEMPLE", sizeof "WATER TEMPLE");
     view->fighters = 1;
-    view->notice_leaves = s_notice_leaves;
 }
 
 static MoTechRendererApi g_api;
@@ -320,8 +298,8 @@ static Recorder draw_alone(int owner)
 }
 
 /**
- * Checks the match start wipe on the real registry, scene and trees: it opens over the notice at once, draws nothing but its
- * own frame above the notice, takes every built frame and leaves nothing behind.
+ * Checks the match start wipe on the real registry, scene and trees: it opens over the page at once, draws nothing but its
+ * own frame above the page, takes every built frame and leaves nothing behind.
  */
 static void check_match_wipe(void)
 {
@@ -334,21 +312,22 @@ static void check_match_wipe(void)
         Test_Check(UI_AssetsAddImage(g_assets, key, &whoosh[i]) == MOTECH_OK, "a sweep picture is held");
     }
     Test_Check(UI_AssetsPrepare(g_assets, nullptr, UI_CoverTree(MENU_COVER_MATCH)) == MOTECH_OK, "the sweep is prepared");
-    const Recorder notice = draw_alone(PAUSE_SCREEN_START);
+    UI_SceneSetWorld(false);
+    const Recorder page = draw_alone(PAUSE_SCREEN_RULES);
     menu_sweep_blend_set(true);
     menu_sweep_reset(MENU_COVER_MATCH);
     (void)menu_sweep_start(MENU_COVER_MATCH, MENU_SWEEP_MATCH);
-    Test_Check(UI_ScreenCut(COVER_OWNER_MATCH, UI_CUT_SETTLED) == MOTECH_OK, "the wipe opens over the notice");
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_START && UI_SceneTopLayer() == UI_LAYER_COVER,
-               "the notice stays open under the wipe");
+    Test_Check(UI_ScreenCut(COVER_OWNER_MATCH, UI_CUT_SETTLED) == MOTECH_OK, "the wipe opens over the page");
+    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_RULES && UI_SceneTopLayer() == UI_LAYER_COVER,
+               "the page stays open under the wipe");
     for (int frame = 0; frame < SWEEP_STEPS(MENU_SWEEP_MATCH); ++frame) {
         const MenuSweepLook look = menu_sweep_shown(MENU_COVER_MATCH);
         draw_frame();
         const bool solid = frame * MENU_STEP >= menu_sweep_dark_seconds(MENU_SWEEP_MATCH) - 1e-6;
         const int pictures = solid ? 0 : look.next > 1.0f / 510.0f ? 3 : 1;
-        Test_Check(rec.glyphs == notice.glyphs && rec.seen.panel_quads == notice.seen.panel_quads &&
-                       notice.seen.panel_quads > 0 && rec.rock_quads == 1 && notice.rock_quads == 1,
-                   "the notice on its one rock shows through the clear backdrop");
+        Test_Check(rec.glyphs == page.glyphs && rec.seen.panel_quads == page.seen.panel_quads &&
+                       page.seen.panel_quads > 0 && rec.rock_quads == 1 && page.rock_quads == 1,
+                   "the page on its one rock shows through the clear backdrop");
         Test_Check(rec.sweep_quads == pictures && rec.black_quads == (solid ? 1 : 0),
                    "the picture of the sweep or its three part blend draws, or the solid black of the hold");
         Test_Check(rec.cover_last, "the wipe draws above everything");
@@ -357,13 +336,14 @@ static void check_match_wipe(void)
         }
     }
     Test_Check(menu_sweep_step(MENU_COVER_MATCH, MENU_STEP) == MENU_SWEEP_OVER, "the wipe ends after its last frame");
-    Test_Check(UI_ScreenClose(PAUSE_SCREEN_START) == MOTECH_OK && UI_ScreenClose(COVER_OWNER_MATCH) == MOTECH_OK,
-               "the notice and the wipe close");
+    Test_Check(UI_ScreenClose(PAUSE_SCREEN_RULES) == MOTECH_OK && UI_ScreenClose(COVER_OWNER_MATCH) == MOTECH_OK,
+               "the page and the wipe close");
     menu_sweep_reset(MENU_COVER_MATCH);
     draw_frame();
     Test_Check(!UI_SceneActive() && rec.glyphs == 0 && rec.slices == 0 && rec.sweep_quads == 0 && rec.black_quads == 0,
                "nothing is left on the screen");
     menu_sweep_blend_set(false);
+    UI_SceneSetWorld(true);
 }
 
 /**
@@ -373,8 +353,8 @@ static void check_match_wipe(void)
  */
 static void check_split_combos(void)
 {
-    static const int owners[] = {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT,  PAUSE_SCREEN_SKIP, PAUSE_SCREEN_START,
-                                 PAUSE_SCREEN_RULES, PAUSE_SCREEN_MATCH};
+    static const int owners[] = {PAUSE_SCREEN_ROOT, PAUSE_SCREEN_QUIT,  PAUSE_SCREEN_SKIP, PAUSE_SCREEN_RULES,
+                                 PAUSE_SCREEN_MATCH};
     const SplitGrid *grid = &split_grids[0];
     for (size_t f = 0; f < SPLIT_FRAME_COUNT; ++f) {
         const float w = split_frames[f].width, h = split_frames[f].height;
@@ -427,126 +407,44 @@ static void draw_between(float phase)
     Test_Check(UI_SceneEmit(g_assets, &g_api, 1920.0f, 1080.0f) == MOTECH_OK, "a moving menu draws");
 }
 
-/** The height of the pane of the notice as a share of its rest height, a time into its way in or out. */
-static float notice_share(bool entering, double seconds)
+/** The height of a pane as a share of its rest height, a time into its way in or out. */
+static float pane_share(bool entering, double seconds)
 {
     const MenuGlass glass = menu_anim_pose(entering ? &MENU_ANIM_SPRING_IN : &MENU_ANIM_FOLD_OUT, seconds).glass;
     return glass.y1 - glass.y0;
 }
 
-/** The ways into and out of the notice: it opens, Back closes it, and START changes it to the bare rock. */
-typedef enum NoticeWay { NOTICE_IN = 0, NOTICE_BACK, NOTICE_START, NOTICE_WAYS } NoticeWay;
-
-/** Starts one way of the notice from where the way before left it. */
-static int notice_go(NoticeWay way)
-{
-    if (way == NOTICE_BACK)
-        return UI_ScreenClose(PAUSE_SCREEN_START);
-    if (way == NOTICE_START) {
-        (void)draw_alone(PAUSE_SCREEN_START);
-        s_notice_leaves = true;
-    }
-    return UI_ScreenOpen(PAUSE_SCREEN_START);
-}
-
 /**
- * The box of the match entry screen springs in and folds out on the measured curve. Every render stands on it at its own time, so no render repeats the one before it while the box moves, whatever the rate of the screen.
+ * A pane of glass springs in and folds out on the measured curve. Every render stands on it at its own time, so no render repeats the
+ * one before it while the pane moves, whatever the rate of the screen.
  */
-static void check_notice_tween(void)
+static void check_glass_tween(void)
 {
     enum { RENDERS = 4 };
-    const Recorder still = draw_alone(PAUSE_SCREEN_START);
+    const Recorder still = draw_alone(PAUSE_SCREEN_RULES);
     const float full = still.seen.panel_y1 - still.seen.panel_y0;
     UI_ScreenReset();
     UI_SceneClearAll();
-    for (int way = 0; way < NOTICE_WAYS; ++way) {
-        const bool entering = way == NOTICE_IN;
+    for (int way = 0; way < 2; ++way) {
+        const bool entering = way == 0;
         const int ticks = STEPS_IN - 1; /* both ways take five pictures */
-        Test_Check(notice_go((NoticeWay)way) == MOTECH_OK, "the notice starts to move");
+        Test_Check((entering ? UI_ScreenOpen(PAUSE_SCREEN_RULES) : UI_ScreenClose(PAUSE_SCREEN_RULES)) == MOTECH_OK, "the pane starts to move");
         for (int tick = 0; tick < ticks; ++tick) {
             UI_SceneStep(MENU_STEP, nullptr);
             for (int render = 1; render <= RENDERS; ++render) {
                 const float phase = (float)render / (float)RENDERS;
                 draw_between(phase);
                 const float height = rec.seen.panel_y1 - rec.seen.panel_y0;
-                Test_Check(fabsf(height - full * notice_share(entering, (tick + (double)phase) * MENU_STEP)) <= 2.0f || (!entering && tick == ticks - 1 && render == RENDERS), "the box follows the curve between ticks");
+                const bool gone = !entering && tick == ticks - 1 && render == RENDERS;
+                Test_Check(gone || fabsf(height - full * pane_share(entering, (tick + (double)phase) * MENU_STEP)) <= 2.0f,
+                           "the pane follows the curve between ticks");
                 Test_Check(rec.seen.glyphs == still.seen.glyphs || rec.seen.glyphs == 0, "its lines move with it");
             }
         }
     }
     menu_lag_set(0.0);
     draw_frame();
-    Test_Check(rec.rock_quads > 0 && rec.seen.glyphs == 0 && rec.seen.panel_quads == 0, "START leaves the rock alone");
-    s_notice_leaves = false;
-}
-
-/** The longest name a place may have shrinks into the box, whole and in the middle of its line. */
-static void check_long_place(void)
-{
-    enum { LONGEST = PAUSE_PLACE_BYTES - 1 };
-    static char name[PAUSE_PLACE_BYTES];
-    memset(name, 'W', LONGEST);
-    const char *const before = s_place;
-    s_place = name;
-    (void)draw_alone(PAUSE_SCREEN_START);
-    s_place = before;
-    Test_Check(rec.seen.lit_glyphs == LONGEST && rec.seen.glyph_h_min < rec.seen.glyph_h_max, "every letter shows, smaller than the prompt");
-    for (int i = 0; i < rec.seen.glyphs; ++i)
-        Test_Check(rec.seen.at[i].x >= rec.seen.panel_x0 && rec.seen.at[i].x + rec.seen.at[i].w <= rec.seen.panel_x1,
-                   "no letter leaves the box");
-}
-
-/**
- * The match entry screen, screen 25, after an open menu at every size of the matrix: the menu gives way to it, one box holds
- * four lines of one size with the place alone lit, no line wears a bar, and the prompt names no key.
- * @param theme the theme
- */
-static void check_match_entry(const MwuiTheme *theme)
-{
-    /* the glyphs of the notice, blanks left out: ENTERING, PRESS ANY BUTTON and TO CONTINUE, and the lit WATER TEMPLE */
-    enum { IDLE_GLYPHS = 8 + 14 + 10, LIT_GLYPHS = 11, NOTICE_GLYPHS = IDLE_GLYPHS + LIT_GLYPHS };
-    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
-        const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
-        const float scale = fminf(w / theme->design_w, h / theme->design_h);
-        for (int world = 0; world < 2; ++world) {
-            UI_SceneSetWorld(world == 1);
-            UI_ScreenReset();
-            UI_SceneClearAll();
-            Test_Check(UI_ScreenOpen(PAUSE_SCREEN_RULES) == MOTECH_OK, "a menu opens");
-            draw_frame_at(w, h);
-            Test_Check(rec.seen.glyphs > 0 && rec.seen.panel_quads > 0, "the menu is seen before the notice opens");
-            Test_Check(UI_ScreenOpen(PAUSE_SCREEN_START) == MOTECH_OK, "the menu changes to the notice");
-            draw_frame_at(w, h);
-            const Seen *seen = &rec.seen;
-            Test_Check(rec.glyphs == NOTICE_GLYPHS && seen->glyphs == NOTICE_GLYPHS,
-                       "no word of the menu is left and every word of the notice shows");
-            Test_Check(rec.tint_quads == 0 && rec.backing_slices == 0, "the notice wears no pause tint and no pause backing");
-            Test_Check(seen->amber_glyphs == IDLE_GLYPHS && seen->lit_glyphs == LIT_GLYPHS,
-                       "ENTERING and the prompt have the light of an idle row and the place that of a chosen one");
-            Test_Check(seen->glyph_h_max - seen->glyph_h_min <= 1.0f, "every line has one size");
-            Test_Check(seen->row_skins == 0 && rec.highlights == 0, "no line wears a bar or a button");
-            const float tol = 2e-5f * fmaxf(w, h) + 0.05f;
-            const float box_w = seen->panel_x1 - seen->panel_x0, box_h = seen->panel_y1 - seen->panel_y0;
-            /* A pane of glass stands on whole pixels, so each of its edges may move by half of one. */
-            Test_Check(seen->panel_quads > 0 && fabsf(box_w - 188.2f * scale) <= 1.0f + 2.0f * tol &&
-                           fabsf(box_h - 145.8f * scale) <= 1.0f + 2.0f * tol,
-                       "one pane holds the notice");
-            Test_Check(fabsf(seen->panel_x0 + seen->panel_x1 - w) <= 1.0f + 2.0f * tol &&
-                           fabsf(seen->panel_y0 + seen->panel_y1 - h) <= 1.0f + 2.0f * tol,
-                       "the box stands in the middle");
-            Test_Check(seen->caps == 0, "the prompt names no key");
-        }
-    }
-    /* The box is the one of a native frame at 1920 by 1080, x 534 to 1381 and y 209 to 865. */
-    (void)draw_alone(PAUSE_SCREEN_START);
-    Test_Check(fabsf(rec.seen.panel_x0 - 534.0f) <= 5.0f && fabsf(rec.seen.panel_x1 - 1381.0f) <= 5.0f &&
-                   fabsf(rec.seen.panel_y0 - 209.0f) <= 5.0f && fabsf(rec.seen.panel_y1 - 865.0f) <= 5.0f,
-               "the notice box has the native place and size");
-    check_long_place();
-
-    UI_ScreenReset();
-    UI_SceneClearAll();
-    UI_SceneSetWorld(true);
+    Test_Check(rec.seen.glyphs == 0 && rec.seen.panel_quads == 0, "and nothing of it is left");
 }
 
 /** The words of the broken cap marks scene. */
@@ -633,7 +531,7 @@ static void check_snapshot_bounds(void)
     Test_Check(UI_ScreenRefresh(PAUSE_SCREEN_MATCH) == MOTECH_ERR_CONTRACT, "a refresh refuses the value");
     draw_frame();
     Test_Check(rec.glyphs == before.glyphs, "the open screen still draws the values it held");
-    s_notice = PAUSE_NOTICE_BOX;
+    s_notice = PAUSE_NOTICE_ARENA;
     Test_Check(UI_ScreenRefresh(PAUSE_SCREEN_MATCH) == MOTECH_OK, "a good value refreshes");
 }
 
@@ -932,13 +830,12 @@ int main(void)
     check_split_combos();
     check_match_wipe();
 
-    /* (e) the match entry screen over an open menu, and the keycap a line of any scene may hold. */
+    /* (e) a pane of glass on its way, and the keycap a line of any scene may hold. */
     ui_test_pack_load();
     Test_Check(InTest_Engine() != nullptr, "the test engine builds before the plugin that reads it");
     const MoTechPluginInfo input = IN_Plugin();
     Test_Check(motech_engine_register_plugin(InTest_Engine(), &input) == MOTECH_OK, "the input plugin registers");
-    check_match_entry(theme);
-    check_notice_tween();
+    check_glass_tween();
     check_cap_marks(theme);
     check_snapshot_bounds();
     check_rows_at_every_size(TITLE_OWNER_BOOT, 1);

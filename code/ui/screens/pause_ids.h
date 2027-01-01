@@ -68,11 +68,10 @@ enum { PAUSE_SKIP_HIDDEN = 0, PAUSE_SKIP_MAP };
 /** The most a numeric match row holds. */
 enum { PAUSE_MATCH_VALUE_MAX = 100 };
 
-/** What the match start notice stands in: a box on the rock for a Quickmatch, which has no setup page, or the steel console of
- * the setup pages with the arena of the match or the trial, or the glass of a Gauntlet, in its lower bay. A trial keeps the
- * bays of its mission tree: the fighter turning beside the rack of their loadout, with the arena below or, in a trial for two,
- * the second fighter and their rack. */
-enum { PAUSE_NOTICE_BOX = 0, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET, PAUSE_NOTICE_TRIAL };
+/** What the match start notice shows in the steel console of the setup pages: the arena of the match or the trial, or the glass of a
+ * Gauntlet, in the lower bay. A trial keeps the bays of its mission tree: the fighter turning beside the rack of their loadout, with
+ * the arena below or, in a trial for two, the second fighter and their rack. */
+enum { PAUSE_NOTICE_ARENA = 0, PAUSE_NOTICE_GAUNTLET, PAUSE_NOTICE_TRIAL };
 
 /** The node id of the arena view of the match start notice. */
 enum { PAUSE_VIEW_NOTICE_ARENA = 181 };
@@ -109,7 +108,6 @@ typedef struct PauseView {
     int cheat_total;
     int notice;                          /* PAUSE_NOTICE_* */
     char place[PAUSE_PLACE_BYTES];       /* where the match of the notice is entered: its arena, trial or Gauntlet, in capitals */
-    bool notice_leaves;                  /* the match starts: the box of the notice folds away and leaves the rock */
     int fighters;                        /* of a trial's notice: 1 with the arena below, 2 with a fighter in each bay */
     bool narrow;                         /* of a trial's notice: its bays keep the width of those of the map it stands over */
     ConsoleLoadout loadout[CONSOLE_FRAME_FIGHTERS]; /* their racks */
@@ -132,22 +130,24 @@ struct Shared_PlayerSettingsRecord;
 int G_PauseOpen(const struct Shared_PlayerSettingsRecord *record);
 
 /**
- * Opens the match entry screen, screen 25, whose accept starts the configured match. Every match a menu starts goes through here.
+ * Opens the match entry screen, screen 25, whose accept starts the configured match. Create Match, a Gauntlet and the Trials go
+ * through here.
  * @return MOTECH_OK or the status of UI_ScreenOpen, which leaves the page as it was.
  */
 int G_PauseOpenMatchStart(void);
 
 /**
- * Tells what the match start notice stands in for the match it is about to start.
- * @return PAUSE_NOTICE_BOX, PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET or PAUSE_NOTICE_TRIAL.
+ * Starts the Quickmatch the game settings hold, with no notice before it: the whoosh and its sweep to black, then the match. Behind
+ * the black of a sweep that is over, as the one that leaves the results, it starts at once and nothing whooshes again.
+ * @return MOTECH_OK, or the status of the refused cue, which starts nothing and leaves the page as it was.
  */
-int G_PauseNoticeKind(void);
+int G_PauseStartQuickmatch(void);
 
 /**
- * Tells whether the box of a Quickmatch notice folds away under the sweep that starts its match.
- * @return true from the accept of the notice until its match starts.
+ * Tells what the match start notice shows for the match it is about to start.
+ * @return PAUSE_NOTICE_ARENA, PAUSE_NOTICE_GAUNTLET or PAUSE_NOTICE_TRIAL.
  */
-bool G_PauseNoticeLeaves(void);
+int G_PauseNoticeKind(void);
 
 /** What a sweep does once the screen is black. It opens the screen that follows, or calls G_PauseHoldBlack and starts a match. */
 typedef int PauseArrival(void);
@@ -200,9 +200,6 @@ void G_PauseReleaseMatch(void);
 
 /** Whether the running match was started by Quickmatch. Read by the pause root and the results screen. */
 int Menu_IsQuickmatchMatch(void);
-
-/** Marks that the next match start comes from Quickmatch, or clears the mark. */
-void Menu_SetQuickmatchOptionsTransition(int active);
 
 /**
  * Resolves the screen a match exit opens.

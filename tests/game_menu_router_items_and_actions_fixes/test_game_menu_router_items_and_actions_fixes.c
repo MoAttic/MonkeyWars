@@ -231,6 +231,9 @@ int G_MenuContinueTrials(void) {
 int G_PlayerFlowProfiles(void) {
     return MOTECH_OK;
 }
+void G_PlayerFlowTick(double seconds) {
+    (void)seconds;
+}
 bool menu_sweep_start(MenuCover cover, MenuSweep sweep) {
     (void)cover;
     (void)sweep;

@@ -778,7 +778,7 @@ static void dialog_churn(void) {
 static void notice_variants(void) {
     open_settled(PAUSE_SCREEN_ROOT);
     s_view.fighters = 1;
-    for (int kind = PAUSE_NOTICE_BOX; kind <= PAUSE_NOTICE_TRIAL; ++kind) {
+    for (int kind = PAUSE_NOTICE_ARENA; kind <= PAUSE_NOTICE_TRIAL; ++kind) {
         s_view.notice = kind;
         const UI_ScreenDef *def = def_of(PAUSE_SCREEN_START);
         int focus = 0;
@@ -797,7 +797,7 @@ static void notice_variants(void) {
                UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT);
     TEST_CHECK(UI_ScreenOpen(PAUSE_SCREEN_QUIT) == MOTECH_ERR_CONTRACT &&
                UI_ScreenTop(UI_LAYER_MENU) == PAUSE_SCREEN_ROOT);
-    s_view.notice = PAUSE_NOTICE_BOX;
+    s_view.notice = PAUSE_NOTICE_ARENA;
 }
 
 /* Determinism. */

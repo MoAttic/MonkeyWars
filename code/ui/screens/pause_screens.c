@@ -35,14 +35,6 @@ typedef struct PauseTree {
 
 static PauseTree s_root, s_match, s_rules, s_start, s_quit, s_skip;
 
-/** The box of the match entry screen in design units, measured on a native frame at 1920 by 1080, where its glass is 847
- * by 656 pixels: the width of its lines (157 archive pixels at the menu's font scale, 176.9 units), the pad beside them and
- * the blank room between the place and the prompt, which keeps the glass at that height. */
-#define PAUSE_NOTICE_ROW_W 177.7f
-#define PAUSE_NOTICE_PAD_X 5.25f
-#define PAUSE_NOTICE_PAD_Y 12.0f
-#define PAUSE_NOTICE_BLANK_H 64.8f
-
 /**
  * One text key and the words it shows: the cartridge string id, or for a string rom_text.c does not number the words
  * themselves (rom_id 0).
@@ -160,7 +152,7 @@ static bool pause_snapshot(PauseTree *tree) {
     PauseView view = {0};
     G_PauseSnapshot(&view);
     const bool skip_known = view.skip_row >= PAUSE_SKIP_HIDDEN && view.skip_row <= PAUSE_SKIP_MAP;
-    const bool notice_known = view.notice >= PAUSE_NOTICE_BOX && view.notice <= PAUSE_NOTICE_TRIAL;
+    const bool notice_known = view.notice >= PAUSE_NOTICE_ARENA && view.notice <= PAUSE_NOTICE_TRIAL;
     const bool fighters_in_range = view.fighters >= 1 && view.fighters <= CONSOLE_FRAME_FIGHTERS;
     const bool fighters_known = view.notice != PAUSE_NOTICE_TRIAL || fighters_in_range;
     if (!skip_known || !notice_known || !fighters_known) {
@@ -365,62 +357,29 @@ static const MwuiNode *pause_build_trial_notice(const PauseView *view) {
     return &root;
 }
 
-/** What is left of the Quickmatch notice once its box has folded away: the rock alone, with no row to press. */
-static const MwuiNode notice_gone_room[] = {{.kind = MWUI_SPACER, .weight = 1.0f}};
-static const MwuiNode notice_gone_root = {.kind = MWUI_VBOX, MWUI_CHILDREN(notice_gone_room)};
-
 /**
  * Builds the match entry screen, screen 25: ENTERING, the lit name of the place, a blank, then the prompt of every notice. A
  * match with no place to name is refused. The prompt is the row that any button and a click anywhere on the screen land on, so
- * the notice has no Back row, and it reads as a line of the notice: no line of it wears a bar. A match set up by
- * hand or a trial shows its lines inside the steel console of the setup pages. A box that leaves for its match gives
- * way to the bare rock.
+ * the notice has no Back row, and it reads as a line of the notice: no line of it wears a bar. The lines stand inside the
+ * steel console of the setup pages.
  * @param state The screen's PauseTree.
  * @param focus_id Receives the row the focus starts on.
  * @return The root.
  */
 static const MwuiNode *pause_build_start(void *state, int *focus_id) {
     PauseTree *tree = state;
-    int count = 0;
     if (!pause_snapshot(tree)) {
         return nullptr;
-    }
-    if (tree->view.notice_leaves) {
-        *focus_id = 0;
-        return &notice_gone_root;
     }
     if (tree->view.place[0] == '\0') {
         (void)fprintf(stderr, "pause: the match of notice %d has no place to name\n", tree->view.notice);
         return nullptr;
     }
     *focus_id = PAUSE_ROW_NOTICE_START;
-    switch (tree->view.notice) {
-    case PAUSE_NOTICE_ARENA:
-        return &notice_arena_root;
-    case PAUSE_NOTICE_GAUNTLET:
-        return &notice_gauntlet_root;
-    case PAUSE_NOTICE_TRIAL:
+    if (tree->view.notice == PAUSE_NOTICE_TRIAL) {
         return pause_build_trial_notice(&tree->view);
-    default:
-        break;
     }
-    tree->rows[count++] = pause_node(MWUI_LABEL, 0, "entry.entering", nullptr);
-    tree->rows[count] = pause_node(MWUI_LABEL, 0, ENTRY_PLACE_KEY, nullptr);
-    tree->rows[count].lit = 1;
-    tree->rows[count++].fits = 1;
-    tree->rows[count] = pause_spacer(0.0f);
-    tree->rows[count++].min_h = PAUSE_NOTICE_BLANK_H;
-    tree->rows[count] = pause_node(MWUI_BUTTON, PAUSE_ROW_NOTICE_START, NOTICE_PRESS_KEY, nullptr);
-    tree->rows[count++].anywhere = 1;
-    tree->rows[count++] = pause_node(MWUI_LABEL, 0, NOTICE_CONTINUE_KEY, nullptr);
-    for (int i = 0; i < count; i++) {
-        tree->rows[i].min_w = PAUSE_NOTICE_ROW_W;
-        tree->rows[i].caption = tree->rows[i].kind != MWUI_SPACER;
-    }
-    (void)pause_panel(tree, count);
-    tree->root.pad_x = PAUSE_NOTICE_PAD_X;
-    tree->root.pad_y = PAUSE_NOTICE_PAD_Y;
-    return &tree->root;
+    return tree->view.notice == PAUSE_NOTICE_GAUNTLET ? &notice_gauntlet_root : &notice_arena_root;
 }
 
 /**
@@ -523,10 +482,9 @@ void UI_ScreensPause(void) {
          pause_text, nullptr, &s_match, nullptr, nullptr, &UI_SCREEN_MENU, nullptr},
         {PAUSE_SCREEN_RULES, UI_BACKDROP_LIVE, UI_LAYER_MENU, "pause.rules", pause_build_rules,
          pause_text, nullptr, &s_rules, nullptr, nullptr, &UI_SCREEN_MENU, nullptr},
-        /* The notice is a screen change of the menu that opened it: in the console of a setup page it takes that page's
-         * place in its frame, and the box of a Quickmatch opens once the menu panel has closed. */
+        /* The notice is a screen change of the menu that opened it: it takes the place of the setup page in its frame. */
         {PAUSE_SCREEN_START, UI_BACKDROP_ROCK, UI_LAYER_MENU, "pause.start", pause_build_start,
-         pause_text, nullptr, &s_start, nullptr, nullptr, &UI_SCREEN_NOTICE, &UI_SCREEN_NOTICE_STEEL},
+         pause_text, nullptr, &s_start, nullptr, nullptr, &UI_SCREEN_NOTICE_STEEL, nullptr},
         {PAUSE_SCREEN_QUIT, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.quit", pause_build_quit,
          pause_text, nullptr, &s_quit, nullptr, nullptr, &UI_SCREEN_PAUSE_DIALOG, nullptr},
         {PAUSE_SCREEN_SKIP, UI_BACKDROP_PAUSE, UI_LAYER_MENU, "pause.skip", pause_build_skip,

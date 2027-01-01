@@ -215,8 +215,6 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
     if (s->match_requested && g->view.owner == RUNNER_OWNER_MAIN_MENU) {
         s->match_requested = 0;
         g->requested = 1;
-        g->view.owner = RUNNER_OWNER_MATCH_ENTRY;
-    } else if (g->view.owner == RUNNER_OWNER_MATCH_ENTRY && bits_of(pressed, RUNNER_A)) {
         g->view.owner = RUNNER_OWNER_NONE;
         g->view.match = 1;
     }
@@ -226,12 +224,13 @@ static void fake_step(FakeGame *g, RunnerScript *s, const RunnerPad pads[RUNNER_
         g->view.owner = RUNNER_OWNER_RESULTS;
         g->row = 1;
     }
-    /* Quickmatch results focus Continue, which opens the match entry screen of another match. Quit to its right
-     * returns to the main menu. */
+    /* Quickmatch results focus Continue, which goes straight into another match. Quit to its right returns to the main
+     * menu. */
     if (g->view.owner == RUNNER_OWNER_RESULTS && bits_of(pressed, RUNNER_DR)) {
         g->row = 2;
     } else if (g->view.owner == RUNNER_OWNER_RESULTS && bits_of(pressed, RUNNER_A) && g->row == 1) {
-        g->view.owner = RUNNER_OWNER_MATCH_ENTRY;
+        g->view.owner = RUNNER_OWNER_NONE;
+        g->view.match = 1;
     } else if (g->view.owner == RUNNER_OWNER_RESULTS && bits_of(pressed, RUNNER_A) && g->row == 2) {
         g->view.owner = RUNNER_OWNER_MAIN_MENU;
         g->row = 1;
@@ -304,8 +303,6 @@ static void test_script(void)
     static const RunnerStep results_steps[] = {
         {RUNNER_STEP_OWNER, 1, 0, RUNNER_OWNER_MAIN_MENU, 2400, "Main Menu"},
         {RUNNER_STEP_START, 1, 0, 0, 0, "Quickmatch"},
-        {RUNNER_STEP_OWNER, 1, 0, RUNNER_OWNER_MATCH_ENTRY, 2400, "match entry"},
-        {RUNNER_STEP_PRESS, 1, RUNNER_A, 12, 4, "start the match"},
         {RUNNER_STEP_MATCH, 1, 0, 1, 6000, "match in play"},
         {RUNNER_STEP_END_ROUND, 1, 0, RUNNER_END_TIME_UP, 0, "the clock runs out"},
         {RUNNER_STEP_COMBAT, 0xF, 0, RUNNER_OWNER_RESULTS, 6000, "until the time up ends the match"},
@@ -334,7 +331,7 @@ static void test_script(void)
           game.requested);
     CHECK(starts_in_match == 0, "combat never pauses");
     CHECK(runner_script_visited(&script, RUNNER_OWNER_RESULTS), "results visited");
-    CHECK(script.traced >= 5, "trace %zu", script.traced);
+    CHECK(script.traced == 4, "the menu, the match, the results and the menu, not %zu", script.traced);
 
     /* A screen that never comes is a failure naming the step, not a hang. */
     FakeGame stuck = {.view = {.owner = RUNNER_OWNER_NONE, .match = 0, .level = -1}, .row = 1};
@@ -947,9 +944,7 @@ static int play_arms(const RunnerScenario *s, int break_at, int seat, const Runn
         fake_arms(arms, &s->match, script->arms_condition, s->steps[check].kind == RUNNER_STEP_ARMS_ALTERNATE);
         if (broken && passes == break_at + 1) arms[seat] = *broken;
         runner_script_poll(script, &view, pads);
-        if (script->match_requested) script->match_requested = 0, view.owner = RUNNER_OWNER_MATCH_ENTRY;
-        if (view.owner == RUNNER_OWNER_MATCH_ENTRY && bits_of(pads[0].buttons, RUNNER_A))
-            view.owner = RUNNER_OWNER_NONE, view.match = 1;
+        if (script->match_requested) script->match_requested = 0, view.owner = RUNNER_OWNER_NONE, view.match = 1;
         if (script->arms_restart) {
             script->arms_restart = 0;
             if (++restarts % 2 == 1) ++passes;

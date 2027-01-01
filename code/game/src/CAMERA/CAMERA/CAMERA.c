@@ -1822,6 +1822,35 @@ static void camera_advance_layout_hold(struct ScreenMessageOwner *state) {
     }
 }
 
+/* Counts the framing transition, which a held match and a grid with an empty cell start again. */
+static void camera_step_framing_transition(const struct ScreenMessageOwner *cameras) {
+    if (g_gameSession.simFrozen != 0 || Camera_ViewsLeaveGap(Camera_SharedViews(cameras))) {
+        g_cameraFramingTransitionTimer = 30.0f;
+    }
+    if (g_cameraFramingTransitionTimer != 0.0f) {
+        g_cameraFramingTransitionTimer -= g_frameElapsedTime;
+    }
+    if (g_cameraFramingTransitionTimer < 0.0f) {
+        g_cameraFramingTransitionTimer = 0.0f;
+    }
+}
+
+void Camera_StepActiveViews(void *owner) {
+    struct ScreenMessageOwner *cameras = owner;
+    if (cameras->allocation != 0) {
+        Cache_MarkResourceInUse(0, ((void *)(cameras->allocation)));
+    }
+    camera_step_framing_transition(cameras);
+    for (GameplayCamera *view = (GameplayCamera *)(cameras->active.head); view != 0;
+         view = (GameplayCamera *)(view->next)) {
+        Camera_StepMessages(owner, view);
+        if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
+            break;
+        }
+    }
+    Camera_StepMessages(owner, &cameras->rendering);
+}
+
 /* Update split-screen rectangles, advance transient effects, and merge visible bounds. */
 void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
     camera_retire_shakes(state);
@@ -1839,6 +1868,7 @@ void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state) {
     Camera_UpdateViewProjectionAndEffects(&state->rendering);
     camera_merge_views((GameplayCamera *)(state->active.head));
     camera_advance_layout_hold(state);
+    Camera_StepActiveViews(state);
 }
 
 /* 800C8410.CPP */
@@ -1861,21 +1891,17 @@ extern s32 g_lightingBufferIndex;
 extern float g_frameElapsedTime;
 extern s32 Cinema_IsSequenceInWindow(void);
 /* While the views are being framed anew the whole screen is cleared before they draw. */
-static void camera_advance_framing_transition(const struct ScreenMessageOwner *cameras) {
-    if (g_gameSession.simFrozen != 0 || Camera_ViewsLeaveGap(Camera_SharedViews(cameras))) {
-        g_cameraFramingTransitionTimer = 30.0f;
-    }
-    if (g_cameraFramingTransitionTimer != 0.0f) {
-        g_cameraFramingTransitionTimer -= g_frameElapsedTime;
-    }
-    if (g_cameraFramingTransitionTimer < 0.0f) {
-        g_cameraFramingTransitionTimer = 0.0f;
-    }
+static void camera_draw_framing_clear(const struct ScreenMessageOwner *cameras) {
     if (g_cameraFramingTransitionTimer != 0.0f && cameras->active.head != 0) {
         Hud_Fill(0, 0, (f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight, 0, 0, 0, 255);
         Hud_Flush();
         Geometry_InvalidateMaterialKeys();
     }
+}
+
+/* A sequence shows the first view alone. */
+static bool camera_sequence_shows(void) {
+    return Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0;
 }
 
 /* The frame rate stands over a match being played, never over a menu state. */
@@ -1893,10 +1919,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
     self->color[0] = 0;
     self->color[1] = 0;
     self->color[2] = 0;
-    if (cameras->allocation != 0) {
-        Cache_MarkResourceInUse(0, ((void *)(cameras->allocation)));
-    }
-    camera_advance_framing_transition(cameras);
+    camera_draw_framing_clear(cameras);
     for (racer = ((GameplayCamera *)(cameras->active.head)); racer != 0;) {
 #line 1686
         const int player = camera_owner_port(find_owner((GameplayCamera *)racer));
@@ -1904,10 +1927,10 @@ void Camera_DrawActiveViews(void *owner, void *world)
         Camera_DrawWorldViewLayers((char *) racer, ((char *)(uintptr_t)(world)));
 #line 1829
         Camera_DrawViewportOverlays((GameplayCamera *) racer);
-        Camera_DrawAndAdvanceMessages(owner, racer);
+        Camera_DrawMessages(racer);
         HUD_PANEL_END(cameras->active.count);
         PlayerOverlay_Show(racer);
-        const bool sequence = Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0;
+        const bool sequence = camera_sequence_shows();
         if (Com_SplitDivides(cameras->active.count, sequence)) {
             HUD_PANEL_BEGIN_PLAYER(cameras->active.count, player, racer->viewLeft, racer->viewTop, racer->viewWidth, racer->viewHeight); Camera_DrawViewportBorder(racer); HUD_PANEL_END(cameras->active.count);
         }
@@ -1922,7 +1945,7 @@ void Camera_DrawActiveViews(void *owner, void *world)
     if (cameras->active.count == 0) {
         Camera_DrawViewportOverlays((GameplayCamera *) self);
     }
-    Camera_DrawAndAdvanceMessages(owner, self);
+    Camera_DrawMessages(self);
     if (g_gameSettings.local != 0) {
         racer = ((GameplayCamera *)(cameras->active.head));
 #line 1718
@@ -2021,14 +2044,7 @@ void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, GameplayCamer
 
     spacing = 9.0f;
     if (pool != 0) {
-        OnScreen_SetupTextRendering();
-        OnScreen_LoadTextTileModeTwo();
         camera_stack_messages(pool, spacing);
-        for (msg = ((CCameraText *)(pool->objects.tail)); msg != 0; msg = ((CCameraText *)(msg->prev))) {
-#line 2112
-            Onscrn_DrawTextF(((void *)(msg->text)), msg->x, msg->y, msg->m_nAlpha, 1, 1, 1.0f, 1.0f);
-#line 2113
-        }
         for (msg = ((CCameraText *)(pool->objects.tail)); msg != 0; msg = ((CCameraText *)(msg->prev))) {
 #line 2115
             fade = g_frameElapsedTime * 0.06666667f;
@@ -2150,9 +2166,35 @@ static void camera_step_message(CCameraText *message) {
     }
 }
 
-/* Draws and advances the screen messages of one view, retiring finished ones. */
-void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
+void Camera_StepMessages(void *owner, GameplayCamera *racer) {
     struct ScreenMessageOwner *race = owner;
+    if (Cinema_IsSequenceInWindow() != 0) {
+        Camera_UpdateScreenMessages(race, racer);
+        return;
+    }
+    CCameraText *prev;
+    for (CCameraText *message = (CCameraText *)(racer->objects.tail); message != 0; message = prev) {
+        prev = (CCameraText *)(message->prev);
+        if (message->kind != 0) {
+            camera_step_message(message);
+        }
+        if (message->kind == 0) {
+            List_RemoveIntrusive(&racer->objects, message);
+            List_PrependIntrusive(&race->activeMessages, message);
+        }
+    }
+}
+
+/* The stacked messages a sequence shows. */
+static void camera_draw_sequence_messages(const GameplayCamera *pool) {
+    OnScreen_SetupTextRendering();
+    OnScreen_LoadTextTileModeTwo();
+    for (CCameraText *msg = (CCameraText *)(pool->objects.tail); msg != 0; msg = (CCameraText *)(msg->prev)) {
+        Onscrn_DrawTextF(((void *)(msg->text)), msg->x, msg->y, msg->m_nAlpha, 1, 1, 1.0f, 1.0f);
+    }
+}
+
+void Camera_DrawMessages(const GameplayCamera *racer) {
     f32 scale;
     f32 width, height, x, y;
     f32 scaleY;
@@ -2160,14 +2202,13 @@ void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
     f32 offsetY;
     s32 small;
     CCameraText *message;
-    CCameraText *prev;
     f32 drop;
     f32 offsetXf;
     f32 left;
     s32 centered;
 
     if (Cinema_IsSequenceInWindow() != 0) {
-        Camera_UpdateScreenMessages((struct ScreenMessageOwner *)race, (GameplayCamera *)racer);
+        camera_draw_sequence_messages(racer);
         return;
     }
     scale = g_cameraMessageResolutionScale;
@@ -2187,11 +2228,8 @@ void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
     left = height * g_cameraMessageVerticalOffsetScale + y;
     offsetY = left - drop;
     f32 below = INFINITY; /* the top of the line drawn last, which no later line reaches into */
-    message = ((CCameraText *)(((GameplayCamera *)racer)->objects.tail));
-#line 2214
-    for (; message != 0; message = prev) {
-        prev = ((CCameraText *)(message->prev));
-#line 2216
+    message = (CCameraText *)(racer->objects.tail);
+    for (; message != 0; message = (CCameraText *)(message->prev)) {
         if (message->kind != 0) {
             OnScreen_SetupTextRendering();
             if (small || message->pad20 != 0) {
@@ -2211,12 +2249,6 @@ void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer) {
             Onscrn_DrawTextF(((void *)(message->text)), offsetXf, offsetY, message->m_nAlpha, centered, centered,
                              message->alpha * scaleX * scale, message->alpha * scaleY * scale);
             HUD_ANCHOR_END();
-#line 2231
-            camera_step_message(message);
-        }
-        if (message->kind == 0) {
-            List_RemoveIntrusive(&((GameplayCamera *)racer)->objects, message);
-            List_PrependIntrusive(&race->activeMessages, message);
         }
         offsetY -= scaleY * g_cameraMessageLineOffsetScale / scale;
     }

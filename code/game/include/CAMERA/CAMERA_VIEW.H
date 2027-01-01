@@ -8,6 +8,8 @@
  */
 #include <stdbool.h>
 
+struct GameplayCamera;
+
 #include "renderer/r_model.h"
 #include "renderer/r_public.h"
 
@@ -62,6 +64,26 @@ void Camera_ListenFromViews(void);
  * @param camera The gameplay camera, updated this frame.
  */
 void Camera_WorldViewSet(int player, const void *camera);
+
+/**
+ * Advances what the views of a tick hold: the framing transition and the screen messages. The layout of the views calls
+ * it once a tick. Camera_DrawActiveViews advances none of it, so a tick no picture shows may skip the draw.
+ * @param owner The screen message owner of the players' cameras.
+ */
+void Camera_StepActiveViews(void *owner);
+
+/**
+ * Advances the screen messages of one view by a tick and retires the finished ones.
+ * @param owner The screen message owner, which takes the retired messages back.
+ * @param view The gameplay camera of the view.
+ */
+void Camera_StepMessages(void *owner, struct GameplayCamera *view);
+
+/**
+ * Draws the screen messages of one view and changes none of them.
+ * @param view The gameplay camera of the view.
+ */
+void Camera_DrawMessages(const struct GameplayCamera *view);
 
 /**
  * Gives the float HUD projection the camera built for the alternate view of a camera.

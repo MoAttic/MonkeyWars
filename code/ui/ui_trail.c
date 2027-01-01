@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "motech/status.h"
+#include "qcommon/com_curves.h"
 #include "ui/ui_shade.h"
 
 /** How far the edge of a line may sink between two dots, in cells, and the least way between two of them in pixels. */
@@ -48,7 +49,7 @@ static MwuiTrailPoint between(MwuiTrailPoint a, MwuiTrailPoint b, float share) {
 
 /** Draws the dots after one point up to the next one. */
 static int draw_piece(const Brush *brush, MwuiTrailPoint a, MwuiTrailPoint b) {
-    const float long_way = hypotf(b.x - a.x, b.y - a.y), half = fminf(a.half, b.half);
+    const float long_way = Com_Diagonal(b.x - a.x, b.y - a.y), half = fminf(a.half, b.half);
     const float sink = fminf(SINK, half); /* two circles that far apart meet no deeper than this */
     const float step = fmaxf(2.0f * sqrtf(half * half - (half - sink) * (half - sink)), STEP_LEAST / brush->cell);
     const int dots = (int)ceilf(long_way / step);

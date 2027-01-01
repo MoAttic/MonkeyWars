@@ -106,7 +106,7 @@ static void check_loose(void) {
 
 static void check_torn(void) {
     static Vine vine;
-    for (int end = 1; end < ENDS; end++) { /* the first one is too short for splinters of their full length */
+    for (int end = 0; end < ENDS; end++) {
         for (uint32_t seed = 1; seed <= SEEDS; seed++) {
             grow(VINE_TORN, end, seed, &vine);
             check_points(&vine, end);

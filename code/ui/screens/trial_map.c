@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "motech/status.h"
+#include "qcommon/com_curves.h"
 #include "qcommon/com_format.h"
 #include "ui/portrait_key.h"
 #include "ui/screens/map_graph.h"
@@ -72,7 +73,7 @@ static MapPoint light_middle(void) {
  */
 static int dim_far(int alpha, MapPoint at) {
     const MapPoint middle = light_middle();
-    const float far = held((hypotf(at.x - middle.x, at.y - middle.y) - NEAR) / (FAR - NEAR), 0.0f, 1.0f);
+    const float far = held((Com_Diagonal(at.x - middle.x, at.y - middle.y) - NEAR) / (FAR - NEAR), 0.0f, 1.0f);
     return (int)lroundf((float)alpha * (1.0f - (1.0f - LEAST) * far));
 }
 

@@ -25,12 +25,12 @@ typedef enum VineForm {
 } VineForm;
 
 /** The most points of a way. */
-enum { VINE_POINTS = 96 };
+enum { VINE_POINTS = 128 };
 
 /** How far the root and its shoots stray from the straight line, in cells. */
-static constexpr float VINE_SWAY = 1.5f, VINE_REACH = 4.0f;
+static constexpr float VINE_SWAY = 1.5f, VINE_REACH = 5.0f;
 /** The share of its length a loose way runs, and the shares between which a torn one is gone. */
-static constexpr float VINE_LOOSE_END = 0.72f, VINE_TEAR_FROM = 0.38f, VINE_TEAR_TO = 0.62f;
+static constexpr float VINE_LOOSE_END = 0.72f, VINE_TEAR_FROM = 0.34f, VINE_TEAR_TO = 0.66f;
 
 /** A way to grow. */
 typedef struct VineWay {

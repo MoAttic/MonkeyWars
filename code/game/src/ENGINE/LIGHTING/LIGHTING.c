@@ -298,8 +298,7 @@ typedef struct HitBoxTable {
 _Static_assert(sizeof(HitBox) == 0xC0, "hit box record");
 _Static_assert(sizeof(HitBoxTable) == 8, "hit box table record");
 
-/** The most light volumes one query returns. */
-enum { LIGHT_HIT_LIMIT = 64, HIT_SIGNATURE_WORDS = 16 };
+enum { HIT_SIGNATURE_WORDS = 16 };
 
 /** The volumes a query has accepted, the sum of the signature words of each and whether any has flagBA set. */
 typedef struct VolumeHits {

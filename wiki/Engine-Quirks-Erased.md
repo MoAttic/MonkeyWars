@@ -10,6 +10,7 @@ the symbol is still in the source as shipped.
 | Fast3D display list rendering | erased | `code/renderer/` |
 | pinhole gaps at level T junctions | erased | `code/renderer/r_weld.h` |
 | thin gaps between the parts of a weapon | erased | `code/renderer/r_lip.h` |
+| fighters and weapons lit by one grid cell | erased | `code/game/src/ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.c` |
 | fixed console command table | erased | the MoTech console |
 | models loaded while placed actors build | erased | `code/game/src/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c` |
 | frame step read from the host clock | erased | `code/game/include/COMMON/FIXED_STEP.H` |
@@ -41,6 +42,15 @@ the symbol is still in the source as shipped.
 - A rim that ends in the open is outline and gets no strip.
 - The body of a fighter is one closed shell, so it has no rims. A gap of one pixel
   between two folded limbs is open space and stays.
+
+## Fighters and weapons lit by one grid cell
+
+- A level lists its lamps by grid cell, and the boxes of two cells can overlap. Walls
+  and props take the lamps of every cell that reaches them. A fighter and the weapon
+  in its hand took those of the first cell in the list, ten at most, so the weapon
+  could be black between lit walls.
+- `Scene_SampleWorldLighting` now asks `Lighting_QueryWorldLightVolumes`, as the
+  walls do. A place that no lamp reaches is as dark as before.
 
 ## Fixed command table
 

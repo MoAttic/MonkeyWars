@@ -5,7 +5,6 @@
 #include "TYPES.H"
 #include "client/cl_quick_match.h"
 #include "ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.H"
-extern s32 GetPackSectionSize(s32 *table, s32 index);
 #include "COMMON/HOST_LIBC.H"
 #include "include_asm.h"
 #include "COMMON/LEVEL_GOAL.H"
@@ -21,7 +20,6 @@ extern s32 GetPackSectionSize(s32 *table, s32 index);
 #include "FX/GRAPHU64_NORMALIZEVEC3.H"
 #include "WEAPONS/ACTOR_REQUESTACTORSTATE.H"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
-#include "RENDER/GETPACKSECTION.H"
 #include "COMMON/PLAYERPROFILES.H"
 #include "CINEMA/CINEMA.H"
 #include "TRIALS/TRIALS_FLOW.H"
@@ -36,59 +34,6 @@ extern s32 GetPackSectionSize(s32 *table, s32 index);
     if (written < 0) {
         G_Fatal("the line \"%s\" cannot be written", format);
     }
-}
-
-static bool axis_holds(f32 low, f32 high, f32 value) {
-    return high > value && low <= value;
-}
-
-/* The sector of the world whose x/z extent holds a point, NULL outside every one. */
-static WorldSector *sector_of(Shared_World *world, const CVector3 *point) {
-    for (s32 i = 0; i < world->sectorCount; i++) {
-        const WorldSectorExtent *extent = ((const WorldSectorExtent *)(world->sectors[i].bounds));
-        const bool outsideX = extent->maxX < point->x || point->x < extent->minX;
-        const bool outsideZ = extent->maxZ < point->z || point->z < extent->minZ;
-        if (!outsideX && !outsideZ) {
-            return &world->sectors[i];
-        }
-    }
-    return 0;
-}
-
-/* Lists up to 10 volumes of a sector that hold a point. */
-static s32 volumes_holding(const WorldSector *sector, const CVector3 *point, SceneLightVolume **volumes) {
-    /* The record block of section 2 is the stride, the count and count * stride bytes. A block that does not fit its
-     * section stops the game. */
-    void *pack = (void *)((WorldSectorModel *)(sector->resource))->pack;
-    unsigned int *block = GetPackSection(pack, 2);
-    const unsigned int blockStride = block[0];
-    const unsigned int blockCount = block[1];
-    s32 found = 0;
-
-    if ((unsigned long long)blockCount * blockStride + 8u > (unsigned long long)GetPackSectionSize(pack, 2)) {
-        G_Fatal("the light volume block of a sector holds %u records of %u bytes past its section", blockCount,
-                blockStride);
-    }
-    if (blockCount != 0 && blockStride < sizeof(SceneLightVolume)) {
-        G_Fatal("the light volume block of a sector holds records of %u bytes, too short for a volume", blockStride);
-    }
-    char *base = (char *)(block + 2);
-    for (s32 i = 0; i < (s32)blockCount && found < 10; i++) {
-        SceneLightVolume *volume = (SceneLightVolume *)(void *)(base + (size_t)i * blockStride);
-        const Box *bounds = &volume->bounds;
-        const bool across = axis_holds(bounds->min.x, bounds->max.x, point->x) && axis_holds(bounds->min.y, bounds->max.y, point->y);
-        if (across && axis_holds(bounds->min.z, bounds->max.z, point->z)) {
-            volumes[found++] = volume;
-        }
-    }
-    return found;
-}
-
-/* Collects up to 10 light volumes holding a point from the world sector whose x/z extent holds it, returning their
- * count through total (0 outside every sector). */
-void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLightVolume **volumes, s32 *total) {
-    const WorldSector *sector = sector_of(world, point);
-    *total = sector == 0 ? 0 : volumes_holding(sector, point, volumes);
 }
 
 #include "stddef.h"

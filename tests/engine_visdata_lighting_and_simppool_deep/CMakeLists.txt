@@ -72,6 +72,8 @@ deep_suite(animpool
 deep_suite(lighting
     "${engine}/LIGHTING/LIGHTING.c"
     "${engine}/LIGHTING/LIT_MODEL.c"
+    "${engine}/SCENE/SCENE_REGISTERACTORINSCENELISTS.c"
+    "${engine}/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c"
     "${engine}/GREGION/GREGION.c"
     "${engine}/GAMEFLOW/GAMEFLOW.c"
     "${game}/CAMERA/CAMERA/CAMERA_LENS.c"

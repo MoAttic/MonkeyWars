@@ -22,6 +22,7 @@ extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/WORLD.H"
 #include "ENGINE/SCENE_SAMPLEWORLDLIGHTING.H"
+#include "ENGINE/LIGHTING/LIGHTING.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "COMMON/GAME_SESSION.H"
 
@@ -148,20 +149,10 @@ void Scene_UpdateTriggerTimers(void *world) {
     }
 }
 
-/* Lights a point: blends the light volumes around it when the world's sectors hold any and lighting is on (g_vertexLightingMode), else copies the default lights g_playerModelLighting. */
+/* Half the edge of the box that asks for the lamps of a place. The query takes what overlaps, so a place on the edge of a cell
+   needs a size. A lamp that reaches the box and not the place gives no light. */
+static constexpr f32 PLACE_REACH = 1.0f;
 
-
-
-
-
-
-
-
-
-
-
-
-extern void Scene_FindLightVolumes(Shared_World *world, CVector3 *point, SceneLightVolume **volumes, s32 *total);
 static inline s32 worldHasLightVolumes(Shared_World *world) {
     s32 i;
     for (i = 0; i < world->sectorCount; i++) {
@@ -172,13 +163,19 @@ static inline s32 worldHasLightVolumes(Shared_World *world) {
     }
     return 0;
 }
+
+/* Lights a place, as of a fighter and the weapon in its hand, by every lamp that lights the walls and props there. Cells overlap, and
+   each lists the lamps of its own walls alone, so one cell never answers for a place. A world without lamps, and one with them
+   off (g_vertexLightingMode), gives the light of the level. */
 void Scene_SampleWorldLighting(Shared_World *world, CVector3 *position, Shared_ParticleLighting *out) {
-    SceneLightVolume *volumes[10];
+    void *volumes[LIGHT_HIT_LIMIT];
     s32 count;
     if (!worldHasLightVolumes(world) || g_vertexLightingMode == 0) {
         *out = g_playerModelLighting[0];
     } else {
-        Scene_FindLightVolumes(world, position, volumes, &count);
+        Bounds place = {.minX = position->x - PLACE_REACH, .minY = position->y - PLACE_REACH, .minZ = position->z - PLACE_REACH,
+                        .maxX = position->x + PLACE_REACH, .maxY = position->y + PLACE_REACH, .maxZ = position->z + PLACE_REACH};
+        Lighting_QueryWorldLightVolumes(&place, volumes, &count);
         Scene_SampleVolumeLighting((void *)volumes, count, position, out);
     }
 }

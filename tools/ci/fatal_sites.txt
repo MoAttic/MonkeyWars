@@ -194,8 +194,6 @@ code/game/src/ENGINE/SCENE/SCENE_LEVELLIGHT.c "the light of level %u is not vali
 code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c "a sector holds %d light volumes, outside 0 to %d"
 code/game/src/ENGINE/SCENE/SCENE_LOADLEVELRESOURCES.c "the lighting overlay of level %u is not valid, status %d"
 code/game/src/ENGINE/SCENE/SCENE_REGISTERMATCHTEXTURES.c "the renderer refused a model of %s"
-code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c "the light volume block of a sector holds %u records of %u bytes past its section"
-code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c "the light volume block of a sector holds records of %u bytes, too short for a volume"
 code/game/src/ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.c "the line \"%s\" cannot be written"
 code/game/src/ENGINE/TENGINE/TENGINE.c "texture resource %d at %#x of %d bytes did not load"
 code/game/src/ENGINE/TENGINE/TENGINE.c "texture resource %d has a title that cannot be written"

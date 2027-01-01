@@ -5,4 +5,4 @@
 
 /* A display list in the linked data holds the address of this player resource. The sanitizer build
  * keeps that list. */
-unsigned char g_playerModelLighting[16];
+_Alignas(4) unsigned char g_playerModelLighting[24];

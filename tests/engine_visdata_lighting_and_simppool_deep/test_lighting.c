@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Light volume decoding, evaluation and queries, and the cached light of a placed model.
+ * @module Light volume decoding, evaluation and queries, the light of a place in the world and the cached light of a placed
+ * model.
  */
 #include <float.h>
 #include <limits.h>
@@ -14,6 +15,7 @@
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "ENGINE/SCENE_SAMPLEWORLDLIGHTING.H"
 #include "assets/pack_model.h"
 #include "deep_check.h"
 
@@ -27,6 +29,10 @@ extern s8 g_lightAnimationOffsetTable[];
 extern int g_vertexLightingMode;
 
 Shared_World g_world;
+f32 Link_GetLightAnimationOffset(void *volume) {
+    (void)volume;
+    return 0.0f;
+}
 struct Shared_Game g_gameSettings;
 char s_litVerticesAllocationTag[] = "Lit Vertices";
 
@@ -329,6 +335,119 @@ static void world_query(void) {
     g_world.sectorEntryCount = 0;
 }
 
+/* Moves one volume of a sector to a place. */
+static void volume_move(Sector *s, int at, CVector3 place) {
+    SceneLightVolume *v = &s->list->volumes[at];
+    const float to[3] = {place.x, place.y, place.z};
+    for (int k = 0; k < 3; k++) {
+        v->transform[12 + k] = to[k];
+        v->inverse[12 + k] = -to[k];
+    }
+    v->bounds.min = (CVector3){place.x - 1.0f, place.y - 1.0f, place.z - 1.0f};
+    v->bounds.max = (CVector3){place.x + 1.0f, place.y + 1.0f, place.z + 1.0f};
+}
+
+/* The light a fighter and the weapon in its hand take at a place, with the first cells of the world loaded. */
+static Shared_ParticleLighting light_at(CVector3 place, int cells) {
+    Shared_ParticleLighting light;
+    (void)memset(&light, 0xAA, sizeof light);
+    g_world.sectorCount = cells;
+    g_world.sectorEntryCount = cells;
+    Scene_SampleWorldLighting(&g_world, &place, &light);
+    g_world.sectorCount = 0;
+    g_world.sectorEntryCount = 0;
+    return light;
+}
+
+static bool same_light(const Shared_ParticleLighting *a, const Shared_ParticleLighting *b) {
+    return memcmp(a->ambient, b->ambient, 3) == 0 && memcmp(a->diffuse, b->diffuse, 3) == 0 &&
+           memcmp(a->direction, b->direction, 3) == 0;
+}
+
+static bool black(const Shared_ParticleLighting *light) {
+    return light->ambient[2] <= 5 && light->diffuse[2] <= 5;
+}
+
+/* The light of a place in the world. Which cells list a lamp, and in which order, never changes what it gives. */
+static void world_light(void) {
+    static Sector home;
+    static Sector other;
+    const CVector3 away = {0.0f, 50.0f, 0.0f};
+    const CVector3 stand = {0.25f, 0.25f, 0.25f};
+    g_gameSettings.lightingGamma = 0;
+    g_gameSettings.flags = 0;
+    g_vertexLightingMode = 1;
+
+    sector_build(&home, 0, 1, 100);
+    home.list->volumes[0].value = 0.5f;
+    const Shared_ParticleLighting lit = light_at(stand, 1);
+    CHECK(!black(&lit));
+
+    /* The cell before it in the list reaches over the same place and lists another lamp alone. */
+    sector_build(&other, 0, 1, 500);
+    volume_move(&other, 0, away);
+    sector_build(&home, 1, 1, 100);
+    home.list->volumes[0].value = 0.5f;
+    Shared_ParticleLighting overlapped = light_at(stand, 2);
+    CHECK(!black(&overlapped) && same_light(&overlapped, &lit));
+
+    /* A cell that lists no lamp at all hides none either. */
+    sector_build(&other, 0, 0, 500);
+    overlapped = light_at(stand, 2);
+    CHECK(!black(&overlapped) && same_light(&overlapped, &lit));
+
+    /* A lamp that both cells list shines once. */
+    sector_build(&other, 0, 1, 100);
+    other.list->volumes[0].value = 0.5f;
+    overlapped = light_at(stand, 2);
+    CHECK(same_light(&overlapped, &lit));
+
+    /* Cones that hold the place in their box alone take no room from the lamp behind them in the list. */
+    enum { CONES = 12 };
+    sector_build(&home, 0, CONES + 1, 100);
+    for (int i = 0; i < CONES; i++) {
+        home.list->volumes[i].shape = 2;
+    }
+    home.list->volumes[CONES].value = 0.5f;
+    const CVector3 behind = {-0.25f, 0.25f, 0.25f};
+    const Shared_ParticleLighting crowded = light_at(behind, 1);
+    sector_build(&home, 0, 1, 100);
+    home.list->volumes[0].value = 0.5f;
+    const Shared_ParticleLighting alone = light_at(behind, 1);
+    CHECK(!black(&crowded) && same_light(&crowded, &alone));
+
+    /* A place on the edge of its cell is in it, and on the edge of two cells in both. */
+    const CVector3 edge = {5.0f, 0.25f, 5.0f};
+    sector_build(&home, 0, 1, 100);
+    volume_move(&home, 0, edge);
+    const Shared_ParticleLighting cornered = light_at(edge, 1);
+    CHECK(!black(&cornered));
+    sector_build(&other, 0, 1, 500);
+    volume_move(&other, 0, away);
+    sector_build(&home, 1, 1, 100);
+    volume_move(&home, 0, edge);
+    home.extent = (WorldSectorExtent){5.0f, 5.0f, 15.0f, 15.0f};
+    const Shared_ParticleLighting shared = light_at(edge, 2);
+    CHECK(!black(&shared) && same_light(&shared, &cornered));
+
+    /* A place that no lamp reaches stays as dark as on the console, outside every cell too. */
+    const Shared_ParticleLighting dark = light_at((CVector3){0.0f, 20.0f, 0.0f}, 2);
+    CHECK(dark.ambient[0] == 5 && dark.diffuse[0] == 5);
+    const Shared_ParticleLighting outside = light_at((CVector3){100.0f, 0.0f, 100.0f}, 2);
+    CHECK(outside.ambient[0] == 5 && outside.diffuse[0] == 5);
+
+    /* A world without lamps, and one with them off, takes the light of the level. */
+    const Shared_ParticleLighting level = {.ambient = {77, 78, 79}, .diffuse = {87, 88, 89}, .direction = {1, 2, 3}};
+    g_playerModelLighting[0] = level;
+    g_vertexLightingMode = 0;
+    const Shared_ParticleLighting off = light_at(edge, 2);
+    CHECK(same_light(&off, &level));
+    g_vertexLightingMode = 1;
+    sector_build(&home, 0, 0, 100);
+    const Shared_ParticleLighting lampless = light_at(stand, 1);
+    CHECK(same_light(&lampless, &level));
+}
+
 static void table_query(void) {
     static uint32_t table[(70 * sizeof(SceneLightVolume) + 512) / 4];
     uint8_t *sections[4];
@@ -620,6 +739,7 @@ int main(void) {
     volume_evaluation();
     box_decoding();
     world_query();
+    world_light();
     table_query();
     model_light();
     model_animation();

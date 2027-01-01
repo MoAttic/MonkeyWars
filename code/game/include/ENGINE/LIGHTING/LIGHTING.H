@@ -13,6 +13,9 @@ typedef struct Bounds {
     f32 maxZ;
 } Bounds;
 
+/** The most light volumes one query returns. */
+enum { LIGHT_HIT_LIMIT = 64 };
+
 void Lighting_DecodeBoxTransform(u8 *self, u8 *src);
 s32 Lighting_EvaluateLocalVolume(SceneLightVolume *lightVolume, CVector3 localPosition, CVector3 *vectorComponents, f32 *intensity);
 s32 Lighting_QueryLightVolumes(Bounds *bounds, void *table, void **out, s32 *countOut, u8 *wanted);

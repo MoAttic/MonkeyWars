@@ -118,13 +118,14 @@ static MwuiNode build_bays(const TrialsCatalog *catalog) {
 
 /**
  * Gives the mission tree or the map of a run and puts the cursor on the stage the game suggests. In the list of the drawer of a run it
- * stays where it is, also while the map glides, until the drawer is hidden.
+ * stays where it is, also while the map glides, until the drawer is hidden or another room is chosen.
  * @param state Unused.
  * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
  * @return The root, or nullptr when the game holds no mission tree.
  */
 static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     static MwuiNode pages[TREE_PAGES], root;
+    static int listed_room; /* the row of the room whose list the page showed last */
     TrialsCatalog catalog = {0};
     (void)state;
     if (G_TrialsCatalog(&catalog) != MOTECH_OK) {
@@ -152,7 +153,10 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     if (catalog.map != nullptr) {
         room = TrialMap_Build(catalog.map, &pages[TREE_FIRST]);
         clear_stage(&pages[TREE_FIRST + MAP_PAGE_ROWS], room);
-        *focus_id = TrialDrawer_IsOut() && TrialDrawerPage_Lists(*focus_id) ? *focus_id : room;
+        /* A tap chooses a room with no move of the cursor, so one left in the list of the room before goes to the new one. */
+        const bool stays = room == listed_room && TrialDrawer_IsOut() && TrialDrawerPage_Lists(*focus_id);
+        *focus_id = stays ? *focus_id : room;
+        listed_room = room;
     } else {
         TrialTree_Build(&catalog, &pages[TREE_FIRST]);
         *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;

@@ -70,7 +70,8 @@ static bool is_player_image(const char *rel_path, void *userdata) {
     for (size_t i = 0; i < sizeof endings / sizeof endings[0]; i++)
         if (!strcasecmp(dot, endings[i]))
             return true;
-    return !strcasecmp(dot, ".bin") && (!strncmp(rel_path, "roms/", 5) || strstr(rel_path, "/roms/"));
+    const bool under_roms = !strncmp(rel_path, "roms/", 5) || strstr(rel_path, "/roms/");
+    return under_roms && !strcasecmp(dot, ".bin");
 }
 
 void inst_shimmy_describe(const InstGame *game, const char *version, ShimmyGameDescriptor *desc) {

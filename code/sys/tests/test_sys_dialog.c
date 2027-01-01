@@ -22,10 +22,17 @@ static const char *answer;
 static bool answer_late;
 static SDL_DialogFileCallback late_callback;
 static void *late_userdata;
+/* The slow dialog runs under a one second hang limit on a clock the test steps: each pass of the dialog's loop moves it
+ * STEP_MS, and the pick comes SLOW_ANSWER_MS after the last frame. */
+enum { CLOCK_START_MS = 1000, STEP_MS = 400, SLOW_ANSWER_MS = 2000 };
 static bool answer_slow;
-static SDL_Thread *slow_thread;
-/* Longer than the one second hang limit the slow dialog runs under. */
-enum { SLOW_ANSWER_MS = 2000 };
+static int slow_waited_ms;
+static SDL_AtomicInt fake_now = {CLOCK_START_MS};
+/* The watchdog's wait: the condition and lock it parked on, the clock it parked at and one post for each park. */
+static SDL_Condition *watch_wake;
+static SDL_Mutex *watch_lock;
+static SDL_AtomicInt parked_at;
+static SDL_Semaphore *parked;
 
 static void check(bool ok, const char *what) {
     if (!ok) {
@@ -34,12 +41,53 @@ static void check(bool ok, const char *what) {
     }
 }
 
-static int SDLCALL answer_slowly(void *unused) {
-    (void)unused;
-    SDL_Delay(SLOW_ANSWER_MS);
-    const char *const picked[] = {"/tmp/pick.z64", nullptr};
-    late_callback(late_userdata, picked, -1);
-    return 0;
+/* The watchdog's clock and timed wait, wrapped: the wait ends only when the test steps the clock or stops the watchdog. */
+Uint64 fake_ticks_ms(void) __asm__("__wrap_SDL_GetTicks");
+Uint64 fake_ticks_ms(void) {
+    return (Uint64)SDL_GetAtomicInt(&fake_now);
+}
+
+bool fake_watch_wait(SDL_Condition *wake, SDL_Mutex *lock, Sint32 milliseconds)
+    __asm__("__wrap_SDL_WaitConditionTimeout");
+bool fake_watch_wait(SDL_Condition *wake, SDL_Mutex *lock, Sint32 milliseconds) {
+    (void)milliseconds;
+    watch_wake = wake;
+    watch_lock = lock;
+    (void)SDL_SetAtomicInt(&parked_at, SDL_GetAtomicInt(&fake_now));
+    SDL_SignalSemaphore(parked);
+    SDL_WaitCondition(wake, lock);
+    return true;
+}
+
+/* Returns once the watchdog has judged the deadline at this time and parked again. A hang ends the process instead. */
+static void await_watchdog(int at) {
+    do
+        SDL_WaitSemaphore(parked);
+    while (SDL_GetAtomicInt(&parked_at) != at);
+}
+
+static void step_clock(void) {
+    SDL_LockMutex(watch_lock);
+    const int at = SDL_AddAtomicInt(&fake_now, STEP_MS) + STEP_MS;
+    SDL_SignalCondition(watch_wake);
+    SDL_UnlockMutex(watch_lock);
+    await_watchdog(at);
+}
+
+/* The dialog's loop drains the queue once a pass: an empty queue ends the drain, and time moves there. */
+bool real_poll_event(SDL_Event *event) __asm__("__real_SDL_PollEvent");
+bool fake_poll_event(SDL_Event *event) __asm__("__wrap_SDL_PollEvent");
+bool fake_poll_event(SDL_Event *event) {
+    const bool queued = real_poll_event(event);
+    if (!queued && answer_slow && slow_waited_ms < SLOW_ANSWER_MS) {
+        step_clock();
+        slow_waited_ms += STEP_MS;
+        if (slow_waited_ms >= SLOW_ANSWER_MS) {
+            const char *const picked[] = {"/tmp/pick.z64", nullptr};
+            late_callback(late_userdata, picked, -1);
+        }
+    }
+    return queued;
 }
 
 /* The wrapped SDL call: counts the dialogs and answers like a user who picked answer, or cancelled when it is null. A
@@ -65,8 +113,6 @@ void fake_dialog(SDL_DialogFileCallback callback, void *userdata, SDL_Window *wi
     if (answer_slow) {
         late_callback = callback;
         late_userdata = userdata;
-        slow_thread = SDL_CreateThread(answer_slowly, "slow-answer", nullptr);
-        check(slow_thread != nullptr, "the slow answer starts");
         return;
     }
     const char *const picked[] = {answer, nullptr};
@@ -168,13 +214,17 @@ static void quit_during_a_dialog(void) {
 /* The real watchdog: a dialog that outlasts its limit would end this process with SIGABRT. */
 static void slow_dialog_is_no_hang(void) {
     char path[256];
-    answer_slow = true;
+    parked = SDL_CreateSemaphore(0);
+    check(parked != nullptr, "the watchdog can park");
     Sys_CrashWatchHangs(1, nullptr);
     Sys_CrashFrame();
+    await_watchdog(CLOCK_START_MS);
+    answer_slow = true;
     check(Sys_PickRomDialog(path, sizeof path) && !strcmp(path, "/tmp/pick.z64"), "a slow pick is returned");
-    Sys_CrashWatchHangs(0, nullptr);
+    check(slow_waited_ms == SLOW_ANSWER_MS, "the pick outlasted the hang limit");
     answer_slow = false;
-    SDL_WaitThread(slow_thread, nullptr);
+    Sys_CrashWatchHangs(0, nullptr);
+    SDL_DestroySemaphore(parked);
 }
 
 static const InstDump dumps[] = {

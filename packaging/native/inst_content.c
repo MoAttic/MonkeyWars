@@ -246,6 +246,15 @@ static bool is_rage_wars(const InstGame *game, const Rom *rom)
     return false;
 }
 
+/** The name of a file without its folders. */
+static const char *leaf_of(const char *path)
+{
+    const char *name = path;
+    for (const char *c = path; *c; ++c)
+        if (*c == '/' || *c == '\\') name = c + 1;
+    return name;
+}
+
 /** Writes the line of the session log for a file: its name without the folders, its size, the cartridge in its header and what the
  * installer makes of it. A player sends the log when a file is not taken. */
 static void note_rom(const Rom *rom, const char *status, const char *why)
@@ -253,8 +262,10 @@ static void note_rom(const Rom *rom, const char *status, const char *why)
     char cartridge[64] = "", id[CART_BYTES + 1] = "";
     for (size_t i = 0; rom->cartridge && i < CART_BYTES; ++i) id[i] = rom->cart[i] > ' ' && rom->cart[i] <= '~' ? rom->cart[i] : '-';
     if (rom->cartridge) Com_Text(cartridge, sizeof cartridge, " cartridge %s revision %u,", id, rom->revision);
-    Com_Note("content: %s: %llu bytes,%s %s%s%s", motech_installer_name(rom->path), (unsigned long long)rom->file_size, cartridge,
-             status, why && why[0] ? ": " : "", why ? why : "");
+    const bool told = why && why[0];
+    const char *colon = told ? ": " : "";
+    Com_Note("content: %s: %llu bytes,%s %s%s%s", leaf_of(rom->path), (unsigned long long)rom->file_size, cartridge,
+             status, colon, told ? why : "");
 }
 
 /** Logs what the library of the other games said of a file. */

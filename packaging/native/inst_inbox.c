@@ -543,7 +543,10 @@ static void note_file(const char *path, const char *status, const char *why)
     struct stat st;
     const unsigned long long size = stat(path, &st) == 0 ? (unsigned long long)st.st_size : 0u;
     const char *slash = strrchr(path, '/');
-    Com_Note("inbox: %s: %llu bytes, %s%s%s", slash ? slash + 1 : path, size, status, why && why[0] ? ": " : "", why ? why : "");
+    const char *name = slash ? slash + 1 : path;
+    const bool told = why && why[0];
+    const char *colon = told ? ": " : "";
+    Com_Note("inbox: %s: %llu bytes, %s%s%s", name, size, status, colon, told ? why : "");
 }
 
 /* A Controller Pak of the inbox asks to be imported, a file not seen before and a ROM whose pack is not kept to be

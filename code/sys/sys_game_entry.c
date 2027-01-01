@@ -669,25 +669,38 @@ static bool mods_find_progress(const MoaModsProgress *progress, void *ctx) {
     return true;
 }
 
+/* The pack that the scan takes a file of this name for, or nullptr. */
+static const char *mods_pack_of(const char *name) {
+    for (size_t k = 0; k < mods_found.count; k++) {
+        const char *slash = strrchr(mods_found.roms[k].path, '/');
+        if (slash && !strcmp(slash + 1, name))
+            return mods_found.roms[k].id;
+    }
+    return nullptr;
+}
+
+/* Logs one name of the ROM folder, when it is a file of that folder itself. */
+static void mods_note_file(const char *roms, const char *name) {
+    char path[INST_PATH];
+    SDL_PathInfo info;
+    if (strchr(name, '/') || snprintf(path, sizeof path, "%s/%s", roms, name) >= (int)sizeof path)
+        return;
+    if (!SDL_GetPathInfo(path, &info) || info.type != SDL_PATHTYPE_FILE)
+        return;
+    const unsigned long long size = info.size;
+    const char *pack = mods_pack_of(name);
+    if (pack)
+        Com_Note("mods: %s: %llu bytes, taken for the pack %s", name, size, pack);
+    else
+        Com_Note("mods: %s: %llu bytes, not taken: unknown, refused, or its pack needs no file", name, size);
+}
+
 /* Logs each file of the ROM folder with its size and whether the scan takes it for a pack, for a player to send. */
 static void mods_note(const char *roms) {
     int count = 0;
     char **names = SDL_GlobDirectory(roms, nullptr, 0, &count);
-    for (int i = 0; names && i < count; i++) {
-        char path[INST_PATH];
-        SDL_PathInfo info;
-        if (strchr(names[i], '/') || snprintf(path, sizeof path, "%s/%s", roms, names[i]) >= (int)sizeof path ||
-            !SDL_GetPathInfo(path, &info) || info.type != SDL_PATHTYPE_FILE)
-            continue;
-        const MoaModsRom *taken = nullptr;
-        for (size_t k = 0; k < mods_found.count; k++) {
-            const char *slash = strrchr(mods_found.roms[k].path, '/');
-            if (slash && !strcmp(slash + 1, names[i]))
-                taken = &mods_found.roms[k];
-        }
-        Com_Note("mods: %s: %llu bytes, %s %s", names[i], (unsigned long long)info.size,
-                 taken ? "taken for the pack" : "not taken: unknown, refused, or its pack needs no file", taken ? taken->id : "");
-    }
+    for (int i = 0; names && i < count; i++)
+        mods_note_file(roms, names[i]);
     SDL_free((void *)names);
 }
 

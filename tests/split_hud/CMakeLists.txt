@@ -16,7 +16,7 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 
 # The HUD movers, status gauges and image table of the real on screen units. The draws they reach are recorded.
 set(onscreen_units "${game}/ONSCRN/ONSCRN.c" "${game}/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDTILEGRID.c"
-    "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arsenal.c")
+ "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arsenal.c")
 set_source_files_properties(${onscreen_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
@@ -39,7 +39,7 @@ set_source_files_properties(${wheel_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w")
 add_executable(test_split_wheel test_split_wheel.c ${wheel_units} ${split_units}
-    "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c")
+)
 target_include_directories(test_split_wheel PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_split_wheel PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C)
 target_compile_options(test_split_wheel PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG
@@ -58,7 +58,7 @@ set_source_files_properties(${overlay_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_player_overlay test_player_overlay.c ${overlay_units} ${split_units}
-    "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c")
+)
 target_include_directories(test_player_overlay PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_player_overlay PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_options(test_player_overlay PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections -UNDEBUG

@@ -27,47 +27,19 @@
 extern double g_tickSeconds;
 
 /**
- * Tells whether the frame being built is also an authored frame.
- *
- * @return The value noted last, true before the first tick.
+ * Starts the phase of g_gameLoopFrameCount over, so what it paces runs the same from here whichever tick it is.
  */
-bool Game_AuthoredFrameDue(void);
+void Game_LoopRestart(void);
 
 /**
- * Notes whether the frame about to be built is also an authored frame. Game_Tick notes it, and tests.
- *
- * @param due True for an authored frame.
- */
-void Game_AuthoredFrameNote(bool due);
-
-/**
- * Empties the authored time and notes due, as before the first tick.
- */
-void Game_AuthoredClockReset(void);
-
-/**
- * Adds one tick to the authored time.
- *
- * @param dt Length of the tick in seconds.
- */
-void Game_AuthoredClockAdvance(double dt);
-
-/**
- * Takes the authored frame that came due since the last take.
- *
- * @return True when an authored period ended, once for each frame built.
- */
-bool Game_AuthoredClockTake(void);
-
-/**
- * Gives the authored frames from the clock the frame up now was built with (g_gameLoopFrameCount) to a render. A render
- * between two ticks shows the way from the tick before to the newest one, so this runs one tick behind. It never jumps from one
- * built frame to the next, at any tick rate.
+ * Gives a render the thirtieths of a second that passed since the count that the frame up now was built with
+ * (g_gameLoopFrameCount). A render between two ticks shows the way from the tick before to the newest one, so this runs one
+ * tick behind. It never jumps from one built frame to the next, at any tick rate.
  *
  * @param alpha Interpolation fraction of the render between two ticks, 0 to 1.
- * @return Authored frames, 0 to 2.
+ * @return Thirtieths of a second, 0 to 2.
  */
-double Game_AuthoredPassed(double alpha);
+double Game_LoopPassed(double alpha);
 
 /**
  * Gives the game time that passes in a span of seconds.

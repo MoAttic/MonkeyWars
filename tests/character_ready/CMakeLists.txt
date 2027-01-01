@@ -47,7 +47,6 @@ set(units
     "${root}/code/game/src/FRONTEND/RANDOM/RANDOM_SETUPRANDOMTEAMS.c"
     "${root}/code/game/src/FRONTEND/SCREEN.c"
     "${root}/code/game/src/FRONTEND/STAGE/STAGE.c"
-    "${root}/code/game/src/ENGINE/GAMEFLOW/AUTHORED_FRAME.c"
     "${root}/code/game/src/DATA/NATIVE/video.c"
     "${root}/code/game/src/DATA/NATIVE/canonical_globals.c"
     "${root}/code/game/src/DATA/NATIVE/game_tables.c"

@@ -102,6 +102,7 @@ struct Dest {
     f32 sendSeconds; /* time into the period between two sends of the attachment effects */
     u32 sendBuild; /* the built frame that last advanced sendSeconds */
     u8 sendDue; /* that frame sends */
+    f32 twistSeconds; /* time into the next count of the impact twist in state12 */
 };
 
 typedef struct LevelActor LevelActor;

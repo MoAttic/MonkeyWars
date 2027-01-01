@@ -142,12 +142,11 @@ void G_MenuClosed(int owner);
 
 /**
  * Steps the menu state that advances with game time: the sweeps, the title and the credits by the time of the tick, and the 3D
- * view of the arena, which the cartridge steps once an authored frame. Called once an engine tick.
+ * view of the arena thirty times a second. Called once an engine tick.
  *
  * @param seconds Length of the tick.
- * @param authored Whether the tick built an authored frame.
  */
-void G_MenuFrameTick(double seconds, bool authored);
+void G_MenuFrameTick(double seconds);
 
 /**
  * Sweeps the finished match to black with the menu whoosh, then opens a results screen.

@@ -51,13 +51,6 @@ void G_TickUnseen(bool unseen);
 bool G_TickBuiltFrame(void);
 
 /**
- * Tells whether the last G_Tick built a frame that is also an authored frame. The cartridge steps its frontend, menu
- * panel curves included, once an authored frame, so the menus step on the ticks this answers true.
- * @return True when the last tick built an authored frame.
- */
-bool G_TickAuthoredFrame(void);
-
-/**
  * Gives how far through the built frame up now a render stands, 0 on the build to 1 when the next is due.
  * @param alpha Interpolation fraction of the render between two ticks.
  * @return The fraction, 0 to 1.

@@ -201,8 +201,8 @@ static void start_arena_music(void) {
 
 void Stage_StartConfiguredMatch(void) {
     Runner_CancelRoundEnd();
-    /* A match plays the same whichever menu tick starts it, so its authored frames count from here. */
-    Game_AuthoredClockReset();
+    /* A match plays the same whichever menu tick starts it, so its loop count runs from here. */
+    Game_LoopRestart();
     G_FrontendRequestClose();
     G_ScreenSwitch(STAGE_GAME_SCREEN);
     const u8 *settings = (const u8 *)&g_gameSettings;

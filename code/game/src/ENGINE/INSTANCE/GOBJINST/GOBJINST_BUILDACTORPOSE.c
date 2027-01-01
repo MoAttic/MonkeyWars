@@ -114,7 +114,8 @@ static inline void twistPart(Dest *part, PoseMatrix cur, s32 n, s32 i, bool coun
         Graphu64_MultiplyAffineMatrices(cur, inv, rotm);
         Graphu64_ScaleVector(&turn, &turn, -1.0f);
         TranslateMatrix(cur, turn.x, turn.y, turn.z);
-        if (counts && part->state14[0] == i) {
+        const bool leads = counts && part->state14[0] == i;
+        if (leads && Game_TimerStep(&part->twistSeconds, (float)g_tickSeconds, (float)GAME_AUTHORED_SECONDS)) {
             part->state12--;
         }
     }
@@ -479,7 +480,7 @@ static void twist_hit_part(PoseBuild *build, s32 i, PoseMatrix cur) {
     if (actor->behavior.state12) {
         const s32 rank = twist_rank(&actor->behavior, i);
         if (rank != 0 && ((uintptr_t)(actor->behavior.updateAngle)) != 0) {
-            twistPart(&actor->behavior, cur, rank, i, !s_forPicture && Game_AuthoredFrameDue());
+            twistPart(&actor->behavior, cur, rank, i, !s_forPicture);
         }
         return;
     }

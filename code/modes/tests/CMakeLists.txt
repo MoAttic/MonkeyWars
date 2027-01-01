@@ -25,7 +25,7 @@ target_sources(modes_test_modes PRIVATE "${PROJECT_SOURCE_DIR}/code/qcommon/com_
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set_source_files_properties("${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c" PROPERTIES INCLUDE_DIRECTORIES
     "${PROJECT_SOURCE_DIR}/code/game/include")
-set(bridge_units "${game}/FRONTEND/STAGE/STAGE.c" "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c"
+set(bridge_units "${game}/FRONTEND/STAGE/STAGE.c"
     "${game}/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"
     "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c" "${game}/DATA/NATIVE/audio.c"
     "${game}/OVLGAME/PLAYER/PLAYER_PLACEPLAYERFORROUND.c")

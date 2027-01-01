@@ -42,7 +42,6 @@ struct ResourceNodePair {
 extern int Statinst_SelectDistanceVariant(void *object);
 extern void Statinst_RefreshResourceUsage(void *resourceBinding);
 extern s8 Statinst_SelectGameModeVariant(struct LevelActor *actor);
-extern void Statinst_DrawForGameMode(void *);
 extern CachedResource *Cache_RequestPairedResource(s32 unused, s32 key, CachedResource *first, CachedResource *second, s32 mode, void *owner, void *tag, void *spare, s32 async);
 #if defined(__has_include)
 #endif

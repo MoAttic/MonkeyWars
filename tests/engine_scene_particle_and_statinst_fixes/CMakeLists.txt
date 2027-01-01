@@ -9,7 +9,7 @@ set(statinst_units "${game}/ENGINE/INSTANCE/STATINST/STATINST.c"
     "${game}/ENGINE/PARTICLE/PARTICLE_BUILDMATRIX.c"
     "${game}/ENGINE/PARTICLE/PARTICLE_HASKINDZEROENTRY.c"
     "${game}/ENGINE/CACHE/LIST/LIST.c"
-    "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c")
+)
 set_source_files_properties(${statinst_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

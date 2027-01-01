@@ -490,6 +490,7 @@ void Gobjinst_ApplyImpactBoneTwist(char *actor, char *twistState, char *boneMatr
         } while (chainSlot < 4);
         Cache_UnlockResource(0, (struct CacheResourceNode *)modelResource);
         twistState[18] = 25;
+        ((Dest *)(void *)twistState)->twistSeconds = 0.0f;
         boneOrigin.x = ((Matrix *)(void *)boneMatrix)->m[12];
         boneOrigin.y = ((Matrix *)(void *)boneMatrix)->m[13];
         boneOrigin.z = ((Matrix *)(void *)boneMatrix)->m[14];

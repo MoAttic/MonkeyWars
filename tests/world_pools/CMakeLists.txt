@@ -13,7 +13,7 @@ set(thrown_turret_unit "${game}/ENGINE/EVENTS/EVENTS_SPAWNATTACHEDEFFECT.c" "${g
     "${game}/AI/ENEMIES/TURRETAI/AI_DYNTURRETCANSEEPLAYER.c" "${PROJECT_SOURCE_DIR}/code/assets/anim_clip.c")
 set(moving_spawn_unit "${game}/AI/DEVICES/MOVINGAI/MOVINGAI.c")
 set(nearest_actor_unit "${game}/ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.c")
-set(item_menu_unit "${game}/ITEMMENU/ITEMMENU.c" "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c")
+set(item_menu_unit "${game}/ITEMMENU/ITEMMENU.c")
 set(placed_objects_unit "${game}/OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c" "${game}/ENGINE/CACHE/LIST/LIST.c")
 set(scene_geometry_unit "${game}/OVLGAME/SCENE/SCENE_UNPACKVISIBILITYGEOMETRY.c")
 set(player_respawn_unit "${game}/OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.c")

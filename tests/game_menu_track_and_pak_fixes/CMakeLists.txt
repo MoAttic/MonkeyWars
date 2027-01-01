@@ -15,7 +15,6 @@ set(units
     "${menu}/TRACK/TRACK_UPDATETRACKCAMERA.c"
     "${menu}/TRACK_ANGLES/MENU_PROCESSTRACKITEMEVENTS.c"
     "${menu}/TRACK_ANGLES/TRACK_ANGLES.c"
-    "${root}/code/game/src/ENGINE/GAMEFLOW/AUTHORED_FRAME.c"
     "${menu}/EXTRAOPTIONS/MENU_CHEATS.c"
     "${menu}/CHARACTER_UNLOCKS/CHARACTER_UNLOCKS.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")

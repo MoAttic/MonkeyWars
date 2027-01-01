@@ -91,6 +91,13 @@ extern u32 g_gameFrameCounter, g_gameLoopFrameCount;
 static float s_frameStep;
 /** Tick time spent in the mode switch toward its next transition frame. */
 static double s_switchSeconds;
+/** g_gameLoopFrameCount counts thirtieths of a second of tick time: the time into the next one, the length of the last tick
+ *  and whether the frame that is built now ends one. */
+static double s_loopSeconds;
+static double s_loopTick;
+static bool s_loopCounts = true;
+/** A sum of equal ticks can round to just short of a period, and a nanosecond covers that. */
+static const double k_loopSlack = 1e-9;
 
 static double (*s_clock)(void *user);
 static void *s_clockUser;
@@ -181,7 +188,7 @@ void Game_Boot(GameSession *session) {
     bootHeapAndCache();
     g_gameModeTransitionFrames = 2;
     s_switchSeconds = 0.0;
-    Game_AuthoredClockReset();
+    Game_LoopRestart();
     InitFrameRing(session);
     Pools_ResetPlayers(session->players);
     Player_ResetMenuPool(session->menu);
@@ -212,6 +219,34 @@ float Game_FrameStep(void) {
     return s_frameStep;
 }
 
+void Game_LoopRestart(void) {
+    s_loopSeconds = 0.0;
+    s_loopTick = 0.0;
+    s_loopCounts = true;
+}
+
+/**
+ * Adds a tick to the time of the loop count.
+ * @param seconds Length of the tick.
+ * @return True when a thirtieth of a second ended. A longer tick owes one count, not a run of them.
+ */
+static bool advance_loop(double seconds) {
+    s_loopTick = seconds;
+    s_loopSeconds += seconds;
+    if (s_loopSeconds < GAME_AUTHORED_SECONDS - k_loopSlack) {
+        return false;
+    }
+    s_loopSeconds = fmod(s_loopSeconds - GAME_AUTHORED_SECONDS, GAME_AUTHORED_SECONDS);
+    return true;
+}
+
+double Game_LoopPassed(double alpha) {
+    const double share = alpha > 0.0 ? fmin(alpha, 1.0) : 0.0;
+    /* The count goes up once its frame is built, so on the build itself it is one behind the time. */
+    const double now = s_loopSeconds / GAME_AUTHORED_SECONDS + (s_loopCounts ? 1.0 : 0.0);
+    return fmin(fmax(now - (1.0 - share) * (s_loopTick / GAME_AUTHORED_SECONDS), 0.0), 2.0);
+}
+
 /**
  * Counts the transition frames of the mode switch by tick time, one for each authored frame of it, so a switch waits as
  * long at any tick rate.
@@ -236,14 +271,14 @@ void Game_Tick(GameSession *session, double fixed_dt) {
     g_tickSeconds = fixed_dt;
     Control_PollControllerPaks();
     Frontend_UpdateScreenMode();
-    Game_AuthoredClockAdvance(fixed_dt);
+    const bool counts = advance_loop(fixed_dt);
     /* The mode update builds two transition frames of its own after a switch. Each is a whole authored frame, so a switch
      * passes the same game time at any tick rate. */
     s_frameStep = GAME_AUTHORED_STEP;
-    Game_AuthoredFrameNote(true);
+    s_loopCounts = true;
     UpdateGameMode(session);
     s_frameStep = Game_StepUnits(fixed_dt);
-    Game_AuthoredFrameNote(Game_AuthoredClockTake());
+    s_loopCounts = counts;
     if (session->mode == 20) {
         advanceModeSwitch(fixed_dt);
     } else {
@@ -260,7 +295,7 @@ void Game_Tick(GameSession *session, double fixed_dt) {
 void Game_FrameBuilt(Display *display, Frame *frame) {
     Hud_FrameClose();
     g_gameFrameCounter++;
-    if (Game_AuthoredFrameDue()) {
+    if (s_loopCounts) {
         g_gameLoopFrameCount++;
     }
     g_lightingBufferIndex = 1 - g_lightingBufferIndex;

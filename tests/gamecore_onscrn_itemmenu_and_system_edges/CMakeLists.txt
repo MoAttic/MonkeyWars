@@ -4,7 +4,6 @@
 cmake_minimum_required(VERSION 3.28)
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(units
-    "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c"
     "${game}/ITEMMENU/ITEMMENU.c"
     "${game}/ONSCRN/HUD_DRAW.c"
     "${game}/ONSCRN/ONSCREEN_DRAWSCALEDMASKEDIMAGE.c"

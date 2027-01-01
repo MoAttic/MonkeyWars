@@ -9,7 +9,7 @@ set(frag_tag_units "${game}/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c"
     "${game}/AI/PLAYER/PLAYER_UPDATEFRAGTAGSELECTION_DATA.c" "${game}/AI/PLAYER/PLAYER_GETAMMOCAPACITY.c"
     "${game}/AI/PLAYER/PLAYER_UPDATEPLAYEREFFECTLIGHTS.c" "${game}/OVLGAME/PLAYER/PLAYER_STARTPLAYERANIMATION.c")
 set(frag_tag_music_units ${frag_tag_units} "${game}/FRONTEND/STAGE/STAGE.c"
-    "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c" "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c"
+    "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c"
     "${game}/DATA/NATIVE/audio.c" "${game}/FRONTEND/PAUSE/PAUSE_STATE.c"
     "${game}/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c" "${game}/ENGINE/GAMEFLOW/DRAWMODE4BACKDROP.c"
     "${game}/PICKUP/PICKUP_APPLYSPECIALPICKUP.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c"
@@ -17,7 +17,6 @@ set(frag_tag_music_units ${frag_tag_units} "${game}/FRONTEND/STAGE/STAGE.c"
 set_source_files_properties(${team_score_units} ${frag_tag_music_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-list(APPEND frag_tag_units "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c") # the music units name the clock themselves
 foreach(name team_score frag_tag frag_tag_music)
     set(target "test_${name}")
     add_executable(${target} "test_${name}.c" "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"

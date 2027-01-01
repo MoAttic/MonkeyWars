@@ -171,7 +171,7 @@ void G_Tick(void *self, double fixed_dt) {
     IN_LookFrameBuilt();
     /* The alpha compare noise moves once a built frame, at any render rate. */
     Sys_NoiseSeedSet(motech_rng_next_u32(Com_RngLocal(COM_RNG_NOISE)));
-    G_MenuFrameTick(fixed_dt, G_TickAuthoredFrame());
+    G_MenuFrameTick(fixed_dt);
     /* A scenario runner's or a console command's match starts where the idle demo starts, without the idle wait: from
      * the main menu or the press prompt, once no mode transition runs. */
     const int owner = UI_ScreenTop(UI_LAYER_MENU);
@@ -190,16 +190,12 @@ bool G_TickBuiltFrame(void) {
     return s_module.fixedDt > 0.0; /* every tick builds one */
 }
 
-bool G_TickAuthoredFrame(void) {
-    return G_TickBuiltFrame() && Game_AuthoredFrameDue();
-}
-
 double G_FramePhase(double alpha) {
     return alpha; /* a frame stays up for one tick */
 }
 
 double G_FrameClockPassed(double alpha) {
-    return Game_AuthoredPassed(alpha);
+    return Game_LoopPassed(alpha);
 }
 
 /**

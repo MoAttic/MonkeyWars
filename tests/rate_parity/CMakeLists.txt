@@ -28,7 +28,7 @@ set_tests_properties(rate_parity PROPERTIES LABELS unit TIMEOUT 10)
 # The quiet stand ins are those of the game flow tests. The linker drops what no check reaches, and the calls the test
 # watches are wrapped away from the stand ins.
 set(flow "${PROJECT_SOURCE_DIR}/code/game/src/ENGINE/GAMEFLOW")
-set(units "${PROJECT_SOURCE_DIR}/code/game/src/ENGINE/GAMEFLOW.c" "${flow}/AUTHORED_FRAME.c" "${flow}/BOOT_SEQUENCE.c"
+set(units "${PROJECT_SOURCE_DIR}/code/game/src/ENGINE/GAMEFLOW.c" "${flow}/BOOT_SEQUENCE.c"
     "${flow}/BUILDANDSUBMITSESSIONFRAME.c" "${flow}/CONFIGUREVIDEOANDENTERMODEUS.c"
     "${flow}/DRAWSESSIONWITHATTRACTTIMEOUT.c" "${flow}/UPDATEFADETRANSITION.c" "${flow}/UPDATEFRAMETIMING.c"
     "${flow}/UPDATEGAMEMODE.c" "${flow}/ADVANCEDISPLAYFRAME.c"

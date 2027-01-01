@@ -2,6 +2,7 @@
 /**
  * @module Routes declarative UI menu actions by screen owner ID to the owning slice handler.
  */
+#include "COMMON/FIXED_STEP.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
 #include "PORT/TRIAL_MATCHUP.H"
@@ -140,9 +141,9 @@ void G_MenuOpened(int owner) {
 /**
  * Steps every menu slice that runs on time. The game tick calls it once an engine tick.
  * @param seconds Length of the tick.
- * @param authored Whether the tick built an authored frame.
  */
-void G_MenuFrameTick(double seconds, bool authored) {
+void G_MenuFrameTick(double seconds) {
+    static float arena_seconds;
     G_MenuTitleTick(seconds);
     G_PauseStartTick(seconds);
     G_ResultsFrameTick(seconds);
@@ -150,7 +151,7 @@ void G_MenuFrameTick(double seconds, bool authored) {
         Options_CreditsStep(seconds);
     }
     Menu_StepTrialDrawer(seconds);
-    if (authored) {
+    if (Game_TimerStep(&arena_seconds, (float)seconds, (float)GAME_AUTHORED_SECONDS)) {
         Menu_StepArenaView();
     }
 }

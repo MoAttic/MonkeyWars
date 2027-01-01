@@ -5,7 +5,7 @@ if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT TARGET motech_core)
     return()
 endif()
 set(flow "${PROJECT_SOURCE_DIR}/code/game/src/ENGINE/GAMEFLOW")
-set(units "${PROJECT_SOURCE_DIR}/code/game/src/ENGINE/GAMEFLOW.c" "${flow}/AUTHORED_FRAME.c"
+set(units "${PROJECT_SOURCE_DIR}/code/game/src/ENGINE/GAMEFLOW.c"
     "${flow}/BUILDANDSUBMITSESSIONFRAME.c" "${flow}/UPDATEFADETRANSITION.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 add_executable(test_authored_frame test_authored_frame.c ${units})

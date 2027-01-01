@@ -31,6 +31,7 @@ s32 Particle_HasKindZeroEntry(LevelActor *obj);
 
 Shared_World g_world;
 int g_gameFrameCounter;
+double g_tickSeconds = 1.0 / 30.0; /* a prop fades one step a tick */
 int g_staticObjectResourceSerial;
 int g_defaultCameraSurfaceType = 7;
 const char g_statObjectIndexText[] = "stat object index";

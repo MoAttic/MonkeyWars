@@ -327,6 +327,9 @@ static void disabled_trial(void) {
     Test_Check(shut == 1 && open == TRIALS_LIST_ROWS - 1, "the page shows the disabled Trial among the others");
 }
 
+/* The lights behind the four bosses of an open tree: one for the cursor and one for the pointer each. */
+enum { BOSS_LIGHTS = 2 * 4 };
+
 static int pieces_of(TrialStage stage, int focus, int *rows) {
     g_catalog = (TrialsCatalog){.focus = focus, .fighters = 1};
     for (int i = 0; i < TRIALS_LEVEL_COUNT; ++i) {
@@ -346,8 +349,8 @@ static void trials(void) {
                "a hidden tree draws nothing");
     const int shut = pieces_of(TRIAL_STAGE_SHUT, 0, &rows);
     Test_Check(shut > 0 && rows == 0, "a shut tree takes no cursor");
-    Test_Check(pieces_of(TRIAL_STAGE_FINISHED, 0, &rows) == shut && rows == TRIALS_LEVEL_COUNT,
-               "a finished tree is whole and every stage is a row");
+    Test_Check(pieces_of(TRIAL_STAGE_FINISHED, 0, &rows) == shut + BOSS_LIGHTS && rows == TRIALS_LEVEL_COUNT,
+               "a finished tree is whole with a light for each boss, and every stage is a row");
 
     static const int owners[] = {TRIALS_OWNER_CATALOG, TRIALS_OWNER_OPTIONS};
     static const int focuses[] = {0, TRIALS_LEVEL_COUNT - 1, -5, TRIALS_LEVEL_COUNT, 10000};

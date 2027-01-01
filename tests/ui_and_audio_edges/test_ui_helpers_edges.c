@@ -18,6 +18,8 @@
 
 /* The pieces the whole tree draws: the pictures of its stages and of its links. */
 enum { ALL_STAGE_PIECES = 71, ALL_LINK_PIECES = 114 };
+/* The lights behind the four bosses that take the cursor: one for the cursor and one for the pointer each. */
+enum { BOSS_LIGHTS = 2 * 4 };
 
 static void strings_answer_only_their_ids(void) {
     static const int ids[] = {
@@ -57,15 +59,21 @@ static void tree_draws_what_is_met(void) {
     MwuiNode pages[TRIAL_TREE_PAGES];
     TrialsCatalog catalog = filled(TRIAL_STAGE_FINISHED);
     TrialTree_Build(&catalog, pages);
-    CHECK(pages[0].child_count == ALL_LINK_PIECES && pages[1].child_count == ALL_STAGE_PIECES);
+    CHECK(pages[0].child_count == ALL_LINK_PIECES && pages[1].child_count == ALL_STAGE_PIECES + BOSS_LIGHTS);
     CHECK(pages[2].child_count == TRIALS_LEVEL_COUNT);
+    int lights = 0;
     for (int page = 0; page < 2; page++) {
         for (int i = 0; i < pages[page].child_count; i++) {
             const MwuiNode *node = &pages[page].children[i];
-            CHECK(node->text_key != nullptr && node->alpha == MAP_ALPHA_DONE);
             CHECK(node->cells.w > 0 && node->cells.h > 0);
+            if (node->glow > 0.0f) {
+                lights++;
+                continue;
+            }
+            CHECK(node->text_key != nullptr && node->alpha == MAP_ALPHA_DONE);
         }
     }
+    CHECK(lights == BOSS_LIGHTS);
     for (int i = 0; i < pages[2].child_count; i++)
         CHECK(pages[2].children[i].id == TRIALS_ID_LEVEL_FIRST + i);
 

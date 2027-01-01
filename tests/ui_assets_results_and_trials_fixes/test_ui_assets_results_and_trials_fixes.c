@@ -211,14 +211,15 @@ static void check_tree(void) {
         const bool shown = stages[s] != TRIAL_STAGE_HIDDEN, open = stages[s] >= TRIAL_STAGE_PENDING;
         Test_Check(pages[0].child_count == (shown ? 114 : 0),
                    "the links hold every one of their pictures");
-        Test_Check(pages[1].child_count == (shown ? 71 : 0),
-                   "the stages hold every one of their pictures");
+        const int pictures = shown ? 71 : 0, lights = open ? 2 * 4 : 0;
+        Test_Check(pages[1].child_count == pictures + lights,
+                   "the stages hold every one of their pictures, and each open boss its two lights");
         Test_Check(pages[2].child_count == (open ? TRIALS_LEVEL_COUNT : 0),
                    "only an open stage takes the cursor");
         for (int p = 0; p < 2; p++)
             for (int i = 0; i < pages[p].child_count; i++)
-                Test_Check(pages[p].children[i].text_key != nullptr,
-                           "every picture of the tree has a key");
+                Test_Check((pages[p].children[i].text_key != nullptr) != (pages[p].children[i].glow > 0.0f),
+                           "every picture of the tree has a key, and a light has none");
         for (int i = 0; i < pages[2].child_count; i++) {
             const MwuiStep *step = pages[2].children[i].step;
             Test_Check(step->right == 0 && step->left == 0 && step->up == 0 && step->down == 0,

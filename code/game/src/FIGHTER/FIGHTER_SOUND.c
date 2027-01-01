@@ -65,7 +65,7 @@ static bool fights(const SharedPlayer *player, const SharedPlayer *other) {
         return false;
     if (g_gameSettings.counters.teams != 0 && other->record->rank == player->record->rank)
         return false;
-    return !Player_AreTrialPair(player, other);
+    return !Player_AreRunMates(player, other);
 }
 
 /** Tells whether a player has a foe in view: before it, within sight and behind no wall. The look leaves the last contact of the

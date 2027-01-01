@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The bot that plays Player 2 of a Trial. It is a bot in every way but these: the match start keeps its seat, it carries
- * the rack chosen for it, it is on the side of the human and a goal it reaches is a win of the human. In a run all who play for the
- * people count together in every room. The Trials of the cartridge keep its rules: only a team or a flag match counts together.
+ * the rack chosen for it and a goal it reaches is a win of the human. It is on the side of the human only in a match with teams
+ * and in a run, where all who play for the people count together in every room. The Trials of the cartridge keep its rules:
+ * without teams the two players are rivals.
  */
 #ifndef PORT_TRIAL_PARTNER_H
 #define PORT_TRIAL_PARTNER_H
@@ -82,14 +83,14 @@ static inline int Seat_SideTags(const Shared_PlayerSettingsRecord *record) {
 }
 
 /**
- * Tells whether two players are the human of a Trial and the partner, who never hunts that human, or count together in a run.
+ * Tells whether two players count together in a run, so they neither hunt nor hurt each other. The sides of a match with teams
+ * are told by the teams alone.
  * @param a One player.
  * @param b The other.
- * @return True for the pair, in either order.
+ * @return True for such a pair.
  */
-static inline bool Player_AreTrialPair(const SharedPlayer *a, const SharedPlayer *b) {
-    return (Seat_IsTrialPartner(a->record) && Player_IsHumanSeat(b)) || (Seat_IsTrialPartner(b->record) && Player_IsHumanSeat(a)) ||
-           (Seat_CountsTogether(a->record) && Seat_CountsTogether(b->record));
+static inline bool Player_AreRunMates(const SharedPlayer *a, const SharedPlayer *b) {
+    return Seat_CountsTogether(a->record) && Seat_CountsTogether(b->record);
 }
 
 #endif

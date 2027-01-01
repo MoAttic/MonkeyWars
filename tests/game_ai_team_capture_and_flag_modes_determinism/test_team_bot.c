@@ -182,31 +182,39 @@ static s32 hit_of(int from, int seat) {
     return packet.amount;
 }
 
-/** In a two player Trial without teams the bot partner does Player 1 no harm under either friendly fire rule, so no stray hit
- * of the partner kills Player 1 or gives a frag. With friendly fire off Player 1 spares the partner too. An opponent still
- * hurts both, and the partner still hurts itself. */
-static void check_partner_damage(void) {
-    World_Boot(0xA5, MODE_SOLO, 1);
-    g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;
+/** Seats Player 1 in seat 0, the bot chosen for Player 2 in seat 1 on the side of Player 1 and opponents in the others. */
+static void boot_partnered(MatchMode mode, int play_mode) {
+    World_Boot(0xA5, mode, 1);
+    g_gameSettings.controllerMode = (u8)play_mode;
     g_gameSettings.multiplayerRuleBytes[0] = 0;
     g_w.players[0].computerControlled = 0;
-    for (int i = 1; i < SEATS; ++i) {
-        World_Record(i)->locked = 1;
+    for (int i = 0; i < SEATS; ++i) {
+        World_Record(i)->enabled = 1;
+        World_Record(i)->locked = i != 0;
+        World_Record(i)->rank = (u8)(i > 1);
     }
     World_Record(1)->partner = PARTNER_CHOSEN;
+}
+
+/** In a two player Trial without teams the bot chosen for Player 2 is a rival: it and Player 1 hurt each other. In a team
+ * Trial and in a run they do each other no harm while friendly fire is off. */
+static void check_partner_damage(void) {
+    boot_partnered(MODE_SOLO, PARTNER_MODE_TWO_PLAYER);
     Test_Check(World_Rules()->teams == 0, "a match without teams");
-    Test_Check(hit_of(1, 0) == 0, "the partner does Player 1 no harm");
-    Test_Check(hit_of(0, 1) == 0, "Player 1 does the partner no harm");
-    Test_Check(hit_of(2, 0) == 1000 && hit_of(2, 1) == 1000, "an opponent hurts both");
-    Test_Check(hit_of(1, 2) == 1000 && hit_of(0, 2) == 1000, "both hurt an opponent");
-    Test_Check(hit_of(1, 1) != 0, "the partner still hurts itself");
-    g_gameSettings.multiplayerRuleBytes[0] = 1;
-    Test_Check(hit_of(1, 0) == 0, "with friendly fire on, as a match starts, the partner still does Player 1 no harm");
-    Test_Check(hit_of(0, 1) == 1000, "with friendly fire on Player 1 hurts the partner");
-    Test_Check(hit_of(2, 0) == 1000, "with friendly fire on an opponent hurts Player 1");
-    g_gameSettings.multiplayerRuleBytes[0] = 0;
-    g_gameSettings.controllerMode = 0;
-    Test_Check(hit_of(1, 0) == 1000, "outside a Trial the bot is an opponent as any");
+    for (int rule = 0; rule < 2; ++rule) {
+        g_gameSettings.multiplayerRuleBytes[0] = (u8)rule;
+        Test_Check(hit_of(1, 0) == 1000, "without teams the bot of Player 2 hurts Player 1");
+        Test_Check(hit_of(0, 1) == 1000, "without teams Player 1 hurts the bot of Player 2");
+        Test_Check(hit_of(2, 0) == 1000 && hit_of(2, 1) == 1000, "an opponent hurts both");
+        Test_Check(hit_of(1, 2) == 1000 && hit_of(0, 2) == 1000, "both hurt an opponent");
+    }
+    boot_partnered(MODE_TEAM, PARTNER_MODE_TWO_PLAYER);
+    Test_Check(World_Rules()->teams != 0, "a team match");
+    Test_Check(hit_of(1, 0) == 0 && hit_of(0, 1) == 0, "team mates of a team Trial do each other no harm");
+    Test_Check(hit_of(2, 0) == 1000 && hit_of(1, 2) == 1000, "the other team hurts and is hurt");
+    boot_partnered(MODE_SOLO, PARTNER_MODE_RUN);
+    Test_Check(hit_of(1, 0) == 0 && hit_of(0, 1) == 0, "in a run the players do each other no harm");
+    Test_Check(hit_of(2, 0) == 1000 && hit_of(1, 2) == 1000, "an opponent of a run hurts and is hurt");
 }
 
 void Test_TeamBot(void) {

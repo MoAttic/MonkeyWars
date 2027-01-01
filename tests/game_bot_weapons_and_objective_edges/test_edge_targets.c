@@ -236,13 +236,13 @@ static void offer(int slot, int player, s32 distance, int accepted) {
     s_brains[0].candidateCount = slot + 1;
 }
 
-/** In Frag Tag of a two player Trial the bot partner guards Player 1 as the monkey. Player 1 stands at x = 0, the partner at
+/** In Frag Tag of a run of two players the bot partner guards Player 1 as the monkey. Player 1 stands at x = 0, the partner at
  * 3000, an opponent beside the partner at 3100 and another at 2000. The partner goes for the one that hunts Player 1 or stands
  * near Player 1, past one that is nearer to itself, and else for nobody but one that hit it. */
 static void partner_guards_monkey(void) {
     seat(4);
     Test_Roles(ROLES_FRAG_TAG);
-    g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;
+    g_gameSettings.controllerMode = PARTNER_MODE_RUN;
     for (int i = 0; i < 4; ++i) {
         s_players[i].record->enabled = 1;
         s_players[i].record->locked = 1;
@@ -317,7 +317,8 @@ static bool hunts(AiController *brain, const SharedPlayer *player) {
 }
 
 /** In a regular Trial with two players the opponents hunt every person and the partner, with and without teams. Without teams
- * all fighters hold the same rank, which then says nothing. The partner and the people are never each other's targets. */
+ * all fighters hold the same rank, which then says nothing, and the partner hunts the person as it hunts an opponent. With
+ * teams it leaves the person alone. */
 static void trial_opponents(void) {
     enum { FIRST = 0, SECOND = 1, OPPONENTS = 2, FIGHTERS = 4 };
     for (int row = 0; row < 4; ++row) {
@@ -344,8 +345,9 @@ static void trial_opponents(void) {
                        "opponents fight each other only without teams");
         }
         if (partnered) {
-            Test_Check(!hunts(&s_brains[SECOND], &s_players[FIRST]) && !keeps_fighting(&s_brains[SECOND], &s_players[FIRST]),
-                       "the partner never turns on the person");
+            Test_Check(hunts(&s_brains[SECOND], &s_players[FIRST]) == !teams &&
+                           keeps_fighting(&s_brains[SECOND], &s_players[FIRST]) == !teams,
+                       "the bot of Player 2 fights the person only without teams");
             Test_Check(hunts(&s_brains[SECOND], &s_players[OPPONENTS]) &&
                            keeps_fighting(&s_brains[SECOND], &s_players[OPPONENTS]),
                        "and fights the opponents");

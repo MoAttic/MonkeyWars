@@ -27,7 +27,7 @@ extern f32 Graphu64_ApproachValue(f32, f32, f32, f32);
 
 extern void Graphu64_InterpolateVector(CVector3 *, f32, CVector3 *, CVector3 *);
 
-/* Picks a rider's nearest target: walks the player list g_transientPlayerList for players within the segment's range at 0x54 (squared distance through Graphu64_GetSquaredDistance) that are not the rider's own player, are active and, in team play (g_gameSettings.counters.teams), are on the other team, and are not the Trial pair of the player who deployed it (turret_foe), keeps those with a clear line of sight between their raised centres through CCollision_SweepPoint (or whose blocker is the player itself), and records the nearest in the rider at 0x80 and in the result with its distance through Gu_Sqrtf_TurretMove, clearing both when none qualifies. */
+/* Picks a rider's nearest target: walks the player list g_transientPlayerList for players within the segment's range at 0x54 (squared distance through Graphu64_GetSquaredDistance) that are not the rider's own player, are active and, in team play (g_gameSettings.counters.teams), are on the other team, and are not run mates of the player who deployed it (turret_foe), keeps those with a clear line of sight between their raised centres through CCollision_SweepPoint (or whose blocker is the player itself), and records the nearest in the rider at 0x80 and in the result with its distance through Gu_Sqrtf_TurretMove, clearing both when none qualifies. */
 
 
 
@@ -49,13 +49,13 @@ extern s32 CCollision_SweepPoint(SharedPlayer *, CVector3, CVector3, char *);
 
 extern void Graphu64_SubtractVectors(CVector3 *, CVector3 *, CVector3 *);
 
-/* Whether a turret fires at a player: never at whoever is on the side of its owner, the human of a Trial and the partner
- * included. A turret of the level has no owner and fires at all. */
+/* Whether a turret fires at a player: never at whoever is on the side of its owner, by team or in a run. A turret of the level
+ * has no owner and fires at all. */
 static s32 turret_foe(const SharedPlayer *owner, const SharedPlayer *other) {
     if (owner == nullptr) {
         return 1;
     }
-    if (Player_AreTrialPair(owner, other)) {
+    if (Player_AreRunMates(owner, other)) {
         return 0;
     }
     return g_gameSettings.counters.teams == 0 || owner->record->rank != other->record->rank;

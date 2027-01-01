@@ -35,13 +35,12 @@ static s32 isPlayerActor(const void *actor) {
     return ((u32)((const LevelActor *)actor)->flags & (u32)ACTOR_OF_PLAYER) != 0U;
 }
 
-/* Whether a bot may keep fighting a player: it lives, is not cloaked, is not the bot's Trial partner and is on no team with
- * the bot. */
+/* Whether a bot may keep fighting a player: it lives, is not cloaked, is no run mate of the bot and is on no team with it. */
 static s32 canFight(const AiController *controller, const SharedPlayer *player) {
     if (player->health == 0 || ((u32)player->fxFlags & (u32)PLAYER_FX_CLOAKED) != 0U) {
         return 0;
     }
-    if (Player_AreTrialPair(controller->player, player)) {
+    if (Player_AreRunMates(controller->player, player)) {
         return 0;
     }
     return g_gameSettings.counters.teams == 0 ||

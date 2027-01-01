@@ -1495,9 +1495,8 @@ static void check_trials_bot(void) {
     }
     SharedPlayer one = {.record = human}, two = {.record = bot, .computerControlled = 1};
     SharedPlayer other = {.record = &g_gameSettings.playerSettings[4], .computerControlled = 1};
-    Test_Check(Player_AreTrialPair(&one, &two) && Player_AreTrialPair(&two, &one) && !Player_AreTrialPair(&two, &other) &&
-                   Player_IsTrialSide(&two) && !Player_IsTrialSide(&other),
-               "the two are one side and an opponent is not of it");
+    Test_Check(Player_IsTrialSide(&two) && !Player_IsTrialSide(&other), "a goal of the partner is one of the people, not of an opponent");
+    Test_Check(!Player_AreRunMates(&one, &two), "outside a run the two are no run mates");
     g_gameSettings.controllerMode = 0;
     Test_Check(!Seat_IsTrialPartner(bot), "outside a Trial the bot is a bot as any");
     g_currentStagePreset = nullptr;

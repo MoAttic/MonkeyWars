@@ -221,9 +221,8 @@ static void target_search(void) {
     Test_Check(search() == NULL, "a NaN turret sees nobody");
 }
 
-/** The turret of Player 1 and the turret of the bot partner of a two player Trial without teams never pick each other's
- * side, while an opponent stays a target. Outside a Trial the partner is a player as any, and a turret of the level fires at
- * all. */
+/** The turret of Player 1 and the turret of the bot of Player 2 pick each other's owner in a two player Trial without teams.
+ * In a team Trial and in a run they pass over each other for the opponent. A turret of the level fires at all. */
 static void trial_pair(void) {
     Shared_PlayerSettingsRecord *human = &g_gameSettings.playerSettings[0];
     Shared_PlayerSettingsRecord *partner = &g_gameSettings.playerSettings[1];
@@ -232,20 +231,22 @@ static void trial_pair(void) {
         g_gameSettings.controllerMode = PARTNER_MODE_TWO_PLAYER;
         *partner = (Shared_PlayerSettingsRecord){.enabled = 1, .locked = 1, .partner = PARTNER_CHOSEN};
         human->enabled = 1;
-        g_gameSettings.playerSettings[2].enabled = 1;
-        g_gameSettings.playerSettings[2].locked = 1;
+        g_gameSettings.playerSettings[2] = (Shared_PlayerSettingsRecord){.enabled = 1, .locked = 1, .rank = 1};
         s_self.record = owner == 0 ? human : partner;
         s_self.computerControlled = (u8)owner;
         s_players[0].record = owner == 0 ? partner : human;
         s_players[0].computerControlled = (u8)(owner == 0);
         s_players[1].record = &g_gameSettings.playerSettings[2];
         s_players[1].computerControlled = 1;
-        Test_Check(search() == &s_players[1], "a turret of the pair passes over the other of the pair for the opponent");
+        Test_Check(search() == &s_players[0], "without teams a turret of one player fires at the other");
+        g_gameSettings.counters.teams = 1;
+        Test_Check(search() == &s_players[1], "with teams it passes over its team mate for the opponent");
+        g_gameSettings.counters.teams = 0;
+        g_gameSettings.controllerMode = PARTNER_MODE_RUN;
+        Test_Check(search() == &s_players[1], "in a run it passes over the other of the players");
         s_players[1].health = 0;
-        Test_Check(search() == NULL, "with only the other of the pair left it fires at nobody");
+        Test_Check(search() == NULL, "with only the other player left in a run it fires at nobody");
         s_players[1].health = 100;
-        g_gameSettings.controllerMode = 0;
-        Test_Check(search() == &s_players[0], "outside a Trial the partner is a player as any");
     }
     place(1);
     s_turret.player.actor.behavior.animation = NULL;

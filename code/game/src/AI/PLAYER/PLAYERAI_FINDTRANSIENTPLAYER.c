@@ -176,14 +176,14 @@ void Playerai_DrawAimMarker(SharedPlayer *player, uint32_t rgb) {
 }
 
 /* Whether a player spares the one it hits. In a team match with friendly fire off, a side with a person in the hit takes no damage of
- * its own. Without teams the human of a Trial and the partner are one side. The partner never hurts the human: the friendly fire rule
- * starts on and has no row to turn it off without teams. With it off the human spares the partner too. */
+ * its own. Without teams only the players of a run are one side: the friendly fire rule starts on and has no row to turn it off
+ * without teams, so a bot of a run never hurts a person. With it off a person spares the others of the run too. */
 static bool spares(const SharedPlayer *by, const SharedPlayer *hurt) {
     const bool rule = g_gameSettings.multiplayerRuleBytes[0] == 0;
     const bool by_person = Player_IsHumanSeat(by) != 0;
     if (g_gameSettings.counters.teams == 0) {
         const bool holds = rule || !by_person;
-        return holds && by != hurt && Player_AreTrialPair(by, hurt);
+        return holds && by != hurt && Player_AreRunMates(by, hurt);
     }
     const bool person = by_person || Player_IsHumanSeat(hurt);
     return rule && person &&

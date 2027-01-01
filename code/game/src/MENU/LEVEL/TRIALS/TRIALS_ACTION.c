@@ -313,11 +313,11 @@ static int trials_answer(int owner, bool run, const MwuiAction *action) {
  * @return As trials_catalog.
  */
 static int trials_stage(int owner, const MwuiAction *action) {
-    const int trial = action->id - TRIALS_ID_LEVEL_FIRST;
     const bool tapped = action->kind == MWUI_ACT_ACTIVATE;
-    if (trial < 0 || trial >= TRIALS_LEVEL_COUNT) {
+    if (action->id < TRIALS_ID_LEVEL_FIRST || action->id >= TRIALS_ID_LEVEL_FIRST + TRIALS_LEVEL_COUNT) {
         return MOTECH_ERR_NOT_FOUND;
     }
+    const int trial = action->id - TRIALS_ID_LEVEL_FIRST;
     if (!Defs_TestBit(g_trialCatalogue.owned, trial)) {
         return MOTECH_ERR_INVALID;
     }

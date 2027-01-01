@@ -18,6 +18,8 @@
 /* The warm steel of their straps alone, clear everywhere else, made from the same two. */
 #define UI_ART_CONSOLE_WARM_RIGHT "warm/" UI_ART_CONSOLE_RIGHT
 #define UI_ART_CONSOLE_WARM_LEFT "warm/" UI_ART_CONSOLE_LEFT
+/* The edge a drawer of the right console leaves while it is away (console_steel.h), made from its picture. */
+#define UI_ART_CONSOLE_REST "rest/" UI_ART_CONSOLE_RIGHT
 #define UI_ART_GLASS_RIGHT "0008"
 #define UI_ART_GLASS_LEFT "0009"
 #define UI_ART_SCANLINE "0187"

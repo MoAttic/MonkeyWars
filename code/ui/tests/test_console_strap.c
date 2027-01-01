@@ -72,9 +72,9 @@ static void check_on(void) {
         Test_Check(side == CONSOLE_SIDE_LEFT ? words.x1 <= cap.x0 : words.x0 >= cap.x1, "the words have a room of their own beside the socket");
         Test_Check(page.node[0].fits == 1 && page.node[2].id == 9 && page.node[2].seat == 2 && page.node[2].strap == 1, "they shrink to it, and the press answers");
         const MwuiNode *warm = &page.node[3];
-        Test_Check(page.node[2].bar == MWUI_BAR_PAGE && warm->id == 9 && warm->lights == MWUI_LIGHTS_CHOSEN && warm->kind == MWUI_IMAGE &&
+        Test_Check(page.node[2].bar == MWUI_BAR_PAGE && warm->id == 9 && warm->lights == MWUI_LIGHTS_HIGHLIT && warm->kind == MWUI_IMAGE &&
                        strcmp(warm->text_key, side == CONSOLE_SIDE_LEFT ? UI_ART_CONSOLE_WARM_LEFT : UI_ART_CONSOLE_WARM_RIGHT) == 0,
-                   "its own steel warms up while it is chosen, with no bar over it");
+                   "its own steel warms up while it holds the highlight, with no bar over it");
     }
 }
 

@@ -83,8 +83,8 @@ static void check_still_page(void) {
     }
 }
 
-/** The edge of a drawer that is away is the inner rail of the right console joined to its outer trim, with no texel drawn wider and no strap.
- * It ends where the console of the drawer ends, so none of it is seen beside the drawer. */
+/** The edge of a drawer that is away is one plate of the inner rail of the right console and its outer trim, with no texel drawn wider. It
+ * ends where the console of the drawer ends, so none of it is seen beside the drawer. Only a whole picture of the right console makes it. */
 static void check_rest(void) {
     MwuiNode rest[CONSOLE_REST_NODES], drawer[CONSOLE_STEEL_NODES];
     const int count = ConsoleSteel_Build(CONSOLE_SIDE_RIGHT, 200.0f, 0.0f, drawer);
@@ -93,12 +93,19 @@ static void check_rest(void) {
     for (int i = 0; i < count; i++) {
         end = fmaxf(end, drawer[i].cells.x + drawer[i].cells.w);
     }
-    for (int i = 0; i < CONSOLE_REST_NODES; i++) {
-        Test_Check(strcmp(rest[i].text_key, UI_ART_CONSOLE_PLAIN_RIGHT) == 0 && rest[i].hold == MWUI_HOLD_RIGHT, "it is the steel with no strap, held to the right");
-        Test_Check(rest[i].part.w == rest[i].cells.w && rest[i].part.h == rest[i].cells.h && rest[i].cells.y == 2.0f && rest[i].cells.h == 217.0f, "a texel to a cell, from top to foot");
+    Test_Check(strcmp(rest[0].text_key, UI_ART_CONSOLE_REST) == 0 && rest[0].hold == MWUI_HOLD_RIGHT, "it is the plate of the edge, held to the right");
+    Test_Check(rest[0].part.w == rest[0].cells.w && rest[0].part.h == rest[0].cells.h && rest[0].cells.y == 2.0f && rest[0].cells.h == 217.0f,
+               "a texel to a cell, from top to foot");
+    Test_Check(rest[0].part.x == 0.0f && rest[0].cells.w == 25.0f && rest[0].cells.x + rest[0].cells.w == end && end == 282.0f,
+               "rail and trim, ending with the drawer");
+    static uint8_t picture[4 * STEEL_EDGE_WIDE * STEEL_EDGE_HIGH], kept[sizeof picture];
+    for (size_t i = 0; i < sizeof picture; i++) {
+        picture[i] = (uint8_t)(i % 251);
     }
-    Test_Check(rest[0].part.x == 0.0f && rest[1].part.x + rest[1].part.w == 100.0f, "the inner rail and the outer trim");
-    Test_Check(rest[0].cells.x + rest[0].cells.w == rest[1].cells.x && rest[1].cells.x + rest[1].cells.w == end && end == 282.0f, "join and end with the drawer");
+    memcpy(kept, picture, sizeof picture);
+    ConsoleSteel_Join(picture, STEEL_EDGE_WIDE, STEEL_EDGE_HIGH, CONSOLE_SIDE_LEFT);
+    ConsoleSteel_Join(picture, 2, 2, CONSOLE_SIDE_RIGHT);
+    Test_Check(memcmp(picture, kept, sizeof picture) == 0, "another picture stays as it is");
 }
 
 /** The seal turns the texels along the edges of an opening into the steel beside them and leaves every other one alone. */

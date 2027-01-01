@@ -3429,7 +3429,7 @@ static void check_trial_button_words(const MoTechImage skins[MWUI_SKIN_COUNT], c
     static uint8_t px[8 * 4 * 4];
     const MoTechImage picture = {8, 4, px};
     static const char *const plates[] = {UI_ART_CONSOLE_PLAIN_LEFT, UI_ART_CONSOLE_PLAIN_RIGHT, UI_ART_CONSOLE_WARM_LEFT,
-                                         UI_ART_CONSOLE_WARM_RIGHT, "rest/0002"};
+                                         UI_ART_CONSOLE_WARM_RIGHT, UI_ART_CONSOLE_REST};
     UI_FontMetrics wide = *metrics;
     wide.letter_spacing = FONT_CELL_W - 1; /* a word of the list at its own size is wider than its row */
     UI_Assets *assets = nullptr;
@@ -3493,7 +3493,7 @@ static void check_console_shapes(const UI_Assets *assets, const MoTechRendererAp
         Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW, w, h, &game) == MOTECH_OK, "the game has a box for the fighter");
         Test_Check(near(game.x1 - game.x0, (look.wide ? 66.0f : 34.0f + extra) * cell, 1.0f), "which is as wide as the window has room for");
         const MwuiRect console = drawn_box(steel), glass = drawn_box(rock);
-        const MwuiRect right = look.drawer ? mwui_square_box((MwuiRect){0, 0, w, h}, PageConsoleWiden(narrow), (MwuiCells){255, 2, 27, 217}, MWUI_HOLD_RIGHT)
+        const MwuiRect right = look.drawer ? mwui_square_box((MwuiRect){0, 0, w, h}, PageConsoleWiden(narrow), (MwuiCells){TRIAL_DRAWER_REST, 2, 25, 217}, MWUI_HOLD_RIGHT)
                                            : drawn_box(bar);
         MwuiRect racked = drawn_box(rack);
         if (look.wide) { /* the steel of the opening, a cell of it in the box of a rack, stands against the window */
@@ -4628,7 +4628,7 @@ int main(void)
     memset(warm_px, 255, sizeof warm_px);
     Test_Check(UI_AssetsAddImage(assets, UI_ART_CONSOLE_WARM_LEFT, &warm) == MOTECH_OK &&
                    UI_AssetsAddImage(assets, UI_ART_CONSOLE_WARM_RIGHT, &picture) == MOTECH_OK &&
-                   UI_AssetsAddImage(assets, "rest/0002", &picture) == MOTECH_OK,
+                   UI_AssetsAddImage(assets, UI_ART_CONSOLE_REST, &picture) == MOTECH_OK,
                "and the warm steel of their straps and the resting edge");
     static uint8_t dark_px[sizeof image_px], award_px[sizeof image_px];
     const MoTechImage dark = {8, 4, dark_px}, award = {8, 4, award_px};

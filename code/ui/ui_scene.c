@@ -2475,18 +2475,21 @@ static int draw_fill_node(const Paint *paint, const MoTechRendererApi *r, const 
 
 /**
  * Finds how much of a picture or a fill is in.
- * @param frame the scene with its lifecycle
+ * @param paint the paint, whose scene has its focus on the row that holds the highlight
  * @param node the node
- * @return the share, 1 for a node that waits for nothing and 0 for the light of a row the pointer or the cursor is not on
+ * @return the share, 1 for a node that waits for nothing and 0 for the light of a row the pointer, the cursor or the highlight is not on
  */
-static float node_in(const Frame *frame, const MwuiNode *node)
+static float node_in(const Paint *paint, const MwuiNode *node)
 {
+    const Frame *const frame = paint->frame;
     if (lights_part(node))
         return part_pointed(frame->on, node) ? 1.0f : 0.0f;
     const bool pointed = node->id == frame->marked || node->id == frame->on.id;
     if (node->lights == MWUI_LIGHTS_POINTED && !pointed)
         return 0.0f;
     if (node->lights == MWUI_LIGHTS_CHOSEN && !in_focus(&frame->scene, node))
+        return 0.0f;
+    if (node->lights == MWUI_LIGHTS_HIGHLIT && !in_focus(paint->scene, node))
         return 0.0f;
     if (node->late)
         return frame->late;
@@ -2542,7 +2545,7 @@ static int draw_images(const Paint *paint, const MoTechRendererApi *r, const Mwu
         const MwuiNode *node = boxes[i].node;
         if (node->kind != MWUI_FILL && node->kind != MWUI_IMAGE && node->kind != MWUI_MARK)
             continue;
-        const float in = node_in(paint->frame, node);
+        const float in = node_in(paint, node);
         if (!(in > 0.0f))
             continue;
         /* The drawing of one node asks its renderer for quads alone, so a layer of a pane takes a copy that cuts them, and so does

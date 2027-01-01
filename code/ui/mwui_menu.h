@@ -52,13 +52,15 @@ typedef enum { MWUI_MARK_RING = 0, MWUI_MARK_LINK } MwuiMark;
  * activates it. KEEPS activates at the first press and leaves the focus on the row it is on. */
 typedef enum { MWUI_PRESS_FOCUSES = 0, MWUI_PRESS_PICKS, MWUI_PRESS_KEEPS } MwuiPress;
 
-/* When an image or a fill that is the light of a row shows. While the pointer is on the button of its id, while the cursor is, or always: these
- * pulse as the lit pictures of a focused row do. BACK, MIDDLE and ON are the lights of a selector and stand still: they show while the
+/* When an image or a fill that is the light of a row shows. While the pointer is on the button of its id, while the cursor is, while the row of its id
+ * holds the one highlight of the scene, which the pointer takes from the cursor on a row with a bar, or always: these pulse as the lit
+ * pictures of a focused row do. BACK, MIDDLE and ON are the lights of a selector and stand still: they show while the
  * pointer is on the left arrow of the selector of its id, between its arrows or on its right arrow. */
 typedef enum {
     MWUI_LIGHTS_NONE = 0,
     MWUI_LIGHTS_POINTED,
     MWUI_LIGHTS_CHOSEN,
+    MWUI_LIGHTS_HIGHLIT,
     MWUI_LIGHTS_ALWAYS,
     MWUI_LIGHTS_BACK,
     MWUI_LIGHTS_MIDDLE,
@@ -158,7 +160,7 @@ typedef enum {
     MWUI_BAR_NONE = 0,
     MWUI_BAR_CURSOR, /* while the row has the focus or the pointer is on it */
     MWUI_BAR_PAGE,   /* the row takes the highlight as with CURSOR and its page draws it: a picture with the id of the row that shows
-                        while the row is chosen, as the warm steel of a strap */
+                        with MWUI_LIGHTS_HIGHLIT, as the warm steel of a strap */
     MWUI_BAR_STANDS  /* always, for a page that keeps a cursor for every seat and names the row each one is on */
 } MwuiBar;
 

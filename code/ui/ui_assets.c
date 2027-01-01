@@ -194,8 +194,8 @@ typedef struct ConsolePaint {
     void (*paint)(uint8_t *rgba, uint32_t width, uint32_t height, ConsoleSide side);
 } ConsolePaint;
 
-/** The console with its strap painted out, and the warm steel of its strap. */
-static const ConsolePaint k_paints[] = {{"plain/", ConsoleStrap_Plain}, {"warm/", ConsoleStrap_Heat}};
+/** The console with its strap painted out, the warm steel of its strap, and the edge its drawer leaves. */
+static const ConsolePaint k_paints[] = {{"plain/", ConsoleStrap_Plain}, {"warm/", ConsoleStrap_Heat}, {"rest/", ConsoleSteel_Join}};
 
 /**
  * Finds how the picture of a key is made from that of a console.

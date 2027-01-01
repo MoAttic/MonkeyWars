@@ -36,7 +36,7 @@ enum {
 };
 
 /** The cells of the inner rail and of the outer trim of the right console in the edge of a drawer that is away. */
-enum { CONSOLE_REST_RAIL = 15, CONSOLE_REST_TRIM = 12 };
+enum { CONSOLE_REST_RAIL = 15, CONSOLE_REST_TRIM = 10 };
 
 /** A piece of the steel of the left console that stands still, by the columns and rows it starts and ends at. */
 #define CONSOLE_STEEL_PIECE(from, top, to, foot)                                                                        \
@@ -69,14 +69,25 @@ constexpr int CONSOLE_STEEL_STILL_NODES = 6, CONSOLE_STEEL_NODES = 12;
 int ConsoleSteel_Build(ConsoleSide side, float bay_end, float gives, MwuiNode out[CONSOLE_STEEL_NODES]);
 
 /** The pieces of the edge a drawer leaves at the right of the page while it is away. */
-constexpr int CONSOLE_REST_NODES = 2;
+constexpr int CONSOLE_REST_NODES = 1;
 
 /**
  * Builds the edge a drawer of the right console leaves while it is away: the inner rail of that console joined to its outer trim, with no
- * strap. It ends where the console itself ends, so nothing of it is seen beside the drawer that is out.
- * @param out Receives the pieces, held to the right.
+ * strap, one plate of UI_ART_CONSOLE_REST. It ends where the console itself ends, so nothing of it is seen beside the drawer that is out.
+ * @param out Receives the piece, held to the right.
  */
 void ConsoleSteel_Rest(MwuiNode out[CONSOLE_REST_NODES]);
+
+/**
+ * Makes the picture of the resting edge out of that of the right console: its strap painted out, the outer trim moved up against the inner
+ * rail, and the light of the clean steel on both sides run into each other row by row, so no step shows where they meet.
+ * @param rgba The picture of the right console, 4 bytes a texel, changed in place. The edge is its first CONSOLE_REST_RAIL +
+ *        CONSOLE_REST_TRIM columns. One that has not the size of the archive's console stays as it is.
+ * @param width Its width.
+ * @param height Its height.
+ * @param side The console. The left one has no resting edge and stays as it is.
+ */
+void ConsoleSteel_Join(uint8_t *rgba, uint32_t width, uint32_t height, ConsoleSide side);
 
 /**
  * Seals the edges of the openings in the picture of a console: the clear texels along the inside of each edge become the steel beside them,

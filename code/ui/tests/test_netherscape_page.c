@@ -192,7 +192,7 @@ static void check_strap(bool out) {
     int warm = 0;
     for (int i = 0; i < s_laid.count; i++) {
         const MwuiNode *node = s_laid.boxes[i].node;
-        warm += node->kind == MWUI_IMAGE && node->id == press->node->id && node->lights == MWUI_LIGHTS_CHOSEN;
+        warm += node->kind == MWUI_IMAGE && node->id == press->node->id && node->lights == MWUI_LIGHTS_HIGHLIT;
     }
     expect(press->node->bar != MWUI_BAR_CURSOR && warm == 1, "its own steel lights up in place of a flat bar");
 }

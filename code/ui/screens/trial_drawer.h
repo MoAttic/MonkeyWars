@@ -27,7 +27,7 @@ constexpr float TRIAL_DRAWER_LEFT = 182.0f, TRIAL_DRAWER_TRAVEL = 102.0f;
 /** The cells between the chosen stage and the drawer. */
 constexpr float TRIAL_DRAWER_CLEAR = 5.0f;
 /** The left end of the edge the drawer leaves while it is away, at 4:3 and held to the right (ConsoleSteel_Rest). */
-constexpr int TRIAL_DRAWER_REST = 255;
+constexpr int TRIAL_DRAWER_REST = 257;
 
 /** What a step of the drawer did. */
 typedef struct TrialDrawerStep {

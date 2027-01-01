@@ -7,7 +7,7 @@
  * the words and what stands in the socket. The words have a most length and shrink to their room, so they stay clear of the socket in every
  * window.
  *
- * A strap that is chosen warms up: its own steel turns to amber toward the socket, in the shape the strap has in the picture, and nothing is
+ * A strap that holds the highlight, under the pointer or under the cursor of a pad, warms up: its own steel turns to amber toward the socket, in the shape the strap has in the picture, and nothing is
  * laid over it. That is the one highlight of every strap.
  */
 #ifndef UI_SCREENS_CONSOLE_STRAP_H
@@ -69,7 +69,7 @@ MwuiNode ConsoleStrap_Build(const ConsoleStrap *strap, ConsoleSide side, Console
 MwuiNode ConsoleStrap_Press(int id, int seat);
 
 /**
- * Builds the warm steel of a strap, which shows while its row is chosen. The row itself has the bar MWUI_BAR_PAGE.
+ * Builds the warm steel of a strap, which shows while its row holds the highlight of the scene. The row itself has the bar MWUI_BAR_PAGE.
  * @param id The row.
  * @param side The console.
  * @return The picture, held to its console.

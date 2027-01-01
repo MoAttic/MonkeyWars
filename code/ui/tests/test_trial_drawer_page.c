@@ -193,9 +193,9 @@ static void check_away(const Page *page, const struct Map *map) {
     Test_Check(first < 0 && arenas_of(page) == 0 && said_of(page).count == 0, "the drawer is not on the page");
     Test_Check(box_of(page, MWUI_BUTTON, TRIALS_ID_DRAWER) == nullptr, "nothing covers a stage");
     Test_Check((box_of(page, MWUI_BUTTON, TRIALS_ID_CONSOLE) != nullptr) == (TrialDrawer_Glide() > 0.0f), "but the left console while the map stands aside");
-    const MwuiRect edge = cells_at(page, (MwuiCells){(float)TRIAL_DRAWER_REST, 2, 27, 217}, MWUI_HOLD_RIGHT);
+    const MwuiRect edge = cells_at(page, (MwuiCells){(float)TRIAL_DRAWER_REST, 2, 25, 217}, MWUI_HOLD_RIGHT);
     const MwuiBox *chosen = box_of(page, MWUI_BUTTON, page->focus);
-    Test_Check(same(around(page, UI_ART_CONSOLE_PLAIN_RIGHT), edge), "its edge closes the page");
+    Test_Check(same(around(page, UI_ART_CONSOLE_REST), edge), "its edge closes the page");
     Test_Check(chosen != nullptr && chosen->rect.x1 <= edge.x0 + 1.0f, "and the chosen stage stands clear of it");
     Test_Check(page->root->square->extra == 0, "the bays beside every map are narrow");
     Test_Check((box_of(page, MWUI_VIEWPORT, TRIALS_ID_VIEW_LOWER) != nullptr) == (map->fighters == 2), "the lower window holds the second fighter alone");
@@ -216,17 +216,18 @@ static void check_way(const Page *page, bool wider) {
 
 /** Out, the drawer is the mirror of the left console, over all the rest, with the arena where the game draws it. */
 static void check_out(const Page *page, const struct Map *map) {
-    int left[2], right[2], edge[2], map_first = page->count, map_last = 0;
+    int left[2], right[2], edge[2], plate[2], map_first = page->count, map_last = 0;
     places_of(page, UI_ART_CONSOLE_LEFT, &left[0], &left[1]);
     places_of(page, UI_ART_CONSOLE_RIGHT, &right[0], &right[1]);
-    places_of(page, UI_ART_CONSOLE_PLAIN_RIGHT, &edge[0], &edge[1]);
+    places_of(page, UI_ART_CONSOLE_REST, &edge[0], &edge[1]);
+    places_of(page, UI_ART_CONSOLE_PLAIN_RIGHT, &plate[0], &plate[1]);
     for (int i = 0; i < page->count; i++) {
         if (page->boxes[i].node->kind == MWUI_MARK) {
             map_first = i < map_first ? i : map_first;
             map_last = i;
         }
     }
-    Test_Check(map_first > 0 && map_last < left[0] && left[1] < edge[0] && edge[0] < right[0] && edge[1] > right[1],
+    Test_Check(map_first > 0 && map_last < left[0] && left[1] < edge[0] && edge[1] < right[0] && plate[0] > right[1],
                "from back to front: map, left console, edge, drawer with its plain plate");
     Test_Check(same(around(page, UI_ART_CONSOLE_RIGHT), cells_at(page, (MwuiCells){TRIAL_DRAWER_LEFT, 2, 100, 217}, MWUI_HOLD_RIGHT)), "the steel stands in its place");
 

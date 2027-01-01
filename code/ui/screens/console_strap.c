@@ -139,7 +139,7 @@ static MwuiNode strap_piece(ConsoleSide side, const char *key) {
 MwuiNode ConsoleStrap_Warm(int id, ConsoleSide side) {
     MwuiNode warm = strap_piece(side, k_sides[side].warm);
     warm.id = id;
-    warm.lights = MWUI_LIGHTS_CHOSEN;
+    warm.lights = MWUI_LIGHTS_HIGHLIT;
     return warm;
 }
 

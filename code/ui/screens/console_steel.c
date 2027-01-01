@@ -97,13 +97,51 @@ int ConsoleSteel_Build(ConsoleSide side, float bay_end, float gives, MwuiNode ou
 
 void ConsoleSteel_Rest(MwuiNode out[CONSOLE_REST_NODES]) {
     static constexpr float RIGHT = (float)(MWUI_PAGE_COLUMNS - CONSOLE_STEEL_LEFT), HIGH = (float)STEEL_HIGH;
-    static constexpr float RAIL = (float)CONSOLE_REST_RAIL, TRIM = (float)CONSOLE_REST_TRIM;
-    const MwuiNode piece = {.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_PLAIN_RIGHT, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_RIGHT};
-    out[0] = out[1] = piece;
-    out[0].cells = (MwuiCells){RIGHT - TRIM - RAIL, CONSOLE_STEEL_TOP, RAIL, HIGH};
-    out[0].part = (MwuiCells){0.0f, 0.0f, RAIL, HIGH};
-    out[1].cells = (MwuiCells){RIGHT - TRIM, CONSOLE_STEEL_TOP, TRIM, HIGH};
-    out[1].part = (MwuiCells){(float)STEEL_WIDE - TRIM, 0.0f, TRIM, HIGH};
+    static constexpr float WIDE = (float)(CONSOLE_REST_RAIL + CONSOLE_REST_TRIM);
+    out[0] = (MwuiNode){.kind = MWUI_IMAGE, .text_key = UI_ART_CONSOLE_REST, .fit = MWUI_FIT_STRETCH, .hold = MWUI_HOLD_RIGHT,
+                        .cells = {RIGHT - WIDE, CONSOLE_STEEL_TOP, WIDE, HIGH}, .part = {0.0f, 0.0f, WIDE, HIGH}};
+}
+
+/** The clean steel beside the join of the resting edge: its columns on the side of the rail and on the side of the trim. The outline of the
+ * plate ends both. */
+enum { JOIN_RAIL = 2, JOIN_TRIM = 4, JOIN_FIRST = CONSOLE_REST_RAIL - JOIN_RAIL, JOIN_COLUMNS = JOIN_RAIL + JOIN_TRIM };
+
+/**
+ * Runs the light of the two sides of the join into each other along a row: the mean of each side becomes a ramp from one to the other, and
+ * the grain of each texel stays on it.
+ * @param row The clean steel of the row, JOIN_COLUMNS texels.
+ */
+static void even_row(uint8_t *row) {
+    for (int channel = 0; channel < 3; channel++) {
+        float rail = 0.0f, trim = 0.0f;
+        for (int i = 0; i < JOIN_COLUMNS; i++) {
+            const float shade = (float)row[4 * i + channel];
+            if (i < JOIN_RAIL) {
+                rail += shade / (float)JOIN_RAIL;
+            } else {
+                trim += shade / (float)JOIN_TRIM;
+            }
+        }
+        for (int i = 0; i < JOIN_COLUMNS; i++) {
+            const float ramp = rail + (trim - rail) * ((float)i + 0.5f) / (float)JOIN_COLUMNS;
+            const float shade = (float)row[4 * i + channel] - (i < JOIN_RAIL ? rail : trim) + ramp;
+            row[4 * i + channel] = (uint8_t)lroundf(fminf(fmaxf(shade, 0.0f), 255.0f));
+        }
+    }
+}
+
+void ConsoleSteel_Join(uint8_t *rgba, uint32_t width, uint32_t height, ConsoleSide side) {
+    if (width != (uint32_t)STEEL_WIDE || height != (uint32_t)STEEL_HIGH || side != CONSOLE_SIDE_RIGHT) {
+        return;
+    }
+    ConsoleStrap_Plain(rgba, width, height, side);
+    for (int y = 0; y < STEEL_HIGH; y++) {
+        uint8_t *row = rgba + (size_t)4 * (size_t)y * STEEL_WIDE;
+        uint8_t *end = row + 4 * (CONSOLE_REST_RAIL + CONSOLE_REST_TRIM);
+        memmove(row + 4 * CONSOLE_REST_RAIL, row + 4 * (STEEL_WIDE - CONSOLE_REST_TRIM), (size_t)4 * CONSOLE_REST_TRIM);
+        memcpy(end, end - 4, 4); /* a filter that reads past the edge finds it again */
+        even_row(row + 4 * JOIN_FIRST);
+    }
 }
 
 /**

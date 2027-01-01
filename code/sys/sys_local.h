@@ -15,6 +15,10 @@ extern Sys_OledCare sys_oled_care;
 extern bool sys_crt;
 bool Sys_VideoInit(const char *title, int width, int height, Sys_WindowMode mode);
 void Sys_VideoShutdown(void);
+/* Keeps the text of a failed step of the start for Sys_GetLastError. */
+void Sys_KeepError(const char *message);
+/* Forgets what Sys_GetLastError and Sys_GpuNeed hold of an earlier start. */
+void Sys_ForgetStartFailure(void);
 void Sys_InputShutdown(void);
 /* Fault seam: a build with RW_IFACE_FAULTS asks by name whether to break that area, any other build answers false. */
 #ifdef RW_IFACE_FAULTS

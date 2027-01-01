@@ -100,6 +100,8 @@ void Sys_VideoSetBootExtract(MoTechExtractScreen *screen, const SysBootFont *fon
 void Sys_VideoHoldWindowed(void) { hold_windowed = true; }
 static bool frame_skipped;
 static char last_error[512];
+/* The need of the device that did not open in the last start, NULL when the start did not fail there. */
+static const char *gpu_need;
 static Sys_AudioDeviceHook audio_device_hook;
 static void *audio_device_context;
 
@@ -129,6 +131,15 @@ bool Sys_VideoPrewarming(void) { return prewarm_no_wait; }
  * Tells the shared body this draw or present took nothing and shows no new frame.
  */
 void Sys_VideoFrameSkipped(void) { frame_skipped = true; }
+
+void Sys_KeepError(const char *message) { Com_Text(last_error, sizeof(last_error), "%s", message); }
+
+void Sys_ForgetStartFailure(void) {
+    last_error[0] = '\0';
+    gpu_need = nullptr;
+}
+
+const char *Sys_GpuNeed(void) { return gpu_need; }
 
 void Sys_GetLastError(char *buffer, size_t size) {
     if (!buffer || !size)
@@ -2002,8 +2013,10 @@ static bool video_init_masked(const char *title, int width, int height, Sys_Wind
     const char *driver = SDL_GetCurrentVideoDriver();
     const bool dummy = driver && !strcmp(driver, "dummy");
     char error[512] = "";
-    if (!gpu->open(sys_window, dummy, error, sizeof error))
+    if (!gpu->open(sys_window, dummy, error, sizeof error)) {
+        gpu_need = gpu->needs();
         return false;
+    }
     Sys_GpuInfo opened = {0};
     device_edge = !dummy && gpu->info(&opened) ? opened.max_texture : 0u;
     /* Input and audio need a window, but the dummy driver has no GPU surface. */

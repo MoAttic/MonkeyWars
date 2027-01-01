@@ -9,11 +9,11 @@ static bool is_separator(char c) {
     return c == '/' || c == '\\';
 }
 
-/* Both user folders from one root. A refusal leaves no path behind. */
+/* Both user folders from one root. A refusal leaves no path behind and its reason in the SDL error. */
 static bool init_from_root(const char *root) {
     Sys_PathsShutdown();
     if (!root || !root[0])
-        return false;
+        return SDL_SetError("the user folder has no path");
     size_t len = strlen(root);
     while (len > 1 && is_separator(root[len - 1])) {
         if (len == 3 && root[1] == ':')
@@ -21,20 +21,26 @@ static bool init_from_root(const char *root) {
         --len;
     }
     if (len >= SYS_PATH_SIZE)
-        return false;
+        return SDL_SetError("the path of the user folder is too long");
     int data = snprintf(paths[SYS_PATH_DATA], SYS_PATH_SIZE, "%.*s", (int)len, root);
     int config = snprintf(paths[SYS_PATH_CONFIG], SYS_PATH_SIZE, "%.*s/config", (int)len, root);
     const bool data_fits = data > 0 && data < SYS_PATH_SIZE;
     const bool config_fits = config > 0 && config < SYS_PATH_SIZE;
     const bool fits = data_fits && config_fits;
-    const bool made = fits && SDL_CreateDirectory(paths[SYS_PATH_DATA]) && SDL_CreateDirectory(paths[SYS_PATH_CONFIG]);
+    if (!fits) {
+        Sys_PathsShutdown();
+        return SDL_SetError("the path of the user folder is too long");
+    }
+    const bool made = SDL_CreateDirectory(paths[SYS_PATH_DATA]) && SDL_CreateDirectory(paths[SYS_PATH_CONFIG]);
     if (!made)
         Sys_PathsShutdown();
     return made;
 }
 
-#if !defined(__linux__)
-/* Makes the folders under the one SDL names for the program. */
+/* Android is no desktop: its compiler defines __linux__ too, but an app has no HOME and no XDG folder. SDL defines
+ * SDL_PLATFORM_LINUX for the desktop alone. */
+#ifndef SDL_PLATFORM_LINUX
+/* Makes the folders under the one SDL names for the program, on Android the private storage of the app. */
 static bool init_from_pref(const char *application_id) {
     char *path = SDL_GetPrefPath("", application_id);
     if (!path)
@@ -48,11 +54,11 @@ static bool init_from_pref(const char *application_id) {
 bool Sys_PathsInit(const char *application_id) {
     Sys_PathsShutdown();
     if (!application_id || !application_id[0])
-        return false;
+        return SDL_InvalidParamError("application_id");
     const char *launcher_data = SDL_getenv("RECOMPLAUNCHER_DATA");
     if (launcher_data && launcher_data[0])
         return init_from_root(launcher_data);
-#if defined(__linux__)
+#ifdef SDL_PLATFORM_LINUX
     char root[SYS_PATH_SIZE];
     const char *base = SDL_getenv("XDG_DATA_HOME");
     int length;
@@ -61,16 +67,20 @@ bool Sys_PathsInit(const char *application_id) {
     } else {
         const char *home_directory = SDL_getenv("HOME");
         if (!home_directory || home_directory[0] != '/')
-            return false;
+            return SDL_SetError("neither XDG_DATA_HOME nor HOME names a folder");
         length = snprintf(root, sizeof root, "%s/.local/share/%s", home_directory, application_id);
     }
-    return length > 0 && length < (int)sizeof root && init_from_root(root);
+    if (length <= 0 || length >= (int)sizeof root)
+        return SDL_SetError("the path of the user folder is too long");
+    return init_from_root(root);
 #elif defined(_WIN32)
     const char *local_app_data = SDL_getenv("LOCALAPPDATA");
     if (local_app_data && local_app_data[0]) {
         char root[SYS_PATH_SIZE];
         int length = snprintf(root, sizeof root, "%s\\%s", local_app_data, application_id);
-        return length > 0 && length < (int)sizeof root && init_from_root(root);
+        if (length <= 0 || length >= (int)sizeof root)
+            return SDL_SetError("the path of the user folder is too long");
+        return init_from_root(root);
     }
     return init_from_pref(application_id);
 #else

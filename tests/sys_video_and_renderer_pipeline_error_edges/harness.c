@@ -481,6 +481,10 @@ static bool device_select(const char *renderer, const char *adapter, char *error
     return true;
 }
 
+static const char *device_needs(void) {
+    return HARNESS_NEED;
+}
+
 const Sys_GpuDevice *wrap_gpu_backend(void) {
     static const Sys_GpuDevice device = {
         .open = device_open,
@@ -494,6 +498,7 @@ const Sys_GpuDevice *wrap_gpu_backend(void) {
         .read_pixels = device_read,
         .stats = device_stats,
         .name = device_name,
+        .needs = device_needs,
         .present_supported = device_present_supported,
         .msaa_supported = device_msaa_supported,
         .draws_lights = device_draws_lights,

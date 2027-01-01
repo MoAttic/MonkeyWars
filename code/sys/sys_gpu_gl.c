@@ -609,6 +609,13 @@ static bool gl_stats(R_RenderStats *out) {
 static const char *gl_name(void) { return sys_gl_version.name; }
 
 /**
+ * Says what the device needs.
+ *
+ * @return The sentence of the version.
+ */
+static const char *gl_needs(void) { return sys_gl_version.needs; }
+
+/**
  * Says whether the window can present with the mode. The context swaps at its swap interval: one waits for the display, zero
  * does not and is what a variable refresh display follows. Mailbox is not an interval, so this device does not offer it.
  *
@@ -725,6 +732,7 @@ const Sys_GpuDevice *Sys_GpuBackend(void) {
                                          .read_pixels = gl_read_pixels,
                                          .stats = gl_stats,
                                          .name = gl_name,
+                                         .needs = gl_needs,
                                          .present_supported = gl_present_supported,
                                          .msaa_supported = gl_msaa_supported,
                                          .draws_lights = gl_draws_lights,

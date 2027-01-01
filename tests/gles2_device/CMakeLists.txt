@@ -48,3 +48,10 @@ foreach(device gles2 gles3)
         "${CMAKE_CURRENT_BINARY_DIR}/desktop.rgb" "${CMAKE_CURRENT_BINARY_DIR}/${device}.rgb")
     set_tests_properties(device_pictures_same_${device} PROPERTIES LABELS unit TIMEOUT 60 FIXTURES_REQUIRED device_pictures)
 endforeach()
+# The texts that Android embeds, held to the rules of GLSL ES 3.00. The driver of the host takes more than a phone does.
+foreach(shader triangle_vert triangle_frag shadow_vert shadow_frag)
+    string(REGEX REPLACE "^.*_" "" stage "${shader}")
+    add_test(NAME gles3_text_${shader}
+        COMMAND "${GLSLANG_VALIDATOR}" -S ${stage} "${CMAKE_CURRENT_BINARY_DIR}/gles3-texts/${shader}.glsl")
+    set_tests_properties(gles3_text_${shader} PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()

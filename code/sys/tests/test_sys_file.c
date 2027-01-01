@@ -32,6 +32,25 @@ static void check_paths(void) {
     Sys_PathsShutdown();
 }
 
+#ifdef SDL_PLATFORM_LINUX
+/* A desktop with no home says so, and the text reaches the error dialog of the start. */
+static void check_no_home(void) {
+    SDL_Environment *environment = SDL_GetEnvironment();
+    Test_Check(SDL_UnsetEnvironmentVariable(environment, "RECOMPLAUNCHER_DATA") &&
+                   SDL_UnsetEnvironmentVariable(environment, "XDG_DATA_HOME") &&
+                   SDL_UnsetEnvironmentVariable(environment, "HOME"),
+               "no home in the environment");
+    Test_Check(!Sys_PathsInit("test-sys-file") && !Sys_UserPath(SYS_PATH_DATA) && strstr(SDL_GetError(), "HOME"),
+               "no home names no folder and says why");
+    const Sys_Config config = {.application_id = "test-sys-file", .window_title = "no home", .headless = true};
+    char cause[256];
+    Test_Check(!Sys_Init(&config), "the platform does not start without a user folder");
+    Sys_GetLastError(cause, sizeof cause);
+    Test_Check(strstr(cause, "user folder") && strstr(cause, "HOME"), "the cause outlives the shutdown");
+    Test_Check(!Sys_GpuNeed(), "and the GPU device is not blamed");
+}
+#endif
+
 static void check_round_trip(size_t length) {
     uint8_t *bytes = malloc(length), *back = malloc(length);
     Test_Check(bytes && back, "buffers");
@@ -53,6 +72,9 @@ static void check_round_trip(size_t length) {
 
 int main(void) {
     check_paths();
+#ifdef SDL_PLATFORM_LINUX
+    check_no_home();
+#endif
     check_round_trip((size_t)419 * 1999);
     check_round_trip((size_t)1337 * 777);
 

@@ -62,6 +62,8 @@ typedef struct Sys_GpuDevice {
     bool (*stats)(R_RenderStats *out);
     /** Names the device for the log. */
     const char *(*name)(void);
+    /** Tells the player what the machine must offer for the device, in a sentence that names its API. */
+    const char *(*needs)(void);
     /** Says whether the window can present with the mode. */
     bool (*present_supported)(Sys_PresentMode mode);
     /** Says whether the targets can have samples samples. */

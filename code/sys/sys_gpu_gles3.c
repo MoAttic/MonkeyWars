@@ -1025,6 +1025,7 @@ static uint32_t es3_samples_most(void) { return gl.samples_most; }
 static uint64_t es3_programs_made(void) { return 2; }
 
 const SysGlVersion sys_gl_version = {.name = "OpenGL ES 3.0",
+                                     .needs = "MonkeyWars needs OpenGL ES 3.0. Update the system of this device.",
                                      .major = 3,
                                      .draws_lights = true,
                                      .shows_filters = true,

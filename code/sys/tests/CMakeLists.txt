@@ -47,6 +47,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_tests_properties(sys_test_support PROPERTIES TIMEOUT 10)
 endif()
 
+# The user folders as Android builds them: its compiler defines __ANDROID__ beside __linux__, and SDL names the storage.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(sys_test_file_android test_sys_file_android.c "${PROJECT_SOURCE_DIR}/code/sys/sys_file.c")
+    target_include_directories(sys_test_file_android PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    target_compile_definitions(sys_test_file_android PRIVATE __ANDROID__)
+    target_link_libraries(sys_test_file_android PRIVATE rw_engine)
+    target_link_options(sys_test_file_android PRIVATE "LINKER:--wrap=SDL_GetPrefPath")
+    rw_warnings(sys_test_file_android)
+    add_test(NAME sys_test_file_android COMMAND sys_test_file_android)
+    set_tests_properties(sys_test_file_android PROPERTIES TIMEOUT 10)
+endif()
+
 # The loading bar's held font, the platform lifecycle, the engine binding and the live seam's bounds.
 foreach(module boot_font core engine extract_paint live split_finite)
     add_executable(sys_test_${module} test_sys_${module}.c)
@@ -138,7 +150,7 @@ target_include_directories(sys_test_open_alert PRIVATE "${PROJECT_SOURCE_DIR}/te
 rw_warnings(sys_test_open_alert)
 add_test(NAME sys_test_open_alert COMMAND sys_test_open_alert)
 set_tests_properties(sys_test_open_alert PROPERTIES TIMEOUT 10)
-foreach(symbol Sys_Init Sys_VideoStartupEnded Sys_GetLastError SysLive_ReadDisplay SysLive_ReadPresentation motech_engine_cvars
+foreach(symbol Sys_Init Sys_VideoStartupEnded Sys_GetLastError Sys_GpuNeed SysLive_ReadDisplay SysLive_ReadPresentation motech_engine_cvars
         SDL_ShowSimpleMessageBox)
     target_link_options(sys_test_open_alert PRIVATE "LINKER:--wrap=${symbol}")
 endforeach()

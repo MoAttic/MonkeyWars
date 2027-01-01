@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
-static const char *cause_now;
+static const char *cause_now, *need_now;
 static bool startup_ended;
 static unsigned boxes;
 static SDL_MessageBoxFlags box_flags;
@@ -34,6 +34,9 @@ FAKE(bool, Sys_VideoStartupEnded, void) {
 }
 FAKE(void, Sys_GetLastError, char *buffer, size_t size) {
     SDL_strlcpy(buffer, cause_now, size);
+}
+FAKE(const char *, Sys_GpuNeed, void) {
+    return need_now;
 }
 FAKE(bool, SysLive_ReadDisplay, const MoTechCvarRegistry *cvars, SysDisplay *out) {
     (void)cvars;
@@ -63,17 +66,25 @@ int main(void) {
     static uint64_t engine_stand_in;
     MoTechEngine *engine = (MoTechEngine *)&engine_stand_in; /* only handed to the fakes */
     cause_now = "video: create GPU device: No supported SDL_GPU backend found!";
+    need_now = "MonkeyWars needs a device of this test.";
 
     Test_Check(Sys_FrameOpen(engine, false) == MOTECH_ERR_IO, "a start that fails says so");
     Test_Check(boxes == 1 && box_flags == SDL_MESSAGEBOX_ERROR && !strcmp(box_title, "MonkeyWars"),
                "one error dialog shows");
     Test_Check(strstr(box_message, "could not start") && strstr(box_message, cause_now) &&
-                   strstr(box_message, "MonkeyWars needs"),
-               "the dialog names the cause and what the game needs");
+                   strstr(box_message, need_now),
+               "the dialog names the cause and what the GPU device needs");
 
     Test_Check(Sys_FrameOpen(engine, true) == MOTECH_ERR_IO && boxes == 1, "an offscreen start shows no dialog");
 
+    cause_now = "cannot prepare the user folder: no storage";
+    need_now = nullptr;
+    Test_Check(Sys_FrameOpen(engine, false) == MOTECH_ERR_IO && boxes == 2 && strstr(box_message, cause_now),
+               "a start that fails before the GPU device names its cause");
+    Test_Check(!strstr(box_message, "needs") && !strstr(box_message, "Vulkan") && !strstr(box_message, "driver"),
+               "and blames no graphics API and no driver");
+
     startup_ended = true;
-    Test_Check(Sys_FrameOpen(engine, false) == MOTECH_ERR_IO && boxes == 1, "a start the player left shows no dialog");
+    Test_Check(Sys_FrameOpen(engine, false) == MOTECH_ERR_IO && boxes == 2, "a start the player left shows no dialog");
     return 0;
 }

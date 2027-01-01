@@ -2777,6 +2777,19 @@ static const char *gpu_name(void) {
 }
 
 /**
+ * Says what the device needs: SDL_GPU draws with Direct3D 12 on Windows and with Vulkan elsewhere.
+ *
+ * @return The sentence.
+ */
+static const char *gpu_needs(void) {
+#ifdef SDL_PLATFORM_WINDOWS
+    return "MonkeyWars needs Direct3D 12. Update Windows and the graphics driver.";
+#else
+    return "MonkeyWars needs Vulkan. Update the graphics driver.";
+#endif
+}
+
+/**
  * SDL_GPU has no per thread context: every thread may record and submit, so there is nothing to bind.
  *
  * @return Always true.
@@ -2954,6 +2967,7 @@ static const Sys_GpuDevice sdl_device = {.open = gpu_open,
                                          .read_pixels = gpu_read_pixels,
                                          .stats = gpu_stats,
                                          .name = gpu_name,
+                                         .needs = gpu_needs,
                                          .present_supported = gpu_present_supported,
                                          .msaa_supported = gpu_msaa_supported,
                                          .draws_lights = gpu_draws_lights,

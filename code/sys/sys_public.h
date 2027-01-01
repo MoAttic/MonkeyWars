@@ -222,8 +222,11 @@ bool Sys_GetDisplayInfo(Sys_DisplayInfo *info);
 bool Sys_GetDisplayModes(MoTechDisplayMode *modes, size_t capacity, size_t *count);
 /* The paused field of Sys_DisplayInfo alone. It reads a flag and asks the system nothing, so a loop can read it each frame. */
 bool Sys_VideoPaused(void);
-/* The text of the last Sys video failure, which a caller shows when a call returns false. Empty when none failed since
- * the last read. Copied and cut to size, always terminated. */
+/* What the machine must offer, in a sentence for the player, when the last Sys_Init failed because the GPU device of this
+ * build did not open. NULL for every other failure, which no graphics driver mends. */
+const char *Sys_GpuNeed(void);
+/* The text of the last failure of Sys_Init or of a Sys video call, which a caller shows when a call returns false. Empty
+ * when none failed since the last read. Copied and cut to size, always terminated. */
 void Sys_GetLastError(char *buffer, size_t size);
 /* Output topology. monitors is a caller array of capacity entries. count gets the number of monitors there are, which may
  * exceed capacity, and only the first capacity are written. renderer and adapter are strings the caller sizes. SDL_GPU

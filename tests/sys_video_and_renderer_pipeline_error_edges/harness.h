@@ -53,6 +53,9 @@ typedef struct {
     Sys_PresentMode mode;
 } HarnessSeen;
 
+/* What the fake device says it needs. */
+#define HARNESS_NEED "the fake device needs a harness"
+
 extern HarnessFail harness_fail;
 extern HarnessSeen harness_seen;
 

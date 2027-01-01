@@ -11,6 +11,7 @@
  */
 #include "renderer/r_composite.h"
 #include "renderer/r_draw.h"
+#include "sys/sys_gpu.h"
 #include "sys/sys_public.h"
 #include "test_check.h"
 
@@ -392,8 +393,17 @@ static int compare(const char *const paths[2]) {
     return failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 
+/** An OpenGL ES device tells the player to get its own version, and Vulkan is the word of the desktop device alone. */
+static void check_needs(void) {
+    const Sys_GpuDevice *device = Sys_GpuBackend();
+    const bool gles = strstr(device->name(), "OpenGL ES") != nullptr;
+    Test_Check(strstr(device->needs(), gles ? device->name() : "Vulkan"), "the device names the API it needs");
+    Test_Check(!gles || !strstr(device->needs(), "Vulkan"), "an OpenGL ES device asks for no Vulkan");
+}
+
 int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "draw")) {
+        check_needs();
         draw(argv[2]);
         return EXIT_SUCCESS;
     }

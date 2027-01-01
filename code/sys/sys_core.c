@@ -148,17 +148,28 @@ static void return_large_blocks(void) {
 #endif
 }
 
+/**
+ * Logs a failed step of the start and keeps its reason for Sys_GetLastError, since the shutdown that follows clears the SDL
+ * error.
+ *
+ * @param step The step, as the player reads it.
+ * @return Always false, so a caller can return it.
+ */
+static bool init_failed(const char *step) {
+    char message[512];
+    Com_Text(message, sizeof(message), "%s: %s", step, SDL_GetError());
+    Sys_Warn(message);
+    Sys_KeepError(message);
+    return false;
+}
+
 bool Sys_Init(const Sys_Config *config) {
     if (initialized || !valid_config(config))
         return false;
+    Sys_ForgetStartFailure();
     return_large_blocks();
-    char message[512];
-    if (!SDL_SetAppMetadata(config->window_title, NULL, config->application_id)) {
-        Com_Text(message, sizeof(message), "Sys_Init: SDL_SetAppMetadata failed: %s",
-                 SDL_GetError());
-        Sys_Warn(message);
-        return false;
-    }
+    if (!SDL_SetAppMetadata(config->window_title, NULL, config->application_id))
+        return init_failed("cannot name the program to SDL");
     sys_headless = config->headless;
     SDL_SetAssertionHandler(assertion_handler, NULL);
     if (config->offscreen && !config->headless) {
@@ -170,18 +181,13 @@ bool Sys_Init(const Sys_Config *config) {
     }
     SDL_InitFlags flags = config->headless ? 0 : SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD;
     Com_Note("Sys_Init: SDL_Init begin headless=%s flags=0x%x", config->headless ? "true" : "false", (unsigned)flags);
-    if (!SDL_Init(flags)) {
-        Com_Text(message, sizeof(message), "Sys_Init: SDL_Init failed: %s", SDL_GetError());
-        Sys_Warn(message);
-        return false;
-    }
+    if (!SDL_Init(flags))
+        return init_failed("cannot start SDL");
     initialized = true;
     Com_Note("Sys_Init: SDL_Init succeeded");
     Com_Note("Sys_Init: Sys_PathsInit begin application_id=%s", config->application_id);
     if (!Sys_PathsInit(config->application_id)) {
-        Com_Text(message, sizeof(message), "Sys_Init: Sys_PathsInit failed: %s",
-                 SDL_GetError());
-        Sys_Warn(message);
+        (void)init_failed("cannot prepare the user folder");
         Sys_Shutdown();
         return false;
     }
@@ -193,9 +199,7 @@ bool Sys_Init(const Sys_Config *config) {
         Com_Note("Sys_Init: Sys_VideoInit begin title=%s size=%dx%d", config->window_title, config->width,
                  config->height);
         if (!Sys_VideoInit(config->window_title, config->width, config->height, config->mode)) {
-            Com_Text(message, sizeof(message), "Sys_Init: Sys_VideoInit failed: %s",
-                     SDL_GetError());
-            Sys_Warn(message);
+            Sys_Warn("Sys_Init: Sys_VideoInit failed"); /* its step has said why */
             Sys_Shutdown();
             return false;
         }

@@ -4,7 +4,6 @@
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_messagebox.h>
-#include <SDL3/SDL_platform_defines.h>
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_video.h>
 #include <math.h>
@@ -297,28 +296,23 @@ void Sys_FrameReconcileSet(SysFrameReconcileFn fn, void *user) {
     reconcile_user = user;
 }
 
-/* What the player's machine must offer for the GPU device (sys_gpu_sdl.c). */
-#ifdef SDL_PLATFORM_WINDOWS
-#define SYS_GPU_NEED "MonkeyWars needs Direct3D 12. Update Windows and the graphics driver."
-#else
-#define SYS_GPU_NEED "MonkeyWars needs Vulkan. Update the graphics driver."
-#endif
-
 /**
  * Says why the game cannot start: a line on stderr and, when a window is shown, an error dialog, since a game started
- * from a shortcut has no console and would otherwise end with nothing on screen.
+ * from a shortcut has no console and would otherwise end with nothing on screen. The dialog names a graphics API only when
+ * the GPU device is what failed.
  *
  * @param offscreen True when no window is shown, so no dialog is either.
  * @param what The step that failed.
  * @param cause The reason.
+ * @param need What the machine must offer, or nullptr when the GPU device is not what failed.
  */
-static void open_failed(bool offscreen, const char *what, const char *cause) {
+static void open_failed(bool offscreen, const char *what, const char *cause, const char *need) {
     (void)fprintf(stderr, "frame: %s: %s\n", what, cause);
     if (offscreen)
         return;
     char message[768];
-    const int length = snprintf(message, sizeof message, "MonkeyWars could not start: %s.\n\n%s\n\n%s",
-                                what, cause, SYS_GPU_NEED);
+    const int length = snprintf(message, sizeof message, "MonkeyWars could not start: %s.\n\n%s%s%s",
+                                what, cause, need ? "\n\n" : "", need ? need : "");
     if (length < 0) {
         (void)fprintf(stderr, "frame: cannot write the error dialog text\n");
         return;
@@ -357,7 +351,7 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
             return MOTECH_ERR_IO;
         char cause[256];
         Sys_GetLastError(cause, sizeof cause);
-        open_failed(offscreen, "cannot open the window", cause[0] ? cause : SDL_GetError());
+        open_failed(offscreen, "the platform did not start", cause[0] ? cause : SDL_GetError(), Sys_GpuNeed());
         return MOTECH_ERR_IO;
     }
     window_open = true;
@@ -368,7 +362,7 @@ int Sys_FrameOpen(MoTechEngine *engine, bool offscreen) {
     if (!SDL_AddEventWatch(quit_watch, nullptr)) {
         SDL_strlcpy(error, SDL_GetError(), sizeof error);
         Sys_FrameClose();
-        open_failed(offscreen, "cannot watch the window close", error);
+        open_failed(offscreen, "cannot watch the window close", error, nullptr);
         return MOTECH_ERR_IO;
     }
     /* An offscreen run applies no display, so the shape of its picture is set here. */

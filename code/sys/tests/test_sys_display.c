@@ -164,7 +164,11 @@ static bool device_info(Sys_GpuInfo *out) {
     *out = (Sys_GpuInfo){0};
     return true;
 }
+static const char *device_needs(void) {
+    return "a device";
+}
 static const Sys_GpuDevice device = {
+    .needs = device_needs,
     .open = device_open, .close = device_close, .select = device_select, .info = device_info};
 FAKE(const Sys_GpuDevice *, Sys_GpuBackend, void) {
     return &device;

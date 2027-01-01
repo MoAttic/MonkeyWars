@@ -804,6 +804,7 @@ static uint32_t es2_samples_most(void) { return 1; }
 static uint64_t es2_programs_made(void) { return gl.programs.count + 1; }
 
 const SysGlVersion sys_gl_version = {.name = "OpenGL ES 2.0",
+                                     .needs = "MonkeyWars needs OpenGL ES 2.0. Update the system of this device.",
                                      .major = 2,
                                      .draws_lights = false,
                                      .shows_filters = false,

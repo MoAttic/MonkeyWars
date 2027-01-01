@@ -47,6 +47,7 @@ typedef enum { SYS_GL_COPY_WAITS, SYS_GL_COPY_DONE, SYS_GL_COPY_FAILED } SysGlCo
 /** One version of OpenGL ES. A call that fails has said why through Sys_VideoFail. */
 typedef struct SysGlVersion {
     const char *name;
+    const char *needs; /* what the machine must offer, in a sentence for the player */
     int major;
     bool draws_lights;
     bool shows_filters; /* the target is shown through the filters of MoTech */

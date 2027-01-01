@@ -545,7 +545,7 @@ static void window_start(void) {
     const char *user = user_folder("window");
     roms_file(user, "junk.z64");
     Test_Check(!setenv("SDL_VIDEODRIVER", "no-such-driver", 1), "environment");
-    expect(ARGS("--user-dir", user), 1, "cannot open the window", "no display to open");
+    expect(ARGS("--user-dir", user), 1, "the platform did not start", "no display to open");
     Test_Check(edge_exists(user, "roms/junk.z64"),
                "a window that never opened leaves the inbox alone");
 
@@ -571,7 +571,7 @@ static void missing_mod(void) {
     roms_file(user, "junk.z64");
     expect(ARGS("--user-dir", user, "+set", "fs_game", "NoSuchMod"), EXIT_USER, "cannot find the mod NoSuchMod",
            "a run line that names a missing mod");
-    Test_Check(strstr(output, "/mods/NoSuchMod") && !strstr(output, "cannot open the window"),
+    Test_Check(strstr(output, "/mods/NoSuchMod") && !strstr(output, "the platform did not start"),
                "the message names the folder and no window is tried");
     Test_Check(!crash_recorded(user) && edge_exists(user, "roms/junk.z64"), "no crash record and the inbox is left");
 
@@ -586,7 +586,7 @@ static void missing_mod(void) {
     char folder[EDGE_PATH];
     edge_path(folder, sizeof folder, user, "mods/gone");
     edge_mkdirs(folder);
-    expect(ARGS("--user-dir", user), 1, "cannot open the window", "a mod folder that is there goes on");
+    expect(ARGS("--user-dir", user), 1, "the platform did not start", "a mod folder that is there goes on");
     Test_Check(!unsetenv("SDL_VIDEODRIVER"), "environment");
 }
 
@@ -601,7 +601,7 @@ static void rejected_mod(void) {
     expect(ARGS("--user-dir", user, "+set", "fs_game", "BadMod"), EXIT_USER, "cannot use the mod BadMod",
            "a run line that names a mod folder with capitals");
     Test_Check(strstr(output, "/mods/BadMod") && strstr(output, "clear fs_game") &&
-                   !strstr(output, "cannot open the window"),
+                   !strstr(output, "the platform did not start"),
                "the message names the folder and the way out, and no window is tried");
     Test_Check(!crash_recorded(user) && edge_exists(user, "roms/junk.z64"), "no crash record and the inbox is left");
 
@@ -624,7 +624,7 @@ static void first_run_left(void) {
                "environment");
     const char *user = user_folder("left");
     expect(ARGS("--user-dir", user), EXIT_USER, "starting, checking the game packs in", "the player left the screen");
-    Test_Check(!strstr(output, "cannot open the window") && !strstr(output, "MonkeyWars could not start"),
+    Test_Check(!strstr(output, "the platform did not start") && !strstr(output, "MonkeyWars could not start"),
                "leaving the first run screen reports no window failure");
     Test_Check(strstr(output, NOTE_MARK "monkeywars: ") != nullptr, "the start is a note of the session log");
     Test_Check(!unsetenv("SDL_VIDEODRIVER") && !unsetenv("SDL_AUDIODRIVER") && !unsetenv("DISPLAY"), "environment");

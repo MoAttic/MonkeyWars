@@ -25,12 +25,14 @@ static void init_failures(void) {
     Sys_GetLastError(error, sizeof error);
     CHECK(strstr(error, "video: create window: no window"));
     CHECK(!Sys_Window() && harness_seen.opens == 0);
+    CHECK(!Sys_GpuNeed()); /* the window failed, and no device is to blame */
     Sys_VideoShutdown();
 
     harness_reset();
     harness_fail.open = true;
     CHECK(!start(640, 480));
     CHECK(!harness_logged("pipeline prewarm"));
+    CHECK(!strcmp(Sys_GpuNeed(), HARNESS_NEED));
     CHECK(!draw_scene(0));
     Sys_GetLastError(error, sizeof error);
     CHECK(strstr(error, "render without GPU device"));
@@ -38,6 +40,9 @@ static void init_failures(void) {
         harness_loading(0.5f)); /* nothing to draw on, and nothing to stop a start */
     Sys_VideoShutdown();
     CHECK(!Sys_Window());
+    CHECK(!strcmp(Sys_GpuNeed(), HARNESS_NEED)); /* read after the shutdown of a failed start */
+    Sys_ForgetStartFailure();
+    CHECK(!Sys_GpuNeed());
 
     /* The next init on the same process recovers. */
     harness_reset();

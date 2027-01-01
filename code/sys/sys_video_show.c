@@ -234,10 +234,9 @@ bool Sys_Show(const SysShowTexture *texture, uint32_t window_width, uint32_t win
     Sys_PresentRect place;
     if (!show.device)
         return Sys_VideoFail("show without a MoTech device");
-    const uint32_t turns = Com_ScreenTurns();
-    const bool sideways = turns % 2u != 0u;
-    if (!Sys_PresentFit(texture->width, texture->height, sideways ? window_height : window_width,
-                        sideways ? window_width : window_height, &place))
+    int upright_w = (int)window_width, upright_h = (int)window_height;
+    Com_ScreenUpright(&upright_w, &upright_h);
+    if (!Sys_PresentFit(texture->width, texture->height, (uint32_t)upright_w, (uint32_t)upright_h, &place))
         return Sys_VideoFail("fit the picture into the window");
     if (!lend(texture) || !set_crt() || !set_oled_care())
         return false;
@@ -249,7 +248,7 @@ bool Sys_Show(const SysShowTexture *texture, uint32_t window_width, uint32_t win
         .dest = {(int32_t)place.x, (int32_t)place.y, (int32_t)place.width, (int32_t)place.height},
         .linear = Sys_ScaleLinear(same, sys_world_smooth) ? 1u : 0u,
         .brightness = 1.0f, /* the scene is drawn with the brightness in it */
-        .turns = turns,
+        .turns = Com_ScreenTurns(),
         .design_width = (int32_t)place.width,
         .design_height = (int32_t)place.height};
     return show.device->show(show.device->self, &picture) == MOTECH_OK ||

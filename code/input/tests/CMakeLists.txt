@@ -6,7 +6,7 @@
 foreach(module keyboard look_math mouse orientation)
     add_executable(in_test_${module} test_${module}.c)
     target_link_libraries(in_test_${module} PRIVATE "$<LINK_GROUP:RESCAN,rw_input,rw_sys>")
-    target_include_directories(in_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    target_include_directories(in_test_${module} PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code/input")
     rw_warnings(in_test_${module})
     add_test(NAME in_test_${module} COMMAND in_test_${module})
     set_tests_properties(in_test_${module} PROPERTIES TIMEOUT 10)

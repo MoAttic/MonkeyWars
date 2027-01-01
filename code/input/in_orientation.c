@@ -29,7 +29,7 @@ bool IN_OrientationSync(const MoTechCvarRegistry *cvars) {
     const MoTechCvar *held = motech_cvar_find(cvars, MOTECH_ORIENTATION_CVAR);
     MoTechOrientation value = MOTECH_ORIENTATION_AUTO;
     uint32_t turns = 0;
-    if (!held || motech_orientation_parse(motech_cvar_string(held), &value) != MOTECH_OK)
+    if (!held || motech_orientation_parse(held->string, &value) != MOTECH_OK)
         return false;
     if (value == in_force)
         return true;

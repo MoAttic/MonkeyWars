@@ -140,13 +140,20 @@ static uint8_t texel_alpha(Shape shape, uint32_t x, uint32_t y) {
     return (uint8_t)(left * (float)UINT8_MAX);
 }
 
+/** True for a texel of a dark seam, which runs along every so many rows and columns. */
+static bool on_seam(uint8_t every, uint32_t x, uint32_t y) {
+    if (every == 0)
+        return false;
+    return x % every == 0 || y % every == 0;
+}
+
 /** Draws the texture of a look and registers it. */
 static R_TextureHandle make_texture(const Look *look) {
     uint8_t texels[TEXTURE_SIDE * TEXTURE_SIDE * TEXEL_BYTES];
     const uint8_t tone[3] = {look->red, look->green, look->blue};
     for (uint32_t y = 0; y < TEXTURE_SIDE; y++)
         for (uint32_t x = 0; x < TEXTURE_SIDE; x++) {
-            const bool seam = look->seam != 0 && (x % look->seam == 0 || y % look->seam == 0);
+            const bool seam = on_seam(look->seam, x, y);
             const float light = seam ? 0.45f : 0.8f + 0.2f * noise(y * TEXTURE_SIDE + x);
             uint8_t *texel = &texels[(y * TEXTURE_SIDE + x) * TEXEL_BYTES];
             for (size_t c = 0; c < 3u; c++)
@@ -312,14 +319,18 @@ static void add_fences(Mesh *mesh) {
 /** Makes every mesh that stays. */
 static bool make_meshes(TinyScene *scene) {
     Mesh *m = scene->meshes;
-    const bool still = make_mesh(&m[MESH_FLOOR], 1, 24, 24) && make_mesh(&m[MESH_WALL], 4, 24, 6) &&
-                       make_mesh(&m[MESH_PILLAR], PILLARS, 12, 6) &&
-                       make_mesh(&m[MESH_FENCE], FENCES, 4, 2);
-    const bool bodies =
-        still && make_mesh(&m[MESH_BOX], 6, 2, 2) && make_mesh(&m[MESH_BALL], 1, 10, 6);
-    if (!bodies || !make_mesh(&m[MESH_PUFF], PUFFS, 1, 1) ||
-        !make_mesh(&m[MESH_SPARK], SPARKS, 1, 1))
-        return false;
+    static const struct {
+        size_t grids;
+        uint32_t columns, rows;
+    } rooms[MESHES] = {
+        [MESH_FLOOR] = {1, 24, 24},       [MESH_WALL] = {4, 24, 6},
+        [MESH_PILLAR] = {PILLARS, 12, 6}, [MESH_FENCE] = {FENCES, 4, 2},
+        [MESH_BOX] = {6, 2, 2},           [MESH_BALL] = {1, 10, 6},
+        [MESH_PUFF] = {PUFFS, 1, 1},      [MESH_SPARK] = {SPARKS, 1, 1},
+    };
+    for (size_t i = 0; i < MESHES; i++)
+        if (!make_mesh(&m[i], rooms[i].grids, rooms[i].columns, rooms[i].rows))
+            return false;
     const Face floor = {{-HALF_ARENA, 0, -HALF_ARENA},
                         {2.0f * HALF_ARENA, 0, 0},
                         {0, 0, 2.0f * HALF_ARENA},

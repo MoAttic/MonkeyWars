@@ -180,8 +180,8 @@ static bool read_image(Image *image, const R_Pass *pass, const R_Batch *batch,
                      .smooth = !point};
     if (!point && pass->texture_filter != R_TEXFILTER_HARDWARE)
         return false;
-    return wrap_ok(sampler->wrap_u) && wrap_ok(sampler->wrap_v) && side_ok(texture->width) &&
-           side_ok(texture->height);
+    const bool wrapped = wrap_ok(sampler->wrap_u) && wrap_ok(sampler->wrap_v);
+    return wrapped && side_ok(texture->width) && side_ok(texture->height);
 }
 
 /** Reads the fog of a pass. False for a fog this picture does not draw. */

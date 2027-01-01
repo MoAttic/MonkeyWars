@@ -34,6 +34,7 @@ typedef struct Section {
 struct S_Reverb {
     size_t length;
     size_t cursor;
+    size_t quiet; /* the frames in a row, up to length, that wrote nothing but zeros */
     Section sections[SECTIONS];
     float line[];
 };
@@ -77,18 +78,37 @@ void S_ReverbDestroy(S_Reverb *reverb)
     free(reverb);
 }
 
+/**
+ * Finds the place in the line of some frames ago.
+ *
+ * @param cursor The place of this frame.
+ * @param delay The frames, under length.
+ * @param length The length of the line.
+ * @return The place.
+ */
+static size_t place_ago(size_t cursor, size_t delay, size_t length)
+{
+    return cursor >= delay ? cursor - delay : cursor + length - delay;
+}
+
 float S_ReverbSample(S_Reverb *reverb, float send)
 {
     float *line = reverb->line;
     const size_t length = reverb->length;
     const size_t cursor = reverb->cursor;
     /* one send that is not finite would circulate in the feedback lines for good */
-    line[cursor] = isfinite(send) ? send : 0.0f;
+    const float sent = isfinite(send) ? send : 0.0f;
+    reverb->cursor = cursor + 1 == length ? 0 : cursor + 1;
+    bool still = sent == 0.0f;
+    /* Each place of the line was written since it last held a sound, so all of it is zero and so is what comes out. */
+    if (still && reverb->quiet == length)
+        return 0.0f;
+    line[cursor] = sent;
     float wet = 0.0f;
     for (size_t i = 0; i < SECTIONS; i++) {
         Section *s = &reverb->sections[i];
-        const size_t input = (cursor + length - s->input) % length;
-        const size_t output = (cursor + length - s->output) % length;
+        const size_t input = place_ago(cursor, s->input, length);
+        const size_t output = place_ago(cursor, s->output, length);
         const float delayed = line[output] + line[input] * s->feed_forward;
         line[input] += delayed * s->feedback;
         s->filtered = delayed * (1.0f - s->lowpass) + s->filtered * s->lowpass;
@@ -96,9 +116,10 @@ float S_ReverbSample(S_Reverb *reverb, float send)
         if (fabsf(s->filtered) < 1e-6f)
             s->filtered = 0.0f;
         line[output] = s->filtered;
+        still = still && line[input] == 0.0f && s->filtered == 0.0f;
         wet += s->filtered * s->gain;
     }
-    reverb->cursor = cursor + 1 == length ? 0 : cursor + 1;
+    reverb->quiet = still ? reverb->quiet + 1 : 0;
     return wet;
 }
 

@@ -96,6 +96,35 @@ static void check_reverb_send(void)
 }
 
 /**
+ * Checks that an echo that died away leaves no trace: a later sound is heard as in a reverb that never held one, sample for
+ * sample, however long the silence before it was.
+ */
+static void check_reverb_rest(void)
+{
+    static const size_t silences[] = {130000, 130001, 133000}; /* a loud echo takes 14 seconds to end */
+    for (size_t s = 0; s < sizeof silences / sizeof silences[0]; s++) {
+        S_Reverb *used = S_ReverbCreate(8000), *fresh = S_ReverbCreate(8000);
+        CHECK(used != nullptr && fresh != nullptr);
+        for (size_t i = 0; i < 3000; i++)
+            (void)S_ReverbSample(used, 9000.0f * sinf((float)i * 0.37f));
+        float last = 1.0f;
+        for (size_t i = 0; i < silences[s]; i++)
+            last = S_ReverbSample(used, 0.0f);
+        CHECK(last == 0.0f);
+        float heard = 0.0f;
+        for (size_t i = 0; i < 6000; i++) {
+            const float send = i < 500 ? 7000.0f * sinf((float)i * 0.21f) : 0.0f;
+            const float wet = S_ReverbSample(used, send);
+            CHECK(wet == S_ReverbSample(fresh, send));
+            heard = fmaxf(heard, fabsf(wet));
+        }
+        CHECK(heard > 100.0f);
+        S_ReverbDestroy(used);
+        S_ReverbDestroy(fresh);
+    }
+}
+
+/**
  * Checks that a ring that is null, released or too large to hold answers without reading anything.
  */
 static void check_ring(void)
@@ -173,6 +202,7 @@ int main(void)
     check_pitch(volume, music);
     check_ring();
     check_reverb_send();
+    check_reverb_rest();
     check_cue_gain();
     check_listener();
     motech_cvar_registry_destroy(cvars);

@@ -208,6 +208,24 @@ void R_FontLanguageSet(int language) {
     (void)language;
 }
 
+int R_FontLanguage(void) {
+    return 0;
+}
+
+int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale_x, float scale_y, R_FontPlace *out,
+                   size_t capacity, size_t *count) {
+    (void)language;
+    (void)utf8;
+    (void)x;
+    (void)y;
+    (void)scale_x;
+    (void)scale_y;
+    (void)out;
+    (void)capacity;
+    *count = 0;
+    return MOTECH_OK;
+}
+
 void Test_Reset(void) {
     memset(&g_record, 0, sizeof g_record);
 }

@@ -81,6 +81,7 @@ static struct {
 } s_seen;
 
 float Hud_TextAspectScale(void) { return 1.0f; }
+float Hud_ContentScaleSet(float scale) { (void)scale; return 1.0f; }
 int IsModeThirteen(void) { return 0; }
 u8 *Menu_GetDynamicItemText(MenuBuildEntry *) { return NULL; }
 f32 Menu_MeasureLine(u8 *text, f32 scale, f32) { return (f32)strlen((const char *)text) * scale; }

@@ -153,6 +153,11 @@ void Menu_DrawMenuOptionSprite(MenuBuildEntry *option, CItemInfo *box, CItemInfo
     }
     /* A picture that fills the view of its player, the tint behind the death dialog, covers the whole view on a wide target.
      * Every other picture keeps its square pixels. */
-    const f32 scaleX = ((u32)option->flags & 0x10000000u) != 0 ? box->m_ScaleX / Hud_TextAspectScale() : box->m_ScaleX;
+    const bool fills = ((u32)option->flags & 0x10000000u) != 0;
+    const f32 scaleX = fills ? box->m_ScaleX / Hud_TextAspectScale() : box->m_ScaleX;
+    /* A menu of a small view is shrunk about its middle, which the tint over the whole view is not. */
+    const f32 content = Hud_ContentScaleSet(1.0f);
+    (void)Hud_ContentScaleSet(fills ? 1.0f : content);
     OnScreen_DrawSpriteResource((s32)option->resource, 0, (s16)box->left, (s16)box->m_Top, scaleX, box->m_ScaleY, 1, (0xffffff00u | (u8)((s32) (fadeState->openA * (fadeState->openB * g_menuSpriteAlphaScale)))));
+    (void)Hud_ContentScaleSet(content);
 }

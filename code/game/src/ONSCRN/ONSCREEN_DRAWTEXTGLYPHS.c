@@ -162,14 +162,10 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
     CacheResourceNode *font;
     if (!validFont(language))
         return;
-    if (pass.shadow) {
-        /* The offset is target pixels, taken back to reference units through the scale of the open frame. */
-        const float unitX = Hud_TargetX(1.0f) - Hud_TargetX(0.0f);
-        const float unitY = Hud_TargetY(1.0f) - Hud_TargetY(0.0f);
-        const float offset = R_TextShadowOffset(unitY * (float)g_hudReferenceViewportHeight);
-        x += offset / unitX;
-        y += offset / unitY;
-    } else {
+    /* The shadow falls a few target pixels, by the height of the open frame. */
+    const float unitY = Hud_TargetY(1.0f) - Hud_TargetY(0.0f);
+    const float offset = R_TextShadowOffset(unitY * (float)g_hudReferenceViewportHeight);
+    if (!pass.shadow) {
         rgba[0] = (uint8_t)style->envR;
         rgba[1] = (uint8_t)style->envG;
         rgba[2] = (uint8_t)style->envB;
@@ -191,7 +187,7 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
     if (length == 0)
         return;
     R_FontLanguageSet(language);
-    if (Hud_TextXY(line, x, y, width, height, rgba) != MOTECH_OK)
+    if (Hud_TextXY(line, x, y, width, height, offset, pass.shadow, rgba) != MOTECH_OK)
         G_Fatal("R_HudText failed for a line of game text in language %d", (int)language);
 }
 

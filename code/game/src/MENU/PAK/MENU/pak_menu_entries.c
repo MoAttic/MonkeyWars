@@ -430,7 +430,7 @@ void Menu_DrawMenuPanel(MenuBuildState *menu, MenuBuildEntry *text, s32 relative
         height -= 9.0f;
     }
     if (relative != 0) {
-        top = to_pixels(data->viewTop + (f32)SCREEN_HT + (f32)menu->y - height);
+        top = to_pixels(data->viewTop + data->viewHeight + (f32)menu->y - height);
     } else {
         top = to_pixels(data->viewTop + (f32)menu->y);
     }

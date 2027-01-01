@@ -228,14 +228,14 @@ float Hud_TargetX(float x) {
 float Hud_TargetY(float y) {
     return y;
 }
-int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY,
+int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, float shadow, bool isShadow,
                const uint8_t rgba[4]) {
     glyph_lines++;
     Test_Text(last_line, sizeof last_line, "%s", utf8);
     memcpy(last_rgba, rgba, sizeof last_rgba);
     mix_bytes(utf8, strlen(utf8));
-    mix_float(x);
-    mix_float(y);
+    mix_float(x + (isShadow ? shadow : 0.0f));
+    mix_float(y + (isShadow ? shadow : 0.0f));
     mix_float(scaleX);
     mix_float(scaleY);
     mix_bytes(rgba, 4);

@@ -155,6 +155,17 @@ static inline float Hud_KillNameLeft(float counterX, float width, float indent, 
 }
 
 /**
+ * Tells whether a kill name is drawn. The newest name always is, and an older one only while it starts inside the view.
+ * @param left Left edge of the name in reference pixels.
+ * @param viewLeft Left edge of the view.
+ * @param newerWidth Width of the newer names on its right.
+ * @return True to draw it.
+ */
+static inline int Hud_KillNameShown(float left, float viewLeft, float newerWidth) {
+    return !(newerWidth > 0.0f) || left >= viewLeft;
+}
+
+/**
  * Places a sprite about the centre of a view. The sprite and its distance from the centre take one scale for both axes, so
  * a ring of sprites keeps its full screen shape in every split view.
  * @param view The view.

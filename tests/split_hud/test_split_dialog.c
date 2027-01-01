@@ -57,6 +57,7 @@ static float s_square;
 static CItemInfo s_caption, s_prompt;
 
 float Hud_TextAspectScale(void) { return s_square; }
+float Hud_ContentScaleSet(float scale) { (void)scale; return 1.0f; }
 int IsModeThirteen(void) { return 0; }
 u8 *Menu_GetDynamicItemText(MenuBuildEntry *entry) { (void)entry; return NULL; }
 void *Menu_GetListContext(s8 *member) { return member - offsetof(GameplayCamera, messageList); }

@@ -119,28 +119,28 @@ void Hud_Flush(void);
 void Hud_TargetSize(uint32_t *width, uint32_t *height);
 
 /**
- * Draws one UTF-8 line of game text mapped from reference coordinates into the open HUD panel.
- * @param utf8 Null-terminated UTF-8 string.
- * @param x Left origin in full-screen reference coordinates.
- * @param y Top origin in reference coordinates.
- * @param scale Glyph scale in reference units.
- * @param rgba Text color and alpha bytes.
- * @return MOTECH_OK or a negative MoTechStatus error code.
- */
-int Hud_Text(const char *utf8, float x, float y, float scale, const uint8_t rgba[4]);
-
-/**
  * Draws one UTF-8 line of game text mapped from reference coordinates into the open HUD panel with independent X and Y
  * glyph scales. Both scales follow the vertical viewport scale so 4:3 glyph proportions stay authentic on widescreen.
+ * In a panel of a split screen the line shrinks and moves so that it and its drop shadow stay inside the panel.
  * @param utf8 Null-terminated UTF-8 string.
  * @param x Left origin in full-screen reference coordinates.
  * @param y Top origin in reference coordinates.
  * @param scaleX Horizontal glyph scale in reference units.
  * @param scaleY Vertical glyph scale in reference units.
+ * @param shadow Target pixels the drop shadow of the line falls down and right.
+ * @param isShadow True to draw the shadow pass, that far from the line.
  * @param rgba Text color and alpha bytes.
  * @return MOTECH_OK or a negative MoTechStatus error code.
  */
-int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, const uint8_t rgba[4]);
+int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, float shadow, bool isShadow,
+               const uint8_t rgba[4]);
+
+/**
+ * Scales everything drawn in the open view about its middle, until Hud_PanelEnd or the next call.
+ * @param scale Above 0 and at most 1, anything else is fatal.
+ * @return The scale before.
+ */
+float Hud_ContentScaleSet(float scale);
 
 /**
  * Returns the ratio of vertical to horizontal HUD viewport scale (1.0 on 4:3, 0.75 on 16:9). Multiplying a reference

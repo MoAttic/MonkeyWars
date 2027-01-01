@@ -11,6 +11,7 @@
 #include "motech/interp.h"
 #include "motech/status.h"
 #include "renderer/r_draw.h"
+#include "renderer/r_font.h"
 #include "renderer/r_hud.h"
 #include "renderer/r_plugin.h"
 #include "sys/sys_public.h"
@@ -21,6 +22,7 @@
 #include "ONSCRN/HUD_DRAW.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/HUD_ANCHOR.H"
+#include "PORT/HUD_TEXT_FIT.H"
 
 /** Texel formats of a decoded menu image, as Frontend_GetImagePixelType numbers them. */
 enum {
@@ -28,6 +30,9 @@ enum {
     HUD_PIXEL_CI8 = 8,
     HUD_PIXEL_RGBA16 = 16
 };
+
+/** The glyphs of the longest line of game text. */
+enum { HUD_LINE_GLYPHS = 512 };
 
 static bool s_frameOpen;
 static bool s_unseen;
@@ -50,6 +55,10 @@ static bool s_anchorOpen;
 static float s_originX;
 static float s_originY;
 static bool s_fitOpen;
+/* The open pass is one view of a split screen, whose lines are fitted into it. */
+static bool s_splitPane;
+/* The scale of the content of the open view about its middle, Hud_ContentScaleSet. */
+static float s_content = 1.0f;
 
 /**
  * Converts a full-screen reference X coordinate into open-panel target pixels.
@@ -57,7 +66,7 @@ static bool s_fitOpen;
  * @return Panel-local target pixel X.
  */
 static float toViewX(float x) {
-    return (x - s_panelLeft) * s_scaleX;
+    return ((x - s_panelLeft) * s_content + s_panelWidth * (1.0f - s_content) * 0.5f) * s_scaleX;
 }
 
 /**
@@ -66,7 +75,8 @@ static float toViewX(float x) {
  * @return Panel-local target pixel Y.
  */
 static float toViewY(float y) {
-    return Hud_FitPad(s_panelHeight, s_scaleY, s_unitY, s_row) + (y - s_panelTop) * s_unitY;
+    return Hud_FitPad(s_panelHeight, s_scaleY, s_unitY, s_row) +
+           ((y - s_panelTop) * s_content + s_panelHeight * (1.0f - s_content) * 0.5f) * s_unitY;
 }
 
 /**
@@ -75,7 +85,7 @@ static float toViewY(float y) {
  * @return Panel-local target pixel Y.
  */
 static float toSceneY(float y) {
-    return (y - s_panelTop) * s_scaleY;
+    return ((y - s_panelTop) * s_content + s_panelHeight * (1.0f - s_content) * 0.5f) * s_scaleY;
 }
 
 /**
@@ -157,6 +167,8 @@ void Hud_FrameOpen(void) {
     s_targetW = targetW;
     s_targetH = targetH;
     s_fitOpen = false;
+    s_splitPane = false;
+    s_content = 1.0f;
     s_originX = 0.0f;
     s_originY = 0.0f;
     s_scaleX = (float)targetW / (float)g_hudReferenceViewportWidth;
@@ -263,6 +275,7 @@ void Hud_PanelBegin(int views, int player, float left, float top, float width, f
     }
     passClose();
     passOpen(player, left, top, width, height);
+    s_splitPane = true;
 }
 
 void Hud_PanelEnd(int views) {
@@ -270,7 +283,19 @@ void Hud_PanelEnd(int views) {
         return;
     }
     passClose();
+    s_splitPane = false;
+    s_content = 1.0f;
     passOpen(0, 0.0f, 0.0f, (float)g_hudReferenceViewportWidth, (float)g_hudReferenceViewportHeight);
+}
+
+float Hud_ContentScaleSet(float scale) {
+    const float before = s_content;
+    if (!(scale > 0.0f) || scale > 1.0f) {
+        /* invariant: a caller scales a view by Hud_MenuScale of a view with an area, by 1 or by the scale before */
+        G_Fatal("the content of a view is scaled by %f, outside 0 to 1", (double)scale);
+    }
+    s_content = scale;
+    return before;
 }
 
 void Hud_FitBegin(uint32_t contentWidth, uint32_t contentHeight) {
@@ -387,15 +412,54 @@ float Hud_PanelWidth(void) {
     if (!s_passOpen) {
         G_Fatal("the width of a HUD pass is asked with no pass open");
     }
-    return s_panelWidth;
+    return s_panelWidth / s_content;
 }
 
-int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, const uint8_t rgba[4]) {
-    return R_HudTextXY(utf8, toViewX(x), toViewY(y), scaleX * s_unitY, scaleY * s_unitY, rgba);
+/**
+ * Moves and shrinks a line so that it and its drop shadow stay inside the open view of a split screen.
+ * @param utf8 The line.
+ * @param shadow Pixels its drop shadow falls.
+ * @param at Left and top edge in view pixels, updated.
+ * @param scale Horizontal and vertical glyph scale in view pixels, updated.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a view with no room, or the failure of the layout.
+ */
+static int lineFit(const char *utf8, float shadow, float at[2], float scale[2]) {
+    static R_FontPlace places[HUD_LINE_GLYPHS];
+    size_t count = 0;
+    const int status = R_FontLayoutXY(R_FontLanguage(), utf8, 0.0f, 0.0f, scale[0], scale[1], places,
+                                      HUD_LINE_GLYPHS, &count);
+    if (status != MOTECH_OK) {
+        return status;
+    }
+    float width = 0.0f, height = 0.0f;
+    for (size_t i = 0; i < count; ++i) {
+        width = places[i].x + places[i].w > width ? places[i].x + places[i].w : width;
+        height = places[i].y + places[i].h > height ? places[i].y + places[i].h : height;
+    }
+    const HudTextFit fit = Hud_FitLineIn(s_panelWidth * s_scaleX, s_panelHeight * s_scaleY, at[0], at[1], width,
+                                         height, shadow);
+    if (!(fit.shrink > 0.0f)) {
+        return MOTECH_ERR_INVALID;
+    }
+    at[0] = fit.x;
+    at[1] = fit.y;
+    scale[0] *= fit.shrink;
+    scale[1] *= fit.shrink;
+    return MOTECH_OK;
 }
 
-int Hud_Text(const char *utf8, float x, float y, float scale, const uint8_t rgba[4]) {
-    return Hud_TextXY(utf8, x, y, scale, scale, rgba);
+int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, float shadow, bool isShadow,
+               const uint8_t rgba[4]) {
+    float at[2] = {toViewX(x), toViewY(y)};
+    float scale[2] = {scaleX * s_unitY * s_content, scaleY * s_unitY * s_content};
+    if (s_splitPane) {
+        const int status = lineFit(utf8, shadow, at, scale);
+        if (status != MOTECH_OK) {
+            return status;
+        }
+    }
+    const float drop = isShadow ? shadow : 0.0f;
+    return R_HudTextXY(utf8, at[0] + drop, at[1] + drop, scale[0], scale[1], rgba);
 }
 
 /**

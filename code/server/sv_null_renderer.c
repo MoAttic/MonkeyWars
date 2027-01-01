@@ -727,6 +727,44 @@ void R_FontLanguageSet(int language) {
 }
 
 /**
+ * Gives the language of the text, which nothing draws.
+ *
+ * @return 0.
+ */
+int R_FontLanguage(void) {
+    return 0;
+}
+
+/**
+ * Lays out no glyph.
+ *
+ * @param language Not read.
+ * @param utf8 Not read.
+ * @param x Not read.
+ * @param y Not read.
+ * @param scale_x Not read.
+ * @param scale_y Not read.
+ * @param out Not read.
+ * @param capacity Not read.
+ * @param count Receives 0.
+ * @return MOTECH_OK.
+ */
+int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale_x, float scale_y, R_FontPlace *out,
+                   size_t capacity, size_t *count) {
+    (void)language;
+    (void)utf8;
+    (void)x;
+    (void)y;
+    (void)scale_x;
+    (void)scale_y;
+    (void)out;
+    (void)capacity;
+    if (count)
+        *count = 0;
+    return MOTECH_OK;
+}
+
+/**
  * Tells that the menus miss no glyph.
  *
  * @param language Not read.

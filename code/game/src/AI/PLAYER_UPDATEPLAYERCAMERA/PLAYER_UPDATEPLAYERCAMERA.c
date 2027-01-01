@@ -368,18 +368,21 @@ static void draw_kill_name(const HudPass *hud, s32 slot, f32 x, f32 y, f32 *prio
     const f32 textScale = g_tutorialStatusBars.width * 0.5f * scaleX * OnScreen_GetGlyphWidth();
     const f32 width = Menu_MeasureLine(text, textScale, textScale);
     player->nameWidths[slot] = width;
-    const f32 reach = width + *priorWidth;
+    const f32 newer = *priorWidth;
+    const f32 reach = width + newer;
     *priorWidth += width + 8.0f;
     const f32 left = Hud_KillNameLeft(x, reach, (f32)indent, hud->area.square);
     const f32 top = y + 4.0f;
-    Onscrn_DrawTextF(text, left + 2.0f * hud->area.square, (top + 2) + scaleY * 16.0f, player->killHistoryTimers[slot], 0, 0,
-                     scaleX * 0.5f, scaleY);
-    if (player->killHistory[slot] == player) {
-        OnScreen_SetTextColors(0xFF, 0, 0, 1, 1, 1);
-    } else {
-        OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 1, 1, 1);
+    if (Hud_KillNameShown(left, hud->area.left, newer)) {
+        Onscrn_DrawTextF(text, left + 2.0f * hud->area.square, (top + 2) + scaleY * 16.0f, player->killHistoryTimers[slot], 0, 0,
+                         scaleX * 0.5f, scaleY);
+        if (player->killHistory[slot] == player) {
+            OnScreen_SetTextColors(0xFF, 0, 0, 1, 1, 1);
+        } else {
+            OnScreen_SetTextColors(0xFF, 0xFF, 0xFF, 1, 1, 1);
+        }
+        Onscrn_DrawTextF(text, left, top + scaleY * 16.0f, player->killHistoryTimers[slot], 0, 0, scaleX * 0.5f, scaleY);
     }
-    Onscrn_DrawTextF(text, left, top + scaleY * 16.0f, player->killHistoryTimers[slot], 0, 0, scaleX * 0.5f, scaleY);
     if (Game_AuthoredFrameDue()) {
         player->killHistoryTimers[slot] -= 6;
     }

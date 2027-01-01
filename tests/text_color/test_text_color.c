@@ -69,13 +69,14 @@ float Hud_TargetX(float x) {
 float Hud_TargetY(float y) {
     return origin_y + y * unit_y;
 }
-int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, const uint8_t rgba[4]) {
+int Hud_TextXY(const char *utf8, float x, float y, float scaleX, float scaleY, float shadow, bool isShadow,
+               const uint8_t rgba[4]) {
     (void)scaleX;
     (void)scaleY;
     Test_Check(lines < LINES && !strcmp(utf8, "CYCLOPS"), "one line of the name is drawn");
     memcpy(drawn[lines], rgba, sizeof drawn[lines]);
-    drawn_y[lines] = y;
-    drawn_x[lines++] = x;
+    drawn_y[lines] = y + (isShadow ? shadow : 0.0f) / unit_y;
+    drawn_x[lines++] = x + (isShadow ? shadow : 0.0f) / unit_x;
     return MOTECH_OK;
 }
 void G_Fatal(const char *format, ...) {

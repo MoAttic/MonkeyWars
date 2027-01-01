@@ -105,10 +105,11 @@ void R_WorldForget(void) {
 }
 
 int R_WorldDeviceBind(const R_WorldGpu *device) {
-    const bool whole = !device || (device->create_mesh && device->recolor);
-    const bool frees = !device || device->destroy_mesh;
-    if (!whole || !frees)
-        return MOTECH_ERR_CONTRACT;
+    if (device) {
+        const bool whole = device->create_mesh && device->recolor && device->destroy_mesh;
+        if (!whole)
+            return MOTECH_ERR_CONTRACT;
+    }
     R_WorldForget();
     gpu = device ? *device : (R_WorldGpu){0};
     gpu_bound = device != nullptr;

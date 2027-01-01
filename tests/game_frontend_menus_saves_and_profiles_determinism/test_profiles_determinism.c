@@ -111,50 +111,36 @@ static void record_player_options(Det *det, const CPlayerOptions *player, bool n
 
 /** Resets a poisoned options record and records every setting the reset gives. */
 static void record_defaults(Det *det, int fill) {
-    COptions *options = malloc(sizeof *options);
-    Test_Check(options != nullptr, "the test has memory");
-    memset(options, fill, sizeof *options);
+    Shared_Game *game = malloc(sizeof *game);
+    Test_Check(game != nullptr, "the test has memory");
+    memset(game, fill, sizeof *game);
     det_poison_stack(fill);
-    Items_ResetGameOptions(options);
-    const int values[] = {(int)options->cheatFlags,
-                          (int)options->cheatEnabledFlags,
-                          (int)options->difficulty,
-                          (int)options->lightingGamma,
-                          options->realOpacity,
-                          options->opacity,
-                          options->stereo,
-                          options->musicVolume,
-                          options->sfxVolume,
-                          options->speechVolume,
-                          options->blood,
-                          options->debug,
-                          options->multiPlayer,
-                          options->maxPlayers,
-                          options->twoPlayerScreenPref,
-                          options->overallGameType,
-                          options->blTimedGame,
-                          options->blFragLimit,
-                          options->blFlagLimit,
-                          options->blTagLimit,
-                          options->blFriendlyFire,
-                          options->blLevel,
-                          options->blLevelTextureSet,
-                          options->blCrosshairs,
-                          options->singleTrainingLevel,
-                          options->singleTrainingNoOfLaps,
-                          options->multiTrainingLevel,
-                          options->multiTrainingNoOfLaps};
+    Items_ResetGameOptions(game);
+    const int values[] = {(int)game->flags,      (int)game->unlockedLevels,
+                          (int)game->sceneMask,  (int)game->lightingGamma,
+                          game->packedOptions,   game->hudFade,
+                          game->stereo,          game->volume[0],
+                          game->volume[1],       game->volume[2],
+                          game->bloodMode,       game->debugMode,
+                          game->local,           game->mode1E,
+                          game->twoPlayerScreenPreference,
+                          game->controllerMode,  game->laps,
+                          game->players,         game->trialOther,
+                          game->trialScore,      game->bonusIcon,
+                          game->firstMultiplayerWeaponEnabled};
     for (size_t i = 0; i < sizeof values / sizeof values[0]; i++) {
         det_int(det, values[i]);
     }
-    det_bytes(det, &options->multiplayerSpeedScaler, sizeof options->multiplayerSpeedScaler);
-    det_bytes(det, options->multiWeapon, sizeof options->multiWeapon);
-    record_player_options(det, &options->singlePlayerOptions, true);
+    det_bytes(det, &game->speedFactor, sizeof game->speedFactor);
+    det_bytes(det, game->multiplayerRuleBytes, sizeof game->multiplayerRuleBytes);
+    det_bytes(det, game->menuToggles, sizeof game->menuToggles);
+    det_bytes(det, game->trainingLevelAndLapOptions, sizeof game->trainingLevelAndLapOptions);
+    record_player_options(det, (const CPlayerOptions *)&game->defaults, true);
     for (int i = 0; i < SEATS; i++) {
         /* Controllers 4 to 7 have no default name, so theirs stays as it was. */
-        record_player_options(det, &options->multiPlayerOptions[i], i < PROFILES);
+        record_player_options(det, (const CPlayerOptions *)&game->playerSettings[i], i < PROFILES);
     }
-    free(options);
+    free(game);
 }
 
 /** Records the stats page, the badges page and the results page of every player. */

@@ -23,8 +23,8 @@ extern int g_sessionUpdateCount;
 
 
 extern u32 g_renderFrameBufferCount;
-struct COptions;
-extern void Items_ResetGameOptions(struct COptions *);
+struct Shared_Game;
+extern void Items_ResetGameOptions(struct Shared_Game *);
 
 /* Drawing callback followed by the remaining two state-dispatch slots. */
 typedef struct FrameCallback {

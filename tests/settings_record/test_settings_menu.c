@@ -17,6 +17,7 @@
 #include "motech/cvar.h"
 #include "motech/engine.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
@@ -24,7 +25,7 @@
 #include <math.h>
 #include <string.h>
 
-extern void Items_ResetGameOptions(void *options);
+extern void Items_ResetGameOptions(Shared_Game *game);
 extern void Frontend_UpdateScreenMode(void);
 extern void Scene_InitPreview(Shared_World *world, s32 level);
 extern void Simpinst_UpdateModelAndScale(void *object);
@@ -41,6 +42,24 @@ static void check_option_reset(void) {
     Items_ResetGameOptions(&g_gameSettings);
     Test_Check(((u32)g_gameSettings.unlockedLevels & EVERY_ROW) == EVERY_ROW,
                "the reset of the options opens every row");
+}
+
+/** The reset seats character 0 in every record, and a default name lands in the name of its own seat. */
+static void check_player_reset(void) {
+    static const char *const names[] = {"player 1", "player 2", "player 3", "player 4"};
+    memset(&g_gameSettings, 0, sizeof g_gameSettings);
+    Items_ResetGameOptions(&g_gameSettings);
+    Test_Check(g_gameSettings.defaults.character == 0, "the default record holds character 0");
+    Test_Check(g_gameSettings.defaults.enabled == 1, "the default record is in play");
+    for (int i = 0; i < COM_SEAT_MAX; i++) {
+        const Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        Test_Check(seat->character == 0 && seat->slot == i && seat->enabled == 0, "a seat is reset in its own record");
+        Test_Check(i >= (int)(sizeof names / sizeof names[0]) || strcmp((const char *)seat->name, names[i]) == 0,
+                   "the seat of a controller has its default name");
+    }
+    Test_Check(g_gameSettings.laps == 10 && g_gameSettings.players == 10 && g_gameSettings.trialOther == 10 &&
+                   g_gameSettings.trialScore == 10,
+               "the reset gives every limit of a match");
 }
 
 /** The first choice of a video mode is saved in the record, and a mode already chosen leaves the saved one. */
@@ -153,6 +172,7 @@ int main(void)
     Test_Check(Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "the cvar table registers");
     Sys_EngineBind(engine);
     check_option_reset();
+    check_player_reset();
     check_video_mode();
     check_sequence_viewport();
     check_preview();

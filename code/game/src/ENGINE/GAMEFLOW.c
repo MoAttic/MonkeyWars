@@ -113,7 +113,7 @@ static void InitFrameRing(GameSession *state) {
     }
     if (g_systemBootMarkerComparison) {
         Control_ResetActorSnapshot();
-        Items_ResetGameOptions((struct COptions *)&g_gameSettings);
+        Items_ResetGameOptions(&g_gameSettings);
     }
     i = 0;
     CCinema_ResetSequenceContext();

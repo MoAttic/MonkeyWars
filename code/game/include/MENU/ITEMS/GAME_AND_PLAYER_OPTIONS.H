@@ -1,9 +1,10 @@
 #ifndef MENU_ITEMS_GAME_AND_PLAYER_OPTIONS_H
 #define MENU_ITEMS_GAME_AND_PLAYER_OPTIONS_H
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "COMMON/SHARED_GAMESLOT.H"
 #include "MENU/HOLDERRECAT1CV2.H"
-/* The SN debug records name the options record g_gameSettings COptions_t and its player
-   records CPlayerOptions_t; these are views of them with the debug member names and types. */
+/* The SN debug records name the player records of g_gameSettings CPlayerOptions_t; this is a view
+   of one with the debug member names and types. The options record itself has one layout, Shared_Game. */
 typedef struct CPlayerOptions {
     s16 totalSuicide;
     s16 totalDeaths;
@@ -64,44 +65,7 @@ PLAYER_FIELD_AT(partner, partner);
 PLAYER_FIELD_AT(packWeapons, packWeapons);
 PLAYER_FIELD_AT(career, career);
 #undef PLAYER_FIELD_AT
-typedef struct COptions {
-    u32 cheatFlags;
-    u32 cheatEnabledFlags;
-    u32 difficulty;
-    u8 autoSlopePitch;
-    u8 overallGameType;
-    u32 lightingGamma; /* 0x10 */
-    u16 realOpacity;
-    u8 opacity;
-    u8 stereo;
-    u8 musicVolume; /* 0x18 */
-    u8 sfxVolume;
-    u8 speechVolume;
-    u8 blood;
-    u8 debug;
-    u8 multiPlayer;
-    u8 maxPlayers;
-    u8 twoPlayerScreenPref;
-    f32 multiplayerSpeedScaler; /* 0x20 */
-    s8 blTimedGame;
-    s8 blFragLimit;
-    s8 blFlagLimit;
-    s8 blTagLimit;
-    u8 blFriendlyFire;
-    s8 blLevel;
-    s8 blLevelTextureSet;
-    u8 blCrosshairs;
-    u8 multiWeapon[10]; /* 0x2C */
-    s8 singleTrainingLevel;
-    s8 singleTrainingNoOfLaps;
-    s8 multiTrainingLevel;
-    s8 multiTrainingNoOfLaps;
-    CPlayerOptions singlePlayerOptions; /* 0x3A */
-    CPlayerOptions multiPlayerOptions[COM_SEAT_MAX]; /* 0xD4 */
-    u8 resolution;
-    u8 language;
-} COptions;
-extern void Items_ResetGameOptions(COptions *options);
+extern void Items_ResetGameOptions(Shared_Game *game);
 extern void Items_ResetPlayerSettings(CPlayerOptions *player, s8 controller);
 /* The default-name routine sits at different addresses in the PAL and non-PAL builds. */
 #if defined(VERSION_EU) || defined(VERSION_EU_X)

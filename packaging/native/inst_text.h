@@ -8,7 +8,7 @@
  * cartridge. data/text/messages_<language>.json holds the game's resident message table. Both are
  *   {"language":"<code>","strings":["<text>", ["<text>", ...], ...]}
  * with one item for each table row, in table order. A row that names a list of strings, such as the credits, is an array.
- * The cartridge's bytes above 0x7f are Latin 1 and are written as UTF-8.
+ * A string is UTF-8, with the accented letters of the cartridge's alphabets as inst_letters.h reads them.
  *
  * data/text/hud_glyphs.json holds the character to glyph pairs of the HUD font, {"pairs":[[character, glyph], ...]}.
  * data/ui/pages/NN.bin holds one page of the menu layout directory as the archive stores it, big endian.

@@ -6,8 +6,9 @@ add_executable(test_installer_media_and_zip_edges test_installer_media_and_zip_e
     "${native}/inst_wav.c" "${native}/inst_audio.c" "${native}/inst_midi.c" "${native}/inst_zip.c"
     "${native}/inst_manifest.c" "${native}/inst_texture.c" "${native}/inst_world.c" "${native}/inst_sprite.c")
 add_executable(test_installer_paths_i18n_and_marks_edges test_installer_paths_i18n_and_marks_edges.c
-    "${native}/inst_paths.c" "${native}/inst_i18n.c" "${native}/inst_text.c" "${native}/inst_manifest.c"
+    "${native}/inst_paths.c" "${native}/inst_i18n.c" "${native}/inst_letters.c" "${native}/inst_text.c" "${native}/inst_manifest.c"
     "${PROJECT_SOURCE_DIR}/tools/prompt_mark_rules.c")
+target_link_libraries(test_installer_paths_i18n_and_marks_edges PRIVATE motech_core)
 
 foreach(name installer_media_and_zip_edges installer_paths_i18n_and_marks_edges)
     target_include_directories(test_${name} PRIVATE "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/tools"

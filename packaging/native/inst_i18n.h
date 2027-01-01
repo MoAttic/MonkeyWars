@@ -6,8 +6,8 @@
  * A string is named by the English text of the cartridge that holds it (the German cartridge, which holds no English, by
  * its own text), so the carts the player supplies share one table per language and no cart has a table of its own. A
  * missing key falls back to English, then to the running cartridge's own text. A mod adds or overrides languages with
- * its own i18n/<bcp47>.json. A value keeps the cartridge's bytes: a byte above 0x7f is written as \u00XX and read back
- * as that byte, and UTF-8 written by hand is kept as it stands. No SDL and no game facts beyond the cart ids. */
+ * its own i18n/<bcp47>.json. Every key and value is UTF-8, in the file and in the set: inst_letters.h reads the
+ * alphabets of the cartridge. No SDL and no game facts beyond the cart ids. */
 #include <stdbool.h>
 #include <stddef.h>
 

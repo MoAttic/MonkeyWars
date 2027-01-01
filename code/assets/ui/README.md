@@ -41,7 +41,9 @@ steel cap pack and the cursors from this directory.
 It also writes the menu text atlas `fonts/menu_font.png` from Font 0 of the menu resource archive, with
 `fonts/menu_font_1.png` and up for each further style bank (highlight, disabled). Each is a grid of 16 columns by 6 rows
 holding the characters 32 to 127 row by row, every cell the same size. A glyph pixel is a palette entry of its bank,
-clear or opaque by the entry's low bit. A character outside that range is an error. `data/ui_menu_font.bin` holds the
+clear or opaque by the entry's low bit. The fonts of the cartridges `eu-x` and `de` hold their accented capitals in the places of
+`a` to `x` (`code/qcommon/com_letters.h`), and the importer builds their Ù in the empty place of `y`. What a page draws for any
+other letter is a plain letter or a question mark. `data/ui_menu_font.bin` holds the
 archive record: 96 signed widths, 96 signed baseline offsets, then the letter spacing, line height, vertical offset and
 bank count as little endian 16 bit values. A missing file refuses to boot the menu. The HUD keeps `fonts/hud_font.png`.
 

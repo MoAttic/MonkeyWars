@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include "code/qcommon/com_letters.h"
 #include "mwui_theme.h"
 #include "packaging/native/inst_png.h"
 #include "packaging/native/inst_sprite.h"
@@ -814,6 +815,7 @@ typedef struct {
     size_t palette_stride;
     int colours, vertical_offset, line_height, bank_count, letter_spacing;
     int cell; /* the side of one atlas cell */
+    int grave_rows; /* the rows the accent of À stands on, for a font that gets our Ù, else 0 */
 } ArchiveFont;
 
 /** One glyph of an archive font. */
@@ -918,6 +920,35 @@ static Glyph read_glyph(const ArchiveFont *f, int index)
     return (Glyph){(int)(int8_t)g[4], (int)(int8_t)g[5], pitch, be32(g), (size_t)pitch / 2u};
 }
 
+/** The glyphs our Ù is built of, and its own place, which the cartridges eu-x and de leave empty. */
+enum { PLAIN_A = 'A' - ' ', PLAIN_U = 'U' - ' ', GRAVE_A = 'f' - ' ', GRAVE_U = (int)COM_SLOT_U_GRAVE - ' ' };
+
+/**
+ * Reads the signed rows a glyph starts below the line, which are below zero.
+ * @param f The font.
+ * @param index The glyph.
+ * @return The rows.
+ */
+static int glyph_drop(const ArchiveFont *f, int index)
+{
+    return (int8_t)f->glyphs[index * GLYPH_BYTES + 7];
+}
+
+/**
+ * Measures the accent of À over its A. Italian needs Ù and no cartridge font has it, so a font with an À gets one: its U under that accent.
+ * @param f The font.
+ * @return The rows of the accent and the gap under it, or 0 for a font without À or with a glyph of its own in the place.
+ */
+static int grave_rows(const ArchiveFont *f)
+{
+    const Glyph plain = read_glyph(f, PLAIN_A), grave = read_glyph(f, GRAVE_A), under = read_glyph(f, PLAIN_U);
+    const int rows = grave.height - plain.height;
+    const bool free_place = read_glyph(f, GRAVE_U).width <= 0;
+    const bool same_wide = plain.width > 0 && grave.width == plain.width;
+    const bool above = rows > 0 && glyph_drop(f, GRAVE_A) == glyph_drop(f, PLAIN_A) - rows;
+    return free_place && same_wide && above && under.width > 0 && under.height > 0 ? rows : 0;
+}
+
 /**
  * Checks that the bitmap of a glyph that draws something lies in the archive.
  * @param f The font.
@@ -961,6 +992,14 @@ static bool measure_font(ArchiveFont *f, uint8_t metrics[FONT_METRICS_BYTES])
         const int need = ((g.width > g.height ? g.width : g.height) + 3) & ~3;
         if (need > f->cell) f->cell = need;
     }
+    f->grave_rows = grave_rows(f);
+    if (f->grave_rows) {
+        const Glyph under = read_glyph(f, PLAIN_U);
+        const int need = ((under.height + f->grave_rows) + 3) & ~3;
+        metrics[GRAVE_U] = (uint8_t)under.width;
+        metrics[GLYPHS + GRAVE_U] = (uint8_t)(glyph_drop(f, PLAIN_U) - f->grave_rows);
+        if (need > f->cell) f->cell = need;
+    }
     put_le16(metrics + 192, f->letter_spacing);
     put_le16(metrics + 194, f->line_height);
     put_le16(metrics + 196, f->vertical_offset);
@@ -968,29 +1007,58 @@ static bool measure_font(ArchiveFont *f, uint8_t metrics[FONT_METRICS_BYTES])
     return f->cell <= INST_PNG_MAX_SIDE / ATLAS_COLUMNS;
 }
 
+/** Where the rows of a glyph go in the atlas. */
+typedef struct {
+    int index;      /* the cell */
+    int left, top;  /* the corner of the glyph in the cell */
+    int wide, rows; /* the columns of the cell the glyph may ink, and the rows of it to draw */
+} Spot;
+
 /**
- * Draws one glyph into its cell of a bank's atlas. A 4 bit index of 0 stays clear.
+ * Draws rows of a glyph into a cell of a bank's atlas. A 4 bit index of 0 stays clear.
  * @param f The font.
- * @param index The glyph.
+ * @param g The glyph.
+ * @param spot Where they go.
  * @param palette The bank's palette.
  * @param atlas The atlas.
  * @return 0 on success, -1 with errno EILSEQ for an index past the palette, which is a malformed bitmap, never a guess.
  */
-static int draw_glyph(const ArchiveFont *f, int index, const uint8_t *palette, const Picture *atlas)
+static int draw_rows(const ArchiveFont *f, const Glyph *g, const Spot *spot, const uint8_t *palette, const Picture *atlas)
 {
-    const Glyph g = read_glyph(f, index);
-    if (g.width <= 0 || g.height <= 0) return 0;
-    const size_t cx = (size_t)(index % ATLAS_COLUMNS) * (size_t)f->cell, cy = (size_t)(index / ATLAS_COLUMNS) * (size_t)f->cell;
-    for (int row = 0; row < g.height; ++row) {
-        for (int col = 0; col < g.width; ++col) {
-            const uint8_t byte = f->bits[g.bitmap + (size_t)row * g.stride + (size_t)(col / 2)];
+    const size_t cx = (size_t)(spot->index % ATLAS_COLUMNS) * (size_t)f->cell, cy = (size_t)(spot->index / ATLAS_COLUMNS) * (size_t)f->cell;
+    for (int row = 0; row < spot->rows; ++row) {
+        for (int col = 0; col < g->width; ++col) {
+            const uint8_t byte = f->bits[g->bitmap + (size_t)row * g->stride + (size_t)(col / 2)];
             const unsigned nib = (col & 1) ? (byte & 0x0Fu) : (byte >> 4);
+            const int x = spot->left + col;
             if (nib == 0) continue;
             if (nib >= (unsigned)f->colours) return malformed();
-            colour_5551(palette + 2u * nib, atlas->rgba + ((cy + (size_t)row) * atlas->width + cx + (size_t)col) * 4u);
+            if (x < 0 || x >= spot->wide) continue;
+            colour_5551(palette + 2u * nib, atlas->rgba + ((cy + (size_t)(spot->top + row)) * atlas->width + cx + (size_t)x) * 4u);
         }
     }
     return 0;
+}
+
+/**
+ * Draws one glyph into its cell of a bank's atlas, our Ù as the accent of À with its middle over a U.
+ * @param f The font.
+ * @param index The glyph.
+ * @param palette The bank's palette.
+ * @param atlas The atlas.
+ * @return 0 on success, -1 with errno EILSEQ for a malformed bitmap.
+ */
+static int draw_glyph(const ArchiveFont *f, int index, const uint8_t *palette, const Picture *atlas)
+{
+    if (index == GRAVE_U && f->grave_rows) {
+        const Glyph grave = read_glyph(f, GRAVE_A), under = read_glyph(f, PLAIN_U);
+        const Spot accent = {index, (under.width - grave.width) / 2, 0, under.width, f->grave_rows};
+        const Spot letter = {index, 0, f->grave_rows, under.width, under.height};
+        return draw_rows(f, &grave, &accent, palette, atlas) || draw_rows(f, &under, &letter, palette, atlas) ? -1 : 0;
+    }
+    const Glyph g = read_glyph(f, index);
+    if (g.width <= 0 || g.height <= 0) return 0;
+    return draw_rows(f, &g, &(Spot){index, 0, 0, g.width, g.height}, palette, atlas);
 }
 
 /**
@@ -1024,7 +1092,8 @@ static int export_bank(const ArchiveFont *f, unsigned font, unsigned bank, const
  * entry of the bank's own palette (RGBA5551 at the bank's palette block of the palette table), which gives the colour and,
  * by its bit 0, an alpha of 255 or 0. Index 0 stays clear. The highlight and disabled banks are the archive's. Both fonts
  * follow this rule. Each glyph sits left aligned at the top
- * of its cell and the runtime draws it at its baseline offset. The metrics file holds 96 signed widths, 96 signed
+ * of its cell and the runtime draws it at its baseline offset. A font with the accented capitals gets our Ù in the empty place of
+ * its y. The metrics file holds 96 signed widths, 96 signed
  * baseline offsets, then letterSpacing, lineHeight, verticalOffset and bitmapCount as little endian 16 bit values.
  * The record's halfword at 8 is the palette colour count (the archive's glyphWidth), at 10 the vertical offset, at 12 the
  * line height, at 14 the bank count and at 16 the letter spacing. Any malformed record, a missing palette or a bitmap

@@ -28,10 +28,10 @@
 
 enum { SKIPPED = 77, EDITIONS = 5, FILE_LIMIT = 256 << 20 };
 
-#define US_REV1 "ragewars-us-rev1-recipe-3"
-#define US "ragewars-us-recipe-3"
-#define EU "ragewars-eu-recipe-3"
-#define DE "ragewars-de-recipe-3"
+#define US_REV1 "ragewars-us-rev1-recipe-4"
+#define US "ragewars-us-recipe-4"
+#define EU "ragewars-eu-recipe-4"
+#define DE "ragewars-de-recipe-4"
 
 static const char *const k_editions[EDITIONS] = {"us-rev1", "us", "eu", "eu-x", "de"};
 

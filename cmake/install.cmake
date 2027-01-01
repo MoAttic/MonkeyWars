@@ -242,6 +242,7 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_sha1.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_cart_plan.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_i18n.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_letters.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_title.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_sprite.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_icon.c

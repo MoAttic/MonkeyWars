@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "packaging/native/inst_i18n.h"
+#include "packaging/native/inst_letters.h"
 
 /* The words of the archive's header, each an offset with its length in the next word. */
 enum { HEADER_BYTES = 84, LANGUAGE_WORD = 8, STRING_WORD = 10, PAGE_WORD = 12, PAGE_DATA_WORD = 14,
@@ -265,22 +266,25 @@ static int put_text(Text *t, const char *text)
  * Appends one cartridge string as a JSON string.
  * @param t The text.
  * @param s The string.
+ * @param language Its language code.
  * @return 0 on success, -1 with errno ENOMEM.
  */
-static int put_string(Text *t, const InstTextString *s)
+static int put_string(Text *t, const InstTextString *s, const char *language)
 {
-    if (put_text(t, "\"")) return -1;
-    for (size_t i = 0; i < s->size; ++i) {
-        const uint8_t c = s->bytes[i];
-        char piece[8];
+    char *line = malloc(s->size * INST_LETTERS_GROWTH + 1);
+    if (!line) return -1;
+    const size_t size = inst_letters_utf8(language, s->bytes, s->size, line, nullptr, 0);
+    int bad = put_text(t, "\"");
+    for (size_t i = 0; !bad && i < size; ++i) {
+        const unsigned char c = (unsigned char)line[i];
+        char piece[8] = {(char)c};
         size_t n = 1;
         if (c < 0x20 || c == 0x7f) n = (size_t)snprintf(piece, sizeof piece, "\\u%04x", c);
         else if (c == '"' || c == '\\') piece[0] = '\\', piece[1] = (char)c, n = 2;
-        else if (c >= 0x80) piece[0] = (char)(0xc0U | (unsigned)c >> 6U), piece[1] = (char)(0x80U | ((unsigned)c & 0x3fU)), n = 2;
-        else piece[0] = (char)c;
-        if (put(t, piece, n)) return -1;
+        bad = put(t, piece, n);
     }
-    return put_text(t, "\"");
+    free(line);
+    return bad || put_text(t, "\"") ? -1 : 0;
 }
 
 /**
@@ -288,16 +292,17 @@ static int put_string(Text *t, const InstTextString *s)
  * @param t The text.
  * @param table The table.
  * @param i The row.
+ * @param language The language code of the table.
  * @return 0 on success, -1 with errno ENOMEM.
  */
-static int put_row(Text *t, const InstTextTable *table, size_t i)
+static int put_row(Text *t, const InstTextTable *table, size_t i, const char *language)
 {
     const InstTextRow *row = &table->rows[i];
     if (put_text(t, i ? ",\n" : "\n")) return -1;
     if (row->list && put_text(t, "[")) return -1;
     for (size_t k = 0; k < row->count; ++k) {
         if (k && put_text(t, ",")) return -1;
-        if (put_string(t, &table->strings[row->first + k])) return -1;
+        if (put_string(t, &table->strings[row->first + k], language)) return -1;
     }
     return row->list && put_text(t, "]") ? -1 : 0;
 }
@@ -311,7 +316,7 @@ int inst_text_json(const InstTextTable *table, const char *language, char **json
     }
     if (put_text(&t, "{\"language\":\"") || put_text(&t, language) || put_text(&t, "\",\"strings\":[")) goto fail;
     for (size_t i = 0; i < table->row_count; ++i)
-        if (put_row(&t, table, i)) goto fail;
+        if (put_row(&t, table, i, language)) goto fail;
     if (put_text(&t, "\n]}\n")) goto fail;
     *json = t.bytes;
     *size = t.size;

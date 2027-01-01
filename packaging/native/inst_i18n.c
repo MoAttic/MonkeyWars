@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #define _XOPEN_SOURCE 700
 #include "packaging/native/inst_i18n.h"
+#include "packaging/native/inst_letters.h"
+#include "code/qcommon/com_utf8.h"
 #include <dirent.h>
 #include <errno.h>
 #include <limits.h>
@@ -262,19 +264,6 @@ static int hex4(Cursor *c)
     return value;
 }
 
-static size_t utf8(unsigned code, char *out)
-{
-    if (code < 0x80) { out[0] = (char)code; return 1; }
-    if (code < 0x800) { out[0] = (char)(0xc0 | code >> 6); out[1] = (char)(0x80 | (code & 63)); return 2; }
-    if (code < 0x10000) {
-        out[0] = (char)(0xe0 | code >> 12); out[1] = (char)(0x80 | (code >> 6 & 63)); out[2] = (char)(0x80 | (code & 63));
-        return 3;
-    }
-    out[0] = (char)(0xf0 | code >> 18); out[1] = (char)(0x80 | (code >> 12 & 63));
-    out[2] = (char)(0x80 | (code >> 6 & 63)); out[3] = (char)(0x80 | (code & 63));
-    return 4;
-}
-
 /* Appends the character of a \u escape, joining a surrogate pair. False when it is malformed. */
 static bool put_code_point(Cursor *c, char *out, size_t *n)
 {
@@ -289,8 +278,7 @@ static bool put_code_point(Cursor *c, char *out, size_t *n)
     } else if (code >= 0xdc00 && code < 0xe000) {
         return false;
     }
-    if (code < 0x100) out[(*n)++] = (char)code; /* the cartridge's own byte */
-    else *n += utf8((unsigned)code, out + *n);
+    *n += Com_Utf8Put((uint32_t)code, out + *n);
     return true;
 }
 
@@ -618,7 +606,7 @@ static void put_string(FILE *file, const char *text)
         else if (*p == '\n') fputs("\\n", file);
         else if (*p == '\r') fputs("\\r", file);
         else if (*p == '\t') fputs("\\t", file);
-        else if (*p < 0x20 || *p >= 0x80) fprintf(file, "\\u%04x", *p);
+        else if (*p < 0x20 || *p == 0x7f) fprintf(file, "\\u%04x", *p);
         else fputc(*p, file);
     }
     fputc('"', file);
@@ -776,10 +764,26 @@ static char *overlay_read(InstI18nRead read, void *context, size_t offset, size_
     return bytes;
 }
 
-/* Adds a string the language does not hold yet and counts it. 0, or -1 without memory. */
-static int add_fresh(Lang *lang, const char *key, const char *value, const InstI18nMark *mark, size_t *fresh)
+/* A cartridge string as UTF-8. NULL without memory. The places of its mark move with its letters. */
+static char *letters(const char *language, const char *line, InstI18nMark *mark)
 {
-    const int put = lang_put(lang, key, value, mark, false);
+    int *const places[] = {&mark->from, &mark->to, &mark->word_from, &mark->word_to};
+    const size_t size = strlen(line);
+    char *out = malloc(size * INST_LETTERS_GROWTH + 1);
+    if (out)
+        out[inst_letters_utf8(language, (const uint8_t *)line, size, out, places, sizeof places / sizeof places[0])] = '\0';
+    return out;
+}
+
+/* Adds a cartridge string the language does not hold yet and counts it. The key is a string of the language base. 0, or -1 without
+ * memory. */
+static int add_fresh(Lang *lang, const char *base, const char *key, const char *value, const InstI18nMark *mark, size_t *fresh)
+{
+    InstI18nMark moved = mark ? *mark : (InstI18nMark){0}, unmarked = {0};
+    char *name = letters(base, key, &unmarked), *text = letters(lang->code, value, &moved);
+    const int put = name && text ? lang_put(lang, name, text, mark ? &moved : NULL, false) : -1;
+    free(name);
+    free(text);
     if (put < 0) return -1;
     if (put) {
         lang->dirty = true;
@@ -806,7 +810,7 @@ static int extract_overlay(InstI18nSet *set, const char *cart, InstI18nRead read
             Lang *lang = lang_make(set, "es", NULL);
             if (!lang) rc = -1;
             for (size_t s = 0; lang && s < english_count; ++s)
-                if (add_fresh(lang, english[s], spanish[s], NULL, fresh) < 0) rc = -1;
+                if (add_fresh(lang, "en", english[s], spanish[s], NULL, fresh) < 0) rc = -1;
         }
         free(english);
         free(spanish);
@@ -860,15 +864,16 @@ static int add_language(InstI18nSet *set, const Archive *a, size_t language, con
     Lang *lang = lang_make(set, code, NULL);
     if (!lang) return -1;
     int rc = 0;
+    const char *const own = inst_i18n_cart_code(a->cart, 0); /* the language of the base table */
     for (size_t i = 0; i < table->count; ++i) {
         const char *key = base->text[i];
         if (!key[0] || !table->text[i][0]) continue;
         InstI18nMark mark;
         const bool marked = a->find && a->find(a->find_context, a->cart, (int)language, (int)i, &mark);
-        if (add_fresh(lang, key, table->text[i], marked ? &mark : NULL, fresh) < 0) rc = -1;
+        if (add_fresh(lang, own, key, table->text[i], marked ? &mark : NULL, fresh) < 0) rc = -1;
     }
     const char *resident = resident_text(code);
-    if (resident && add_fresh(lang, "PRESS ANY BUTTON", resident, NULL, fresh) < 0) rc = -1;
+    if (resident && add_fresh(lang, "en", "PRESS ANY BUTTON", resident, NULL, fresh) < 0) rc = -1;
     return rc;
 }
 

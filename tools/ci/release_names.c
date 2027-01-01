@@ -314,7 +314,8 @@ int main(int argc, char **argv) {
     }
     const bool wants_version = strcmp(argv[1], "version") == 0;
     const bool wants_title = strcmp(argv[1], "title") == 0;
-    if (argc != 3 || (!wants_version && !wants_title))
+    const bool unknown = !wants_version && !wants_title;
+    if (argc != 3 || unknown)
         return usage();
     const char *version = nullptr;
     if (!read_tag(argv[2], &version))

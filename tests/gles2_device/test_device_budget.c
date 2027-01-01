@@ -27,6 +27,8 @@
 enum { WIDTH = 320, HEIGHT = 240, FRAMES = 4, IMAGE = 8 };
 enum { FLOOR, BODY, FENCE, BAR, PASSES };
 enum { FAR_LAMPS = 60 };
+/* Each batch once, the body once for its shadow, and the engine's show where its marks are on. */
+enum { FRAME_DRAWS = PASSES + 1 + TEST_SHOW_DRAWS };
 
 static MoTechFrameMeter *meter;
 static unsigned dropped; /* framebuffers whose depth was dropped */
@@ -60,7 +62,7 @@ static void make_meter(uint32_t samples) {
     config.budget.of[MOTECH_PROFILE_PIPELINE_CREATES] = 0;
     config.budget.of[MOTECH_PROFILE_READBACKS] = 0;
     config.budget.of[MOTECH_PROFILE_TEXTURE_BYTES] = 0;
-    config.budget.of[MOTECH_PROFILE_DRAWS] = PASSES + 1;  /* each batch once, and the body once for its shadow */
+    config.budget.of[MOTECH_PROFILE_DRAWS] = FRAME_DRAWS;
     config.budget.of[MOTECH_PROFILE_PASSES] = PASSES + 1; /* those of the list and the shadow pass */
     config.budget.of[MOTECH_PROFILE_TARGET_BINDS] = 2;    /* the shadow atlas and the picture */
     config.budget.of[MOTECH_PROFILE_COPIES] = samples > 1 ? 1 : 0;
@@ -78,7 +80,7 @@ static void in_budget(void) {
     Test_Check(motech_frame_report_text(&report, line, sizeof line) == MOTECH_OK, "the report fits a line");
     (void)printf("%s\n", line);
     Test_Check(status == MOTECH_OK, line);
-    Test_Check(report.peak.of[MOTECH_PROFILE_DRAWS] == PASSES + 1, "no draw is lost");
+    Test_Check(report.peak.of[MOTECH_PROFILE_DRAWS] == FRAME_DRAWS, "no draw is lost");
     Test_Check(dropped == report.frames, "each picture drops its depth");
 }
 

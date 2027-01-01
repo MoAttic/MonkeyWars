@@ -1248,9 +1248,9 @@ static uint32_t es3_samples_most(void) { return gl.samples_most; }
 /**
  * Counts the programs made since the opening.
  *
- * @return The mesh programs and the shadow program. Every one is made at the opening.
+ * @return The mesh programs and the two shadow programs. Every one is made at the opening.
  */
-static uint64_t es3_programs_made(void) { return SYS_GLES3_PROGRAMS + 1; }
+static uint64_t es3_programs_made(void) { return SYS_GLES3_PROGRAMS + 2; }
 
 const SysGlVersion sys_gl_version = {.name = "OpenGL ES 3.0",
                                      .needs = "MonkeyWars needs OpenGL ES 3.0. Update the system of this device.",

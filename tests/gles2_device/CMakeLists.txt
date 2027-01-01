@@ -71,7 +71,12 @@ foreach(shader triangle_vert shadow_vert shadow_frag plain plain_solid combiner 
         lit_combiner lit_combiner_solid quiet_wall quiet_wall_solid flat
         lit_wall lit_wall_solid lit_combiner_wall lit_combiner_wall_solid
         lit_body lit_body_solid lit_combiner_body lit_combiner_body_solid
-        lit_weapon lit_weapon_solid lit_combiner_weapon lit_combiner_weapon_solid)
+        lit_weapon lit_weapon_solid lit_combiner_weapon lit_combiner_weapon_solid
+        lit_preview lit_preview_solid lit_combiner_preview lit_combiner_preview_solid
+        lit_rig lit_rig_solid lit_combiner_rig lit_combiner_rig_solid
+        lit_rig_weapon lit_rig_weapon_solid lit_combiner_rig_weapon lit_combiner_rig_weapon_solid
+        lit_self lit_self_solid lit_combiner_self lit_combiner_self_solid
+        lit_thing lit_thing_solid lit_combiner_thing lit_combiner_thing_solid)
     set(stage frag)
     if(shader MATCHES "_vert$")
         set(stage vert)
@@ -82,7 +87,12 @@ endforeach()
 # A phone skips hidden pixels only behind a program that cannot drop one, so these hold no discard once their lines are chosen.
 foreach(shader plain_solid combiner_solid lit_solid lit_combiner_solid quiet_wall_solid flat glyph fxaa
         lit_wall_solid lit_combiner_wall_solid lit_body_solid
-        lit_combiner_body_solid lit_weapon_solid lit_combiner_weapon_solid)
+        lit_combiner_body_solid lit_weapon_solid lit_combiner_weapon_solid
+        lit_preview_solid lit_combiner_preview_solid
+        lit_rig_solid lit_combiner_rig_solid
+        lit_rig_weapon_solid lit_combiner_rig_weapon_solid
+        lit_self_solid lit_combiner_self_solid
+        lit_thing_solid lit_combiner_thing_solid)
     add_test(NAME gles3_keeps_${shader} COMMAND "${GLSLANG_VALIDATOR}" -E -S frag "${joined}/${shader}.glsl")
     set_tests_properties(gles3_keeps_${shader} PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_REQUIRED gles3_texts
         PASS_REGULAR_EXPRESSION "void main" FAIL_REGULAR_EXPRESSION "discard")

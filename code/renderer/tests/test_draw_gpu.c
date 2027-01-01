@@ -1192,8 +1192,9 @@ int main(int argc, char **argv) {
     }
     /* A baked wall of 0.5 that holds two suns of 0.16 and 0.10, and a body before it. Each sun's shadow takes that sun's light
      * alone out of the bake. The rest of the light, 0.24 of the 0.5, has a tile of its own that lies where that of the first sun
-     * does: with a strength of 0.48 it takes 0.45 times that. */
-    {
+     * does. With the share 0.48 of a body it takes R_REST_BODY times that, and under a platform R_REST_PLATFORM. */
+    for (int platform = 0; platform < 2; ++platform) {
+        const float taken = platform ? R_REST_PLATFORM : 0.48f * R_REST_BODY;
         static const float parts[2] = {0.16f, 0.10f};
         const MoTechVec3 second = motech_vec3_normalize((MoTechVec3){-80.0f, 15.0f, -80.0f});
         MoTechLight suns[3] = {slant, slant, slant};
@@ -1208,7 +1209,7 @@ int main(int argc, char **argv) {
         MoTechShadowPlan plan = {0};
         MoTechLightRow rows[3];
         check(motech_shadow_plan(&request, &plan) == MOTECH_OK && plan.tile_count == 3, "two suns and the rest have a tile");
-        plan.tiles[2].strength = 0.48f;
+        plan.tiles[2].strength = taken / R_REST_PLATFORM;
         for (uint32_t n = 0; n < 3; ++n)
             check(motech_light_pack(&suns[n], n, NULL, &plan, &rows[n]) == MOTECH_OK, "a light of the bake packs");
         R_LightSet shaded_room = baked_room;
@@ -1221,16 +1222,17 @@ int main(int argc, char **argv) {
         shaded_room.bake_scale = 0.5f;
         R_BuildSetLights(&build, &shaded_room);
         rig_marks.on = rig_marks.baked = rig_marks.casts = true;
-        check(motech_text_format(path, sizeof(path), "%s-baked-shadows.ppm", argv[1]) == MOTECH_OK, "the frame path fits");
+        check(motech_text_format(path, sizeof(path), "%s-baked-shadows%d.ppm", argv[1], platform) == MOTECH_OK,
+              "the frame path fits");
         pixels = render(&build, shadow_trio, 3, R_TEXFILTER_HARDWARE, path, &w, &h);
         rig_marks.on = rig_marks.baked = rig_marks.casts = false;
         const struct {
             float x, y, light;
             const char *what;
         } spots[] = {{-55.0f, -15.0f, 0.5f, "a baked wall keeps its light beside the shadows"},
-                     {-30.0f, -2.0f, 0.34f * (1.0f - 0.45f * 0.48f), "the first shadow takes its sun and its part of the rest"},
+                     {-30.0f, -2.0f, 0.34f * (1.0f - taken), "the first shadow takes its sun and its part of the rest"},
                      {-30.0f, 37.0f, 0.4f, "the second takes its sun alone, however little that is"},
-                     {-25.0f, 15.0f, 0.24f * (1.0f - 0.45f * 0.48f), "and where they cross all of it goes"}};
+                     {-25.0f, 15.0f, 0.24f * (1.0f - taken), "and where they cross all of it goes"}};
         for (size_t s = 0; pixels && s < sizeof spots / sizeof spots[0]; ++s) {
             int want[3];
             for (int k = 0; k < 3; ++k) {

@@ -72,7 +72,9 @@ body on every tier. In a level with a light profile a body casts from each of th
 Medium and three on High, and each shadow takes the light of its own lamp alone. One more tile stands for all the rest of the
 light on the body, and its shadow is as strong as that rest is bright. A lamp whose light falls behind that of the next one
 loses the strength of its shadow on the way there (MoTech's `strength`), and the rest takes it over, so nothing turns, moves
-or switches between lamps. Low has an atlas of 1024 texels a side with 16 tiles, the others one of 2048 with 36 and 64.
+or switches between lamps. A platform that hangs over a floor casts that last shadow straight down onto the floor under it, and
+darker than a body does (`R_REST_PLATFORM`, `R_REST_BODY`). That of a still one ends right behind its floor, so it shows on no
+storey further down. Low has an atlas of 1024 texels a side with 16 tiles, the others one of 2048 with 36 and 64.
 
 Under Dynamic every body shades itself, pickups and menu previews too. The lookup steps along the normal without the relief of
 a normal map, or the bumps would speckle the body. A preview gets one light row of its own behind the lights of the frame

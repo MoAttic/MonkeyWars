@@ -256,7 +256,7 @@ typedef struct {
     /* The room_count lights after them are lamps whose light the baked walls hold already. They light bodies, and where a body
      * stands in the way of one, its shadow takes that lamp's light off a wall again. In a level with a light profile the last
      * of them gives no light. It stands for all light on a body that has no tile of its own, and the strength of its tiles is
-     * the share that this light has of the whole. */
+     * the share that this light has of the whole, weighed by what such a shadow takes (R_REST_PLATFORM). */
     size_t room_count;
     /* The preview_count rows after all lights shine on nothing. Each names the tile of one menu preview, which holds the light
      * of the preview's own light state off the preview itself. */
@@ -283,6 +283,10 @@ typedef struct {
     float channels[R_LEVEL_LIGHTS];       /* the visibility channel of each level light, 0 to 3 */
     float weapon_lift; /* how much more light of shots the weapon in the hand shows, while a light shines on it alone */
 } R_LightSet;
+/* What the shadow of the last light of a level with a light profile takes of the light on a wall at most: R_REST_PLATFORM under a
+ * tile of full strength, as SHADOW_REST in code/sys/shaders/triangle.frag has it, and R_REST_BODY under a fighter or an item. A
+ * platform keeps the light off all the floor under it, and a body only off the spot it stands on. */
+static constexpr float R_REST_PLATFORM = 0.65f, R_REST_BODY = 0.45f;
 /* The rows of one outline: one that places it, and 64 by 64 cells of one float. */
 enum { R_OUTLINE_ROWS = 257 };
 /* Gives how many rows lights holds: the lights, the rows of the previews and their outlines. */

@@ -921,7 +921,8 @@ static void test_shadows_of_many_lamps(void) {
         last = walker;
     }
     Test_Check(near(walker.strength[1], 1.0f) && walker.strength[0] == 0.0f, "the other lamp has it at the end");
-    Test_Check(middle_rest > walker.rest * 1.5f && middle_rest > 0.9f, "between them the rest holds the light of both");
+    Test_Check(middle_rest > walker.rest * 1.5f && middle_rest > 0.9f * R_REST_BODY / R_REST_PLATFORM,
+               "between them the rest holds the light of both");
     /* The next picture shows the body at the other side as if it had always stood there. */
     CastBody back = {.x = -150.0f};
     cast_picture(model, &back, 1);
@@ -1132,7 +1133,8 @@ static void test_level_light(void) {
     Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a fighter that no lamp reaches");
     frame_close(&packet);
     set = packet.list.passes[0].lights;
-    Test_Check(set && set->tile_count == 1 && set->tiles[0].light == 1.0f && near(set->tiles[0].strength, 1.0f),
+    Test_Check(set && set->tile_count == 1 && set->tiles[0].light == 1.0f &&
+                   near(set->tiles[0].strength, R_REST_BODY / R_REST_PLATFORM),
                "the fighter casts from the weak light");
     R_FramePacketFree(&packet);
 
@@ -1520,9 +1522,10 @@ enum { YARD_PIECES = TOPSIDE };
  * @param model The square.
  * @param at Placement of each piece.
  * @param fighters How many fighters stand there.
+ * @param lift Whether a platform that moves hangs there, drawn right after the pieces.
  * @param packet Receives the frame.
  */
-static void yard_frame(R_ModelHandle model, const float (*at)[16], int fighters, R_FramePacket *packet) {
+static void yard_frame(R_ModelHandle model, const float (*at)[16], int fighters, bool lift, R_FramePacket *packet) {
     const float folded[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, -1, 0, 0, 0, 40};
     const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
     frame_open();
@@ -1537,6 +1540,16 @@ static void yard_frame(R_ModelHandle model, const float (*at)[16], int fighters,
         memcpy(placed[0], at[piece], sizeof placed[0]);
         memcpy(placed[1], at[piece], sizeof placed[1]);
         Test_Check(R_ModelDraw(model, 0, (const float (*)[16])placed, 2, &wall) == MOTECH_OK, "a piece of the yard");
+    }
+    if (lift) {
+        float bones[2][16];
+        translation(bones[0], 500.0f, 0.0f, 0.0f);
+        translation(bones[1], 500.0f, 0.0f, 0.0f);
+        R_ModelState s = plain_state(0);
+        s.caster = 99;
+        R_ModelElevated(true);
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &s) == MOTECH_OK, "a lift over the yard");
+        R_ModelElevated(false);
     }
     for (int i = 0; i < fighters; ++i) {
         float bones[2][16];
@@ -1558,6 +1571,35 @@ static uint32_t tiles_of(const R_LightSet *set, uint32_t caster, const MoTechSha
             ++count;
         }
     return count;
+}
+
+/** Tells whether the light of a tile falls straight down: its depth grows with nothing but the way down. */
+static bool falls_down(const MoTechShadowTile *tile) {
+    const float *m = tile->world_to_clip;
+    return near(m[2], 0.0f) && near(m[10], 0.0f) && m[6] < 0.0f;
+}
+
+/** Tells whether a tile reaches a place, and leaves the whole shadow there. */
+static bool whole_at(const MoTechShadowTile *tile, float x, float y, float z) {
+    MoTechVec3 uv;
+    if (!motech_shadow_project(tile, (MoTechVec3){x, y, z}, (MoTechVec3){0.0f, 1.0f, 0.0f}, &uv))
+        return false;
+    const float depth = (uv.z + tile->depth_bias) * tile->far_plane;
+    return depth <= tile->far_plane - tile->throw_length * 0.25f;
+}
+
+/** Checks the tile of a still platform 300 units wide and 300 over its floor at -400: its shadow is the floor right under it. */
+static void platform_tile_check(const MoTechShadowTile *tile) {
+    static constexpr float FLOOR = -400.0f, EDGE = 149.0f, STOREY = 150.0f;
+    Test_Check(near(tile->strength, 1.0f) && tile->light == 0.0f, "the tile holds the light without a lamp, all of it");
+    Test_Check(falls_down(tile), "the shadow falls straight down, so it lies on the floor under the platform");
+    for (int corner = 0; corner < 4; ++corner) {
+        const float x = (unsigned)corner & 1u ? EDGE : -EDGE, z = (unsigned)corner & 2u ? EDGE : -EDGE;
+        Test_Check(whole_at(tile, x, FLOOR, z), "and is whole at each corner of it");
+        MoTechVec3 uv;
+        Test_Check(!motech_shadow_project(tile, (MoTechVec3){x, FLOOR - STOREY, z}, (MoTechVec3){0.0f, 1.0f, 0.0f}, &uv),
+                   "but reaches no storey below");
+    }
 }
 
 /**
@@ -1594,7 +1636,7 @@ static void test_still_platform(void) {
         for (int fighters = 0; fighters <= 80; fighters += 80) {
             R_LightsSetShadowQuality(quality);
             R_FramePacket packet = {0};
-            yard_frame(model, (const float (*)[16])at, fighters, &packet);
+            yard_frame(model, (const float (*)[16])at, fighters, fighters == 0, &packet);
             const R_Pass *passes = packet.list.passes;
             Test_Check(passes[YARD - 1].shadow_caster == 0 && passes[TOPSIDE - 1].shadow_caster == 0, "only the platform casts");
             const uint32_t caster = passes[UNDERSIDE - 1].shadow_caster;
@@ -1603,17 +1645,20 @@ static void test_still_platform(void) {
             const MoTechShadowTile *tile = nullptr;
             Test_Check(tiles_of(set, caster, &tile) == 1, "it has one tile, in a crowd too");
             Test_Check(set->tile_count <= budgets[quality], "the budget of the tier holds");
-            Test_Check(tile && near(tile->strength, 1.0f) && tile->light == 0.0f, "the tile holds the light without a lamp");
-            /* The shadow is whole on the floor right under the middle of the platform. */
-            const float way = 300.0f / 0.8f + 150.0f * sqrtf(2.0f);
-            Test_Check(tile && way < tile->far_plane - tile->throw_length * 0.25f, "and reaches the floor at full");
+            if (tile)
+                platform_tile_check(tile);
+            const MoTechShadowTile *other = nullptr;
+            Test_Check(tiles_of(set, passes[YARD_PIECES].shadow_caster, &other) == 1 && other, "the lift or a fighter has one too");
+            const float taken = fighters == 0 ? 1.0f : R_REST_BODY / R_REST_PLATFORM;
+            Test_Check(other && near(other->strength, taken) && falls_down(other) == (fighters == 0),
+                       "a lift darkens the floor under it as a still platform, and a fighter less and on a slant");
             R_FramePacketFree(&packet);
         }
     for (int plain = 0; plain < 2; ++plain) {
         R_LightsSetMode(plain ? R_LIGHT_MODE_AUTHENTIC : R_LIGHT_MODE_DYNAMIC);
         R_LightsSetShadowQuality(plain ? R_SHADOW_HIGH : R_SHADOW_OFF);
         R_FramePacket packet = {0};
-        yard_frame(model, (const float (*)[16])at, 0, &packet);
+        yard_frame(model, (const float (*)[16])at, 0, false, &packet);
         for (size_t p = 0; p < packet.list.pass_count; ++p)
             Test_Check(packet.list.passes[p].shadow_caster == 0, "nothing of the level casts without shadows or under Authentic");
         R_FramePacketFree(&packet);

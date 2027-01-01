@@ -2443,6 +2443,10 @@ static int tiles_plan(const MoTechShadowCaster *caster, const MoTechVec3 *eyes, 
     return MOTECH_OK;
 }
 
+/** The way the light falls that a platform holds off the floor right under it. A slanted one would carry the shadow of a high platform
+ * to another place than the floor below. */
+static constexpr MoTechVec3 STRAIGHT_DOWN = {0.0f, -1.0f, 0.0f};
+
 /**
  * Finds the way most of the weak light around a place travels, held between a steep and a slanted fall.
  *
@@ -2467,7 +2471,8 @@ static MoTechVec3 air_way(MoTechVec3 middle) {
  * Gives one body its tiles of the level: one for each of the lamps and suns that give it most light, and one for all the rest of
  * its light. The shadow of a lamp takes the light of that lamp alone. The last one has as much strength as the rest has of all
  * light on the body, so what the lamps without a tile give is never lost and a lamp that gains or loses its tile changes nothing
- * at once. The caller holds the lock.
+ * at once. Under a platform that moves the last one falls straight down and is as dark as under a still one. The caller holds the
+ * lock.
  *
  * @param b The body.
  * @param caster The body as the planner takes it.
@@ -2510,11 +2515,12 @@ static int level_tiles_plan(const ShadowBody *b, const MoTechShadowCaster *caste
     }
     const uint32_t last = plan->tile_count;
     MoTechLight light = frame_lights.lights[rest];
-    light.direction = air_way(caster->center);
+    light.direction = b->elevated ? STRAIGHT_DOWN : air_way(caster->center);
     const int ended = tiles_plan(caster, eyes, eye_count, &light, &rest, 1, 1, b->elevated ? thrown : SHORT_THROW);
     const float all = light_at(caster->center, b->share, nullptr);
+    const float taken = b->elevated ? 1.0f : R_REST_BODY / R_REST_PLATFORM;
     if (plan->tile_count > last)
-        plan->tiles[last].strength = all > 0.0f ? fminf(fmaxf(1.0f - held / all, 0.0f), 1.0f) : 1.0f;
+        plan->tiles[last].strength = taken * (all > 0.0f ? fminf(fmaxf(1.0f - held / all, 0.0f), 1.0f) : 1.0f);
     return ended;
 }
 
@@ -2559,8 +2565,26 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
 }
 
 /**
+ * Ends the depth of a tile of a light from far away at another place, where the shadow has faded out.
+ *
+ * @param tile The tile. Its depth begins at 0.
+ * @param end How far from the front of the tile it ends, above 0.
+ * @param fade Over how much of that way the shadow fades.
+ */
+static void tile_end(MoTechShadowTile *tile, float end, float fade) {
+    static constexpr float FADE_SHARE = 0.25f; /* of the throw, as motech/shadow.h has it */
+    const float scale = tile->far_plane / end;
+    for (size_t column = 0; column < 4; ++column)
+        tile->world_to_clip[column * 4u + 2u] *= scale;
+    tile->depth_bias *= scale;
+    tile->far_plane = end;
+    tile->throw_length = fade / FADE_SHARE;
+}
+
+/**
  * Gives a still platform of the level its one tile, of the light that has no tile of its own. The bake holds the shadows that the
- * platform throws from every lamp, so a tile of a lamp would darken the floor twice. The caller holds the lock.
+ * platform throws from every lamp, so a tile of a lamp would darken the floor twice. The shadow is whole on the lowest floor under
+ * the platform and ends right behind it, so a wide one darkens no storey further down. The caller holds the lock.
  *
  * @param turn The platform.
  * @param eyes Eyes of the views.
@@ -2568,9 +2592,10 @@ static int body_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count,
  * @return MOTECH_OK or the refusal of the planner.
  */
 static int hang_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count) {
-    /* The shadow is full up to the last quarter of its throw. A tile looks from a ball around the platform, which reaches a part of
-     * the way down already, but for the lean of the light along its width. */
-    static constexpr float FULL = 0.75f, BALL = 0.4f, LEAST = 50.0f;
+    /* How much lower than measured the floor may lie, and how far behind that the shadow fades out. */
+    static constexpr float SPARE = 50.0f, FADE = 50.0f;
+    MoTechShadowPlan *plan = &frame_lights.plan;
+    const uint32_t before = plan->tile_count;
     const ShadowBody *b = turn->body;
     const MoTechVec3 low = {b->low[0], b->low[1], b->low[2]}, high = {b->high[0], b->high[1], b->high[2]};
     const MoTechShadowCaster caster = {.center = motech_vec3_scale(motech_vec3_add(low, high), 0.5f),
@@ -2578,9 +2603,12 @@ static int hang_plan(const Turn *turn, const MoTechVec3 *eyes, size_t eye_count)
                                        .id = turn->number};
     const uint32_t rest = (uint32_t)(frame_lights.set.rig_count + frame_lights.set.room_count - 1u);
     MoTechLight light = frame_lights.lights[rest];
-    light.direction = air_way(caster.center);
-    const float way = ((high.y - low.y) * 0.5f + b->drop) / -light.direction.y;
-    return tiles_plan(&caster, eyes, eye_count, &light, &rest, 1, 1, fmaxf((way - BALL * caster.radius) / FULL, LEAST));
+    light.direction = STRAIGHT_DOWN;
+    const int status = tiles_plan(&caster, eyes, eye_count, &light, &rest, 1, 1, FADE);
+    /* The tile begins at the top of the ball around the platform. */
+    if (plan->tile_count > before)
+        tile_end(&plan->tiles[before], caster.radius + (high.y - low.y) * 0.5f + b->drop + SPARE + FADE, FADE);
+    return status;
 }
 
 /**

@@ -538,9 +538,10 @@ vec3 air_light(vec3 N) {
     return weight.x * material.air[N.x < 0.0 ? 1 : 0].rgb + weight.y * material.air[N.y < 0.0 ? 3 : 2].rgb +
            weight.z * material.air[N.z < 0.0 ? 5 : 4].rgb;
 }
-/* What a body close to a wall holds off it of the light that comes from all sides, and the most that the shadows of all lamps
- * take of the baked light, which holds the light that bounced too. */
-const float SHADOW_REST = 0.45;
+/* What a platform holds off the floor under it of the light that comes from all sides (R_REST_PLATFORM in r_public.h, a body has
+ * tiles of less strength), and the most that the shadows of all lamps take of the baked light, which holds the light that bounced
+ * too. */
+const float SHADOW_REST = 0.65;
 const float SHADOW_MOST = 0.55;
 /* The lamps and the baked light on a wall, with the shadows of the bodies. A body casts from each of its strongest lamps, and
  * that shadow takes the light of its own lamp alone, from the baked light when the bake holds the lamp. The rest of the light

@@ -35,6 +35,7 @@ static const char *const kept_install[] = {
     "roms/baserom.us.z64", "roms/Mixed Case.N64", "roms/swapped.v64",    "roms/cart.rom",
     "roms/disc.cue",       "roms/disc.bin",       "roms/rejected/a.Z64", "packs/extra/disc.iso",
     "downloads/disc.chd",  "downloads/disc.gdi",  "disc.img",
+    "roms/zipped.zip",     "roms/Upper.ZIP",      "roms/packed.7z",      "roms/old/packed.rar",
 };
 static const char *const gone_install[] = {
     "version.txt",   "default.cfg",        "data/table.bin",  "games/rage/us.pk3", "saves/slot1.sav",

@@ -59,19 +59,27 @@ const char *const inst_shimmy_preserved[] = {
 const size_t inst_shimmy_preserved_count =
     sizeof inst_shimmy_preserved / sizeof inst_shimmy_preserved[0];
 
+/* Whether an ending is one of a list, in any case. */
+static bool is_listed(const char *ending, const char *const *list, size_t count) {
+    for (size_t i = 0; i < count; i++)
+        if (!strcasecmp(ending, list[i]))
+            return true;
+    return false;
+}
+
 /* ShimmyPlayerImageFn: a cartridge dump or disc image by its ending, in any case. A raw disc track ends in .bin as game
- * data may, so that ending counts only under a roms folder. */
+ * data may, and an archive may hold a ROM or anything else, so those endings count only under a roms folder. */
 static bool is_player_image(const char *rel_path, void *userdata) {
     (void)userdata;
-    static const char *const endings[] = {".z64", INST_ROM_EXT_LE, ".v64",".rom", ".iso", ".cue", ".chd", ".gdi", ".img"};
+    static const char *const anywhere[] = {".z64", INST_ROM_EXT_LE, ".v64", ".rom", ".iso", ".cue", ".chd", ".gdi", ".img"};
+    static const char *const in_roms[] = {".bin", ".zip", ".7z", ".rar"};
     const char *dot = strrchr(rel_path, '.');
     if (!dot)
         return false;
-    for (size_t i = 0; i < sizeof endings / sizeof endings[0]; i++)
-        if (!strcasecmp(dot, endings[i]))
-            return true;
+    if (is_listed(dot, anywhere, sizeof anywhere / sizeof anywhere[0]))
+        return true;
     const bool under_roms = !strncmp(rel_path, "roms/", 5) || strstr(rel_path, "/roms/");
-    return under_roms && !strcasecmp(dot, ".bin");
+    return under_roms && is_listed(dot, in_roms, sizeof in_roms / sizeof in_roms[0]);
 }
 
 void inst_shimmy_describe(const InstGame *game, const char *version, ShimmyGameDescriptor *desc) {

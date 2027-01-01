@@ -114,7 +114,9 @@ void UpdateFrameTiming(GameSession *world) {
 #line 121
     BuildAndSubmitSessionFrame(world);
     noteBuiltFrame(g_gameFrameCounter != framesBuilt);
-    if (g_gameFrameCounter != framesBuilt) {
+    static float s_showcaseSeconds;
+    if (g_gameFrameCounter != framesBuilt &&
+        Game_TimerStep(&s_showcaseSeconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / 30.0f)) {
         G_ShowcaseFrame();
     }
     world->transitionTime = world->transitionTime + g_frameElapsedTime;

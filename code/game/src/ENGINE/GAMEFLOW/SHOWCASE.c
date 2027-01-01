@@ -13,7 +13,6 @@
 #include "sys/sys_public.h"
 
 #include "TYPES.H"
-#include "COMMON/FIXED_STEP.H"
 #include "COMMON/SHAREDTRACKOBJECTPREFIX.H"
 #include "COMMON/VECTOR4F.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -38,7 +37,7 @@ extern void Gsky_ResetFadeState(void *camera);
 extern CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size);
 extern void Gsky_ClearScreenMessage(void *message);
 
-/* The showcase steps thirty times a second, so its times hold at any tick rate. */
+/* The caller steps the showcase thirty times a second, so its times hold at any tick rate. */
 enum { MATCH_MODE = 13, STEPS_PER_SECOND = 30 };
 
 static Com_Showcase s_clock;
@@ -239,9 +238,6 @@ static void note_light(void) {
 }
 
 void G_ShowcaseFrame(void) {
-    static float s_seconds;
-    if (!Game_TimerStep(&s_seconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / (float)STEPS_PER_SECOND))
-        return;
     const Com_ShowcaseStep step = Com_ShowcaseAdvance(&s_clock, scene_now(), G_OptionInt("g_lightingCycle"),
                                                       G_OptionInt("g_viewCycle"), STEPS_PER_SECOND);
     if (step.started) {

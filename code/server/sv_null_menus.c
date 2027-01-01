@@ -671,7 +671,7 @@ void Pak_PlayersList(int player, PakPlayers *out) {
     *out = (PakPlayers){.condition = PAK_UNPLUGGED};
 }
 
-void Pak_ShownName(const char *path, char out[PAK_NAME_SHOWN + 1]) {
+void Pak_ShownName(const char *path, char out[PAK_SHOWN_TEXT]) {
     (void)path;
     out[0] = '\0';
 }

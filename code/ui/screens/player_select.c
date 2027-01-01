@@ -239,6 +239,42 @@ static void name_open(PlayerSelectPanel *panel)
     panel->cursor = 0;
 }
 
+/** The letters of a name that is being typed. */
+typedef struct NameLetters {
+    uint32_t letter[COM_PAKNAME_LETTERS];
+    int count;
+} NameLetters;
+
+/** The last place of a name. */
+static constexpr int NAME_LAST = (int)COM_PAKNAME_LETTERS - 1;
+
+/**
+ * Reads the letters of the typed name.
+ * @param panel The player.
+ * @return Them.
+ */
+static NameLetters name_read(const PlayerSelectPanel *panel)
+{
+    NameLetters name = {0};
+    const size_t size = strlen(panel->name);
+    for (size_t at = 0; at < size && name.count <= NAME_LAST;)
+        name.letter[name.count++] = Com_Utf8Next(panel->name, size, &at);
+    return name;
+}
+
+/**
+ * Writes the letters of the typed name back.
+ * @param panel The player.
+ * @param name Them, each one of a pak name.
+ */
+static void name_write(PlayerSelectPanel *panel, const NameLetters *name)
+{
+    size_t length = 0;
+    memset(panel->name, 0, sizeof panel->name);
+    for (int i = 0; i < name->count; ++i)
+        length += Com_Utf8Put(name->letter[i], panel->name + length);
+}
+
 /**
  * Turns the letter at the cursor of a name.
  * @param panel The player.
@@ -246,8 +282,12 @@ static void name_open(PlayerSelectPanel *panel)
  */
 static void name_turn(PlayerSelectPanel *panel, int delta)
 {
-    char *letter = &panel->name[panel->cursor];
-    *letter = *letter == '\0' ? 'A' : Pak_LetterStep(*letter, delta);
+    NameLetters name = name_read(panel);
+    if (panel->cursor < name.count)
+        name.letter[panel->cursor] = Com_PakNameStep(name.letter[panel->cursor], delta);
+    else
+        name.letter[name.count++] = 'A';
+    name_write(panel, &name);
     ++panel->turns;
 }
 
@@ -260,21 +300,27 @@ static void name_move(PlayerSelectPanel *panel, int delta)
 {
     if (delta < 0 && panel->cursor > 0)
         --panel->cursor;
-    else if (delta > 0 && panel->cursor < PAK_NAME_CHARS - 1)
+    else if (delta > 0 && panel->cursor < NAME_LAST)
         ++panel->cursor;
-    if (panel->name[panel->cursor] == '\0')
-        panel->name[panel->cursor] = 'A';
+    NameLetters name = name_read(panel);
+    while (name.count <= panel->cursor)
+        name.letter[name.count++] = 'A';
+    name_write(panel, &name);
 }
 
 /**
- * Types a character at the cursor of a name and moves on, up to the last place.
+ * Types a letter at the cursor of a name and moves on, up to the last place.
  * @param panel The player.
- * @param letter A character of the order.
+ * @param letter A letter of the order.
  */
-static void name_type(PlayerSelectPanel *panel, char letter)
+static void name_type(PlayerSelectPanel *panel, uint32_t letter)
 {
-    panel->name[panel->cursor] = letter;
-    if (panel->cursor < PAK_NAME_CHARS - 1)
+    NameLetters name = name_read(panel);
+    name.letter[panel->cursor] = letter;
+    if (name.count <= panel->cursor)
+        name.count = panel->cursor + 1;
+    name_write(panel, &name);
+    if (panel->cursor < NAME_LAST)
         ++panel->cursor;
 }
 
@@ -284,9 +330,11 @@ static void name_type(PlayerSelectPanel *panel, char letter)
  */
 static void name_erase(PlayerSelectPanel *panel)
 {
-    if (panel->name[panel->cursor] == '\0' && panel->cursor > 0)
+    NameLetters name = name_read(panel);
+    if (panel->cursor >= name.count && panel->cursor > 0)
         --panel->cursor;
-    memset(panel->name + panel->cursor, 0, sizeof panel->name - (size_t)panel->cursor);
+    name.count = panel->cursor;
+    name_write(panel, &name);
 }
 
 /**
@@ -306,7 +354,10 @@ static void name_done(int player, PlayerSelectAnswer *answer)
         panel->notice = "A NAME NEEDS A LETTER";
         return;
     }
-    const int status = Pak_PlayerCreate(panel->slot, panel->name, &place);
+    MoTechUtf8 name = {};
+    int status = motech_utf8_view(panel->name, length, &name);
+    if (status == MOTECH_OK)
+        status = Pak_PlayerCreate(panel->slot, name, &place);
     if (status < 0) {
         PlayerSelect_Refuse(player, "NOT SAVED");
         return;
@@ -490,7 +541,7 @@ static void key_apply(int player, const NameKey *key, PlayerSelectAnswer *answer
     panel->notice = nullptr;
     switch (key->kind) {
     case NAME_KEY_CHAR:
-        name_type(panel, (char)key->ch);
+        name_type(panel, (uint32_t)key->ch);
         break;
     case UI_NAME_KEY_BACKSPACE:
         name_erase(panel);

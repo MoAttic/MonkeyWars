@@ -37,6 +37,7 @@
 #include "modes/modes.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_pakname.h"
 #include "ui/screens/cover_screens.h"
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
@@ -261,7 +262,8 @@ static bool results_seat(int slot, ResultsSeat *seat) {
     const Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[slot];
     if (!results_bot(slot)) {
         const Profile *profile = &g_localPlayerProfiles[slot];
-        Com_Text(seat->name, sizeof seat->name, "%.*s", (int)sizeof profile->name, (const char *)profile->name);
+        static_assert(sizeof seat->name >= COM_PAKNAME_TEXT, "a seat holds every name of a pak");
+        (void)Com_PakNameDecode(profile->name, seat->name); /* a damaged name reads as none */
         Com_Text(seat->title, sizeof seat->title, "%s", Match_UpdateRankText(slot));
         for (int i = 0; i < RESULTS_MAX_MEDALS; i++) {
             if (s_new_medals[slot][i] != RESULTS_NO_MEDAL) {

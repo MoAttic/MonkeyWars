@@ -14,6 +14,7 @@
 #include "motech/status.h"
 #include "input/in_players.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_pakname.h"
 #include "ui/screens/trials_screens.h"
 
 
@@ -23,7 +24,6 @@ constexpr int PROFILE_ICONS_OFFSET = 0x17;
 constexpr int PROFILE_WINS_OFFSET = 0x70;
 constexpr int PROFILE_MEDAL_BITS_OFFSET = 0x4A;
 /** Bytes of the name at the start of the record, with no end mark when all are used. */
-constexpr int PROFILE_NAME_BYTES = 8;
 
 /**
  * Tells whether a profile holds a medal.
@@ -87,9 +87,7 @@ int G_BadgesPlayer(BadgesPlayer *out) {
     static const Profile nobody;
     const Profile *known = HonorsPlayer_Record(), *profile = known != nullptr ? known : &nobody;
     const unsigned char *record = (const unsigned char *)profile;
-    static_assert(sizeof out->name > PROFILE_NAME_BYTES, "a whole name and its end mark fit");
-    memcpy(out->name, record, PROFILE_NAME_BYTES);
-    out->name[PROFILE_NAME_BYTES] = '\0';
+    (void)Com_PakNameDecode(profile->name, out->name); /* a damaged name reads as none */
     out->rank = Match_RankTitleOf(profile);
     for (int medal = 0; medal < BADGES_MEDAL_TOTAL; medal++) {
         out->medal[medal] = holds_medal(record, medal);

@@ -14,6 +14,7 @@
 
 #include "input/in_cpak.h"
 #include "input/in_pakfmt.h"
+#include "qcommon/com_pakname.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -26,10 +27,8 @@ enum {
     PAK_PLAYERS = PAK_NOTE_PLAYERS * PAK_PLAYER_NOTES,
     PAK_PLAYER_NOTE_PAGES = 7,
     PAK_NOTES = IN_CPAK_NOTES,
-    PAK_NAME_FIELD = 8, /* the name bytes of a player record */
-    PAK_NAME_CHARS = 7, /* the letters the name entry types */
-    PAK_NAME_BYTES = 17,
-    PAK_NAME_SHOWN = 20 /* the letters of a pak's file name that a page shows */
+    PAK_NAME_SHOWN = 20, /* the letters of a pak's file name that a page shows */
+    PAK_SHOWN_TEXT = PAK_NAME_SHOWN * (int)COM_UTF8_MOST + 1
 };
 
 /** What can be done with the pak of a player. */
@@ -44,16 +43,16 @@ typedef struct PakPlayers {
     PakCondition condition;
     int count; /* the places with a player */
     bool room; /* one more player fits */
-    char name[PAK_PLAYERS][PAK_NAME_BYTES]; /* empty for a free place */
+    char name[PAK_PLAYERS][COM_PAKNAME_TEXT]; /* in UTF-8, empty for a free place */
 } PakPlayers;
 
 /**
- * Writes the name of a pak as a page shows it: its file name in capitals with no folder and no ending. A name cut short ends
- * in three dots.
+ * Writes the name of a pak as a page shows it: its file name in capitals with no folder and no ending. Its letters outside ASCII
+ * stay as they are. A name of more than PAK_NAME_SHOWN letters is cut and ends in three dots.
  * @param path The path of the pak.
- * @param out Receives PAK_NAME_SHOWN characters and an end mark.
+ * @param out Receives the name in UTF-8 and an end mark.
  */
-void Pak_ShownName(const char *path, char out[PAK_NAME_SHOWN + 1]);
+void Pak_ShownName(const char *path, char out[PAK_SHOWN_TEXT]);
 
 /**
  * Reads a whole card through IN_PakRead.
@@ -98,23 +97,6 @@ int Pak_PlayersRead(const uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet
 int Pak_PlayersWrite(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_PAKFMT_PLAYER_BYTES]);
 
 /**
- * Turns the name bytes of a player into text.
- * @param bytes The player record.
- * @param out Receives PAK_NAME_BYTES characters.
- * @return True when every character is one the name entry types, false for a damaged name.
- */
-bool Pak_NameText(const uint8_t *bytes, char out[PAK_NAME_BYTES]);
-
-/**
- * Gives the letter after or before one in the order of the name entry: A to Z, the space, then the marks and digits of
- * ASCII up to @, and A again.
- * @param letter A character of the order.
- * @param delta Plus one for the next, minus one for the one before.
- * @return The letter, or A for a character outside the order.
- */
-char Pak_LetterStep(char letter, int delta);
-
-/**
  * Lists the players of the pak of a player. A note that cannot be read holds none, as the cartridge has it.
  * @param player Zero based player whose pak it is.
  * @param out Receives them.
@@ -134,11 +116,12 @@ int Pak_PlayerRead(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES
 /**
  * Makes a new player in the first free place of a pak and saves the pak. No other player of the pak changes.
  * @param player Zero based player whose pak it is.
- * @param name The name, 1 to PAK_NAME_CHARS characters of the name entry.
+ * @param name The name, which Com_PakNameEncode takes.
  * @param place Receives the place of the new player.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument, MOTECH_ERR_IO for a pak with no room, or the error of the card.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument, the refusal of Com_PakNameEncode, MOTECH_ERR_IO for a pak with no
+ *         room, or the error of the card.
  */
-int Pak_PlayerCreate(int player, const char *name, int *place);
+int Pak_PlayerCreate(int player, MoTechUtf8 name, int *place);
 
 /**
  * Writes a player back to the place of the pak it was loaded from and saves the pak.

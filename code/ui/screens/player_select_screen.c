@@ -16,7 +16,7 @@
 
 #include "input/in_pak_shelf.h"
 #include "motech/status.h"
-#include "qcommon/com_format.h"
+#include "qcommon/com_letters.h"
 #include "qcommon/com_seat.h"
 #include "ui/prompt_line.h"
 #include "ui/screens/action_pair.h"
@@ -30,7 +30,10 @@
 /** The most nodes beside the steel and the slots: the rows of a full pak in sight and out of it, or the letters and the hints of a name,
  * with the words of the slots and of the actions. */
 enum { OTHER_NODES = 72 };
-enum { MAX_NODES = STEEL_SQUARE_NODES + STEEL_SLOT_NODES * COM_SEAT_LOCAL_MAX + OTHER_NODES, MAX_STEPS = 32, WORD_BYTES = 48 };
+enum { MAX_NODES = STEEL_SQUARE_NODES + STEEL_SLOT_NODES * COM_SEAT_LOCAL_MAX + OTHER_NODES, MAX_STEPS = 32, WORD_BYTES = 128 };
+
+/** The letters of the line of saved players. */
+enum { SAVED_LETTERS = 46 };
 
 /** The two fonts of the menu archive: the one of its menus and the small one of its headings and hints. */
 typedef enum Face { FACE_MENU = 0, FACE_SMALL } Face;
@@ -332,11 +335,13 @@ static void add_list(void)
  */
 static void add_letter(const PlayerSelectPanel *who, int index, float x)
 {
-    const char letter = (int)strlen(who->name) > index ? who->name[index] : ' ';
-    const char words[2][2] = {{'_', '\0'}, {letter, '\0'}};
+    const size_t start = Com_LettersFirst(who->name, (size_t)index), end = Com_LettersFirst(who->name, (size_t)index + 1);
+    char words[2][COM_UTF8_MOST + 1] = {"_"};
+    memcpy(words[1], who->name + start, end - start); /* nothing for a place without a letter */
+    const bool blank = end == start || words[1][0] == ' ';
     static const float drop[2] = {12.0f, 0.0f}; /* the line stands clear of the foot of its letter */
     const Light light = index == who->cursor ? LIGHT_CURSOR : LIGHT_IDLE;
-    for (int part = 0; part < (letter == ' ' ? 1 : 2); ++part)
+    for (int part = 0; part < (blank ? 1 : 2); ++part)
         (void)add_words(x, NAME_Y + drop[part], 48.0f, LIST_LETTERS, FACE_MENU, light, words[part]);
 }
 
@@ -386,10 +391,10 @@ static void add_name(void)
 {
     const int player = PlayerSelect_Active();
     const PlayerSelectPanel *who = &PlayerSelect_State()->panel[player];
-    const float first = STEEL_MIDDLE - 0.5f * NAME_PITCH * (float)(PAK_NAME_CHARS - 1);
+    const float first = STEEL_MIDDLE - 0.5f * NAME_PITCH * (float)(COM_PAKNAME_LETTERS - 1);
     const float at = first + NAME_PITCH * (float)who->cursor, high = STEEL_LINE * LIST_LETTERS;
     const MwuiCells nowhere = Steel_Px(STEEL_MIDDLE, NAME_Y, STEEL_MIDDLE, NAME_Y);
-    for (int i = 0; i < PAK_NAME_CHARS; ++i)
+    for (int i = 0; i < (int)COM_PAKNAME_LETTERS; ++i)
         add_letter(who, i, first + NAME_PITCH * (float)i);
     const int row = who->turns % 2 ? PLAYER_ROW_LETTER_ODD : PLAYER_ROW_LETTER;
     MwuiStep *letter = add_row(MWUI_CHOICE, row, Steel_Px(at - 0.5f * NAME_PITCH, NAME_Y - high, at + 0.5f * NAME_PITCH, NAME_Y + high));
@@ -463,11 +468,11 @@ static void add_slots(const SlotLook *look)
  * @param panel The player.
  * @param out Receives the words.
  */
-static void pak_of(const PlayerSelectPanel *panel, char out[PAK_NAME_SHOWN + 1])
+static void pak_of(const PlayerSelectPanel *panel, char out[PAK_SHOWN_TEXT])
 {
     const char *path = IN_PakShelfPath(panel->slot);
     if (path[0] == '\0')
-        Com_Text(out, PAK_NAME_SHOWN + 1, "%s", "NO CONTROLLER PAK");
+        Com_Text(out, PAK_SHOWN_TEXT, "%s", "NO CONTROLLER PAK");
     else
         Pak_ShownName(path, out);
 }
@@ -480,12 +485,15 @@ static void add_saved(const PlayerSelectPanel *panel)
 {
     static const char more[] = " ...";
     char line[WORD_BYTES - 1] = "SAVED:"; /* a byte of the words of a node is the mark of literal words */
-    size_t used = strlen(line);
+    size_t used = strlen(line), letters = used;
     for (int place = 0; place < PAK_PLAYERS; ++place) {
         const char *name = panel->pak.name[place];
         if (name[0] == '\0')
             continue;
-        if (used + 1 + strlen(name) + sizeof more > sizeof line) {
+        letters += 1;
+        for (size_t at = 0, size = strlen(name); at < size; ++letters)
+            (void)Com_LetterNext(name, size, &at);
+        if (letters + sizeof more - 1 > SAVED_LETTERS) {
             Com_Text(line + used, sizeof line - used, "%s", more);
             break;
         }
@@ -503,7 +511,7 @@ static void page_turn(void)
     const PlayerSelectPanel *who = &state->panel[state->turn];
     const bool naming = who->phase == PLAYER_NAMING, alone = state->players == 1;
     const char *notice = notice_of(who);
-    char pak[PAK_NAME_SHOWN + 1];
+    char pak[PAK_SHOWN_TEXT];
     char heading[WORD_BYTES];
     pak_of(who, pak);
     const char *own = naming ? "NEW PLAYER ON " : "";
@@ -535,7 +543,7 @@ static void page_ready(void)
     add_icon(UI_ART_PAK_LOAD, STEEL_MIDDLE, 92.0f, BOXED_WIDE, BOXED_HIGH)->alpha = ALPHA_EMBLEM;
     add_line(STEEL_HEADING, STEEL_HEADING_LETTERS, FACE_SMALL, LIGHT_HEAD, "PLAYERS");
     for (int player = 0; player < state->players; ++player) {
-        char pak[PAK_NAME_SHOWN + 1];
+        char pak[PAK_SHOWN_TEXT];
         pak_of(&state->panel[player], pak);
         (void)add_words(slot_middle(look, player), NUMBERS_Y, 0.5f * (look->pitch - look->gap), 1.0f, FACE_SMALL, LIGHT_HEAD, pak);
     }
@@ -566,7 +574,7 @@ static bool names_end(const PlayerSelectPanel *panel)
 static bool panel_valid(const PlayerSelectPanel *panel, int player, int turn)
 {
     const bool phase_ok = (unsigned)panel->phase <= PLAYER_READY;
-    const bool cursor_ok = panel->cursor >= 0 && panel->cursor < PAK_NAME_CHARS;
+    const bool cursor_ok = panel->cursor >= 0 && panel->cursor < (int)COM_PAKNAME_LETTERS;
     const bool row_ok = panel->row >= PLAYER_ROW_NONE && panel->row < PLAYER_ROW_COUNT;
     const bool pick_ok = panel->pick >= PLAYER_PICK_GUEST && panel->pick < PAK_PLAYERS;
     const bool top_ok = panel->top >= 0 && panel->top <= PAK_PLAYERS;

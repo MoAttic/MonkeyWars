@@ -4,7 +4,6 @@
  */
 #include "ui/screens/pak_card.h"
 
-#include <ctype.h>
 #include <string.h>
 
 #include "input/in_pak.h"
@@ -47,7 +46,7 @@ static void put_be16(uint8_t *bytes, unsigned value)
     bytes[1] = (uint8_t)value;
 }
 
-void Pak_ShownName(const char *path, char out[PAK_NAME_SHOWN + 1])
+void Pak_ShownName(const char *path, char out[PAK_SHOWN_TEXT])
 {
     const char *leaf = path;
     for (const char *at = path; *at; ++at)
@@ -55,16 +54,24 @@ void Pak_ShownName(const char *path, char out[PAK_NAME_SHOWN + 1])
             leaf = at + 1;
     const char *dot = strrchr(leaf, '.');
     const size_t length = dot && dot != leaf ? (size_t)(dot - leaf) : strlen(leaf);
-    size_t shown = 0;
-    for (; shown < length && shown < PAK_NAME_SHOWN; ++shown) {
-        const unsigned char letter = (unsigned char)leaf[shown];
-        const bool ascii = letter > ' ' && letter < 0x7F;
-        const bool joins = letter == '-' || letter == '_'; /* the words of a file name stand apart */
-        out[shown] = ascii && !joins ? (char)toupper(letter) : ' ';
+    static constexpr char MORE[] = "...";
+    size_t shown = 0, kept = 0; /* the bytes that fit, and those that leave room for the dots */
+    for (size_t letter = 0, at = 0; letter < PAK_NAME_SHOWN && at < length; ++letter) {
+        (void)Com_LetterNext(leaf, length, &at);
+        if (at >= PAK_SHOWN_TEXT)
+            break;
+        shown = at;
+        if (letter < PAK_NAME_SHOWN + 1 - sizeof MORE && at + sizeof MORE <= PAK_SHOWN_TEXT)
+            kept = at;
     }
+    memcpy(out, leaf, shown);
     out[shown] = '\0';
-    if (length > PAK_NAME_SHOWN)
-        memcpy(out + PAK_NAME_SHOWN - 3, "...", 3);
+    if (shown < length)
+        memcpy(out + kept, MORE, sizeof MORE);
+    Com_Utf8Caption(out);
+    for (char *at = out; *at != '\0'; ++at)
+        if (*at == '-' || *at == '_')
+            *at = ' '; /* the words of a file name stand apart */
 }
 
 int Pak_CardRead(int player, uint8_t image[IN_CPAK_BYTES])
@@ -234,44 +241,6 @@ int Pak_PlayersWrite(uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_P
 }
 
 /**
- * Tells whether a character is one of the order of the name entry.
- * @param letter The character.
- * @return True for A to Z, the space and the ASCII marks and digits up to @.
- */
-static bool in_order(int letter)
-{
-    const bool capital = letter >= 'A' && letter <= 'Z';
-    const bool mark = letter >= ' ' && letter <= '@';
-    return capital || mark;
-}
-
-bool Pak_NameText(const uint8_t *bytes, char out[PAK_NAME_BYTES])
-{
-    memset(out, 0, PAK_NAME_BYTES);
-    for (int i = 0; i < PAK_NAME_FIELD && bytes[i] != 0; ++i) {
-        if (!in_order(bytes[i]))
-            return false;
-        out[i] = (char)bytes[i];
-    }
-    return true;
-}
-
-char Pak_LetterStep(char letter, int delta)
-{
-    /* After Z the order goes on with ASCII from the space to @, so the two runs join at both ends. */
-    if (!in_order(letter))
-        return 'A';
-    if (delta > 0) {
-        if (letter == 'Z')
-            return ' ';
-        return letter == '@' ? 'A' : (char)(letter + 1);
-    }
-    if (letter == 'A')
-        return '@';
-    return letter == ' ' ? 'Z' : (char)(letter - 1);
-}
-
-/**
  * Finds the room a player note takes on a card.
  * @param image The card image.
  * @param pages Receives PAK_PLAYER_NOTE_PAGES free pages.
@@ -320,11 +289,11 @@ static int note_make(uint8_t image[IN_CPAK_BYTES], int which)
  * @param names Receives the names of one note.
  * @return True when every name can be shown.
  */
-static bool names_read(const uint8_t *packet, char names[PAK_NOTE_PLAYERS][PAK_NAME_BYTES])
+static bool names_read(const uint8_t *packet, char names[PAK_NOTE_PLAYERS][COM_PAKNAME_TEXT])
 {
     bool ok = true;
     for (int i = 0; i < PAK_NOTE_PLAYERS; ++i)
-        ok = Pak_NameText(packet + (size_t)i * PROFILE_BYTES, names[i]) && ok;
+        ok = Com_PakNameDecode(packet + (size_t)i * PROFILE_BYTES, names[i]) == MOTECH_OK && ok;
     return ok;
 }
 
@@ -336,14 +305,14 @@ static bool names_read(const uint8_t *packet, char names[PAK_NOTE_PLAYERS][PAK_N
  * @param names Receives its names.
  */
 static void note_open(const uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_PAKFMT_PLAYER_BYTES],
-                      char names[PAK_NOTE_PLAYERS][PAK_NAME_BYTES])
+                      char names[PAK_NOTE_PLAYERS][COM_PAKNAME_TEXT])
 {
     if (Pak_PlayersRead(image, note, packet) == MOTECH_OK && names_read(packet, names))
         return;
     memset(packet, 0, IN_PAKFMT_PLAYER_BYTES);
     for (int i = 0; i < PAK_NOTE_PLAYERS; ++i) {
         in_pakfmt_profile_blank(packet + (size_t)i * PROFILE_BYTES);
-        memset(names[i], 0, PAK_NAME_BYTES);
+        memset(names[i], 0, COM_PAKNAME_TEXT);
     }
 }
 
@@ -368,7 +337,7 @@ void Pak_PlayersList(int player, PakPlayers *out)
             missing = true;
             continue;
         }
-        char(*names)[PAK_NAME_BYTES] = &out->name[(size_t)which * PAK_NOTE_PLAYERS];
+        char(*names)[COM_PAKNAME_TEXT] = &out->name[(size_t)which * PAK_NOTE_PLAYERS];
         note_open(image, note, packet, names);
         for (int i = 0; i < PAK_NOTE_PLAYERS; ++i) {
             out->count += names[i][0] != 0;
@@ -434,7 +403,7 @@ int Pak_PlayerRead(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES
  */
 static int place_free(uint8_t image[IN_CPAK_BYTES], uint8_t packet[IN_PAKFMT_PLAYER_BYTES], int *note)
 {
-    char names[PAK_NOTE_PLAYERS][PAK_NAME_BYTES];
+    char names[PAK_NOTE_PLAYERS][COM_PAKNAME_TEXT];
     for (int which = 0; which < PAK_PLAYER_NOTES; ++which) {
         *note = Pak_PlayersFind(image, which);
         if (*note < 0)
@@ -449,15 +418,15 @@ static int place_free(uint8_t image[IN_CPAK_BYTES], uint8_t packet[IN_PAKFMT_PLA
     return MOTECH_ERR_IO;
 }
 
-int Pak_PlayerCreate(int player, const char *name, int *place)
+int Pak_PlayerCreate(int player, MoTechUtf8 name, int *place)
 {
     static uint8_t image[IN_CPAK_BYTES];
     uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
+    uint8_t bytes[COM_PAKNAME_BYTES];
     int note = 0;
-    const size_t length = name ? strlen(name) : 0;
-    if (!place || length == 0 || length > PAK_NAME_CHARS)
-        return MOTECH_ERR_INVALID;
-    int status = Pak_CardRead(player, image);
+    int status = place ? Com_PakNameEncode(name, bytes) : MOTECH_ERR_INVALID;
+    if (status >= 0)
+        status = Pak_CardRead(player, image);
     if (status < 0)
         return status;
     const int free = place_free(image, packet, &note);
@@ -466,8 +435,7 @@ int Pak_PlayerCreate(int player, const char *name, int *place)
     uint8_t *record = packet + (size_t)(free % PAK_NOTE_PLAYERS) * PROFILE_BYTES;
     in_pakfmt_profile_blank(record);
     memcpy(record + PROFILE_CARD_NUMBER, packet + PACKET_CARD_NUMBER, CARD_NUMBER_BYTES);
-    memset(record, 0, PAK_NAME_FIELD);
-    memcpy(record, name, length);
+    memcpy(record, bytes, sizeof bytes);
     status = Pak_PlayersWrite(image, note, packet);
     if (status >= 0)
         status = Pak_CardWrite(player, image);
@@ -489,7 +457,7 @@ int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE
     /* The player keeps the number of the card it came from and its name. A card that holds neither is another card. */
     uint8_t *held = packet + (size_t)(place % PAK_NOTE_PLAYERS) * PROFILE_BYTES;
     if (memcmp(record + PROFILE_CARD_NUMBER, packet + PACKET_CARD_NUMBER, CARD_NUMBER_BYTES) != 0 ||
-        memcmp(record, held, PAK_NAME_FIELD) != 0)
+        memcmp(record, held, COM_PAKNAME_BYTES) != 0)
         return MOTECH_ERR_CONTRACT;
     memcpy(held, record, PROFILE_BYTES);
     const int status = Pak_PlayersWrite(image, note, packet);

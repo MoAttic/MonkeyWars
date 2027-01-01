@@ -13,7 +13,7 @@ extern "C" {
 #define NAME_ENTRY_PLAYERS COM_SEAT_LOCAL_MAX
 
 enum {
-    NAME_KEY_CHAR,      /* a letter, digit or space, upper case */
+    NAME_KEY_CHAR,      /* a letter of a pak name, digit or space, upper case */
     UI_NAME_KEY_BACKSPACE, /* drop the character before the cursor */
     NAME_KEY_CONFIRM,   /* Enter: take the name */
     UI_NAME_KEY_CANCEL     /* Escape: leave the name entry */
@@ -24,7 +24,8 @@ typedef struct NameKey {
     int ch;
 } NameKey;
 
-/* The character a key types: letters upper case, digits and space as they are, else 0. */
+/* The character a key types, as a code point: the letters A to Z and the accented letters of the cartridge (qcommon/com_pakname.h)
+ * in upper case, digits and space as they are, else 0. */
 int name_entry_char(int ch);
 
 /* The game calls this every frame with the bitmask of players whose panel is entering a name (bit p for player p,

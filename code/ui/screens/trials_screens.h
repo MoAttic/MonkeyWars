@@ -8,6 +8,7 @@
 #ifndef TRIALS_SCREENS_H
 #define TRIALS_SCREENS_H
 
+#include "qcommon/com_pakname.h"
 #include "qcommon/com_seat.h"
 #include "ui/screens/console_frame.h"
 #include <stdbool.h>
@@ -179,7 +180,7 @@ int G_BadgesStat(int player, int stat, int *value);
 
 /** Who Player 1 of the pages of HONORS is, and which medals the record of that player holds. */
 typedef struct BadgesPlayer {
-    char name[9]; /* empty for a player with no saved name */
+    char name[COM_PAKNAME_TEXT]; /* in UTF-8, empty for a player with no saved name */
     const char *rank;
     bool medal[BADGES_MEDAL_TOTAL];
 } BadgesPlayer;

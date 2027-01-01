@@ -21,6 +21,7 @@
 #include "PORT/PACK_ARMS.H"
 
 #include "qcommon/com_format.h"
+#include "qcommon/com_pakname.h"
 
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_FAIL.H"
@@ -157,9 +158,10 @@ static void apply_profiles(u8 mode) {
         if (status->enabled != 1 || status->locked != 0) {
             continue;
         }
-        /* A profile name has no end mark when it uses every byte. */
-        Com_Text((char *)status->name, sizeof status->name, "%.*s", (int)sizeof g_localPlayerProfiles[i].name,
-                 (const char *)g_localPlayerProfiles[i].name);
+        /* A damaged name reads as none. The seat has room for the letters of the pak unless five or more have an accent. */
+        char name[COM_PAKNAME_TEXT];
+        (void)Com_PakNameDecode(g_localPlayerProfiles[i].name, name);
+        Com_Text((char *)status->name, sizeof status->name, "%.*s", (int)Com_Utf8Fit(name, sizeof status->name - 1), name);
         status->rank = mode != 0 ? 0 : 0xFF;
         status->profileMode = (s8)g_localPlayerProfiles[i].setting[0];
         status->pitchMode = g_localPlayerProfiles[i].setting[1];

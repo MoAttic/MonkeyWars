@@ -24,6 +24,7 @@
 #include "in_touch.h"
 #include "in_tune.h"
 #include "motech/engine.h"
+#include "qcommon/com_utf8.h"
 #include "sys/sys_engine.h"
 #include "ui/name_entry.h"
 
@@ -535,17 +536,17 @@ static bool typed(const SDL_KeyboardEvent *event)
         return typing(IN_TYPED_BACKSPACE, 0);
     if (code == SDL_SCANCODE_ESCAPE || code == SDL_SCANCODE_AC_BACK) /* the Back button of Android */
         return typing(IN_TYPED_CANCEL, 0);
-    if (event->key == 0 || event->key >= 128)
-        return false;
+    if (event->key == 0 || (event->key & (SDLK_SCANCODE_MASK | SDLK_EXTENDED_MASK)) != 0)
+        return false; /* a key that types no character */
     if (text_window && SDL_TextInputActive(text_window))
         return name_entry_screen_up() && name_entry_char((int)event->key) != 0;
     return typing(IN_TYPED_CHAR, (int)event->key);
 }
 
 /**
- * Gives typed text to the open console, else to the text entry one character at a time. An on screen keyboard may send
- * several characters at once. Printable ASCII alone goes on. Every byte of another UTF-8 character is above it, so such a
- * character is dropped whole, as is a control character or a broken sequence.
+ * Gives typed text to the open console, else to the text entry one code point at a time. An on screen keyboard may send
+ * several characters at once. The console takes printable ASCII alone, since its commands have nothing else, and the entry says
+ * which characters it takes. A control character or a broken sequence is dropped.
  * @param text The text as SDL delivered it, in UTF-8.
  */
 static void text_typed(const char *text)
@@ -554,15 +555,17 @@ static void text_typed(const char *text)
         return;
     MoTechConsole *c = console();
     const bool to_console = c && motech_console_is_open(c);
-    for (const char *at = text; *at != '\0'; ++at) {
-        const unsigned char byte = (unsigned char)*at;
-        if (byte < ' ' || byte > '~')
+    const size_t size = strlen(text);
+    for (size_t at = 0; at < size;) {
+        const uint32_t typed_code = Com_Utf8Next(text, size, &at);
+        const bool control = typed_code < ' ' || typed_code == 0x7F;
+        if (control || typed_code == COM_UTF8_BROKEN)
             continue;
-        if (to_console) {
-            const char one[2] = {*at, '\0'};
+        if (to_console && typed_code < 0x7F) {
+            const char one[2] = {(char)typed_code, '\0'};
             motech_console_input_text(c, one);
-        } else if (typing) {
-            (void)typing(IN_TYPED_CHAR, (int)byte);
+        } else if (!to_console && typing) {
+            (void)typing(IN_TYPED_CHAR, (int)typed_code);
         }
     }
 }

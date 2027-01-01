@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "name_entry.h"
+#include "qcommon/com_pakname.h"
 #include <stdatomic.h>
 
 #define QUEUE 32
@@ -35,11 +36,12 @@ static int current_owner(unsigned *out_active_gen, unsigned *out_kbm_gen)
 
 int name_entry_char(int ch)
 {
-    if (ch >= 'a' && ch <= 'z') return ch - 'a' + 'A';
-    const bool upper = ch >= 'A' && ch <= 'Z';
-    const bool digit = ch >= '0' && ch <= '9';
-    if (upper || digit || ch == ' ') return ch;
-    return 0;
+    static constexpr uint32_t TURNED_QUERY = 0xBF; /* the one mark among the accented letters */
+    if (ch <= 0) return 0;
+    const uint32_t letter = Com_LetterCapital((uint32_t)ch);
+    const bool plain = (letter >= 'A' && letter <= 'Z') || (letter >= '0' && letter <= '9') || letter == ' ';
+    const bool accented = letter > 0x7F && letter != TURNED_QUERY && Com_PakNameByte(letter) != 0;
+    return plain || accented ? (int)letter : 0;
 }
 
 void name_entry_set_active(unsigned mask)

@@ -34,7 +34,7 @@ enum { TAB_ROWS = 4, PAGE_NODES = 12 };
 static_assert(EXPANSIONS_NODES + 4 <= PAGE_NODES, "the rows of the mods fit the page");
 
 /** The letters of the name of a pak that show, and its room with the words of the question around it. */
-enum { LINE_BYTES = 48 };
+enum { LINE_BYTES = PAK_SHOWN_TEXT + 16 };
 
 static ContentPakHost s_host;
 static ContentTab s_tab;
@@ -60,7 +60,7 @@ unsigned Content_TakeSwapped(void)
 /** Writes the lines of the Controller Pak tab from the slots as they are now. */
 static void pak_lines(void)
 {
-    char name[PAK_NAME_SHOWN + 1];
+    char name[PAK_SHOWN_TEXT];
     const char *path = IN_PakShelfPath(s_player);
     Pak_ShownName(path, name);
     Com_Text(s_player_line, sizeof s_player_line, "PLAYER %d", s_player + 1);

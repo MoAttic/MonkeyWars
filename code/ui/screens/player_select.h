@@ -68,7 +68,7 @@ typedef struct PlayerSelectPanel {
     int pick;      /* what a ready player took: a place of the pak or PLAYER_PICK_GUEST */
     int cursor;    /* the letter being typed */
     int turns;     /* counts the turned letters */
-    char name[PAK_NAME_BYTES]; /* the name being typed, ended by the first letter never visited */
+    char name[COM_PAKNAME_TEXT]; /* the name being typed in UTF-8, ended by the first letter never visited */
     const char *notice; /* why the last action failed, or nullptr */
     PakPlayers pak;
 } PlayerSelectPanel;

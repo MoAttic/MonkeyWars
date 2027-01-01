@@ -28,11 +28,15 @@ typedef struct {
     int bots;               /* the bots the player settings seat; read only while match is 1 */
     int chickens;           /* the living chickens of the level, behind the menus too */
     int chickens_apart;     /* those of them with no other within a metre */
+    int console_open;       /* 1 while the in game console takes the keyboard */
     int previews;           /* the previews the page on top has, 0 for none */
     int preview_shown;      /* 1 once the page shows the preview the last request asked for */
 } RunnerView;
 
 typedef enum { RUNNER_RUNNING, RUNNER_PASSED, RUNNER_FAILED } RunnerStatus;
+
+/* The keys a console step wants typed now: the key that opens the console, or the line, Enter and the key that closes it. */
+typedef enum { RUNNER_CONSOLE_IDLE, RUNNER_CONSOLE_TOGGLE, RUNNER_CONSOLE_LINE } RunnerConsoleKeys;
 
 enum { RUNNER_TRACE_MAX = 256, RUNNER_VISITED_MAX = 64 };
 
@@ -51,8 +55,9 @@ typedef struct {
     int match_requested, cheats_requested; /* raised by a step, cleared by the taker */
     int round_end_requested;               /* RUNNER_END_*, cleared by the taker */
     int shot_requested;                    /* 1 plus the number of a still, cleared by the taker */
-    int console_requested;                 /* 1 while a console step waits; console_text is the line. Cleared by the taker */
-    const char *console_text;
+    RunnerConsoleKeys console_requested;   /* raised by a console step, cleared by the taker */
+    const char *console_text;              /* the line of the console step */
+    int console_line_asked;                /* the console step asked for its line and waits for the console to close */
     int marked_w, marked_h;                /* the screen size a SCREEN_MARK step remembered */
     int measuring;
     int window;                            /* the measure steps begun, so the one that runs has a number from 1 */

@@ -282,6 +282,26 @@ static void sweeps(void) {
     Test_Check(script.status == RUNNER_FAILED && strstr(script.failure, "timed out"), "a picture that never comes fails");
 }
 
+/** A console step fails by name when the console is already open, never opens or never closes. */
+static void console_refusals(void) {
+    static const RunnerStep steps[] = {{.kind = RUNNER_STEP_CONSOLE, .polls = 20, .note = "bots 3"}, {.kind = RUNNER_STEP_END}};
+    const RunnerScenario scenario = {.steps = steps};
+    static const struct {
+        int open_first, open_later;
+        const char *why;
+    } cases[] = {{1, 1, "was open before its line"}, {0, 0, "did not open"}, {0, 1, "did not close"}};
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
+        RunnerPad pads[RUNNER_PADS];
+        runner_script_begin(&script, &scenario);
+        for (int poll = 0; poll < 40 && script.status == RUNNER_RUNNING; ++poll) {
+            const RunnerView view = {.owner = RUNNER_OWNER_MAIN_MENU, .console_open = poll ? cases[i].open_later : cases[i].open_first};
+            runner_script_poll(&script, &view, pads);
+            script.console_requested = RUNNER_CONSOLE_IDLE;
+        }
+        Test_Check(script.status == RUNNER_FAILED && strstr(script.failure, cases[i].why), cases[i].why);
+    }
+}
+
 /**
  * Runs the script checks.
  *
@@ -298,5 +318,6 @@ int main(void) {
     mode_seeds();
     one_player_combat_is_the_bots();
     sweeps();
+    console_refusals();
     return 0;
 }

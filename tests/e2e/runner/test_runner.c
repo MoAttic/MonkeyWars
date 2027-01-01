@@ -807,15 +807,28 @@ static void test_console_steps(void)
     RunnerView view = {.owner = RUNNER_OWNER_MAIN_MENU, .level = -1};
     runner_script_begin(&script, &scenario);
     runner_script_poll(&script, &view, pads);
-    CHECK(script.console_requested && !strcmp(script.console_text, "mode fragtag") && script.step == 0,
-          "the first poll asks for the first line and waits");
+    CHECK(script.console_requested == RUNNER_CONSOLE_TOGGLE && script.step == 0, "the first poll asks for the console");
+    script.console_requested = RUNNER_CONSOLE_IDLE;
     runner_script_poll(&script, &view, pads);
-    CHECK(script.console_requested && script.step == 0, "an untaken line holds the script");
-    script.console_requested = 0;
+    CHECK(script.console_requested == RUNNER_CONSOLE_IDLE && script.step == 0, "a closed console holds the line back");
+    view.console_open = 1;
     runner_script_poll(&script, &view, pads);
-    CHECK(script.console_requested && !strcmp(script.console_text, "map cathedral"),
-          "a taken line passes and the next one is asked in the same poll");
-    script.console_requested = 0;
+    CHECK(script.console_requested == RUNNER_CONSOLE_LINE && !strcmp(script.console_text, "mode fragtag"),
+          "an open console gets the first line");
+    script.console_requested = RUNNER_CONSOLE_IDLE;
+    runner_script_poll(&script, &view, pads);
+    CHECK(script.step == 0, "the step waits for the console to close");
+    view.console_open = 0;
+    runner_script_poll(&script, &view, pads);
+    CHECK(script.console_requested == RUNNER_CONSOLE_TOGGLE && script.step == 1,
+          "a closed console passes the line and the next one asks in the same poll");
+    script.console_requested = RUNNER_CONSOLE_IDLE;
+    view.console_open = 1;
+    runner_script_poll(&script, &view, pads);
+    CHECK(script.console_requested == RUNNER_CONSOLE_LINE && !strcmp(script.console_text, "map cathedral"),
+          "the second line");
+    script.console_requested = RUNNER_CONSOLE_IDLE;
+    view.console_open = 0;
     runner_script_poll(&script, &view, pads);
     CHECK(script.status == RUNNER_RUNNING && script.step == 2, "then the script waits for a seated match");
     /* A match that is not the scenario's fails, naming both. */
@@ -849,10 +862,10 @@ static void test_console_steps(void)
     RunnerView none = {.owner = RUNNER_OWNER_MAIN_MENU, .level = -1};
     for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &none, pads);
     CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "seated no match"), "never seated: %s", script.failure);
-    /* A line nobody takes is a failure, not a hang. */
+    /* A console that never opens is a failure, not a hang. */
     runner_script_begin(&script, &scenario);
     for (int i = 0; i < 100 && script.status == RUNNER_RUNNING; ++i) runner_script_poll(&script, &none, pads);
-    CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "console line was not taken"), "untaken: %s",
+    CHECK(script.status == RUNNER_FAILED && strstr(script.failure, "console did not open"), "never opened: %s",
           script.failure);
     int bad = -1;
     RunnerStep words[4];

@@ -70,6 +70,10 @@ int Chickens_Apart(void) {
     return 0;
 }
 
+int Runner_ConsoleOpen(void) {
+    return 0;
+}
+
 void Weapon_CheckArms(int condition, int restart, RunnerArms arms[RUNNER_SEATS]) {
     (void)condition;
     (void)restart;

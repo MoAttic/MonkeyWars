@@ -555,19 +555,31 @@ static bool poll_screen_same(RunnerScript *script, const RunnerStep *step, const
     return false;
 }
 
-/* The first poll asks; the taker types the line and clears the request, and the step passes on the next poll. */
+/* The game opens and closes the console when it pumps the input of a frame, and a slow frame holds several ticks, so each
+ * key is asked for only once the console shows that the one before it arrived. Text typed at a closed console is lost. */
 static bool poll_console(RunnerScript *script, const RunnerStep *step, const RunnerView *view, RunnerPad pads[RUNNER_PADS])
 {
     (void)pads;
     if (script->step_poll == 0) {
+        if (view->console_open) {
+            fail(script, step, view, "the console was open before its line,");
+            return false;
+        }
         script->console_text = step->note;
-        script->console_requested = 1;
-    } else if (!script->console_requested) {
+        script->console_requested = RUNNER_CONSOLE_TOGGLE;
+        script->console_line_asked = 0;
+    } else if (!script->console_line_asked) {
+        if (view->console_open) {
+            script->console_requested = RUNNER_CONSOLE_LINE;
+            script->console_line_asked = 1;
+        }
+    } else if (!view->console_open) {
         return pass_step(script);
     }
     if (++script->step_poll > step->polls) {
-        script->console_requested = 0;
-        fail(script, step, view, "the console line was not taken,");
+        script->console_requested = RUNNER_CONSOLE_IDLE;
+        fail(script, step, view,
+             script->console_line_asked ? "the console did not close after its line," : "the console did not open,");
     }
     return false;
 }

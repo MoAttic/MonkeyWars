@@ -32,15 +32,55 @@ Uint64 SDL_GetTicksNS(void) {
     return now_ns;
 }
 
+/* The console of a game whose frame holds several ticks: the events the runner pushed wait for the next pump. */
+enum { EVENTS_MAX = 32 };
+static struct {
+    Uint32 types[EVENTS_MAX];
+    const char *texts[EVENTS_MAX];
+    SDL_Scancode keys[EVENTS_MAX];
+    size_t count;
+    bool open;
+    const char *typed[EVENTS_MAX]; /* the lines that reached an open console */
+    size_t lines, lost;
+} fake_console;
+
 /**
- * Counts the quit events.
+ * Counts the quit events and holds the events of the console keys.
  *
  * @param event The event.
  * @return True.
  */
 bool SDL_PushEvent(SDL_Event *event) {
     quits += event->type == SDL_EVENT_QUIT;
+    const bool key = event->type == SDL_EVENT_KEY_DOWN;
+    if (!key && event->type != SDL_EVENT_TEXT_INPUT)
+        return true;
+    Test_Check(fake_console.count < EVENTS_MAX, "the keys of one frame");
+    const size_t at = fake_console.count++;
+    fake_console.types[at] = event->type;
+    fake_console.keys[at] = key ? event->key.scancode : SDL_SCANCODE_UNKNOWN;
+    fake_console.texts[at] = key ? NULL : event->text.text;
     return true;
+}
+
+/* As the game does it: typed text is taken while the events are read, and the console key acts at the pump after them. */
+static void pump_console(void) {
+    unsigned toggles = 0;
+    for (size_t i = 0; i < fake_console.count; ++i) {
+        if (fake_console.types[i] == SDL_EVENT_KEY_DOWN)
+            toggles += fake_console.keys[i] == SDL_SCANCODE_GRAVE;
+        else if (fake_console.open)
+            fake_console.typed[fake_console.lines++] = fake_console.texts[i];
+        else
+            ++fake_console.lost;
+    }
+    fake_console.count = 0;
+    if (toggles % 2)
+        fake_console.open = !fake_console.open;
+}
+
+int Runner_ConsoleOpen(void) {
+    return fake_console.open;
 }
 
 /**
@@ -52,15 +92,16 @@ const char *SDL_GetError(void) {
     return "";
 }
 
+static int menu_top = -1;
+
 /**
- * No screen is open.
+ * The menu page the test set, and no notice.
  *
  * @param layer The layer asked.
- * @return -1.
+ * @return The page, else -1.
  */
 int UI_ScreenTop(int layer) {
-    (void)layer;
-    return -1;
+    return layer == UI_LAYER_MENU ? menu_top : -1;
 }
 
 /**
@@ -412,6 +453,24 @@ static void pack_loadouts(void) {
     Com_MatchWeaponsSet(NULL, NULL);
 }
 
+/** A slow frame holds seven ticks. Every console line still reaches an open console, and the console closes after it. */
+static void console_lines_on_a_slow_frame(void) {
+    enum { TICKS_PER_FRAME = 7, POLLS = 400 };
+    Test_Check(BOOT("--runner", "console-demo-3bot-stronghold") == -1, "the console demo starts");
+    menu_top = RUNNER_OWNER_MAIN_MENU;
+    for (int poll = 1; poll <= POLLS; ++poll) {
+        RageRunner_Poll();
+        if (poll % TICKS_PER_FRAME == 0)
+            pump_console();
+    }
+    menu_top = -1;
+    Test_Check(fake_console.lost == 0 && fake_console.lines == 3, "no line is lost");
+    Test_Check(strcmp(fake_console.typed[0], "players 0") == 0 && strcmp(fake_console.typed[1], "bots 3") == 0 &&
+                   strcmp(fake_console.typed[2], "map stronghold") == 0,
+               "the lines arrive in order");
+    Test_Check(!fake_console.open, "the console is closed again");
+}
+
 /**
  * Runs the runner checks.
  *
@@ -433,5 +492,6 @@ int main(int argc, char **argv) {
     measured_run(argv[1]);
     bot_pilot();
     pack_loadouts();
+    console_lines_on_a_slow_frame();
     return 0;
 }

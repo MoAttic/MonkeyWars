@@ -225,6 +225,18 @@ static void cheats_all_open(void)
     Test_Check(s_cheats_matched == CHEAT_COUNT, "every cheat of the game opens");
 }
 
+/* The runner's console step waits on this answer, so it must follow the real console of the engine. */
+static void console_open_is_told(void)
+{
+    game_up();
+    MoTechConsole *console = motech_engine_console(Sys_Engine());
+    Test_Check(!Runner_ConsoleOpen(), "the console starts closed");
+    motech_console_set_open(console, true);
+    Test_Check(Runner_ConsoleOpen(), "an open console is told");
+    motech_console_set_open(console, false);
+    Test_Check(!Runner_ConsoleOpen(), "and a closed one");
+}
+
 /* Every level and both Quickmatch kinds seat the match asked for. Past the four of the cartridge, bots fill a match of sixteen. */
 static void every_level(int humans)
 {
@@ -458,7 +470,7 @@ static const struct {
     FLOW(match_random_cast), FLOW(match_every_count), FLOW(cheats_all_open), FLOW(levels_1p), FLOW(levels_2p), FLOW(levels_3p), FLOW(levels_4p),
     FLOW(levels_5p), FLOW(levels_6p), FLOW(levels_7p), FLOW(levels_8p), FLOW(split_to_sixteen),
     FLOW(select_cursors), FLOW(select_take_back), FLOW(options_back), FLOW(options_links), FLOW(player_options_back),
-    FLOW(split_views), FLOW(match_of_the_net_starts), FLOW(menus_reach_n64_reset),
+    FLOW(split_views), FLOW(match_of_the_net_starts), FLOW(menus_reach_n64_reset), FLOW(console_open_is_told),
 #undef FLOW
 };
 

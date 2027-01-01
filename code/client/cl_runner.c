@@ -39,7 +39,7 @@
 
 enum { FRAME_CAPACITY = 262144, FLOORS_MAX = 64, ARGS_EXTRA = 30, STEPS_MAX = 256 };
 enum { WINDOWS_MAX = 8, PREVIEWS_MAX = 1024 };
-enum { CONSOLE_QUEUE = 16, SPEED_MAX = 1000, TEXT_CHUNK = 4096, TEXT_MAX = 64 * 1024 * 1024 };
+enum { SPEED_MAX = 1000, TEXT_CHUNK = 4096, TEXT_MAX = 64 * 1024 * 1024 };
 
 /* One measure step: its pictures among all of the run, and what was made while it ran. */
 typedef struct {
@@ -60,9 +60,6 @@ static struct {
     /* game thread */
     RunnerScript script;
     RunnerPad pads[RUNNER_PADS];
-    const char *console_queue[CONSOLE_QUEUE];
-    unsigned console_head, console_tail;
-    int console_open;
     RunnerMatch seated;
     int seated_known;
     int cheats_matched, cheat_flags, cheats_known;
@@ -577,9 +574,9 @@ static double process_cpu_ms(void)
 #endif
 }
 
-/* A console line typed as a player types it: the key that opens the console, the line as typed text, Enter, and the key that
- * closes it. They are window events, so the key path of the Input plugin (in_sdl.c) hands them to the MoTech console, and the
- * script only goes on playing. SDL_PushEvent is safe from any thread. */
+/* A console line typed as a player types it: the key that opens the console, then the line as typed text, Enter, and the key
+ * that closes it. They are window events, so the key path of the Input plugin (in_sdl.c) hands them to the MoTech console. The
+ * script asks for each part once the console is ready for it. SDL_PushEvent is safe from any thread. */
 static void push_console_key(SDL_Scancode scancode, SDL_Keycode key)
 {
     SDL_Event event;
@@ -593,37 +590,15 @@ static void push_console_key(SDL_Scancode scancode, SDL_Keycode key)
     event.key.down = false;
     if (!SDL_PushEvent(&event)) say("runner: cannot queue a console key release: %s\n", SDL_GetError());
 }
-static void enqueue_console_line(const char *line)
+static void type_console_line(const char *line)
 {
-    const unsigned next = (run.console_tail + 1U) % CONSOLE_QUEUE;
-    if (next == run.console_head) {
-        say("runner: console line queue full, dropping %s\n", line);
-        return;
-    }
-    run.console_queue[run.console_tail] = line;
-    run.console_tail = next;
-}
-static void step_console_queue(void)
-{
-    if (run.console_head == run.console_tail) return;
-    if (!run.console_open) {
-        /* Open the console first so the next frame's Sys_PollInput -> motech_engine_pump_input opens it before text arrives. */
-        push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
-        run.console_open = 1;
-        return;
-    }
-    const char *line = run.console_queue[run.console_head];
-    run.console_head = (run.console_head + 1U) % CONSOLE_QUEUE;
     SDL_Event event;
     memset(&event, 0, sizeof event);
     event.type = SDL_EVENT_TEXT_INPUT;
     event.text.text = line; /* static scenario text: it outlives the queue */
     if (!SDL_PushEvent(&event)) say("runner: cannot queue console text: %s\n", SDL_GetError());
     push_console_key(SDL_SCANCODE_RETURN, SDLK_RETURN);
-    if (run.console_head == run.console_tail) {
-        push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
-        run.console_open = 0;
-    }
+    push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
     say("runner: console line typed at poll %ld: %s\n", run.script.poll, line);
 }
 
@@ -711,6 +686,7 @@ static RunnerView view_now(void)
     view.bots = Runner_BotsSeated();
     view.chickens = Chickens_Alive();
     view.chickens_apart = Chickens_Apart();
+    view.console_open = Runner_ConsoleOpen();
     if (run.seated_known) {
         view.seated_known = 1;
         view.seated_humans = run.seated.humans;
@@ -760,11 +736,9 @@ static void run_script(RunnerView *view)
     runner_script_poll(&run.script, view, run.pads);
     print_arms(&run.script, step);
     check_arms(&run.script, view->match);
-    if (run.script.console_requested) {
-        run.script.console_requested = 0;
-        if (run.script.console_text) enqueue_console_line(run.script.console_text);
-    }
-    step_console_queue();
+    if (run.script.console_requested == RUNNER_CONSOLE_TOGGLE) push_console_key(SDL_SCANCODE_GRAVE, SDLK_GRAVE);
+    if (run.script.console_requested == RUNNER_CONSOLE_LINE) type_console_line(run.script.console_text);
+    run.script.console_requested = RUNNER_CONSOLE_IDLE;
     mark_window();
     if (run.script.status != RUNNER_RUNNING) atomic_store(&run.ended, 1);
 }

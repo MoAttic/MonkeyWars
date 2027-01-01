@@ -24,6 +24,8 @@ int Runner_MatchInPlay(void);
 int Runner_LevelInPlay(void);
 /* The bots the player settings seat. */
 int Runner_BotsSeated(void);
+/* Answers 1 while the in game console takes the keyboard (code/client/cl_runner_console.c). */
+int Runner_ConsoleOpen(void);
 
 /* Stage_PlaceStageOpponents tells the runner each stage opponent it places: the preset's opponent kind (12 Bastille
  * shield, 13 Mantid, 14 boss, 15 Tal Set escort, 16 and others), the control mode it gave the slot and the Bastille

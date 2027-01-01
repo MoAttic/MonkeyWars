@@ -773,7 +773,7 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
            PAGE_ENDS = PAGE_WORD + 1, PAGE_COUNT = PAGE_ENDS + 1 };
     static MwuiStep strap;
     static MwuiNode ends[] = {
-        PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 93, 203, 180, 10),
+        PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 105, 186, 92, 12), /* left of GAUNTLET, on the glass */
         {.kind = MWUI_BUTTON, .id = MATCH_ROW_STRAP, .bare = 1, .bar = MWUI_BAR_PAGE, .strap = 1, .say = MWUI_SAY_STRAP,
          .hold = MWUI_HOLD_LEFT, .step = &strap, .cells = {17, 104, 60, 14}},
         {0}};
@@ -799,7 +799,7 @@ static const MwuiNode *build_maps(void *state, int *focus_id) {
     }
     pages[0] = setup_page;
     /* An arena has its preview under how to win. RANDOM and GAUNTLET have no one arena: their emblem stands under the mode, and their
-     * name at the foot of the glass, which the preview of an arena makes needless. */
+     * name at the foot of the glass beside GAUNTLET, which the preview of an arena makes needless. */
     const bool emblem = emblem_entry();
     if (emblem) {
         pages[1] = emblem_page();
@@ -903,8 +903,8 @@ static const MwuiNode options_friend[] = {
     OPTION_WORDS(MATCH_ROW_KILL_FRIEND, "match.options.friend.value", MWUI_ALIGN_RIGHT, 195, 0, 22),
 };
 
-/* The name of the map under the glass. */
-static const MwuiNode options_map = PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 105, 203, 160, 10);
+/* The name of the map on the glass, between the settings and START GAME. Under GO BACK the glass has no room for it. */
+static const MwuiNode options_map = PAGE_WORDS("match.arena", UI_FONT_STYLE_THIN_WHITE, MWUI_ALIGN_CENTRE, 105, 158, 160, 10);
 
 /** The rows of the settings: the middle of the group, the cells from one row to the next with few of them and with many, and how
  * many are few. */
@@ -971,8 +971,8 @@ static int setting_count(const MatchOptions *options) {
 }
 
 /**
- * Builds the settings of the mode in force around the middle of the glass, START GAME and GO BACK under them and the name of the
- * map.
+ * Builds the settings of the mode in force around the middle of the glass, the name of the map under them and START GAME and GO
+ * BACK at the foot.
  * @param options What the page shows.
  * @return The page that holds them.
  */

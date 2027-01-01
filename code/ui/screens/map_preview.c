@@ -15,6 +15,8 @@ enum { NAME_LINES = 1, MODE_LINES = 1, GOAL_LINES = 2, LINES_MOST = NAME_LINES +
 enum { LINE_LETTERS = 16 };
 /** How large the gold lines are at most, the most cells from one line to the next, and the rows the words stand between. */
 static constexpr float GOLD_LARGE = 0.95f, PITCH = 9.7f, WORDS_TOP = 172.0f, WORDS_FOOT = 207.0f;
+/** The height of the box of a line here, lower than in other windows, so the last one ends over the foot of the opening in the steel. */
+static constexpr float PREVIEW_LINE_H = 10.0f;
 
 /** Some lines of words as literal keys. */
 typedef struct Lines {
@@ -95,6 +97,7 @@ static void add_lines(SideWindowPage *page, const MapPreview *preview) {
     SideWindow_AddLines(page, &(const SideWindowLines){.key = keys, .count = lines.count, .top = WORDS_TOP, .bottom = WORDS_FOOT, .pitch = PITCH});
     for (int i = 0; i < lines.count; i++) {
         MwuiNode *line = &page->node[first + i];
+        line->cells.h = PREVIEW_LINE_H;
         if (i < white) {
             line->bank = UI_FONT_STYLE_THIN_WHITE;
             line->even = 0; /* the gold lines have a size of their own */

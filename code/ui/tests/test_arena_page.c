@@ -55,7 +55,7 @@ static int s_name_count;
 enum { MAX_WINDOW_GLYPHS = 256 };
 static MwuiRect s_window_words[MAX_WINDOW_GLYPHS];
 static int s_window_count;
-/* The glyphs drawn on the glass under the grid, where no page has words but the foot of a map. */
+/* The glyphs drawn on the glass under the grid and left of GAUNTLET, where only the name of the map stands. */
 static int s_foot_glyphs;
 /* The boxes of the glyphs drawn right of the left console, where the ways off a page stand. */
 static MwuiRect s_glass_words[MAX_NAME_GLYPHS];
@@ -121,7 +121,8 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     if (glyph && quad->dst.x > s_page_left + CONSOLE_END * cell && s_glass_count < MAX_NAME_GLYPHS) {
         s_glass_words[s_glass_count++] = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
     }
-    s_foot_glyphs += glyph && quad->dst.y >= 200.0f * cell && quad->dst.x > s_page_left + CONSOLE_END * cell;
+    s_foot_glyphs += glyph && quad->dst.y >= 185.0f * cell && quad->dst.x > s_page_left + CONSOLE_END * cell &&
+                     quad->dst.x < s_page_left + 197.0f * cell;
     const bool strap = quad->dst.y > 97.0f * cell && quad->dst.y < 126.0f * cell;
     if (glyph && !strap && quad->dst.x < s_page_left + CONSOLE_END * cell && s_window_count < MAX_WINDOW_GLYPHS) {
         s_window_words[s_window_count++] = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
@@ -370,16 +371,14 @@ static void check_way_words(const UI_Assets *assets) {
 }
 
 /** Checks that some words stand in each window and that every glyph of the console keeps to the room of its window. The thin font of the
- * cartridge has ink in the middle six of the nine rows of its line, and the cell of the fixture is two rows higher than its line. The words of
- * a preview stand lower than the room of their window, on its glass. */
-static void check_window_words(const char *page, bool lower_words, bool preview) {
+ * cartridge has ink in the middle six of the nine rows of its line, and the cell of the fixture is two rows higher than its line. */
+static void check_window_words(const char *page, bool lower_words) {
     int found[SIDE_WINDOWS] = {0};
     Test_Check(s_window_count > 0 && s_window_count < MAX_WINDOW_GLYPHS, "the console has words");
     for (int i = 0; i < s_window_count; i++) {
         const MwuiRect *at = &s_window_words[i];
         const SideWindow window = at->y0 > 0.5f * FRAME_H ? SIDE_WINDOW_LOWER : SIDE_WINDOW_UPPER;
-        const bool glass = preview && window == SIDE_WINDOW_LOWER;
-        const MwuiCells room = glass ? (MwuiCells)SIDE_WINDOW_LOWER_CELLS : SideWindow_Room(window);
+        const MwuiCells room = SideWindow_Room(window);
         const bool across = at->x0 >= s_page_left + room.x * CELL - 1.0f && at->x1 <= s_page_left + (room.x + room.w) * CELL + 1.0f;
         const float line = (at->y1 - at->y0) * (float)FONT_LINE / (float)GLYPH_CELL;
         const bool down = at->y0 + line / 6.0f >= room.y * CELL - 1.0f && at->y0 + line * 5.0f / 6.0f <= (room.y + room.h) * CELL + 1.0f;
@@ -407,15 +406,56 @@ static void check_windows(const UI_Assets *assets) {
             match->mode.title = match->mode.goal = match->options.mode = titles[m];
             match->record = (MatchRecord){UINT32_MAX, UINT32_MAX, 120, 88};
             draw_page(assets, MATCH_SCREEN_MODE, widths[i]);
-            check_window_words("mode page", true, false);
+            check_window_words("mode page", true);
             match->entry = MATCH_ENTRY_RANDOM;
             draw_page(assets, MATCH_SCREEN_MAPS, widths[i]);
-            check_window_words("map page", true, false);
+            check_window_words("map page", true);
             draw_page(assets, MATCH_SCREEN_OPTIONS, widths[i]);
-            check_window_words("match options", true, false);
+            check_window_words("match options", true);
             match->entry = MATCH_ENTRY_ARENA;
             draw_page(assets, MATCH_SCREEN_MAPS, widths[i]);
-            check_window_words("map page on an arena", true, true);
+            check_window_words("map page on an arena", true);
+        }
+    }
+}
+
+/** The row the glass ends at, the column the left console ends at and the one the grid of arenas may reach, all at 4:3. */
+static constexpr float GLASS_FOOT = 202.0f, GLASS_LEFT = 102.0f, GLASS_RIGHT = 268.0f;
+
+/** Checks that the ink of every word on the glass stands inside it with the padding of a window under it, the name of the map among
+ * them. */
+static void check_glass_words(const char *page, float w, const char *name) {
+    const float spare = fminf(w, 1920.0f) / CELL - (float)MWUI_PAGE_COLUMNS;
+    const float left = s_page_left + GLASS_LEFT * CELL, right = s_page_left + (GLASS_RIGHT + spare) * CELL;
+    const float low = (GLASS_FOOT - SIDE_WINDOW_PAD) * CELL;
+    Test_Check(s_glass_count >= letters(name) && s_glass_count < MAX_NAME_GLYPHS, "the glass has the name of the map");
+    for (int i = 0; i < s_glass_count; i++) {
+        const MwuiRect *at = &s_glass_words[i];
+        const float line = (at->y1 - at->y0) * (float)FONT_LINE / (float)GLYPH_CELL;
+        const float foot = at->y0 + line * 5.0f / 6.0f;
+        const bool inside = at->x0 > left && at->x1 < right && foot < low;
+        if (!inside) {
+            (void)fprintf(stderr, "%s %s %.0f wide: a glyph at %.0f to %.0f, foot %.0f of %.0f\n", page, name, (double)w, (double)at->x0,
+                          (double)at->x1, (double)foot, (double)low);
+        }
+        Test_Check(inside, "a word on the glass keeps clear of its edges");
+    }
+}
+
+/** The name of the map keeps an inner margin on the options and on the map page, in 4:3, 16:9 and 21:9. */
+static void check_map_name(const UI_Assets *assets) {
+    static const char *const names[] = {"GAUNTLET", "GRIM RETREAT", "FALLOUT"};
+    for (size_t n = 0; n < sizeof names / sizeof names[0]; n++) {
+        for (size_t i = 0; i < sizeof k_widths / sizeof k_widths[0]; i++) {
+            set_state(CARTRIDGE, 0);
+            MatchState *match = Match_StateGet();
+            match->entry = n == 0 ? MATCH_ENTRY_GAUNTLET : MATCH_ENTRY_ARENA;
+            match->options.mode = match->mode.title;
+            Com_Text(match->arena, sizeof match->arena, "%s", names[n]);
+            draw_page(assets, MATCH_SCREEN_OPTIONS, k_widths[i]);
+            check_glass_words("match options", k_widths[i], names[n]);
+            draw_page(assets, MATCH_SCREEN_MAPS, k_widths[i]);
+            check_glass_words("map page", k_widths[i], names[n]);
         }
     }
 }
@@ -1011,6 +1051,7 @@ int main(void) {
     check_way_words(assets);
     check_mode_steps(assets);
     check_record(assets);
+    check_map_name(assets);
     check_windows(assets);
     check_models(assets);
     check_grid(assets);

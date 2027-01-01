@@ -546,7 +546,7 @@ static void switch_between_frames(void) {
 
 #ifdef SMP_TEST_PRESENTER
 /* The table of the MoTech device is watched through a link wrap: each show then also gives the output it made. */
-enum { OUTPUT_MOST = 400 * 300, CHANNEL_STEP = 2 }; /* what a driver may round a channel by */
+enum { OUTPUT_MOST = 1024 * 768, CHANNEL_STEP = 2 }; /* what a driver may round a channel by */
 static struct {
     SDL_ThreadID window_thread;
     MoTechGpuApi table;
@@ -555,6 +555,7 @@ static struct {
     unsigned shows;
     int32_t width, height;
     uint32_t pixels[OUTPUT_MOST];
+    char apart[96]; /* the first pixel that the last comparison found wrong */
 } watch;
 
 const MoTechGpuApi *real_presenter(const void *device) __asm__("__real_" SMP_TEST_PRESENTER);
@@ -616,17 +617,26 @@ static bool output_holds(uint32_t width, uint32_t height, int dx, int dy, float 
             const float kept = inside && lines ? brightness * line_share(down, place.height) : brightness;
             for (unsigned channel = 0; channel < 3; ++channel) {
                 const float wanted = inside ? (float)picture[from + channel] * kept : 0.0f;
-                if (fabsf((float)(got >> channel * 8u & 255u) - wanted) > (float)CHANNEL_STEP)
-                    return false;
+                if (fabsf((float)(got >> channel * 8u & 255u) - wanted) <= (float)CHANNEL_STEP)
+                    continue;
+                Test_Check(snprintf(watch.apart, sizeof watch.apart, "pixel %d,%d is %08x, channel %u should be %.1f", x, y, got,
+                                    channel, (double)wanted) > 0,
+                           "the text formats");
+                return false;
             }
         }
     return true;
 }
 
-/** Shows frames of every scene in one window and finds each picture in the output. */
-static void show_in_window(int width, int height, bool smp) {
+/** Shows frames of every scene in one window and finds each picture in the output. The OpenGL ES device fills the display,
+ * whatever size is asked for. */
+static void show_in_window(int asked_width, int asked_height, bool smp) {
+    uint32_t window_width = 0, window_height = 0;
     watch.on = false;
-    open_window(smp, width, height);
+    open_window(smp, asked_width, asked_height);
+    Test_Check(Sys_VideoSize(&window_width, &window_height) && (size_t)window_width * window_height <= OUTPUT_MOST,
+               "the window fits the test");
+    const int width = (int)window_width, height = (int)window_height;
     watch.width = width;
     watch.height = height;
     watch.on = true;
@@ -638,7 +648,7 @@ static void show_in_window(int width, int height, bool smp) {
             (void)draw_frame((Scene)s, n);
             Test_Check(Sys_RenderTargetSize(&w, &h) && watch.shows == before + 1, "a frame is shown once");
             if (!output_holds(w, h, 0, 0, 1.0f, false))
-                (void)fprintf(stderr, "%s frame %u, %ux%u in %dx%d\n", scene_names[s], n, w, h, width, height);
+                (void)fprintf(stderr, "%s frame %u, %ux%u in %dx%d: %s\n", scene_names[s], n, w, h, width, height, watch.apart);
             Test_Check(output_holds(w, h, 0, 0, 1.0f, false), "the window holds the drawn picture between black bars");
         }
     /* OLED Care moves the picture along the edge of a square of two pixels and dims it. CRT lays its lines over the picture. */

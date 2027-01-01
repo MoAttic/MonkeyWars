@@ -969,7 +969,7 @@ static void shut_panels(void) {
 static bool aim_panel(const UI_SelectSeat *entry, GlassPanel *panel, bool alone) {
     const bool past = entry->step != SELECT_STEP_FIGHTER && entry->step != SELECT_STEP_DONE;
     if (seat_stands(entry) && entry->choosing && past) {
-        GlassPanel_Show(panel, entry->step, alone);
+        GlassPanel_Show(panel, (int)entry->step, alone);
     } else if (entry->seated) {
         GlassPanel_Fold(panel);
     } else {

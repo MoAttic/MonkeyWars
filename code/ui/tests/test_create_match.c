@@ -96,6 +96,8 @@ static struct {
     int banked;              /* how many of them come from another bank than the first */
 } s_drawn;
 static MwuiRect s_words_in;
+/** The record of the frame every cursor of character select is drawn from. */
+static const char k_cursor[] = "0047";
 
 /** Tells whether two boxes agree to some pixels. */
 static bool same_box(MwuiRect a, MwuiRect b, float tolerance) {
@@ -308,7 +310,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
             s_drawn.random_at = s_drawn.random_at == 0 ? s_drawn.quads : s_drawn.random_at;
             s_drawn.randoms++;
         }
-        if (i == (size_t)strtol(UI_ART_INK_CURSOR, nullptr, 10))
+        if (i == (size_t)strtol(k_cursor, nullptr, 10))
             s_drawn.cursor_at = s_drawn.cursor_at == 0 ? s_drawn.quads : s_drawn.cursor_at;
         const bool steel = i == (size_t)strtol(UI_ART_CONSOLE_LEFT, nullptr, 10) || i == (size_t)strtol(UI_ART_CONSOLE_RIGHT, nullptr, 10);
         s_drawn.steel_at = steel && s_drawn.steel_at == 0 ? s_drawn.quads : s_drawn.steel_at;
@@ -709,8 +711,6 @@ static void check_bag_racks(const UI_Assets *assets) {
 enum { CHOICE_PLATE = 0x08080A };
 /** The plate and the rim of the badges of the players. */
 enum { BADGE_PLATE = 0x23272E, BADGE_RIM = 0x8A919C };
-/** The record of the frame every cursor of character select is drawn from. */
-static const char k_cursor[] = "0047";
 
 /** Finds the colour of the player of a seat. */
 static uint32_t colour_of(int seat) {

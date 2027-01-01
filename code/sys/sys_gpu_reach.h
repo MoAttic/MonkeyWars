@@ -12,18 +12,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "motech/light_reach.h"
 #include "sys_gpu_light.h"
-
-/** The box around the corners of a batch, in the space the lights are in. */
-typedef struct Sys_GpuBox {
-    float low[3], high[3];
-} Sys_GpuBox;
 
 /** What a batch takes of the lights of its set. */
 typedef struct Sys_GpuTaker {
     const R_LightSet *set;
     const R_Pass *pass;
-    Sys_GpuBox box;
+    MoTechLightBox box;
     size_t suns;     /* the lights of the level that shine by themselves come first */
     size_t level;    /* the end of the lights of the level, with the lamps of its bake */
     bool wall, body; /* a baked wall, or anything else in a level with a light profile */
@@ -35,125 +31,18 @@ typedef struct Sys_GpuTaker {
  * @param batch A batch of its mesh, with at least one index.
  * @return The box.
  */
-static inline Sys_GpuBox Sys_GpuBatchBox(const R_Pass *pass, const R_Batch *batch) {
+static inline MoTechLightBox Sys_GpuBatchBox(const R_Pass *pass, const R_Batch *batch) {
     const float *m = pass->model;
-    Sys_GpuBox box = {{INFINITY, INFINITY, INFINITY}, {-INFINITY, -INFINITY, -INFINITY}};
+    float low[3] = {INFINITY, INFINITY, INFINITY}, high[3] = {-INFINITY, -INFINITY, -INFINITY};
     for (uint32_t i = 0; i < batch->index_count; ++i) {
         const float *at = pass->mesh.vertices[pass->mesh.indices[batch->first_index + i]].position;
         for (size_t axis = 0; axis < 3; ++axis) {
             const float moved = m[axis] * at[0] + m[4 + axis] * at[1] + m[8 + axis] * at[2] + m[12 + axis];
-            box.low[axis] = fminf(box.low[axis], moved);
-            box.high[axis] = fmaxf(box.high[axis], moved);
+            low[axis] = fminf(low[axis], moved);
+            high[axis] = fmaxf(high[axis], moved);
         }
     }
-    return box;
-}
-
-/**
- * Tells whether a part of a box lies in the range of a lamp. The bound is a thousandth wide, so the rounding of a pixel never
- * meets it.
- * @param row Row of the lamp.
- * @param box The box.
- * @return False when the lamp is black at every point of the box.
- */
-static inline bool Sys_GpuInRange(const MoTechLightRow *row, const Sys_GpuBox *box) {
-    float square = 0.0f;
-    for (size_t axis = 0; axis < 3; ++axis) {
-        const float off = fmaxf(fmaxf(box->low[axis] - row->position[axis], row->position[axis] - box->high[axis]), 0.0f);
-        square += off * off;
-    }
-    return square * row->inverse_range * row->inverse_range < 1.001f;
-}
-
-/**
- * Tells whether a part of the ball around a box lies in the cone of a spot light.
- * @param row Row of the light.
- * @param box The box.
- * @return False when the spot is black at every point of the box. A light without a cone holds everything.
- */
-static inline bool Sys_GpuInCone(const MoTechLightRow *row, const Sys_GpuBox *box) {
-    if (row->outer_cosine <= 0.0f)
-        return true; /* no cone, or one as wide as half of all ways */
-    float along = 0.0f, square = 0.0f, ball = 0.0f;
-    for (size_t axis = 0; axis < 3; ++axis) {
-        const float half = (box->high[axis] - box->low[axis]) * 0.5f;
-        const float off = box->low[axis] + half - row->position[axis];
-        along += off * row->direction[axis];
-        square += off * off;
-        ball += half * half;
-    }
-    const float aside = sqrtf(fmaxf(square - along * along, 0.0f));
-    const float sine = sqrtf(fmaxf(1.0f - row->outer_cosine * row->outer_cosine, 0.0f));
-    return row->outer_cosine * aside - sine * along <= sqrtf(ball) * 1.001f + 0.01f;
-}
-
-/**
- * Gives how far a corner of a box lies inside the six sides of a shadow tile. Each value is linear over the box.
- * @param out Receives the six values, below zero outside.
- * @param tile The tile.
- * @param at The corner.
- * @return The clip w of the corner.
- */
-static inline float Sys_GpuTileSides(float out[6], const MoTechShadowTile *tile, const float at[3]) {
-    float clip[4];
-    for (size_t row = 0; row < 4; ++row) {
-        const float *m = tile->world_to_clip + row;
-        clip[row] = m[0] * at[0] + m[4] * at[1] + m[8] * at[2] + m[12];
-    }
-    for (size_t axis = 0; axis < 2; ++axis) {
-        out[axis * 2] = clip[3] - clip[axis];
-        out[axis * 2 + 1] = clip[3] + clip[axis];
-    }
-    out[4] = clip[2];
-    out[5] = clip[3] - clip[2];
-    return clip[3];
-}
-
-/**
- * Tells whether a part of a box can read a shadow tile. A tile looks a little off the surface, along its normal, so the box grows
- * by that.
- * @param tile The tile.
- * @param box The box.
- * @return False when every point of the box reads full light there.
- */
-static inline bool Sys_GpuTileMeets(const MoTechShadowTile *tile, const Sys_GpuBox *box) {
-    float sides[6], most[6] = {-INFINITY, -INFINITY, -INFINITY, -INFINITY, -INFINITY, -INFINITY};
-    float deepest = 0.0f;
-    for (unsigned corner = 0; corner < 8; ++corner) {
-        float at[3];
-        for (unsigned axis = 0; axis < 3; ++axis)
-            at[axis] = (corner >> axis & 1u) != 0 ? box->high[axis] : box->low[axis];
-        deepest = fmaxf(deepest, fabsf(Sys_GpuTileSides(sides, tile, at)));
-        for (size_t side = 0; side < 6; ++side)
-            most[side] = fmaxf(most[side], sides[side]);
-    }
-    const float step = fabsf(tile->normal_offset) * deepest;
-    bool meets = tile->strength > 0.0f;
-    for (size_t side = 0; side < 6; ++side) {
-        /* How fast a value can grow over a step: no faster than the sum of its parts. */
-        float slope = 0.0f;
-        for (size_t axis = 0; axis < 3; ++axis) {
-            const float *m = tile->world_to_clip + axis * 4;
-            const float other = side < 4 ? m[side / 2] : m[2];
-            slope += fabsf(m[3]) + fabsf(other);
-        }
-        meets = meets && most[side] + slope * step > 0.0f;
-    }
-    return meets;
-}
-
-/**
- * Tells whether a lamp that the bake of a wall holds already can change the wall. It does so only where a body casts from it.
- * @param taker The wall.
- * @param row Row of the lamp.
- * @return True when a shadow of the lamp can fall on the batch.
- */
-static inline bool Sys_GpuShadowMeets(const Sys_GpuTaker *taker, const MoTechLightRow *row) {
-    const size_t first = (size_t)row->first_tile, end = first + (size_t)row->tile_count;
-    bool meets = false;
-    for (size_t tile = first; tile < end; ++tile)
-        meets = meets || Sys_GpuTileMeets(&taker->set->tiles[tile], &taker->box);
-    return meets;
+    return (MoTechLightBox){.low = {low[0], low[1], low[2]}, .high = {high[0], high[1], high[2]}};
 }
 
 /**
@@ -180,15 +69,14 @@ static inline bool Sys_GpuBodyTakes(const Sys_GpuTaker *taker, size_t light) {
 static inline bool Sys_GpuTakes(const Sys_GpuTaker *taker, size_t light) {
     const MoTechLightRow *row = &taker->set->lights[light];
     const bool of_level = light < taker->level;
-    const bool lamp = row->inverse_range > 0.0f;
-    if (lamp && !Sys_GpuInRange(row, &taker->box))
-        return false;
-    if (lamp && !Sys_GpuInCone(row, &taker->box))
+    if (!motech_light_row_reaches(row, &taker->box))
         return false;
     if (!of_level)
         return true;
+    /* The bake of a wall holds its lamps already. One changes the wall only where a body casts from it. */
     if (taker->wall)
-        return light < taker->suns || Sys_GpuShadowMeets(taker, row);
+        return light < taker->suns ||
+               motech_light_row_shades(row, taker->set->tiles, (uint32_t)taker->set->tile_count, &taker->box);
     return !taker->body || Sys_GpuBodyTakes(taker, light);
 }
 

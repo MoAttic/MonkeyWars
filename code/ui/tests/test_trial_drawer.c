@@ -107,8 +107,12 @@ static void check_glide(void) {
     for (size_t i = 0; i < sizeof most / sizeof most[0]; i++) {
         const float columns = most[i].columns;
         start(columns);
-        TrialDrawer_Clear(257.0f); /* the last column of the mission tree */
+        const float aside = 0.5f * (TrialDrawer_Columns() - 284.0f);
+        TrialDrawer_Clear(255.0f + aside);
         Test_Check(!TrialDrawer_Step(TICK, columns).moved, "a step to a stage moves no map while the drawer is away");
+        TrialDrawer_Clear(257.0f); /* the last column of the mission tree */
+        (void)rest(columns);
+        Test_Check(fabsf(TrialDrawer_Glide() - fmaxf(2.0f - aside, 0.0f)) < 0.02f, "but in a slim window, where it clears the edge of the drawer");
         TrialDrawer_Show();
         (void)rest(columns);
         Test_Check(fabsf(TrialDrawer_Glide() - most[i].glide) < 0.02f, "the longest glide is that of the story");
@@ -124,6 +128,7 @@ static void check_glide(void) {
             Test_Check(right - 21.0f - TrialDrawer_Glide() + wider >= 102.0f, "and of the left console");
         }
         TrialDrawer_Hide();
+        TrialDrawer_Clear(249.0f);
         (void)rest(columns);
         Test_Check(TrialDrawer_Glide() == 0.0f && !TrialDrawer_Shows(), "with the drawer in, the map is in its place");
     }

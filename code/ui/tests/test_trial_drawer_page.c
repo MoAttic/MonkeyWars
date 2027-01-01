@@ -191,7 +191,12 @@ static void check_away(const Page *page, const struct Map *map) {
     int first = 0, last = 0;
     places_of(page, UI_ART_CONSOLE_RIGHT, &first, &last);
     Test_Check(first < 0 && arenas_of(page) == 0 && said_of(page).count == 0, "the drawer is not on the page");
-    Test_Check(box_of(page, MWUI_BUTTON, TRIALS_ID_DRAWER) == nullptr && box_of(page, MWUI_BUTTON, TRIALS_ID_CONSOLE) == nullptr, "nothing covers a stage");
+    Test_Check(box_of(page, MWUI_BUTTON, TRIALS_ID_DRAWER) == nullptr, "nothing covers a stage");
+    Test_Check((box_of(page, MWUI_BUTTON, TRIALS_ID_CONSOLE) != nullptr) == (TrialDrawer_Glide() > 0.0f), "but the left console while the map stands aside");
+    const MwuiRect edge = cells_at(page, (MwuiCells){TRIAL_DRAWER_REST, 2, 27, 217}, MWUI_HOLD_RIGHT);
+    const MwuiBox *chosen = box_of(page, MWUI_BUTTON, page->focus);
+    Test_Check(same(around(page, UI_ART_CONSOLE_PLAIN_RIGHT), edge), "its edge closes the page");
+    Test_Check(chosen != nullptr && chosen->rect.x1 <= edge.x0 + 1.0f, "and the chosen stage stands clear of it");
     Test_Check(page->root->square->extra == 0, "the bays beside every map are narrow");
     Test_Check((box_of(page, MWUI_VIEWPORT, TRIALS_ID_VIEW_LOWER) != nullptr) == (map->fighters == 2), "the lower window holds the second fighter alone");
 }

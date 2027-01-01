@@ -41,7 +41,8 @@ Loadout. This is its canonical name in code, comments and docs.
   notice over it. Its number stands in the upper inner corner. The lower inner corner stays free for badges of what a player uses, which
   stack upward from there.
 - From back to front a map of the Trials has its glass, the map, the left console, the edge, the arena and the drawer. The map keeps its
-  size. It glides under the left console until the chosen stage stands five cells clear of the drawer, and back when the drawer is in.
+  size. It glides under the left console until the chosen stage stands five cells clear of the drawer, and back when the drawer is in. In a
+  window of 4:3 or slimmer it also glides a few cells for a chosen stage of the last column, which the edge of the drawer would cover.
 - The drawer slides 102 cells, out in 12 ticks and in in 10. The arena shows only while the drawer stands, so its picture never moves.
 
 ## Code and tests

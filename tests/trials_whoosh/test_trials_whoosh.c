@@ -815,9 +815,9 @@ static void run_start(void) {
               "a win hands the cursor to the branches");
         for (int i = 1; i <= branches; ++i) {
             const MwuiNode *row = room_row(pages, i);
-            check(row && row->cells.w > 0.0f && row->step->right == (i < branches ? TRIALS_ID_ROOM_FIRST + i + 1 : 0) &&
+            check(row && row->cells.w > 0.0f && row->step->right == (i < branches ? TRIALS_ID_ROOM_FIRST + i + 1 : TRIALS_ID_INVENTORY) &&
                       row->step->left == (i > 1 ? TRIALS_ID_ROOM_FIRST + i - 1 : 0),
-                  "and it steps from one to the next");
+                  "and it steps from one to the next, and from the last one to the list of the drawer");
         }
     }
 }

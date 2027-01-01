@@ -3263,18 +3263,27 @@ static void check_trial_drawer(const UI_Assets *assets, const MoTechRendererApi 
     UI_SceneClearAll();
 }
 
+/** What a page with a console looks like. */
+typedef struct ConsoleLook {
+    int upper;     /* the id of the view on the first fighter, 0 for one the page does not name */
+    int first_row; /* the first id of the rows on the glass */
+    bool narrow;   /* the bays keep the width of the cartridge */
+    bool wide;     /* a fighter fills its window and has no rack */
+    bool drawer;   /* the edge of a drawer closes the page in place of the bar */
+} ConsoleLook;
+
 /**
  * Draws the open page at every shape of window with no rebuild between them and checks its left console from the edge of the
- * window inward: the bay, the rack against it, the steel past the rack, the glass past that and between the glass and the bar
+ * window inward: the bay, the rack against it, the steel past the rack, the glass past that and between the glass and the right end
  * every row the cursor stands on.
  * @param assets the assets
  * @param api the renderer
- * @param upper the id of the view on the first fighter, 0 for one the page does not name
- * @param first_row the first id of the rows on the glass
- * @param narrow the bays keep the width of the cartridge
+ * @param look what the page looks like
  */
-static void check_console_shapes(const UI_Assets *assets, const MoTechRendererApi *api, int upper, int first_row, bool narrow)
+static void check_console_shapes(const UI_Assets *assets, const MoTechRendererApi *api, ConsoleLook look)
 {
+    const int upper = look.upper, first_row = look.first_row;
+    const bool narrow = look.narrow;
     const uint8_t *rack = UI_AssetsImage(assets, UI_ART_RACK_LEFT_UPPER)->rgba;
     const uint8_t *steel = UI_AssetsImage(assets, UI_ART_CONSOLE_LEFT)->rgba;
     const uint8_t *bar = UI_AssetsImage(assets, UI_ART_CONSOLE_BAR)->rgba, *rock = UI_AssetsRock(assets)->rgba;
@@ -3287,12 +3296,21 @@ static void check_console_shapes(const UI_Assets *assets, const MoTechRendererAp
         Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the page draws in the new window");
         MwuiRect game;
         Test_Check(UI_SelectViewportRect(UI_SELECT_ID_TREE_VIEW, w, h, &game) == MOTECH_OK, "the game has a box for the fighter");
-        Test_Check(near(game.x1 - game.x0, (34.0f + extra) * cell, 1.0f), "which is as wide as the window has room for");
-        const MwuiRect racked = drawn_box(rack), console = drawn_box(steel), right = drawn_box(bar), glass = drawn_box(rock);
-        Test_Check(near(racked.x0, game.x1, 0.01f) && near(racked.x1 - racked.x0, 33.0f * cell, 1.0f), "the rack stands against the bay");
+        Test_Check(near(game.x1 - game.x0, (look.wide ? 66.0f : 34.0f + extra) * cell, 1.0f), "which is as wide as the window has room for");
+        const MwuiRect console = drawn_box(steel), glass = drawn_box(rock);
+        const MwuiRect right = look.drawer ? mwui_square_box((MwuiRect){0, 0, w, h}, PageConsoleWiden(narrow), (MwuiCells){255, 2, 27, 217}, MWUI_HOLD_RIGHT)
+                                           : drawn_box(bar);
+        MwuiRect racked = drawn_box(rack);
+        if (look.wide) { /* the steel of the opening, a cell of it in the box of a rack, stands against the window */
+            Test_Check(drawn(rack) == 0, "no rack stands beside a fighter who fills his window");
+            racked = (MwuiRect){game.x1, game.y0, game.x1 + cell, game.y1};
+        } else {
+            Test_Check(near(racked.x0, game.x1, 0.01f) && near(racked.x1 - racked.x0, 33.0f * cell, 1.0f), "the rack stands against the bay");
+        }
+        Test_Check(drawn(bar) == (look.drawer ? 0 : 1), "the bar closes a page with no drawer");
         Test_Check(near(console.x1 - console.x0, (100.0f + extra) * cell, 1.0f) && racked.x1 < console.x1, "in the steel around both");
         Test_Check(glass.x0 > racked.x1 && near(glass.x0 - racked.x1, 5.0f * cell, 1.0f), "the glass starts past the rack");
-        Test_Check(glass.x1 - glass.x0 >= 187.0f * cell - 1.0f, "and is never narrower than at 4:3");
+        Test_Check(glass.x1 - glass.x0 >= (look.drawer ? 178.0f : 187.0f) * cell - 1.0f, "and is never narrower than at 4:3");
         UI_SceneRow rows[UI_SCENE_MAX_BOXES];
         const int count = UI_SceneRows(UI_LAYER_MENU, rows, UI_SCENE_MAX_BOXES);
         int found = 0, views = 0;
@@ -3305,8 +3323,9 @@ static void check_console_shapes(const UI_Assets *assets, const MoTechRendererAp
             }
             if (!rows[i].focusable || rows[i].id < first_row)
                 continue;
-            /* The room of the options reaches one cell under the bar where the page is as slim as its grid. */
-            Test_Check(rows[i].x0 * w >= glass.x0 && rows[i].x1 * w <= right.x0 + cell + 1.0f, "every row stands clear on the glass");
+            /* Where the page is as slim as its grid, the room of the options reaches one cell under the bar, and a stage of the last column
+             * that is not chosen two cells under the edge of the drawer. */
+            Test_Check(rows[i].x0 * w >= glass.x0 && rows[i].x1 * w <= right.x0 + (look.drawer ? 2.0f : 1.0f) * cell + 1.0f, "every row stands clear on the glass");
             ++found;
         }
         Test_Check(found > 0 && views == (upper != 0), "there are rows on it");
@@ -3353,21 +3372,24 @@ static void check_wide_consoles(const UI_Assets *assets, const MoTechRendererApi
         s_trial_run = map >= 2;
         for (size_t p = 0; p < sizeof pages / sizeof pages[0]; ++p) {
             /* The options over another page than a map of the Trials may still have the wide bay of a lone fighter. */
-            const bool narrow = pages[p].owner != FRAMED_OWNER || pages[p].paused || s_trial_fighters == 2;
+            const bool wide = s_trial_run && !pages[p].paused;
+            const bool narrow = pages[p].owner != FRAMED_OWNER || pages[p].paused || wide || s_trial_fighters == 2;
             UI_SelectStateGet()->narrow_bays = narrow; /* as the game says in every frame */
+            UI_SelectStateGet()->wide_bays = wide;
             ConsoleFrame_Set(&(ConsoleFrame){
-                .up = pages[p].owner == FRAMED_OWNER, .narrow = narrow, .fighters = s_trial_fighters});
+                .up = pages[p].owner == FRAMED_OWNER, .narrow = narrow, .wide = wide, .fighters = s_trial_fighters});
             UI_ScreenReset();
             UI_SceneClearAll();
             Test_Check(UI_ScreenOpen(pages[p].owner) == MOTECH_OK, "a page with a rack opens");
             for (int step = 0; step < 2 * STEPS_IN; ++step)
                 UI_SceneStep(MENU_STEP, nullptr);
-            check_console_shapes(assets, api, pages[p].view, pages[p].first_row, narrow);
+            check_console_shapes(assets, api, (ConsoleLook){.upper = pages[p].view, .first_row = pages[p].first_row, .narrow = narrow, .wide = wide,
+                                                            .drawer = pages[p].owner == TRIALS_OWNER_CATALOG});
         }
     }
     s_trial_fighters = 1;
     s_trial_run = false;
-    UI_SelectStateGet()->narrow_bays = false;
+    UI_SelectStateGet()->narrow_bays = UI_SelectStateGet()->wide_bays = false;
     ConsoleFrame_Set(nullptr);
     UI_ScreenReset();
     UI_SceneClearAll();

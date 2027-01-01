@@ -137,6 +137,8 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     }
     MwuiNode console[CONSOLE_FRAME_PAGES];
     static_assert(CONSOLE_FRAME_PAGES == 2, "the glass and the steel");
+    static_assert((int)TRIAL_DRAWER_REST == MWUI_PAGE_COLUMNS - CONSOLE_STEEL_LEFT - CONSOLE_REST_TRIM - CONSOLE_REST_RAIL,
+                  "the map keeps clear of the edge where it is");
     ConsoleFrame_Console(CONSOLE_CLOSE_DRAWER, console);
     pages[TREE_GLASS] = console[0];
     pages[TREE_BLACK] = build_black();

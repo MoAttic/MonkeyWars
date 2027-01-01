@@ -8,7 +8,8 @@
  * strap of the left console slides it out and in too.
  *
  * The map keeps its full size under it. While the drawer is out, the map glides to the left as far as the chosen stage needs to stand
- * clear, and it glides back once the drawer is in.
+ * clear, and it glides back once the drawer is in. The edge the drawer leaves at the right is wider than the bar of other pages, so in a
+ * window of 4:3 or slimmer a chosen stage of the last column keeps clear of that edge in the same way.
  *
  * This holds the state alone, with no screen and no node. trial_drawer_page.h draws it. All lengths are in cells of the menu grid.
  */
@@ -25,6 +26,8 @@ extern "C" {
 constexpr float TRIAL_DRAWER_LEFT = 182.0f, TRIAL_DRAWER_TRAVEL = 102.0f;
 /** The cells between the chosen stage and the drawer. */
 constexpr float TRIAL_DRAWER_CLEAR = 5.0f;
+/** The left end of the edge the drawer leaves while it is away, at 4:3 and held to the right (ConsoleSteel_Rest). */
+constexpr float TRIAL_DRAWER_REST = 255.0f;
 
 /** What a step of the drawer did. */
 typedef struct TrialDrawerStep {

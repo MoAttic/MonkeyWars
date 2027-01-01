@@ -884,7 +884,9 @@ static void check_plain(const MwuiBox *box)
     if (node->kind == MWUI_IMAGE || !node->text_key)
         return;
     TEST_CHECK(node->bare && node->fits && node->letters > 0.0f && !node->bold && !node->plain);
-    TEST_CHECK(node->bank == (node->thin ? UI_FONT_STYLE_THIN_GOLD : UI_FONT_STYLE_NORMAL));
+    /* The words of CONTINUE and GO BACK are white on the bar with round ends while the cursor is on them. */
+    const bool way = strcmp(node->text_key, "=CONTINUE") == 0 || strcmp(node->text_key, "=GO BACK") == 0;
+    TEST_CHECK((way && node->bank == UI_FONT_STYLE_THIN_WHITE) || node->bank == (node->thin ? UI_FONT_STYLE_THIN_GOLD : UI_FONT_STYLE_NORMAL));
     TEST_CHECK(!strstr(node->text_key, "SEAT") && !strstr(node->text_key, ".PAK") && !strstr(node->text_key, ".MPK"));
 }
 

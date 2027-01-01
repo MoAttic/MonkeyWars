@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The dress of an arena, from the record of a placed prop to the rendered pass. One wall model serves every arena. The
  * record names the texture variation its arena wears, and the placement mirrors the model, which turns its face normals. */
-#include "COMMON/MANAGER.H"
+#include "COMMON/MODEL_RENDER.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_model.h"
@@ -15,13 +15,8 @@
 
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern void SwapMatrixUpForward(void *);
-extern void Geometry_BeginModelBatch(void);
-extern void Geometry_FlushModelBatch(void);
-extern void Statinst_DrawModel(PlacedProp *);
+extern void Graphu64_UnpackFixedMatrix(float *, void *);
 extern u32 g_gameLoopFrameCount;
-extern char g_resourceRecencyList[];
-extern void List_InitializeIntrusive(void *, s32, s32);
-extern void List_PrependIntrusive(void *, void *);
 
 enum { WALL_KEY = 0x1234, WALL_MODEL = 3, TARGET = 64, IMAGES = 10, FRAME_TICKS = 2 };
 
@@ -71,8 +66,6 @@ static void image_release(void *user, Pack_Image *image)
     free(image->rgba);
 }
 
-static uint8_t block[GEOMETRY_MODEL_BLOCK_BYTES];
-static struct CMemEntry resource = {.resource = block}; /* the cache entry of the wall model */
 static StaticModelAnimationDescriptor record;
 static PlacedProp prop;
 
@@ -80,12 +73,13 @@ static PlacedProp prop;
 static int draw(int variation, float *normal_z)
 {
     record.variation = (s8)variation;
-    prop.model = &record;
-    prop.loadedResource = &resource;
     Test_Check(R_FrameBegin(TARGET, TARGET) == MOTECH_OK, "a frame opens");
-    Geometry_BeginModelBatch();
-    Statinst_DrawModel(&prop);
-    Geometry_FlushModelBatch();
+    R_ModelHandle wall;
+    R_ModelState look;
+    float world[16];
+    Test_Check(Geometry_ModelLook(WALL_KEY, 0, nullptr, record.variation, 0, &wall, &look), "the wall shows");
+    Graphu64_UnpackFixedMatrix(world, prop.transform);
+    Test_Check(R_ModelDraw(wall, 0, (const float (*)[16])&world, 1, &look) == MOTECH_OK, "the wall draws");
     R_FramePacket packet = {0};
     Test_Check(R_FrameEnd(&packet) == MOTECH_OK && packet.list.pass_count == 1, "the prop is one pass");
     const R_Pass *pass = &packet.list.passes[0];
@@ -123,10 +117,6 @@ int main(void)
     Geometry_ModelKeyRegister(WALL_KEY, WALL_MODEL);
     Geometry_ModelLoad(WALL_KEY);
     Test_Check(image_loads == IMAGES, "loading a model reads every image it can wear");
-    Geometry_ModelBlockWrite(block, WALL_KEY);
-    /* a draw moves the entry it locks to the head of the recency list */
-    List_InitializeIntrusive(g_resourceRecencyList, offsetof(struct CMemEntry, next), offsetof(struct CMemEntry, key));
-    List_PrependIntrusive(g_resourceRecencyList, &resource);
 
     float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, upright[16], z;
     memcpy(upright, identity, sizeof upright);

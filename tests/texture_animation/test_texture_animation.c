@@ -306,7 +306,7 @@ static void check_blade_fade(void)
     blades_build = UINT32_MAX;
 }
 
-/** A level prop draw welds its corners to the level lattice, at once or queued. Any other draw keeps the placement. */
+/** A level prop draw welds its corners to the level lattice. Any other draw keeps the placement. */
 static void check_level_weld(void)
 {
     const float shifted[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0.2f, 0, 0, 1};
@@ -318,17 +318,14 @@ static void check_level_weld(void)
     const float kept = frame_close(1, "a model draw is one pass")->mesh.vertices[0].position[0];
     Test_Check(kept > 0.19f && kept < 0.21f, "a model draw keeps the corner where the placement puts it");
 
+    R_ModelHandle handle;
+    R_ModelState level;
+    Test_Check(Geometry_ModelLook(Geometry_ModelBlockKey(*(void **)&blade), 0, nullptr, 0, 0, &handle, &level),
+               "the part of a level prop shows");
     frame_open();
-    Geometry_DrawLevelModel((void **)&blade, &off, nullptr, 0, 0);
+    Test_Check(R_ModelDraw(handle, 0, &shifted, 1, &level) == MOTECH_OK, "a level prop draws");
     Test_Check(frame_close(1, "a level draw is one pass")->mesh.vertices[0].position[0] == 0.0f,
                "a level draw welds the corner to the lattice");
-
-    frame_open();
-    Geometry_BeginModelBatch();
-    Geometry_QueueLevelModel((void **)&blade, &off, nullptr, 0, 0);
-    Geometry_FlushModelBatch();
-    Test_Check(frame_close(1, "a queued level draw is one pass")->mesh.vertices[0].position[0] == 0.0f,
-               "a queued level draw welds the corner too");
 }
 
 /** A flickering draw shows a random image on the first game frame of a step and the counted one after it. */

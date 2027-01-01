@@ -908,6 +908,9 @@ void Playerai_ApplyPlayerForces(void *listObject, void *bodyObject, f32 frameSte
                 dot *= g_playerForceMarkerProjectionScale;
                 force *= dot;
                 Graphu64_ScaleVector(&delta, &delta, force);
+            } else {
+                /* A marker the shot stands on pulls by one unit an authored frame. */
+                Graphu64_ScaleVector(&delta, &delta, Game_StepScale(frameStep));
             }
             Graphu64_AddVec3(&body->inst.velocity, &body->inst.velocity, &delta);
         }

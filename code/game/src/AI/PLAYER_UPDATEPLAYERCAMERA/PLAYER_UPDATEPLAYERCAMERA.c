@@ -801,7 +801,7 @@ extern void Player_UpdateMovementSpeedFactor(void *actorView, void *bodyActor, P
 extern void Playerai_UpdateReactionReserve(void *, f32);
 extern void Playerai_UpdateDelayedDamage(void *, f32);
 extern void Playerai_SetInheritedMotionFlags(void *, void *, int, f32);
-extern void Playerai_UpdateModelBlend(void *, void *);
+extern void Playerai_UpdateModelBlend(void *, void *, f32);
 extern s32 Playerai_TryEnterMotionFlagState(void *, void *);
 extern s32 Playerai_TryEnterBodyFlagState(void *, void *);
 struct CCollisionInfo2_t;
@@ -1048,7 +1048,7 @@ static void note_motion(BodyFrame *frame) {
     SharedPlayer *const player = frame->player;
     LevelActor *const actor = &player->actor;
     player->movementTimeScale = frame->frameStep * player->movementRate;
-    Playerai_UpdateModelBlend(player, player);
+    Playerai_UpdateModelBlend(player, player, frame->frameStep);
     player->verticalSpeed = sqrtf((player->movementSpeed * player->movementSpeed) + (player->sideSpeed * player->sideSpeed));
     player->bobSpeed += player->verticalSpeed * (0.021000001579523087f * Game_StepScale(g_frameElapsedTime));
     player->bobStrength += player->verticalSpeed * (0.00010000000474974513f * Game_StepScale(g_frameElapsedTime));

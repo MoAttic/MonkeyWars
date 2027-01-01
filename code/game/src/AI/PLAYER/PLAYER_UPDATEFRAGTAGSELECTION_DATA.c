@@ -1,3 +1,4 @@
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/MATCH_ROLES.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
@@ -84,7 +85,7 @@ void Playerai_ApplyPeriodicHazardDamage(void *player, void *unused) {
     Playerai_ApplyPeriodicDamage(player, 5, 27);
 }
 
-void Playerai_UpdateModelBlend(void *actorView, void *bodyActor) {
+void Playerai_UpdateModelBlend(void *actorView, void *bodyActor, f32 frameStep) {
     void *result;
     f32 t0;
     f32 t1;
@@ -95,7 +96,7 @@ void Playerai_UpdateModelBlend(void *actorView, void *bodyActor) {
         t0 = ((ModelBlend *)result)->blend;
         t1 = ((SharedPlayer *)actorView)->cameraHeightOffset;
         t0 = t0 - t1;
-        t0 = t0 * g_playerModelBlendRate;
+        t0 = t0 * Game_StepBlend(g_playerModelBlendRate, frameStep);
         t1 = t1 + t0;
         ((SharedPlayer *)actorView)->cameraHeightOffset = t1;
     }

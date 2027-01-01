@@ -3,6 +3,7 @@
  * @module Ribbons of the effect world: the coloured ribbon draw, the animation frame pick, the attach and detach of the
  * ribbons that follow a particle, and the pass that draws every live ribbon of a view.
  */
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/WORLD.H"
 #include <limits.h>
 #include <stddef.h>
@@ -135,6 +136,16 @@ static s32 ribbon_pingpong_frame(s32 frame, s32 count) {
     return (s32)(step >= count ? period - step : step);
 }
 
+/* The playback modes that draw a random frame: one anew each authored frame, and one kept for the life of the ribbon. */
+enum { RIBBON_RANDOM_EACH_FRAME = 4, RIBBON_RANDOM_KEPT = 5 };
+
+void Fx_AdvanceRibbonFrame(ItemMenuRenderNode *state) {
+    const AnimationFrameDefinition *const definition = state->node;
+    if (Game_AuthoredFrameDue() && definition->mode == RIBBON_RANDOM_EACH_FRAME) {
+        state->cachedFrame = -1;
+    }
+}
+
 /* Selects a frame using clamping, looping, ping-pong or random playback. The ribbon keeps the end point in count_up,
    the playback position in total and a random frame in cachedFrame. */
 s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state,
@@ -167,10 +178,8 @@ s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state,
     case 3:
         frame = ribbon_pingpong_frame(frame, count);
         break;
-    case 4:
-        frame = ribbon_random_frame(count);
-        break;
-    case 5:
+    case RIBBON_RANDOM_EACH_FRAME:
+    case RIBBON_RANDOM_KEPT:
         if (state->cachedFrame == -1) {
             state->cachedFrame = ribbon_random_frame(count);
         }

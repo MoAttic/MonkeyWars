@@ -32,6 +32,7 @@
 #include "COMMON/FIXED_STEP.H"
 #include "renderer/r_interp.h"
 #include "FX/FX_RIBBONSEGMENTS.H"
+#include "FX/FX_DRAWCOLOREDRIBBON.H"
 
 /* The largest texel shift of an animation frame: the cartridge field holds four bits. */
 enum { FX_TEXEL_SHIFT_MAX = 15 };
@@ -57,7 +58,6 @@ extern f32 g_ribbonPositiveLayerScale, g_ribbonNegativeLayerScale;
 extern float g_texturedRibbonTextureCoordinateScale, g_ribbonTextureCoordinateOffset, g_ribbonInterpolationUnit, g_ribbonTexturePeriod;
 extern void *Textload_RequestTextureVariation(s32 *, s32, s32);
 extern void Cache_UnlockResource(void *, void *);
-extern s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state, AnimationFrameDefinition *definition, s32 *frame_count);
 struct GameplayCamera;
 extern void Fx_BuildRibbonSegmentMatrix(RibbonSegment *, RibbonSegment *, struct GameplayCamera *, void *);
 
@@ -348,6 +348,7 @@ s32 Fx_UpdateRibbonLifetime(void *owner, ItemMenuRenderNode *state) {
     }
     const f32 frameStep = Fx_RibbonFrameStep(state);
     Fx_ReleaseIdleRibbon(state);
+    Fx_AdvanceRibbonFrame(state);
     if (state->count_up >= 0.0f) {
         state->total += frameStep;
     }

@@ -1,4 +1,5 @@
 #include <math.h>
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/OBJ.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "include_asm.h"
@@ -469,12 +470,13 @@ static f32 Triggered_PathSpeed(LevelActor *path, struct PathMotionWaypoint *node
     return ((u32)path->motionState & 8U) != 0U ? 0.0f : speed;
 }
 
-/* Turns an angle toward a node's: over the whole blend when the node asks for that, else a tenth of the way a step. */
+/* Turns an angle toward a node's: over the whole blend when the node asks for that, else a tenth of the way an authored
+ * frame. */
 static f32 Triggered_SteerAngle(f32 current, f32 initial, f32 degrees, f32 blend, bool blending) {
     if (blending) {
         return (f32) (initial + blend * (degrees * 0.017453294f - initial));
     }
-    return (f32) (current + (degrees * 0.017453294f - current) * 0.1f);
+    return (f32) (current + (degrees * 0.017453294f - current) * Game_StepBlend(0.1f, g_frameElapsedTime));
 }
 
 static void Triggered_OrientOnPath(SharedPlayer *actor, Dest *pathState, const struct PathMotionWaypoint *node) {

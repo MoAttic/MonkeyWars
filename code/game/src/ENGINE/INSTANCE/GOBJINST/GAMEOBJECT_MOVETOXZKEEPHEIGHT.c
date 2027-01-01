@@ -1,4 +1,5 @@
 #include "include_asm.h"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/GROUP.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -89,7 +90,7 @@ static CVector3 directional_current(LevelActor *actor, const HorizontalMovementS
             spin = -spin;
         }
         if (actor->kind == 1) {
-            actor->yaw = (f32) (actor->yaw + spin);
+            actor->yaw = (f32) (actor->yaw + spin * Game_StepScale(frameStep));
         }
     }
     if (((u32)material->flags & 0x2000U) && (actor->kind == 1)) {
@@ -98,15 +99,21 @@ static CVector3 directional_current(LevelActor *actor, const HorizontalMovementS
     return flow;
 }
 
-/* Raises an actor on the vertical part of a current. */
-static void rise_with_current(LevelActor *actor, f32 flowHeight) {
+/* The share of its vertical drift a current takes in one authored frame. */
+static const f32 k_riseBlend = 0.2f;
+
+/* Raises an actor on the vertical part of a current. A flowing one sets its vertical speed. A still one adds to it on each
+ * call, so there the sum over the step is the one the authored frames give: the fading drift sums to (1 - share) / share
+ * times what it lost. */
+static void rise_with_current(LevelActor *actor, f32 flowHeight, f32 frameStep) {
     if (flowHeight != 0.0f) {
-        actor->position1.y = 0.0f;
-    } else {
-        const f32 previous = actor->motionAngles.y;
-        actor->motionAngles.y = (f32) (previous + ((flowHeight - previous) * 0.2f));
+        actor->position1.y = (f32) ((2.0f * (actor->motionAngles.y * 10.24f)) + 4.0f);
+        return;
     }
-    actor->position1.y = (f32) (actor->position1.y + ((2.0f * (actor->motionAngles.y * 10.24f)) + 4.0f));
+    const f32 previous = actor->motionAngles.y;
+    actor->motionAngles.y = (f32) (previous - previous * Game_StepBlend(k_riseBlend, frameStep));
+    const f32 summed = (previous - actor->motionAngles.y) * ((1.0f - k_riseBlend) / k_riseBlend);
+    actor->position1.y = (f32) (actor->position1.y + 2.0f * (summed * 10.24f) + 4.0f * Game_StepScale(frameStep));
 }
 
 void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfaceView *material, CVector3 *movement, s32 applyDirectionalCurrent, f32 frameStep) {
@@ -138,10 +145,10 @@ void GameObject_ApplyMaterialCurrents(LevelActor *actor, HorizontalMovementSurfa
     movement->x = (f32) (movement->x + actor->motionAngles.x);
     movement->z = (f32) (movement->z + actor->motionAngles.z);
     if ((u32)material->flags & 0x100U) {
-        rise_with_current(actor, flow.y);
+        rise_with_current(actor, flow.y, frameStep);
         return;
     }
-    actor->motionAngles.y += (flow.y - actor->motionAngles.y) * 0.2f;
+    actor->motionAngles.y += (flow.y - actor->motionAngles.y) * Game_StepBlend(k_riseBlend, frameStep);
 }
 
 /* Resets an object through Insthdr_ResetInstanceRenderIndices, then clears its words from 0x1C to 0x38 and at 0x40, 0x44

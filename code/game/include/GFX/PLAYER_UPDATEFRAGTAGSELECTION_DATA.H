@@ -16,5 +16,5 @@ void Playerai_BuildEyeMarkerTransform(SharedPlayer *player);
 s32 Playerai_CountActivePlayers(char *object);
 void Playerai_DrawHudSprite1FC(char *player, char *view);
 void Playerai_DrawHudSprite201(char *player, char *view);
-void Playerai_UpdateModelBlend(void *actorView, void *bodyActor);
+void Playerai_UpdateModelBlend(void *actorView, void *bodyActor, f32 frameStep);
 #endif

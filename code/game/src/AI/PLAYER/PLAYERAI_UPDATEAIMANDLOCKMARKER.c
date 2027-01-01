@@ -1,5 +1,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
+#include <complex.h>
 #include <math.h>
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -205,14 +207,28 @@ static void start_marker_springs(SharedPlayer *player, CVector3 desired) {
     player->smoothVelocity = still;
 }
 
-/* One step of a damped spring from a position toward a goal. */
-static void spring_toward(CVector3 *position, CVector3 *velocity, CVector3 *goal, f32 acceleration, f32 damping) {
-    CVector3 pull;
-    Graphu64_SubtractVectors(&pull, goal, position);
-    Graphu64_ScaleVector(&pull, &pull, acceleration);
-    Graphu64_AddVec3(velocity, velocity, &pull);
-    Graphu64_AddVec3(position, position, velocity);
-    Graphu64_ScaleVector(velocity, velocity, damping);
+/* A damped spring from a position toward a goal, run for the frame step. One authored frame maps the way past the goal e
+ * and the velocity v to (e, v) = M (e, v), with M = {{1 - a, 1}, {-a d, d}}. A step of s authored frames takes the power
+ * M^s = c0 I + c1 M over the two eigenvalues of M, so the spring stands the same after a time at any tick rate. The
+ * velocity stays in units of an authored frame. */
+static void spring_toward(CVector3 *position, CVector3 *velocity, const CVector3 *goal, f32 acceleration, f32 damping) {
+    const double a = (double)acceleration, d = (double)damping;
+    const double frames = (double)Game_StepScale(g_frameElapsedTime);
+    const double half = (1.0 - a + d) * 0.5;
+    const double complex spread = csqrt(half * half - d); /* the determinant of M is d */
+    const double complex first = half + spread, second = half - spread;
+    const double complex firstPower = cpow(first, frames), secondPower = cpow(second, frames);
+    const double c1 = creal((firstPower - secondPower) / (first - second));
+    const double c0 = creal((first * secondPower - second * firstPower) / (first - second));
+    f32 *const at = &position->x;
+    f32 *const speed = &velocity->x;
+    const f32 *const to = &goal->x;
+    for (int axis = 0; axis < 3; ++axis) {
+        const double goalAt = (double)to[axis];
+        const double e = (double)at[axis] - goalAt, v = (double)speed[axis];
+        at[axis] = (f32)(goalAt + c0 * e + c1 * ((1.0 - a) * e + v));
+        speed[axis] = (f32)(c0 * v + c1 * d * (v - a * e));
+    }
 }
 
 /* Waits for the first lock delay before the marker starts to follow targets. */

@@ -13,7 +13,10 @@ add_executable(test_pause_actions test_pause_actions.c
     "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_steel.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/steel_tile.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/weapon_icon.c"
+    "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_icons.c")
 target_compile_features(test_pause_actions PRIVATE c_std_23)
 target_include_directories(test_pause_actions PRIVATE "${PROJECT_SOURCE_DIR}/code")
 target_compile_definitions(test_pause_actions PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C)

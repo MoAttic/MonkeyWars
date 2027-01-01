@@ -3,7 +3,6 @@
  * @module The steel console around an options page. See console_frame.h.
  */
 #include "ui/screens/console_frame.h"
-#include "ui/portrait_key.h"
 
 #include <stdio.h>
 
@@ -12,7 +11,7 @@
 #include "ui/screens/console_strap.h"
 #include "ui/screens/seat_badge.h"
 #include "ui/screens/seat_colours.h"
-#include "qcommon/com_format.h"
+#include "ui/weapon_icon.h"
 
 /** The slots of a rack, and the pages that can wear the console: every options page and every player page. */
 enum { RACK_SLOTS = 6, WRAPPED_PAGES = 32, BAY_NODES = CONSOLE_CREW_NODES + 1, ROOT_PAGES = CONSOLE_FRAME_PAGES + 3 };
@@ -31,9 +30,8 @@ typedef struct WrappedPage {
 
 static ConsoleFrame s_frame;
 static WrappedPage s_wrapped[WRAPPED_PAGES];
-/** The image keys of the archive pictures the bays show, by record, and those of the pack weapons in the slots of the rack. */
-static char s_keys[256][8];
-static char s_arms_keys[RACK_SLOTS][16];
+/** The image keys of the weapons in the slots of the rack. */
+static char s_icon_keys[RACK_SLOTS][WEAPON_ICON_KEY];
 /** The glass of the page and the steel around it. */
 static const MwuiNode k_glass[] = {PAGE_SETUP_GLASS};
 /** The narrow bar. */
@@ -42,38 +40,33 @@ static const MwuiNode k_bar = PAGE_CONSOLE_BAR;
 static const MwuiCells k_rows_room = {99, 22, 166, 176};
 
 /**
- * Names the picture of an archive record.
- * @param record The record.
- * @return The image key, or nullptr for a number that is no record.
- */
-static const char *record_key(int record) {
-    if (record < 0 || record >= (int)(sizeof s_keys / sizeof s_keys[0])) {
-        return nullptr;
-    }
-    Com_Text(s_keys[record], sizeof s_keys[record], "%04d", record);
-    return s_keys[record];
-}
-
-/**
- * Builds a stretched picture.
- * @param key The image key.
- * @param cells Its box.
- * @return The node.
- */
-static MwuiNode picture(const char *key, MwuiCells cells) {
-    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .cells = cells};
-}
-
-/**
- * Builds a picture of the rack, which stands at the inner edge of its bay.
+ * Builds a picture of the rack, stretched over its box, which stands at the inner edge of its bay.
  * @param key The image key.
  * @param cells Its box at 4:3.
  * @return The node.
  */
 static MwuiNode rack_picture(const char *key, MwuiCells cells) {
-    MwuiNode node = picture(key, cells);
-    node.grow.x = 1.0f;
-    return node;
+    return (MwuiNode){.kind = MWUI_IMAGE, .text_key = key, .fit = MWUI_FIT_STRETCH, .grow = {.x = 1.0f}, .cells = cells};
+}
+
+/**
+ * Adds the tile of a weapon in a slot of the rack, as weapon select draws it with every weapon in force.
+ * @param out The nodes, with room for STEEL_TILE_NODES more.
+ * @param count How many nodes it holds.
+ * @param slot The slot.
+ * @param badge The badge of the weapon.
+ * @param cells The box of the tile.
+ * @return The new count.
+ */
+static int add_tile(MwuiNode *out, int count, int slot, int badge, MwuiCells cells) {
+    SteelTile tile = SteelTile_OfWeapon(cells);
+    tile.shape = WeaponIcon_Key(badge, s_icon_keys[slot]) ? s_icon_keys[slot] : nullptr;
+    tile.lit = true;
+    const int added = SteelTile_Build(&tile, &out[count]);
+    for (int i = 0; i < added; i++) {
+        out[count + i].grow.x = 1.0f;
+    }
+    return count + added;
 }
 
 /** Ends a layer of the glass so many cells further to the left. */
@@ -122,16 +115,18 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, const int *badge, int badges) {
     static const char *const plates[RACK_SLOTS] = UI_ART_PLATES_LEFT_UPPER;
     static const float edge[RACK_SLOTS + 1] = {13, 27, 40, 53, 67, 81, 95};
 
-    out[count++] = rack_picture(UI_ART_RACK_LEFT_UPPER, (MwuiCells){52, edge[0], 33, edge[RACK_SLOTS] - edge[0]});
+    const float high = edge[RACK_SLOTS] - edge[0];
+    out[count] = rack_picture(UI_ART_RACK_LEFT_UPPER, (MwuiCells){52, edge[0], 33, high});
+    /* cut, not squeezed: the picture has a dark row more than its plates, which would show as a seam */
+    out[count++].part = (MwuiCells){0, 0, 33, high};
     for (int slot = 0; slot < RACK_SLOTS; slot++) {
-        const bool item = slot < badges && slot < CONSOLE_FRAME_BADGES;
-        const char *key = item ? record_key(badge[slot]) : nullptr;
-        if (item && badge[slot] >= PACK_PICTURE_FIRST && badge[slot] <= PACK_PICTURE_LAST) {
-            UI_BadgeKey(badge[slot], s_arms_keys[slot]);
-            key = s_arms_keys[slot];
+        const float slot_high = edge[slot + 1] - edge[slot];
+        if (slot < badges && slot < CONSOLE_FRAME_BADGES) {
+            count = add_tile(out, count, slot, badge[slot],
+                             (MwuiCells){52 + 33 - STEEL_WEAPON_WIDE, edge[slot], STEEL_WEAPON_WIDE, slot_high});
+        } else {
+            out[count++] = rack_picture(plates[slot], (MwuiCells){52, edge[slot], 33, slot_high});
         }
-        out[count++] = item ? rack_picture(key, (MwuiCells){57, edge[slot] + 2, 26, 10})
-                            : rack_picture(plates[slot], (MwuiCells){52, edge[slot], 33, edge[slot + 1] - edge[slot]});
     }
     return count;
 }
@@ -154,7 +149,7 @@ int ConsoleFrame_Crew(MwuiNode out[CONSOLE_CREW_NODES], const ConsoleCrew *crew)
     static const MwuiCells shared[CONSOLE_FRAME_FIGHTERS] = {CONSOLE_BAY_SHARED, CONSOLE_BAY_SHARED_SECOND};
     static constexpr float LINE = 0.5f; /* the cells of the line between two fighters */
     enum { LINE_RGB = 0x8A919C };
-    static_assert(CONSOLE_CREW_NODES == CONSOLE_FRAME_FIGHTERS * (1 + SEAT_BADGE_NODES) + 1 && CONSOLE_CREW_NODES >= 1 + CONSOLE_RACK_NODES,
+    static_assert(CONSOLE_PAIR_NODES == CONSOLE_FRAME_FIGHTERS * (1 + SEAT_BADGE_NODES) + 1 && CONSOLE_CREW_NODES >= CONSOLE_PAIR_NODES,
                   "two fighters and a fighter beside a rack both fit");
     int count = 0;
     if (crew->fighters == CONSOLE_FRAME_FIGHTERS) {

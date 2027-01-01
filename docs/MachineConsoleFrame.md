@@ -39,6 +39,8 @@ Loadout. This is its canonical name in code, comments and docs.
   the steel on every side, stands in the middle and shrinks when it is wider than that room.
 - A bay beside a weapon rack widens with the window. The bays of two fighters, of every map of the Trials and of the options over a
   paused match are narrow: they keep the width of the cartridge in every window.
+- The rack beside a fighter shows each weapon as weapon select does: its engraved shape (`ui/weapon_icon.h`) in a steel tile. A plate
+  covers every other slot. The picture of the rack is cut to the rows of the plates, never squeezed into them.
 - Beside a map of the Trials the lower bay shows the stage under the cursor: the arena in 66 by 44 cells and its words under it. One fighter
   of the mission tree has the upper bay with a rack. One who climbs The Netherscape fills it, 66 by 79 cells, and two fighters share it, 33
   by 79 cells each. Those have no rack. The number of a fighter with no rack stands in the upper inner corner. The lower inner corner stays free for badges of what a player uses, which

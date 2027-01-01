@@ -14,7 +14,10 @@ set(units
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_drawer.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_steel.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/steel_tile.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/weapon_icon.c"
+    "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_icons.c")
 set_source_files_properties(${units} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties("${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c" PROPERTIES COMPILE_DEFINITIONS NO_RUN_MAP)
 add_executable(test_menu_models test_menu_models.c ${units})

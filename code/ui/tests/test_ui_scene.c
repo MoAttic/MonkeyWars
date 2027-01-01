@@ -3116,7 +3116,7 @@ static void check_trial_bays(const UI_Assets *assets, const MoTechRendererApi *a
         const MwuiNode *framed = ConsoleFrame_Wrap(&panel);
         Test_Check(framed != nullptr, "the options over the tree wear the console");
         const MwuiNode *bays = &framed->children[2], *last = &bays->children[bays->child_count - 1];
-        Test_Check(bays->child_count == (pair ? CONSOLE_CREW_NODES : 1 + CONSOLE_RACK_NODES) + 1 && last->kind == MWUI_VIEWPORT && same_cells(last->cells, arena),
+        Test_Check(bays->child_count == (pair ? CONSOLE_PAIR_NODES : 2 + CONSOLE_FRAME_BADGES) + 1 && last->kind == MWUI_VIEWPORT && same_cells(last->cells, arena),
                    "the lower bay of the options holds the arena under one fighter and under two");
         ConsoleFrame_Set(nullptr);
     }

@@ -71,8 +71,8 @@ _Noreturn void G_Fatal(const char *format, ...) {
     exit(EXIT_FAILURE);
 }
 
-/** The seat that paused and the archive picture of the first of its two items. */
-enum { SEAT = 1, BADGE = 205 };
+/** The seat that paused and the badge of the first of its two items, the assault rifle before the inflator. */
+enum { SEAT = 1, BADGE = 169 };
 
 /** The player whose fighter the bay of the pause shows. */
 static const Shared_PlayerSettingsRecord *s_fighter;
@@ -417,17 +417,19 @@ static bool lies_in(const MwuiNode *node, MwuiCells box) {
  */
 static void check_bays(const MwuiNode *bays) {
     const MwuiNode *node = bays->children;
-    Test_Check(bays->child_count == CONSOLE_RACK_NODES + 2, "the console holds the two bays and the rack");
+    /* the window, the rack, a tile for each of the two items, a plate over the four other slots and the arena */
+    enum { TILE = STEEL_PLATE_NODES + 1 + STEEL_BORDER_NODES, ARENA = 2 + 2 * TILE + CONSOLE_FRAME_BADGES - 2 };
+    Test_Check(bays->child_count == ARENA + 1, "the console holds the two bays and the rack");
     Test_Check(node[0].kind == MWUI_VIEWPORT && node[0].window == 1 && lies_in(&node[0], (MwuiCells)CONSOLE_BAY_FIGHTER),
                "the upper bay is a window on the turning fighter");
-    Test_Check(strcmp(node[1].text_key, UI_ART_RACK_LEFT_UPPER) == 0 && strcmp(node[2].text_key, "0205") == 0 &&
-                   strcmp(node[3].text_key, "0206") == 0,
-               "the steel rack beside it holds the two items");
-    for (int slot = 4; slot <= CONSOLE_RACK_NODES; slot++) {
+    Test_Check(strcmp(node[1].text_key, UI_ART_RACK_LEFT_UPPER) == 0 &&
+                   strcmp(node[2 + STEEL_PLATE_NODES].text_key, "ink/ui/weapons/assault_rifle") == 0 &&
+                   strcmp(node[2 + TILE + STEEL_PLATE_NODES].text_key, "ink/ui/weapons/inflator") == 0,
+               "the steel rack beside it holds the two engraved items");
+    for (int slot = 2 + 2 * TILE; slot < ARENA; slot++) {
         Test_Check(node[slot].kind == MWUI_IMAGE && node[slot].text_key != nullptr, "a steel plate covers every other slot");
     }
-    Test_Check(node[CONSOLE_RACK_NODES + 1].kind == MWUI_VIEWPORT && node[CONSOLE_RACK_NODES + 1].window == 1 &&
-                   lies_in(&node[CONSOLE_RACK_NODES + 1], (MwuiCells)CONSOLE_BAY_ARENA),
+    Test_Check(node[ARENA].kind == MWUI_VIEWPORT && node[ARENA].window == 1 && lies_in(&node[ARENA], (MwuiCells)CONSOLE_BAY_ARENA),
                "the lower bay is a window on the match");
 }
 

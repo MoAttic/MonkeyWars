@@ -41,6 +41,20 @@ typedef struct SteelTile {
 } SteelTile;
 
 /**
+ * Starts the tile of a weapon on a rack, the same on weapon select and beside a fighter: its icon stands in the middle of it.
+ * @param cells Its box.
+ * @return The tile with no shape, no light and not picked.
+ */
+static inline SteelTile SteelTile_OfWeapon(MwuiCells cells) {
+    static constexpr float ICON_WIDE = 22.4f, ICON_HIGH = 8.6f;
+    return (SteelTile){.cells = cells,
+                       .shape_cells = {cells.x + 0.5f * (cells.w - ICON_WIDE), cells.y + 0.5f * (cells.h - ICON_HIGH), ICON_WIDE, ICON_HIGH}};
+}
+
+/** A weapon tile is narrower than its slot and stands at the inner edge of the rack. */
+static constexpr float STEEL_WEAPON_WIDE = 30.0f;
+
+/**
  * Gives the paint of a steel face.
  * @param face The face.
  * @return Its colours.

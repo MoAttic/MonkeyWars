@@ -16,6 +16,7 @@
 #include "test_check.h"
 #include "test_matrix.h"
 #include "ui/screens/console_frame.h"
+#include "ui/weapon_icon.h"
 #include "ui/screens/console_page.h"
 #include "ui/tests/fake_cursors.h"
 #include "ui/tests/ui_test_pack.h"
@@ -385,6 +386,9 @@ static void check_page_parts(void)
     }
 }
 
+/* The nodes of a tile with no shape: its plate and its border. A slot with no item has its one steel plate. */
+enum { BLANK_TILE = STEEL_PLATE_NODES + STEEL_BORDER_NODES };
+
 static void check_rack(void)
 {
     static const int badge[CONSOLE_FRAME_BADGES] = {0, 255, 256, -1, INT_MAX, 7};
@@ -392,22 +396,22 @@ static void check_rack(void)
     for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
         MwuiNode out[CONSOLE_RACK_NODES + 2] = {0};
         out[CONSOLE_RACK_NODES + 1].id = 42;
-        Test_Check(ConsoleFrame_Rack(out, 1, badge, counts[c]) == 1 + CONSOLE_RACK_NODES, "a rack is always its picture and six slots");
+        const int items = counts[c] < 0 ? 0 : counts[c] > CONSOLE_FRAME_BADGES ? CONSOLE_FRAME_BADGES : counts[c];
+        const int end = ConsoleFrame_Rack(out, 1, badge, counts[c]);
+        Test_Check(end == 2 + items * BLANK_TILE + CONSOLE_FRAME_BADGES - items, "a tile for each item and a plate over every other slot");
         Test_Check(out[CONSOLE_RACK_NODES + 1].id == 42, "and writes no further");
-        for (int i = 1; i <= CONSOLE_RACK_NODES; i++)
-            Test_Check(out[i].kind == MWUI_IMAGE && on_grid(out[i].cells), "every slot is a picture on the grid");
+        for (int i = 1; i < end; i++)
+            Test_Check(on_grid(out[i].cells) && out[i].grow.x == 1.0f, "every part lies on the grid and moves with the bay");
     }
+    static const int weapons[] = {169, WEAPON_ICON_WARHAMMER};
     MwuiNode out[CONSOLE_RACK_NODES] = {0};
-    (void)ConsoleFrame_Rack(out, 0, badge, 99);
-    Test_Check(strcmp(out[1].text_key, "0000") == 0 && strcmp(out[2].text_key, "0255") == 0,
-               "the first and the last record are named");
-    Test_Check(!out[3].text_key && !out[4].text_key && !out[5].text_key, "a number that is no record names no picture");
-    Test_Check(strcmp(out[6].text_key, "0007") == 0, "the sixth slot shows the last badge");
-    static const int arms[] = {PACK_PICTURE_FIRST, PACK_PICTURE_LAST, PACK_PICTURE_LAST + 1};
-    (void)ConsoleFrame_Rack(out, 0, arms, 3);
-    Test_Check(strcmp(out[1].text_key, "arms/1048576") == 0 && strcmp(out[2].text_key, "arms/1212095") == 0,
-               "the first and the last picture of the pack weapons are named");
-    Test_Check(!out[3].text_key, "and none past them");
+    const int end = ConsoleFrame_Rack(out, 0, weapons, 2);
+    int rifle = 0, hammer = 0;
+    for (int i = 0; i < end; i++) {
+        rifle += out[i].text_key && strcmp(out[i].text_key, "ink/ui/weapons/assault_rifle") == 0;
+        hammer += out[i].text_key && strcmp(out[i].text_key, "ink/ui/weapons/base-warhammer") == 0;
+    }
+    Test_Check(rifle == 1 && hammer == 1, "a gun and the war hammer have their engraved shapes");
 }
 
 /** Lays a wrapped page out at every size and returns how many nodes its bays hold. */
@@ -442,17 +446,17 @@ static void check_frame(void)
     Test_Check(ConsoleFrame_Get()->up, "the frame is copied");
     Test_Check(ConsoleFrame_Wrap(nullptr) == nullptr, "no page stays no page");
     /* the window on the fighter, the rack beside it and the window on the arena */
-    enum { BAYS = 2 + CONSOLE_RACK_NODES };
+    enum { BAYS = 2 + 1 + CONSOLE_FRAME_BADGES, FULL = 2 + 1 + CONSOLE_FRAME_BADGES * BLANK_TILE };
     Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == BAYS, "a frame with no badge keeps its plates");
     Test_Check(check_wrapped(ConsoleFrame_Wrap(&empty)) == BAYS, "a panel with no rows wraps");
 
     frame = (ConsoleFrame){.up = true, .fighters = 1, .loadout = {.badges = INT_MAX, .badge = {1, 2, 3, 4, 5}}};
     ConsoleFrame_Set(&frame);
-    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == BAYS, "badges past the bay are not shown");
+    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == FULL, "badges past the bay are not shown");
 
     frame.fighters = 2;
     ConsoleFrame_Set(&frame);
-    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == CONSOLE_CREW_NODES + 1, "two fighters have a window and a number each, over the arena");
+    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == CONSOLE_PAIR_NODES + 1, "two fighters have a window and a number each, over the arena");
     static const int wrong[] = {INT_MIN, 0, CONSOLE_FRAME_FIGHTERS + 1};
     for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++) {
         frame.fighters = wrong[i];

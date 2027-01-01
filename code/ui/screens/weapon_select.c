@@ -26,9 +26,6 @@ static_assert(UI_SELECT_EQUIP_ROWS == RACK_ROWS, "every row has a slot of the ra
 
 /** The lights under the tiles of a rack, column by column: the melee weapon, bullets, energy and explosives, as 0xRRGGBB. */
 static const uint32_t k_ammunition[UI_SELECT_EQUIP_COLUMNS] = {STEEL_AMBER, 0x5C93D6, 0x5C93D6, 0x74B84E, 0x74B84E, 0xD0603C};
-/** A weapon tile is narrower than its slot and stands at the inner edge of the rack. Its icon stands in the middle of it. */
-static constexpr float TILE_WIDE = 30.0f, TILE_ICON_WIDE = 22.4f, TILE_ICON_HIGH = 8.6f;
-
 /** What each place of a rack shows from the top down: an equipment column, UI_SELECT_EQUIP_COLUMNS for OK or PLACE_BARE. */
 typedef struct RackPlaces {
     int slot[RACK_ROWS];
@@ -90,8 +87,8 @@ typedef struct WeaponRack {
 /** Finds the box of the tile at a place of a rack. */
 static MwuiCells tile_cells(int corner, int place) {
     MwuiCells at = Rack_Slot(corner, place);
-    at.x += Rack_CornerOf(corner).right ? 0.0f : at.w - TILE_WIDE;
-    at.w = TILE_WIDE;
+    at.x += Rack_CornerOf(corner).right ? 0.0f : at.w - STEEL_WEAPON_WIDE;
+    at.w = STEEL_WEAPON_WIDE;
     return at;
 }
 
@@ -108,12 +105,9 @@ static void add_tile(Sheet *sheet, const WeaponRack *rack, int place) {
     const int slot = rack->places.slot[place];
     const bool ok = slot == UI_SELECT_EQUIP_COLUMNS, under = rack->active && slot == loadout->column;
     /* once the player is done every tile is in force */
-    const MwuiCells at = tile_cells(rack->corner, place);
-    SteelTile tile = {.cells = at,
-                      .shape = UI_ART_INK_OK,
-                      .shape_cells = {at.x + 0.5f * (at.w - TILE_ICON_WIDE), at.y + 0.5f * (at.h - TILE_ICON_HIGH), TILE_ICON_WIDE,
-                                      TILE_ICON_HIGH},
-                      .lit = under || !loadout->choosing};
+    SteelTile tile = SteelTile_OfWeapon(tile_cells(rack->corner, place));
+    tile.shape = UI_ART_INK_OK;
+    tile.lit = under || !loadout->choosing;
     if (!ok) {
         char *key = keys[rack->corner][slot];
         tile.glow = k_ammunition[slot];

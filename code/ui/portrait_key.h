@@ -24,13 +24,4 @@ static inline void UI_PortraitKey(int portrait, char out[16]) {
     }
 }
 
-/**
- * Writes the picture key of a badge.
- * @param badge An archive record, or the picture number of a pack weapon.
- * @param out Receives "0035" for 35 and "arms/<number>" for a pack weapon.
- */
-static inline void UI_BadgeKey(int badge, char out[16]) {
-    Com_Text(out, 16, badge >= PACK_PICTURE_FIRST ? "arms/%d" : "%04d", badge);
-}
-
 #endif

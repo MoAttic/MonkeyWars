@@ -42,6 +42,9 @@ add_executable(test_game_flow_determinism "${PROJECT_SOURCE_DIR}/tests/plain_mat
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_steel.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/steel_tile.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/weapon_icon.c"
+    "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_icons.c"
     "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/support_state.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/title_prompt.c")

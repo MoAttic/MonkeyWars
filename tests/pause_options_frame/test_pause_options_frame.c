@@ -28,7 +28,7 @@
 
 extern void Player_InitializeProfiles(void);
 
-enum { SCREENS_MOST = 128, SETTLE_TICKS = 64, ROWS_MOST = 64, WEAPON = 205, WEAPONS = 2 };
+enum { SCREENS_MOST = 128, SETTLE_TICKS = 64, ROWS_MOST = 64, WEAPON = 171, WEAPONS = 2 };
 
 /* ---- the stand ins for the match */
 
@@ -156,10 +156,9 @@ static Rows check_paused(int owner)
         const MwuiBox *rack = picture(&page, UI_ART_RACK_LEFT_UPPER);
         Test_Check(rack && near(rack->rect.x0, bay[0].x1) && near(rack->rect.x1 - rack->rect.x0, 33.0f * page.cell),
                    "the rack stands right beside the fighter");
+        static const char *const shapes[WEAPONS] = {"ink/ui/weapons/mag_60", "ink/ui/weapons/minigun"};
         for (int w = 0; w < WEAPONS; ++w) {
-            char key[8];
-            Test_Check(snprintf(key, sizeof key, "%04d", WEAPON + w) == 4, "the picture of a weapon has its key");
-            const MwuiBox *weapon = picture(&page, key);
+            const MwuiBox *weapon = picture(&page, shapes[w]);
             Test_Check(weapon && weapon->rect.x0 >= rack->rect.x0 && weapon->rect.x1 <= rack->rect.x1 &&
                            weapon->rect.y0 >= rack->rect.y0 && weapon->rect.y1 <= rack->rect.y1,
                        "every weapon of the player lies in the rack");

@@ -69,7 +69,7 @@ const char *G_TrialsGoal(void) { return "ACQUIRE 6 FRAGS"; }
 /** Builds the page with the cursor on a row and lays it out. */
 static void lay_out(const float window[2], int fighters, int focus) {
     s_catalog = (TrialsCatalog){.map = fake_run_map(), .fighters = fighters,
-                                .loadout = {.badge = {205, 206}, .badges = 2}};
+                                .loadout = {.badge = {169, 170}, .badges = 2}};
     s_laid.w = window[0];
     s_laid.h = window[1];
     s_laid.cell = fminf(window[0] / (float)MWUI_PAGE_COLUMNS, window[1] / (float)MWUI_PAGE_ROWS);
@@ -158,7 +158,7 @@ static void check_fighters(int fighters) {
             views++;
         }
         const char *key = box->node->kind == MWUI_IMAGE && box->node->text_key != nullptr ? box->node->text_key : "";
-        expect(strcmp(key, "0205") != 0 && strcmp(key, "0206") != 0 && strcmp(key, "0207") != 0, "no weapon stands beside a fighter");
+        expect(strncmp(key, "ink/ui/weapons/", 15) != 0, "no weapon stands beside a fighter");
         const bool line = box->node->kind == MWUI_FILL && box->node->cells.w < 1.0f; /* between two */
         for (int f = 0; f < fighters && views == fighters; f++) { /* what comes after the windows in the tree is drawn over them */
             const MwuiCells corner = {window.x + window.w * (float)(f + 1) - 13.0f, 50, 13, 44};

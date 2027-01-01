@@ -15,6 +15,7 @@
 
 #include "ui/mwui_menu.h"
 #include "ui/screens/bay_view.h"
+#include "ui/screens/steel_tile.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -94,17 +95,18 @@ MwuiNode ConsoleFrame_Bay(int id, MwuiCells cells);
 int ConsoleFrame_BayParts(MwuiNode *out, int count, const MwuiNode *parts, int part_count);
 
 /**
- * Adds the rack of a turning fighter: a badge for each item of the loadout and a steel plate over every other slot.
+ * Adds the rack of a turning fighter: a steel tile with the engraved weapon (weapon_icon.h) for each item of the loadout, as on
+ * weapon select, and a steel plate over every other slot.
  * @param out The nodes, with room for CONSOLE_RACK_NODES more.
  * @param count How many nodes it holds.
- * @param badge The archive pictures of the loadout.
+ * @param badge The badges of the loadout.
  * @param badges How many there are, at most CONSOLE_FRAME_BADGES are shown.
  * @return The new count.
  */
 int ConsoleFrame_Rack(MwuiNode *out, int count, const int *badge, int badges);
 
-/** The most nodes ConsoleFrame_Rack adds: the rack and its six slots. */
-enum { CONSOLE_RACK_NODES = 7 };
+/** The most nodes ConsoleFrame_Rack adds: the rack and a tile in each of its six slots. */
+enum { CONSOLE_RACK_NODES = 1 + CONSOLE_FRAME_BADGES * STEEL_TILE_NODES };
 
 /** The turning fighters in the upper window of the left console. */
 typedef struct ConsoleCrew {
@@ -115,8 +117,11 @@ typedef struct ConsoleCrew {
     const ConsoleLoadout *loadout; /* of the rack, which a fighter without one does not read */
 } ConsoleCrew;
 
-/** The most nodes of the fighters: two windows, a number of four nodes for each and the line between the two. */
-enum { CONSOLE_CREW_NODES = 11 };
+/** The nodes of two fighters: two windows, a number of four nodes for each and the line between the two. */
+enum { CONSOLE_PAIR_NODES = 11 };
+
+/** The most nodes of the fighters: one window and its rack, which are more than two fighters take. */
+enum { CONSOLE_CREW_NODES = 1 + CONSOLE_RACK_NODES };
 
 /**
  * Builds the windows on the turning fighters and what stands beside them. The windows come first.

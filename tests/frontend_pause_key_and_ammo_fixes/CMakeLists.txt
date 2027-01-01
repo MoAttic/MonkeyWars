@@ -11,7 +11,10 @@ add_executable(${target} test_frontend_pause_key_and_ammo_fixes.c "${PROJECT_SOU
     "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_steel.c"
-    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c")
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/steel_tile.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/weapon_icon.c"
+    "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_icons.c")
 target_compile_features(${target} PRIVATE c_std_23)
 target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

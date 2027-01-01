@@ -504,7 +504,7 @@ static void think(AiController *brain, SharedPlayer *player)
     if (target && away < SHOOTS && !is_walled(&player->actor.position0, &target->actor.position0)) {
         target->health -= HIT;
         target->aiController->lastAttacker = player;
-        target->aiController->attackedTimer = 500;
+        target->aiController->attackedSeconds = 5.0f / 3.0f;
         face(player, &target->actor.position0);
         player->liftInput = away * away > (f32)brain->distance2E0 ? 1.0f : -1.0f;
         player->strafe = (step / 15u + (u64)player->playerIndex) % 2u ? 0.6f : -0.6f;
@@ -520,7 +520,7 @@ static void think(AiController *brain, SharedPlayer *player)
         face(player, &brain->destination);
         Nav_UpdatePlayerSteering(brain);
     }
-    if (brain->attackedTimer > 0) --brain->attackedTimer;
+    brain->attackedSeconds = fmaxf(0.0f, brain->attackedSeconds - 1.0f / 30.0f);
     Nav_WatchFight(brain);
     Nav_KeepApart(brain);
 }

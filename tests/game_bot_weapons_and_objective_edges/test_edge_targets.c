@@ -200,14 +200,14 @@ static void scoring_bands(void) {
     s_brains[0].candidates[0] = &s_players[1];
     s_brains[0].candidateDistances[0] = 3000;
     s_brains[0].lastAttacker = &s_players[1];
-    s_brains[0].attackedTimer = 451;
+    s_brains[0].attackedSeconds = 1.0f / 30.0f;
     Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 1,
                "a recent attacker is accepted without a route");
     s_brains[0].candidateDistances[0] = 3072;
     Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 0,
                "an attacker past twice the near cutoff is not");
     s_brains[0].candidateDistances[0] = 100;
-    s_brains[0].attackedTimer = 450;
+    s_brains[0].attackedSeconds = 0.0f;
     Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 0, "an old attack no longer counts");
 }
 
@@ -219,7 +219,7 @@ static void sight_limit(void) {
     s_brains[0].candidateDistances[0] = 100;
     Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 0, "a target out of sight is not noticed");
     s_brains[0].lastAttacker = &s_players[1];
-    s_brains[0].attackedTimer = 500;
+    s_brains[0].attackedSeconds = 5.0f / 3.0f;
     Test_Check(Nav_EvaluateAttackTarget(&s_brains[0], 0) == 0, "nor when it hit the bot");
     g_gameSettings.counters.enabled = 1;
     s_players[0].record->controlMode = 1;
@@ -278,7 +278,7 @@ static void partner_guards_monkey(void) {
     (void)Nav_CollectEnemyTargets(partner);
     Test_Check(Target_CountAcceptedTargets(partner) == 0, "with no threat to the monkey the partner hunts nobody");
     partner->lastAttacker = &s_players[2];
-    partner->attackedTimer = 500;
+    partner->attackedSeconds = 5.0f / 3.0f;
     (void)Nav_CollectEnemyTargets(partner);
     Test_Check(partner->candidateAccepted[0] == 1, "one that hits the partner is noticed");
     partner->lastAttacker = NULL;

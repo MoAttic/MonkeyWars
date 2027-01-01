@@ -18,7 +18,7 @@
 
 extern CNavData g_navigationGraph;
 
-enum { VICTIM = 0, SHOOTER = 1, SEATS = 2, SHOT = 50, DAMAGE = 5120, EASY = 0, HARD = 2, ATTACKED = 500 };
+enum { VICTIM = 0, SHOOTER = 1, SEATS = 2, SHOT = 50, DAMAGE = 5120, EASY = 0, HARD = 2 };
 
 static SharedPlayer players[SEATS];
 static AiController brains[SEATS];
@@ -73,7 +73,7 @@ int main(void)
     Test_Check(records[SHOOTER].score == 1, "the shooter scores the kill");
     Test_Check(records[VICTIM].score == 0 && records[VICTIM].total == 0, "the victim does not count as its own killer");
     Test_Check(players[VICTIM].lastKiller == &players[SHOOTER], "the victim knows its killer");
-    Test_Check(brains[VICTIM].lastAttacker == &players[SHOOTER] && brains[VICTIM].attackedTimer == ATTACKED,
+    Test_Check(brains[VICTIM].lastAttacker == &players[SHOOTER] && brains[VICTIM].attackedSeconds == 5.0f / 3.0f,
                "a bot remembers who hit it");
     Test_Check(full == DAMAGE, "the shot of the hardest bot keeps its damage");
     const s32 easy = finish(EASY);

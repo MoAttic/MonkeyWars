@@ -210,10 +210,10 @@ static void test_view(void) {
     Bots_Init(2, 0xA5, 31, MEDIUM);
     Bots_Place(1, 0, 600);
     g_brain[0]->lastAttacker = g_bot[1];
-    g_brain[0]->attackedTimer = 451;
+    g_brain[0]->attackedSeconds = 1.0f / 30.0f;
     Test_Check(look() == 1, "a fresh hit turns the bot on its attacker");
     g_brain[0]->target = nullptr;
-    g_brain[0]->attackedTimer = 450;
+    g_brain[0]->attackedSeconds = 0.0f;
     Test_Check(look() == -1, "an old hit is forgotten");
 }
 

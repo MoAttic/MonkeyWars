@@ -454,7 +454,7 @@ static void mix_player(const SharedPlayer *player) {
     mix_int(player->requestedWeapon);
     mix_int(player->runType);
     mix_int(player->fxFlags);
-    mix_int(player->periodicTick);
+    mix_float(player->periodicSeconds);
     mix_int(player->collisionState);
     mix_int(player->specialState);
     mix_int(player->roundResetWordA);

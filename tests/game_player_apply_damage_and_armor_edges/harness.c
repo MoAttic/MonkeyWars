@@ -225,7 +225,7 @@ static void reset_player(int index, uint8_t fill) {
     player->crouch = 0.0f;
     player->surfaced = 0;
     player->pendingTime = 0.0f;
-    player->periodicTick = 0;
+    player->periodicSeconds = 0.0f;
     player->forceMarkerCounter = 0;
     player->collisionState = 0;
     player->timeScale = 1.0f;

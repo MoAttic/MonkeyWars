@@ -95,11 +95,11 @@ static void test_scores(int fill) {
                "behind, the far cutoff refuses a player");
 
     bot_brains[0].lastAttacker = &bot_players[1];
-    bot_brains[0].attackedTimer = 450;
+    bot_brains[0].attackedSeconds = 0.0f;
     select_target();
     Test_Check(bot_brains[0].candidateAccepted[0] == 0,
                "a hit more than fifty frames old does not count");
-    bot_brains[0].attackedTimer = 451;
+    bot_brains[0].attackedSeconds = 1.0f / 30.0f;
     select_target();
     Test_Check(bot_brains[0].candidateAccepted[0] == 1 && target_seat() == 1,
                "a fresh attacker is accepted");
@@ -171,7 +171,7 @@ static BotDigest skirmish(int fill, int hz, uint64_t seed) {
         bot_players[moved].fxFlags = Graphu64_NextRandom() % 7 ? 0 : FLAG_CLOAKED;
         const int bot = tick % BOT_SEATS;
         bot_brains[bot].lastAttacker = &bot_players[moved];
-        bot_brains[bot].attackedTimer = 440 + Graphu64_NextRandom() % 60;
+        bot_brains[bot].attackedSeconds = (f32)((int)(Graphu64_NextRandom() % 60) - 10) / 30.0f;
         Nav_CollectEnemyTargets(&bot_brains[bot]);
         Target_UpdateTargetSelection(&bot_brains[bot]);
         Bot_DigestBrain(&digest, bot);

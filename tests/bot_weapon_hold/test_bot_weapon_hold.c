@@ -11,6 +11,7 @@
 #include "COMMON/WORLD.H"
 #include "test_check.h"
 
+#include <math.h>
 #include <string.h>
 
 enum { WEAPONS = 22, ITEM_BASE = 1219, HARD = 2, PACK = 64, WAIT = 150, CHOICES = 1000 };
@@ -108,7 +109,7 @@ static int swaps_of(int frames) {
     for (int i = 0; i < CHOICES; i++) {
         Nav_SelectAvailableWeapon(&s_brain, s_every);
         swaps += serve();
-        s_brain.swapWait = s_brain.swapWait > frames ? s_brain.swapWait - frames : 0;
+        s_brain.swapSeconds = fmaxf(0.0f, s_brain.swapSeconds - (float)frames / 30.0f);
     }
     return swaps;
 }
@@ -117,12 +118,12 @@ static void stays_with_a_swap(void) {
     s32 none[8] = {0};
     stand(false, FIRST);
     swap_once();
-    Test_Check(s_player.selectedWeapon == SECOND && s_brain.swapWait == WAIT, "a swap starts the wait of five seconds");
+    Test_Check(s_player.selectedWeapon == SECOND && s_brain.swapSeconds == (float)WAIT / 30.0f, "a swap starts the wait of five seconds");
     for (int i = 0; i < CHOICES; i++) {
         Nav_SelectAvailableWeapon(&s_brain, i % 2 ? none : s_every);
         Test_Check(!serve(), "no roll and no range group swaps it while the wait lasts");
     }
-    s_brain.swapWait = 0;
+    s_brain.swapSeconds = 0.0f;
     swap_once();
     Test_Check(s_player.selectedWeapon == FIRST, "after the wait it swaps again");
 
@@ -158,7 +159,7 @@ static void leaves_a_hammer(void) {
     s_model.slots[0] = ITEM_BASE + WARHAMMER;
     s_model.slots[2] = ITEM_BASE + FIRST;
     s_player.selectedWeapon = s_player.requestedWeapon = WARHAMMER;
-    s_brain.swapWait = WAIT;
+    s_brain.swapSeconds = (float)WAIT / 30.0f;
     swap_once();
     Test_Check(s_player.selectedWeapon != WARHAMMER, "a hammer is put away before the wait is over");
     s_player.selectedWeapon = s_player.requestedWeapon = WARHAMMER;
@@ -176,7 +177,7 @@ static void leaves_the_hammer_behind(void) {
         s_player.slots[weapon].category = -1;
     s_player.packs[0] = (WeaponHeld){.record = &blade, .number = PACK, .owned = 1};
     for (int i = 0; i < CHOICES; i++) {
-        s_brain.swapWait = 0;
+        s_brain.swapSeconds = 0.0f;
         Nav_SelectAvailableWeapon(&s_brain, s_every);
         (void)serve();
         Test_Check(s_player.selectedWeapon != WARHAMMER, "it is not there to draw");
@@ -188,7 +189,7 @@ static void holds_a_pack_weapon(void) {
         stand(rapid != 0, PACK);
         s_pack_holds = true;
         s_pack_choice = FIRST;
-        s_brain.swapWait = 0;
+        s_brain.swapSeconds = 0.0f;
         for (int i = 0; i < CHOICES; i++) {
             s_player.requestedWeapon = PACK;
             Nav_SelectAvailableWeapon(&s_brain, s_every);
@@ -200,7 +201,7 @@ static void holds_a_pack_weapon(void) {
     s_pack_choice = PACK;
     s_pack_holds = true;
     swap_once();
-    Test_Check(s_player.selectedWeapon == PACK && s_brain.swapWait == WAIT, "a pack weapon is chosen past the roll");
+    Test_Check(s_player.selectedWeapon == PACK && s_brain.swapSeconds == (float)WAIT / 30.0f, "a pack weapon is chosen past the roll");
     s_pack_asked = 0;
     Test_Check(swaps_of(0) == 0 && s_pack_asked == 0, "and kept through the wait with no draw");
     s_pack_holds = false;
@@ -214,7 +215,7 @@ static void waits_in_state_fourteen(void) {
     s_player.slot = 14;
     swap_once();
     const s32 drawn = s_player.selectedWeapon;
-    Test_Check(s_brain.swapWait == WAIT, "a random weapon starts the wait too");
+    Test_Check(s_brain.swapSeconds == (float)WAIT / 30.0f, "a random weapon starts the wait too");
     if (drawn != WARHAMMER)
         Test_Check(swaps_of(0) == 0, "and is kept");
 }
@@ -232,7 +233,7 @@ static void holds_still_over_three_weapons(void) {
     for (int i = 0; i < FRAMES; i++) {
         Nav_SelectAvailableWeapon(&s_brain, groups[(u32)Graphu64_NextRandom() % 3u]);
         swaps += serve();
-        s_brain.swapWait -= s_brain.swapWait > 0;
+        s_brain.swapSeconds = fmaxf(0.0f, s_brain.swapSeconds - 1.0f / 30.0f);
     }
     Test_Check(swaps > 0 && swaps <= MOST_SWAPS, "no more than a gun and a hammer in five seconds");
 }

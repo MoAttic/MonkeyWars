@@ -91,7 +91,7 @@ static void test_view(int fill) {
     bot_brains[0].target = NULL;
     Test_Check(!sees() && !notices(), "one whose view ends before the bot is not, whatever its region shows");
     bot_brains[0].lastAttacker = &bot_players[1];
-    bot_brains[0].attackedTimer = 500;
+    bot_brains[0].attackedSeconds = 5.0f / 3.0f;
     Test_Check(!notices(), "not even after it hit the bot");
     s_view.farPlane += 1024.0f;
     Test_Check(sees(), "a zoomed view reaches farther, and so does the bot");

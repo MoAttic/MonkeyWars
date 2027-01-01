@@ -268,7 +268,6 @@ void Bot_DigestBrain(BotDigest *digest, int seat) {
                          b->distance2E0,
                          b->actionDelay,
                          b->jumpTimer,
-                         b->attackedTimer,
                          b->frames,
                          b->visible,
                          b->linkTraversalPhase,
@@ -285,6 +284,7 @@ void Bot_DigestBrain(BotDigest *digest, int seat) {
         Bot_DigestWord(digest, (uint32_t)b->candidateDistances[i]);
     }
     const f32 floats[] = {b->aim,
+                          b->attackedSeconds,
                           b->targetPosition.x,
                           b->targetPosition.y,
                           b->targetPosition.z,

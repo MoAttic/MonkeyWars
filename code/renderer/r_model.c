@@ -52,6 +52,8 @@ typedef struct ModelPart {
     uint32_t *slots; /* per vertex, its entry of R_ModelState vertex_light, PACK_LIT_NONE for a vertex with none */
     uint32_t *indices;
     uint16_t *bones; /* per-vertex bone index when a part spans multiple bones, else nullptr */
+    uint16_t *used;  /* each bone that bones names, once, or nullptr beside it */
+    uint32_t used_count;
     uint32_t vertex_count;
     uint32_t index_count;     /* of the faces of the pack */
     uint32_t lip_index_count; /* of the lips after them (r_lip.h), which a level piece leaves out */
@@ -406,6 +408,7 @@ static void part_free(ModelPart *part) {
     free(part->slots);
     free(part->indices);
     free(part->bones);
+    free(part->used);
     *part = (ModelPart){0};
 }
 
@@ -986,6 +989,29 @@ static bool part_index(PartBuild *b) {
 }
 
 /**
+ * Lists the bones the vertices of a part hang on, in the order the vertices name them.
+ *
+ * @param part Part with its bones. Lips hang on the bones of their rims, so they add none.
+ * @return False when there was no memory.
+ */
+static bool part_bones_list(ModelPart *part) {
+    uint32_t most = 0;
+    for (uint32_t i = 0; i < part->vertex_count; ++i)
+        most = part->bones[i] > most ? part->bones[i] : most;
+    bool *listed = calloc((size_t)most + 1u, sizeof *listed);
+    part->used = malloc(((size_t)most + 1u) * sizeof *part->used);
+    const bool room = listed && part->used;
+    for (uint32_t i = 0; room && i < part->vertex_count; ++i) {
+        const uint16_t bone = part->bones[i];
+        if (!listed[bone])
+            part->used[part->used_count++] = bone;
+        listed[bone] = true;
+    }
+    free(listed);
+    return room;
+}
+
+/**
  * Copies the vertices of a part, their light slots and, when they do not all hang on the bone of the part, their bones.
  *
  * @param b Part being built.
@@ -1019,7 +1045,7 @@ static bool part_copy(PartBuild *b) {
         return false;
     for (uint32_t i = 0; i < used; ++i)
         part->bones[i] = model->vertex_bones[b->from[i]];
-    return true;
+    return part_bones_list(part);
 }
 
 /**
@@ -3566,11 +3592,16 @@ void R_ModelsPose(float phase) {
     for (Motion *motion = motions; motion; motion = motion->next) {
         if (motion->phase == phase)
             continue;
-        for (uint32_t b = 0; b < motion->at.count; ++b)
+        /* A part on one bone has the one matrix. The other parts read the matrices of their bones and no more. */
+        const ModelPart *p = motion->part;
+        const uint32_t posed = motion->at.bones ? p->used_count : motion->at.count;
+        for (uint32_t i = 0; i < posed; ++i) {
+            const uint32_t b = motion->at.bones ? p->used[i] : i;
             R_InterpEvalMatrix(motion->at.before[b], motion->at.matrices[b], phase, R_INTERP_ACTOR_BONE, motion->now[b]);
+        }
         Placement at = motion->at;
         at.matrices = (const float(*)[16])motion->now;
-        part_place(motion->part, &at, &motion->state, motion->painted, motion->vertices, motion->normals);
+        part_place(p, &at, &motion->state, motion->painted, motion->vertices, motion->normals);
         motion->phase = phase;
     }
     pthread_mutex_unlock(&lock);
@@ -4004,24 +4035,18 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
     const size_t bytes = (size_t)bone_count * sizeof(float[16]);
     float (*world_bones)[16] = arena_alloc(bytes);
     float (*before)[16] = arena_alloc(bytes);
-    uint8_t *ready = arena_alloc((size_t)bone_count);
     uint8_t *mirrored = arena_alloc((size_t)bone_count);
-    const bool no_matrices = !world_bones || !before;
-    const bool no_marks = !ready || !mirrored;
-    if (no_matrices || no_marks)
+    if (!world_bones || !before || !mirrored)
         return fail(MOTECH_ERR_NOMEM, "no memory for the bone matrices");
     /* A bone no vertex of the part names keeps zeros. */
     memset(world_bones, 0, bytes);
     memset(before, 0, bytes);
-    memset(ready, 0, (size_t)bone_count);
     memset(mirrored, 0, (size_t)bone_count);
     bool moved = false;
-    for (uint32_t v = 0; v < p->vertex_count; ++v) {
-        const uint32_t b = p->bones[v];
+    for (uint32_t i = 0; i < p->used_count; ++i) {
+        const uint32_t b = p->used[i];
         if (b >= bone_count)
             return fail(MOTECH_ERR_INVALID, "the bones do not cover a vertex bone of the part");
-        if (ready[b])
-            continue;
         if (!all_finite(bones[b], 16))
             return fail(MOTECH_ERR_INVALID, "a bone matrix is not finite");
         Pose pose;
@@ -4032,7 +4057,6 @@ static int draw_part_skinned(const Model *model, uint32_t part, const float (*bo
         memcpy(before[b], pose.moved ? pose.prev : pose.curr, sizeof before[b]);
         moved = moved || pose.moved;
         mirrored[b] = mirrors(world_bones[b]) ? 1u : 0u;
-        ready[b] = 1u;
     }
     const Placement at = {.bones = p->bones, .matrices = (const float(*)[16])world_bones,
                           .before = moved ? (const float(*)[16])before : nullptr, .count = bone_count, .mirrored = mirrored};

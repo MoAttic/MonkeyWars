@@ -4,7 +4,8 @@
 /**
  * @module The bodies of the dead. A fighter that dies leaves a body of its own behind: a ragdoll that starts in the death
  * animation, flies as the killing hit threw it and lies where it lands, while its player plays on. It holds for the base
- * characters and for pack characters. Bodies touch the level and each other, stop projectiles and take their push.
+ * characters and for pack characters. Bodies touch the level and each other, stop projectiles and take their push. A hit on a
+ * body and a hard strike against the level draw blood, and at the g_gibs levels that split they can take it apart.
  *
  * Two settings rule it. g_ragdoll 0 leaves the death to the animation alone. g_corpsefade is the seconds a body lies, 0
  * takes it away when its player comes back, as the cartridge does, and -1 leaves it.
@@ -52,6 +53,9 @@ void Fighter_NoteHit(struct SharedPlayer *victim, const FighterHit *hit);
 void Fighter_PushFallen(const FighterHit *hit);
 /* A projectile flew between two places. True when a body stopped it, with the place. The body took its push. */
 bool Fighter_FallenStops(const struct Shared_Particle *shot, CVector3 from, CVector3 to, CVector3 *place);
+/* The wound of the body that stopped this projectile last: it bleeds at the place. health is the points the hit costs the
+ * body, 0 when a blast of the same hit counts them. */
+void Fighter_WoundFallen(const struct Shared_Particle *shot, CVector3 place, float health);
 void Fighter_DrawFallen(struct GameplayCamera *view);
 /* True for a fighter whose wounds run with dark oil: a machine by its gib skin, and everyone with CENSORED MODELS. */
 bool Fighter_BleedsOil(struct SharedPlayer *player);

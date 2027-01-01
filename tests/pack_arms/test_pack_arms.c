@@ -20,6 +20,7 @@
 #include "FRONTEND/ENTRYRECAT4D4.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_OPTIONS.H"
+#include "PORT/FIGHTER_FALLEN.H"
 #include "PORT/PACK_ARMS.H"
 #include "PORT/PICKUP_LOOK.H"
 #include "PORT/RUNNER_MATCH.H"
@@ -340,6 +341,10 @@ s32 Gobjinst_FindNearestBoneBounds(void *actor, CVector3 place, struct Shield *o
 f32 Gobjinst_GetActorHeight(void *actor) { return (void)actor, 92.0f; }
 f32 Gobjinst_GetActorRadius(void *actor) { return (void)actor, 40.0f; }
 s32 Events_CanDamageActor(LevelActor *victim, LevelActor *damager) { return victim != damager; }
+void Fighter_PushFallen(const FighterHit *hit) {
+    Test_Check(hit->damager->kind != 1 && hit->blast && hit->radius > 0.0f && hit->health >= 0.0f,
+               "a splash reaches the bodies as the blast of nobody");
+}
 void Events_ApplyDamageEvent(LevelActor *victim, LevelActor *damager, s32 kind, CVector3 place, Shared_DamageParameters params, s32 falloff,
                              s32 knockback, s32 flags) {
     (void)kind, (void)place, (void)knockback;

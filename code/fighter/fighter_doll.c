@@ -1404,6 +1404,29 @@ int FighterDoll_Joints(const FighterDoll *doll, MoTechPose *joints, size_t joint
     return MOTECH_OK;
 }
 
+bool FighterDoll_Held(const FighterDoll *doll) {
+    return doll->held.on;
+}
+
+int FighterDoll_Velocity(const FighterDoll *doll, MoTechVec3 *out) {
+    if (doll == nullptr || out == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    MoTechVec3 momentum = {0.0f, 0.0f, 0.0f};
+    float mass = 0.0f;
+    for (uint32_t i = 0; i < doll->source->bone_count; i++) {
+        MoTechBodyState state;
+        const int status = doll->dolls->api->body_state(doll->dolls->world, doll->bodies[i], &state);
+        if (status != MOTECH_OK) {
+            return status;
+        }
+        momentum = motech_vec3_add(momentum, motech_vec3_scale(state.velocity, doll->masses[i]));
+        mass += doll->masses[i];
+    }
+    *out = motech_vec3_scale(momentum, 1.0f / mass);
+    return MOTECH_OK;
+}
+
 int FighterDoll_Middle(const FighterDoll *doll, MoTechVec3 *out) {
     if (doll == nullptr || out == nullptr) {
         return MOTECH_ERR_INVALID;

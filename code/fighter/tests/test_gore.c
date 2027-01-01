@@ -118,6 +118,25 @@ static void check_splat(void) {
     Test_Check(Gore_Splat(&world, &bounce, &hit) == MOTECH_ERR_INVALID, "no reach is refused");
 }
 
+static void check_impact(void) {
+    const MoTechPhysicsApi api = {.raycast = raycast};
+    const MoTechCharacterWorld world = {&api, nullptr};
+    GoreBounce bounce = {.before = {0, -12, 0}, .after = {0, 0, 0}, .fall = 0.3f, .min_speed = 2, .reach = 1.5f, .mask = 2};
+    MoTechRayHit hit;
+    float speed = 0;
+    Test_Check(Gore_Impact(&world, &bounce, &hit, &speed) == 1 && fabsf(speed - 12) < 0.01f, "the speed into the floor");
+    bounce.before = (MoTechVec3){0, 0, 0};
+    bounce.after = (MoTechVec3){0, 9, 0};
+    Test_Check(Gore_Impact(&world, &bounce, &hit, &speed) == 0, "a blast that lifts a body off the floor is no strike");
+    Test_Check(Gore_Impact(&world, &bounce, &hit, nullptr) == MOTECH_ERR_INVALID, "no speed to write is refused");
+    GoreTier original, high, extreme;
+    Test_Check(Gore_Tier(GORE_ORIGINAL, &original) == MOTECH_OK && Gore_Tier(GORE_HIGH, &high) == MOTECH_OK &&
+                   Gore_Tier(GORE_EXTREME, &extreme) == MOTECH_OK,
+               "the levels");
+    Test_Check(!Gore_Smashes(&original, 100), "ORIGINAL takes no body apart");
+    Test_Check(!Gore_Smashes(&high, 10) && Gore_Smashes(&high, 11) && Gore_Smashes(&extreme, 9), "EXTREME sooner");
+}
+
 static void check_drip(void) {
     const MoTechPhysicsApi api = {.raycast = raycast};
     const MoTechCharacterWorld world = {&api, nullptr};
@@ -136,6 +155,7 @@ int main(void) {
     check_reactions();
     check_throws();
     check_splat();
+    check_impact();
     check_drip();
     return 0;
 }

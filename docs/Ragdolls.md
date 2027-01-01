@@ -176,6 +176,12 @@ A body touches the level and other bodies. It stops a projectile, takes its push
 goes off there still hurts the living around it. A body does not stop a living fighter. The level under a body is the level
 as it stood when the body came near, so a door or a lift that moves later does not carry it.
 
+A hit on a body and a hard strike against the level draw blood, whether it flies or lies. A blast reaches every body around
+it, those of the splash of a pack weapon too. A body that meets the floor or a wall at 6 metres a second bleeds there. At
+`g_gibs` HIGH and EXTREME it also comes apart: by any explosion, by the Cerebral Bore, once the damage since its death passes
+the share of full health that splits a living fighter, or when it strikes the level at 11 (HIGH) or 8.5 (EXTREME) metres a
+second. OFF and ORIGINAL keep it whole, as the cartridge never hurts the dead. Its marks follow the `g_gibs` level.
+
 A match holds 128 bodies. A settled one sleeps and costs no time to simulate. As a body goes, those around it wake, so one that
 lay on it falls. Past 128 the oldest settled body goes, also
 with `g_corpsefade` -1.

@@ -34,7 +34,8 @@ int Gore_Tier(int level, GoreTier *out) {
                        .spray_seconds = 0.6f,
                        .spray_every = 3,
                        .throw_scale = 1.0f,
-                       .mark_scale = 0.8f},
+                       .mark_scale = 0.8f,
+                       .smash_speed = 11.0f},
         [GORE_EXTREME] = {.split = true,
                           .overkill = 0.25f,
                           .spray_seconds = 0.8f,
@@ -42,7 +43,8 @@ int Gore_Tier(int level, GoreTier *out) {
                           .throw_scale = 1.25f,
                           .mark_scale = 1.4f,
                           .drip_scale = 0.6f,
-                          .drip_every = 4},
+                          .drip_every = 4,
+                          .smash_speed = 8.5f},
     };
     if (out == nullptr || level < 0 || level >= GORE_LEVELS) {
         return MOTECH_ERR_INVALID;
@@ -210,6 +212,26 @@ int Gore_Splat(const MoTechCharacterWorld *world, const GoreBounce *bounce, MoTe
                            .max_distance = bounce->reach,
                            .mask = bounce->mask};
     return world->api->raycast(world->world, &ray, out);
+}
+
+int Gore_Impact(const MoTechCharacterWorld *world, const GoreBounce *bounce, MoTechRayHit *out, float *speed) {
+    if (speed == nullptr) {
+        return MOTECH_ERR_INVALID;
+    }
+    const int found = Gore_Splat(world, bounce, out);
+    if (found != 1) {
+        return found;
+    }
+    const float into = -motech_vec3_dot(bounce->before, out->normal);
+    if (!(into > 0.0f)) {
+        return 0;
+    }
+    *speed = into;
+    return 1;
+}
+
+bool Gore_Smashes(const GoreTier *tier, float speed) {
+    return tier->split && speed >= tier->smash_speed;
 }
 
 int Gore_Drip(const MoTechCharacterWorld *world, const GoreDrop *drop, MoTechRayHit *out) {

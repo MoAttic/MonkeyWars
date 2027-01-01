@@ -61,6 +61,9 @@ void FighterDoll_End(FighterDoll *doll);
 int FighterDoll_Drive(FighterDoll *doll, const MoTechPose *animation, MoTechVec3 feet, size_t joint_count);
 bool FighterDoll_Limp(const FighterDoll *doll);
 bool FighterDoll_Rests(const FighterDoll *doll); /* it settled and nothing woke it */
+bool FighterDoll_Held(const FighterDoll *doll);  /* its animation still places it */
+/* The velocity of the whole body, each bone by its weight. */
+int FighterDoll_Velocity(const FighterDoll *doll, MoTechVec3 *out);
 /* Gives a fighter of the nominal mass a velocity. The bone at a place takes more of it, and a null
  * place spreads it evenly. */
 int FighterDoll_Push(FighterDoll *doll, MoTechVec3 velocity, const MoTechVec3 *place);

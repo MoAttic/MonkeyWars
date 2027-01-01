@@ -15,6 +15,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "FX/FX_LINE.H"
+#include "PORT/FIGHTER_FALLEN.H"
 #include "PORT/PACK_ARMS.H"
 #include "RENDER/GEOMETRY_DRAWPARTS.H"
 #include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
@@ -325,6 +326,9 @@ static void burst(SharedPlayer *owner, Arm *arm, uint32_t m, CVector3 place, flo
     (void)Arms_Cue(arm, mode->splash_radius > 0.0f ? "explode" : "impact", place);
     if (!(mode->splash_radius > 0.0f))
         return;
+    static LevelActor splash; /* nobody, so bodies take it as a blast of its damage */
+    Fighter_PushFallen(&(FighterHit){&splash, place, power * Arms_Splash(mode, 0.0f),
+                                     mode->splash_radius * LEVEL_UNITS_PER_METRE, true});
     for (SharedPlayer *player = g_transientPlayerList; player != NULL; player = player->next) {
         if (player->health > 0)
             splash_body(&player->actor, owner, mode, place, power);

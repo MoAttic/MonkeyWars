@@ -52,6 +52,7 @@ static int s_gibs = 1; /* ORIGINAL, so the bodies stay whole unless a test asks 
 static int s_adopted, s_dropped, s_gib_sounds, s_part_draws;
 static bool s_part_held[GIB_PARTS * 16];
 static bool s_censored;
+static int s_blood = 1, s_spatters;
 
 /* The blood of the test: where each splash and jet came from, in metres, and each mark it left. */
 enum { BLOOD_MOST = 512, KIND_SPLASH = 31, KIND_JET = 138 };
@@ -80,6 +81,11 @@ bool Fx_LayMark(RibbonWorld *scene, CVector3 position, CVector3 normal, R_DecalK
     mark->kind = kind;
     mark->alpha = color[3];
     return true;
+}
+void Fx_SpatterBlood(RibbonWorld *scene, CVector3 place, CVector3 way, bool oil) {
+    (void)place, (void)oil;
+    Test_Check(scene == &g_actorParticleScene && isfinite(way.x) && isfinite(way.y) && isfinite(way.z), "along the shot");
+    s_spatters++;
 }
 static int sprays_of(int kind) {
     int count = 0;
@@ -167,8 +173,10 @@ int Sys_CvarInt(const MoTechCvarRegistry *registry, const char *name, int *value
         *value = s_gibs;
     } else if (strcmp(name, "g_censoredModels") == 0) {
         *value = s_censored;
+    } else if (strcmp(name, "g_blood") == 0) {
+        *value = s_blood;
     } else {
-        Test_Check(strcmp(name, "g_ragdoll") == 0 || strcmp(name, "g_corpsefade") == 0, "four settings are read");
+        Test_Check(strcmp(name, "g_ragdoll") == 0 || strcmp(name, "g_corpsefade") == 0, "five settings are read");
         *value = strcmp(name, "g_ragdoll") == 0 ? s_ragdoll : s_fade;
     }
     return MOTECH_OK;
@@ -373,12 +381,15 @@ void Fighter_LookRecords(const FighterDeath *look, const MoTechPose *joints, uin
     (void)look, (void)joints;
     memcpy(records, s_bones[0], sizeof s_bones[0]);
 }
+static float s_wall; /* metres along x to a wall that faces the origin, 0 without one */
 bool Fighter_Ground(const float low[3], const float high[3], MoTechLevelMesh *out) {
-    static const MoTechVec3 corners[4] = {{-90, 0, -90}, {-90, 0, 90}, {90, 0, 90}, {90, 0, -90}};
-    static const uint32_t indices[6] = {0, 1, 2, 0, 2, 3};
-    static const uint16_t surfaces[2] = {0};
+    static MoTechVec3 corners[8] = {{-90, 0, -90}, {-90, 0, 90}, {90, 0, 90}, {90, 0, -90}};
+    static const uint32_t indices[12] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
+    static const uint16_t surfaces[4] = {0};
     (void)low, (void)high;
-    *out = (MoTechLevelMesh){corners, indices, surfaces, 4, 2};
+    const MoTechVec3 wall[4] = {{s_wall, 0, -90}, {s_wall, 0, 90}, {s_wall, 20, 90}, {s_wall, 20, -90}};
+    memcpy(corners + 4, wall, sizeof wall);
+    *out = (MoTechLevelMesh){corners, indices, surfaces, s_wall > 0 ? 8 : 4, s_wall > 0 ? 4 : 2};
     return true;
 }
 
@@ -1110,6 +1121,102 @@ static void check_many(void) {
     Test_Check(draw() == FIGHTER_DOLLS_MOST, "the world is full of bodies");
 }
 
+/* A body that has come to lie, with the blood of the test forgotten. */
+static MoTechVec3 rest_body(int gibs) {
+    begin();
+    s_gibs = gibs;
+    kill(0, NULL);
+    step(200);
+    (void)draw();
+    Test_Check(s_drawn == 1 && s_spray_count == 0 && s_mark_count == 0, "a body that only slumps neither splits nor bleeds");
+    return s_hips[0];
+}
+
+/* A rocket that goes off beside a body and costs a fighter there 60 points. */
+static void blast_beside(MoTechVec3 lies) {
+    static Shared_Particle rocket;
+    rocket = shot_of(1002, (CVector3){0, 0, 0});
+    const FighterHit blast = {(const LevelActor *)&rocket, {lies.x * 100 - 80, 0, lies.z * 100}, 60, 500, true};
+    Fighter_PushFallen(&blast);
+}
+
+/* An explosion beside a body draws blood at every gib level and takes it apart at the levels that split. */
+static void check_blasted_body(void) {
+    for (int gibs = 0; gibs <= 3; gibs++) {
+        blast_beside(rest_body(gibs));
+        step(1);
+        (void)draw();
+        Test_Check(sprays_of(KIND_SPLASH) > 0, "a blasted body bleeds");
+        if (gibs < 2) {
+            Test_Check(s_drawn == 1 && s_adopted == 0 && s_mark_count == 0, "OFF and ORIGINAL keep it whole");
+            continue;
+        }
+        Test_Check(s_drawn == 0 && s_part_draws == 3 && s_adopted == 3 && s_gib_sounds == 1, "HIGH and EXTREME split it");
+        Test_Check(Fighter_HasFallen(&s_players[0]) && s_mark_count > 0, "its player stays unseen and the level is marked");
+        const int jets = sprays_of(KIND_JET);
+        step(30);
+        Test_Check(sprays_of(KIND_JET) > jets, "its parts trail");
+    }
+}
+
+/* A shot into a body that lies bleeds there. Damage adds up from the death, and enough of it takes the body apart. */
+static void check_shot_body(void) {
+    for (int gibs = 1; gibs <= 2; gibs++) {
+        const MoTechVec3 lies = rest_body(gibs);
+        const Shared_Particle down = shot_of(1009, (CVector3){0, -5000, 0});
+        const CVector3 above = {lies.x * 100, lies.y * 100 + 300, lies.z * 100}, under = {above.x, -50, above.z};
+        CVector3 place;
+        s_blood = 2;
+        s_spatters = 0;
+        Test_Check(Fighter_FallenStops(&down, above, under, &place), "it stops a shot");
+        Fighter_WoundFallen(&down, place, 30);
+        (void)draw();
+        Test_Check(sprays_of(KIND_SPLASH) == 1 && s_spatters == 1 && s_drawn == 1 && s_adopted == 0, "one shot draws blood");
+        Test_Check(gibs == 1 ? s_mark_count == 0 : s_mark_count == 1, "and marks the floor where marks are left");
+        Test_Check(Fighter_FallenStops(&down, above, under, &place), "it stops the next");
+        Fighter_WoundFallen(&down, place, 30);
+        (void)draw();
+        Test_Check(gibs == 1 ? s_drawn == 1 && s_adopted == 0 : s_drawn == 0 && s_part_draws == 3,
+                   "past half of full health HIGH splits it");
+        s_blood = 1;
+    }
+}
+
+/* A long fall ends hard: the body bleeds there, and comes apart where the level of gore splits. */
+static void check_hard_landing(void) {
+    for (int gibs = 1; gibs <= 3; gibs += 2) {
+        begin();
+        s_gibs = gibs;
+        for (int b = 0; b < BONES; b++)
+            s_bones[0][b][13] += 900;
+        s_players[0].actor.position0.y = 900;
+        kill(0, NULL);
+        step(150);
+        (void)draw();
+        Test_Check(sprays_of(KIND_SPLASH) > 0, "a hard landing draws blood");
+        Test_Check(gibs == 1 ? s_drawn == 1 && s_adopted == 0 : s_drawn == 0 && s_part_draws == 3, "and splits at EXTREME");
+    }
+}
+
+/* The big swing throws a fighter into a wall. */
+static void check_hard_wall(void) {
+    begin();
+    s_gibs = 2;
+    s_wall = 4;
+    SharedPlayer *striker = &s_players[1];
+    striker->actor.position0 = (CVector3){-150, 0, 0};
+    striker->selectedWeapon = 0;
+    striker->weapon.behavior.state = 8;
+    const FighterHit hit = {&striker->weapon, {-20, 100, 0}, 5.0f / 256.0f, 200, true};
+    kill(0, &hit);
+    (void)draw();
+    Test_Check(s_drawn == 1, "the swing alone leaves it whole");
+    step(45);
+    (void)draw();
+    Test_Check(sprays_of(KIND_SPLASH) > 0 && s_drawn == 0 && s_part_draws == 3, "the wall takes it apart");
+    s_wall = 0;
+}
+
 int main(void) {
     MoTechJolt *jolt = NULL;
     Test_Check(motech_jolt_create(&jolt) == MOTECH_OK, "the physics plugin");
@@ -1132,6 +1239,10 @@ int main(void) {
     check_living();
     check_oversized();
     check_many();
+    check_blasted_body();
+    check_hard_landing();
+    check_hard_wall();
+    check_shot_body();
     Fighter_FallenBind(NULL);
     motech_jolt_destroy(jolt);
     return 0;

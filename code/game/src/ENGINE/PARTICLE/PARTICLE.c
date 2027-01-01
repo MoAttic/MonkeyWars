@@ -18,6 +18,7 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
 #include "SYSTEM/CONTACT_EFFECT.H"
+#include "SYSTEM/EVENTS_APPLYDAMAGEEVENT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/IMAGE_PLAY.H"
@@ -117,15 +118,27 @@ static bool hits_actors(const Shared_Particle *particle) {
 /* A projectile ends in the body of a dead fighter with the effect, the sound and the blast it has for flesh. It costs
  * nobody health but those its blast reaches. A boomerang flies on. */
 static bool ends_in_fallen(Shared_Particle *particle) {
-    enum { FLESH = 4, BOOMERANG = 1044, BOOMERANG_CHARGED = 1069 };
+    enum { FLESH = 4, BOOMERANG = 1044, BOOMERANG_CHARGED = 1069, HURTS = 4, REACHES_ALL = 2 };
     CVector3 place;
     const bool boomerang = particle->inst.type == BOOMERANG || particle->inst.type == BOOMERANG_CHARGED;
-    if (!hits_actors(particle) || !Fighter_FallenStops(particle, particle->prevPos, particle->inst.pos, &place) || boomerang) {
+    if (!hits_actors(particle) || !Fighter_FallenStops(particle, particle->prevPos, particle->inst.pos, &place)) {
         return false;
     }
     const EffectEntry *desc = particle->desc;
     const struct Shared_ParticleEvents *events = Effect_PackRef(g_world.batchSlotPool.resource, desc->impactRef);
     const s32 effect = events->effects[FLESH], model = events->particles[FLESH], sound = events->sounds[FLESH];
+    /* A hit on one counts here. One that reaches all around counts as it is delivered to every body. */
+    float health = 0.0f;
+    if (effect != 0xFFFF && (g_effectCallbackFlags[effect].flags & (HURTS | REACHES_ALL)) == HURTS) {
+        Shared_DamageParameters params;
+        const ContactEffectStyle style = VALUE_BITS(ContactEffectStyle, events->parameters[FLESH]);
+        __builtin_memcpy(&params, &style, sizeof params);
+        health = (float)params.damage / 256.0f; /* the game counts health in 256ths of a point */
+    }
+    Fighter_WoundFallen(particle, place, health);
+    if (boomerang) {
+        return false;
+    }
     particle->inst.pos = place;
     if (effect != 0xFFFF && BITS_HAS(g_effectCallbackFlags[effect].flags, 2U)) {
         Events_DeliverContactEffect(particle, particle, effect, -1, place, VALUE_BITS(ContactEffectStyle, events->parameters[FLESH]));

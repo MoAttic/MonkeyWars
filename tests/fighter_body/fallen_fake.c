@@ -37,3 +37,6 @@ __attribute__((weak)) bool Fighter_FallenStops(const struct Shared_Particle *sho
 __attribute__((weak)) void Fighter_DrawFallen(struct GameplayCamera *view) {
     (void)view;
 }
+__attribute__((weak)) void Fighter_WoundFallen(const struct Shared_Particle *shot, CVector3 place, float health) {
+    (void)shot, (void)place, (void)health;
+}

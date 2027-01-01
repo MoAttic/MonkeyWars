@@ -27,6 +27,7 @@ typedef struct GoreTier {
     float mark_scale;     /* the size of the mark where a part strikes or lands. 0 leaves none */
     float drip_scale;     /* the size of a mark under a flying part */
     uint32_t drip_every;  /* puffs from one such mark to the next. 0 leaves none */
+    float smash_speed;    /* metres in a second into the level that take a body apart. 0 takes none apart */
 } GoreTier;
 
 int Gore_Tier(int level, GoreTier *out);
@@ -76,6 +77,12 @@ typedef struct GoreBounce {
 
 /* 1 and the point and normal of the surface when a part struck one in the step, 0 otherwise. */
 int Gore_Splat(const MoTechCharacterWorld *world, const GoreBounce *bounce, MoTechRayHit *out);
+
+/* As Gore_Splat, for a strike that stopped something on its way into the surface. speed receives how fast it went into it, so
+ * a push off a surface and a slide along one are no strike. */
+int Gore_Impact(const MoTechCharacterWorld *world, const GoreBounce *bounce, MoTechRayHit *out, float *speed);
+/* Tells whether a strike at this speed takes a body apart. */
+bool Gore_Smashes(const GoreTier *tier, float speed);
 
 typedef struct GoreDrop {
     MoTechVec3 position;

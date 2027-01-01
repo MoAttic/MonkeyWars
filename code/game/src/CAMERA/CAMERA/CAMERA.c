@@ -182,6 +182,7 @@ static void *camera_grow(void *held, int *room, int need, size_t size) {
     }
     unsigned char *grown = realloc(held, (size_t)need * size);
     if (grown == 0) {
+        /* invariant: the host holds a few bytes for each view it lists */
         G_Fatal("no memory for the tables of %d views", need);
     }
     memset(grown + (size_t)*room * size, 0, (size_t)(need - *room) * size);
@@ -319,6 +320,7 @@ static void camera_store_hud_projection(const void *camera, int index, const flo
             s_hudSlots = camera_grow(s_hudSlots, &s_hudSlotRoom, s_hudSlotCount + 1, sizeof *s_hudSlots);
             claimed = calloc(1, sizeof *claimed);
             if (claimed == 0) {
+                /* invariant: the host holds a few bytes for each view it lists */
                 G_Fatal("no memory for the HUD projection of a view");
             }
             s_hudSlots[s_hudSlotCount++] = claimed;
@@ -978,12 +980,14 @@ static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
 static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *camera) {
     const int index = (int)camera->index;
     if (index < 0) {
+        /* invariant: the camera pool numbers its cameras from zero */
         G_Fatal("camera index %d is no view", index);
     }
     s_weaponSlots = camera_grow(s_weaponSlots, &s_weaponSlotRoom, index + 1, sizeof *s_weaponSlots);
     if (s_weaponSlots[index] == 0) {
         s_weaponSlots[index] = calloc(1, sizeof **s_weaponSlots);
         if (s_weaponSlots[index] == 0) {
+            /* invariant: the host holds a few bytes for each view it lists */
             G_Fatal("no memory for the weapon projection of view %d", index);
         }
     }

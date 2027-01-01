@@ -127,6 +127,8 @@ rage_test_layer("slice;sanitize" code/fighter/tests fighter_unit_doll_reach)
 rage_test_layer("slice;sanitize" tests/motion_smoothness motion_smoothness)
 # Attract matches of every mode with one to sixteen views, every seat taken.
 rage_test_layer("slice;sanitize" tests/attract_soak attract_soak)
+# Thousands of short matches, each start of a match among them.
+rage_test_layer("slice;sanitize" tests/mode_combination_soak mode_combination_soak)
 # Minutes of falls through the real physics, and a world full of bodies.
 rage_test_layer("slice;sanitize" code/fighter/tests fighter_unit_fighter_doll fighter_unit_gib_ground fighter_unit_ragdoll_ceiling
     fighter_unit_ragdoll_wall

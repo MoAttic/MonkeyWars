@@ -133,7 +133,9 @@ int Android_RunGame(const char *storage) {
     Com_Text(logs, sizeof(logs), "%s/stdout.log", logs_dir);
     if (freopen(logs, "w", stdout) && setvbuf(stdout, NULL, _IONBF, 0) != 0)
         SDL_Log("game: stdout stays buffered");
-    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight"); /* the game's picture is landscape */
+    /* All four: every screen lays itself out for the size it has. Named rather than unset, so SDL never picks one from
+     * the shape of the first window. */
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown");
     char program[] = "ragewars";
     char option[] = "--user-dir";
     char *argv[] = {program, option, user, NULL};

@@ -67,6 +67,16 @@ int Sys_Main(int argc, char **argv) {
         assert(trap_back && strcmp(trap_back, "1") == 0);
     }
     {
+        /* Every rotation is allowed. SDL takes "Portrait" only as a whole word, apart from "PortraitUpsideDown". */
+        const char *orientations = SDL_GetHint(SDL_HINT_ORIENTATIONS);
+        assert(orientations);
+        assert(strstr(orientations, "LandscapeLeft") && strstr(orientations, "LandscapeRight"));
+        assert(strstr(orientations, "PortraitUpsideDown"));
+        const size_t length = strlen(orientations);
+        assert(strstr(orientations, "Portrait ") ||
+               (length >= 8 && strcmp(orientations + length - 8, "Portrait") == 0));
+    }
+    {
         /* Pressing Android Back inside the running game must not enqueue SDL_EVENT_QUIT. */
         SDL_Event down = {.key = {.type = SDL_EVENT_KEY_DOWN,
                                   .scancode = SDL_SCANCODE_AC_BACK,

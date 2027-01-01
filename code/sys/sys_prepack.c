@@ -421,14 +421,16 @@ static bool draw_label(uint8_t *rgba, uint32_t w, uint32_t h, const char *label,
     return true;
 }
 
-/** The place of a screen's column: the scale from a 1080p layout, the left edge and the width. */
+/** The place of a screen's column: the scale from a 1080p layout, the left edge and the width. A tall window takes the
+ * layout turned on its side, so a rotated screen keeps the size of its text. */
 typedef struct Column {
     float s, x, w;
 } Column;
 
 static Column column_of(uint32_t width, uint32_t height) {
     const float fw = (float)width, fh = (float)height;
-    float s = fw / 1920.0f < fh / 1080.0f ? fw / 1920.0f : fh / 1080.0f;
+    const float ref_w = height > width ? 1080.0f : 1920.0f, ref_h = height > width ? 1920.0f : 1080.0f;
+    float s = fw / ref_w < fh / ref_h ? fw / ref_w : fh / ref_h;
     if (s < 0.2f)
         s = 0.2f;
     const float margin = 96.0f * s;
@@ -438,14 +440,14 @@ static Column column_of(uint32_t width, uint32_t height) {
     return (Column){s, margin, colw < 64.0f ? 64.0f : colw};
 }
 
-/** Draws one text of the install screen with its top `top` base units down, wrapped to `width`. */
-static bool install_text(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, float size, float x, float y,
+/** Draws one text of the install screen with its top at *y, wrapped to `width`, and moves *y under it. */
+static bool install_text(uint8_t *rgba, uint32_t w, uint32_t h, const char *text, float size, float x, float *y,
                          float width, Rgb color, SysPrepackFrame *frame, char *err, size_t err_cap) {
     if (!text || !text[0])
         return true;
     Lines lines = {0};
     const bool ok = wrap_text(text, size, width, &lines, err, err_cap) &&
-                    draw_lines(rgba, w, h, &lines, size, x, &y, color, frame, err, err_cap);
+                    draw_lines(rgba, w, h, &lines, size, x, y, color, frame, err, err_cap);
     free(lines.v);
     return ok;
 }
@@ -488,7 +490,8 @@ static void fill_button(uint8_t *rgba, uint32_t w, uint32_t h, SysPrepackRect r,
 static constexpr float INSTALL_TEXT = 46.5f;
 
 /** The install screen: the game, what to do, the button, the supported versions in two columns and why a ROM was refused.
- * Its places are those of a 1080p layout, all from the one left margin. */
+ * Its places are those of a 1080p layout, all from the one left margin. A body that wraps onto more lines moves what
+ * follows down. */
 static bool render_install(uint8_t *rgba, uint32_t width, uint32_t height, const SysPrepackScreen *screen,
                            const SysPrepackInput *input, SysPrepackFrame *frame, char *err, size_t err_cap) {
     const char *strings[] = {screen->title, screen->body,  screen->primary, screen->list_title,
@@ -508,24 +511,27 @@ static bool render_install(uint8_t *rgba, uint32_t width, uint32_t height, const
         p[2] = 25;
         p[3] = 255;
     }
-    const SysPrepackRect button = {(int)(x + 0.5f), (int)(296.0f * s + 0.5f), (int)(label_w + 72.0f * s + 0.5f),
+    const float wide = (float)width - 2.0f * x;
+    float title_y = 108.0f * s, body_y = 200.0f * s;
+    /* The first part that is refused stops the ones after it. */
+    bool ok = install_text(rgba, width, height, screen->title, 68.0f * s, x, &title_y, wide, k_white, frame, err, err_cap);
+    ok = ok && install_text(rgba, width, height, screen->body, text, x, &body_y, wide, k_listed, frame, err, err_cap);
+    const float drop = fmaxf(0.0f, body_y + 16.0f * s - 296.0f * s);
+    const SysPrepackRect button = {(int)(x + 0.5f), (int)(296.0f * s + drop + 0.5f), (int)(label_w + 72.0f * s + 0.5f),
                                    (int)(88.0f * s + 0.5f)};
     frame->button[0] = button;
     frame->button_count = 1;
     const bool lit = input->focus == 0 || input->hover == 0;
     fill_button(rgba, width, height, button, 12.0f * s, lit ? k_white : k_dim);
-    const float wide = (float)width - 2.0f * x;
-    /* The first part that is refused stops the ones after it. */
-    bool ok = draw_label(rgba, width, height, screen->primary, text, button, k_ground, frame, err, err_cap);
-    ok = ok && install_text(rgba, width, height, screen->title, 68.0f * s, x, 108.0f * s, wide, k_white, frame, err, err_cap);
-    ok = ok && install_text(rgba, width, height, screen->body, text, x, 200.0f * s, wide, k_listed, frame, err, err_cap);
-    ok = ok && install_text(rgba, width, height, screen->list_title, text, x, 440.0f * s, wide, k_white, frame, err,
-                            err_cap);
-    ok = ok && install_column(rgba, width, height, screen->detail, text, x, 520.0f * s, 64.0f * s, frame, err, err_cap);
-    ok = ok && install_column(rgba, width, height, screen->aside, text, x + 460.0f * s, 520.0f * s, 64.0f * s, frame,
-                              err, err_cap);
+    ok = ok && draw_label(rgba, width, height, screen->primary, text, button, k_ground, frame, err, err_cap);
+    float list_y = 440.0f * s + drop, notice_y = 870.0f * s + drop;
+    ok = ok && install_text(rgba, width, height, screen->list_title, text, x, &list_y, wide, k_white, frame, err, err_cap);
+    ok = ok && install_column(rgba, width, height, screen->detail, text, x, 520.0f * s + drop, 64.0f * s, frame, err,
+                              err_cap);
+    ok = ok && install_column(rgba, width, height, screen->aside, text, x + 460.0f * s, 520.0f * s + drop, 64.0f * s,
+                              frame, err, err_cap);
     return ok &&
-           install_text(rgba, width, height, screen->notice, text, x, 870.0f * s, wide, k_notice, frame, err, err_cap);
+           install_text(rgba, width, height, screen->notice, text, x, &notice_y, wide, k_notice, frame, err, err_cap);
 }
 
 /** Refuses a frame that lost a glyph. */

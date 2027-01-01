@@ -352,9 +352,10 @@ static inline bool sys_boot_frame_due(uint64_t now_ns, uint64_t last_ns, uint64_
     return last_ns == 0 || now_ns < last_ns || now_ns - last_ns >= wait;
 }
 
-/* The height the capitals of the loading text take on a target, in pixels. */
-static inline float sys_boot_text_height(uint32_t height) {
-    return fmaxf((float)height * 0.03f, (float)SYS_BOOT_CAPITAL_LEAST);
+/* The height the capitals of the loading text take on a target, in pixels. It follows the shorter side, so a rotated
+ * screen keeps the size of its text. */
+static inline float sys_boot_text_height(uint32_t width, uint32_t height) {
+    return fmaxf((float)(width < height ? width : height) * 0.03f, (float)SYS_BOOT_CAPITAL_LEAST);
 }
 
 /* The most lines the log holds: one for each stage. */
@@ -518,8 +519,8 @@ static inline bool sys_boot_row_layout(const SysBootFont *font, const SysBootLin
 
 /* The height of the capitals on a target. A font of pixel glyphs takes a whole multiple of its rows, so every stroke is
  * scaled alike. */
-static inline float sys_boot_capital_height(const SysBootFont *font, float rows, uint32_t height) {
-    const float text_h = sys_boot_text_height(height);
+static inline float sys_boot_capital_height(const SysBootFont *font, float rows, uint32_t width, uint32_t height) {
+    const float text_h = sys_boot_text_height(width, height);
     return font->smooth ? text_h : rows * fmaxf(1.0f, roundf(text_h / rows));
 }
 
@@ -542,7 +543,7 @@ static inline bool sys_boot_scene(const SysBootFont *font, uint32_t width, uint3
     uint32_t capital_top = 0, capital_bottom = 0;
     if (!sys_boot_ink_rows(font, "H", &capital_top, &capital_bottom))
         return false;
-    const float capital_h = sys_boot_capital_height(font, (float)(capital_bottom - capital_top), height);
+    const float capital_h = sys_boot_capital_height(font, (float)(capital_bottom - capital_top), width, height);
     const float pitch = capital_h * 2.5f, first = roundf((float)height * 0.12f);
     const float foot = (float)track.y + (float)track.height;
     const float live_top = floorf(foot + capital_h * 0.9f);

@@ -384,7 +384,7 @@ static void startup_font_default(void) {
     if (Sys_BootFontBuiltin() || !Sys_Window())
         return;
     uint32_t width = 0, height = 0;
-    if (!Sys_RenderTargetSize(&width, &height) || !Sys_BootFontDefault(sys_boot_text_height(height)))
+    if (!Sys_RenderTargetSize(&width, &height) || !Sys_BootFontDefault(sys_boot_text_height(width, height)))
         (void)fprintf(stderr, "%s: the built in font of the loading screen could not be made\n", inst_game.game);
 }
 

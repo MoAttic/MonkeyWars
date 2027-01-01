@@ -2663,9 +2663,9 @@ static void check_held(const char *key, MwuiCells cells, MwuiHold hold, float w,
                "no picture of a console page stretches");
 }
 
-/** Draws the open page at 4:3, 16:9 and 21:9 and checks that its steel stretches in none. */
+/** Draws the open page at 4:3, 16:9, 20:9 and 21:9 and checks that it reaches both edges of the window and its steel stretches in none. */
 static void check_steel(const UI_Assets *assets) {
-    static const float sizes[][2] = {{1440, 1080}, {1920, 1080}, {2560, 1080}};
+    static const float sizes[][2] = {{1440, 1080}, {1920, 1080}, {2400, 1080}, {2560, 1080}};
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
         const float w = sizes[s][0], h = sizes[s][1];
         memset(&s_drawn, 0, sizeof s_drawn);
@@ -2675,10 +2675,10 @@ static void check_steel(const UI_Assets *assets) {
         const MwuiRect glass = mwui_square_box((MwuiRect){0.0f, 0.0f, w, h}, &k_console_widen, (MwuiCells){90, 18, 187, 184},
                                                MWUI_HOLD_SPAN);
         Test_Check(same_box(s_drawn.rock, glass, 1.0f), "the rock shows in the glass alone");
+        const float cell = h / (float)MWUI_PAGE_ROWS;
+        Test_Check(s_drawn.span[picture_of(UI_ART_CONSOLE_LEFT)].x0 <= 2.0f * cell + 1.0f && s_drawn.span[picture_of(UI_ART_CONSOLE_BAR)].x1 >= w - 1.0f,
+                   "no bar of black stands beside a console page");
     }
-    const MwuiRect wide = mwui_square_box((MwuiRect){0.0f, 0.0f, 2560.0f, 1080.0f}, &k_console_widen,
-                                          (MwuiCells){0, 0, MWUI_PAGE_COLUMNS, 1}, MWUI_HOLD_SPAN);
-    Test_Check(fabsf((wide.x1 - wide.x0) - 1920.0f) <= 2.0f, "a console page stops widening at 16:9");
 }
 
 /** Gives the middle of a box in shares of the window. */

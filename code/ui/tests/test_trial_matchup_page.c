@@ -18,7 +18,7 @@
 #include "ui/ui_screen.h"
 
 /** The shapes of window: the two of the signed pictures, slimmer and wider ones, and odd ones. */
-static const float k_windows[][2] = {{1440, 1080}, {1920, 1080}, {640, 480}, {1280, 1024}, {1080, 1920}, {1920, 1200}, {2560, 1080}, {3344, 2074}};
+static const float k_windows[][2] = {{1440, 1080}, {1920, 1080}, {640, 480}, {1280, 1024}, {1080, 1920}, {1920, 1200}, {2560, 1080}, {3344, 2074}, {2400, 1080}};
 enum { WINDOWS = sizeof k_windows / sizeof k_windows[0] };
 
 /** The page laid out in a window. */
@@ -141,6 +141,7 @@ static void check_middle(const Page *page) {
     int words = 0, rows = 0;
     Test_Check(fabsf(wide(left) - 100.0f * page->cell) <= 1.5f && fabsf(wide(right) - 100.0f * page->cell) <= 1.5f && fabsf(left.x0 + right.x1 - page->w) <= 2.0f,
                "two whole consoles face each other");
+    Test_Check(left.x0 <= 2.0f * page->cell + 1.0f, "at the two edges of the window");
     Test_Check(UI_ArenaViewportRect(TRIALS_ID_VIEW_MATCHUP, true, page->w, page->h, &game) == MOTECH_OK && within(arena->rect, game) && within(game, arena->rect),
                "the arena is where the game draws it");
     Test_Check(arena->node->window == MWUI_WINDOW_ARENA && arena->node->floats, "and nothing behind it is drawn over it");

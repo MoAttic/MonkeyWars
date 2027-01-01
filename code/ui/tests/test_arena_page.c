@@ -85,7 +85,6 @@ void G_MenuClosed(int owner) {
 static constexpr float MODE_TOP = 90.0f, MODE_END = 112.0f, CONSOLE_END = 90.0f;
 /* The height of every frame here. Drawing a scene begins no frame, so the renderer never hears it. */
 static constexpr float FRAME_H = 1080.0f;
-static float s_page_left; /* where the page starts in the window, which has bars beside it past 16:9 */
 
 static int r_begin(void *self, uint32_t w, uint32_t h) {
     (void)self, (void)w, (void)h;
@@ -113,21 +112,21 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         s_totem_alpha = quad->color.a;
         s_totem_box = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
     }
-    if (glyph && quad->dst.y >= MODE_TOP * cell && quad->dst.y < MODE_END * cell && quad->dst.x > s_page_left + CONSOLE_END * cell) {
+    if (glyph && quad->dst.y >= MODE_TOP * cell && quad->dst.y < MODE_END * cell && quad->dst.x > CONSOLE_END * cell) {
         s_mode_left = fminf(s_mode_left, quad->dst.x);
         s_mode_right = fmaxf(s_mode_right, quad->dst.x + quad->dst.w);
         s_mode_glyphs++;
     }
-    if (glyph && quad->dst.x > s_page_left + CONSOLE_END * cell && s_glass_count < MAX_NAME_GLYPHS) {
+    if (glyph && quad->dst.x > CONSOLE_END * cell && s_glass_count < MAX_NAME_GLYPHS) {
         s_glass_words[s_glass_count++] = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
     }
-    s_foot_glyphs += glyph && quad->dst.y >= 185.0f * cell && quad->dst.x > s_page_left + CONSOLE_END * cell &&
-                     quad->dst.x < s_page_left + 197.0f * cell;
+    s_foot_glyphs += glyph && quad->dst.y >= 185.0f * cell && quad->dst.x > CONSOLE_END * cell &&
+                     quad->dst.x < 197.0f * cell;
     const bool strap = quad->dst.y > 97.0f * cell && quad->dst.y < 126.0f * cell;
-    if (glyph && !strap && quad->dst.x < s_page_left + CONSOLE_END * cell && s_window_count < MAX_WINDOW_GLYPHS) {
+    if (glyph && !strap && quad->dst.x < CONSOLE_END * cell && s_window_count < MAX_WINDOW_GLYPHS) {
         s_window_words[s_window_count++] = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
     }
-    if (glyph && quad->dst.y >= 19.0f * cell && quad->dst.y + quad->dst.h <= 184.0f * cell && quad->dst.x > s_page_left + CONSOLE_END * cell &&
+    if (glyph && quad->dst.y >= 19.0f * cell && quad->dst.y + quad->dst.h <= 184.0f * cell && quad->dst.x > CONSOLE_END * cell &&
         s_name_count < MAX_NAME_GLYPHS) {
         s_names[s_name_count++] = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
     }
@@ -217,7 +216,6 @@ static void draw_page(const UI_Assets *assets, int owner, float w) {
     s_mode_glyphs = 0;
     s_window_count = 0;
     s_glass_count = 0;
-    s_page_left = fmaxf(0.0f, 0.5f * (w - 1920.0f));
     Test_Check(UI_SceneEmit(assets, &k_api, w, FRAME_H) == MOTECH_OK, "the page draws");
 }
 
@@ -257,7 +255,8 @@ static MwuiRect row_box(int id, float w) {
 
 /** The pixels of a cell on a frame 1080 lines high. */
 static constexpr float CELL = 1080.0f / 222.0f;
-static const float k_widths[] = {1440.0f, 1920.0f, 2520.0f};
+static const float k_widths[] = {1440.0f, 1920.0f, 2400.0f, 2520.0f};
+enum { WIDTHS = sizeof k_widths / sizeof k_widths[0] };
 
 /** Presses one direction on the open page and gives the row the cursor goes to. */
 static int step_to(MwuiInput way) {
@@ -283,11 +282,11 @@ static void check_mode_names(const UI_Assets *assets) {
             Match_StateGet()->mode.title = titles[m];
             Match_StateGet()->mode.model = (int)m;
             draw_page(assets, MATCH_SCREEN_MODE, k_widths[i]);
-            const float columns = fminf(k_widths[i], 1920.0f) / CELL, middle = s_page_left + (183.5f + 0.5f * (columns - 284.0f)) * CELL;
+            const float columns = k_widths[i] / CELL, middle = (183.5f + 0.5f * (columns - 284.0f)) * CELL;
             Test_Check(s_mode_glyphs >= letters(ModeWords(titles[m])), "the name of the mode is drawn whole");
             Test_Check(fabsf(0.5f * (s_mode_left + s_mode_right) - middle) < 6.0f * CELL, "in the middle of the glass");
             const MwuiRect box = row_box(MATCH_ROW_MODE, k_widths[i]);
-            Test_Check(box.x0 <= s_page_left + 104.0f * CELL && box.x1 >= s_page_left + (columns - 284.0f + 264.0f) * CELL,
+            Test_Check(box.x0 <= 104.0f * CELL && box.x1 >= (columns - 284.0f + 264.0f) * CELL,
                        "its row is as wide as the glass");
         }
     }
@@ -379,7 +378,7 @@ static void check_window_words(const char *page, bool lower_words) {
         const MwuiRect *at = &s_window_words[i];
         const SideWindow window = at->y0 > 0.5f * FRAME_H ? SIDE_WINDOW_LOWER : SIDE_WINDOW_UPPER;
         const MwuiCells room = SideWindow_Room(window);
-        const bool across = at->x0 >= s_page_left + room.x * CELL - 1.0f && at->x1 <= s_page_left + (room.x + room.w) * CELL + 1.0f;
+        const bool across = at->x0 >= room.x * CELL - 1.0f && at->x1 <= (room.x + room.w) * CELL + 1.0f;
         const float line = (at->y1 - at->y0) * (float)FONT_LINE / (float)GLYPH_CELL;
         const bool down = at->y0 + line / 6.0f >= room.y * CELL - 1.0f && at->y0 + line * 5.0f / 6.0f <= (room.y + room.h) * CELL + 1.0f;
         if (!across || !down) {
@@ -395,7 +394,7 @@ static void check_window_words(const char *page, bool lower_words) {
  * The first mode is seen at each width, and the others share them out. */
 static void check_windows(const UI_Assets *assets) {
     static const char *const titles[] = {"mode_blood_lust", "mode_team_blood_lust", "mode_frag_tag", "mode_capture_the_flag"};
-    static const float widths[] = {1440.0f, 1920.0f, 2520.0f};
+    static const float widths[] = {1440.0f, 1920.0f, 2400.0f, 2520.0f};
     for (size_t m = 0; m < sizeof titles / sizeof titles[0]; m++) {
         for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
             if (m > 0 && i != m % (sizeof widths / sizeof widths[0])) {
@@ -425,8 +424,8 @@ static constexpr float GLASS_FOOT = 202.0f, GLASS_LEFT = 102.0f, GLASS_RIGHT = 2
 /** Checks that the ink of every word on the glass stands inside it with the padding of a window under it, the name of the map among
  * them. */
 static void check_glass_words(const char *page, float w, const char *name) {
-    const float spare = fminf(w, 1920.0f) / CELL - (float)MWUI_PAGE_COLUMNS;
-    const float left = s_page_left + GLASS_LEFT * CELL, right = s_page_left + (GLASS_RIGHT + spare) * CELL;
+    const float spare = w / CELL - (float)MWUI_PAGE_COLUMNS;
+    const float left = GLASS_LEFT * CELL, right = (GLASS_RIGHT + spare) * CELL;
     const float low = (GLASS_FOOT - SIDE_WINDOW_PAD) * CELL;
     Test_Check(s_glass_count >= letters(name) && s_glass_count < MAX_NAME_GLYPHS, "the glass has the name of the map");
     for (int i = 0; i < s_glass_count; i++) {
@@ -442,7 +441,7 @@ static void check_glass_words(const char *page, float w, const char *name) {
     }
 }
 
-/** The name of the map keeps an inner margin on the options and on the map page, in 4:3, 16:9 and 21:9. */
+/** The name of the map keeps an inner margin on the options and on the map page, in 4:3, 16:9, 20:9 and 21:9. */
 static void check_map_name(const UI_Assets *assets) {
     static const char *const names[] = {"GAUNTLET", "GRIM RETREAT", "FALLOUT"};
     for (size_t n = 0; n < sizeof names / sizeof names[0]; n++) {
@@ -633,10 +632,10 @@ static void check_reach(int from) {
 static void check_grid(const UI_Assets *assets) {
     static const int counts[] = {1, 2, 4, 5, 7, 12, CARTRIDGE, CARTRIDGE + 3, 100};
     for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
-        for (int at = 0; at < 3; at++) {
-            const int place = at * (counts[c] - 1) / 2;
+        for (int at = 0; at < WIDTHS; at++) {
+            const int place = at * (counts[c] - 1) / (WIDTHS - 1);
             const float w = k_widths[at];
-            const float columns = fminf(w, 1920.0f) / CELL, left = fmaxf(0.0f, 0.5f * (w - 1920.0f));
+            const float columns = w / CELL;
             set_state(counts[c], place);
             draw_page(assets, MATCH_SCREEN_MAPS, w);
             const MwuiRect chosen = row_box(MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + place, w), words = row_box(MATCH_ROW_ENTRY + MATCH_ENTRY_GAUNTLET, w);
@@ -651,7 +650,7 @@ static void check_grid(const UI_Assets *assets) {
                     continue;
                 }
                 shown++;
-                Test_Check(box.x0 >= left + 102.0f * CELL && box.x1 <= left + (columns - 284.0f + 268.0f) * CELL && box.y1 <= words.y0,
+                Test_Check(box.x0 >= 102.0f * CELL && box.x1 <= (columns - 284.0f + 268.0f) * CELL && box.y1 <= words.y0,
                            "an arena stands on the glass, over the words");
                 if (i % 4 < 3 && find_among(rows, listed, MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + i + 1, w, &next) && next.x1 > next.x0) {
                     Test_Check(next.x0 > box.x1 && fabsf(next.y0 - box.y0) <= 1.0f, "clear of the one beside it, in one line");
@@ -687,13 +686,13 @@ static void check_doors(const UI_Assets *assets) {
 static void check_spacing(const UI_Assets *assets) {
     enum { FIRST = MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA };
     for (size_t i = 0; i < sizeof k_widths / sizeof k_widths[0]; i++) {
-        const float w = k_widths[i], columns = fminf(w, 1920.0f) / CELL;
+        const float w = k_widths[i], columns = w / CELL;
         set_state(CARTRIDGE, 0);
         draw_page(assets, MATCH_SCREEN_MAPS, w);
         const MwuiRect one = row_box(FIRST, w), two = row_box(FIRST + 1, w), under = row_box(FIRST + 4, w), last = row_box(FIRST + 3, w);
         const float across = (two.x0 - one.x0) / CELL, down = (under.y0 - one.y0) / CELL;
         Test_Check(across >= 34.0f && across <= 48.5f && down >= 36.0f && down <= 40.0f, "an arena is near the next one both ways");
-        const float middle = s_page_left + (185.0f + 0.5f * (columns - 284.0f)) * CELL;
+        const float middle = (185.0f + 0.5f * (columns - 284.0f)) * CELL;
         Test_Check(fabsf(0.5f * (one.x0 + last.x1) - middle) <= CELL, "and the grid stands in the middle of the glass");
     }
 }

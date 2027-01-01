@@ -15,8 +15,8 @@ static constexpr double TICK = 1.0 / 60.0;
 enum { TICKS_OUT = 12, TICKS_IN = 10, SECOND = 60 };
 static constexpr float PIXELS = 1080.0f / 222.0f;
 
-/** The columns of a page at 4:3, at 16:9 and in a window wider than the page. */
-static constexpr float SLIM = 296.0f, WIDE = 222.0f * 16.0f / 9.0f, WIDER = 518.0f;
+/** The columns of a page at 4:3, at 16:9, at 20:9 and at 21:9. */
+static constexpr float SLIM = 296.0f, WIDE = 222.0f * 16.0f / 9.0f, PHONE = 222.0f * 20.0f / 9.0f, WIDER = 518.0f;
 
 /** Puts the drawer away in a window whose size it knows, with a stage at the far left. */
 static void start(float columns) {
@@ -99,11 +99,11 @@ static int rest(float columns) {
     return ticks;
 }
 
-/** The map glides as far as the chosen stage needs, at most 74 cells at 4:3 and 24.7 at 16:9, and comes back with the drawer. */
+/** The map glides as far as the chosen stage needs, at most 74 cells at 4:3, 24.7 at 16:9 and none at 20:9, and comes back with the drawer. */
 static void check_glide(void) {
     static const struct {
         float columns, glide;
-    } most[] = {{SLIM, 74.0f}, {WIDE, 24.67f}, {WIDER, 24.67f}, {200.0f, 80.0f}};
+    } most[] = {{SLIM, 74.0f}, {WIDE, 24.67f}, {PHONE, 0.0f}, {WIDER, 0.0f}, {200.0f, 80.0f}};
     for (size_t i = 0; i < sizeof most / sizeof most[0]; i++) {
         const float columns = most[i].columns;
         start(columns);
@@ -148,14 +148,16 @@ static void check_holds(void) {
     Test_Check(TrialDrawer_Shows() && TrialDrawer_Holds() == TRIAL_DRAWER_MATCH && !TrialDrawer_Asks() && !TrialDrawer_ShowsArena(), "on its way in it has its words and asks no more");
 }
 
-/** A window that changes its width builds the page once, and only one wider than the page shows what slides off it. */
+/** A window that changes its width builds the page once, and the page is as wide as the window in every shape. */
 static void check_window(void) {
     start(SLIM);
-    Test_Check(TrialDrawer_Columns() == SLIM && !TrialDrawer_Spills(), "a page is as wide as its window");
+    Test_Check(TrialDrawer_Columns() == SLIM, "a page is as wide as its window");
     Test_Check(TrialDrawer_Step(TICK, WIDER).moved && !TrialDrawer_Step(TICK, WIDER).moved, "another window builds it once");
-    Test_Check(fabsf(TrialDrawer_Columns() - WIDE) < 0.01f && TrialDrawer_Spills(), "up to 16:9");
+    Test_Check(TrialDrawer_Columns() == WIDER, "at 21:9 too");
+    (void)TrialDrawer_Step(TICK, PHONE);
+    Test_Check(TrialDrawer_Columns() == PHONE, "and at 20:9");
     (void)TrialDrawer_Step(TICK, WIDE);
-    Test_Check(!TrialDrawer_Spills(), "a window of 16:9 has nothing beside the page");
+    Test_Check(TrialDrawer_Columns() == WIDE, "and at 16:9");
 }
 
 /**

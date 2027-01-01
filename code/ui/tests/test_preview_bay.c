@@ -192,12 +192,10 @@ static void check_extra(void)
         {2560, 1600, 34, 29}, {1920, 1080, 34, 34}, {3840, 2160, 34, 34}, {2520, 1080, 34, 34}, {3440, 1440, 34, 34},
         {20000, 10984, 34, 34},
     };
-    static const MwuiWiden any = {0}, console = {.most = MWUI_PAGE_ROWS * 16.0f / 9.0f}, slim = {.most = 300.0f};
+    static const MwuiWiden any = {0}, slim = {.most = 300.0f};
     for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; ++i) {
         const float w = shapes[i].w, h = shapes[i].h;
-        Test_Check(bay_extra_columns(w, h, &any, 1, BAY_EXTRA_MOST) == shapes[i].one &&
-                       bay_extra_columns(w, h, &console, 1, BAY_EXTRA_MOST) == shapes[i].one,
-                   "one console takes every whole column past 4:3");
+        Test_Check(bay_extra_columns(w, h, &any, 1, BAY_EXTRA_MOST) == shapes[i].one, "one console takes every whole column past 4:3");
         Test_Check(bay_extra_columns(w, h, &any, 2, BAY_EXTRA_MOST) == shapes[i].two, "two consoles share them");
     }
     int before = 0;

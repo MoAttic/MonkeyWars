@@ -19,17 +19,14 @@
 /** The cells a spare box of a console page keeps clear of the right edge, where the bar stands. */
 enum { PAGE_SPARE_RIGHT = 12 };
 
-/** A console page keeps its cells square. The left console stays at the left edge, the bar at the right one and the glass
- * widens between them up to 16:9. A wider window leaves the rest free on both sides. A spare box keeps clear of the bar. The
+/** A console page keeps its cells square. The left console stays at the left edge of the window, the bar at the right one
+ * and the glass widens between them in a window of any shape. A spare box keeps clear of the bar. The
  * bays of its one console widen with it where a rack stands beside them (console_frame.h). */
-[[maybe_unused]] static const MwuiWiden k_console_widen = {.most = (float)MWUI_PAGE_ROWS * 16.0f / 9.0f,
-                                                          .right = PAGE_SPARE_RIGHT,
-                                                          .consoles = 1,
-                                                          .extra = BAY_EXTRA_MOST};
+[[maybe_unused]] static const MwuiWiden k_console_widen = {.right = PAGE_SPARE_RIGHT, .consoles = 1, .extra = BAY_EXTRA_MOST};
 
 /** The same page with narrow bays, which keep the width of the cartridge in every window: for two fighters, for every map of the Trials,
  * so its drawer (trial_drawer.h) has room beside them, and for the options over a paused match. */
-[[maybe_unused]] static const MwuiWiden k_narrow_widen = {.most = (float)MWUI_PAGE_ROWS * 16.0f / 9.0f, .right = PAGE_SPARE_RIGHT, .consoles = 1};
+[[maybe_unused]] static const MwuiWiden k_narrow_widen = {.right = PAGE_SPARE_RIGHT, .consoles = 1};
 
 /** The pages of HONORS take every width. Their glass stands between the console and the bar, and a grid that scrolls runs on
  * behind both. */

@@ -54,7 +54,9 @@ Loadout. This is its canonical name in code, comments and docs.
   size. It glides under the left console until the chosen stage stands five cells clear of the drawer, and back when the drawer is in. In a
   window of 4:3 or slimmer it also glides a few cells for a chosen stage of the last column, which the edge of the drawer would cover.
 - The drawer slides 102 cells, out in 12 ticks and in in 10.
-- The middle of a matchup grows with the window between 4:3 and 16:9. The arena is 474 by 316 pixels in a picture of 1440 by 1080 and 780 by
+- Every page of consoles reaches both edges of the window in every shape, 4:3, 16:9, 20:9 and 21:9 among them. Its cells stay square,
+  the consoles stand at the edges and the glass between them takes the room that is left.
+- The middle of a matchup grows with the window between 4:3 and 16:9 and keeps that size in a wider one. The arena is 474 by 316 pixels in a picture of 1440 by 1080 and 780 by
   520 in one of 1920 by 1080. The background of ENTER MATCH is 99 by 18 and 132 by 21 cells.
 
 ## Code and tests

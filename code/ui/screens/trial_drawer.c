@@ -11,9 +11,6 @@
 #include "ui/map_glide.h"
 #include "ui/mwui_menu.h"
 
-/** The most columns a page takes, those of 16:9. */
-static constexpr float COLUMNS_MOST = (float)MWUI_PAGE_ROWS * 16.0f / 9.0f;
-
 static struct {
     TrialDrawerHolds holds;
     bool out;         /* where it is sent */
@@ -90,11 +87,7 @@ float TrialDrawer_Glide(void) {
 }
 
 float TrialDrawer_Columns(void) {
-    return fminf(fmaxf(s_drawer.room, (float)MWUI_PAGE_COLUMNS), COLUMNS_MOST);
-}
-
-bool TrialDrawer_Spills(void) {
-    return s_drawer.room > COLUMNS_MOST + 0.5f;
+    return fmaxf(s_drawer.room, (float)MWUI_PAGE_COLUMNS);
 }
 
 void TrialDrawer_Clear(float right) {

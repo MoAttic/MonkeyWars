@@ -35,38 +35,15 @@ static const struct Holds {
 static const MwuiCells k_row = {202, 0, 62, 16};
 static constexpr float ROW_PITCH = 20.0f, ROW_LARGE = 1.5f;
 
-/** The box of the steel, and the columns it shows in, which end at the edge of the page: a wider window has free room past that. */
-static const MwuiCells k_steel = {TRIAL_DRAWER_LEFT, 2, 100, 217}, k_seen = {TRIAL_DRAWER_LEFT, 0, (float)MWUI_PAGE_COLUMNS - TRIAL_DRAWER_LEFT, 0};
+/** The box of the steel. */
+static const MwuiCells k_steel = {TRIAL_DRAWER_LEFT, 2, 100, 217};
 
-/**
- * Tells whether the words can be on the page now. A window as wide as the page cuts them as they slide. A wider one shows them past its
- * edge, so there they come once all of their room is on it.
- */
-static bool words_show(void) {
-    const MwuiCells room = SideWindow_Room(SIDE_WINDOW_RIGHT_LOWER);
-    return !TrialDrawer_Spills() || room.x + room.w + TrialDrawer_Shift() <= (float)MWUI_PAGE_COLUMNS;
-}
-
-/** Moves nodes to where the drawer is and cuts its pictures at the edge of the page. */
+/** Moves nodes to where the drawer is. The page ends at the edge of the window, which cuts what slides past it. */
 static void slide(MwuiNode *nodes, int count) {
     const float shift = TrialDrawer_Shift();
     for (int i = 0; i < count; i++) {
         nodes[i].cells.x += shift;
-        if (nodes[i].kind == MWUI_FILL || nodes[i].kind == MWUI_IMAGE) {
-            nodes[i].seen = k_seen;
-        }
     }
-}
-
-/** Takes the words off a window while they would be seen past the page. */
-static void drop_words(SideWindowPage *page) {
-    int kept = 0;
-    for (int i = 0; i < page->count; i++) {
-        if (words_show() || page->node[i].kind != MWUI_LABEL) {
-            page->node[kept++] = page->node[i];
-        }
-    }
-    page->count = kept;
 }
 
 /** Fills the lower window with the preview of a stage. Its arena does not slide, so four dots stand there until the drawer does. */
@@ -96,8 +73,6 @@ static void build_windows(const MapPreview *preview, MwuiNode pages[2]) {
     }
     slide(upper.node, upper.count);
     slide(lower.node, lower.count);
-    drop_words(&upper);
-    drop_words(&lower);
     pages[0] = SideWindow_Page(&upper);
     pages[1] = SideWindow_Page(&lower);
 }
@@ -128,7 +103,7 @@ static int build_rows(int stage, MwuiNode out[ROWS_MOST]) {
         const int above = i > 0 ? holds->row[i - 1].id : map;
         const int under = i + 1 < holds->rows ? holds->row[i + 1].id : 0;
         steps[i] = (MwuiStep){.left = map, .up = above, .down = under};
-        out[i] = (MwuiNode){.kind = MWUI_BUTTON, .id = holds->row[i].id, .text_key = words_show() ? holds->row[i].words : nullptr, .bare = 1, .thin = 1,
+        out[i] = (MwuiNode){.kind = MWUI_BUTTON, .id = holds->row[i].id, .text_key = holds->row[i].words, .bare = 1, .thin = 1,
                             .bar = MWUI_BAR_CURSOR, .round = 1, .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
                             .letters = ROW_LARGE, .say = holds->say, .press = holds->press, .step = &steps[i], .disabled = !TrialDrawer_IsOut(),
                             .undimmed = 1, .cells = at};

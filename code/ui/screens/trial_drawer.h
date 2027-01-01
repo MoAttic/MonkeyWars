@@ -72,11 +72,8 @@ void TrialDrawer_Shut(void);
 /** Gives how far the map stands to the left of its place. */
 [[nodiscard]] float TrialDrawer_Glide(void);
 
-/** Gives the columns of the page, which are those of the window up to 16:9. */
+/** Gives the columns of the page, which are those of the window. */
 [[nodiscard]] float TrialDrawer_Columns(void);
-
-/** Tells whether the window is wider than the page, so what slides off the page would still be seen. */
-[[nodiscard]] bool TrialDrawer_Spills(void);
 
 /**
  * Tells the drawer which stage to keep clear of it.

@@ -3195,7 +3195,7 @@ static const struct {
     float w, h;
     float extra;
 } g_shapes[] = {{1080, 1920, 0}, {1280, 1024, 0}, {1440, 1080, 0},  {1420, 1000, 19},
-                {1620, 1080, 34}, {1920, 1200, 34}, {1920, 1080, 34}, {2520, 1080, 34}};
+                {1620, 1080, 34}, {1920, 1200, 34}, {1920, 1080, 34}, {2400, 1080, 34}, {2520, 1080, 34}};
 enum { SHAPES = sizeof g_shapes / sizeof g_shapes[0] };
 
 /** The box around every draw of an archive picture in the last frame. */
@@ -3211,8 +3211,8 @@ static MwuiRect drawn_box(const uint8_t *pixels)
     return box;
 }
 
-/** The windows the drawer over a map of the Trials is checked in, the most columns of a page and the parts of the page that show 3D. */
-static const float k_drawer_windows[][2] = {{640, 480}, {1440, 1080}, {1080, 1920}, {1920, 1080}, {3344, 2074}, {2560, 1080}};
+/** The windows the drawer over a map of the Trials is checked in, and the parts of the page that show 3D. */
+static const float k_drawer_windows[][2] = {{640, 480}, {1440, 1080}, {1080, 1920}, {1920, 1080}, {3344, 2074}, {2560, 1080}, {2400, 1080}};
 enum { DRAWER_WINDOWS = sizeof k_drawer_windows / sizeof k_drawer_windows[0], DRAWER_VIEWS = 3 };
 
 /** Steps the drawer until it and the map under it rest and builds the page after each step, as the game does. */

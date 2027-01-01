@@ -7,8 +7,8 @@
  * Each console has two windows. The first fighter of a side has the upper one. The second has the lower one, and three or more share it
  * as faces. A boss is always the first of the rivals.
  *
- * The middle grows with the window between 4:3 and 16:9 and keeps its size past both. A slimmer window gets smaller cells, so the
- * arena never runs under the steel.
+ * The consoles stand at the edges of the window. The middle grows with the window between 4:3 and 16:9 and keeps its size past both, where
+ * the glass beside it takes the rest. A slimmer window gets smaller cells, so the arena never runs under the steel.
  */
 #ifndef UI_SCREENS_TRIAL_MATCHUP_H
 #define UI_SCREENS_TRIAL_MATCHUP_H
@@ -28,13 +28,12 @@ enum { MATCHUP_ID_ENTER = 1, MATCHUP_ID_GO_BACK = 2, MATCHUP_ID_FIGHTER = 10 };
 /** The corners, as character select numbers them: upper left, upper right, lower left and lower right. */
 enum { MATCHUP_CORNERS = 4 };
 
-/** The columns of a page of 4:3 and of 16:9, and the whole cells the second has more. */
+/** The columns of a page of 4:3, and the whole cells one of 16:9 has more, which are the most the middle gains. */
 #define MATCHUP_LEAST ((float)MWUI_PAGE_ROWS * 4.0f / 3.0f)
-#define MATCHUP_MOST ((float)MWUI_PAGE_ROWS * 16.0f / 9.0f)
 enum { MATCHUP_GAINS = MWUI_PAGE_ROWS * 16 / 9 - MWUI_PAGE_ROWS * 4 / 3 };
 
 /** How the page takes a window. The cells it gains go to the middle (MwuiGrow) and its bays keep their width. */
-[[maybe_unused]] static const MwuiWiden k_matchup_widen = {.most = MATCHUP_MOST, .least = MATCHUP_LEAST, .consoles = 1, .extra = MATCHUP_GAINS};
+[[maybe_unused]] static const MwuiWiden k_matchup_widen = {.least = MATCHUP_LEAST, .consoles = 1, .extra = MATCHUP_GAINS};
 
 /** What a length is more at 16:9 than at 4:3, for each cell the page gains. */
 #define MATCHUP_GROWS(from, to) (((to) - (from)) / (float)MATCHUP_GAINS)

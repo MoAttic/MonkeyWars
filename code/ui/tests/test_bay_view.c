@@ -20,9 +20,9 @@
 #include "steel_edge.h"
 #include "test_check.h"
 
-/** The shapes: 4:3, slimmer, 16:10, 16:9, 21:9, 32:9, portrait and odd ones. */
+/** The shapes: 4:3, slimmer, 16:10, 16:9, 20:9, 21:9, 32:9, portrait and odd ones. */
 static const float k_windows[][2] = {{640, 480},   {1440, 1080}, {1280, 1024}, {1920, 1200}, {1920, 1080}, {3840, 2160},
-                                     {2520, 1080}, {3440, 1440}, {3840, 1080}, {1080, 1920}, {419, 1999},  {1337, 777}};
+                                     {2400, 1080}, {2520, 1080}, {3440, 1440}, {3840, 1080}, {1080, 1920}, {419, 1999},  {1337, 777}};
 enum { WINDOWS = sizeof k_windows / sizeof k_windows[0], BOXES = 32 };
 
 /** What each square with the arena is, told apart from the code under test. */
@@ -42,10 +42,10 @@ static bool same(MwuiRect a, MwuiRect b, float slack) {
     return fabsf(a.x0 - b.x0) <= slack && fabsf(a.y0 - b.y0) <= slack && fabsf(a.x1 - b.x1) <= slack && fabsf(a.y1 - b.y1) <= slack;
 }
 
-/** Works out a box of a console by hand: square cells, a page of 16:9 at most in the middle, a console at each edge of it, and up to 34 more
+/** Works out a box of a console by hand: square cells, a page as wide as the window, a console at each edge of it, and up to 34 more
  * cells for a bay. */
 static MwuiRect by_hand(int square, bool narrow, float w, float h) {
-    const float cell = fminf(w / 284.0f, h / 222.0f), columns = fminf(w / cell, 222.0f * 16.0f / 9.0f);
+    const float cell = fminf(w / 284.0f, h / 222.0f), columns = w / cell;
     const bool widens = k_squares[square].racked && !narrow;
     const float extra = widens ? fminf(fmaxf(floorf(columns - 296.0f + 1e-3f), 0.0f), 34.0f) : 0.0f;
     const float across = k_squares[square].x + (k_squares[square].right ? columns - 284.0f : 0.0f);

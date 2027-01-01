@@ -21,8 +21,8 @@
 #include "ui/screens/trial_drawer.h"
 #include "ui/ui_screen.h"
 
-/** The shapes of window: 4:3, slim, 16:10, 16:9, 21:9 and an odd one. */
-static const float k_windows[][2] = {{1440, 1080}, {1080, 1920}, {1920, 1200}, {1920, 1080}, {2560, 1080}, {3344, 2074}};
+/** The shapes of window: 4:3, slim, 16:10, 16:9, 21:9, an odd one and 20:9. */
+static const float k_windows[][2] = {{1440, 1080}, {1080, 1920}, {1920, 1200}, {1920, 1080}, {2560, 1080}, {3344, 2074}, {2400, 1080}};
 enum { WINDOWS = sizeof k_windows / sizeof k_windows[0], BADGE_ROW = 1000 };
 static constexpr double TICK = 1.0 / 60.0;
 

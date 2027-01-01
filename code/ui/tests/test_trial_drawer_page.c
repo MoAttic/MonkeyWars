@@ -29,8 +29,8 @@ static const struct Map {
 } k_maps[] = {{"the mission tree of one", false, 1}, {"the mission tree of two", false, 2}, {"the run of one", true, 1}, {"the run of two", true, 2}};
 enum { MAPS = sizeof k_maps / sizeof k_maps[0] };
 
-/** The shapes of window: 4:3, slim, 16:10, 16:9, 21:9 and an odd one. */
-static const float k_windows[][2] = {{640, 480}, {1080, 1920}, {1920, 1200}, {1920, 1080}, {2560, 1080}, {3344, 2074}};
+/** The shapes of window: 4:3, slim, 16:10, 16:9, 21:9, an odd one and 20:9. */
+static const float k_windows[][2] = {{640, 480}, {1080, 1920}, {1920, 1200}, {1920, 1080}, {2560, 1080}, {3344, 2074}, {2400, 1080}};
 enum { WINDOWS = sizeof k_windows / sizeof k_windows[0], LINES_MOST = 8 };
 static constexpr double TICK = 1.0 / 60.0;
 
@@ -236,21 +236,18 @@ static void check_away(const Page *page) {
     const MwuiRect edge = cells_at(page, (MwuiCells){(float)TRIAL_DRAWER_REST, 2, 25, 217}, MWUI_HOLD_RIGHT);
     const MwuiBox *chosen = box_of(page, MWUI_BUTTON, page->focus);
     Test_Check(same(around(page, UI_ART_CONSOLE_REST), edge), "its edge closes the page");
+    Test_Check(around(page, UI_ART_CONSOLE_LEFT).x0 <= 2.0f * page->cell + 1.0f && edge.x1 >= page->w - 2.0f * page->cell - 1.0f,
+               "and the steel stands at both edges of the window");
     Test_Check(chosen != nullptr && chosen->rect.x1 <= edge.x0 + 1.0f, "and the chosen stage stands clear of it");
     Test_Check(page->root->square->extra == 0, "the bays beside every map are narrow");
 }
 
-/** On its way the drawer has its steel, and no word of it is seen past the page. */
-static void check_way(const Page *page, bool wider) {
+/** On its way the drawer has its steel, and the page under it ends where the window does, so nothing of it shows past the page. */
+static void check_way(const Page *page) {
     const MwuiRect stands = cells_at(page, (MwuiCells){TRIAL_DRAWER_LEFT, 2, 100, 217}, MWUI_HOLD_RIGHT);
     const MwuiRect steel = around(page, UI_ART_CONSOLE_RIGHT), edge = cells_at(page, (MwuiCells){MWUI_PAGE_COLUMNS, 0, 1, 1}, MWUI_HOLD_RIGHT);
     Test_Check(fabsf(steel.x0 - stands.x0 - TrialDrawer_Shift() * page->cell) <= 1.0f && steel.x0 > stands.x0 + 1.0f, "the steel is on its way");
-    Test_Check(steel.x1 <= edge.x0 + 1.0f, "and is cut at the edge of the page");
-    for (int i = 0; wider && i < page->count; i++) {
-        const MwuiNode *node = page->boxes[i].node;
-        const bool words = node->text_key != nullptr && (node->kind == MWUI_LABEL || node->kind == MWUI_BUTTON);
-        Test_Check(!words || page->boxes[i].rect.x1 <= edge.x0 + 1.0f, "no word is seen beside the page of a wide window");
-    }
+    Test_Check(fabsf(edge.x0 - page->w) <= 1.0f, "and leaves over the edge of the window");
 }
 
 /** Out, the drawer is the mirror of the left console and lies over all the rest. */
@@ -403,7 +400,7 @@ static void check_slide(const struct Map *map, const float window[2], TrialDrawe
     TrialDrawer_Show(holds);
     step(&page, map, window, 4);
     check_preview(&page, map);
-    check_way(&page, TrialDrawer_Spills());
+    check_way(&page);
     step(&page, map, window, 0);
     check_preview(&page, map);
     check_out(&page);

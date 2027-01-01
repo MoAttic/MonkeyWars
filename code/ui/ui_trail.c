@@ -52,7 +52,8 @@ static int draw_piece(const Brush *brush, MwuiTrailPoint a, MwuiTrailPoint b) {
     const float long_way = Com_Diagonal(b.x - a.x, b.y - a.y), half = fminf(a.half, b.half);
     const float sink = fminf(SINK, half); /* two circles that far apart meet no deeper than this */
     const float step = fmaxf(2.0f * sqrtf(half * half - (half - sink) * (half - sink)), STEP_LEAST / brush->cell);
-    const int dots = (int)ceilf(long_way / step);
+    const float whole = ceilf(long_way / step);
+    const int dots = (int)whole;
     for (int i = 1; i <= dots; i++) {
         const int status = put_dot(brush, between(a, b, (float)i / (float)dots));
         if (status != MOTECH_OK) {

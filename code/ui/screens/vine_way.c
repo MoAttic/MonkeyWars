@@ -126,7 +126,7 @@ static void grow_shoot(Growth *growth, float from, float wide) {
 
 /** Grows the shoots of a way up to a share of it, one after the other. */
 static void grow_shoots(Growth *growth, float end) {
-    const int wanted = (int)floorf(end * growth->length / SHOOT_EVERY), shoots = wanted < SHOOTS_MOST ? wanted : SHOOTS_MOST;
+    const int wanted = (int)(end * growth->length / SHOOT_EVERY), shoots = wanted < SHOOTS_MOST ? wanted : SHOOTS_MOST;
     const float wide = fminf(SHOOT_LONG / growth->length, end / (float)(shoots + 1));
     for (int i = 0; i < shoots; i++) {
         const float middle = end * ((float)i + 0.5f) / (float)shoots;

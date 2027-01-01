@@ -77,16 +77,13 @@ typedef struct {
 /* By fragment body, depth test, depth write, cull and blend, for the sample count of the target. Made when first used or by
  * prewarm, and released when the sample count changes. A state that tests no depth never writes it, so it shares the
  * pipeline of the same state with the write off. */
-/* The last index is 1 for the twin that draws a kept mesh, whose colours are a stream of their own. */
-static PipelineSlot pipelines[SYS_BODY_COUNT][2][2][SYS_PIPELINE_CULL_MODES][SYS_PIPELINE_BLEND_MODES][2];
-/* The bytes of one vertex of a colour stream. */
-enum { COLOUR_BYTES = 4 * sizeof(float) };
-/* A mesh the device keeps (R_WorldData): everything uploaded once, the colours in a buffer of their own, so a recolour
- * sends colours alone. */
+static PipelineSlot pipelines[SYS_BODY_COUNT][2][2][SYS_PIPELINE_CULL_MODES][SYS_PIPELINE_BLEND_MODES];
+/* A mesh the device keeps (R_WorldData): everything uploaded once. Its colours stand with its vertices as in a frame's own, so
+ * it is drawn with the same pipelines, which the prewarm has built before a match. A recolour sends the vertices it changed. */
 typedef struct KeptBuffers {
     uint32_t id;
-    uint64_t colors; /* the revision the colour buffer holds */
-    SDL_GPUBuffer *vertices, *colours, *indices, *normals;
+    uint64_t colors; /* the revision of the colours that the vertices hold */
+    SDL_GPUBuffer *vertices, *indices, *normals;
 } KeptBuffers;
 static KeptBuffers *kept_buffers;
 static size_t kept_count, kept_capacity;
@@ -296,7 +293,7 @@ static SDL_GPUSampleCount sample_count_enum(uint32_t samples) {
  * Releases every mesh pipeline, so the table is empty.
  */
 static void release_pipelines(void) {
-    PipelineSlot *slots = &pipelines[0][0][0][0][0][0];
+    PipelineSlot *slots = &pipelines[0][0][0][0][0];
     for (size_t i = 0; i < sizeof pipelines / sizeof *slots; ++i)
         if (slots[i].pipeline)
             SDL_ReleaseGPUGraphicsPipeline(device, slots[i].pipeline);
@@ -709,8 +706,7 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
             SDL_PushGPUFragmentUniformData(buffer, 0, zeros, sizeof(zeros));
             SDL_BindGPUGraphicsPipeline(pass, pipeline);
             const SDL_GPUBufferBinding vertices = {.buffer = run_once_buffer};
-            const SDL_GPUBufferBinding twice[2] = {vertices, vertices};
-            SDL_BindGPUVertexBuffers(pass, 0, twice, 2);
+            SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
             SDL_BindGPUVertexStorageBuffers(pass, 0, &run_once_buffer, 1);
             SDL_GPUBuffer *const storage[2] = {run_once_buffer, run_once_buffer};
             SDL_BindGPUFragmentStorageBuffers(pass, 0, storage, 2);
@@ -745,25 +741,20 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
  * @param depth_write Depth write on, only true with the depth test on.
  * @param cull_mode An R_CULL value.
  * @param blend_mode An R_BLEND value.
- * @param kept True to read the colours from a stream of their own.
  * @return The pipeline, or NULL when the device refused it.
  */
 static SDL_GPUGraphicsPipeline *create_pipeline(Sys_GpuBody body, bool depth_test, bool depth_write,
-                                                uint32_t cull_mode, uint32_t blend_mode, bool kept) {
-    const SDL_GPUVertexBufferDescription buffer_descriptions[2] = {
-        {.slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX},
-        {.slot = 1, .pitch = COLOUR_BYTES, .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX}};
-    /* The colours of a kept mesh stand in a buffer of their own. */
-    const Uint32 buffer_count = kept ? 2 : 1;
-    const Uint32 colour_offset = kept ? 0 : (Uint32)offsetof(R_Vertex, color);
+                                                uint32_t cull_mode, uint32_t blend_mode) {
+    const SDL_GPUVertexBufferDescription buffer_description = {
+        .slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
     const SDL_GPUVertexAttribute attributes[3] = {{.location = 0,
                                                    .buffer_slot = 0,
                                                    .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3,
                                                    .offset = offsetof(R_Vertex, position)},
                                                   {.location = 1,
-                                                   .buffer_slot = buffer_count - 1u,
+                                                   .buffer_slot = 0,
                                                    .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4,
-                                                   .offset = colour_offset},
+                                                   .offset = offsetof(R_Vertex, color)},
                                                   {.location = 2,
                                                    .buffer_slot = 0,
                                                    .format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2,
@@ -773,8 +764,8 @@ static SDL_GPUGraphicsPipeline *create_pipeline(Sys_GpuBody body, bool depth_tes
     const SDL_GPUGraphicsPipelineCreateInfo info = {
         .vertex_shader = vertex_shader,
         .fragment_shader = fragment_shaders[body],
-        .vertex_input_state = {.vertex_buffer_descriptions = buffer_descriptions,
-                               .num_vertex_buffers = buffer_count,
+        .vertex_input_state = {.vertex_buffer_descriptions = &buffer_description,
+                               .num_vertex_buffers = 1,
                                .vertex_attributes = attributes,
                                .num_vertex_attributes = 3},
         .primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
@@ -828,22 +819,21 @@ static SDL_GPUGraphicsPipeline *create_pipeline(Sys_GpuBody body, bool depth_tes
  * @param cull_mode An R_CULL value.
  * @param blend_mode An R_BLEND value.
  * @param sampler_slot The sys_sampler_slot of the draw's sampler.
- * @param kept True for a draw of a kept mesh.
  * @return The pipeline, or NULL when the state is out of range or the device refused it.
  */
 static SDL_GPUGraphicsPipeline *get_pipeline(Sys_GpuBody body, bool depth_test, bool depth_write, uint32_t cull_mode,
-                                             uint32_t blend_mode, uint32_t sampler_slot, bool kept) {
+                                             uint32_t blend_mode, uint32_t sampler_slot) {
     const uint32_t dt = depth_test ? 1u : 0u;
     const uint32_t dw = depth_test && depth_write ? 1u : 0u;
     const bool unknown_shape = (unsigned)body >= SYS_BODY_COUNT || cull_mode > R_CULL_BACK;
     const bool unknown_use = blend_mode > R_BLEND_SCREEN || sampler_slot >= SYS_PIPELINE_SAMPLERS;
     if (unknown_shape || unknown_use)
         return NULL;
-    PipelineSlot *slot = &pipelines[body][dt][dw][cull_mode][blend_mode][kept];
+    PipelineSlot *slot = &pipelines[body][dt][dw][cull_mode][blend_mode];
     if (!slot->pipeline) {
         if (!device || !vertex_shader || !fragment_shaders[body])
             return NULL;
-        slot->pipeline = create_pipeline(body, depth_test, dw != 0, cull_mode, blend_mode, kept);
+        slot->pipeline = create_pipeline(body, depth_test, dw != 0, cull_mode, blend_mode);
         if (!slot->pipeline)
             return NULL;
     }
@@ -1321,8 +1311,8 @@ static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, si
  * @param kept The mesh.
  */
 static void release_kept(KeptBuffers *kept) {
-    SDL_GPUBuffer *const buffers[4] = {kept->vertices, kept->colours, kept->indices, kept->normals};
-    for (size_t i = 0; i < 4; ++i)
+    SDL_GPUBuffer *const buffers[3] = {kept->vertices, kept->indices, kept->normals};
+    for (size_t i = 0; i < 3; ++i)
         if (buffers[i])
             SDL_ReleaseGPUBuffer(device, buffers[i]);
     *kept = (KeptBuffers){0};
@@ -1342,18 +1332,6 @@ static const KeptBuffers *kept_of(uint32_t id) {
 }
 
 /**
- * Writes the colours of a run of vertices back to back.
- *
- * @param to Receives four floats a vertex.
- * @param vertices The run.
- * @param count Its length.
- */
-static void pack_colours(unsigned char *to, const R_Vertex *vertices, size_t count) {
-    for (size_t v = 0; v < count; ++v)
-        memcpy(to + v * COLOUR_BYTES, vertices[v].color, COLOUR_BYTES);
-}
-
-/**
  * Makes the buffers of a kept mesh and records its one upload.
  *
  * @param buffer The command buffer the copy joins.
@@ -1362,15 +1340,16 @@ static void pack_colours(unsigned char *to, const R_Vertex *vertices, size_t cou
  * @return True when recorded.
  */
 static bool upload_kept(SDL_GPUCommandBuffer *buffer, const R_WorldData *data, KeptBuffers *out) {
-    const uint64_t sizes[4] = {(uint64_t)data->vertex_count * sizeof(R_Vertex), (uint64_t)data->vertex_count * COLOUR_BYTES,
-                               (uint64_t)data->index_count * sizeof(uint32_t),
-                               (uint64_t)data->vertex_count * sizeof *data->normals};
-    const uint64_t total = sizes[0] + sizes[1] + sizes[2] + sizes[3];
+    enum { PARTS = 3 };
+    const uint64_t sizes[PARTS] = {(uint64_t)data->vertex_count * sizeof(R_Vertex),
+                                   (uint64_t)data->index_count * sizeof(uint32_t),
+                                   (uint64_t)data->vertex_count * sizeof *data->normals};
+    const uint64_t total = sizes[0] + sizes[1] + sizes[2];
     if (total > UINT32_MAX)
         return Sys_VideoFail("a static mesh larger than a GPU buffer");
-    const SDL_GPUBufferUsageFlags usages[4] = {vertex_usage, vertex_usage, index_usage, storage_usage};
-    SDL_GPUBuffer **const targets[4] = {&out->vertices, &out->colours, &out->indices, &out->normals};
-    for (size_t i = 0; i < 4; ++i) {
+    const SDL_GPUBufferUsageFlags usages[PARTS] = {vertex_usage, index_usage, storage_usage};
+    SDL_GPUBuffer **const targets[PARTS] = {&out->vertices, &out->indices, &out->normals};
+    for (size_t i = 0; i < PARTS; ++i) {
         const SDL_GPUBufferCreateInfo info = {.usage = usages[i], .size = (uint32_t)sizes[i]};
         *targets[i] = SDL_CreateGPUBuffer(device, &info);
         if (!*targets[i])
@@ -1382,15 +1361,14 @@ static bool upload_kept(SDL_GPUCommandBuffer *buffer, const R_WorldData *data, K
     SDL_GPUCopyPass *copy = NULL;
     if (mapped) {
         memcpy(mapped, data->vertices, (size_t)sizes[0]);
-        pack_colours(mapped + sizes[0], data->vertices, data->vertex_count);
-        memcpy(mapped + sizes[0] + sizes[1], data->indices, (size_t)sizes[2]);
-        memcpy(mapped + sizes[0] + sizes[1] + sizes[2], data->normals, (size_t)sizes[3]);
+        memcpy(mapped + sizes[0], data->indices, (size_t)sizes[1]);
+        memcpy(mapped + sizes[0] + sizes[1], data->normals, (size_t)sizes[2]);
         SDL_UnmapGPUTransferBuffer(device, transfer);
         copy = SDL_BeginGPUCopyPass(buffer);
     }
     if (copy) {
         uint32_t at = 0;
-        for (size_t i = 0; i < 4; ++i) {
+        for (size_t i = 0; i < PARTS; ++i) {
             const SDL_GPUTransferBufferLocation from = {.transfer_buffer = transfer, .offset = at};
             const SDL_GPUBufferRegion to = {.buffer = *targets[i], .size = (uint32_t)sizes[i]};
             SDL_UploadToGPUBuffer(copy, &from, &to, false);
@@ -1405,7 +1383,7 @@ static bool upload_kept(SDL_GPUCommandBuffer *buffer, const R_WorldData *data, K
 }
 
 /**
- * Records the upload of the colours of every recoloured range of a kept mesh.
+ * Records the upload of the vertices of every recoloured range of a kept mesh.
  *
  * @param buffer The command buffer the copy joins.
  * @param data The mesh.
@@ -1415,7 +1393,7 @@ static bool upload_kept(SDL_GPUCommandBuffer *buffer, const R_WorldData *data, K
 static bool upload_colours(SDL_GPUCommandBuffer *buffer, const R_WorldData *data, const KeptBuffers *kept) {
     uint64_t total = 0;
     for (size_t r = 0; r < data->recolored_count; ++r)
-        total += (uint64_t)data->recolored[r].count * COLOUR_BYTES;
+        total += (uint64_t)data->recolored[r].count * sizeof(R_Vertex);
     if (!total)
         return true;
     if (total > UINT32_MAX)
@@ -1427,8 +1405,9 @@ static bool upload_colours(SDL_GPUCommandBuffer *buffer, const R_WorldData *data
     if (mapped) {
         size_t at = 0;
         for (size_t r = 0; r < data->recolored_count; ++r) {
-            pack_colours(mapped + at, data->vertices + data->recolored[r].first, data->recolored[r].count);
-            at += (size_t)data->recolored[r].count * COLOUR_BYTES;
+            const size_t size = (size_t)data->recolored[r].count * sizeof(R_Vertex);
+            memcpy(mapped + at, data->vertices + data->recolored[r].first, size);
+            at += size;
         }
         SDL_UnmapGPUTransferBuffer(device, transfer);
         copy = SDL_BeginGPUCopyPass(buffer);
@@ -1436,10 +1415,10 @@ static bool upload_colours(SDL_GPUCommandBuffer *buffer, const R_WorldData *data
     if (copy) {
         uint32_t at = 0;
         for (size_t r = 0; r < data->recolored_count; ++r) {
-            const uint32_t size = data->recolored[r].count * (uint32_t)COLOUR_BYTES;
+            const uint32_t size = data->recolored[r].count * (uint32_t)sizeof(R_Vertex);
             const SDL_GPUTransferBufferLocation from = {.transfer_buffer = transfer, .offset = at};
             const SDL_GPUBufferRegion to = {
-                .buffer = kept->colours, .offset = data->recolored[r].first * (uint32_t)COLOUR_BYTES, .size = size};
+                .buffer = kept->vertices, .offset = data->recolored[r].first * (uint32_t)sizeof(R_Vertex), .size = size};
             SDL_UploadToGPUBuffer(copy, &from, &to, false); /* not cycled: the rest of the buffer stays */
             at += size;
         }
@@ -1891,9 +1870,9 @@ static void bind_mesh(SDL_GPURenderPass *pass, uint32_t vertex_offset, uint32_t 
  */
 static void bind_kept(SDL_GPURenderPass *pass, uint32_t id) {
     const KeptBuffers *kept = kept_of(id);
-    const SDL_GPUBufferBinding vertices[2] = {{.buffer = kept->vertices}, {.buffer = kept->colours}};
+    const SDL_GPUBufferBinding vertices = {.buffer = kept->vertices};
     const SDL_GPUBufferBinding indices = {.buffer = kept->indices};
-    SDL_BindGPUVertexBuffers(pass, 0, vertices, 2);
+    SDL_BindGPUVertexBuffers(pass, 0, &vertices, 1);
     SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
 }
 
@@ -2080,8 +2059,7 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch
     const R_LightSet *light_set = pass->lit ? pass->lights : NULL;
     return get_pipeline(Sys_GpuBodyOf(plan, light_set), plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode,
                         plan->state.blend_mode,
-                        sys_sampler_slot(plan->state.sampler.wrap_u, plan->state.sampler.wrap_v, plan->sampler_filter),
-                        pass->mesh.world_mesh != 0);
+                        sys_sampler_slot(plan->state.sampler.wrap_u, plan->state.sampler.wrap_v, plan->sampler_filter));
 }
 
 /**

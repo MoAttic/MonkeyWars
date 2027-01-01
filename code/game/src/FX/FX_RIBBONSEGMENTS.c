@@ -299,7 +299,7 @@ static void Fx_ReleaseIdleRibbon(ItemMenuRenderNode *state) {
 }
 
 /**
- * Ages one segment. A dead segment fades out by the cartridge frame and is freed past the cutoff.
+ * Ages one segment. A dead segment fades out at the cartridge pace and is freed past the cutoff.
  * @param owner Effect system that owns the segment.
  * @param state Ribbon effect state.
  * @param node Segment to age.
@@ -311,12 +311,10 @@ static void Fx_AgeRibbonSegment(void *owner, ItemMenuRenderNode *state, RibbonSe
     }
     const f32 value = node->value;
     if (value <= 0.0f) {
-        if (Game_AuthoredFrameDue()) {
-            const f32 faded = value - g_ribbonNodeTransformDecayConstants[1];
-            node->value = faded;
-            if (faded < g_ribbonNodeTransformCutoffConstants[0]) {
-                Fx_FreeRibbonSegment(owner, state, node);
-            }
+        const f32 faded = value - g_ribbonNodeTransformDecayConstants[1] * Game_StepScale(Game_StepUnits(g_tickSeconds));
+        node->value = faded;
+        if (faded < g_ribbonNodeTransformCutoffConstants[0]) {
+            Fx_FreeRibbonSegment(owner, state, node);
         }
         return;
     }

@@ -252,15 +252,11 @@ static void note_damage(SharedPlayer *player) {
     flash->handle = health;
 }
 
-/* Takes an authored frame off the flash and answers what is left of it. */
+/* Takes the time of the tick off the flash and answers what is left of it. It loses 180 a second. */
 static f32 age_flash(COverlay *flash) {
-    f32 fade = flash->fade;
-    if (Game_AuthoredFrameDue()) {
-        const f32 faded = fade - 12.0f;
-        fade = (faded < 0.0f) ? 0.0f : faded;
-        flash->fade = fade;
-    }
-    return fade;
+    const f32 faded = flash->fade - 12.0f * Game_StepScale(Game_StepUnits(g_tickSeconds));
+    flash->fade = (faded < 0.0f) ? 0.0f : faded;
+    return flash->fade;
 }
 
 static void draw_damage_flash(const HudPass *hud) {

@@ -211,7 +211,7 @@ typedef struct Gibbed {
     GoreTier tier;
     Wounds wounds;
     uint32_t puff;   /* the number of the last puff of the trail */
-    uint32_t frames; /* authored frames of its age */
+    uint32_t frames; /* thirtieths of a second of its age */
     bool puffs;      /* this step leaves a puff of the trail */
     float age, start_y;
     Piece piece[GIB_PARTS];
@@ -1437,8 +1437,8 @@ static void land(const Gibbed *gibbed, Piece *piece, const MoTechBodyState *stat
 static void keep_gibbed(size_t slot, int fade) {
     Gibbed *gibbed = s_gibbed[slot];
     gibbed->age += (float)g_tickSeconds;
-    /* The trail is laid in authored frames, so it is as dense at any tick rate. */
-    const uint32_t frames = (uint32_t)(gibbed->age * (float)GAME_AUTHORED_HZ + 0.001f);
+    /* The trail is laid by thirtieths of a second, so it is as dense at any tick rate. */
+    const uint32_t frames = (uint32_t)(gibbed->age * ((float)GAME_TIME_UNITS_PER_SECOND / GAME_AUTHORED_STEP) + 0.001f);
     gibbed->puffs = frames != gibbed->frames && (frames - 1u) % gibbed->tier.spray_every == 0;
     if (gibbed->puffs)
         gibbed->puff = (frames - 1u) / gibbed->tier.spray_every;

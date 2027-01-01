@@ -526,7 +526,7 @@ int main(void) {
     g_assets = borrowed_assets();
     g_renderer = fake_renderer(&g_drawn);
     UI_ScreensRegisterAll();
-    check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player picks, whose cursor walks the whole page");
+    check(PlayerSelect_Begin(1) == MOTECH_OK, "one player picks, whose cursor walks the whole page");
     every_screen();
     churn();
     registry_refusals();

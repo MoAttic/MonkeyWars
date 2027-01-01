@@ -616,7 +616,7 @@ static void check_every_pad(int owner)
     static const MwuiInput inputs[] = {MWUI_IN_DOWN, MWUI_IN_UP, MWUI_IN_RIGHT, MWUI_IN_LEFT, MWUI_IN_ACCEPT, MWUI_IN_BACK};
     enum { INPUTS = sizeof inputs / sizeof inputs[0] };
     struct { int calls, kind, id, delta, focus; } first[INPUTS];
-    Test_Check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player picks");
+    Test_Check(PlayerSelect_Begin(1) == MOTECH_OK, "one player picks");
     for (int pad = 0; pad < IN_PLAYERS; ++pad) {
         check(UI_ScreenOpen(owner) == MOTECH_OK, "screen %d opens for pad %d", owner, pad + 1);
         for (int i = 0; i < INPUTS; ++i) {
@@ -635,7 +635,7 @@ static void check_every_pad(int owner)
         check(UI_ScreenClose(owner) == MOTECH_OK, "screen %d closes", owner);
         UI_ScreenReset();
     }
-    Test_Check(PlayerSelect_Begin(4, 0) == MOTECH_OK, "four players pick again");
+    Test_Check(PlayerSelect_Begin(4) == MOTECH_OK, "four players pick again");
 }
 
 /**
@@ -653,7 +653,7 @@ int main(void)
     Sys_EngineBind(engine);
     Test_Check(Sys_CvarsRegister(motech_engine_cvars(engine)) == MOTECH_OK, "cvars registered");
     UI_ScreensRegisterAll();
-    Test_Check(PlayerSelect_Begin(4, 0) == MOTECH_OK, "four players pick");
+    Test_Check(PlayerSelect_Begin(4) == MOTECH_OK, "four players pick");
     Window windows[TEST_MATRIX_SIZE_COUNT][2];
     for (size_t z = 0; z < TEST_MATRIX_SIZE_COUNT; ++z) {
         for (int bars = 0; bars < 2; ++bars)

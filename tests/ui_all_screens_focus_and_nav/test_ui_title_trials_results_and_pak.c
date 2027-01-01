@@ -488,7 +488,7 @@ static void pak(void) {
     static const MwuiInput inputs[] = {MWUI_IN_DOWN, MWUI_IN_RIGHT, MWUI_IN_UP, MWUI_IN_LEFT, MWUI_IN_DOWN};
     for (int players = 1; players <= PLAYER_SELECT_MOST; ++players)
         for (int naming = 0; naming < 2; ++naming) {
-            Test_Check(PlayerSelect_Begin(players, 0) == MOTECH_OK, "the players start");
+            Test_Check(PlayerSelect_Begin(players) == MOTECH_OK, "the players start");
             if (naming) {
                 state->panel[0].phase = PLAYER_NAMING;
                 memset(state->panel[0].name, 'W', COM_PAKNAME_LETTERS);
@@ -502,7 +502,7 @@ static void pak(void) {
                                    UI_ScreenRefresh(PLAYER_SELECT_OWNER) == MOTECH_OK && on_a_row(layer),
                                "the cursor stays on a row whoever moves");
         }
-    Test_Check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player starts");
+    Test_Check(PlayerSelect_Begin(1) == MOTECH_OK, "one player starts");
     const PlayerSelectState good = *state;
     for (int broken = 0; broken < 5; ++broken) {
         *state = good;

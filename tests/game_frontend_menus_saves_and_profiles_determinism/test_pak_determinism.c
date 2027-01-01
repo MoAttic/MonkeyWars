@@ -22,7 +22,7 @@
 #include "ui/tests/ui_test_pack.h"
 #include "ui/ui_screen.h"
 
-enum { BOXES = 256, SLOT = 1, TICKS_PER_SECOND_DIVISOR = 16 };
+enum { BOXES = 256, SLOT = 0, TICKS_PER_SECOND_DIVISOR = 16 };
 
 static const char *const CARD_FILE = "det.mpk";
 static int s_selections;
@@ -110,15 +110,15 @@ static void scenario(const DetInput *input, Det *det) {
     IN_CpakFormat(blank);
     Test_Check(fs->write(fs->self, CARD_FILE, blank, sizeof blank) == MOTECH_OK,
                "the card file is written");
-    Test_Check(motech_cvar_set(motech_engine_cvars(engine), "in_pak2", CARD_FILE) == MOTECH_OK,
-               "slot two takes the card");
+    Test_Check(motech_cvar_set(motech_engine_cvars(engine), "in_pak1", CARD_FILE) == MOTECH_OK,
+               "the shared slot takes the card");
     Test_Check(IN_PakReload(SLOT) == MOTECH_OK, "the card loads");
 
     memset(g_localPlayerProfiles, 0, sizeof g_localPlayerProfiles);
     g_localPlayerProfiles[0].player = -1;
     UI_ScreensTitle();
     g_gameSettings.controllerMode = 1;
-    Test_Check(G_MenuOpenPlayerSelect(1, SLOT) == MOTECH_OK, "the page opens");
+    Test_Check(G_MenuOpenPlayerSelect(1) == MOTECH_OK, "the page opens");
     record_layout(det, input);
 
     /* The seed picks the letters. */
@@ -137,7 +137,7 @@ static void scenario(const DetInput *input, Det *det) {
     record_card(det, input->fill);
 
     /* A one player trial loads the saved player and writes it back with its progress. */
-    Test_Check(G_MenuOpenPlayerSelect(1, SLOT) == MOTECH_OK, "the page opens again");
+    Test_Check(G_MenuOpenPlayerSelect(1) == MOTECH_OK, "the page opens again");
     record_layout(det, input);
     click(det, input, 0);
     Profile *player = &g_localPlayerProfiles[0];

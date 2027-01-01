@@ -1201,7 +1201,7 @@ static void run_screens(void) {
     UI_Assets *assets = make_assets();
     MoTechVfs *vfs = picture_vfs();
     Test_Check(UI_ScreenBind(assets, vfs) == MOTECH_OK, "the screens bind their pictures");
-    Test_Check(PlayerSelect_Begin(4, 0) == MOTECH_OK, "four players pick");
+    Test_Check(PlayerSelect_Begin(4) == MOTECH_OK, "four players pick");
     size_t turn = 0;
     for (int owner = -1; owner <= 20046; owner = owner == 40 ? 20000 : owner + 1) {
         UI_ScreenReset();

@@ -353,9 +353,8 @@ int TrialsFlow_Begin(void) {
 }
 
 /* Player Select, which goes on once everyone_picks. */
-int G_MenuOpenPlayerSelect(int players, int slot) {
+int G_MenuOpenPlayerSelect(int players) {
     s_picking = players;
-    (void)slot;
     return UI_ScreenOpen(PLAYER_SELECT_OWNER);
 }
 bool Achieve_CanSavePlayers(void) {

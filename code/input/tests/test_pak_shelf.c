@@ -34,7 +34,7 @@ static void closed_shelf_refuses(void)
     IN_PakShelfFile files[1];
     MoTechEngine *engine = InTest_Engine();
     TEST_CHECK(IN_PakShelfList(files, 1) == MOTECH_ERR_INVALID && !IN_PakShelfPath(0)[0]);
-    TEST_CHECK(IN_PakShelfPlug(0, "a.mpk") == MOTECH_ERR_INVALID && IN_PakShelfUnplug(0) == MOTECH_ERR_INVALID);
+    TEST_CHECK(IN_PakShelfPlug(0, "a.mpk") == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakShelfOpen(nullptr, motech_engine_fs(engine), "saves") == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakShelfOpen(motech_engine_cvars(engine), nullptr, "saves") == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakShelfOpen(motech_engine_cvars(engine), motech_engine_fs(engine), "") == MOTECH_ERR_INVALID);
@@ -82,7 +82,9 @@ static void shared_pak_is_one_card(void)
     TEST_CHECK(file && size == IN_CPAK_BYTES && !memcmp(file + (size_t)900 * IN_PAK_BLOCK_BYTES, block, sizeof block) &&
                !memcmp(file + (size_t)901 * IN_PAK_BLOCK_BYTES, other, sizeof other));
     /* One who leaves with a change still in memory leaves it to the others. */
-    TEST_CHECK(IN_PakWrite(5, 902, other) == MOTECH_OK && IN_PakShelfUnplug(5) == MOTECH_OK && IN_PakCheck(5) == IN_PAK_ABSENT);
+    TEST_CHECK(IN_PakWrite(5, 902, other) == MOTECH_OK);
+    TEST_CHECK(motech_cvar_set(motech_engine_cvars(InTest_Engine()), "in_pak6", IN_PAK_UNPLUGGED) == MOTECH_OK);
+    TEST_CHECK(IN_PakCheck(5) == IN_PAK_ABSENT);
     TEST_CHECK(IN_PakRead(0, 902, read) == MOTECH_OK && !memcmp(read, other, sizeof read));
     TEST_CHECK(IN_PakWrite(5, 902, block) == MOTECH_ERR_NOT_FOUND && IN_PakPresent(6) && !IN_PakPresent(5));
     TEST_CHECK(IN_PakShelfPlug(5, "saves/controller-pak-1.mpk") == MOTECH_OK && IN_PakShared(5, 0));
@@ -97,7 +99,6 @@ static void refused_pak_leaves_the_old_one(void)
     TEST_CHECK(IN_PakShelfPlug(0, "saves/A.MPK") == MOTECH_ERR_FORMAT && !strcmp(path_of_slot(0), "saves/controller-pak-1.mpk"));
     TEST_CHECK(IN_PakCheck(0) == IN_PAK_READY && IN_PakShared(0, 7));
     TEST_CHECK(IN_PakShelfPlug(IN_PAK_SLOTS, "a.mpk") == MOTECH_ERR_INVALID && IN_PakShelfPlug(0, "") == MOTECH_ERR_INVALID);
-    TEST_CHECK(IN_PakShelfUnplug(-1) == MOTECH_ERR_INVALID && IN_PakShelfUnplug(IN_PAK_SLOTS) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_PakWrite(1, 1000, block) == MOTECH_OK && IN_PakShelfPlug(1, "saves/new.mpk") == MOTECH_OK);
     const uint8_t *file = InTest_File("saves/own.mpk", &size);
     TEST_CHECK(file && size == IN_CPAK_BYTES && !memcmp(file + (size_t)1000 * IN_PAK_BLOCK_BYTES, block, sizeof block));

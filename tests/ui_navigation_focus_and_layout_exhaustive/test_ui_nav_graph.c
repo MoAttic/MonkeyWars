@@ -520,7 +520,7 @@ int main(void) {
         const UI_ScreenDef *def = &g_screens[s];
         set_arena();
         for (g_players = 1; g_players <= MAX_PLAYERS; ++g_players) {
-            check(PlayerSelect_Begin(g_players, 0) == MOTECH_OK, "%d players pick", g_players);
+            check(PlayerSelect_Begin(g_players) == MOTECH_OK, "%d players pick", g_players);
             walk_screen(def);
             const uint32_t once = route(def);
             check(route(def) == once, "screen %d routes the same inputs the same way", def->owner);

@@ -677,7 +677,7 @@ static void check_player_select_steel(void)
     UI_ScreensPak();
     UI_ScreensHeadcount();
     *Headcount_Choice() = (HeadcountChoice){.limits = Headcount_MatchLimits(HEADCOUNT_MOST_DEFAULT), .count = {2, 0}};
-    Test_Check(PlayerSelect_Begin(2, 0) == MOTECH_OK, "two players pick");
+    Test_Check(PlayerSelect_Begin(2) == MOTECH_OK, "two players pick");
     const Recorder warriors = draw_alone(HEADCOUNT_SCREEN);
     Test_Check(warriors.seen.glyphs > 0 && warriors.steel_quads == 2, "Warriors shows its words in its frame");
     Test_Check(UI_ScreenClose(HEADCOUNT_SCREEN) == MOTECH_OK && UI_ScreenOpen(PLAYER_SELECT_OWNER) == MOTECH_OK &&

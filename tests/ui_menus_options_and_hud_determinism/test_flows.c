@@ -401,7 +401,7 @@ static void pak_name_run(Det *det, const void *arg) {
     s_actions = hash_start();
     ui_test_pack_load();
     UI_ScreensPak();
-    Test_Check(PlayerSelect_Begin(1, 0) == MOTECH_OK, "one player picks");
+    Test_Check(PlayerSelect_Begin(1) == MOTECH_OK, "one player picks");
     Test_Check(UI_ScreenOpen(PLAYER_SELECT_OWNER) == MOTECH_OK, "the page opens");
     PlayerSelectPanel *panel = &PlayerSelect_State()->panel[0];
     panel->phase = PLAYER_NAMING;

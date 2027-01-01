@@ -669,6 +669,28 @@ static bool mods_find_progress(const MoaModsProgress *progress, void *ctx) {
     return true;
 }
 
+/* Logs each file of the ROM folder with its size and whether the scan takes it for a pack, for a player to send. */
+static void mods_note(const char *roms) {
+    int count = 0;
+    char **names = SDL_GlobDirectory(roms, nullptr, 0, &count);
+    for (int i = 0; names && i < count; i++) {
+        char path[INST_PATH];
+        SDL_PathInfo info;
+        if (strchr(names[i], '/') || snprintf(path, sizeof path, "%s/%s", roms, names[i]) >= (int)sizeof path ||
+            !SDL_GetPathInfo(path, &info) || info.type != SDL_PATHTYPE_FILE)
+            continue;
+        const MoaModsRom *taken = nullptr;
+        for (size_t k = 0; k < mods_found.count; k++) {
+            const char *slash = strrchr(mods_found.roms[k].path, '/');
+            if (slash && !strcmp(slash + 1, names[i]))
+                taken = &mods_found.roms[k];
+        }
+        Com_Note("mods: %s: %llu bytes, %s %s", names[i], (unsigned long long)info.size,
+                 taken ? "taken for the pack" : "not taken: unknown, refused, or its pack needs no file", taken ? taken->id : "");
+    }
+    SDL_free((void *)names);
+}
+
 /* Finds the ROMs of the example mods. It reads no file again that it knows, and none at all with every mod up to date. */
 static void mods_find(void) {
     char roms[INST_PATH];
@@ -676,8 +698,10 @@ static void mods_find(void) {
     uint64_t began = Sys_Nanoseconds();
     mods_found = (MoaModsScan){0};
     const MoaModsStatus status = moa_mods_scan(&folders, mods_find_progress, &began, &mods_found);
-    if (status == MOA_MODS_OK)
+    if (status == MOA_MODS_OK) {
+        mods_note(roms);
         return;
+    }
     (void)fprintf(stderr, "mods: no ROM is taken from %s (%d): %s\n", roms, (int)status, mods_found.message);
     mods_found.count = 0;
 }

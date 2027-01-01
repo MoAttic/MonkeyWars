@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* MoTech launch-time ROM inbox scanner and Rage Wars importer plugin. */
 #define _XOPEN_SOURCE 700
+#define _FILE_OFFSET_BITS 64 /* the size of a file in the log may pass 2 GiB */
 #include "packaging/native/inst_inbox.h"
 
 #include <ctype.h>
@@ -523,12 +524,26 @@ static bool candidate_path(char *out, size_t cap, const char *dir, const char *f
 /* What a file of the inbox asks for. */
 typedef enum { WORK_NONE, WORK_CPAK, WORK_ROM } PendingWork;
 
-/** Whether a file is an image of a game of the example mods (moa_example_mods.h), which then stays where it is, also one that is refused. */
+/** Whether an answer of moa_mods_identify (moa_example_mods.h) names an image of a game of the example mods, also one that it refuses. */
+static bool names_mod(MoaModsStatus answer)
+{
+    return answer == MOA_MODS_OK || answer == MOA_MODS_UNSUPPORTED || answer == MOA_MODS_DAMAGED;
+}
+
+/** Whether a file is an image of a game of the example mods, which then stays where it is. */
 static bool is_mod_rom(const char *path)
 {
     MoaModsRom rom;
-    const MoaModsStatus answer = moa_mods_identify(path, &rom);
-    return answer == MOA_MODS_OK || answer == MOA_MODS_UNSUPPORTED || answer == MOA_MODS_DAMAGED;
+    return names_mod(moa_mods_identify(path, &rom));
+}
+
+/** Writes the line of the session log for a file of the run: its name without the folders, its size and what became of it. */
+static void note_file(const char *path, const char *status, const char *why)
+{
+    struct stat st;
+    const unsigned long long size = stat(path, &st) == 0 ? (unsigned long long)st.st_size : 0u;
+    const char *slash = strrchr(path, '/');
+    Com_Note("inbox: %s: %llu bytes, %s%s%s", slash ? slash + 1 : path, size, status, why && why[0] ? ": " : "", why ? why : "");
 }
 
 /* A Controller Pak of the inbox asks to be imported, a file not seen before and a ROM whose pack is not kept to be
@@ -782,12 +797,19 @@ static int make_ready(Inbox *in, Candidate *file)
  * folder where it is. */
 static void refuse_rom(Inbox *in, const Candidate *file, const char *reason)
 {
-    if (file->own && is_mod_rom(file->path)) {
-        Com_Note("inbox: %s stays for the example mods", file->path);
+    MoaModsRom rom = {0};
+    const MoaModsStatus answer = file->own ? moa_mods_identify(file->path, &rom) : MOA_MODS_UNKNOWN;
+    if (names_mod(answer)) {
+        char status[160];
+        snprintf(status, sizeof status, "stays for the example mods, %s %s%s", rom.id, rom.serial,
+                 answer == MOA_MODS_OK ? "" : ", which make no pack of it");
+        note_file(file->path, status, rom.message);
         seen_put(in->user_dir, file->path, &in->importers[0], SEEN_MOD_ROM);
     } else if (file->own) {
+        note_file(file->path, "refused", reason);
         reject(in, file, "", reason);
     } else {
+        note_file(file->path, "ignored in the extra ROM folder", reason);
         fprintf(stderr, "inbox: ignored %s (%s)\n", file->path, reason);
         seen_put(in->user_dir, file->path, &in->importers[0], SEEN_NO_ROM);
     }
@@ -802,11 +824,15 @@ static int take_rom(Inbox *in, Candidate *file)
     const SeenKind seen = seen_find(in->user_dir, file->path, in->importers, in->importer_count, &file->importer,
                                     file->edition, sizeof file->edition);
     if (seen == SEEN_ROM && pack_kept(in, file)) {
+        note_file(file->path, "skipped, the pack of this ROM is current", nullptr);
         in->result->current_count++;
         ++in->done;
         return 0;
     }
     if (seen == SEEN_MOD || seen == SEEN_OTHER) {
+        note_file(file->path, seen == SEEN_MOD ? "skipped, an earlier start left it to the example mods"
+                                               : "skipped, an earlier start refused it",
+                  nullptr);
         ++in->done;
         return 0;
     }
@@ -815,6 +841,7 @@ static int take_rom(Inbox *in, Candidate *file)
         refuse_rom(in, file, reason);
         return 0;
     }
+    note_file(file->path, "recognized", file->label);
     if (!pack_kept(in, file)) return make_ready(in, file);
     release(file);
     keep(in, file);

@@ -17,6 +17,7 @@
 #include "packaging/native/inst_packs.h"
 #include "packaging/native/inst_step.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_note.h"
 
 enum {
     MODS = INST_PACKS_COUNT - 1, /* the packs of other games */
@@ -27,6 +28,8 @@ enum {
     HEADER_BYTES = 0x40,
     CART_AT = 0x3b, /* the id of the cartridge in its header */
     CART_BYTES = 4,
+    REVISION_AT = 0x3f,  /* the revision of the cartridge in its header */
+    ENDINGS_BYTES = 128, /* the endings of k_endings in one line */
     STEP_WAIT_NS = 2000000, /* how long a step waits for the thread */
     SECOND_NS = 1000000000
 };
@@ -152,6 +155,8 @@ typedef struct {
     size_t flip;       /* what turns the place of a byte into its place in the file, within a word */
     bool cartridge;
     char cart[CART_BYTES + 1]; /* the id of a cartridge */
+    unsigned revision;         /* of a cartridge */
+    uint64_t file_size;        /* of the file on the disk, for the log */
     MoaModsStatus mod;         /* what the library of the other games says of it, with the image that it names */
     MoaModsRom image;
     char path[INST_PATH];
@@ -217,14 +222,17 @@ static bool rom_look(Rom *rom)
     if (fseeko(rom->file, 0, SEEK_END) != 0) return false;
     const off_t size = ftello(rom->file);
     if (size < 0 || fseeko(rom->file, 0, SEEK_SET) != 0) return false;
-    rom->size = (uint64_t)size;
+    rom->size = rom->file_size = (uint64_t)size;
     rom->at = fread(head, 1, sizeof head, rom->file);
     if (ferror(rom->file)) return false;
     rom_unzip(rom, head);
     InstOrder order = INST_ORDER_Z64;
     const bool sized = rom->at == sizeof head && rom->size % CART_BYTES == 0;
     rom->cartridge = sized && inst_normalise(head, sizeof head, &order) == 0;
-    if (rom->cartridge) memcpy(rom->cart, head + CART_AT, CART_BYTES);
+    if (rom->cartridge) {
+        memcpy(rom->cart, head + CART_AT, CART_BYTES);
+        rom->revision = head[REVISION_AT];
+    }
     if (rom->cartridge && order == INST_ORDER_V64) rom->flip = 1;
     if (rom->cartridge && order == INST_ORDER_LE) rom->flip = 3;
     return true;
@@ -236,6 +244,34 @@ static bool is_rage_wars(const InstGame *game, const Rom *rom)
     for (size_t i = 0; rom->cartridge && i < game->dump_count; ++i)
         if (strncmp(rom->cart, game->dumps[i].cart, CART_BYTES - 1) == 0) return true;
     return false;
+}
+
+/** Writes the line of the session log for a file: its name without the folders, its size, the cartridge in its header and what the
+ * installer makes of it. A player sends the log when a file is not taken. */
+static void note_rom(const Rom *rom, const char *status, const char *why)
+{
+    char cartridge[64] = "", id[CART_BYTES + 1] = "";
+    for (size_t i = 0; rom->cartridge && i < CART_BYTES; ++i) id[i] = rom->cart[i] > ' ' && rom->cart[i] <= '~' ? rom->cart[i] : '-';
+    if (rom->cartridge) Com_Text(cartridge, sizeof cartridge, " cartridge %s revision %u,", id, rom->revision);
+    Com_Note("content: %s: %llu bytes,%s %s%s%s", motech_installer_name(rom->path), (unsigned long long)rom->file_size, cartridge,
+             status, why && why[0] ? ": " : "", why ? why : "");
+}
+
+/** Logs what the library of the other games said of a file. */
+static void note_identified(const Rom *rom)
+{
+    char status[160] = "";
+    switch (rom->mod) {
+    case MOA_MODS_OK:
+        Com_Text(status, sizeof status, "recognized as %s %s", rom->image.id, rom->image.serial);
+        note_rom(rom, status, nullptr);
+        return;
+    case MOA_MODS_UNSUPPORTED: note_rom(rom, "unsupported", rom->image.message); return;
+    case MOA_MODS_DAMAGED: note_rom(rom, "damaged", rom->image.message); return;
+    case MOA_MODS_UNKNOWN: note_rom(rom, "not an image of another game", nullptr); return;
+    case MOA_MODS_BUSY: note_rom(rom, "not identified", "the library of the other games is busy"); return;
+    default: note_rom(rom, "identify failed", rom->image.message); return;
+    }
 }
 
 /** Asks the library whether a file is an image of another game. One that is, also one that it refuses, is read as a name from here on. */
@@ -271,7 +307,14 @@ static int content_open(void *self, const char *path, MoTechArchiveSource *out)
     const int n = snprintf(rom->path, sizeof rom->path, "%s", path);
     if (n > 0 && (size_t)n < sizeof rom->path) rom->file = fopen(path, "rb");
     bool good = rom->file && rom_look(rom);
-    if (good && !is_rage_wars(content->setup.game, rom)) good = rom_name_mod(rom);
+    if (!good) {
+        note_rom(rom, "cannot be read", strerror(errno));
+    } else if (is_rage_wars(content->setup.game, rom)) {
+        note_rom(rom, "Rage Wars, its digest decides", nullptr);
+    } else {
+        good = rom_name_mod(rom);
+        note_identified(rom);
+    }
     if (!good) {
         rom_close(rom);
         return MOTECH_ERR_IO;
@@ -286,19 +329,26 @@ static void content_close(void *self, MoTechArchiveSource *rom)
     rom_close(rom->self);
 }
 
-static MoTechInstallerGuess content_guess(void *self, const MoTechArchiveSource *source)
+/** Why a file that no edition takes is refused. */
+static MoTechInstallerGuess guess_of(const InstGame *game, const Rom *rom)
 {
     static const MoTechInstallerGuess damaged = {.damaged = true, .reason = "no good dump of this cartridge"};
     static const MoTechInstallerGuess unsupported = {.reason = "this release is not supported"};
-    const InstContent *content = self;
-    const InstGame *game = content->setup.game;
-    const Rom *rom = source->self;
     if (rom->mod == MOA_MODS_UNSUPPORTED || rom->mod == MOA_MODS_DAMAGED)
         return (MoTechInstallerGuess){.damaged = rom->mod == MOA_MODS_DAMAGED, .reason = rom->image.message};
     if (!is_rage_wars(game, rom)) return (MoTechInstallerGuess){0};
     for (size_t i = 0; i < game->dump_count; ++i)
         if (strcmp(game->dumps[i].cart, rom->cart) == 0) return game->dumps[i].supported ? damaged : unsupported;
     return unsupported;
+}
+
+static MoTechInstallerGuess content_guess(void *self, const MoTechArchiveSource *source)
+{
+    const InstContent *content = self;
+    const Rom *rom = source->self;
+    const MoTechInstallerGuess guess = guess_of(content->setup.game, rom);
+    if (guess.reason) note_rom(rom, "refused", guess.reason);
+    return guess;
 }
 
 /* ---- the work on its thread ---- */
@@ -524,6 +574,15 @@ static MoTechInstallStore store_of(const char *user)
     return (MoTechInstallStore){.fs = motech_fs_host(), .root = user, .work = INST_CONTENT_WORK};
 }
 
+/** Logs the build and the endings that the list shows, so that a log tells which installer a player ran and why a file is not listed. */
+static void note_installer(const InstGame *game)
+{
+    char endings[ENDINGS_BYTES] = "";
+    for (size_t i = 0, used = 0; i < sizeof k_endings / sizeof k_endings[0]; ++i, used = strlen(endings))
+        Com_Text(endings + used, sizeof endings - used, " %s", k_endings[i]);
+    Com_Note("content: %s lists files that end in%s", game->version, endings);
+}
+
 InstContent *inst_content_open(const InstContentSetup *setup)
 {
     InstContent *content = calloc(1, sizeof *content);
@@ -548,6 +607,7 @@ InstContent *inst_content_open(const InstContentSetup *setup)
                                                        .step = content_step,
                                                        .end = content_end},
                                               .in_match = setup->in_match};
+    if (setup->place_count > 0) note_installer(setup->game);
     return content;
 }
 

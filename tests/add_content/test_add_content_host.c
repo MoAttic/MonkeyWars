@@ -13,6 +13,7 @@
 #include "packaging/native/inst_packs.h"
 #include "packaging/native/inst_zip.h"
 #include "packaging/native/tests/pack_made.h"
+#include "qcommon/com_note.h"
 
 static const char *s_fixtures;
 static InstContent *s_content;
@@ -150,6 +151,77 @@ static void expect_state(size_t index, MoTechRomState state, const char *what) {
 }
 
 /* ---- the tests ---- */
+
+static char s_notes[1 << 15];
+
+static void keep_note(const char *line) {
+    const size_t used = strlen(s_notes);
+    if (used + strlen(line) + 2 < sizeof s_notes)
+        Test_Text(s_notes + used, sizeof s_notes - used, "%s\n", line);
+}
+
+static void expect_note(const char *line) {
+    if (!strstr(s_notes, line))
+        (void)fprintf(stderr, "no log line holds \"%s\" in:\n%s", line, s_notes);
+    Test_Check(strstr(s_notes, line) != nullptr, line);
+}
+
+/** A USA cartridge of Turok 1 to 3 in every revision, with the real library. Its header is made and its other bytes are not those of
+ * the release, so the library calls it no good dump. It never calls the release unsupported, as a build did that took Europe alone. */
+static void a_usa_turok_is_a_known_release(void) {
+    static const struct {
+        const char *name, *cart;
+        uint8_t revision;
+    } carts[] = {{"t1.z64", "NTUE", 0}, {"t1r1.z64", "NTUE", 1}, {"t1r2.z64", "NTUE", 2},
+                 {"t2.z64", "NT2E", 0}, {"t2r1.z64", "NT2E", 1}, {"t3.z64", "NTKE", 0}};
+    enum { MADE = 1 << 12 };
+    s_notes[0] = '\0';
+    Com_NoteTo(keep_note);
+    open_installer();
+    for (size_t i = 0; i < sizeof carts / sizeof carts[0]; ++i) {
+        uint8_t image[MADE] = {0x80, 0x37, 0x12, 0x40};
+        memcpy(image + 0x3B, carts[i].cart, 4);
+        image[0x3F] = carts[i].revision;
+        char rel[INST_PATH];
+        Test_Text(rel, sizeof rel, "roms/%s", carts[i].name);
+        put(under(rel), image, sizeof image);
+        mark(under(rel));
+    }
+    check_marked();
+    for (size_t i = 0; i < sizeof carts / sizeof carts[0]; ++i) {
+        expect_state(i, MOTECH_ROM_DAMAGED, carts[i].name);
+        Test_Check(!strcmp(read_rom(i).reason, "no good dump of this cartridge"), read_rom(i).reason);
+    }
+    close_installer();
+    Com_NoteTo(nullptr);
+    expect_note(inst_game.version);
+    expect_note(" .iso");
+    expect_note("content: t1r2.z64: 4096 bytes, cartridge NTUE revision 2, damaged: no good dump of this cartridge");
+    expect_note("content: t3.z64: 4096 bytes, cartridge NTKE revision 0, refused: no good dump of this cartridge");
+}
+
+/** A disc of more than 2 GiB is opened with its whole size and read at its far end, also while the library identifies the same file. */
+static void a_large_disc_is_read_to_its_end(void) {
+    const uint64_t size = (UINT64_C(3) << 30) + 2048;
+    static const char tail[] = "END!";
+    const char *path = under("roms/large.iso");
+    FILE *file = fopen(path, "wb");
+    Test_Check(file && !fseeko(file, (off_t)(size - 4), SEEK_SET) && fwrite(tail, 1, 4, file) == 4, "a sparse disc");
+    Test_Close(file);
+    s_notes[0] = '\0';
+    Com_NoteTo(keep_note);
+    open_installer();
+    const MoTechInstallerHost *host = &inst_content_config(s_content)->host;
+    MoTechArchiveSource source = {0};
+    char end[4] = {0};
+    Test_Check(host->open(host->self, path, &source) == MOTECH_OK && source.size == size, "the whole size");
+    Test_Check(source.read(source.self, size - 4, end, 4) == MOTECH_OK && !memcmp(end, tail, 4), "its last bytes");
+    host->close(host->self, &source);
+    close_installer();
+    Com_NoteTo(nullptr);
+    expect_note("content: large.iso: 3221227520 bytes, not an image of another game");
+    Test_Check(!remove(path), "the disc is removed");
+}
 
 /** A zip with one ROM lends the ROM, as the first start takes it. Any other zip stays an archive. */
 static void opens_a_zipped_rom(void) {
@@ -427,6 +499,8 @@ int main(int argc, char **argv) {
     editions_add_to_one_pack();
     the_start_records_older_packs();
     an_older_pack_can_be_updated();
+    a_usa_turok_is_a_known_release();
+    a_large_disc_is_read_to_its_end();
     another_game_is_known_in_every_form();
     the_list_shows_every_form();
     another_game_writes_to_the_stage();

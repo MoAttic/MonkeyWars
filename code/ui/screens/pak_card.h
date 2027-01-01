@@ -37,6 +37,16 @@ enum {
  */
 enum { PAK_IDENTITY_HIGH = 0x92, PAK_IDENTITY_LOW = 0x18E };
 
+/** A clock in nanoseconds, which the identity of a new player is made from. */
+typedef uint64_t (*PakClockFn)(void);
+
+/**
+ * Sets the clock of the identities. A test that compares the bytes of a pak gives one that stands still. Identities of one run
+ * differ under any clock.
+ * @param clock The clock, or nullptr for the time of day.
+ */
+void Pak_SetClock(PakClockFn clock);
+
 /** The slot of the one Controller Pak that every player of the machine shares. */
 enum { PAK_SHARED_SLOT = 0 };
 

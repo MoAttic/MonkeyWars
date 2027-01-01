@@ -103,10 +103,16 @@ static int held(void)
            (PlayerSave_GetRecord(save, "arcade", record, sizeof record) != MOTECH_ERR_NOT_FOUND ? 1 : 0);
 }
 
-/** A new profile in the place of a deleted one starts with nothing, also under the same name. */
+static uint64_t still_clock(void)
+{
+    return 1;
+}
+
+/** A new profile in the place of a deleted one starts with nothing, also under the same name and with a clock that stands. */
 static void a_new_profile_starts_empty(void)
 {
     static const char *const next[] = {"BETA", "ALPHA"};
+    Pak_SetClock(still_clock);
     for (size_t i = 0; i < sizeof next / sizeof next[0]; i++) {
         new_pak();
         const int place = create("ALPHA");

@@ -430,15 +430,31 @@ static bool identified(const uint8_t *record)
 }
 
 /**
+ * Reads the time of day.
+ * @return Nanoseconds since 1970.
+ */
+static uint64_t time_of_day(void)
+{
+    struct timespec now = {0};
+    (void)timespec_get(&now, TIME_UTC);
+    return (uint64_t)now.tv_sec * 1000000000u + (uint64_t)now.tv_nsec;
+}
+
+static PakClockFn identity_clock = time_of_day;
+
+void Pak_SetClock(PakClockFn clock)
+{
+    identity_clock = clock != nullptr ? clock : time_of_day;
+}
+
+/**
  * Gives a record an identity of its own: the clock and a count of this run, spread over 32 bits. It is never zero.
  * @param record The profile record, changed in place.
  */
 static void identity_give(uint8_t *record)
 {
     static uint64_t given;
-    struct timespec now = {0};
-    (void)timespec_get(&now, TIME_UTC);
-    uint64_t mix = (uint64_t)now.tv_sec * 1000000000u + (uint64_t)now.tv_nsec + ++given * 0x9E3779B97F4A7C15u;
+    uint64_t mix = identity_clock() + ++given * 0x9E3779B97F4A7C15u;
     mix = (mix ^ (mix >> 30u)) * 0xBF58476D1CE4E5B9u;
     mix = (mix ^ (mix >> 27u)) * 0x94D049BB133111EBu;
     const uint32_t identity = (uint32_t)(mix ^ (mix >> 31u)) | 1u;

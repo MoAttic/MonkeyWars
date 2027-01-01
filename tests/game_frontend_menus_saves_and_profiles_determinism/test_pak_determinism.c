@@ -17,6 +17,7 @@
 #include "in_plugin.h"
 #include "in_test_support.h"
 #include "motech/status.h"
+#include "ui/screens/pak_card.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/title_state.h"
 #include "ui/tests/ui_test_pack.h"
@@ -35,6 +36,11 @@ int G_MenuOpenCharacterSelect(void) {
 static int silent(uint32_t cue) {
     (void)cue;
     return MOTECH_OK;
+}
+
+/** A clock that stands still, so each run gives its new player the same identity. */
+static uint64_t still_clock(void) {
+    return 1;
 }
 
 /** Adds the state of the one player, its texts up to their end marks. */
@@ -177,6 +183,7 @@ int main(int argc, char **argv) {
     const MoTechPluginInfo info = IN_Plugin();
     Test_Check(info.kind == MOTECH_PLUGIN_INPUT, "the input plugin is one");
     UI_ScreensPak();
+    Pak_SetClock(still_clock);
     det_matrix(argc, argv, "pak", scenario, (DetReads){.size = true, .rate = false});
     IN_Shutdown();
     InTest_Destroy();

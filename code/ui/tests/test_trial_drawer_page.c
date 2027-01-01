@@ -16,6 +16,7 @@
 #include "ui/screens/bay_view.h"
 #include "../screens/map_preview.h"
 #include "ui/screens/console_page.h"
+#include "ui/screens/console_steel.h"
 #include "ui/screens/trial_drawer.h"
 #include "ui/screens/trial_drawer_page.h"
 #include "ui/ui_screen.h"
@@ -217,8 +218,10 @@ static void check_preview(const Page *page, const struct Map *map) {
     const Said said = said_of(page, right);
     const MwuiRect glass = right ? cells_at(page, (MwuiCells)SIDE_WINDOW_RIGHT_LOWER_CELLS, MWUI_HOLD_RIGHT) : cells_at(page, (MwuiCells)SIDE_WINDOW_LOWER_CELLS, MWUI_HOLD_LEFT);
     Test_Check(says(&said, lines, 4, 1), "the preview says the name, the mode and the goal");
+    const float foot = cells_at(page, (MwuiCells){18, 128, 66, CONSOLE_LOWER_FOOT - 128}, MWUI_HOLD_LEFT).y1;
     for (int i = 0; i < said.count; i++) {
         const float middle = 0.5f * (said.line[i]->rect.y0 + said.line[i]->rect.y1);
+        Test_Check(said.line[i]->rect.y1 < foot, "every line ends over the foot of the opening in the steel");
         Test_Check(within(said.line[i]->rect, glass) && middle > arena->rect.y1, "every line stands under the flight and is whole inside the glass");
         Test_Check(i == 0 || middle - 0.5f * (said.line[i - 1]->rect.y0 + said.line[i - 1]->rect.y1) >= 7.5f * page->cell - 1.0f, "with room to the one before");
     }

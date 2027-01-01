@@ -415,7 +415,8 @@ static void climbs(void) {
     Test_Check(run.floor >= 2 * FLOOR_SEVEN && run.page.number == 2, "the climb reaches the third page");
 }
 
-/** The fog: what is open shows whole, two floors over the highest open room show dim and the rest is hidden, also on the next page. */
+/** The fog: what is open shows whole, two floors over the highest open room show dim and the rest is hidden, also on the next page. A room a
+ * page turn leaves behind unwon is lost, and the floor the run counts never sinks. */
 static void fog_lifts(void) {
     TrialsRun run = climb(1);
     int turns = 0;
@@ -439,7 +440,16 @@ static void fog_lifts(void) {
             }
         }
         const TrialsRoomId won = run.at;
+        const TrialsPage before = run.page;
+        const uint64_t cleared = run.cleared;
+        const int counted = TrialsRun_Counter(&run);
         play(&run, &k_won);
+        Test_Check(TrialsRun_Counter(&run) >= counted && TrialsRun_Counter(&run) >= TrialsRoom_Floor(won), "the counter only rises");
+        for (int i = 0; run.page.number != before.number && i < before.rooms; i++) {
+            const TrialsRoomId id = before.room[i].id;
+            const bool beaten = id == won || (cleared >> (unsigned)TrialsRoom_Cell(id) & 1U) != 0;
+            Test_Check(TrialsRun_Sight(&run, id) == (beaten ? TRIALS_SIGHT_CLEARED : TRIALS_SIGHT_LOST), "a room left behind is won or lost");
+        }
         Test_Check(TrialsRun_Sight(&run, won) == TRIALS_SIGHT_CLEARED, "a won room stays in sight, also below a page turn");
         Test_Check(TrialsRun_Frontier(&run) >= frontier, "the frontier never sinks on the way up");
     }

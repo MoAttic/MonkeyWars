@@ -4,7 +4,7 @@
  * arenas of Create Match. A page lists its places and links as data, wherever it wants them, and gets the nodes of its picture.
  *
  * Everything is drawn from the pictures of the menu archive the mission tree of the cartridge has. Its ways are lines of wire_line.h. A line starts and ends at the edge of its places and
- * its corners meet, whatever the places are. A map holds no state: a page that scrolls moves its places itself, by a MapGlide
+ * its corners meet, whatever the places are. The ways of a climb wind as roots do in place of that (vine_way.h). A map holds no state: a page that scrolls moves its places itself, by a MapGlide
  * (map_glide.h).
  */
 #ifndef UI_SCREENS_MAP_GRAPH_H
@@ -15,6 +15,7 @@
 
 #include "ui/map_glide.h"
 #include "ui/mwui_menu.h"
+#include "ui/screens/vine_way.h"
 #include "ui/screens/wire_line.h"
 
 #ifdef __cplusplus
@@ -56,11 +57,20 @@ typedef struct MapLink {
     MapPoint corner[MAP_CORNERS];
 } MapLink;
 
-/** A map. A link is drawn between two places that are, as dim as the dimmer of them. */
+/** How a link winds. A straight link alone does. */
+typedef struct MapVine {
+    uint32_t seed; /* draws its bends */
+    VineForm form;
+    Vine grown;    /* room for what it grows into, which outlives the nodes */
+} MapVine;
+
+/** A map. A link is drawn between two places that are, as dim as the dimmer of them. One that winds goes from the light of the one to that
+ * of the other. */
 typedef struct MapGraph {
     const MapPlace *place;
     int places;
     const MapLink *link;
+    MapVine *vine; /* one for each link of a map whose ways wind, nullptr for the lines of the cartridge */
     int links;
     float size;    /* how much larger than in the archive the places are, 0 for 1 */
     float line;    /* the width of a line in cells, 0 for that of the archive in this size */
@@ -86,7 +96,8 @@ enum { MAP_PLACE_NODES = 8, MAP_LINK_NODES = WIRE_WAY_NODES(MAP_CORNERS + 2) };
  * @param nodes Room for the nodes, which are valid as long as it is.
  * @param room How many it holds. MAP_PLACE_NODES for each place and MAP_LINK_NODES for each link are always enough.
  * @param pages Receives the pages.
- * @return True for a map that fits, false for one with no room or with a link to a place it does not have, which gets empty pages.
+ * @return True for a map that fits, false for one with no room, with a link to a place it does not have or with a corner in a link that
+ *         winds, which gets empty pages.
  */
 bool MapGraph_Build(const MapGraph *map, MwuiNode *nodes, int room, MwuiNode pages[MAP_PAGES]);
 

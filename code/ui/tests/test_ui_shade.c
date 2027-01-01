@@ -220,6 +220,39 @@ static void check_round_glow(void) {
     free(made);
 }
 
+/** The fog is black and clear round its middle, and it thickens on every side to where it is whole. */
+static void check_fog(void) {
+    uint8_t *made = nullptr;
+    uint32_t w = 0, h = 0;
+    Test_Check(UI_ShadeCompose(UI_SHADE_FOG, &made, &w, &h) == MOTECH_OK && w == (uint32_t)UI_SHADE_FOG_SIDE && h == w, "the fog is a square picture");
+    const float half = 0.5f * (float)w, cells = UI_SHADE_FOG_REACH / half;
+    for (uint32_t i = 0; i < w * h; i++) {
+        const uint8_t *texel = made + 4 * (size_t)i;
+        const float out = cells * hypotf((float)(i % w) + 0.5f - half, (float)(i / w) + 0.5f - half);
+        Test_Check(texel[0] == 0 && texel[1] == 0 && texel[2] == 0, "it is black");
+        Test_Check(out > UI_SHADE_FOG_CLEAR || texel[3] == 0, "it is clear where the climb is");
+        Test_Check(out < UI_SHADE_FOG_WHOLE || (texel[3] > 230 && texel[3] < 245), "and all but black far from there");
+        Test_Check(i % w < w / 2 || i % w + 1 == w || texel[7] >= texel[3], "it thickens on the way out");
+    }
+    free(made);
+}
+
+/** The dot is white and round, whole in its middle and clear in its corners and along its edge. */
+static void check_dot(void) {
+    uint8_t *made = nullptr;
+    uint32_t w = 0, h = 0;
+    Test_Check(UI_ShadeCompose(UI_SHADE_DOT, &made, &w, &h) == MOTECH_OK && w == (uint32_t)UI_SHADE_DOT_SIDE && h == w, "the dot is a square picture");
+    for (uint32_t i = 0; i < w * h; i++) {
+        const uint8_t *texel = made + 4 * (size_t)i;
+        const uint32_t x = i % w, y = i / w;
+        Test_Check(texel[0] == 255 && texel[1] == 255 && texel[2] == 255, "every texel is white");
+        Test_Check((x != 0 && y != 0) || texel[3] == 0, "its edge is clear");
+        Test_Check(texel[3] == made[4 * (size_t)(x * w + y) + 3], "and it is round");
+    }
+    Test_Check(made[4 * (size_t)(w / 2 * w + w / 2) + 3] == 255, "its middle is solid");
+    free(made);
+}
+
 /**
  * Runs the checks of the shades.
  * @return 0 when every check passed.
@@ -233,5 +266,7 @@ int main(void) {
     check_portrait_tile();
     check_glow();
     check_round_glow();
+    check_fog();
+    check_dot();
     return 0;
 }

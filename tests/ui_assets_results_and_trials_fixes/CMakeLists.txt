@@ -9,6 +9,7 @@ add_executable(${name} ${name}.c
     "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/results_screens.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/map_graph.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/screens/vine_way.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_drawer.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/trial_tree.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/ui_screens.c"

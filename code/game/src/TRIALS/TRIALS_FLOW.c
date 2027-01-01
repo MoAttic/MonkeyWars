@@ -24,9 +24,11 @@
 #include "MENU/PAUSELOADOUT.H"
 #include "PORT/ACHIEVEMENTS.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/MUSIC_TRACKS.H"
 #include "PORT/NET_SEAM.H"
 #include "PORT/PLAYER_STORE.H"
 #include "PORT/QUICKMATCH.H"
@@ -66,6 +68,7 @@ enum { REWARD_BASE = 5000, REWARD_NONE = -1, REWARD_LIFE = REWARD_BASE + 1 };
 static TrialsRun s_run;
 static TrialsCampaign s_campaign; /* the Trial of the run */
 static int s_seat[TRIALS_RUN_SEATS]; /* the settings record of each player of the run */
+static int s_best; /* the highest floor an earlier run of the fighter came to on this map, 0 for none */
 
 /** The reward code of the cartridge each weapon has, 0 for none. */
 static const uint8_t k_weapon_codes[TRIALS_WEAPONS] = {
@@ -369,6 +372,17 @@ int TrialsFlow_Enter(void) {
     return TrialsFlow_HasRun(&UI_SelectStateGet()->trial.campaign) ? UI_ScreenOpen(TITLE_OWNER_NEW_GAME) : TrialsFlow_NewRun();
 }
 
+/** Reads the highest floor of the board of the run that starts or goes on. A board changes only as a run ends. */
+static void read_best(void) {
+    TrialsScore board[TRIALS_BOARD_ROWS];
+    const PlayerSave *save = PlayerStore_Save(s_seat[0]);
+    const int rows = save != nullptr ? PlayerSave_Board(save, s_run.provider->key, s_run.seat[0].kit.fighter, board) : 0;
+    s_best = 0;
+    for (int i = 0; i < rows; i++) {
+        s_best = board[i].floor > s_best ? board[i].floor : s_best;
+    }
+}
+
 /**
  * Draws the seed of a new run: the pinned one, else one that no run before had.
  * @return The seed.
@@ -412,6 +426,7 @@ int TrialsFlow_Begin(void) {
         return status;
     }
     s_campaign = *campaign;
+    read_best();
     keep_run();
     return MOTECH_OK;
 }
@@ -450,6 +465,7 @@ int TrialsFlow_Resume(void) {
         s_seat[i] = i;
         seat_fighter(i, number[i], run.seat[i].kit.bot);
     }
+    read_best();
     return UI_ScreenOpen(TRIALS_OWNER_CATALOG);
 }
 
@@ -658,7 +674,8 @@ static int portrait_of(const char *boss) {
  * @param out Receives it.
  */
 static void fill_room(const TrialsRoom *room, uint64_t choices, TrialMapRoom *out) {
-    static const TrialStage stages[] = {[TRIALS_SIGHT_FOG] = TRIAL_STAGE_HIDDEN, [TRIALS_SIGHT_DIM] = TRIAL_STAGE_SHUT,
+    static const TrialStage stages[] = {[TRIALS_SIGHT_FOG] = TRIAL_STAGE_HIDDEN, [TRIALS_SIGHT_LOST] = TRIAL_STAGE_LOST,
+                                        [TRIALS_SIGHT_DIM] = TRIAL_STAGE_SHUT,
                                         [TRIALS_SIGHT_OPEN] = TRIAL_STAGE_PENDING, [TRIALS_SIGHT_CLEARED] = TRIAL_STAGE_FINISHED};
     static const TrialMapLook looks[] = {[TRIALS_MATCH] = TRIAL_MAP_ROOM, [TRIALS_BONUS] = TRIAL_MAP_SIDE_ROOM,
                                          [TRIALS_CHALLENGE] = TRIAL_MAP_ROOM, [TRIALS_BOSS] = TRIAL_MAP_BOSS,
@@ -686,7 +703,8 @@ static void join_strip(TrialMap *map) {
 
     read_strip();
     *map = (TrialMap){.climb = s_run.seed, .frontier = TrialsRun_Frontier(&s_run) - 1, .focus = s_run.at,
-                      .bottom = (first > 0 ? first : 0) * TRIALS_FLOORS};
+                      .bottom = (first > 0 ? first : 0) * TRIALS_FLOORS,
+                      .tally = {.floor = TrialsRun_Counter(&s_run), .best = s_best, .lives = s_run.lives}};
     memset(place, -1, sizeof place);
     for (int i = 0; i < STRIP_PAGES; i++) {
         for (int k = 0; s_strip.there[i] && k < s_strip.page[i].rooms; k++) {
@@ -1114,13 +1132,26 @@ static void show_spoils(void) {
     }
 }
 
-/** Takes the result of the round, credits the players and opens the trial results. */
+/**
+ * Tells whether the room in play has a boss of an endless climb. The map counts on after it, so its fall is the one victory there is.
+ * @return True in a match with such a boss.
+ */
+static bool meets_endless_boss(void) {
+    const TrialsRoom *room = s_run.phase == TRIALS_PHASE_MATCH ? TrialsFlow_Room() : nullptr;
+    return room != nullptr && s_run.provider->endless && TrialsKind_HasBoss(room->kind);
+}
+
+/** Takes the result of the round, credits the players and opens the trial results. A boss of an endless climb falls to the victory song. */
 void TrialsFlow_EndMatch(void) {
     const CGameStatus *counters = &g_gameSettings.counters;
     const TrialsResult result = {.won = counters->humanWon == 1,
                                  .seconds_left = counters->timeLimit > 0.0f ? (int)(counters->timeLimit / CLOCK_TICKS) : 0};
+    const bool victory = result.won && meets_endless_boss(); /* before the page turns */
     if (s_run.phase == TRIALS_PHASE_MATCH) {
         finish_room(&result);
+    }
+    if (victory) {
+        G_MusicPlay(MUSIC_TRACK_VICTORY);
     }
     Achieve_OpenResultsFrontend();
     show_spoils();

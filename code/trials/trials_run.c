@@ -238,8 +238,19 @@ int TrialsRun_Frontier(const TrialsRun *run) {
 }
 
 /**
+ * The floor the run counts up to.
+ * @param run The run.
+ * @return The floor, from 1.
+ */
+int TrialsRun_Counter(const TrialsRun *run) {
+    const int frontier = TrialsRun_Frontier(run);
+    return run->floor > frontier ? run->floor : frontier;
+}
+
+/**
  * Tells how a room shows. The one rule of the fog: what is open or cleared shows whole, the next TRIALS_SIGHT_FLOORS floors
- * over the frontier show dim, so forks and bosses are seen ahead, and the rest is hidden.
+ * over the frontier show dim, so forks and bosses are seen ahead, a room that a page turn left behind unwon is lost, and the
+ * rest is hidden.
  * @param run The run, on its map.
  * @param id A room of the page of the run, of the one before or of a later one.
  * @return Its tier.
@@ -247,7 +258,7 @@ int TrialsRun_Frontier(const TrialsRun *run) {
 TrialsSight TrialsRun_Sight(const TrialsRun *run, TrialsRoomId id) {
     const int ahead = TrialsRoom_Page(id) - run->page.number;
     if (ahead < 0) {
-        return ahead == -1 && (run->passed & bit_of(id)) != 0 ? TRIALS_SIGHT_CLEARED : TRIALS_SIGHT_DIM;
+        return ahead == -1 && (run->passed & bit_of(id)) != 0 ? TRIALS_SIGHT_CLEARED : TRIALS_SIGHT_LOST;
     }
     if (ahead == 0 && (run->cleared & bit_of(id)) != 0) {
         return TRIALS_SIGHT_CLEARED;

@@ -19,6 +19,7 @@
 #include "ui_glass.h"
 #include "ui_mark.h"
 #include "ui_shade.h"
+#include "ui_trail.h"
 
 /**
  * One layer: its scene, whether it holds one, its focus, its run and the screen change queued behind its closing.
@@ -2560,7 +2561,23 @@ static int draw_glow_node(const Paint *paint, const MoTechRendererApi *r, const 
 }
 
 /**
- * Draws a fill node: a sweep, a pane of the rock, a pane of glass, a soft light or a rectangle.
+ * Draws the line that winds through a fill.
+ * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for assets with no dot
+ * @param paint the paint
+ * @param r the r
+ * @param box the solved fill
+ * @param in how much of it is in, 0 to 1
+ */
+static int draw_trail_node(const Paint *paint, const MoTechRendererApi *r, const MwuiBox *box, float in)
+{
+    const MoTechImage *dot = UI_AssetsImage(paint->assets, UI_SHADE_DOT);
+    if (!dot)
+        return MOTECH_ERR_NOT_FOUND;
+    return UI_TrailDraw(r, dot, box, (uint8_t)lroundf((float)node_alpha(box->node) * in));
+}
+
+/**
+ * Draws a fill node: a sweep, a pane of the rock, a pane of glass, a soft light, a line that winds or a rectangle.
  * @return a MoTechStatus
  * @param paint the paint
  * @param r the r
@@ -2575,6 +2592,8 @@ static int draw_fill_node(const Paint *paint, const MoTechRendererApi *r, const 
         return draw_cut_glass(paint, r, box);
     if (box->node->glow > 0.0f)
         return draw_glow_node(paint, r, box, in);
+    if (box->node->trail)
+        return draw_trail_node(paint, r, box, in);
     MwuiNode node = *box->node;
     MwuiBox faded = *box;
     node.alpha = (int)lroundf((float)(node_alpha(&node)) * in);

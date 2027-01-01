@@ -236,6 +236,12 @@ void G_MusicPlay(uint32_t track) {
     song_ask((Song){.track = track, .loops = same && s_music.asked.loops});
 }
 
+void G_MusicStep(void) {
+    if (s_music.asked.track == MUSIC_TRACK_VICTORY && !s_music.options && S_MusicOver()) {
+        G_MusicPlay(MUSIC_TRACK_MENU);
+    }
+}
+
 void G_MusicCut(void) {
     s_music.asked = (Song){};
     s_music.retaliates = false;

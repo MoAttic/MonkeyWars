@@ -142,6 +142,20 @@ typedef struct {
     float top, bottom, rows;
 } MwuiSoft;
 
+/* A point of a line that winds: where it is in cells from the upper left corner of its node, half the width of the line there and its
+ * light, 0 to 1. One that starts begins a strand of its own and is not joined to the point before it. */
+typedef struct {
+    float x, y;
+    float half, light;
+    bool starts;
+} MwuiTrailPoint;
+
+/* A line that winds (ui_trail.h), which may have several strands. Its points outlive the node. */
+typedef struct {
+    const MwuiTrailPoint *point;
+    int points;
+} MwuiTrail;
+
 /* What a row counts as when it is pressed or turned, for the sound of its page. KIND goes by its kind: a choice or a tab
  * selector turns both ways, a slider is quiet, the button on a strap is the strap and any other row counts as nothing. */
 typedef enum {
@@ -231,6 +245,7 @@ struct MwuiNode {
                              and -1 from clear at the top to its alpha at the bottom */
     float glow;           /* a fill: above 0 draws the soft yellow light behind a picture or an arrow, which fades over so many cells
                              inside every edge of the box */
+    const MwuiTrail *trail; /* a fill: the line that winds through its box in its rgb, NULL for none */
     float glass;          /* a fill: above 0 draws a pane of the glass of the menus whose four corners are cut at an angle by so many cells */
     int gold;             /* a fill: 1 draws it in the gold of the archive's lines and boxes, 0 in the fade color */
     uint32_t rgb;         /* a fill: its own colour as 0xRRGGBB in place of the two above, 0 for none. An image: the colour its

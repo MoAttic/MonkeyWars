@@ -133,6 +133,9 @@ void G_MusicCut(void);
  */
 int G_MusicArena(uint32_t track);
 
+/** Brings the menu music back once the victory song has played to its end. Every tick calls it. Any other song ends in silence. */
+void G_MusicStep(void);
+
 /** Plays the menu music over the results of a finished round. A retaliation that still runs gives nothing back. */
 void G_MusicRoundEnd(void);
 

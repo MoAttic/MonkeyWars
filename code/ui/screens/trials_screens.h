@@ -109,6 +109,7 @@ TrialsNotice G_TrialsNotice(void);
 /** How a stage stands on the mission tree, dimmest first. */
 typedef enum TrialStage {
     TRIAL_STAGE_HIDDEN = 0, /* the character never meets it, or the fog of a run lies over it: it is not drawn */
+    TRIAL_STAGE_LOST,       /* a room of a run that was left behind: dim, and every link to it is broken */
     TRIAL_STAGE_SHUT,       /* drawn and not open yet */
     TRIAL_STAGE_PENDING,    /* open and not finished */
     TRIAL_STAGE_FINISHED

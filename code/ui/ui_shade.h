@@ -2,7 +2,8 @@
 /**
  * @module The pictures of the wide menu pages that no archive picture holds, made at load: the veil that covers the glass and
  * the empty squares beside the portrait grid, the steel tab beside a grid that scrolls sideways, the grey tile behind the portrait of
- * a pack character, and the soft glow behind the icon under the cursor or the pointer.
+ * a pack character, the soft glow behind the icon under the cursor or the pointer, the fog over the map of a climb and the dot its ways
+ * are drawn with.
  */
 #ifndef UI_SHADE_H
 #define UI_SHADE_H
@@ -35,13 +36,17 @@
 /** The image key of the same light behind a round picture: it is whole up to UI_SHADE_ROUND_WHOLE of its radius and clears evenly all
  * round from there to its edge. */
 #define UI_SHADE_GLOW_ROUND "shade/glow/round"
+/** The image key of the fog over a map: black that clears round its middle. */
+#define UI_SHADE_FOG "shade/fog"
+/** The image key of a white round dot with a soft edge, which is drawn in the colour of what it is a part of (ui_trail.h). */
+#define UI_SHADE_DOT "shade/dot"
 /** All the keys above, the shades an asset set holds from its creation. */
 #define UI_SHADE_KEYS                                                                                                   \
     {UI_SHADE_VEIL_LEFT,        UI_SHADE_VEIL_RIGHT,        UI_SHADE_TAB_LEFT,            UI_SHADE_TAB_RIGHT,            \
      UI_SHADE_TAB_LIT_LEFT,     UI_SHADE_TAB_LIT_RIGHT,     UI_SHADE_TAB_NARROW_LEFT,     UI_SHADE_TAB_NARROW_RIGHT,     \
      UI_SHADE_TAB_NARROW_LIT_LEFT, UI_SHADE_TAB_NARROW_LIT_RIGHT, UI_SHADE_PORTRAIT,       UI_SHADE_TAB_UP,              \
      UI_SHADE_TAB_DOWN,            UI_SHADE_TAB_LIT_UP,           UI_SHADE_TAB_LIT_DOWN,   UI_SHADE_GLOW,                \
-     UI_SHADE_GLOW_ROUND}
+     UI_SHADE_GLOW_ROUND,          UI_SHADE_FOG,                  UI_SHADE_DOT}
 
 /** The size of a tab in cells of the menu grid, and the width of the narrow one, which is as high. */
 constexpr int UI_SHADE_TAB_WIDE = 11, UI_SHADE_TAB_HIGH = 38, UI_SHADE_TAB_NARROW = 8;
@@ -58,6 +63,12 @@ constexpr int UI_SHADE_GLOW_SIDE = 34, UI_SHADE_GLOW_FADE = 16, UI_SHADE_GLOW_RE
 /** The side of the picture of the round glow in texels, and the share of its radius up to which it is whole. */
 constexpr int UI_SHADE_ROUND_SIDE = 44;
 static constexpr float UI_SHADE_ROUND_WHOLE = 0.58f;
+/** The side of the picture of the fog in texels and how far it reaches from its middle in cells of the menu grid, past the edge of the
+ * widest window. The cells up to which it is clear, those from which it is whole, and its alpha there. */
+constexpr int UI_SHADE_FOG_SIDE = 256;
+static constexpr float UI_SHADE_FOG_REACH = 500.0f, UI_SHADE_FOG_CLEAR = 34.0f, UI_SHADE_FOG_WHOLE = 112.0f, UI_SHADE_FOG_ALPHA = 0.93f;
+/** The side of the picture of the dot in texels. Its round part ends one texel inside every edge. */
+constexpr int UI_SHADE_DOT_SIDE = 16;
 
 /**
  * Gives how far the veil covers what lies under it.

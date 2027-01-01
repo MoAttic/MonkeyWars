@@ -53,6 +53,7 @@
 #include "game/include/CAMERA/CAMERA_LENS.H"
 #include "game/include/PORT/CHEATS.H"
 #include "game/include/PORT/FIGHTER_BODY.H"
+#include "game/include/PORT/GAME_AUDIO.H"
 #include "game/include/PORT/GAME_FAIL.H"
 #include "game/include/PORT/LOAD_SOURCE.H"
 #include "game/include/PORT/MENU_SEAM.H"
@@ -2413,6 +2414,7 @@ static void game_tick(void *self, double fixed_dt) {
     game_inner->tick(self, fixed_dt);
     G_PauseWorldHidden(UI_ScreenHidesWorld()); /* after the tick, which opens and closes the pages */
     S_EventsUpdate(); /* the tick moved the cameras and the sounds */
+    G_MusicStep();
     const int status = UI_ScreenStep(fixed_dt, menu_cue_play);
     if (status != MOTECH_OK)
         (void)fprintf(stderr, "tick: the menus were refused: %s\n", motech_status_name(status));

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The map of The Netherscape as a player sees it, for one fighter and for two in every shape of window: wide fighters with no rack,
+ * @module The map of The Netherscape as a player sees it, for one fighter and for two in every shape of window: the floor, the best floor and the
+ * lives over the map, fog away from the open rooms, wide fighters with no rack,
  * no bar under the map, a strap that says LOADOUT or HIDE, and a drawer with the stage above and the list below that ends flush with the
  * steel. The real page is built and laid out, and read by its words and its pixels alone. The registry and the game are faked.
  *
@@ -20,6 +21,7 @@
 #include "ui/screens/console_page.h"
 #include "ui/screens/trial_drawer.h"
 #include "ui/ui_screen.h"
+#include "ui/ui_shade.h"
 
 /** The shapes of window: 4:3, slim, 16:10, 16:9, 21:9, an odd one and 20:9. */
 static const float k_windows[][2] = {{1440, 1080}, {1080, 1920}, {1920, 1200}, {1920, 1080}, {2560, 1080}, {3344, 2074}, {2400, 1080}};
@@ -256,6 +258,60 @@ static void check_drawer(void) {
     }
 }
 
+/** The heading counts the floor at the left and the best floor and the lives at the right, over the map and clear of each other and of the steel.
+ * The two at the right make room while a part of the drawer shows. */
+static void check_heading(int fighters, bool out) {
+    const MwuiRect left = cells_at((MwuiCells){104, 5, 50, 13}, MWUI_HOLD_LEFT), right = cells_at((MwuiCells){140, 5, 118, 13}, MWUI_HOLD_RIGHT);
+    const MwuiRect page = {0.0f, 0.0f, s_laid.w, s_laid.h};
+    const MwuiBox *floor = words_in("FLOOR 2", left), *best = words_in("BEST 24", right);
+    const MwuiBox *lives = words_in(fighters == 2 ? "TEAM LIVES 3" : "LIVES 3", right);
+    expect(floor != nullptr, "the floor stands at the left over the map");
+    if (out) {
+        expect(words_in("BEST 24", page) == nullptr && words_in("LIVES 3", page) == nullptr && words_in("TEAM LIVES 3", page) == nullptr,
+               "no count lies over the drawer");
+        return;
+    }
+    expect(lives != nullptr && best != nullptr, "the lives and the best floor stand at the right");
+    expect(words_in(fighters == 2 ? "LIVES 3" : "TEAM LIVES 3", page) == nullptr, "two players share their lives, and the words say so");
+    if (floor == nullptr || lives == nullptr || best == nullptr) {
+        return;
+    }
+    const float edge = cells_at((MwuiCells){TRIAL_DRAWER_REST, 0, 1, 1}, MWUI_HOLD_RIGHT).x0, glass = cells_at((MwuiCells){0, 18, 1, 1}, MWUI_HOLD_LEFT).y0;
+    expect(lives->rect.x1 <= edge + 1.0f && best->rect.x1 < lives->rect.x0 && floor->rect.x1 < best->rect.x0, "each has a place of its own, clear of the steel");
+    expect(lives->rect.y1 <= glass + 1.0f && fabsf(lives->rect.y0 - floor->rect.y0) <= 1.0f, "in one line over the glass");
+    expect(lives->node->bank != best->node->bank && lives->node->bank == floor->node->bank, "the best floor is gold beside white counts");
+}
+
+/** The fog lies over the whole glass and under every way and room, and it is clear round the open rooms. */
+static void check_fog(void) {
+    const MwuiRect glass = {cells_at((MwuiCells){90, 18, 1, 1}, MWUI_HOLD_LEFT).x0, cells_at((MwuiCells){90, 18, 1, 1}, MWUI_HOLD_LEFT).y0,
+                            cells_at((MwuiCells){269, 0, 1, 1}, MWUI_HOLD_RIGHT).x1, cells_at((MwuiCells){90, 201, 1, 1}, MWUI_HOLD_LEFT).y1};
+    int fog = -1, ways = 0, first = s_laid.count;
+    for (int i = 0; i < s_laid.count; i++) {
+        const MwuiNode *node = s_laid.boxes[i].node;
+        if (node->kind == MWUI_IMAGE && strcmp(node->text_key, UI_SHADE_FOG) == 0) {
+            expect(fog < 0, "one fog lies there");
+            fog = i;
+        }
+        if (node->trail != nullptr) {
+            ways++;
+            first = i < first ? i : first;
+        }
+    }
+    expect(fog >= 0 && ways == 4 && fog < first, "the fog lies under the four ways, which wind");
+    if (fog < 0) {
+        return;
+    }
+    const MwuiNode *node = s_laid.boxes[fog].node;
+    expect(same(s_laid.boxes[fog].rect, glass), "it covers the glass from end to end");
+    expect(node->part.x >= 0.0f && node->part.y >= 0.0f && node->part.x + node->part.w <= (float)UI_SHADE_FOG_SIDE &&
+               node->part.y + node->part.h <= (float)UI_SHADE_FOG_SIDE,
+           "with a part of its picture");
+    expect(fabsf(node->part.w / node->cells.w - node->part.h / node->cells.h) < 0.001f, "that keeps its shape");
+    const float middle = (0.5f * (float)UI_SHADE_FOG_SIDE - node->part.y) * node->cells.h / node->part.h + node->cells.y;
+    expect(fabsf(middle - 156.0f) < 1.0f, "and is clear at the floor of the open rooms");
+}
+
 /** Draws an item of a grid as one box. */
 static int draw_one(void *user, int item, MwuiCells at, MwuiNode *out) {
     (void)user, (void)item;
@@ -296,6 +352,8 @@ int main(void) {
         check_no_bar();
         check_strap(false);
         check_edge();
+        check_heading(fighters, false);
+        check_fog();
         TrialDrawer_Show(TRIAL_DRAWER_LIST);
         rest(window, fighters);
         check_fighters(fighters);
@@ -303,6 +361,8 @@ int main(void) {
         check_no_bar();
         check_strap(true);
         check_drawer();
+        check_heading(fighters, true);
+        check_fog();
         TrialDrawer_Hide();
         rest(window, fighters);
         check_strap(false);

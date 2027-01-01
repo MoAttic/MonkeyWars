@@ -31,7 +31,7 @@ constexpr int TRIALS_TEXT_SIZE = 64;
 
 /* ---- the mission tree, owners 10 and 15 -------------------------------------------------------------------------- */
 
-/** The heading over the map. Words lie over every picture of a page, so it ends short of the drawer in every window and shrinks to its
+/** The heading over the mission tree. Words lie over every picture of a page, so it ends short of the drawer in every window and shrinks to its
  * room. */
 static const MwuiNode k_tree_words[] = {
     {.kind = MWUI_LABEL, .text_key = "trials.heading", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_LEFT,
@@ -41,6 +41,7 @@ static const MwuiNode k_tree_words[] = {
 /** The pages of the tree screen from back to front. The map glides under the left console, so it comes before it. */
 enum {
     TREE_GLASS,
+    TREE_FOG, /* of a run alone, over the glass and under its map */
     TREE_FIRST,
     TREE_BLACK = TREE_FIRST + TRIAL_TREE_PAGES, /* what is behind the windows of the left console */
     TREE_STEEL,
@@ -177,9 +178,11 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     pages[TREE_PREVIEW] = pair ? (MwuiNode){.kind = MWUI_PAGE} : MapPreview_Build(&preview);
     pages[TREE_SHIELD] = build_shield();
     int page = TREE_DRAWER;
-    pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
+    pages[TREE_WORDS] = catalog.map != nullptr ? TrialMap_Heading(&catalog.map->tally, catalog.fighters)
+                                               : (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
     pages[TREE_STRAP] = build_strap(catalog.map != nullptr);
     const int stage = build_stages(&catalog, &pages[TREE_FIRST]);
+    pages[TREE_FOG] = catalog.map != nullptr ? TrialMap_Fog() : (MwuiNode){.kind = MWUI_PAGE};
     *focus_id = cursor_row(stage, *focus_id);
     if (TrialDrawer_Shows()) {
         TrialDrawerPage_Build(stage, &preview, &pages[page]);

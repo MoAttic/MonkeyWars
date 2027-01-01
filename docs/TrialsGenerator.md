@@ -124,4 +124,5 @@ in a challenge. A mini-boss is one step harder than its bots. A boss match is lo
 ## The fog
 
 `TrialsRun_Sight` holds the one rule of the fog. A room that is open or cleared shows whole. The two floors over the highest open
-room show dim, so forks and bosses are seen ahead. Everything over them is hidden.
+room show dim, so forks and bosses are seen ahead. Everything over them is hidden. A page turn closes the rooms left behind, so one that
+was not won is lost and the map draws every link to it broken.

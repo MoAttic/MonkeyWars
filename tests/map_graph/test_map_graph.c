@@ -211,6 +211,33 @@ static void check_pane(void) {
     Test_Check(!(rows[0].cells.w > 0.0f) && near(rows[0].cells.y, 30) && rows[1].cells.w > 0.0f && rows[1].wheels, "the one behind the end has no area");
 }
 
+/** The ways of a climb wind in place of the lines of the cartridge, one node each, in the light of both their ends. A way between two places
+ * that touch is none, and a corner is refused. */
+static void check_vines(void) {
+    const MapPlace places[] = {{.at = {50, 50}, .look = MAP_LOOK_RING, .alpha = MAP_ALPHA_DONE},
+                               {.at = {100, 90}, .look = MAP_LOOK_WIDE_RING, .alpha = MAP_ALPHA_SHUT},
+                               {.at = {56, 50}, .look = MAP_LOOK_RING, .alpha = MAP_ALPHA_DONE},
+                               {.at = {50, 120}, .look = MAP_LOOK_RING, .alpha = 0}};
+    static const MapLink links[] = {{.from = 0, .to = 1}, {.from = 0, .to = 2}, {.from = 0, .to = 3}, {.from = 1, .to = 0}};
+    static MapVine vines[4] = {{.seed = 1}, {.seed = 2}, {.seed = 3}, {.seed = 4, .form = VINE_TORN}};
+    const MwuiSoft pane = {.top = 10, .bottom = 190, .rows = 8};
+    Test_Check(build(&(MapGraph){.place = places, .places = 4, .link = links, .vine = vines, .links = 4, .pane = pane, .left = 5.0f}), "the map builds");
+    Test_Check(s_pages[MAP_PAGE_LINKS].child_count == 2, "each way is one node, and none leads to a dark or a touching place");
+    for (int i = 0; i < 2; i++) {
+        const MwuiNode *way = &s_pages[MAP_PAGE_LINKS].children[i];
+        Test_Check(way->kind == MWUI_FILL && way->trail == &vines[i == 0 ? 0 : 3].grown.trail && way->rgb != 0 && way->soft.rows == 8.0f,
+                   "it winds and clears with the pane");
+        Test_Check(way->cells.x < 53 - 5 && way->cells.x + way->cells.w > 92 - 5 && way->cells.w < 60, "between the edges of its places, as far to the left as the map");
+    }
+    const MwuiTrail *whole = s_pages[MAP_PAGE_LINKS].children[0].trail, *torn = s_pages[MAP_PAGE_LINKS].children[1].trail;
+    Test_Check(whole->point[0].light > whole->point[whole->points - 1].light && torn->point[0].light < torn->point[torn->points - 1].light,
+               "its light is that of the place it is at");
+    static const MapLink bent = {.from = 0, .to = 1, .corners = 1, .corner = {{50, 90}}};
+    Test_Check(!build(&(MapGraph){.place = places, .places = 2, .link = &bent, .vine = vines, .links = 1}), "a way that winds has no corner");
+    Test_Check(build(&(MapGraph){.place = places, .places = 2, .link = &bent, .links = 1}) && s_pages[MAP_PAGE_LINKS].children[0].trail == nullptr,
+               "and a line of the cartridge stays a picture of it");
+}
+
 /** A map past its room and a way to a place it does not have give empty pages. */
 static void check_refusals(void) {
     const MapPlace place = {.at = {50, 50}, .look = MAP_LOOK_RING, .alpha = MAP_ALPHA_OPEN, .row = 1};
@@ -251,6 +278,7 @@ int main(void) {
     check_stub();
     check_dark();
     check_pane();
+    check_vines();
     check_refusals();
     check_glide();
     return 0;

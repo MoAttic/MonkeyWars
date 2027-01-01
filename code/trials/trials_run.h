@@ -129,7 +129,8 @@ uint64_t TrialsRun_Choices(const TrialsRun *run);
 /** How a room shows on the map, dimmest first. */
 typedef enum TrialsSight {
     TRIALS_SIGHT_FOG,     /* past the edge of the fog: not drawn */
-    TRIALS_SIGHT_DIM,     /* ahead, or left behind shut */
+    TRIALS_SIGHT_LOST,    /* left behind before it was won: its links are broken and nobody can go back */
+    TRIALS_SIGHT_DIM,     /* ahead */
     TRIALS_SIGHT_OPEN,    /* it takes the cursor */
     TRIALS_SIGHT_CLEARED
 } TrialsSight;
@@ -139,9 +140,13 @@ enum { TRIALS_SIGHT_FLOORS = 2 };
 /** The frontier of the climb: the highest floor with a room that takes the cursor, from 1. */
 int TrialsRun_Frontier(const TrialsRun *run);
 
+/** The floor the run counts up to, from 1: the frontier, or the highest floor of a won room where a dead end lies over it. It never
+ * sinks, and a climb has no last one. */
+int TrialsRun_Counter(const TrialsRun *run);
+
 /**
  * Tells how a room shows. The one rule of the fog: what is open or cleared shows whole, the next TRIALS_SIGHT_FLOORS floors over the
- * frontier show dim, so forks and bosses are seen ahead, and the rest is hidden.
+ * frontier show dim, so forks and bosses are seen ahead, a room that a page turn left behind unwon is lost, and the rest is hidden.
  * @param run The run, on its map.
  * @param id A room of the page of the run, of the one before or of a later one.
  * @return Its tier.

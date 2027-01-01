@@ -870,6 +870,17 @@ static int glide(TrialMap *map, MwuiNode pages[TRIAL_MAP_PAGES], float *y, int n
     return ticks;
 }
 
+/* The highest cell a way reaches with its root, which comes last in its strands. */
+static float last_row(const MwuiNode *way) {
+    const MwuiTrail *trail = way->trail;
+    return way->cells.y + trail->point[trail->points - 1].y;
+}
+
+/* The row of a room with the camera on the lowest floor. A room stands off it by 4 cells at most. */
+static float room_y(const TrialMap *map, int room) {
+    return 186.0f - 30.0f * (float)map->room[room].floor;
+}
+
 /* The map of a run: a strip of floors whose camera and fog glide up with the climb. */
 static void run_map(void) {
     static MwuiNode pages[TRIAL_MAP_PAGES];
@@ -888,8 +899,9 @@ static void run_map(void) {
     check(pages[1].children[0].alpha == MAP_ALPHA_OPEN && pages[1].children[2].alpha == MAP_ALPHA_SHUT &&
               strcmp(pages[1].children[2].text_key, "0035") == 0,
           "the open room is bright, and the boss ahead is dim behind its portrait");
-    check(pages[0].child_count == 3 && pages[0].children[0].part.w > 0.0f && pages[0].children[0].alpha == MAP_ALPHA_SHUT,
-          "links run on a slant, and the one into the fog ends in it");
+    check(pages[0].child_count == 3 && pages[0].children[0].trail && pages[0].children[2].trail, "links wind, and one leads into the fog");
+    const float fogged = last_row(&pages[0].children[2]), whole = last_row(&pages[0].children[1]);
+    check(fogged > room_y(&map, 3) + 4.0f && whole < room_y(&map, 2) + 11.0f, "it gives out before the room it hides, and the others meet theirs");
     check(pages[0].children[2].soft.top > 19.0f && pages[0].children[2].soft.rows > 0.0f, "the edge of the fog clears softly");
     g_ticked = 0;
     check(TrialMap_Step(MENU_STEP) == MOTECH_OK && g_ticked == 0, "a map that stands draws nothing anew");
@@ -953,6 +965,21 @@ static void run_map(void) {
     (void)TrialMap_Build(&map, pages);
     check(pages[1].child_count > 0 && pages[1].children[0].soft.top == 19.0f && pages[1].children[0].soft.bottom == 201.0f,
           "the strip has the whole glass, for one fighter and for two");
+    /* A room left behind breaks each way that touches it, and no other one. */
+    map.room[1].stage = TRIAL_STAGE_LOST;
+    (void)TrialMap_Build(&map, pages);
+    int torn = 0, sound = 0;
+    for (int i = 0; i < pages[0].child_count; ++i) {
+        const MwuiTrail *trail = pages[0].children[i].trail;
+        bool gap = false; /* a splinter starts where the way breaks off */
+        for (int k = 1; k < trail->points; ++k) {
+            const MwuiTrailPoint *at = &trail->point[k];
+            gap = gap || (at->starts && at->x == at[-1].x && at->y == at[-1].y);
+        }
+        torn += gap;
+        sound += !gap;
+    }
+    check(torn == 2 && sound == pages[0].child_count - 2, "both links of a lost room are broken");
     map.climb = 8;
     map.frontier = map.focus = 0;
     for (int i = 0; i < 8; ++i) map.room[i].stage = i == 0 ? TRIAL_STAGE_PENDING : i < 3 ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;

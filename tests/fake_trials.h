@@ -38,7 +38,7 @@ TrialsNotice G_TrialsNotice(void) {
 /** Gives the map of a run whose first room is won: two open rooms over it, the cursor on the left one, and a shut one over both. */
 [[maybe_unused]] static const TrialMap *fake_run_map(void) {
     static const TrialMap map = {
-        .climb = 1, .frontier = 1, .focus = 2, .rooms = 4, .links = 4,
+        .climb = 1, .frontier = 1, .focus = 2, .tally = {.floor = 2, .best = 24, .lives = 3}, .rooms = 4, .links = 4,
         .room = {{.number = 1, .floor = 0, .column = 1, .stage = TRIAL_STAGE_FINISHED, .next = {-1, -1, -1, -1}},
                  {.number = 2, .floor = 1, .column = 0, .stage = TRIAL_STAGE_PENDING, .next = {3, -1, -1, -1}},
                  {.number = 3, .floor = 1, .column = 2, .stage = TRIAL_STAGE_PENDING, .next = {-1, 2, -1, -1}},

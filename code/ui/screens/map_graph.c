@@ -87,6 +87,34 @@ static bool points_of(const Drawing *draw, const MapLink *link, MapPoint point[M
     return turns || ahead > 0.0f;
 }
 
+/** The colour of a way that winds, which is that of the rings of the archive in full light, and the light of one with none left. */
+static constexpr uint32_t VINE_RGB = 0xF29800;
+static constexpr float VINE_DIM = 0.25f;
+
+/** Gives the light of a way that winds where it meets a place. */
+static float vine_light(const MapPlace *place) {
+    return VINE_DIM + (1.0f - VINE_DIM) * fminf((float)place->alpha / (float)MAP_ALPHA_DONE, 1.0f);
+}
+
+/** Adds a link that winds. It is solid, so its dots do not show where they lie over each other, and its light is in its colour. */
+static void add_vine(Drawing *draw, const MapLink *link, MapVine *vine) {
+    const MapPlace *from = &draw->map->place[link->from], *to = &draw->map->place[link->to];
+    MapPoint point[MAP_CORNERS + 2];
+    const bool dark = from->alpha == 0 || to->alpha == 0;
+    if (dark || !points_of(draw, link, point)) {
+        return;
+    }
+    const VineWay way = {.from = point[0], .to = point[1], .seed = vine->seed, .form = vine->form, .light_from = vine_light(from),
+                         .light_to = vine_light(to)};
+    const float top = fminf(way.from.y, way.to.y) - VINE_REACH, foot = fmaxf(way.from.y, way.to.y) + VINE_REACH;
+    if (!WirePen_Shows(&draw->pen, top, foot)) {
+        return;
+    }
+    Vine_Grow(&way, &vine->grown);
+    WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_FILL, .trail = &vine->grown.trail, .rgb = VINE_RGB, .cells = vine->grown.box,
+                                       .soft = draw->map->pane});
+}
+
 /** Adds the lines of a link and its caps. */
 static void add_link(Drawing *draw, const MapLink *link) {
     const MapPlace *from = &draw->map->place[link->from], *to = &draw->map->place[link->to];
@@ -228,7 +256,7 @@ static bool links_known(const MapGraph *map) {
     for (int i = 0; i < map->links; i++) {
         const MapLink *link = &map->link[i];
         const bool from = link->from >= 0 && link->from < map->places, to = link->to >= 0 && link->to < map->places;
-        const bool bent = link->corners >= 0 && link->corners <= MAP_CORNERS;
+        const bool bent = link->corners >= 0 && link->corners <= (map->vine != nullptr ? 0 : MAP_CORNERS);
         if (!from || !to || !bent) {
             return false;
         }
@@ -251,7 +279,11 @@ bool MapGraph_Build(const MapGraph *map, MwuiNode *nodes, int room, MwuiNode pag
     for (int page = 0; page < MAP_PAGES; page++) {
         const int first = draw.pen.count;
         for (int i = 0; known && page == MAP_PAGE_LINKS && i < map->links; i++) {
-            add_link(&draw, &map->link[i]);
+            if (map->vine != nullptr) {
+                add_vine(&draw, &map->link[i], &map->vine[i]);
+            } else {
+                add_link(&draw, &map->link[i]);
+            }
         }
         for (int i = 0; known && page != MAP_PAGE_LINKS && i < map->places; i++) {
             place_parts[page](&draw, &map->place[i]);

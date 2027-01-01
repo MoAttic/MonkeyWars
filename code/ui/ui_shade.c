@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The veil of character select, the tab of a grid that scrolls, the tile behind a portrait and the glow of an icon.
+ * @module The veil of character select, the tab of a grid that scrolls, the tile behind a portrait, the glow of an icon, the fog of a map
+ * and the dot of its ways.
  */
 #include <math.h>
 #include <stdlib.h>
@@ -295,16 +296,67 @@ static int compose_round_glow(uint8_t **rgba) {
     return MOTECH_OK;
 }
 
-int UI_ShadeCompose(const char *key, uint8_t **rgba, uint32_t *width, uint32_t *height) {
-    if (strcmp(key, UI_SHADE_GLOW_ROUND) == 0) {
-        *width = (uint32_t)UI_SHADE_ROUND_SIDE;
-        *height = (uint32_t)UI_SHADE_ROUND_SIDE;
-        return compose_round_glow(rgba);
+/* ---- the map of a climb --------------------------------------------------------------------------------------------------- */
+
+/**
+ * Makes the fog: clear round its middle, and from there it thickens evenly on every side.
+ * @param rgba Receives the pixels, which the caller frees.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int compose_fog(uint8_t **rgba) {
+    constexpr int SIDE = UI_SHADE_FOG_SIDE;
+    static constexpr float HALF = 0.5f * (float)SIDE, CELLS = UI_SHADE_FOG_REACH / HALF;
+    uint8_t *pixels = calloc((size_t)SIDE * (size_t)SIDE, 4);
+    if (!pixels) {
+        return MOTECH_ERR_NOMEM;
     }
-    if (strcmp(key, UI_SHADE_GLOW) == 0) {
-        *width = (uint32_t)UI_SHADE_GLOW_SIDE;
-        *height = (uint32_t)UI_SHADE_GLOW_SIDE;
-        return compose_glow(rgba);
+    for (int i = 0; i < SIDE * SIDE; i++) {
+        const float out = CELLS * Com_Diagonal((float)(i % SIDE) + 0.5f - HALF, (float)(i / SIDE) + 0.5f - HALF);
+        const float in = unit((out - UI_SHADE_FOG_CLEAR) / (UI_SHADE_FOG_WHOLE - UI_SHADE_FOG_CLEAR));
+        put(pixels + 4 * (size_t)i, (Colour){0.0f, 0.0f, 0.0f}, 1.0f, UI_SHADE_FOG_ALPHA * Com_Smoothstep(in));
+    }
+    *rgba = pixels;
+    return MOTECH_OK;
+}
+
+/**
+ * Makes the dot. A clear texel is white too, so the filter blends no other colour into its edge.
+ * @param rgba Receives the pixels, which the caller frees.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int compose_dot(uint8_t **rgba) {
+    constexpr int SIDE = UI_SHADE_DOT_SIDE;
+    static constexpr float HALF = 0.5f * (float)SIDE;
+    uint8_t *pixels = calloc((size_t)SIDE * (size_t)SIDE, 4);
+    if (!pixels) {
+        return MOTECH_ERR_NOMEM;
+    }
+    for (int i = 0; i < SIDE * SIDE; i++) {
+        const float out = Com_Diagonal((float)(i % SIDE) + 0.5f - HALF, (float)(i / SIDE) + 0.5f - HALF);
+        put(pixels + 4 * (size_t)i, (Colour){255.0f, 255.0f, 255.0f}, 1.0f, inside(out - (HALF - 1.0f)));
+    }
+    *rgba = pixels;
+    return MOTECH_OK;
+}
+
+/** A square picture with a function of its own. */
+typedef struct Square {
+    const char *key;
+    int side;
+    int (*compose)(uint8_t **rgba);
+} Square;
+
+static const Square k_squares[] = {{UI_SHADE_GLOW_ROUND, UI_SHADE_ROUND_SIDE, compose_round_glow},
+                                   {UI_SHADE_GLOW, UI_SHADE_GLOW_SIDE, compose_glow},
+                                   {UI_SHADE_FOG, UI_SHADE_FOG_SIDE, compose_fog},
+                                   {UI_SHADE_DOT, UI_SHADE_DOT_SIDE, compose_dot}};
+
+int UI_ShadeCompose(const char *key, uint8_t **rgba, uint32_t *width, uint32_t *height) {
+    for (size_t i = 0; i < sizeof k_squares / sizeof k_squares[0]; i++) {
+        if (strcmp(key, k_squares[i].key) == 0) {
+            *width = *height = (uint32_t)k_squares[i].side;
+            return k_squares[i].compose(rgba);
+        }
     }
     if (strcmp(key, UI_SHADE_PORTRAIT) == 0) {
         *width = (uint32_t)UI_SHADE_PORTRAIT_WIDE;

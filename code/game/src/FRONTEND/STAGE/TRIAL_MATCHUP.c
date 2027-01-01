@@ -56,7 +56,8 @@ void Matchup_Leave(void) {
 
 /** Tells whether a seat is a person or the bot chosen for Player 2, who both have a number. */
 static bool is_player(const Shared_PlayerSettingsRecord *record) {
-    return record->locked == 0 || (Seat_IsTrialPartner(record) && record->partner == PARTNER_CHOSEN);
+    const bool chosen = Seat_IsTrialPartner(record) && record->partner == PARTNER_CHOSEN;
+    return record->locked == 0 || chosen;
 }
 
 /** Finds the side of a taken seat. A mate who is no partner is one only in a match with teams. */

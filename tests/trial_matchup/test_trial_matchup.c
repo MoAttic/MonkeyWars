@@ -56,7 +56,7 @@ struct Model *Scene_FindActorDefinition(void *world, s32 kind, s32 character) {
 }
 void Scene_CopyLevelName(void *world, s32 level, void *name, s32 capacity) {
     (void)world;
-    (void)snprintf(name, (size_t)capacity, "level %d", (int)level);
+    Test_Text(name, (size_t)capacity, "level %d", (int)level);
 }
 int UI_ScreenOpen(int owner) { return (void)owner, MOTECH_OK; }
 int UI_ScreenClose(int owner) { return (void)owner, MOTECH_OK; }
@@ -160,7 +160,7 @@ static void check_drawn_rivals(void) {
         char seed[16];
         const bool pinned = round % 2 != 0, bot = round % 4 >= 2;
         Com_RngReseed((uint64_t)round + 1);
-        (void)snprintf(seed, sizeof seed, "%d", pinned ? 1000 + round : 0);
+        Test_Text(seed, sizeof seed, "%d", pinned ? 1000 + round : 0);
         pin(seed);
         choose(2, BLOOD_LUST, 2, bot);
         before = g_gameSettings;
@@ -250,7 +250,7 @@ static void check_rooms(void) {
         TrialMatchup shown;
         char seed[16];
         const int players = 1 + round % 2;
-        (void)snprintf(seed, sizeof seed, "%d", 100 + round);
+        Test_Text(seed, sizeof seed, "%d", 100 + round);
         pin(seed);
         choose(PLAY_MODE_TRIALS_GRAPH, BLOOD_LUST, players, false);
         UI_SelectStateGet()->trial.campaign = (TrialsCampaign){.graph = TRIALS_ENDLESS_KEY};

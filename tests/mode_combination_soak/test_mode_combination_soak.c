@@ -6,6 +6,9 @@
  *
  * Nothing is random from one run to the next. Every match of the matrix comes back after other matches than the first time and has
  * to play alike, so whatever one match leaves for the next shows here. The sanitizers watch all of it.
+ *
+ * The program plays one of four parts, which its argument names from 0. Each part has every mode and every way to start, and
+ * together they play the whole matrix.
  */
 #include "PORT/ARENA_ROTATION.H"
 #include "PORT/RUNNER_MATCH.H"
@@ -24,13 +27,20 @@
 #include <string.h>
 #include <time.h>
 
-enum { KINDS = MODES_KIND_FIRST + 1, COUNTS = 17, RATES = 4, SKILLS = 5, LEVELS = 36, TRIALS = 36 };
+enum { KINDS = MODES_KIND_FIRST + 1, COUNTS = 17, RATES = 4, SKILLS = 5, LEVELS = 36, TRIALS = 36, PARTS = 4 };
 enum { MATCH_TICKS = 12, WHEEL_TICKS = 45, SHORT_TICKS = 6, PLANS = KINDS * COUNTS * RATES };
 
 static const int k_rates[RATES] = {30, 60, 120, 144};
 
+static int s_part;
 static int s_matches;
 static int s_falls;
+
+/** Tells whether the part that plays has an item of a list, which goes to the parts in even runs. */
+static bool ours(int item, int count) { return item * PARTS / count == s_part; }
+
+/** Tells whether the part has a match of the matrix. The seat counts go to the parts in turn, each with every mode. */
+static bool our_match(int match) { return match / KINDS % PARTS == s_part; }
 
 /** Gives the fighters of a place of the matrix: 1 to 16, then a full match. */
 static int count_of(int place) { return place < COUNTS - 1 ? place + 1 : COM_SEAT_MAX; }
@@ -95,6 +105,9 @@ static SoakResult s_first[PLANS];
 /** Plays the matrix and notes what every match left. The four rates of a match see the same falls and the same end. */
 static void create_matches(void) {
     for (int i = 0; i < PLANS; i++) {
+        if (!our_match(i / RATES)) {
+            continue;
+        }
         s_first[i] = play_create(i);
         const SoakResult *slowest = &s_first[i - i % RATES];
         /* The wheel of Frag Tag stands still between two authored frames, so its monkey may come one tick apart. */
@@ -113,6 +126,9 @@ static void create_matches(void) {
 static void create_matches_again(void) {
     for (int match = PLANS / RATES - 1; match >= 0; match--) {
         const int i = match * RATES + match % RATES;
+        if (!our_match(match)) {
+            continue;
+        }
         const SoakResult again = play_create(i);
         if (again.digest != s_first[i].digest) {
             (void)fprintf(stderr, "create match %d of %d fell %d times, then %d\n", i, (int)PLANS, s_first[i].falls, again.falls);
@@ -178,6 +194,9 @@ static void quick_starts(void) {
     static const int goals[] = {0, 1, 5, 100, 127, 128, 200, 255, 256, 300, 999};
     enum { GOALS = sizeof goals / sizeof goals[0], ROUNDS = 88 };
     for (int i = 0; i < ROUNDS; i++) {
+        if (!ours(i, ROUNDS)) {
+            continue;
+        }
         const int fighters = 2 + i % 15; /* two make a match */
         const SoakPlan base = {.hz = k_rates[i % RATES], .ticks = SHORT_TICKS, .seed = (uint64_t)i + 1};
 
@@ -234,6 +253,9 @@ static void trials(void) {
     for (int mode = 1; mode <= 4; mode++) {
         for (int trial = 0; trial < TRIALS; trial++) {
             SoakPlan plan = {.play_mode = mode, .hz = k_rates[(trial + mode) % RATES], .ticks = 2 * SHORT_TICKS, .seed = (uint64_t)trial};
+            if (!ours(trial, TRIALS)) {
+                continue;
+            }
             Soak_MainMenu();
             if (!Soak_StartTrial(&plan, trial, trial % 2 == 0 && mode == 2)) {
                 continue;
@@ -243,12 +265,15 @@ static void trials(void) {
             (void)play(&plan);
         }
     }
-    Test_Check(played[1] == TRIALS && played[2] > 0, "every Trial of one player starts, and those of two");
+    Test_Check(played[1] == TRIALS / PARTS && played[2] > 0, "every Trial of one player starts, and those of two");
 }
 
 static void climbs(void) {
     enum { CLIMBS = 8, ROOMS = 16 };
     for (int climb = 0; climb < CLIMBS; climb++) {
+        if (!ours(climb, CLIMBS)) {
+            continue;
+        }
         SoakPlan plan = {.hz = k_rates[climb % RATES], .ticks = 2 * SHORT_TICKS, .seed = (uint64_t)climb + 1};
         Soak_MainMenu();
         Soak_BeginClimb(&plan, 1 + climb % 2);
@@ -266,7 +291,8 @@ static void climbs(void) {
     }
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    Test_Check(argc == 2 && Com_MatchParseInt(argv[1], 0, PARTS - 1, &s_part), "the argument names a part from 0 to 3");
     MoTechEngine *engine = Soak_ArenaOpen();
     /* No engine loop runs to take a pinned seed, so each start seeds its own match. */
     Test_Check(motech_cvar_set(motech_engine_cvars(engine), "g_rngSeed", "0") == MOTECH_OK, "no seed is pinned");
@@ -283,6 +309,6 @@ int main(void) {
         (void)printf("%s: %d matches so far, %.2f s\n", parts[i].name, s_matches, (double)(clock() - start) / CLOCKS_PER_SEC);
     }
     Soak_ArenaClose(engine);
-    (void)printf("mode_combination_soak: %d matches, %d falls\n", s_matches, s_falls);
+    (void)printf("mode_combination_soak part %d: %d matches, %d falls\n", s_part, s_matches, s_falls);
     return 0;
 }

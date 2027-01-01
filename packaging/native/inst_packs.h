@@ -52,13 +52,6 @@ typedef struct {
 const MoTechPackEntry *inst_packs_entry(size_t pack);
 
 /**
- * Names the ROM of an optional pack.
- * @param pack Below INST_PACKS_COUNT.
- * @return Its serial, nullptr for Rage Wars, which has one for each edition.
- */
-const char *inst_packs_serial(size_t pack);
-
-/**
  * The edition of Rage Wars that a failed result is about.
  * @param packs The audit.
  * @param result The result of Rage Wars.

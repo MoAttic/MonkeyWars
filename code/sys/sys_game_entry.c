@@ -868,11 +868,10 @@ typedef struct {
     char rom[SYS_ROM_SERIAL_MAX + 64];
 } PackFault;
 
-/* Names the ROM that a pack is made from. */
+/* Names the ROM that a pack is made from. An optional pack takes any release of its game, so the game names it. */
 static void packs_rom_name(const StartupPacks *p, size_t pack, char *out, size_t capacity) {
-    const char *serial = inst_packs_serial(pack);
-    if (serial) {
-        Com_Text(out, capacity, "%s", serial);
+    if (pack != INST_PACK_RAGE_WARS) {
+        Com_Text(out, capacity, "%s", inst_packs_entry(pack)->title);
         return;
     }
     /* Two editions share a serial, so the label tells them apart. It starts with the country, which the serial ends on. */

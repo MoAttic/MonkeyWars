@@ -1123,7 +1123,7 @@ static int integrity_step(void *context) {
     Test_Check(inbox_task(path) == 0 && stub_presses == 0 && extract_start.open, "a broken optional pack leaves a start that plays");
     extract_finish(true);
     Test_Check(shows("Failed Turok 1: 1 file missing") && shows("models/turok1/a.glb") &&
-                   shows("No ROM found: NUS-NTUP-EUR") && shows("Starts without Turok 1") &&
+                   shows("No ROM found: Turok 1") && shows("Starts without Turok 1") &&
                    shows("Press any button to continue"),
                "the screen names it and goes on");
     Test_Check(UI_UnpackHoldActive() && extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE, "and waits for the press");

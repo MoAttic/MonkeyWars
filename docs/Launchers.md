@@ -48,12 +48,15 @@ The same folder takes the cartridge and disc images of other games whose charact
 [MoAExampleMods](https://github.com/MoAttic/MoAExampleMods) makes into a pack. At startup MonkeyWars installs each one that
 is missing or out of date to `packs/<id>/<id>.rompack`, on the same screen as its own ROM, and leaves the image where it is.
 
-| Pack | Serial of the image |
+| Pack | Releases it is made from |
 |---|---|
-| `turok1` | NUS-NTUP-EUR |
-| `turok2` | NUS-NT2X-EUR |
-| `turok3` | NUS-NTKP-EUR |
-| `gtasa` | SLUS-20946 |
+| `turok1` | Turok: Dinosaur Hunter of the USA, Europe and Germany, every revision |
+| `turok2` | Turok 2: Seeds of Evil of the USA, Europe and Germany, every revision |
+| `turok3` | Turok 3: Shadow of Oblivion of the USA and Europe |
+| `gtasa` | Grand Theft Auto: San Andreas of the USA, v1.03 and v3.00 |
+
+One image of a game is enough, and a second region or revision of it adds nothing. A cartridge may be a `.z64`, `.v64` or `.n64`, a
+disc a `.iso`, `.chd`, `.bin` or `.cue`, and either may lie in a `.zip`. Demos and betas are refused with the reason.
 
 To use copies you keep in another folder, set `RAGE_EXTRA_ROM_DIR` to it. MonkeyWars looks there at startup, after the
 `roms` folder. It only reads that folder and never writes, moves or deletes anything in it. It ignores Controller Paks

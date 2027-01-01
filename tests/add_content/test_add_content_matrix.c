@@ -22,13 +22,13 @@
 
 enum { TUROKS = 3, SETS = 1 << TUROKS, SMALL = 4096, CART_AT = 0x3b, CART = 4, REVISION_AT = 0x3f, MADE_MOST = 16 };
 
-/** A Turok pack and the release that it is made from. */
+/** A Turok pack and two releases that it is made from. */
 typedef struct {
-    const char *id, *cart;
+    const char *id, *carts[2];
     size_t pack;
 } Turok;
 static const Turok k_turoks[TUROKS] = {
-    {"turok1", "NTUP", INST_PACK_TUROK1}, {"turok2", "NT2X", INST_PACK_TUROK2}, {"turok3", "NTKP", INST_PACK_TUROK3}};
+    {"turok1", {"NTUE", "NTUD"}, INST_PACK_TUROK1}, {"turok2", {"NT2E", "NT2P"}, INST_PACK_TUROK2}, {"turok3", {"NTKE", "NTKP"}, INST_PACK_TUROK3}};
 
 static InstContent *s_content;
 static MoTechInstaller *s_installer;
@@ -112,12 +112,27 @@ static void know(const uint8_t *image, size_t size, const MoTechInstallerEdition
 
 MoaModsStatus stub_moa_mods_install(const MoaModsFolders *folders, MoaModsScan *scan, MoaModsProgressFn progress, void *context)
     __asm__("__wrap_moa_mods_install");
+MoaModsStatus real_moa_mods_identify(const char *path, MoaModsRom *out) __asm__("__real_moa_mods_identify");
+MoaModsStatus stub_moa_mods_identify(const char *path, MoaModsRom *out) __asm__("__wrap_moa_mods_identify");
 
-/** Tells whether the serial of a pack names the cartridge that the pack is made from. */
+/** A made ROM of add_set is a good dump, which the real library calls a damaged one. Its name starts with the pack. */
+MoaModsStatus stub_moa_mods_identify(const char *path, MoaModsRom *out) {
+    const MoaModsStatus answer = real_moa_mods_identify(path, out);
+    const char *name = strrchr(path, '/') + 1;
+    for (size_t i = 0; answer == MOA_MODS_DAMAGED && i < TUROKS; ++i) {
+        if (strncmp(name, k_turoks[i].id, strlen(k_turoks[i].id)) == 0) {
+            out->message[0] = '\0';
+            return MOA_MODS_OK;
+        }
+    }
+    return answer;
+}
+
+/** Tells whether the serial of a pack names a cartridge that the pack is made from. */
 static bool serial_fits(const MoaModsRom *rom) {
     for (size_t i = 0; i < TUROKS; ++i)
         if (!strcmp(k_turoks[i].id, rom->id))
-            return !strncmp(rom->serial, "NUS-", 4) && !strncmp(rom->serial + 4, k_turoks[i].cart, CART);
+            return !strncmp(rom->serial, "NUS-", 4) && !strncmp(rom->serial + 4, k_turoks[i].carts[0], CART);
     return false;
 }
 
@@ -189,12 +204,13 @@ static void expect(size_t index, MoTechRomState state, const char *what) {
     Test_Check(file.state == state, what);
 }
 
-static void expect_all(MoTechRomState state, const char *what) {
+/** Checks the first region of each game. The second one is a repeat. */
+static void expect_regions(MoTechRomState state, const char *what) {
     for (size_t i = 0; i < motech_installer_rom_count(s_installer); ++i)
-        expect(i, state, what);
+        expect(i, i % 2u == 0 ? state : MOTECH_ROM_REPEAT, i % 2u == 0 ? what : "another region is the same game");
 }
 
-/** Adds a set of Turok ROMs in one go, each in another byte order. */
+/** Adds a set of Turok ROMs in one go, each in another byte order and with a second region of the same game, which adds nothing. */
 static void add_set(unsigned set) {
     static const Order orders[TUROKS] = {ORDER_HALF, ORDER_LITTLE, ORDER_BIG};
     size_t marked = 0;
@@ -202,17 +218,20 @@ static void add_set(unsigned set) {
     for (size_t i = 0; i < TUROKS; ++i) {
         if (!in_set(set, i))
             continue;
-        uint8_t *image = image_of(k_turoks[i].cart, 0, 1, SMALL);
-        know(image, SMALL, edition_of(k_turoks[i].id, nullptr));
-        mark(put_rom(k_turoks[i].id, image, SMALL, orders[i]));
-        free(image);
+        for (size_t region = 0; region < COUNT(k_turoks[i].carts); ++region) {
+            char name[32];
+            Test_Text(name, sizeof name, "%s-%zu", k_turoks[i].id, region);
+            uint8_t *image = image_of(k_turoks[i].carts[region], 0, 1, SMALL);
+            mark(put_rom(name, image, SMALL, orders[i]));
+            free(image);
+        }
         ++marked;
     }
     if (marked) {
         press(MOTECH_INSTALLER_REVIEW);
-        expect_all(MOTECH_ROM_NEW, "the ROM is known and its pack is new");
+        expect_regions(MOTECH_ROM_NEW, "the ROM is known and its pack is new");
         press(MOTECH_INSTALLER_REPORT);
-        expect_all(MOTECH_ROM_ADDED, "the pack is added");
+        expect_regions(MOTECH_ROM_ADDED, "the pack is added");
     }
     Test_Check(motech_installer_totals(s_installer).added == marked, "every ROM of the set gave its pack");
     close_installer();
@@ -342,10 +361,10 @@ static void refused(const char *work) {
         MoTechRomState state;
         const char *reason;
     } rows[] = {
-        {"Rage Wars, Japan", "NRWJ", MOTECH_ROM_UNKNOWN, k_release}, {"Turok 1, USA", "NTUE", MOTECH_ROM_UNKNOWN, k_release},
-        {"Turok 1, Japan", "NTUJ", MOTECH_ROM_UNKNOWN, k_release},   {"Turok 2, USA", "NT2E", MOTECH_ROM_UNKNOWN, k_release},
-        {"Turok 2, Europe", "NT2P", MOTECH_ROM_UNKNOWN, k_release},  {"Turok 2, Japan", "NT2J", MOTECH_ROM_UNKNOWN, k_release},
-        {"Turok 3, USA", "NTKE", MOTECH_ROM_UNKNOWN, k_release},     {"Turok 3, Japan", "NTKJ", MOTECH_ROM_UNKNOWN, k_release},
+        {"Rage Wars, Japan", "NRWJ", MOTECH_ROM_UNKNOWN, k_release}, {"a bad Turok 1, USA", "NTUE", MOTECH_ROM_DAMAGED, k_dump},
+        {"Turok 1, Japan", "NTUJ", MOTECH_ROM_UNKNOWN, k_release},   {"a bad Turok 2, USA", "NT2E", MOTECH_ROM_DAMAGED, k_dump},
+        {"a bad Turok 2, Europe", "NT2P", MOTECH_ROM_DAMAGED, k_dump}, {"Turok 2, Japan", "NT2J", MOTECH_ROM_UNKNOWN, k_release},
+        {"a bad Turok 3, USA", "NTKE", MOTECH_ROM_DAMAGED, k_dump},  {"Turok 3, Japan", "NTKJ", MOTECH_ROM_UNKNOWN, k_release},
         {"a bad Rage Wars", "NRWE", MOTECH_ROM_DAMAGED, k_dump},     {"a bad Turok 1", "NTUP", MOTECH_ROM_DAMAGED, k_dump},
         {"a bad Turok 2", "NT2X", MOTECH_ROM_DAMAGED, k_dump},       {"a bad Turok 3", "NTKP", MOTECH_ROM_DAMAGED, k_dump},
         {"another game", "NXXE", MOTECH_ROM_UNKNOWN, ""},

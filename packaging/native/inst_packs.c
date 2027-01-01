@@ -23,23 +23,11 @@ static const MoTechPackEntry k_entries[INST_PACKS_COUNT] = {
     [INST_PACK_GTASA] = {.id = "gtasa", .title = "San Andreas", .need = MOTECH_PACK_OPTIONAL},
 };
 
-static const char *const k_serials[INST_PACKS_COUNT] = {
-    [INST_PACK_TUROK1] = "NUS-NTUP-EUR",
-    [INST_PACK_TUROK2] = "NUS-NT2X-EUR",
-    [INST_PACK_TUROK3] = "NUS-NTKP-EUR",
-    [INST_PACK_GTASA] = "SLUS-20946",
-};
-
 enum { MANIFEST_LIMIT = 64 << 20, FILE_PATH = 512 };
 
 const MoTechPackEntry *inst_packs_entry(size_t pack)
 {
     return &k_entries[pack];
-}
-
-const char *inst_packs_serial(size_t pack)
-{
-    return k_serials[pack];
 }
 
 /** The place of a pack by its id. The audit names no other. */
@@ -263,7 +251,7 @@ static int optional_open(const InstPacks *packs, const char *id, MoTechPackView 
     return MOTECH_OK;
 }
 
-/** Finds the ROM of an optional pack in a folder. */
+/** Finds the image of an optional pack in a folder. Any region and file form of its game will do. */
 static bool find_rom(const char *folder, const char *id, MoaModsRom *out)
 {
     DIR *dir = folder && folder[0] ? opendir(folder) : nullptr;

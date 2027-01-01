@@ -523,11 +523,12 @@ static bool candidate_path(char *out, size_t cap, const char *dir, const char *f
 /* What a file of the inbox asks for. */
 typedef enum { WORK_NONE, WORK_CPAK, WORK_ROM } PendingWork;
 
-/** Whether the example mods are made from a file (moa_example_mods.h), which then stays where it is. */
+/** Whether a file is an image of a game of the example mods (moa_example_mods.h), which then stays where it is, also one that is refused. */
 static bool is_mod_rom(const char *path)
 {
     MoaModsRom rom;
-    return moa_mods_identify(path, &rom) == MOA_MODS_OK;
+    const MoaModsStatus answer = moa_mods_identify(path, &rom);
+    return answer == MOA_MODS_OK || answer == MOA_MODS_UNSUPPORTED || answer == MOA_MODS_DAMAGED;
 }
 
 /* A Controller Pak of the inbox asks to be imported, a file not seen before and a ROM whose pack is not kept to be

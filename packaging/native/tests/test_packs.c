@@ -324,9 +324,7 @@ static void optional_packs(const char *work)
     Test_Check(!strcmp(importer.display_name, "Turok Rage Wars"), "the importer names the game alike");
     const MoTechPackResult *mod = &results[INST_PACK_TUROK1];
     for (size_t i = 0; i < INST_PACKS_COUNT; ++i)
-        Test_Check((inst_packs_entry(i)->need == MOTECH_PACK_ESSENTIAL) == (i == INST_PACK_RAGE_WARS) &&
-                       !inst_packs_serial(i) == (i == INST_PACK_RAGE_WARS),
-                   "Rage Wars alone is essential");
+        Test_Check((inst_packs_entry(i)->need == MOTECH_PACK_ESSENTIAL) == (i == INST_PACK_RAGE_WARS), "Rage Wars alone is essential");
     new_user(work, "optional");
     pack_made(user, "us-rev1", PACK_US_REV1, nullptr, k_levels, LEVELS);
     put("roms/turok.z64", MOD_ROM);

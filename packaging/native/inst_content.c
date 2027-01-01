@@ -22,6 +22,7 @@ enum {
     MODS = INST_PACKS_COUNT - 1, /* the packs of other games */
     TITLE_BYTES = 128,
     LEAF_BYTES = 128,
+    NAME_BYTES = 64,
     BLOCK_BYTES = 16384, /* a multiple of a word of the cartridge */
     HEADER_BYTES = 0x40,
     CART_AT = 0x3b, /* the id of the cartridge in its header */
@@ -30,29 +31,21 @@ enum {
     SECOND_NS = 1000000000
 };
 
-/** The first bytes of a compressed disc image. */
-static const char k_disc[] = "MComprHD";
-
 /** The place below the user folder where the library of the other games writes a pack, before it goes to the stage. */
 #define SCRATCH "cache/add_content"
 
-/** A pack that is made from another game: the release it takes, and the SHA-256 of its image, by which MoAExampleMods knows it. */
+/** A pack that is made from another game. Every region, revision and file form of the game makes the same pack, and MoAExampleMods alone
+ * knows them (moa_mods_identify). So the installer has one edition for each pack. */
 typedef struct {
     size_t pack; /* INST_PACK_* */
-    const char *release, *release_name;
-    const char *cart; /* the id in the header of the cartridge, nullptr for a disc */
-    const char *sha256;
+    const char *record; /* the id under which the records of MoTech keep the pack */
 } Mod;
 
 static const Mod k_mods[MODS] = {
-    {INST_PACK_TUROK1, "eu", "Europe", "NTUP", "0b55834cd737391353c2359f225253e6a2e9bf2121080d376aef7f9a36871d44"},
-    {INST_PACK_TUROK2, "eu", "Europe", "NT2X", "9bf5a28d059f0a2ce8a5bfb8aaa9ba2bfbd204c1bc889198ed70fcb18db2647b"},
-    {INST_PACK_TUROK3, "eu", "Europe", "NTKP", "26520b99cbadf6a2f095ec94d898907901a9541703c34976f5f8c926bc90b706"},
-    {INST_PACK_GTASA, "us", "USA", nullptr, "3327c6ac90120448e3514f00f54234dfa0232a557b147a79be602d87076784b7"},
-};
+    {INST_PACK_TUROK1, "eu"}, {INST_PACK_TUROK2, "eu"}, {INST_PACK_TUROK3, "eu"}, {INST_PACK_GTASA, "us"}};
 
 /** The names of files that the list shows. An archive is listed so that its row can ask for the ROM inside. */
-static const char *const k_endings[] = {".z64", ".v64", INST_ROM_EXT_LE, ".rom", ".bin", ".chd", ".zip", ".7z", ".rar"};
+static const char *const k_endings[] = {".z64", ".v64", INST_ROM_EXT_LE, ".rom", ".bin", ".chd", ".iso", ".cue", ".zip", ".7z", ".rar"};
 
 /** The texts of one edition. */
 typedef struct {
@@ -106,23 +99,33 @@ static void add_rage_wars(InstContent *content, const InstDump *dump)
     ++content->rage_count;
 }
 
-/** Adds the pack of another game. The size of its image is not known here: content_open gives it. */
-static bool add_mod(InstContent *content, size_t at, const Mod *mod)
+/** What the installer reads in place of an image of another game: the name of the pack that the image makes. So two images of one game
+ * are the same to it, whatever their bytes, and it does not hash a disc of several gigabytes. */
+static size_t mod_name(const char *id, char out[NAME_BYTES])
+{
+    Com_Text(out, NAME_BYTES, "an image that makes the pack %s", id);
+    return strlen(out);
+}
+
+/** Adds the pack of another game. */
+static void add_mod(InstContent *content, size_t at, const Mod *mod)
 {
     enum { MOD_VERSION = 1 };
     const MoTechPackEntry *entry = inst_packs_entry(mod->pack);
     Names *names = &content->names[at];
     MoTechInstallerEdition *out = &content->editions[at];
+    char name[NAME_BYTES];
     *out = (MoTechInstallerEdition){.edition = {.pack = entry->id,
                                                 .folder = names->folder,
-                                                .id = mod->release,
+                                                .id = mod->record,
                                                 .version = MOD_VERSION,
                                                 .part_count = 1},
                                     .title = names->title,
                                     .pack_title = entry->title};
-    Com_Text(names->title, sizeof names->title, "%s, %s", entry->title, mod->release_name);
+    Com_Text(names->title, sizeof names->title, "%s", entry->title);
     Com_Text(names->folder, sizeof names->folder, "packs/%s", entry->id);
-    return digest_read(mod->sha256, &out->edition.parts[0].digest);
+    out->edition.parts[0].size = mod_name(entry->id, name);
+    motech_pack_sha256(name, (size_t)out->edition.parts[0].size, &out->edition.parts[0].digest);
 }
 
 /** Lists every edition. */
@@ -134,22 +137,23 @@ static bool list_editions(InstContent *content)
     content->names = calloc(most, sizeof *content->names);
     if (!content->editions || !content->names) return false;
     for (size_t i = 0; i < game->dump_count; ++i) add_rage_wars(content, &game->dumps[i]);
-    for (size_t i = 0; i < MODS; ++i)
-        if (!add_mod(content, content->rage_count + i, &k_mods[i])) return false;
+    for (size_t i = 0; i < MODS; ++i) add_mod(content, content->rage_count + i, &k_mods[i]);
     return true;
 }
 
 /* ---- the reader of a ROM ---- */
 
 /** A file that is lent to the installer. Its bytes are those of the big-endian image, whatever the order of the file, and for a zip
- * with one ROM those of the ROM inside. */
+ * with one ROM those of the ROM inside. An image of another game gives the name of its pack alone (mod_name). */
 typedef struct {
     FILE *file;
-    uint8_t *bytes;    /* the ROM of a zip, nullptr for a file that is read as it is */
+    uint8_t *bytes;    /* the ROM of a zip or the name of a pack, nullptr for a file that is read as it is */
     uint64_t size, at; /* at is where the file stands */
     size_t flip;       /* what turns the place of a byte into its place in the file, within a word */
-    bool cartridge, disc;
+    bool cartridge;
     char cart[CART_BYTES + 1]; /* the id of a cartridge */
+    MoaModsStatus mod;         /* what the library of the other games says of it, with the image that it names */
+    MoaModsRom image;
     char path[INST_PATH];
 } Rom;
 
@@ -217,14 +221,38 @@ static bool rom_look(Rom *rom)
     rom->at = fread(head, 1, sizeof head, rom->file);
     if (ferror(rom->file)) return false;
     rom_unzip(rom, head);
-    /* A disc is read in parts, so none comes out of a zip. */
-    rom->disc = !rom->bytes && rom->at == sizeof head && memcmp(head, k_disc, sizeof k_disc - 1u) == 0;
     InstOrder order = INST_ORDER_Z64;
     const bool sized = rom->at == sizeof head && rom->size % CART_BYTES == 0;
     rom->cartridge = sized && inst_normalise(head, sizeof head, &order) == 0;
     if (rom->cartridge) memcpy(rom->cart, head + CART_AT, CART_BYTES);
     if (rom->cartridge && order == INST_ORDER_V64) rom->flip = 1;
     if (rom->cartridge && order == INST_ORDER_LE) rom->flip = 3;
+    return true;
+}
+
+/** Tells whether a cartridge is a release of Rage Wars. */
+static bool is_rage_wars(const InstGame *game, const Rom *rom)
+{
+    for (size_t i = 0; rom->cartridge && i < game->dump_count; ++i)
+        if (strncmp(rom->cart, game->dumps[i].cart, CART_BYTES - 1) == 0) return true;
+    return false;
+}
+
+/** Asks the library whether a file is an image of another game. One that is, also one that it refuses, is read as a name from here on. */
+static bool rom_name_mod(Rom *rom)
+{
+    rom->mod = moa_mods_identify(rom->path, &rom->image);
+    if (rom->mod == MOA_MODS_UNKNOWN || rom->mod == MOA_MODS_FAILED) return true;
+    if (rom->mod == MOA_MODS_BUSY) return false;
+    char name[NAME_BYTES];
+    const size_t size = mod_name(rom->mod == MOA_MODS_OK ? rom->image.id : "of no game", name);
+    uint8_t *bytes = malloc(size);
+    if (!bytes) return false;
+    memcpy(bytes, name, size);
+    free(rom->bytes);
+    rom->bytes = bytes;
+    rom->size = size;
+    rom->flip = 0;
     return true;
 }
 
@@ -242,15 +270,9 @@ static int content_open(void *self, const char *path, MoTechArchiveSource *out)
     if (!rom) return MOTECH_ERR_NOMEM;
     const int n = snprintf(rom->path, sizeof rom->path, "%s", path);
     if (n > 0 && (size_t)n < sizeof rom->path) rom->file = fopen(path, "rb");
-    if (!rom->file || !rom_look(rom)) {
+    if (!rom->file || !rom_look(rom) || (!is_rage_wars(content->setup.game, rom) && !rom_name_mod(rom))) {
         rom_close(rom);
         return MOTECH_ERR_IO;
-    }
-    /* No list tells how long the image of another game is, and the installer hashes a file only when its size is that of an edition. So
-     * the size is that of the file at hand, and the digest decides. One file is read at a time. */
-    for (size_t i = 0; i < MODS; ++i) {
-        const bool fits = k_mods[i].cart ? rom->cartridge && rom->size <= INST_ROM_LIMIT : rom->disc;
-        content->editions[content->rage_count + i].edition.parts[0].size = fits ? rom->size : 0;
     }
     *out = (MoTechArchiveSource){.self = rom, .size = rom->size, .read = rom_read};
     return MOTECH_OK;
@@ -262,12 +284,6 @@ static void content_close(void *self, MoTechArchiveSource *rom)
     rom_close(rom->self);
 }
 
-/** Tells whether a cartridge is another release of a game that the list has. */
-static bool is_sibling(const char *cart, const char *known)
-{
-    return strncmp(cart, known, CART_BYTES - 1) == 0;
-}
-
 static MoTechInstallerGuess content_guess(void *self, const MoTechArchiveSource *source)
 {
     static const MoTechInstallerGuess damaged = {.damaged = true, .reason = "no good dump of this cartridge"};
@@ -275,19 +291,12 @@ static MoTechInstallerGuess content_guess(void *self, const MoTechArchiveSource 
     const InstContent *content = self;
     const InstGame *game = content->setup.game;
     const Rom *rom = source->self;
-    const char *cart = rom->cart;
-    if (!rom->cartridge) return (MoTechInstallerGuess){0};
-    bool sibling = false;
-    for (size_t i = 0; i < game->dump_count; ++i) {
-        if (strcmp(game->dumps[i].cart, cart) == 0) return game->dumps[i].supported ? damaged : unsupported;
-        sibling = sibling || is_sibling(cart, game->dumps[i].cart);
-    }
-    for (size_t i = 0; i < MODS; ++i) {
-        if (!k_mods[i].cart) continue;
-        if (strcmp(k_mods[i].cart, cart) == 0) return damaged;
-        sibling = sibling || is_sibling(cart, k_mods[i].cart);
-    }
-    return sibling ? unsupported : (MoTechInstallerGuess){0};
+    if (rom->mod == MOA_MODS_UNSUPPORTED || rom->mod == MOA_MODS_DAMAGED)
+        return (MoTechInstallerGuess){.damaged = rom->mod == MOA_MODS_DAMAGED, .reason = rom->image.message};
+    if (!is_rage_wars(game, rom)) return (MoTechInstallerGuess){0};
+    for (size_t i = 0; i < game->dump_count; ++i)
+        if (strcmp(game->dumps[i].cart, rom->cart) == 0) return game->dumps[i].supported ? damaged : unsupported;
+    return unsupported;
 }
 
 /* ---- the work on its thread ---- */
@@ -299,6 +308,7 @@ struct Work {
     const InstContent *content;
     const MoTechInstallerEdition *edition; /* nullptr for the light of the levels */
     const char *rom, *stage;
+    const char *serial; /* of the image of another game */
     int (*run)(Work *work);
     pthread_t thread;
     InstProgress progress; /* whose cancel stops it */
@@ -375,7 +385,7 @@ static int make_mod(Work *work, const char *scratch)
     if (!scan) return MOTECH_ERR_NOMEM;
     MoaModsRom *rom = &scan->roms[0];
     scan->count = 1;
-    *rom = (MoaModsRom){.id = entry->id, .title = entry->title, .serial = inst_packs_serial(mod->pack)};
+    *rom = (MoaModsRom){.id = entry->id, .title = entry->title, .serial = work->serial};
     const int named = snprintf(rom->path, sizeof rom->path, "%s", work->rom);
     const int placed = snprintf(to, sizeof to, "%s/%s.rompack", work->stage, entry->id);
     int status = MOTECH_ERR_INVALID;
@@ -455,6 +465,7 @@ static int content_begin(void *self, const MoTechInstallerJob *job, void **work)
                        .edition = job->edition,
                        .rom = rom->path,
                        .stage = job->stage,
+                       .serial = rom->image.serial,
                        .run = rage_wars ? run_rage_wars : run_mod};
     return work_start(&from, work);
 }

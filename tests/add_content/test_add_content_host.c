@@ -26,13 +26,38 @@ static ModAnswer s_mod;
 MoaModsStatus stub_moa_mods_install(const MoaModsFolders *folders, MoaModsScan *scan, MoaModsProgressFn progress, void *context)
     __asm__("__wrap_moa_mods_install");
 
+MoaModsStatus real_moa_mods_identify(const char *path, MoaModsRom *out) __asm__("__real_moa_mods_identify");
+MoaModsStatus stub_moa_mods_identify(const char *path, MoaModsRom *out) __asm__("__wrap_moa_mods_identify");
+
+/** Files of these names are images of Turok 1 and San Andreas, whatever they hold. */
+MoaModsStatus stub_moa_mods_identify(const char *path, MoaModsRom *out) {
+    static const struct {
+        const char *name, *id, *serial, *message;
+        MoaModsStatus answer;
+    } images[] = {{"turok-usa.v64", "turok1", "NUS-NTUE-USA", "", MOA_MODS_OK},
+                  {"turok-germany.zip", "turok1", "NUS-NTUD-NOE", "", MOA_MODS_OK},
+                  {"andreas.iso", "gtasa", "SLUS-20946", "", MOA_MODS_OK},
+                  {"andreas.chd", "gtasa", "SLUS-20946", "", MOA_MODS_OK},
+                  {"demo.chd", "turok2", "NUS-NTYE-USA", "a demo, which lacks most of the game", MOA_MODS_UNSUPPORTED},
+                  {"cut.iso", "gtasa", "SLUS-20946", "no good dump of this disc", MOA_MODS_DAMAGED}};
+    const char *name = strrchr(path, '/') + 1;
+    for (size_t i = 0; i < sizeof images / sizeof images[0]; ++i) {
+        if (strcmp(images[i].name, name) != 0)
+            continue;
+        *out = (MoaModsRom){.id = images[i].id, .serial = images[i].serial};
+        Test_Text(out->message, sizeof out->message, "%s", images[i].message);
+        return images[i].answer;
+    }
+    return real_moa_mods_identify(path, out);
+}
+
 /** Writes a pack where the library does, works until it is stopped, or meets a full disk. */
 MoaModsStatus stub_moa_mods_install(const MoaModsFolders *folders, MoaModsScan *scan, MoaModsProgressFn progress, void *context) {
     const MoTechFs *fs = motech_fs_host();
     MoaModsRom *rom = &scan->roms[0];
     const MoaModsProgress at = {.rom = rom, .activity = MOA_MODS_UNPACKING, .file = "a.glb", .done = 1, .total = 2, .fraction = 0.5f};
     char folder[INST_PATH];
-    Test_Check(scan->count == 1 && !strcmp(rom->serial, "NUS-NTUP-EUR"), "one pack is asked for, by its serial");
+    Test_Check(scan->count == 1 && !strcmp(rom->serial, "NUS-NTUE-USA"), "one pack is asked for, by the serial of its image");
     if (s_mod == MOD_WAITS) {
         while (progress(&at, context))
             thrd_yield();
@@ -298,7 +323,8 @@ static int run_mod(ModAnswer answer, bool cancels) {
     open_installer();
     const MoTechInstallerHost *host = &inst_content_config(s_content)->host;
     MoTechArchiveSource source = {0};
-    Test_Check(host->open(host->self, under("roms/good.z64"), &source) == MOTECH_OK, "a ROM");
+    put(under("roms/turok-usa.v64"), "an image", 8);
+    Test_Check(host->open(host->self, under("roms/turok-usa.v64"), &source) == MOTECH_OK, "a ROM");
     const MoTechInstallerJob job = mod_job(&source, stage);
     void *work = nullptr;
     s_mod = answer;
@@ -317,6 +343,46 @@ static int run_mod(ModAnswer answer, bool cancels) {
     close_installer();
     Test_Check(!there("cache/add_content"), "the scratch folder is gone");
     return status;
+}
+
+/** Every region and every form of a file of another game is one and the same image. A release that makes no pack says why, also where the
+ * file looks like an archive. */
+static void another_game_is_known_in_every_form(void) {
+    static const char *const names[] = {"andreas.iso", "turok-germany.zip", "turok-usa.v64", "andreas.chd", "demo.chd", "cut.iso"};
+    open_installer();
+    for (size_t i = 0; i < sizeof names / sizeof names[0]; ++i) {
+        char rel[INST_PATH];
+        Test_Text(rel, sizeof rel, "roms/%s", names[i]);
+        put(under(rel), "MComprHD", 8);
+        mark(under(rel));
+    }
+    check_marked();
+    expect_state(0, MOTECH_ROM_NEW, "an ISO is the disc");
+    expect_state(1, MOTECH_ROM_NEW, "a cartridge of Germany in a zip is the game");
+    expect_state(2, MOTECH_ROM_REPEAT, "and one of the USA is the same game again");
+    expect_state(3, MOTECH_ROM_REPEAT, "a CHD is the same disc as the ISO");
+    expect_state(4, MOTECH_ROM_UNKNOWN, "a demo makes no pack");
+    expect_state(5, MOTECH_ROM_DAMAGED, "a disc that is cut short is damaged");
+    Test_Check(read_rom(0).chosen && read_rom(1).chosen && !read_rom(2).chosen && !read_rom(3).chosen && !read_rom(4).chosen &&
+                   !read_rom(5).chosen,
+               "each game is chosen once");
+    Test_Check(!strcmp(read_rom(4).reason, "a demo, which lacks most of the game") && !strcmp(read_rom(5).reason, "no good dump of this disc"),
+               "the reasons are those of the library");
+    close_installer();
+}
+
+/** The list shows the discs of a player, which the endings of the config name. */
+static void the_list_shows_every_form(void) {
+    static const char *const wanted[] = {".z64", ".v64", ".n64", ".iso", ".chd", ".bin", ".cue", ".zip"};
+    open_installer();
+    const MoTechInstallerConfig *config = inst_content_config(s_content);
+    for (size_t i = 0; i < sizeof wanted / sizeof wanted[0]; ++i) {
+        bool held = false;
+        for (size_t k = 0; k < config->ending_count; ++k)
+            held = held || !strcmp(config->endings[k], wanted[i]);
+        Test_Check(held, wanted[i]);
+    }
+    close_installer();
 }
 
 /** The pack of another game comes to the stage alone. A cancel ends it at once and a full disk is told as one. */
@@ -361,6 +427,8 @@ int main(int argc, char **argv) {
     editions_add_to_one_pack();
     the_start_records_older_packs();
     an_older_pack_can_be_updated();
+    another_game_is_known_in_every_form();
+    the_list_shows_every_form();
     another_game_writes_to_the_stage();
     the_start_clears_a_stage();
     a_cancel_stops_the_game_too();

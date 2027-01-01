@@ -48,9 +48,6 @@ enum {
 #define BIND_SIDE_W 86.0f
 #define BIND_MIDDLE_W 68.0f
 
-/* The room over the settings of the two short pages, so the hub and Controllers stand equally tall. */
-#define SHORT_HEAD_H 17.5f
-
 /** Display words of the fixed keys. A row with rom_id 0 is a port word: the cartridge has no such string. */
 static const struct {
     const char *key;
@@ -557,7 +554,6 @@ static float level_of(void *state, int id)
 
 /* The trees. A constant tree never holds a position, an inset or a color. */
 static const MwuiNode hub_rows[] = {
-    {.kind = MWUI_SPACER, .min_h = SHORT_HEAD_H},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_SELECT, .text_key = "hub.select"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BINDINGS, .text_key = "hub.bindings"},
     {.kind = MWUI_BUTTON, .id = PLAYERS_ID_KEYBOARD, .text_key = "hub.keyboard"},
@@ -581,7 +577,7 @@ static const MwuiNode bind_header[BIND_CELLS] = {
     {.kind = MWUI_LABEL, .text_key = "bind.secondary", .min_w = BIND_SIDE_W},
 };
 
-/* The room under the tab selector of a page. */
+/* The room under the player or the tab selector of a page. */
 static const MwuiNode head_gap = {.kind = MWUI_SPACER, .min_h = MWUI_SUBPAGE_HEAD_GAP};
 
 static const MwuiNode back_row = {.kind = MWUI_BUTTON, .id = PLAYERS_ID_BACK, .text_key = "players.back"};
@@ -613,7 +609,7 @@ static const MwuiNode *build_select(void)
 {
     int count = 0;
     select_nodes[count++] = player_row(PLAYERS_SCREEN_SELECT);
-    select_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = SHORT_HEAD_H};
+    select_nodes[count++] = head_gap;
     select_nodes[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = PLAYERS_ID_PLUGGED, .text_key = "select.plugged",
                                        .value_key = "select.plugged.value", .disabled = roster_fixed || player == 0};
     select_nodes[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = PLAYERS_ID_INPUT, .text_key = "select.input",
@@ -674,7 +670,8 @@ static const MwuiNode *build_device(int owner)
 }
 
 /**
- * Builds the Key Bindings page for the tab on show. Every tab is as tall as the longest one, so Back stays in place.
+ * Builds the Key Bindings page for the tab on show. Every tab is as tall as the longest one, so the reset and Back right
+ * under it stay in place.
  * @return The root of the tree.
  */
 static const MwuiNode *build_bindings(void)
@@ -701,10 +698,10 @@ static const MwuiNode *build_bindings(void)
         }
         bind_nodes[count++] = (MwuiNode){.kind = MWUI_HBOX, .children = cells, .child_count = BIND_CELLS};
     }
-    bind_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_RESET, .text_key = "bind.reset"};
     const float missing = (float)(IN_BINDING_PAGE_ROWS - listed);
     bind_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER,
                                      .min_h = MWUI_ACTIONS_GAP + missing * (spacing->compact_h + spacing->gap)};
+    bind_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_RESET, .text_key = "bind.reset"};
     bind_nodes[count++] = back_row;
     bind_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, .children = bind_nodes,
                            .child_count = count};

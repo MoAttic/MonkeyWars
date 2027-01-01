@@ -185,7 +185,56 @@ static float height_of(int owner)
 }
 
 /**
- * Every tab names the targets of its page in order and stands as tall as the others.
+ * Counts what is wrong with the gaps of a page as it stands: one under its title or tabs, one above its actions and no other.
+ * @param owner The page.
+ * @param head The place of the gap under the title or the tabs, or -1 for a page with neither.
+ * @param actions The rows that end the page, 0 for a question, which ends in its answers.
+ * @param missing The rows the longest tab has more than this one.
+ * @return The number of nodes out of place, each told on stderr.
+ */
+static int wrong_gaps(int owner, int head, int actions, int missing)
+{
+    int focus = 0;
+    const MwuiNode *
+    const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
+    const int foot = actions > 0 ? root->child_count - 1 - actions : -1;
+    const float room = MWUI_ACTIONS_GAP + (float)missing * (spacing->compact_h + spacing->gap);
+    int wrong = 0;
+    for (int i = 0; i < root->child_count; ++i) {
+        const MwuiNode *node = &root->children[i];
+        float want = 0.0f;
+        if (i == head)
+            want = MWUI_SUBPAGE_HEAD_GAP;
+        else if (i == foot)
+            want = room;
+        const float have = node->kind == MWUI_SPACER ? node->min_h : 0.0f;
+        if (have > want - 0.01f && have < want + 0.01f)
+            continue;
+        (void)fprintf(stderr, "screen %d node %d: a gap of %.2f, wanted %.2f\n", owner, i, (double)have, (double)want);
+        ++wrong;
+    }
+    return wrong;
+}
+
+/**
+ * Every page has the gaps of the other pages under Options and no blank room of its own.
+ */
+static void pages_share_their_gaps(void)
+{
+    static const struct {
+        int owner, head, actions;
+    } pages[] = {{PLAYERS_SCREEN_HUB, -1, 1},      {PLAYERS_SCREEN_SELECT, 1, 1},   {PLAYERS_SCREEN_KEYBOARD, -1, 1},
+                 {PLAYERS_SCREEN_BINDINGS, 2, 2}, {PLAYERS_SCREEN_RESET, -1, 0}, {PLAYERS_SCREEN_GAMEPAD, -1, 1}};
+    int wrong = 0;
+    for (size_t i = 0; i < sizeof pages / sizeof pages[0]; ++i)
+        wrong += wrong_gaps(pages[i].owner, pages[i].head, pages[i].actions, 0) != 0;
+    if (wrong > 0)
+        (void)fprintf(stderr, "%d of 6 pages have gaps of their own\n", wrong);
+    TEST_CHECK(wrong == 0);
+}
+
+/**
+ * Every tab names the targets of its page in order and stands as tall as the others, with the reset right above Go Back.
  */
 static void bindings_tabs(void)
 {
@@ -205,9 +254,8 @@ static void bindings_tabs(void)
         TEST_CHECK(h > tall - 0.01f && h < tall + 0.01f);
         int focus = 0;
         const MwuiNode *page = build(PLAYERS_SCREEN_BINDINGS, &focus);
-        TEST_CHECK(page->children[2].kind == MWUI_SPACER && page->children[2].min_h >= MWUI_SUBPAGE_HEAD_GAP);
-        const MwuiNode *foot = &page->children[page->child_count - 2];
-        TEST_CHECK(foot->kind == MWUI_SPACER && foot->min_h >= MWUI_ACTIONS_GAP);
+        TEST_CHECK(page->children[page->child_count - 2].id == PLAYERS_ID_RESET &&
+                   page->children[page->child_count - 1].id == PLAYERS_ID_BACK);
         char key[24];
         int row = 0;
         for (; labels[tab][row]; ++row) {
@@ -217,6 +265,7 @@ static void bindings_tabs(void)
         }
         TEST_CHECK(Com_Format(key, sizeof key, "bind.row.%d", row));
         TEST_CHECK(words(key) == nullptr && !Players_CaptureCell(row, 0));
+        TEST_CHECK(wrong_gaps(PLAYERS_SCREEN_BINDINGS, 2, 2, IN_BINDING_PAGE_ROWS - row) == 0);
         Players_CategoryTurn(1);
     }
     TEST_CHECK(IN_CategoryLabel(-1) == nullptr && IN_CategoryLabel(IN_BIND_CATEGORY_COUNT) == nullptr);
@@ -521,6 +570,7 @@ int main(void)
     (void)InTest_Frame();
     ui_test_pack_load();
     pages_register_and_build();
+    pages_share_their_gaps();
     hub_and_reset_rows();
     bindings_tabs();
     bindings_cells();

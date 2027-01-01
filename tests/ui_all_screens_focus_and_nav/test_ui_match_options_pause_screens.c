@@ -326,8 +326,8 @@ static Above above_of(const UI_SceneRow *rows, int count, float y) {
     return above;
 }
 
-/* The action that leads on stands right over GO BACK, and the same clear space parts the two from what stands above. A menu with
- * nothing to lead on to keeps that space over GO BACK alone. */
+/* The action that leads on, or the reset of a page, stands right over GO BACK, and the same clear space parts the two from what
+ * stands above. A menu with neither keeps that space over GO BACK alone. */
 static void check_foot(int owner, int on, int back, FootKind kind) {
     const float unit = 1.0f / mwui_theme_shared()->design_h, near = 0.02f * unit, gap = mwui_theme_shared()->spacing.gap * unit;
     const float whole = 0.51f * unit; /* a page of the menu grid rounds its edges, here to units of the design */
@@ -373,7 +373,7 @@ static void feet(void) {
         {PLAYERS_SCREEN_SELECT, 0, PLAYERS_ID_BACK, FOOT_ROWS},
         {PLAYERS_SCREEN_KEYBOARD, 0, PLAYERS_ID_BACK, FOOT_ROWS},
         {PLAYERS_SCREEN_GAMEPAD, 0, PLAYERS_ID_BACK, FOOT_TABS},
-        {PLAYERS_SCREEN_BINDINGS, 0, PLAYERS_ID_BACK, FOOT_TABS},
+        {PLAYERS_SCREEN_BINDINGS, PLAYERS_ID_RESET, PLAYERS_ID_BACK, FOOT_TABS},
         {CONTENT_SCREEN_OWNER, 0, CONTENT_ROW_BACK, FOOT_TABS}};
     for (size_t i = 0; i < sizeof menus / sizeof menus[0]; ++i)
         check_foot(menus[i].owner, menus[i].on, menus[i].back, menus[i].kind);

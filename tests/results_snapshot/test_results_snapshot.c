@@ -327,7 +327,7 @@ static void every_seat(void) {
     ResultsView view;
     match(RESULTS_GOAL_DEATHMATCH);
     for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
-        bot(i, "Syra", EASY, i);
+        bot(i, "Syra", EASY, i)->character = (s8)(i % 15); /* seats share the roster's first fifteen characters */
     }
     G_ResultsSnapshot(&view);
     Test_Check(view.seats == RESULTS_MAX_SEATS, "the table holds every seat of a match");

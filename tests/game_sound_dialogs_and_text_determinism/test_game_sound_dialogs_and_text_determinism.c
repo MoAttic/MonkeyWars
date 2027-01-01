@@ -389,6 +389,7 @@ static void run_cues(int hook) {
     definition.value = 1;
     definition.team = 2;
     actors[1].kind = 1;
+    actors[1].flags = 0;
     actors[1].definition = (void *)&definition;
     actors[1].behavior.handle = (s32)(1U << 2U);
     const int flags[] = {0, 0x40, 0x20, 0x60};

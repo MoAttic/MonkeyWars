@@ -64,6 +64,9 @@ static int cartridge_levels(int type) {
 }
 
 const Pack_Arena *Arenas_Pack(int type, int place) {
+    if (place < 0) {
+        return nullptr;
+    }
     int left = place - cartridge_levels(type);
     const Pack_Arena *arena = nullptr;
     for (int i = 0; left >= 0 && (arena = Setup_PackArena(i)) != nullptr; i++) {

@@ -278,6 +278,8 @@ static void play_bays(int players) {
     fresh_match();
     menu.first = 0;
     menu.crew = (SelectCrew){0};
+    menu.teams = 0;
+    menu.all_ready = 0.0;
     for (int i = 0; i < COM_SEAT_MAX; i++) {
         menu.players[i].bot = menu.players[i].leveled = false;
         menu.players[i].selectionState = i < players ? 1 : 0;

@@ -21,6 +21,8 @@ function(add_content_test name)
 endfunction()
 add_content_test(add_content_host WRAP moa_mods_install moa_mods_identify)
 add_content_test(add_content_overlay LINK rw_engine rw_crash_deps WRAP motech_installer_frame motech_installer_step)
+# Only rw_sys calls the installer's content unit here, and GNU ld has already passed the installer by then.
+target_link_options(test_add_content_overlay PRIVATE "LINKER:--undefined=inst_content_open")
 add_content_test(add_content_files LINK rw_engine rw_crash_deps WRAP motech_vfs_set_fs motech_fs_host)
 # Every edition of Rage Wars with every set of Turok packs, added while the game runs, and the ROMs that are refused. A made ROM has
 # the digest of the real one.

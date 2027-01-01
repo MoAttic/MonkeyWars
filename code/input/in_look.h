@@ -61,10 +61,11 @@ NativeMouseLook IN_LookMouseAngles(NativeMouseLook units);
  * boot screen, a demo or a death, so the counts it holds are dropped and never reach a later picture or view. */
 void IN_LookFrameBuilt(void);
 
-/* How far the view of a built frame can still turn: whether it turns sideways at all, and the radians left down and up
- * before the end of its range. */
+/* How the view of a built frame can still turn: whether it turns sideways at all, the share of the turn of a mouse it takes,
+ * above 0 and at most 1, which a sight lowers, and the radians left down and up before the end of its range. */
 typedef struct {
     bool yaw;
+    double share;
     double down, up;
 } IN_LookRoom;
 

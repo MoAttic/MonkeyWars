@@ -210,7 +210,7 @@ static void mod_tick(void *self, double fixed_dt) {
     double yaw, pitch;
     Test_Check(Player_CommandTakeLook(p, &yaw, &pitch), "every step turns the view");
     body->yaw = (f32)((double)body->yaw + yaw);
-    IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .down = 1.0, .up = 1.0});
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .share = 1.0, .down = 1.0, .up = 1.0});
     s.before = s.now;
     p->movementTimeScale = step * p->movementRate;
     p->stateTime += step;

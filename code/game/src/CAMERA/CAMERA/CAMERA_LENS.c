@@ -126,10 +126,21 @@ int Camera_SetPlayerFov(int player, int degrees)
 }
 
 /**
- * Computes the gameplay vertical field of view of a player with the zoom blended in.
+ * Gives the slope the cartridge draws half of an angle of its lens with.
+ * @param degrees Angle of the lens, above 0 and under 180.
+ * @return Tangent of half the vertical angle of the picture.
+ */
+static float drawn_half_slope(float degrees)
+{
+    const float angle = degrees * DEG_TO_RAD;
+    return tanf(atan2f(sinf(angle) * (CAMERA_FOVY_SHAPE / CAMERA_BASE_ASPECT), cosf(angle)) * 0.5f);
+}
+
+/**
+ * Computes the gameplay vertical field of view of a player with the zoom on it, as strong as on the lens of the game.
  * @param player Seat index, a seat outside the contract has no custom field of view.
  * @param zoom_blend Zoom blend from zero to one.
- * @param zoom_fov Field of view at full zoom in degrees.
+ * @param zoom_fov Field of view in degrees the lens of the game has at full zoom.
  * @param fovy Receives the field of view in degrees, clamped to one through 179.
  * @return Nonzero when the player sets a field of view, zero to keep the scene default.
  */
@@ -137,8 +148,15 @@ int Camera_GameplayFovy(int player, float zoom_blend, float zoom_fov, float *fov
 {
     const int degrees = Com_SeatFov(seat_table(), player);
     if (!degrees) return 0;
-    const float blended = (float)degrees + zoom_blend * (zoom_fov - (float)degrees);
-    *fovy = fminf(179.0f, fmaxf(1.0f, blended));
+    *fovy = (float)degrees;
+    if (zoom_blend == 0.0f) return 1;
+    const float authored = CAMERA_GAME_FOVY + zoom_blend * (zoom_fov - CAMERA_GAME_FOVY);
+    float zoomed = authored;
+    if (authored > 0.0f && authored < 180.0f) {
+        const float power = drawn_half_slope(CAMERA_GAME_FOVY) / drawn_half_slope(authored);
+        zoomed = atanf(tanf((float)degrees * HALF_DEG_TO_RAD) / power) * (2.0f / DEG_TO_RAD);
+    }
+    *fovy = fminf(179.0f, fmaxf(1.0f, zoomed));
     return 1;
 }
 

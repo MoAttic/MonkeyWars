@@ -9,6 +9,8 @@
 
 /** The vertical field of view of the menus in degrees: the lens the placements of the 3D fighters and heads are made for. */
 #define CAMERA_MENU_FOVY 45.0f
+/** The vertical field of view of the game in degrees: the lens a sight is blended from. */
+#define CAMERA_GAME_FOVY 75.0f
 /** The shape of the picture a field of view of the cartridge is given for. A camera of another shape keeps its width. */
 #define CAMERA_FOVY_SHAPE 1.2792794f
 /** The distance of the near plane of every view of the world. */
@@ -124,10 +126,11 @@ void Camera_SetFov(int degrees);
 int Camera_SetPlayerFov(int player, int degrees);
 
 /**
- * Resolves the custom gameplay FOV for a player blended with weapon zoom.
+ * Resolves the custom gameplay FOV for a player with the weapon zoom on it. The zoom draws the world as many times larger
+ * as it does from the lens of the game, CAMERA_GAME_FOVY, so a sight is as strong at any field of view.
  * @param player Zero based player index.
  * @param zoom_blend Zoom blend factor in [0, 1].
- * @param zoom_fov Target zoomed FOV in degrees.
+ * @param zoom_fov FOV in degrees the lens of the game has at full blend.
  * @param fovy Receives the clamped vertical FOV in degrees.
  * @return 1 when a custom FOV is active, 0 otherwise.
  */

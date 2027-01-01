@@ -169,8 +169,9 @@ void IN_LookFrameBuilt(void)
 void IN_LookViewTurned(int player, IN_LookRoom room)
 {
     if ((unsigned)player >= IN_PLAYERS) return;
-    if (!(room.down >= 0.0) || !(room.up >= 0.0)) {
-        (void)fprintf(stderr, "in_look: room %g down and %g up of player %d refused\n", room.down, room.up, player);
+    if (!(room.down >= 0.0) || !(room.up >= 0.0) || !(room.share > 0.0) || !(room.share <= 1.0)) {
+        (void)fprintf(stderr, "in_look: room %g down and %g up at a share of %g of player %d refused\n", room.down, room.up,
+                      room.share, player);
         return;
     }
     pthread_mutex_lock(&look_lock);
@@ -215,7 +216,8 @@ NativeMouseLook IN_LookLateOffset(int player)
         const NativeMouseLook waiting = IN_LookMouseAngles(units);
         offset = (NativeMouseLook){waiting.x - shown.turned, shown.pitch + waiting.y};
         if (bounded)
-            offset = (NativeMouseLook){room.yaw ? offset.x : 0.0, fmax(-room.down, fmin(room.up, offset.y))};
+            offset = (NativeMouseLook){room.yaw ? offset.x * room.share : 0.0,
+                                       fmax(-room.down, fmin(room.up, offset.y * room.share))};
     }
     return offset;
 }

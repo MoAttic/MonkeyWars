@@ -50,6 +50,9 @@ that was not read. Write the failing test first for the last two.
 - The sound of a turning turret ends as its state changes, in `Actor_RequestActorState`.
 - The shield of the Minigun and the spin of the Razor Wind run on the authored 30 Hz, so they last as long at every tick rate.
 - Lifetimes of particles and turrets count game time, not ticks.
+- Only the Tek Crossbow and the Plasma Rifle have a sight. It is 3.6 times nearer in every shape of picture and at every field of
+  view, moves as fast at every tick rate, slows the mouse and the stick, and comes down with a switch, an empty weapon and a
+  death. Test `weapon_zoom`.
 
 ## Gaps in the tests
 

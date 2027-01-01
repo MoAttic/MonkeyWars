@@ -174,13 +174,18 @@ static void test_zoom_field_of_view(void) {
         previous = camera->fovY;
     }
 
-    /* A seat's own field of view blends toward the zoom lens and is that seat's alone. */
+    /* A zoom is as strong on a seat's own field of view as on the lens of the game, and that field is the seat's alone. */
     view_world(2, (ViewSurface){320, 240}, 1.0f);
     float fovy = -1.0f;
     EXPECT(Camera_SetPlayerFov(1, 100) == 0, "seat 1 refused a field of view");
     EXPECT(!Camera_GameplayFovy(0, 0.0f, 30.0f, &fovy), "seat 0 took seat 1's field of view");
-    EXPECT(Camera_GameplayFovy(1, 0.5f, 30.0f, &fovy) && fovy == 65.0f,
-           "the blended field of view is %g", fovy);
+    EXPECT(Camera_GameplayFovy(1, 0.0f, 30.0f, &fovy) && fovy == 100.0f, "the field of view at rest is %g", fovy);
+    const float shape = 1.2792794f / (4.0f / 3.0f);
+    const float game = tanf(atanf(tanf(75.0f * 0.017453294f) * shape) / 2.0f);
+    const float half_way = tanf(atanf(tanf(52.5f * 0.017453294f) * shape) / 2.0f);
+    const float want = atanf(tanf(50.0f * 0.017453294f) * half_way / game) * 2.0f * 57.295776f;
+    EXPECT(Camera_GameplayFovy(1, 0.5f, 30.0f, &fovy) && close_to(fovy, want, 0.01f),
+           "the zoomed field of view is %g, want %g", fovy, want);
     EXPECT(Camera_GameplayFovy(1, 1.0f, -50.0f, &fovy) && fovy == 1.0f, "the low clamp is %g",
            fovy);
     EXPECT(Camera_GameplayFovy(1, 1.0f, 500.0f, &fovy) && fovy == 179.0f, "the high clamp is %g",

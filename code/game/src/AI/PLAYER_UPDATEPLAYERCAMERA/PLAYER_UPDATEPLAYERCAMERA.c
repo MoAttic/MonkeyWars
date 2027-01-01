@@ -1,6 +1,7 @@
 #include "PORT/PLAYER_COMMAND.H"
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/PLAYER_EYE.H"
+#include "PORT/PLAYER_SIGHT.H"
 #include <stdio.h>
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "PORT/HUMAN_SEAT.H"
@@ -737,7 +738,7 @@ void Player_UpdatePlayerCamera(SharedPlayer *player, LevelActor *body) {
             Gsky_SetPlayerViewInputs(view, 0, model->yaw, actor->pitch + actor->sway[0] - actor->viewPitch,
                           actor->kickPitch + actor->sway[1], actor->strideRoll + actor->sway[2],
                           body->position0.x + actor->weaponOffset.x, body->position0.y, body->position0.z + actor->weaponOffset.z,
-                          Player_EyeHeight(actor, actor->swim), rotation, model->model, (f32)actor->zoomed,
+                          Player_EyeHeight(actor, actor->swim), rotation, model->model, actor->smoothedZoom,
                           3.0f);
         } else if (actor->controlKind == 2) {
             if ((u32)actor->inputFlags & 0x200u) {
@@ -1087,8 +1088,20 @@ static bool cannot_zoom(SharedPlayer *player) {
     return G_IsMonkey(player->record);
 }
 
+/* What a sight covers of the way to its target in one authored frame, and where it stands when it is fully up. */
+static constexpr f32 ZOOM_SHARE = 0.25f;
+static constexpr f32 ZOOM_FULL = 0.7f;
+
+/* Moves the sight on toward a blend, as far in a time at any tick rate. */
+static void ease_zoom(SharedPlayer *player, f32 target, f32 frameStep) {
+    player->targetZoom = target;
+    player->smoothedZoom += (target - player->smoothedZoom) * Game_StepBlend(ZOOM_SHARE, frameStep);
+    if (target == 0.0f && player->smoothedZoom < 0.01f) {
+        player->smoothedZoom = 0.0f;
+    }
+}
+
 static void update_zoom(SharedPlayer *player, f32 frameStep) {
-    f32 target = 0.0f;
     if (cannot_zoom(player)) {
         player->zoomed = 0;
         const s32 state = player->effect.state;
@@ -1096,21 +1109,21 @@ static void update_zoom(SharedPlayer *player, f32 frameStep) {
             player->effect.state = 3;
         }
     }
-    if (player->health != 0 && player->zoomed != 0) {
-        target = 0.7f;
+    if (player->zoomed != 0) {
         player->zoomed = 1;
     }
-    player->targetZoom = target;
-    Graphu64_EaseValueToward(&player->smoothedZoom, target, 0.5f, frameStep);
-    if (target == 0.0f && player->smoothedZoom < 0.01f) {
-        player->smoothedZoom = 0.0f;
-    }
+    ease_zoom(player, player->zoomed != 0 ? ZOOM_FULL : 0.0f, frameStep);
 }
 
-/* What a living player does before its state moves it. */
+/* What a living player does before its state moves it. The sight of a dead one comes down. */
 static void react_and_zoom(BodyFrame *frame) {
     SharedPlayer *const player = frame->player;
-    if ((u16)player->actionState < 2 || player->health == 0) {
+    if (player->health == 0) {
+        player->zoomed = 0;
+        ease_zoom(player, 0.0f, frame->frameStep);
+        return;
+    }
+    if ((u16)player->actionState < 2) {
         return;
     }
     Player_TryEnterHitReactionState(player, player);
@@ -2107,17 +2120,18 @@ static void Player_TakeRawLook(SharedPlayer *player, LevelActor *body, const Vie
        the way of the stick. */
     if (port >= 0) {
         IN_LookViewTurned(port, (IN_LookRoom){.yaw = turns,
+                                              .share = (double)Player_LookShare(player),
                                               .down = fmin((double)player->pitch, moused) - (double)low,
                                               .up = (double)high - fmax((double)player->pitch, moused)});
     }
 }
 
 void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning *tuning, f32 frameStep) {
-    f32 sens, decay, damp, yawSens, yawValue, yawRate, pitchSens, pitchValue, pitchRate, value, yawDelta;
+    f32 sens, yawSens, yawValue, yawRate, pitchSens, pitchValue, pitchRate, value, yawDelta;
     f32 input;
     Shared_PlayerSettingsRecord *profile;
     if (player->locked != 0 || 0.0f < player->jumpCooldown) return;
-    decay = player->smoothedZoom * 0.99f;
+    const f32 damp = Player_LookShare(player);
     profile = ((Shared_PlayerSettingsRecord *)(((SharedPlayer *)player)->record));
 #line 1950
     double turn = 0.0;
@@ -2130,7 +2144,6 @@ void Player_UpdateViewAngles(SharedPlayer *player, LevelActor *body, ViewTuning 
     const f32 fromPitch = player->pitch;
     sens = (f32)profile->yawSensitivity * 0.0078125f - 1.0f;
     yawSens = sens * 0.5f;
-    damp = 1.0f - decay;
     yawValue = damp * tuning->yawRate;
     yawRate = yawSens + 0.875f;
     yawRate *= yawValue;

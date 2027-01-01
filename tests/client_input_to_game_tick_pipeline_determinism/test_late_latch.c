@@ -64,7 +64,7 @@ FAKE(void, Game_Tick, struct GameSession *session, double fixed_dt) {
     (void)Pipe_Read(0);
     if (view_reads) {
         (void)IN_ModernInputRead(0);
-        IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .down = 3.0, .up = 3.0});
+        IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .share = 1.0, .down = 3.0, .up = 3.0});
     }
 }
 

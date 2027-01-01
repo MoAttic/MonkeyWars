@@ -200,7 +200,7 @@ static void a_frame_no_view_read_drops_the_counts(void)
     Test_Check(first.mouse.x == 0.0 && first.mouse.y == 0.0, "and the first view does not start with a turn");
 
     IN_ModernInputSample(0, still, still, (NativeMouseLook){7.0, 0.0});
-    IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .down = 1.0, .up = 1.0});
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .share = 1.0, .down = 1.0, .up = 1.0});
     IN_LookFrameBuilt();
     Test_Check(NEAR(IN_LookLateOffset(0).x, 7.0 * DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT)), "counts after the read stay on the picture");
     Test_Check(NEAR(IN_ModernInputRead(0).mouse.x, 7.0), "and turn the next read");
@@ -234,8 +234,10 @@ static void a_picture_keeps_to_the_room_of_the_view(void)
     const double unit = DEG(IN_LOOK_MOUSE_DEGREES_PER_UNIT);
     IN_LookClear(0);
     (void)IN_ModernInputRead(0);
-    IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .down = 2.0 * unit, .up = 0.0});
-    IN_LookViewTurned(0, (IN_LookRoom){.yaw = false, .down = NAN, .up = 9.0});
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .share = 1.0, .down = 2.0 * unit, .up = 0.0});
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = false, .share = 1.0, .down = NAN, .up = 9.0});
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = false, .down = 9.0, .up = 9.0});
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = false, .share = 1.5, .down = 9.0, .up = 9.0});
     IN_LookViewTurned(-1, (IN_LookRoom){0});
     IN_LookViewTurned(99, (IN_LookRoom){0});
     IN_LookFrameBuilt();
@@ -246,10 +248,16 @@ static void a_picture_keeps_to_the_room_of_the_view(void)
     Test_Check(NEAR(IN_LookLateOffset(0).y, -2.0 * unit), "down as far as there is room");
 
     (void)IN_ModernInputRead(0);
-    IN_LookViewTurned(0, (IN_LookRoom){.yaw = false, .down = 1.0, .up = 1.0});
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = false, .share = 1.0, .down = 1.0, .up = 1.0});
     IN_LookFrameBuilt();
     late = IN_LookLateOffset(0);
     Test_Check(late.x == 0.0 && NEAR(late.y, -5.0 * unit), "a ride that holds the heading still looks up and down");
+
+    (void)IN_ModernInputRead(0);
+    IN_LookViewTurned(0, (IN_LookRoom){.yaw = true, .share = 0.25, .down = 1.0, .up = 1.0});
+    IN_LookFrameBuilt();
+    late = IN_LookLateOffset(0);
+    Test_Check(NEAR(late.x, 1.25 * unit) && NEAR(late.y, -1.25 * unit), "a sight takes its share of the turn");
 
     (void)IN_ModernInputRead(0);
     IN_LookFrameBuilt();

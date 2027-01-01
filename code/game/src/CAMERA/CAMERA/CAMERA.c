@@ -1082,9 +1082,9 @@ static f32 camera_frame_fovy(const GameplayCamera *camera, f32 zoomBlend, f32 zo
         return CAMERA_MENU_FOVY;
     }
     if (zoomBlend != 0.0f) {
-        return (zoomBlend * (zoomFov - 75.0f)) + 75.0f;
+        return (zoomBlend * (zoomFov - CAMERA_GAME_FOVY)) + CAMERA_GAME_FOVY;
     }
-    return 75.0f;
+    return CAMERA_GAME_FOVY;
 }
 
 /* A cinematic skips the rectangle solve, so a camera that never had a rectangle takes the aspect of its seat. */
@@ -1118,10 +1118,11 @@ static f32 camera_tour_aspect(const GameplayCamera *camera) {
 }
 
 /* Only actor-owned world cameras take the player's angle, in play and behind the pause menu (the pause frontend is
- * active while the paused world keeps drawing). Menus and the separate HUD projection use the original angle, and a
- * cinematic owns its lens for the whole sequence. */
-static bool camera_custom_fovy(const SharedPlayer *owner, f32 zoomBlend, f32 zoomFov, f32 *fovy) {
-    if (owner == 0) {
+ * active while the paused world keeps drawing). Menus and the separate HUD projection use the original angle, a
+ * cinematic owns its lens for the whole sequence, and so does a camera that was set up away from the eyes of the player with a
+ * lens of its own. */
+static bool camera_custom_fovy(const GameplayCamera *camera, const SharedPlayer *owner, f32 *fovy) {
+    if (owner == 0 || (camera->bobSuppressed == 1 && camera->zoomBlend != 0.0f)) {
         return false;
     }
     if (G_FrontendActive() && g_gameSession.simFrozen == 0 && g_gameSession.matchPaused == 0) {
@@ -1130,7 +1131,7 @@ static bool camera_custom_fovy(const SharedPlayer *owner, f32 zoomBlend, f32 zoo
     if (Cinema_IsSequenceInWindow() != 0 || Cinema_IsSequenceActive() != 0) {
         return false;
     }
-    return Camera_GameplayFovy(camera_owner_port(owner), zoomBlend, zoomFov, fovy);
+    return Camera_GameplayFovy(camera_owner_port(owner), camera->zoomBlend, camera->zoomFov, fovy);
 }
 
 /* What a projection of the frame is built from. */
@@ -1323,7 +1324,7 @@ void Camera_UpdateViewProjectionAndEffects(GameplayCamera *camera) {
     const f32 farPlaneDistance = camera->farPlane;
     aspect = horizontalSlope / verticalSlope;
     f32 custom_fovy;
-    const bool custom_fov = camera_custom_fovy(cameraOwner, zoomBlend, zoomFov, &custom_fovy);
+    const bool custom_fov = camera_custom_fovy(camera, cameraOwner, &custom_fovy);
     /* A tour is fitted to its window in the target already. */
     const float filledAspect = tourAspect > 0.0f ? CAMERA_BASE_ASPECT : Camera_FilledAspect(camera);
     const CameraLens frameLens = {.fovy = fovy, .aspect = aspect, .zoomBlend = zoomBlend};

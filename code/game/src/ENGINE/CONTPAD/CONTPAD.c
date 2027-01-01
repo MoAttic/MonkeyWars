@@ -20,6 +20,7 @@
 #include "input/in_look_host.h"
 #include "weapon_select.h"
 #include "PORT/MOUSE_LOOK.H"
+#include "PORT/PLAYER_SIGHT.H"
 #include <math.h>
 #include "WEAPONS/WEAPON_RACK.H"
 
@@ -467,6 +468,7 @@ static void build_stick_walk(ControllerInput *input, const struct ControllerProf
 /* Moves and aims a local player from the host's input. The buttons are those held before the look bits were dropped. */
 static void build_native(ControllerInput *input, const struct ControllerProfile *controller, const SharedPlayer *player,
                          int port, s32 buttons, int selectingWeapon) {
+    const double share = (double)Player_LookShare(player);
     const IN_ModernInput modern = IN_ModernInputRead(port);
     if (!player->locked) {
         /* Recorded pads still supply the cartridge stick bytes. */
@@ -474,8 +476,9 @@ static void build_native(ControllerInput *input, const struct ControllerProfile 
         input->strafe = modern.has_sample ? modern.move.x : (f32)controller->previousStickX * k_stickCount;
         /* A view that cannot turn this tick loses what the mouse moved in it, so it goes on from where it stood. */
         if (!selectingWeapon && !(0.0f < player->jumpCooldown)) {
-            const NativeMouseLook moved = modern.turn;
-            const double stick_step = IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * (double)g_frameElapsedTime;
+            const NativeMouseLook moved = {modern.turn.x * share, modern.turn.y * share};
+            const double stick_step =
+                IN_LOOK_STICK_DEGREES_PER_CLOCK_UNIT * IN_LOOK_RAD_PER_DEGREE * (double)g_frameElapsedTime * share;
             const double digital_x = IN_LOOK_DIGITAL_LEVEL * (has_bits(buttons, 1U) - has_bits(buttons, 2U));
             const double digital_y = IN_LOOK_DIGITAL_LEVEL * (has_bits(buttons, 4U) - has_bits(buttons, 8U));
             const NativeMouseLook stick = {((double)modern.aim.x + digital_x) * stick_step,
@@ -529,7 +532,7 @@ static void shape_input(ControllerInput *input, s8 controlMode) {
  */
 void ContPad_BuildControllerState(ControllerInput *input, SharedPlayer *player) {
     Shared_PlayerSettingsRecord *profile = (Shared_PlayerSettingsRecord *)player->record;
-    const f32 sensitivity = 1.0f - (player->smoothedZoom * 0.99f);
+    const f32 sensitivity = Player_LookShare(player);
     struct ControllerProfile *controller = (struct ControllerProfile *)(input->controller);
     const int nativePort = Port_LocalControllerPort(controller);
 

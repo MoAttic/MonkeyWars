@@ -35,6 +35,8 @@ extern u8 *Playerai_FindTransientPlayer(u8 *);
 typedef struct LvDelta {
     f32 x, y, z;
 } LvDelta;
+enum { MONKEY_STATION = 1614, FIRST_FLAG_BASE = 1619, LAST_FLAG_BASE = 1622, ACTOR_ACTIVE = 0x100, ACTOR_DRAWN = 0x2000 };
+
 /* The station of Frag Tag: a monkey who steps on it while it is ready turns back. */
 static void Actionai_ServeMonkeyStation(Dest *hit) {
     const SharedPlayer *player = (SharedPlayer *)(void *)Playerai_FindTransientPlayer((u8 *)&g_gameSession.menu[0]);
@@ -94,7 +96,7 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
     const u8 *state = (const u8 *)&((ActorDefinitionHeader *)(self->definition))->flags;
 
     switch (self->type) {
-    case 1614:
+    case MONKEY_STATION:
         Actionai_ServeMonkeyStation(hit);
         break;
     case 1619:
@@ -122,12 +124,14 @@ void Action_UpdateBreakableProximity(LevelActor *self, Dest *hit) {
     }
 }
 
-enum { FIRST_FLAG_BASE = 1619, LAST_FLAG_BASE = 1622, ACTOR_ACTIVE = 0x100, ACTOR_DRAWN = 0x2000 };
-
-/* A base takes the flag of Capture the Flag. The cartridge lists the arenas with bases under that match type alone and has no rule
- * to hide them. Here such an arena plays other matches too, and a base would hang there with no use. The links of the arena ask
- * a base for a new state when a fighter crosses its spot, and any request shows it, so an idle base takes none. */
-static bool is_idle_base(const LevelActor *actor) {
+/* A base takes the flag of Capture the Flag, and the station of Frag Tag frees the monkey. The cartridge lists the arenas that have
+ * them under that match type alone and has no rule to hide them. Here such an arena plays other matches too, and either would stand
+ * there with no use. The links of the arena ask one for a new state when a fighter crosses its spot, and any request shows it, so an
+ * idle one takes none. */
+static bool is_idle_goal(const LevelActor *actor) {
+    if (actor->type == MONKEY_STATION) {
+        return !G_FragTagRuns();
+    }
     return actor->type >= FIRST_FLAG_BASE && actor->type <= LAST_FLAG_BASE && !G_CaptureRuns();
 }
 
@@ -140,7 +144,7 @@ s32 Action_ShowTriggerMessage(LevelActor *object, Dest *guard, SharedPlayer *pla
     void *emitter, *fallback;
     s16 index;
     s32 callback;
-    if (is_idle_base(object)) {
+    if (is_idle_goal(object)) {
         return 0;
     }
     record = &((struct ActorMotionResource *)(object->definition))->motion;
@@ -219,7 +223,7 @@ void Action_ActivateBreakableState(struct LevelActor *levelActor, struct Dest *s
     SharedPlayer *actor = (SharedPlayer *)levelActor;
     s32 flags;
 
-    if (is_idle_base(levelActor)) {
+    if (is_idle_goal(levelActor)) {
         levelActor->flags = (s32)((u32)levelActor->flags & ~((u32)ACTOR_ACTIVE | (u32)ACTOR_DRAWN));
         return;
     }
@@ -231,7 +235,7 @@ void Action_ActivateBreakableState(struct LevelActor *levelActor, struct Dest *s
             actor->actor.flags = (s32)((u32)flags & ~0x100U);
             break;
         case 1611:
-        case 1614:
+        case MONKEY_STATION:
             actor->actor.flags = (s32)((u32)actor->actor.flags & ~0x08000000U);
             break;
             default:
@@ -334,7 +338,7 @@ void Actionai_ClearMotionFlags(LevelActor *object, struct Dest *unusedBehavior) 
 
 void Action_RequestStateOn(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
     (void)unusedTriggerRecord;
-    if (!is_idle_base(a)) {
+    if (!is_idle_goal(a)) {
         Actor_RequestActorState(a, b, 1);
     }
 }
@@ -345,7 +349,7 @@ void Actionai_EnableTrigger(Trigger *trigger) {
 
 void Action_RequestStateOff(struct LevelActor *a, struct Dest *b, struct Trigger *unusedTriggerRecord) {
     (void)unusedTriggerRecord;
-    if (!is_idle_base(a)) {
+    if (!is_idle_goal(a)) {
         Actor_RequestActorState(a, b, 0);
     }
 }

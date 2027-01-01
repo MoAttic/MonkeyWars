@@ -13,6 +13,7 @@ set(units
     "${game}/AI/PLAYER/PLAYER_DEATH_CONSTANTS.c"
     "${game}/AI/DEVICES/ACTIONAI/ACTION_UPDATEBREAKABLEPROXIMITY.c"
     "${game}/AI/DEVICES/MOVINGAI/MOVINGAI.c"
+    "${game}/AI/DEVICES/SPAWNAI/SPAWNAI.c"
     "${game}/AI/NAV/TEAMMARKER/TEAMMARKER.c"
     "${game}/AI/NAV/CARRIER/CARRIER.c"
     "${game}/AI/NAV/PLAYERSTATE/PLAYERSTATE.c"
@@ -37,8 +38,8 @@ set_source_files_properties(${units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
 
-add_executable(test_game_ai_team_modes test_main.c test_world.c test_capture.c test_tag.c test_team_bot.c
-    test_determinism.c "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
+add_executable(test_game_ai_team_modes test_main.c test_world.c test_capture.c test_tag.c test_tag_arena.c
+    test_team_bot.c test_determinism.c "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_match.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_pickups.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_store.c"
     "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c" ${units})
@@ -62,7 +63,7 @@ if(UNIX)
     target_link_libraries(test_game_ai_team_modes PRIVATE m)
 endif()
 
-foreach(suite capture tag tag_wheel_rate tag_flip_rate team_bot determinism)
+foreach(suite capture tag tag_arena tag_wheel_rate tag_flip_rate team_bot determinism)
     add_test(NAME game_ai_team_modes_${suite} COMMAND test_game_ai_team_modes ${suite})
     set_tests_properties(game_ai_team_modes_${suite} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()

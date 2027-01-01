@@ -8,6 +8,7 @@
 #define PORT_MATCH_ROLES_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 struct Shared_PlayerSettingsRecord;
 
@@ -41,6 +42,14 @@ bool G_FlagIsCarried(void);
 
 /** Tells whether the flag waits for a player. A match without a flag never has a free one. */
 bool G_FlagIsFree(void);
+
+/**
+ * Tells whether a spawner of the arena may offer an item. The flag waits for a player in Capture the Flag, and a monkey of Frag
+ * Tag alone takes the Retaliation. An arena plays other match types too, where either would lie with no use.
+ * @param item The object id of the item.
+ * @return False for an item that nobody in the match could take. True for every other item.
+ */
+bool G_RolesOfferItem(int32_t item);
 
 /** Makes a player of Frag Tag a monkey. */
 void G_MonkeyMark(const struct Shared_PlayerSettingsRecord *record);

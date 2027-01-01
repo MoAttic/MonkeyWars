@@ -231,7 +231,8 @@ static void check_team_score(void) {
     Test_Check(World_Record(0)->score == -1, "two people who chose no team yet count as teammates");
 }
 
-/* The bases of an arena show in a match for the flag alone. Every other object shows in every match. */
+/* The bases of an arena show in a match for the flag alone, and test_tag_arena.c has the pad of Frag Tag. Every other object shows
+ * in every match. */
 static void check_bases_show(void) {
     static const MatchMode modes[] = {MODE_FLAG, MODE_TAG, MODE_TEAM, MODE_SOLO};
     for (size_t i = 0; i < sizeof modes / sizeof modes[0]; ++i) {
@@ -244,11 +245,10 @@ static void check_bases_show(void) {
             Test_Check(World_ObjectTakesTouch(base) == (modes[i] == MODE_FLAG),
                        "a fighter who walks past wakes a base in Capture the Flag alone");
         }
-        Test_Check(World_LinkObject(1614) == 2 && World_ObjectTakesTouch(1614),
-                   "the links and a touch still reach a tag platform");
-        Test_Check(World_StartObject(1618) == OBJECT_SHOWN && World_StartObject(1623) == OBJECT_SHOWN &&
-                       World_StartObject(1614) == OBJECT_SHOWN,
-                   "the objects beside them in number and a tag platform stay");
+        Test_Check(World_LinkObject(1618) == 2 && World_ObjectTakesTouch(1618),
+                   "the links and a touch still reach an object beside them in number");
+        Test_Check(World_StartObject(1618) == OBJECT_SHOWN && World_StartObject(1623) == OBJECT_SHOWN,
+                   "the objects beside them in number stay");
     }
 }
 

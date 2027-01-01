@@ -24,8 +24,6 @@ extern void Action_RequestStateOff(struct LevelActor *a, struct Dest *b,
                                    struct Trigger *unusedTriggerRecord);
 extern s32 Action_ShowTriggerMessage(LevelActor *object, struct Dest *guard, SharedPlayer *player);
 extern void Playerai_HandlePlayerDeath(SharedPlayer *player, void *attacker, s32 flags, s32 state);
-extern void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, struct Dest *owner,
-                                                struct Params params, s32 kind);
 extern LevelActor *g_fragTagObjectiveActor;
 extern float g_frameElapsedTime;
 
@@ -335,10 +333,7 @@ void World_Kill(int seat) {
 }
 
 void World_SpawnFlag(void) {
-    LevelActor spawner = {0};
-    struct Dest owner = {0};
-    const struct Params params = {0};
-    MovingAI_SpawnConfiguredModelEffect(&spawner, &owner, params, 3031);
+    World_OfferItem(3031);
 }
 
 /* The engine, as far as the units call it. */

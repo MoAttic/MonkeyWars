@@ -12,6 +12,9 @@
 #include "modes/mode_state.h"
 #include "modes/modes.h"
 
+/** The items that only a role can use, by object id. */
+enum { ITEM_RETALIATION = 3030, ITEM_FLAG = 3031 };
+
 ModeHost g_cartridge_host;
 
 /**
@@ -182,6 +185,22 @@ bool G_FlagIsCarried(void) {
  */
 bool G_FlagIsFree(void) {
     return G_CaptureRuns() && !G_FlagIsCarried();
+}
+
+/**
+ * Tells whether a spawner of the arena may offer an item.
+ * @param item The object id of the item.
+ * @return False for the Retaliation outside Frag Tag, and for the flag unless it waits for a player.
+ */
+bool G_RolesOfferItem(int32_t item) {
+    switch (item) {
+    case ITEM_RETALIATION:
+        return G_FragTagRuns();
+    case ITEM_FLAG:
+        return G_FlagIsFree();
+    default:
+        return true;
+    }
 }
 
 /**

@@ -100,7 +100,7 @@ static inline s32 available(s32 id) {
 static inline void spawn(LevelActor *object, s32 id,
         CVector3 position, Dest *owner, void *world) {
     SceneEffect *effect;
-    if (id == 3031 && !G_FlagIsFree()) {
+    if (!G_RolesOfferItem(id)) {
         return;
     }
     if (id == 5000 && g_gameSettings.controllerMode == 1) {

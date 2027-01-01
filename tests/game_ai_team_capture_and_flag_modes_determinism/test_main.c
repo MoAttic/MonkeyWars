@@ -10,6 +10,7 @@ int main(int argc, char **argv) {
         void (*run)(void);
     } suites[] = {{"capture", Test_Capture},
                   {"tag", Test_Tag},
+                  {"tag_arena", Test_TagArena},
                   {"tag_wheel_rate", Test_TagWheelRate},
                   {"tag_flip_rate", Test_TagFlipRate},
                   {"team_bot", Test_TeamBot},

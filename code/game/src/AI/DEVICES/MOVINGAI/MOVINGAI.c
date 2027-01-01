@@ -120,8 +120,8 @@ void MovingAI_SetActorStateActive(struct LevelActor *actor,
 
 /* 80206258.CPP */
 
-/* Spawns effect kind at an actor's position through SpawnModelEffect in g_modelEffectPool's list: kind 0xBD7
-   is skipped unless the flag is free, and kind 0x1388 is offset by
+/* Spawns effect kind at an actor's position through SpawnModelEffect in g_modelEffectPool's list: a kind
+   that no role of the match can use is skipped, and kind 0x1388 is offset by
    the variant byte at g_currentStagePreset when option g_gameControllerMode is 1 (skipped for variant 0); a spawned effect
    starts to grow from the first frame, takes one charge from the owner and returns by its look at its own
    position through Pickup_Return. */
@@ -149,7 +149,7 @@ void MovingAI_DisableTriggerActor(Trigger *trigger) {
 void MovingAI_SpawnConfiguredModelEffect(LevelActor *actor, Dest *owner, Params params, s32 kind) {
     SceneEffect *effect;
 
-    if (kind == 3031 && !G_FlagIsFree()) {
+    if (!G_RolesOfferItem(kind)) {
         return;
     }
     if (kind == 5000 && g_gameSettings.controllerMode == 1) {

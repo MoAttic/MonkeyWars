@@ -58,6 +58,19 @@ static void check_kinds(void) {
                "the menus of the modes do not list them");
 }
 
+/** An item that only a role can use is offered in the match that has the role. */
+static void check_items(void) {
+    enum { HEALTH = 3012, RETALIATION = 3030, FLAG = 3031, RANDOM_POWER = 3032 };
+    for (int kind = -1; kind <= MODES_KIND_FIRST; kind++) {
+        start(kind, SEATS);
+        Test_Check(G_RolesOfferItem(RETALIATION) == (kind == MODES_KIND_FRAG_TAG), "the Retaliation is offered in Frag Tag alone");
+        Test_Check(G_RolesOfferItem(FLAG) == (kind == MODES_KIND_CAPTURE_THE_FLAG), "the flag is offered in Capture the Flag alone");
+        Test_Check(G_RolesOfferItem(HEALTH) && G_RolesOfferItem(RANDOM_POWER), "every match offers the other items");
+    }
+    start(MODES_KIND_CAPTURE_THE_FLAG, SEATS);
+    Test_Check(G_FlagClaim(seat(0)) && !G_RolesOfferItem(FLAG), "no second flag is offered while a player carries it");
+}
+
 static void check_monkeys(void) {
     start(MODES_KIND_FRAG_TAG, SEATS);
     for (int i = 0; i < SEATS; i++) {
@@ -129,6 +142,7 @@ static void check_seats(void) {
 
 int main(void) {
     check_kinds();
+    check_items();
     check_monkeys();
     check_flag();
     check_end();

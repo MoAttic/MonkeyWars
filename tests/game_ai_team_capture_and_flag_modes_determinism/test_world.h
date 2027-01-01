@@ -87,6 +87,8 @@ void World_TouchBase(u16 kind, int carrier, float distance);
 void World_Kill(int seat);
 /** Asks the flag spawner for a flag. */
 void World_SpawnFlag(void);
+/** Lets a spawner of the arena offer the item it names. */
+void World_OfferItem(s32 item);
 
 int World_Events(EventKind kind);
 /** The value of the last event of a kind, or 0. */
@@ -98,6 +100,7 @@ uint64_t World_Hash(uint64_t hash, const void *bytes, size_t size);
 
 void Test_Capture(void);
 void Test_Tag(void);
+void Test_TagArena(void);
 void Test_TagWheelRate(void);
 void Test_TagFlipRate(void);
 void Test_TeamBot(void);

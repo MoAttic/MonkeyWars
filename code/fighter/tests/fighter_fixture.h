@@ -104,6 +104,7 @@ static inline void FighterFixture_Clips(FighterFixture *f) {
         FighterFixture_Turn(f, PACK_CLIP_CLIMB, i, FIXTURE_LEG_RIGHT, 0, 0.2f * step);
         FighterFixture_Turn(f, PACK_CLIP_SWIM_IDLE, i, FIXTURE_LEG_LEFT, 2, 0.25f);
         FighterFixture_Turn(f, PACK_CLIP_SWIM_FORWARD, i, FIXTURE_LEG_RIGHT, 2, 0.7f);
+        FighterFixture_Turn(f, PACK_CLIP_SWIM_FORWARD, i, FIXTURE_ARM, 1, 0.2f * step);
         FighterFixture_Turn(f, PACK_CLIP_SHOOT, i, FIXTURE_ARM, 0, -0.3f);
         FighterFixture_Turn(f, PACK_CLIP_SHOOT, i, FIXTURE_LEG_RIGHT, 0, 0.9f);
         FighterFixture_Turn(f, PACK_CLIP_SWING, i, FIXTURE_ARM, 1, 0.8f);

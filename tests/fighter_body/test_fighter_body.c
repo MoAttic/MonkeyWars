@@ -42,6 +42,7 @@ GameSession g_gameSession;
 struct Tuning g_playerGroundMovementParameters = {.speedLimit = 10.0f, .strafeLimitOrBoostDecay = 12.0f};
 struct Tuning g_playerJumpMovementParameters = {.speedLimit = 20.0f, .strafeLimitOrBoostDecay = 25.0f};
 float g_playerWalkingCrouchReleaseThreshold = 5.0f;
+float k_playerSwimmingVerticalMotionScale = 1.5f; /* as in the game */
 int g_fragTagModelId = 999;
 uint32_t g_gameFrameCounter = 100;
 uint32_t g_gameLoopFrameCount = 100;
@@ -552,6 +553,53 @@ static void check_speed(SharedPlayer *player) {
     Test_Check(right > 0.0f && s_input.side > 0.0f, "a side speed above 0 goes to the right of the body");
     *player = kept;
 }
+/* Each action state a fighter moves in, with the motion bits that the collision leaves with it, asks for its own clips. The
+ * bit 0x2000 is the face of water and not a ladder. */
+static void check_states(SharedPlayer *player) {
+    enum { FLOOR = 1, WALL = 0x100, FACE_OF_WATER = 0x2004, UNDER_WATER = 0x1000 };
+    static const struct {
+        s16 state;
+        s32 motion;
+        bool climbs, swims;
+        const char *what;
+    } states[] = {{2, FLOOR, false, false, "one who stands"},
+                  {3, FLOOR, false, false, "one who walks"},
+                  {5, 0, false, false, "one who jumps"},
+                  {6, 0, false, false, "one who falls"},
+                  {7, 0, false, false, "one who leaps"},
+                  {8, 0, false, false, "one who lands from a leap"},
+                  {9, FACE_OF_WATER, false, true, "one who treads water"},
+                  {10, FACE_OF_WATER, false, true, "one who swims on top"},
+                  {11, UNDER_WATER, false, true, "one who waits under water"},
+                  {12, UNDER_WATER, false, true, "one who dives"},
+                  {13, 0, false, true, "one who floats"},
+                  {14, 0, false, true, "one who floats along"},
+                  {15, WALL, true, false, "one on a ladder"},
+                  {38, 0, false, false, "one who is held in the air"},
+                  {38, UNDER_WATER, false, true, "one who is held under water"}};
+    const SharedPlayer kept = *player;
+    FighterBody body;
+    for (size_t i = 0; i < sizeof states / sizeof states[0]; i++) {
+        player->actionState = states[i].state;
+        player->actor.motionState = states[i].motion;
+        Test_Check(Fighter_BodyOf(player, &body), states[i].what);
+        Test_Check(s_input.climbing == states[i].climbs && s_input.swimming == states[i].swims, states[i].what);
+    }
+    *player = kept;
+}
+/* On a ladder ahead is up. The pace of the walk slows no one there, but a step to the side goes by it. */
+static void check_ladder(SharedPlayer *player) {
+    const SharedPlayer kept = *player;
+    player->actionState = 15;
+    player->movementRate = 0.5f;
+    player->movementSpeed = 20.48f, player->sideSpeed = 0.0f;
+    Test_Check(goes(player, 4.608f, 0.0f), "a climb at full speed");
+    player->movementSpeed = -20.48f;
+    Test_Check(goes(player, -4.608f, 0.0f), "goes down as fast");
+    player->movementSpeed = 0.0f, player->sideSpeed = 20.48f;
+    Test_Check(goes(player, 0.0f, 1.536f), "and along the wall at the pace of the player");
+    *player = kept;
+}
 /* A body moves at the pace of its player, so the feet stay with the steps that are heard. */
 static void check_pace(SharedPlayer *player) {
     static const struct {
@@ -641,6 +689,8 @@ int main(void) {
     Test_Check(stands_at(records[1], 100, 384.32f, 290), "at yaw 0 the nose points to -z, 100 units in a metre");
     Test_Check(fabsf(records[1][13] - records[0][13] - 184.32f) < 0.01f, "1.8432 metres stand as tall as a base character");
     check_speed(&player);
+    check_states(&player);
+    check_ladder(&player);
     check_pace(&player);
 
     check_gun(&player, base);

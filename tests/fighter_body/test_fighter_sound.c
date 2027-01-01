@@ -21,7 +21,7 @@
 #include "qcommon/com_rng.h"
 #include "test_check.h"
 
-enum { STANDS = 2, WALKS = 3, RISES = 5, FALLS = 6, SWIMS = 12, IN_WATER = 0x1000 };
+enum { STANDS = 2, WALKS = 3, RISES = 5, FALLS = 6, TREADS = 9, SWIMS = 12, ON_WATER = 0x2004, IN_WATER = 0x1000 };
 
 double g_tickSeconds = 1.0 / 30.0;
 float g_playerWalkingStepInterval = 6.0f, g_playerWalkingStepSpeedThreshold = 5.12f;
@@ -279,6 +279,12 @@ int main(void) {
     player.actionState = SWIMS;
     player.actor.motionState = IN_WATER;
     Test_Check(hears(20, ""), "ends in the splash that its state plays");
+    player.actionState = FALLS;
+    player.actor.motionState = 0;
+    Test_Check(hears(5, " jump"), "a leap out of the water");
+    player.actionState = TREADS;
+    player.actor.motionState = ON_WATER;
+    Test_Check(hears(20, ""), "ends without a thump on top of it");
     player.actor.motionState = 0;
     player.actionState = STANDS;
     s_shoots = true;

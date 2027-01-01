@@ -26,6 +26,7 @@
 constexpr float BLEND = 0.15f;
 /* Metres a second. The fixture has no ankle, so its steps play at their own pace there. */
 constexpr float PACE = 3.0f;
+constexpr float CLIMB = 4.608f; /* the full speed on a ladder */
 static const FighterInput STANDING = {.grounded = true};
 
 static bool near(float a, float b) {
@@ -124,10 +125,17 @@ static void ladder_and_water(FighterPose *pose) {
     (void)after(pose, input, BLEND);
     CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
     CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_RIGHT].rotation, 0), 0.0f));
-    input.along = PACE;
-    (void)after(pose, input, BLEND);
-    CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
-    CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_RIGHT].rotation, 0), 0.12f));
+    /* One that climbs pulls itself up at the pace of the clip, slower at half the speed, and backward on the way down. */
+    static const struct {
+        float along, side, turn;
+    } climbs[] = {{CLIMB, 0.0f, 0.12f}, {CLIMB / 2.0f, 0.0f, 0.06f}, {-CLIMB, 0.0f, 0.36f}, {0.0f, -CLIMB, 0.12f}};
+    for (size_t i = 0; i < sizeof(climbs) / sizeof(*climbs); i++) {
+        input.along = climbs[i].along;
+        input.side = climbs[i].side;
+        (void)after(pose, input, BLEND);
+        CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
+        CHECK(near(turn(FighterPose_Joints(pose)[FIXTURE_LEG_RIGHT].rotation, 0), climbs[i].turn));
+    }
 
     input = STANDING;
     input.grounded = false;
@@ -139,6 +147,12 @@ static void ladder_and_water(FighterPose *pose) {
     joints = after(pose, input, BLEND);
     CHECK(near(turn(joints[FIXTURE_LEG_LEFT].rotation, 2), 0.0f));
     CHECK(near(turn(joints[FIXTURE_LEG_RIGHT].rotation, 2), 0.7f));
+    CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
+    CHECK(near(turn(joints[FIXTURE_ARM].rotation, 1), 0.12f));
+    input.along = -PACE; /* who swims back takes the stroke back */
+    joints = after(pose, input, BLEND);
+    CHECK(FighterPose_Step(pose, &input, 0.075f) == MOTECH_OK);
+    CHECK(near(turn(joints[FIXTURE_ARM].rotation, 1), 0.36f));
 }
 
 static void upper_body(FighterPose *pose) {

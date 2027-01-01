@@ -31,7 +31,8 @@ void Sys_PlayClockPicture(double period_ns) {
     const uint64_t now = Sys_Nanoseconds();
     const uint64_t period = (uint64_t)llround(period_ns);
     const uint64_t passed = began_ns != 0 ? now - began_ns : 0;
-    const bool left_out = loaded || (menu && passed > HITCH_NS);
+    const bool hitch = menu && passed > HITCH_NS;
+    const bool left_out = loaded || hitch;
     play_ns += left_out && passed > period ? period : passed;
     loaded = false;
     menu = false;

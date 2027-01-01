@@ -187,3 +187,12 @@ target_link_libraries(test_controller_pak_write_order PRIVATE rage_options)
 add_test(NAME controller_pak_write_order COMMAND test_controller_pak_write_order
     "${CMAKE_CURRENT_SOURCE_DIR}/code/game/src/ENGINE/CONTROL/CONTROL.c")
 set_tests_properties(controller_pak_write_order PROPERTIES LABELS unit)
+# Every extern of the game against its definition, a scan of all its sources.
+if(UNIX)
+    add_executable(test_extern_sizes cmake/test_extern_sizes.c)
+    target_include_directories(test_extern_sizes PRIVATE tests)
+    target_compile_definitions(test_extern_sizes PRIVATE _XOPEN_SOURCE=700)
+    target_link_libraries(test_extern_sizes PRIVATE rage_options)
+    add_test(NAME extern_sizes COMMAND test_extern_sizes "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_tests_properties(extern_sizes PROPERTIES LABELS audit TIMEOUT 60)
+endif()

@@ -18,7 +18,7 @@ extern void **Simpinst_RequestModelVariant(StaticObject *instance, s32 variant);
 
 enum { COUNT = 3, SECTION_KEY = 77 };
 
-char g_simpleObjectModelResourceTagData;
+char g_simpObjectIndexText[1];
 char g_simpModelsIndexText[1];
 char g_simpModelText[1];
 

@@ -495,6 +495,10 @@ int main(int argc, char **argv) {
 
     if (strcmp(name, "preview_a_short") == 0) {
         preview(6, 16, Scene_LoadPreviewBufferA, g_worldSnapshotNoteData, NOTE_BYTES);
+    } else if (strcmp(name, "preview_fortified") == 0) {
+        /* The section of the cartridge. A fortified libc stops a copy past the declared size. */
+        preview(6, 4648, Scene_LoadPreviewBufferA, g_worldSnapshotNoteData, NOTE_BYTES);
+        preview(7, 4648, Scene_LoadPreviewBufferB, g_sceneCollisionStorage, STORAGE_BYTES);
     } else if (strcmp(name, "preview_b_short") == 0) {
         preview(7, 16, Scene_LoadPreviewBufferB, g_sceneCollisionStorage, STORAGE_BYTES);
     } else if (strcmp(name, "preview_long") == 0) {

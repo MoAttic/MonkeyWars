@@ -5,6 +5,7 @@
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
+#include "COMMON/OBJRECAT18V6.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
@@ -85,7 +86,7 @@ void Particle_UpdateSineMotion(void *particle, f32 scale, f32 frameStep) { (void
 void Player_TransformPointByViewOrOwnerMatrix(void *player, CVector3 *point) { (void)player; (void)point; }
 
 /* What a released particle lets go of besides its sound. None has any of it here. */
-char g_actorParticleScene;
+struct RibbonWorld g_actorParticleScene;
 s32 g_lightingBufferIndex;
 void Particle_BuildMatrix(struct Shared_Particle *effect, struct PackedMatrixWords *out, struct GameplayCamera *camera, f32 depth) {
     (void)effect; (void)out; (void)camera; (void)depth;

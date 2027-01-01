@@ -62,7 +62,7 @@ __typeof__(k_floorShakeHorizontalBlend) k_floorShakeHorizontalBlend = {0.2f};
 __typeof__(k_floorShakeHorizontalScale) k_floorShakeHorizontalScale = {0.0174532942f};
 __typeof__(k_floorShakeVerticalBlend) k_floorShakeVerticalBlend = {0.1f};
 __typeof__(k_floorShakeVerticalScale) k_floorShakeVerticalScale = {10.24f};
-int g_messageBufferAllocationLabelStorage;
+int g_messageBufferAllocationLabelStorage[4];
 s32 g_screenMessageAllocationLabel;
 
 static int s_modeCalls;

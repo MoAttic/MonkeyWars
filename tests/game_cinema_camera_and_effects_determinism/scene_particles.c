@@ -7,6 +7,7 @@
 #include "COMMON/GAMEPLAY_MOVEMENT.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/OBJRECAT18V6.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/SCENE_RESOURCE_STATE.H"
 #include "COMMON/SHARED_PARTICLEINSTANCE.H"
@@ -76,7 +77,7 @@ void Fx_DetachParticleSwooshes(void *scene, void *particle) {
     (void)scene;
     (void)particle;
 }
-char g_actorParticleScene;
+struct RibbonWorld g_actorParticleScene;
 
 void Particle_SpawnChildEffect(void *particle, s32 type, s32 space, s32 count) {
     (void)particle;

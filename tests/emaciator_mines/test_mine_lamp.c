@@ -23,7 +23,7 @@ enum { GREEN = DIRECTORY + MINE_LAMP_GREEN + SECTION, RED = DIRECTORY + MINE_LAM
 GameSession g_gameSession;
 Shared_World g_world;
 s32 g_lightingBufferIndex;
-char s_particleModelResourceTag, g_simpPartModelsIndexText;
+char s_particleModelResourceTag[1], g_simpPartModelsIndexText[1];
 const char s_simpPartModelText[16] = "";
 
 static u32 requested, queued;

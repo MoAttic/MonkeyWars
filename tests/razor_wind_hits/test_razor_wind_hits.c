@@ -8,6 +8,7 @@
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/LONE/COLLISION_CURRENT_ACTOR.H"
+#include "COMMON/OBJRECAT18V6.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SCENE_RESOURCE_STATE.H"
@@ -38,7 +39,7 @@ CollisionResult *g_collisionCurrentActor = &g_currentActorInstance;
 Shared_Game g_gameSettings;
 GameSession g_gameSession;
 s32 g_lightingBufferIndex;
-char g_actorParticleScene;
+struct RibbonWorld g_actorParticleScene;
 EffectCallbackRow g_effectCallbackFlags[37];
 
 void Particle_Release(EffectSystem *, Shared_Particle *);

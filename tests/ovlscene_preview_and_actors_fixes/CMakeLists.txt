@@ -13,6 +13,12 @@ set(ovlscene_fixes_units
 set_source_files_properties(${ovlscene_fixes_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
+# Android fortifies its libc calls by the declared size of a buffer. glibc does the same here.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set_property(SOURCE "${game}/OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c"
+        "${game}/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c"
+        APPEND PROPERTY COMPILE_OPTIONS -O2 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2)
+endif()
 add_executable(test_ovlscene_preview_and_actors_fixes test_ovlscene_preview_and_actors_fixes.c
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c" ${ovlscene_fixes_units})
 target_include_directories(test_ovlscene_preview_and_actors_fixes PRIVATE "${PROJECT_SOURCE_DIR}/code"
@@ -35,7 +41,7 @@ endif()
 if(UNIX)
     target_link_libraries(test_ovlscene_preview_and_actors_fixes PRIVATE m)
 endif()
-foreach(case preview_a_short preview_b_short preview_long keys_count keys_short nearest_count
+foreach(case preview_a_short preview_fortified preview_b_short preview_long keys_count keys_short nearest_count
         definitions_valid definitions_count definitions_record collision_valid collision_span collision_faces
         collision_vertex collision_neighbour actors_valid actors_count load_valid load_warp load_bits load_levels)
     add_test(NAME ovlscene_fixes_${case} COMMAND test_ovlscene_preview_and_actors_fixes ${case})

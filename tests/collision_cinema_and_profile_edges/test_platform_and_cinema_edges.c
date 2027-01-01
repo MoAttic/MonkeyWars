@@ -58,7 +58,7 @@ GameState g_gameStateBlock;
 GameSession g_gameSession;
 Shared_World g_world;
 struct MemoryUsageStats g_activeSequenceTargetFound;
-char g_nearestPlacedObjectResult;
+u32 g_nearestPlacedObjectResult[5];
 struct RumbleNodePoolView g_controllerRumblePool;
 CollisionResult *g_collisionCurrentActor;
 CCollisionInfo2_t g_playerCollisionProbe;

@@ -461,7 +461,7 @@ static void full_pak_fits(void)
     TEST_CHECK(press(CONTENT_ROW_PROFILE + PAK_PLAYERS - 1) == MOTECH_OK && shows("PWWWWWW") && shows("RENAME"));
     TEST_CHECK(press(CONTENT_ROW_BACK) == MOTECH_OK && focus() == CONTENT_ROW_PROFILE + PAK_PLAYERS - 1);
     s_packs = 24;
-    TEST_CHECK(turn(CONTENT_ROW_TAB, 1) == MOTECH_OK && shows("REFRESH") && full <= page_height());
+    TEST_CHECK(turn(CONTENT_ROW_TAB, 1) == MOTECH_OK && shows("RAGE WARS") && full <= page_height());
     s_packs = 1;
 }
 

@@ -53,6 +53,16 @@ void Player_PlacePlayerAtSpawnPoint(void *player, int item, int first, int secon
     (void)second;
     ++weapon_drops;
 }
+/* The damage inputs here never hold the Teleportation power, so its cue is only linked, not heard. */
+void *g_pickupTeleportedText;
+f32 Gobjinst_GetActorHeight(void *actor) {
+    (void)actor;
+    return 0.0f;
+}
+void Particle_SpawnDepartureFlash(CVector3 at, f32 size) {
+    (void)at;
+    (void)size;
+}
 s32 Player_SetPlayerState(SharedPlayer *player, void *body, s32 next) {
     (void)player;
     (void)body;

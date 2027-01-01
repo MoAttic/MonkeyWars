@@ -380,8 +380,5 @@ void G_ShowcaseViewportsFollow(void) {
         Camera_ListenFromViews();
     }
     ++s_viewCut;
-    (void)printf("showcase: %d cameras at frame %u\n", count, (unsigned)s_clock.frame);
-    if (fflush(stdout) != 0)
-        /* invariant: stdout of a running game takes its log lines */
-        G_Fatal("the showcase could not write its log");
+    Com_Note("showcase: %d cameras at frame %u", count, (unsigned)s_clock.frame);
 }

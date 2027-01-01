@@ -195,7 +195,8 @@ static int leave(void) {
  */
 static Wish wish_of(HeadcountChoice *choice, const MwuiAction *action) {
     const bool pressed = action->kind == MWUI_ACT_ACTIVATE;
-    if (action->kind == MWUI_ACT_BACK || (pressed && action->id == HEADCOUNT_ID_BACK)) {
+    const bool pressed_back = pressed && action->id == HEADCOUNT_ID_BACK;
+    if (action->kind == MWUI_ACT_BACK || pressed_back) {
         return WISH_BACK;
     }
     if (Headcount_Act(choice, action)) {

@@ -62,6 +62,7 @@ static int drained(int mounted, f32 shield) {
     Harness_Reset(0);
     g_players[VICTIM].mount = mounted ? (void *)&s_mount : 0;
     g_players[VICTIM].shield = shield;
+    g_frameElapsedTime = 0.5f; /* a thirtieth of a second, which the hazard counts in */
     for (int frame = 0; frame < 10; ++frame) {
         Playerai_ApplyPeriodicHazardDamage(&g_players[VICTIM], 0);
     }

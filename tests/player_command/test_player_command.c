@@ -159,7 +159,7 @@ static void bot_holds_charge(int steps) { /* steps in one authored frame */
     player.computerControlled = 1;
     player.record = &record;
     for (int step = 0; step < 30 * steps; ++step) {
-        g_tickSeconds = GAME_AUTHORED_SECONDS / steps;
+        g_frameElapsedTime = GAME_AUTHORED_STEP / (float)steps;
         feed((Input){0}); /* the neutral pad of a bot, before it thinks */
         Nav_UpdateComputerPlayerStatus(&brain);
         Test_Check(brain.fireRequested == 1 && ((uint32_t)player.inputFlags & FIRE) != 0u && player.liftInput == 1.0f,

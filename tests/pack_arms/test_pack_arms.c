@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "COMMON/ACTOR_STATE_TABLE.H"
 #include "COMMON/COLLISION_PROFILES.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
@@ -53,7 +54,7 @@ Shared_World g_world;
 CCollisionInfo2_t g_particleCollisionProbeResult;
 CollisionResult *g_collisionCurrentActor;
 int g_playerCountedShots[COM_SEAT_MAX];
-uintptr_t g_packWeaponStates[8];
+const ActorStateTable g_packWeaponStates;
 Shared_ParticleLighting g_defaultParticleLighting;
 static WeaponRecord s_carrier = {.fields = {.model = 1224}, .flags = 3};
 WeaponRecord *g_weaponInfoByType[WEAPON_COUNT];

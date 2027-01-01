@@ -128,7 +128,7 @@ endif()
 # The game opens its web links through shimmy_runtime (code/sys/sys_support.c). Nothing else of it is linked.
 set(SHIMMY_BUILD_RUNTIME ON CACHE BOOL "" FORCE)
 set(SHIMMY_BUILD_ANDROID_TESTS OFF CACHE BOOL "" FORCE)
-rage_dep(shimmy https://github.com/MoAttic/Shimmy.git 76950dd0952b6a38d7e84948db95be27cde8683d EXCLUDE_FROM_ALL)
+rage_dep(shimmy https://github.com/MoAttic/Shimmy.git 9ef8ed9da31ae0fa41bf4a3c09d761a62d241105 EXCLUDE_FROM_ALL)
 set(BUILD_TESTING OFF)
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)

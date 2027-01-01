@@ -18,10 +18,10 @@ set(ENV{GIT_TERMINAL_PROMPT} 0) # a refused clone fails and asks nothing
 # The public copy of MoAExampleMods has a history of its own, so the same files have another commit there. A new pin changes both.
 # A fork on GitHub, a clone of a local folder and a source archive take the public copy.
 if(rage_moa_server MATCHES "^(https?|ssh)://|^[^/]+@[^/]+:" AND NOT rage_moa_server MATCHES "github\\.com[:/]")
-    rage_dep(MoAExampleMods "${rage_moa_server}/MoAExampleMods.git" d1733800dde60c1f6f54d2a72ae2ea50b27555da
+    rage_dep(MoAExampleMods "${rage_moa_server}/MoAExampleMods.git" 52ca7e3d736aa0ee29e3984d62395f0ad041130a
         EXCLUDE_FROM_ALL)
 else()
-    rage_dep(MoAExampleMods https://github.com/MoAttic/MoAExampleMods.git de4b1d0bbade54a328eeaec31c75a0bcc14b0065
+    rage_dep(MoAExampleMods https://github.com/MoAttic/MoAExampleMods.git 8d57becadb5e77549de006bcc6ce83aee8c31633
         EXCLUDE_FROM_ALL)
 endif()
 # A pack holds characters alone.

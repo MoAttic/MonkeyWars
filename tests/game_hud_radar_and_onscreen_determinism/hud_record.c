@@ -7,6 +7,7 @@
 
 #include "motech/status.h"
 #include "renderer/r_draw.h"
+#include "renderer/r_font.h"
 #include "renderer/r_hud.h"
 #include "sys/sys_public.h"
 #include "test_check.h"
@@ -83,6 +84,7 @@ void Hud_RecordReset(uint8_t poison, uint32_t targetWidth, uint32_t targetHeight
     s_targetWidth = targetWidth;
     s_targetHeight = targetHeight;
     s_player = 0;
+    R_FontClear();
     s_textureCount = 0;
     memset(s_textures, 0, sizeof s_textures);
     for (int i = 0; i < s_resourceCount; ++i) {
@@ -304,6 +306,7 @@ int wrap_R_FontLookup(int language, unsigned code, void *out) {
     return 0;
 }
 
+/* The font store stays real, so the split screen fit of a line lays out with the glyphs the game remembered. */
 static void remember(int language, unsigned code, const uint8_t *texels, int width, int height,
                      int cell) {
     const uint32_t head[5] = {(uint32_t)language, code, (uint32_t)width, (uint32_t)height,
@@ -313,18 +316,24 @@ static void remember(int language, unsigned code, const uint8_t *texels, int wid
         Hud_Hash(g_hudRecording.digest, texels, (size_t)width * (size_t)height / 2u);
 }
 
+void real_R_FontRemember(int language, unsigned code, const uint8_t *texels, int width,
+                         int height) __asm__("__real_R_FontRemember");
 void wrap_R_FontRemember(int language, unsigned code, const uint8_t *texels, int width,
                          int height) __asm__("__wrap_R_FontRemember");
 void wrap_R_FontRemember(int language, unsigned code, const uint8_t *texels, int width,
                          int height) {
     remember(language, code, texels, width, height, 0);
+    real_R_FontRemember(language, code, texels, width, height);
 }
 
+void real_R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int width,
+                             int height, int cell) __asm__("__real_R_FontRememberCell");
 void wrap_R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int width,
                              int height, int cell) __asm__("__wrap_R_FontRememberCell");
 void wrap_R_FontRememberCell(int language, unsigned code, const uint8_t *texels, int width,
                              int height, int cell) {
     remember(language, code, texels, width, height, cell);
+    real_R_FontRememberCell(language, code, texels, width, height, cell);
 }
 
 /** Builds the table of a resource: entry N of resource id holds texels that depend on both. */

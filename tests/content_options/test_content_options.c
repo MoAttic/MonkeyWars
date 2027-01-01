@@ -317,7 +317,7 @@ static void open_blank(void)
 /** Makes a profile on the pak, which the page then lists. */
 static int make_profile(const char *text)
 {
-    MoTechUtf8 name = {0};
+    MoTechUtf8 name = {};
     int place = -1;
     TEST_CHECK(motech_utf8_view(text, strlen(text), &name) == MOTECH_OK && Pak_PlayerCreate(PAK_SHARED_SLOT, name, &place) == MOTECH_OK);
     TEST_CHECK(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK);

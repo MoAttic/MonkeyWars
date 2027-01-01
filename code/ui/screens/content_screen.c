@@ -505,7 +505,7 @@ static void rename_open(void)
 /** Writes the new name to the pak. A name with no letter is told and stays open. */
 static void rename_save(void)
 {
-    MoTechUtf8 name = {0};
+    MoTechUtf8 name = {};
     const size_t length = NameEdit_Trim(s_name);
     if (length == 0) {
         s_cursor = 0;

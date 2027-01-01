@@ -5,6 +5,7 @@
 #include "ui/screens/pak_card.h"
 
 #include <string.h>
+#include <time.h>
 
 #include "input/in_pak.h"
 #include "motech/status.h"
@@ -418,6 +419,33 @@ static int place_free(uint8_t image[IN_CPAK_BYTES], uint8_t packet[IN_PAKFMT_PLA
     return MOTECH_ERR_IO;
 }
 
+/**
+ * Tells whether a record has an identity.
+ * @param record The profile record.
+ * @return False for a record that was never given one.
+ */
+static bool identified(const uint8_t *record)
+{
+    return (record[PAK_IDENTITY_HIGH] | record[PAK_IDENTITY_HIGH + 1] | record[PAK_IDENTITY_LOW] | record[PAK_IDENTITY_LOW + 1]) != 0;
+}
+
+/**
+ * Gives a record an identity of its own: the clock and a count of this run, spread over 32 bits. It is never zero.
+ * @param record The profile record, changed in place.
+ */
+static void identity_give(uint8_t *record)
+{
+    static uint64_t given;
+    struct timespec now = {0};
+    (void)timespec_get(&now, TIME_UTC);
+    uint64_t mix = (uint64_t)now.tv_sec * 1000000000u + (uint64_t)now.tv_nsec + ++given * 0x9E3779B97F4A7C15u;
+    mix = (mix ^ (mix >> 30u)) * 0xBF58476D1CE4E5B9u;
+    mix = (mix ^ (mix >> 27u)) * 0x94D049BB133111EBu;
+    const uint32_t identity = (uint32_t)(mix ^ (mix >> 31u)) | 1u;
+    put_be16(record + PAK_IDENTITY_HIGH, identity >> 16u);
+    put_be16(record + PAK_IDENTITY_LOW, identity & 0xFFFFu);
+}
+
 int Pak_PlayerCreate(int player, MoTechUtf8 name, int *place)
 {
     static uint8_t image[IN_CPAK_BYTES];
@@ -436,6 +464,7 @@ int Pak_PlayerCreate(int player, MoTechUtf8 name, int *place)
     in_pakfmt_profile_blank(record);
     memcpy(record + PROFILE_CARD_NUMBER, packet + PACKET_CARD_NUMBER, CARD_NUMBER_BYTES);
     memcpy(record, bytes, sizeof bytes);
+    identity_give(record);
     status = Pak_PlayersWrite(image, note, packet);
     if (status >= 0)
         status = Pak_CardWrite(player, image);
@@ -454,10 +483,12 @@ int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE
     const int note = place_open(player, place, image, packet);
     if (note < 0)
         return note;
-    /* The player keeps the number of the card it came from and its name. A card that holds neither is another card. */
+    /* The player keeps the number of the card it came from, its name and its identity. A place that differs in one of these holds
+     * another player. */
     uint8_t *held = packet + (size_t)(place % PAK_NOTE_PLAYERS) * PROFILE_BYTES;
     if (memcmp(record + PROFILE_CARD_NUMBER, packet + PACKET_CARD_NUMBER, CARD_NUMBER_BYTES) != 0 ||
-        memcmp(record, held, COM_PAKNAME_BYTES) != 0)
+        memcmp(record, held, COM_PAKNAME_BYTES) != 0 || memcmp(record + PAK_IDENTITY_HIGH, held + PAK_IDENTITY_HIGH, 2) != 0 ||
+        memcmp(record + PAK_IDENTITY_LOW, held + PAK_IDENTITY_LOW, 2) != 0)
         return MOTECH_ERR_CONTRACT;
     memcpy(held, record, PROFILE_BYTES);
     const int status = Pak_PlayersWrite(image, note, packet);
@@ -495,6 +526,23 @@ static int packet_save(int player, uint8_t image[IN_CPAK_BYTES], int note, uint8
 {
     const int status = Pak_PlayersWrite(image, note, packet);
     return status < 0 ? status : Pak_CardWrite(player, image);
+}
+
+int Pak_PlayerIdentify(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES])
+{
+    static uint8_t image[IN_CPAK_BYTES];
+    uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
+    if (!record)
+        return MOTECH_ERR_INVALID;
+    const int note = held_open(player, place, image, packet);
+    if (note < 0)
+        return note;
+    uint8_t *held = packet + (size_t)(place % PAK_NOTE_PLAYERS) * PROFILE_BYTES;
+    const bool known = identified(held);
+    if (!known)
+        identity_give(held);
+    memcpy(record, held, PROFILE_BYTES); /* before the save, which encodes the packet in place */
+    return known ? MOTECH_OK : packet_save(player, image, note, packet);
 }
 
 int Pak_PlayerRename(int player, int place, MoTechUtf8 name)

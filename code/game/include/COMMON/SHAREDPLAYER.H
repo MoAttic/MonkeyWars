@@ -86,12 +86,12 @@ struct Profile {
     u8 unlockFlags[4]; /* +0x79: Player_HasProfileUnlockFlag / Player_SetAchievementFlag2F */
     u8 groupFlags; /* +0x7D: bits 0-2 for the level-count milestones */
     u8 levelFlags[4][5]; /* +0x7E: one bit per level finished, per game mode 1-4 (Achieve_MarkLevelPlayed) */
-    u8 timesPad[2]; /* +0x92: unused, the times start on a whole word */
+    u8 identityHigh[2]; /* +0x92: the identity of a profile of a pak, high half (ui/screens/pak_card.h) */
     s32 times[(0x124 - 0x94) / 4]; /* +0x94: best time per level */
     u8 trackFlags; /* +0x124: Achieve_AwardMilestoneCompletion */
     u8 slotLevels[20][5]; /* +0x125: one bit per level, per save slot */
     u8 setting[5];
-    u8 endPad[2]; /* +0x18E: unused, a record is 0x190 bytes */
+    u8 identityLow[2]; /* +0x18E: its low half; a record is 0x190 bytes */
 };
 typedef struct Profile Profile;
 

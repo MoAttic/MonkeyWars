@@ -4,6 +4,7 @@
 # server and its callers. A row whose files no longer name the function fails too, so the table stays true.
 cmake_minimum_required(VERSION 3.24)
 set(row_Pak_PlayerSave code/ui/screens/pak_card.c code/server/sv_null_menus.c code/game/src/PLAYERSTORE/PLAYER_STORE.c)
+set(row_Pak_PlayerIdentify code/ui/screens/pak_card.c code/server/sv_null_menus.c code/game/src/PLAYERSTORE/PLAYER_STORE.c)
 set(row_Pak_PlayerCreate code/ui/screens/pak_card.c code/ui/screens/player_select.c)
 set(row_Pak_PlayerRename code/ui/screens/pak_card.c code/ui/screens/content_screen.c)
 set(row_Pak_PlayerDelete code/ui/screens/pak_card.c code/ui/screens/content_screen.c)
@@ -15,7 +16,7 @@ set(row_IN_PakCommit code/input/in_pak.c code/input/in_pfs.c)
 set(row_IN_PfsAllocateFile code/input/in_pfs.c code/server/sv_null_input.c)
 set(row_IN_PfsReadWriteFile code/input/in_pfs.c code/server/sv_null_input.c)
 set(row_IN_PfsDeleteFile code/input/in_pfs.c code/server/sv_null_input.c)
-set(writers Pak_PlayerSave Pak_PlayerCreate Pak_PlayerRename Pak_PlayerDelete Pak_CardWrite Pak_PlayersWrite IN_PakWrite
+set(writers Pak_PlayerSave Pak_PlayerIdentify Pak_PlayerCreate Pak_PlayerRename Pak_PlayerDelete Pak_CardWrite Pak_PlayersWrite IN_PakWrite
     IN_PakImage IN_PakCommit IN_PfsAllocateFile IN_PfsReadWriteFile IN_PfsDeleteFile)
 
 file(GLOB_RECURSE sources RELATIVE "${SOURCE}" "${SOURCE}/code/*.c" "${SOURCE}/code/*.cpp" "${SOURCE}/packaging/*.c")

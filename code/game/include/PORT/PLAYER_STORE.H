@@ -6,9 +6,12 @@
  * its arena and its match type are those of the cartridge and the player fights with a fighter and weapons of the cartridge.
  * A bot of a pack changes nothing about that.
  *
- * Everything else goes to the save file of MonkeyWars, <user>/saves/<pak>.<number>.save.json: a match on a pack arena, with a
+ * Everything else goes to the save file of MonkeyWars, <user>/saves/<pak>.<identity>.save.json: a match on a pack arena, with a
  * pack fighter, with a pack weapon or in a mode of the menus, a Trials run, and the whole record of a player while a mod that
  * changes the rules is active. Such a mod starts from a copy of the record on the pak.
+ *
+ * The identity is a number in the record on the pak (ui/screens/pak_card.h), so the file follows its player through a rename, and a
+ * new player in the place of a deleted one starts with none of it. Nothing deletes the file of a deleted player.
  */
 #ifndef PORT_PLAYER_STORE_H
 #define PORT_PLAYER_STORE_H

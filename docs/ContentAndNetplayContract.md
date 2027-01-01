@@ -18,7 +18,7 @@ Every platform uses the same folders.
 | `overrides/ragewars/` | loose files of your own over the game packs |
 | `downloads/` | reserved for modpaks that a server sends. Nothing in it is mounted by itself |
 | `saves/*.mpk` | the Controller Paks, which hold the progress of *Turok: Rage Wars* alone |
-| `saves/<pak>.<number>.save.json` | the progress of a player in every other game, mod, pack and mode |
+| `saves/<pak>.<identity>.save.json` | the progress of a player in every other game, mod, pack and mode |
 | `config/`, `cache/`, `logs/`, `crashes/` | settings, caches and reports |
 
 [Games on MonkeyWars](Games.md) says which progress goes where.

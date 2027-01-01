@@ -4,6 +4,7 @@
  */
 #include "PORT/PLAYER_STORE.H"
 
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -33,6 +34,8 @@ enum { PATH_BYTES = 1024, CARTRIDGE_LEVELS = 36, MODE_MATCH = 0 };
 enum { PACK_PLACES = sizeof((Shared_PlayerSettingsRecord *)0)->packWeapons / sizeof((Shared_PlayerSettingsRecord *)0)->packWeapons[0] };
 
 static_assert(sizeof(Profile) == IN_PAKFMT_PROFILE_BYTES, "a card holds the profile record of the game");
+static_assert(offsetof(Profile, identityHigh) == PAK_IDENTITY_HIGH && offsetof(Profile, identityLow) == PAK_IDENTITY_LOW,
+              "the game and the pak agree where the identity of a profile stands");
 
 /** The save file a profile has open. */
 typedef struct OpenSave {
@@ -95,7 +98,7 @@ void PlayerStore_Close(void) {
 /* ---- the save file ----------------------------------------------------------------------------------------------------- */
 
 /**
- * Names the save file of a profile: its pak and its number on the pak.
+ * Names the save file of a profile: its pak and its identity, which a new profile in the same place does not share.
  * @param seat The profile.
  * @param out Receives the path, empty for a player with no store.
  */
@@ -108,7 +111,8 @@ static void save_path(int seat, char out[PATH_BYTES]) {
         return;
     }
     const char *slash = strrchr(pak, '/');
-    if (!Com_Format(out, PATH_BYTES, "%s/%s.%d.save.json", s_folder, slash != nullptr ? slash + 1 : pak, (int)profile->owner)) {
+    if (!Com_Format(out, PATH_BYTES, "%s/%s.%02x%02x%02x%02x.save.json", s_folder, slash != nullptr ? slash + 1 : pak,
+                    profile->identityHigh[0], profile->identityHigh[1], profile->identityLow[0], profile->identityLow[1])) {
         out[0] = '\0';
     }
 }
@@ -184,7 +188,7 @@ bool PlayerStore_KeepsRecord(int seat) {
 
 /**
  * Puts the record that a mod keeps for a player over the one from the pak. A mod with no record of this player starts from the
- * one on the pak. The name and the card number say whose record it is.
+ * one on the pak. The save file is that of one profile, so the record is its own whatever name the profile has now.
  * @param player The profile, which holds the record from the pak.
  * @param mod The mod.
  * @return MOTECH_OK or the refusal of the save file.
@@ -203,9 +207,10 @@ static int load_mod_record(int player, const char *mod) {
         return status == MOTECH_ERR_NOT_FOUND ? MOTECH_OK : status;
     }
     memcpy(&kept, bytes, sizeof kept);
-    if (memcmp(kept.name, profile->name, sizeof kept.name) != 0 || kept.time != profile->time) {
-        return MOTECH_OK;
-    }
+    memcpy(kept.name, profile->name, sizeof kept.name); /* the pak says who the player is */
+    kept.time = profile->time;
+    memcpy(kept.identityHigh, profile->identityHigh, sizeof kept.identityHigh);
+    memcpy(kept.identityLow, profile->identityLow, sizeof kept.identityLow);
     kept.owner = profile->owner;
     kept.player = profile->player;
     kept.fresh = profile->fresh;
@@ -227,7 +232,7 @@ int PlayerStore_Load(int player, int slot, int place) {
     if (!is_profile(player)) {
         return MOTECH_ERR_INVALID;
     }
-    const int read = Pak_PlayerRead(slot, place, record);
+    const int read = Pak_PlayerIdentify(slot, place, record);
     if (read != MOTECH_OK) {
         return read;
     }

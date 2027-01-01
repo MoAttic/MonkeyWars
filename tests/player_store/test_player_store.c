@@ -29,7 +29,7 @@ extern void Player_InitializeProfiles(void);
 extern void G_ResultsRecordMatch(void);
 
 enum { ARENA = 6, SHOTS = 80, NO_TEAM = 0xFF, SLOT = 2, PLACE = 1, FRAGS = 12, DEATHS = 3, WINS_BEFORE = 40 };
-#define SAVE_FILE "user/saves/friends.mpk.1.save.json"
+#define SAVE_FILE "user/saves/friends.mpk.0a0b0c0d.save.json"
 
 /* ---- the card and the shelf ------------------------------------------------------------------------------------------ */
 
@@ -44,6 +44,11 @@ int Pak_PlayerRead(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES
     }
     memcpy(record, &s_card, sizeof s_card);
     return MOTECH_OK;
+}
+
+int Pak_PlayerIdentify(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES])
+{
+    return Pak_PlayerRead(player, place, record);
 }
 
 int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE_BYTES])
@@ -108,14 +113,17 @@ static int s_file_writes, s_file_status;
 static MoTechFsKind fs_kind(void *self, const char *path)
 {
     (void)self;
-    return strcmp(path, SAVE_FILE) == 0 ? (s_size ? MOTECH_FS_FILE : MOTECH_FS_MISSING) : MOTECH_FS_DIR;
+    if (strcmp(path, SAVE_FILE) != 0) {
+        return strstr(path, ".save.json") != nullptr ? MOTECH_FS_MISSING : MOTECH_FS_DIR;
+    }
+    return s_size ? MOTECH_FS_FILE : MOTECH_FS_MISSING;
 }
 
 static int fs_read(void *self, const char *path, size_t max, void **data, size_t *size)
 {
     (void)self;
-    Test_Check(strcmp(path, SAVE_FILE) == 0 && s_size <= max, "the store reads the file of this player");
-    if (s_size == 0) {
+    Test_Check(s_size <= max, "the file fits");
+    if (strcmp(path, SAVE_FILE) != 0 || s_size == 0) {
         return MOTECH_ERR_NOT_FOUND;
     }
     char *copy = malloc(s_size + 1);
@@ -184,6 +192,8 @@ static void begin(const char *mod)
     s_card = g_localPlayerProfiles[0];
     memcpy(s_card.name, "ADON\0\0\0", sizeof s_card.name);
     s_card.time = 0x01020304;
+    memcpy(s_card.identityHigh, (const u8[]){0x0A, 0x0B}, sizeof s_card.identityHigh);
+    memcpy(s_card.identityLow, (const u8[]){0x0C, 0x0D}, sizeof s_card.identityLow);
     s_card.fresh = 0;
     s_card.deaths = WINS_BEFORE;
     s_card_writes = s_file_writes = 0;
@@ -364,10 +374,18 @@ static void a_mod_keeps_its_own(void)
     match(1, ARENA, MODES_KIND_BLOOD_LUST);
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && s_card_writes == 0 && s_file_writes == 2, "and never writes the card");
 
-    /* Another player in that place of the pak starts anew. */
+    /* A rename keeps the record of the mod, under the new name. */
     s_mod = "arcade";
-    s_card.time++;
+    memcpy(s_card.name, "NEWNAME", sizeof s_card.name);
     PlayerStore_GameChanged();
+    Test_Check(PlayerStore_Load(0, SLOT, PLACE) == MOTECH_OK && holds_arena(g_localPlayerProfiles[0].levelFlags[0]) &&
+                   memcmp(g_localPlayerProfiles[0].name, "NEWNAME", sizeof s_card.name) == 0,
+               "a renamed player keeps the record of a mod");
+
+    /* Another player in that place of the pak starts anew. */
+    s_card.identityLow[1]++;
+    PlayerStore_GameChanged();
+    g_localPlayerProfiles[0].player = -1;
     Test_Check(PlayerStore_Load(0, SLOT, PLACE) == MOTECH_OK && g_localPlayerProfiles[0].levelFlags[0][0] == 0,
                "the record of a mod belongs to one player");
 }

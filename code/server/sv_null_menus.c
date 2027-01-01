@@ -636,6 +636,21 @@ int Pak_PlayerRead(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES
 }
 
 /**
+ * Tells that no pak holds a player.
+ *
+ * @param player Not read.
+ * @param place Not read.
+ * @param record Not written.
+ * @return MOTECH_ERR_NOT_FOUND.
+ */
+int Pak_PlayerIdentify(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES]) {
+    (void)player;
+    (void)place;
+    (void)record;
+    return MOTECH_ERR_NOT_FOUND;
+}
+
+/**
  * Tells that no pak takes a player.
  *
  * @param player Not read.

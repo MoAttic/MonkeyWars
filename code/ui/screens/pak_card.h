@@ -31,6 +31,12 @@ enum {
     PAK_SHOWN_TEXT = PAK_NAME_SHOWN * (int)COM_UTF8_MOST + 1
 };
 
+/**
+ * Where a profile record holds its identity, two bytes each, high byte first: bytes the cartridge leaves unused. A new player gets
+ * a number of its own, which a rename keeps and which no later player of the same place shares. Zero is a player with none yet.
+ */
+enum { PAK_IDENTITY_HIGH = 0x92, PAK_IDENTITY_LOW = 0x18E };
+
 /** The slot of the one Controller Pak that every player of the machine shares. */
 enum { PAK_SHARED_SLOT = 0 };
 
@@ -115,6 +121,16 @@ void Pak_PlayersList(int player, PakPlayers *out);
  *         the card.
  */
 int Pak_PlayerRead(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
+
+/**
+ * Reads a player to seat it. One with no identity, such as one of the cartridge, is given one and the pak is saved.
+ * @param player Zero based player whose pak it is.
+ * @param place The place of the player on the pak.
+ * @param record Receives IN_PAKFMT_PROFILE_BYTES bytes in host order.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad argument, MOTECH_ERR_NOT_FOUND for no pak or no player there, or the error of
+ *         the card.
+ */
+int Pak_PlayerIdentify(int player, int place, uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
 
 /**
  * Makes a new player in the first free place of a pak and saves the pak. No other player of the pak changes.

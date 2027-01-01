@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The save file of one player: <user>/saves/<pak>.<number>.save.json, a monkeywars.save/1 document. The Controller Pak
+ * @module The save file of one player: <user>/saves/<pak>.<identity>.save.json, a monkeywars.save/1 document. The Controller Pak
  * holds Turok: Rage Wars alone. This file holds everything else: the counts and the finished unlock steps of the packs, the
  * counts of the modes of the menus, the record of each mod that changes the rules, and for each Trials map the run to go on with,
  * the beaten bosses and the best scores.

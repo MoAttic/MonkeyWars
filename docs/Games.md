@@ -54,7 +54,10 @@ itself and do not move its progress. When a mod is switched, every player goes b
 
 ## The save file
 
-`saves/<pak>.<number>.save.json` belongs to one player. The number is the place of the player on the pak.
+`saves/<pak>.<identity>.save.json` belongs to one player. The identity is eight hex digits that the player's record on the pak
+holds, in bytes that the cartridge does not use. A new player gets one, and a player who has none, such as one made by the
+cartridge, gets one when seated for the first time. A renamed player keeps the file. A new player in the place of a deleted one
+starts with an empty one, and the file of the deleted player stays on disk.
 
 | Member | Content |
 |---|---|

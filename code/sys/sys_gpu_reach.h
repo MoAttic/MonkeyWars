@@ -120,8 +120,9 @@ static inline bool Sys_GpuTileMeets(const MoTechShadowTile *tile, const Sys_GpuB
     float sides[6], most[6] = {-INFINITY, -INFINITY, -INFINITY, -INFINITY, -INFINITY, -INFINITY};
     float deepest = 0.0f;
     for (unsigned corner = 0; corner < 8; ++corner) {
-        const float at[3] = {(corner & 1u) ? box->high[0] : box->low[0], (corner & 2u) ? box->high[1] : box->low[1],
-                             (corner & 4u) ? box->high[2] : box->low[2]};
+        float at[3];
+        for (unsigned axis = 0; axis < 3; ++axis)
+            at[axis] = (corner >> axis & 1u) != 0 ? box->high[axis] : box->low[axis];
         deepest = fmaxf(deepest, fabsf(Sys_GpuTileSides(sides, tile, at)));
         for (size_t side = 0; side < 6; ++side)
             most[side] = fmaxf(most[side], sides[side]);
@@ -179,11 +180,16 @@ static inline bool Sys_GpuBodyTakes(const Sys_GpuTaker *taker, size_t light) {
 static inline bool Sys_GpuTakes(const Sys_GpuTaker *taker, size_t light) {
     const MoTechLightRow *row = &taker->set->lights[light];
     const bool of_level = light < taker->level;
-    if (row->inverse_range > 0.0f && !(Sys_GpuInRange(row, &taker->box) && Sys_GpuInCone(row, &taker->box)))
+    const bool lamp = row->inverse_range > 0.0f;
+    if (lamp && !Sys_GpuInRange(row, &taker->box))
         return false;
-    if (taker->wall && of_level && light >= taker->suns)
-        return Sys_GpuShadowMeets(taker, row);
-    return !taker->body || !of_level || Sys_GpuBodyTakes(taker, light);
+    if (lamp && !Sys_GpuInCone(row, &taker->box))
+        return false;
+    if (!of_level)
+        return true;
+    if (taker->wall)
+        return light < taker->suns || Sys_GpuShadowMeets(taker, row);
+    return !taker->body || Sys_GpuBodyTakes(taker, light);
 }
 
 /**
@@ -207,7 +213,8 @@ static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, 
                                 .body = profiled && !pass->baked};
     /* A wall and the weapon take the lights of the level with no light of the frame on the pass too. */
     size_t end = Sys_GpuLightsUsed(set, pass);
-    if (taker.wall || (pass->rig && pass->weapon_pass))
+    const bool held = pass->rig && pass->weapon_pass;
+    if (taker.wall || held)
         end = end > taker.level ? end : taker.level;
     uint32_t found = 0;
     /* A pass without the rig has the light of the level in its colours, so it takes the others alone. */

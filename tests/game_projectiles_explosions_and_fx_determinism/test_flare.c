@@ -71,13 +71,13 @@ static uint64_t flares(int poison, int size) {
     view.viewProjection[0] = view.viewProjection[5] = view.viewProjection[10] =
         view.viewProjection[15] = 1.0f;
 
-    seen.flags = (s32)(8U << 1U);
+    seen.seenBy = (u64)1 << 1U;
     seen.desc = &sized;
     seen.alpha = 200.0f;
     seen.inst.pos = (CVector3){-0.25f, 0.25f, 0.0f};
     seen.groupNext = &other_view;
     other_view = seen;
-    other_view.flags = 8;
+    other_view.seenBy = 1;
     other_view.groupNext = &not_sized;
     not_sized = seen;
     not_sized.desc = &plain;

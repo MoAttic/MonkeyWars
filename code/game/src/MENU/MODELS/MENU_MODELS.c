@@ -542,7 +542,9 @@ static int arena_square(void) {
 
 /** Tells whether the arena has to wait for the drawer of a map of two fighters, which shows it only while it stands with a match. */
 static bool behind_drawer(void) {
-    return s_view_trial && Menu_TrialPair() && map_page(UI_ScreenTop(UI_LAYER_MENU)) && !TrialDrawer_ShowsArena();
+    const bool pair = s_view_trial && Menu_TrialPair();
+    const bool on_map = pair && map_page(UI_ScreenTop(UI_LAYER_MENU));
+    return on_map && !TrialDrawer_ShowsArena();
 }
 
 /** Puts the arena view over its square. The camera takes its box on the reference screen the target stretches. */

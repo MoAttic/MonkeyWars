@@ -87,7 +87,8 @@ The test `controller_pak_writers` fails on any other caller.
 |---|---|
 | `Pak_PlayerSave` | `PLAYER_STORE.c`, for the record of *Turok: Rage Wars* |
 | `Pak_PlayerCreate` | `player_select.c`, for a new player |
-| `Pak_CardWrite` and `Pak_PlayersWrite` | `pak_card.c`, inside the two above |
+| `Pak_PlayerRename` and `Pak_PlayerDelete` | `content_screen.c`, for a saved player of the Controller Pak tab |
+| `Pak_CardWrite` and `Pak_PlayersWrite` | `pak_card.c`, inside those above |
 | `IN_PakWrite` | `pak_card.c` |
 | `IN_PakImage` and `IN_PakCommit` | `in_pak.c` and `in_pfs.c`, the device itself |
 | `IN_PfsAllocateFile`, `IN_PfsReadWriteFile` and `IN_PfsDeleteFile` | nobody |

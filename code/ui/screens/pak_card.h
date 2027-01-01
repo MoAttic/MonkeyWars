@@ -31,6 +31,9 @@ enum {
     PAK_SHOWN_TEXT = PAK_NAME_SHOWN * (int)COM_UTF8_MOST + 1
 };
 
+/** The slot of the one Controller Pak that every player of the machine shares. */
+enum { PAK_SHARED_SLOT = 0 };
+
 /** What can be done with the pak of a player. */
 typedef enum PakCondition {
     PAK_UNPLUGGED = 0, /* the player has no pak */
@@ -133,6 +136,26 @@ int Pak_PlayerCreate(int player, MoTechUtf8 name, int *place);
  *         overwritten, or the error of the write.
  */
 int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE_BYTES]);
+
+/**
+ * Gives a player of a pak another name and saves the pak. The unlocks, the counts and the card number stay as they are, and so does
+ * every other player.
+ * @param player Zero based player whose pak it is.
+ * @param place The place of the player on the pak.
+ * @param name The new name, which Com_PakNameEncode takes.
+ * @return MOTECH_OK once the card file holds the name, MOTECH_ERR_INVALID for a bad argument, the refusal of Com_PakNameEncode,
+ *         MOTECH_ERR_NOT_FOUND for no pak or no player there, MOTECH_ERR_CONTRACT for a damaged note, or the error of the write.
+ */
+int Pak_PlayerRename(int player, int place, MoTechUtf8 name);
+
+/**
+ * Takes a player off a pak and saves the pak. The place is free again and no other player changes.
+ * @param player Zero based player whose pak it is.
+ * @param place The place of the player on the pak.
+ * @return MOTECH_OK once the card file holds the free place, MOTECH_ERR_INVALID for a bad argument, MOTECH_ERR_NOT_FOUND for no pak
+ *         or no player there, MOTECH_ERR_CONTRACT for a damaged note, or the error of the write.
+ */
+int Pak_PlayerDelete(int player, int place);
 
 #ifdef __cplusplus
 }

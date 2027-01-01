@@ -8,6 +8,7 @@
 
 #include "input/in_pak.h"
 #include "motech/status.h"
+#include "ui/name_edit.h"
 #include "ui/name_entry.h"
 #include "ui/ui_scene.h"
 
@@ -68,7 +69,7 @@ static bool drives(int seat)
 }
 
 /**
- * Tells whether another player took a place of the pak this one reads.
+ * Tells whether another player took a place of the shared pak.
  * @param player Zero based player.
  * @param place The place.
  * @return True for a player who is taken.
@@ -85,7 +86,7 @@ static bool taken(int player, int place)
 }
 
 /**
- * Tells whether a player can make a new one on the own pak.
+ * Tells whether a player can make a new one on the shared pak.
  * @param player Zero based player.
  * @return True for a pak with room.
  */
@@ -96,7 +97,7 @@ static bool can_create(int player)
 }
 
 /**
- * Tells whether a player can take a place of the own pak.
+ * Tells whether a player can take a place of the shared pak.
  * @param player Zero based player.
  * @param place The place.
  * @return True for a player nobody took.
@@ -187,7 +188,7 @@ static void settle(int player)
 }
 
 /**
- * Lets the player whose turn it is pick from what the own pak holds now.
+ * Lets the player whose turn it is pick from what the shared pak holds now.
  * @param row The row to start on. One that cannot be taken gives way to the first that can.
  */
 static void start_picking(int row)
@@ -203,15 +204,13 @@ static void start_picking(int row)
     settle(state.turn);
 }
 
-int PlayerSelect_Begin(int players, int slot)
+int PlayerSelect_Begin(int players)
 {
-    const bool players_ok = players >= 1 && players <= PLAYER_SELECT_MOST;
-    const bool slot_ok = slot >= 0 && slot < IN_PAK_SLOTS;
-    if (!players_ok || !slot_ok)
+    if (players < 1 || players > PLAYER_SELECT_MOST)
         return MOTECH_ERR_INVALID;
     state = (PlayerSelectState){.players = players};
     for (int player = 0; player < players; ++player)
-        state.panel[player].slot = players == 1 ? slot : player;
+        state.panel[player].slot = PAK_SHARED_SLOT;
     start_picking(PLAYER_ROW_NONE);
     return MOTECH_OK;
 }
@@ -239,42 +238,6 @@ static void name_open(PlayerSelectPanel *panel)
     panel->cursor = 0;
 }
 
-/** The letters of a name that is being typed. */
-typedef struct NameLetters {
-    uint32_t letter[COM_PAKNAME_LETTERS];
-    int count;
-} NameLetters;
-
-/** The last place of a name. */
-static constexpr int NAME_LAST = (int)COM_PAKNAME_LETTERS - 1;
-
-/**
- * Reads the letters of the typed name.
- * @param panel The player.
- * @return Them.
- */
-static NameLetters name_read(const PlayerSelectPanel *panel)
-{
-    NameLetters name = {0};
-    const size_t size = strlen(panel->name);
-    for (size_t at = 0; at < size && name.count <= NAME_LAST;)
-        name.letter[name.count++] = Com_Utf8Next(panel->name, size, &at);
-    return name;
-}
-
-/**
- * Writes the letters of the typed name back.
- * @param panel The player.
- * @param name Them, each one of a pak name.
- */
-static void name_write(PlayerSelectPanel *panel, const NameLetters *name)
-{
-    size_t length = 0;
-    memset(panel->name, 0, sizeof panel->name);
-    for (int i = 0; i < name->count; ++i)
-        length += Com_Utf8Put(name->letter[i], panel->name + length);
-}
-
 /**
  * Turns the letter at the cursor of a name.
  * @param panel The player.
@@ -282,59 +245,8 @@ static void name_write(PlayerSelectPanel *panel, const NameLetters *name)
  */
 static void name_turn(PlayerSelectPanel *panel, int delta)
 {
-    NameLetters name = name_read(panel);
-    if (panel->cursor < name.count)
-        name.letter[panel->cursor] = Com_PakNameStep(name.letter[panel->cursor], delta);
-    else
-        name.letter[name.count++] = 'A';
-    name_write(panel, &name);
+    NameEdit_Turn(panel->name, panel->cursor, delta);
     ++panel->turns;
-}
-
-/**
- * Moves the cursor of a name one place. A place never visited starts at A.
- * @param panel The player.
- * @param delta Below zero for left, else right.
- */
-static void name_move(PlayerSelectPanel *panel, int delta)
-{
-    if (delta < 0 && panel->cursor > 0)
-        --panel->cursor;
-    else if (delta > 0 && panel->cursor < NAME_LAST)
-        ++panel->cursor;
-    NameLetters name = name_read(panel);
-    while (name.count <= panel->cursor)
-        name.letter[name.count++] = 'A';
-    name_write(panel, &name);
-}
-
-/**
- * Types a letter at the cursor of a name and moves on, up to the last place.
- * @param panel The player.
- * @param letter A letter of the order.
- */
-static void name_type(PlayerSelectPanel *panel, uint32_t letter)
-{
-    NameLetters name = name_read(panel);
-    name.letter[panel->cursor] = letter;
-    if (name.count <= panel->cursor)
-        name.count = panel->cursor + 1;
-    name_write(panel, &name);
-    if (panel->cursor < NAME_LAST)
-        ++panel->cursor;
-}
-
-/**
- * Takes back the letter at the cursor and all after it, or the one before when the cursor stands on an empty place.
- * @param panel The player.
- */
-static void name_erase(PlayerSelectPanel *panel)
-{
-    NameLetters name = name_read(panel);
-    if (panel->cursor >= name.count && panel->cursor > 0)
-        --panel->cursor;
-    name.count = panel->cursor;
-    name_write(panel, &name);
 }
 
 /**
@@ -346,9 +258,7 @@ static void name_done(int player, PlayerSelectAnswer *answer)
 {
     PlayerSelectPanel *panel = &state.panel[player];
     int place = 0;
-    size_t length = strlen(panel->name);
-    while (length > 0 && panel->name[length - 1] == ' ')
-        panel->name[--length] = '\0';
+    const size_t length = NameEdit_Trim(panel->name);
     if (length == 0) {
         name_open(panel);
         panel->notice = "A NAME NEEDS A LETTER";
@@ -424,7 +334,7 @@ static void press(int player, int row, PlayerSelectAnswer *answer)
         break;
     case PLAYER_ROW_ARROW_LEFT:
     case PLAYER_ROW_ARROW_RIGHT:
-        name_move(panel, row == PLAYER_ROW_ARROW_LEFT ? -1 : 1);
+        NameEdit_Move(panel->name, &panel->cursor, row == PLAYER_ROW_ARROW_LEFT ? -1 : 1);
         break;
     case PLAYER_ROW_LETTER:
     case PLAYER_ROW_LETTER_ODD:
@@ -472,7 +382,7 @@ static int row_act(const MwuiAction *action, PlayerSelectAnswer *answer)
     if (action->kind == MWUI_ACT_ACTIVATE)
         press(player, row, answer);
     else if (row == PLAYER_ROW_LETTER || row == PLAYER_ROW_LETTER_ODD)
-        name_move(&state.panel[player], action->delta);
+        NameEdit_Move(state.panel[player].name, &state.panel[player].cursor, action->delta);
     return MOTECH_OK;
 }
 
@@ -541,10 +451,10 @@ static void key_apply(int player, const NameKey *key, PlayerSelectAnswer *answer
     panel->notice = nullptr;
     switch (key->kind) {
     case NAME_KEY_CHAR:
-        name_type(panel, (uint32_t)key->ch);
+        NameEdit_Type(panel->name, &panel->cursor, (uint32_t)key->ch);
         break;
     case UI_NAME_KEY_BACKSPACE:
-        name_erase(panel);
+        NameEdit_Erase(panel->name, &panel->cursor);
         break;
     case NAME_KEY_CONFIRM:
         name_done(player, answer);

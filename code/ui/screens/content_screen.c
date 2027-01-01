@@ -14,6 +14,8 @@
 #include "qcommon/com_format.h"
 #include "ui/mwui_menu.h"
 #include "ui/mwui_theme.h"
+#include "ui/name_edit.h"
+#include "ui/name_entry.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/pack_screen.h"
@@ -33,17 +35,37 @@ typedef enum ContentTab { TAB_MODS = 0, TAB_PAK, TAB_COUNT } ContentTab;
 enum { TAB_ROWS = 4, PAGE_NODES = 12 };
 static_assert(EXPANSIONS_NODES + 4 <= PAGE_NODES, "the rows of the mods fit the page");
 
+/** What the Controller Pak tab shows. Every view but the list stands until it is answered. */
+typedef enum PakView {
+    VIEW_LIST = 0, /* the pak, the import and the saved profiles */
+    VIEW_TAKEN,    /* the question of an imported pak whose name is taken */
+    VIEW_PROFILE,  /* what can be done with one profile */
+    VIEW_RENAME,
+    VIEW_DELETE    /* the question before a profile goes */
+} PakView;
+
 /** The letters of the name of a pak that show, and its room with the words of the question around it. */
 enum { LINE_BYTES = PAK_SHOWN_TEXT + 16 };
 
+/** The most profiles of one column. More of them take more columns, so the actions stay on the screen. */
+enum { PROFILE_COLUMN_ROWS = 4 };
+
+/** The player the keyboard types for and the bits of every controller. */
+enum { TYPIST = 0, EVERY_SLOT = (1 << IN_PAK_SLOTS) - 1 };
+
 static ContentPakHost s_host;
 static ContentTab s_tab;
-static int s_player;        /* whose controller the Controller Pak tab shows */
+static PakView s_view;
+static PakPlayers s_players; /* the profiles of the pak as the last build read them */
+static int s_place;         /* the profile the views of one profile are about */
 static unsigned s_swapped;  /* the players whose pak changed */
+static unsigned s_edited;   /* the places whose profile was renamed or deleted */
 static int s_focus;         /* the row the next build puts the cursor on, 0 for the one it is on */
 static const char *s_notice; /* why the last change failed, or nullptr */
 static char s_picked[CONTENT_PATH_BYTES]; /* the file the question is about, empty while there is none */
-static char s_player_line[LINE_BYTES], s_pak_line[LINE_BYTES], s_question[LINE_BYTES];
+static char s_name[COM_PAKNAME_TEXT];     /* the new name as typed so far */
+static int s_cursor;                      /* the letter of it being typed */
+static char s_pak_line[LINE_BYTES], s_question[LINE_BYTES], s_letter_line[LINE_BYTES], s_letter[COM_UTF8_MOST + 1];
 
 void Content_PakHostSet(const ContentPakHost *host)
 {
@@ -57,45 +79,184 @@ unsigned Content_TakeSwapped(void)
     return swapped;
 }
 
-/** Writes the lines of the Controller Pak tab from the slots as they are now. */
+unsigned Content_TakeEdited(void)
+{
+    const unsigned edited = s_edited;
+    s_edited = 0;
+    return edited;
+}
+
+int Content_Typist(void)
+{
+    return s_view == VIEW_RENAME ? TYPIST : -1;
+}
+
+/** Writes the lines of the Controller Pak tab from the pak and the view as they are now. */
 static void pak_lines(void)
 {
     char name[PAK_SHOWN_TEXT];
-    const char *path = IN_PakShelfPath(s_player);
+    const char *path = IN_PakShelfPath(PAK_SHARED_SLOT);
     Pak_ShownName(path, name);
-    Com_Text(s_player_line, sizeof s_player_line, "PLAYER %d", s_player + 1);
     Com_Text(s_pak_line, sizeof s_pak_line, "%s", path[0] ? name : "UNPLUGGED");
-    Pak_ShownName(s_picked, name);
-    Com_Text(s_question, sizeof s_question, "OVERWRITE %s?", name);
+    if (s_view == VIEW_TAKEN) {
+        Pak_ShownName(s_picked, name);
+        Com_Text(s_question, sizeof s_question, "OVERWRITE %s?", name);
+    } else {
+        Com_Text(s_question, sizeof s_question, "DELETE %s?", s_players.name[s_place]);
+    }
+    const uint32_t letter = NameEdit_Letter(s_name, s_cursor);
+    Com_Text(s_letter_line, sizeof s_letter_line, "LETTER %d:", s_cursor + 1);
+    memset(s_letter, 0, sizeof s_letter);
+    if (letter != 0)
+        (void)Com_Utf8Put(letter, s_letter);
 }
 
 /**
- * Builds the rows of the Controller Pak tab, or the question of an imported pak whose name is taken.
- * @param out Receives the rows.
- * @return How many there are.
+ * Gives the words for the letter at the cursor of the new name.
+ * @return The letter, or a word for a space and for the place after the last letter, which show nothing of their own.
  */
-static int pak_rows(MwuiNode out[PAGE_NODES])
+static const char *letter_words(void)
 {
+    if (s_letter[0] == '\0')
+        return "END";
+    return s_letter[0] == ' ' ? "SPACE" : s_letter;
+}
+
+/**
+ * Gives the words over the saved profiles.
+ * @return Them.
+ */
+static const char *profiles_words(void)
+{
+    if (s_players.condition == PAK_DAMAGED)
+        return "DAMAGED CONTROLLER PAK";
+    return s_players.count > 0 ? "SAVED PROFILES" : "NO SAVED PROFILES";
+}
+
+/**
+ * Builds the list of the saved profiles.
+ * @param out Receives the one node of the list, when there are any.
+ * @param lines Receives how many rows it stands high.
+ * @return How many nodes there are.
+ */
+static int profile_rows(MwuiNode *out, int *lines)
+{
+    static char keys[PAK_PLAYERS][COM_PAKNAME_TEXT + 1];
+    static MwuiNode rows[PAK_PLAYERS];
     int count = 0;
-    pak_lines();
-    if (s_picked[0]) {
-        out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.question"};
-        out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_OVERWRITE, .text_key = "pak.overwrite"};
-        out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_KEEP_BOTH, .text_key = "pak.keep_both"};
-        return count;
+    for (int place = 0; place < PAK_PLAYERS; ++place) {
+        if (s_players.name[place][0] == '\0')
+            continue;
+        Com_Text(keys[place], sizeof keys[place], "%c%s", MWUI_LITERAL_PREFIX, s_players.name[place]);
+        rows[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_PROFILE + place, .text_key = keys[place]};
     }
-    out[count++] = (MwuiNode){.kind = MWUI_TABS, .id = CONTENT_ROW_PLAYER, .text_key = "pak.player"};
+    *lines = 0;
+    if (count == 0)
+        return 0;
+    const int columns = (count + PROFILE_COLUMN_ROWS - 1) / PROFILE_COLUMN_ROWS;
+    *out = (MwuiNode){.kind = MWUI_VBOX, .children = rows, .child_count = count};
+    if (columns > 1) {
+        out->kind = MWUI_GRID;
+        out->columns = columns;
+    }
+    *lines = (count + columns - 1) / columns;
+    return 1;
+}
+
+/**
+ * Builds the pak in force, IMPORT PAK and the saved profiles.
+ * @param out Receives the nodes.
+ * @param lines Receives how many rows they stand high.
+ * @return How many nodes there are.
+ */
+static int list_rows(MwuiNode out[PAGE_NODES], int *lines)
+{
+    int count = 0, high = 0;
     if (s_notice)
         out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.notice"};
     out[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = CONTENT_ROW_PAK, .text_key = "pak.caption", .value_key = "pak.name"};
     out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_IMPORT, .text_key = "pak.import", .disabled = !s_host.pick};
-    out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_UNPLUG, .text_key = "pak.unplug",
-                              .disabled = !IN_PakShelfPath(s_player)[0]};
+    out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.profiles"};
+    *lines = count;
+    count += profile_rows(out + count, &high);
+    *lines += high;
     return count;
 }
 
 /**
- * Tells whether the cursor can stand on a row of a page, the packs in their list among them.
+ * Builds the rows of the name of a profile.
+ * @param out Receives the rows.
+ * @return How many there are.
+ */
+static int rename_rows(MwuiNode out[PAGE_NODES])
+{
+    int count = 0;
+    out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = s_notice ? "pak.notice" : "pak.profile"};
+    out[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = CONTENT_ROW_NAME, .text_key = "pak.name_caption", .value_key = "pak.typed"};
+    out[count++] = (MwuiNode){.kind = MWUI_CHOICE, .id = CONTENT_ROW_LETTER, .text_key = "pak.letter_caption", .value_key = "pak.letter"};
+    out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_ERASE, .text_key = "pak.erase"};
+    out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_SAVE, .text_key = "pak.save"};
+    return count;
+}
+
+/**
+ * Builds the rows of the Controller Pak tab in the view it is in.
+ * @param out Receives the nodes.
+ * @param lines Receives how many rows they stand high.
+ * @return How many nodes there are.
+ */
+static int pak_rows(MwuiNode out[PAGE_NODES], int *lines)
+{
+    int count = 0;
+    pak_lines();
+    switch (s_view) {
+    case VIEW_LIST:
+        return list_rows(out, lines);
+    case VIEW_TAKEN:
+        out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.question"};
+        out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_OVERWRITE, .text_key = "pak.overwrite"};
+        out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_KEEP_BOTH, .text_key = "pak.keep_both"};
+        break;
+    case VIEW_PROFILE:
+        out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.profile"};
+        out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_RENAME, .text_key = "pak.rename"};
+        out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_DELETE, .text_key = "pak.delete"};
+        break;
+    case VIEW_RENAME:
+        count = rename_rows(out);
+        break;
+    case VIEW_DELETE:
+        out[count++] = (MwuiNode){.kind = MWUI_LABEL, .text_key = "pak.question"};
+        out[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_CONFIRM, .text_key = "pak.delete"};
+        break;
+    }
+    *lines = count;
+    return count;
+}
+
+/** Reads the profiles of the pak for a build. A view of a profile that is there no more gives way to the list. */
+static void pak_read(void)
+{
+    Pak_PlayersList(PAK_SHARED_SLOT, &s_players);
+    const bool of_profile = s_view == VIEW_PROFILE || s_view == VIEW_RENAME || s_view == VIEW_DELETE;
+    if (of_profile && s_players.name[s_place][0] == '\0')
+        s_view = VIEW_LIST;
+}
+
+/**
+ * Tells whether a row is that of a saved profile of the list that shows.
+ * @param id The row.
+ * @return True for one.
+ */
+static bool is_profile(int id)
+{
+    const int place = id - CONTENT_ROW_PROFILE;
+    const bool listed = s_tab == TAB_PAK && s_view == VIEW_LIST;
+    return listed && place >= 0 && place < PAK_PLAYERS && s_players.name[place][0] != '\0';
+}
+
+/**
+ * Tells whether the cursor can stand on a row of a page, the packs and the profiles in their lists among them.
  * @param nodes The rows.
  * @param count How many.
  * @param id The row.
@@ -106,7 +267,7 @@ static bool has_row(const MwuiNode *nodes, int count, int id)
     for (int i = 0; i < count; ++i)
         if (id != 0 && nodes[i].id == id && !nodes[i].disabled)
             return true;
-    return s_tab == TAB_MODS && Expansions_Holds(id);
+    return is_profile(id) || (s_tab == TAB_MODS && Expansions_Holds(id));
 }
 
 const MwuiNode *Content_Build(void *state, int *focus_id)
@@ -114,21 +275,23 @@ const MwuiNode *Content_Build(void *state, int *focus_id)
     static MwuiNode nodes[PAGE_NODES];
     static MwuiNode panel;
     (void)state;
-    const bool asks = s_tab == TAB_PAK && s_picked[0];
+    if (s_tab == TAB_PAK)
+        pak_read();
+    const bool holds = s_tab == TAB_PAK && s_view != VIEW_LIST;
+    const bool cancels = holds && s_view != VIEW_PROFILE;
     int count = 0;
-    nodes[count++] = (MwuiNode){.kind = MWUI_TABS, .id = CONTENT_ROW_TAB, .text_key = "content.tab", .disabled = asks};
+    nodes[count++] = (MwuiNode){.kind = MWUI_TABS, .id = CONTENT_ROW_TAB, .text_key = "content.tab", .disabled = holds};
     nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_SUBPAGE_HEAD_GAP};
     int lines = 0;
     if (s_tab == TAB_PAK) {
-        lines = pak_rows(nodes + count);
-        count += lines;
+        count += pak_rows(nodes + count, &lines);
     } else {
         count += Expansions_Rows(nodes + count, &lines);
     }
     const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
     const float free = lines < TAB_ROWS ? (float)(TAB_ROWS - lines) * (spacing->compact_h + spacing->gap) : 0.0f;
     nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP + free};
-    if (asks)
+    if (cancels)
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_CANCEL, .text_key = "pak.cancel"};
     else
         nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = CONTENT_ROW_BACK, .text_key = "content.back"};
@@ -136,7 +299,7 @@ const MwuiNode *Content_Build(void *state, int *focus_id)
     if (has_row(nodes, count, s_focus))
         *focus_id = s_focus;
     else if (!has_row(nodes, count, *focus_id))
-        *focus_id = asks ? CONTENT_ROW_CANCEL : CONTENT_ROW_TAB;
+        *focus_id = cancels ? CONTENT_ROW_CANCEL : holds ? CONTENT_ROW_BACK : CONTENT_ROW_TAB;
     s_focus = 0;
     return ConsoleFrame_Wrap(&panel);
 }
@@ -148,12 +311,20 @@ const char *Content_Words(void *state, const char *key)
         const char *key, *words;
     } lines[] = {{"content.tab", s_tab == TAB_PAK ? "CONTROLLER PAK" : "CONTENT PACKS"},
                  {"content.back", RomText(ROM_TEXT_GO_BACK)},
-                 {"pak.player", s_player_line},
                  {"pak.caption", "PAK:"},
                  {"pak.name", s_pak_line},
                  {"pak.notice", s_notice},
                  {"pak.import", "IMPORT PAK"},
-                 {"pak.unplug", "UNPLUG"},
+                 {"pak.profiles", profiles_words()},
+                 {"pak.profile", s_players.name[s_place]},
+                 {"pak.rename", "RENAME"},
+                 {"pak.delete", "DELETE"},
+                 {"pak.name_caption", "NAME:"},
+                 {"pak.typed", s_name[0] ? s_name : "NO NAME"},
+                 {"pak.letter_caption", s_letter_line},
+                 {"pak.letter", letter_words()},
+                 {"pak.erase", "ERASE"},
+                 {"pak.save", "SAVE"},
                  {"pak.question", s_question},
                  {"pak.overwrite", "OVERWRITE"},
                  {"pak.keep_both", "KEEP BOTH"},
@@ -200,26 +371,28 @@ void UI_ScreensContent(void)
     }
 }
 
-/**
- * Notes that the pak of the player shown changed, and has the settings saved.
- */
+/** Notes that the pak of every player changed, and has the settings saved. */
 static void swapped(void)
 {
-    s_swapped |= 1u << (unsigned)s_player;
+    s_swapped |= EVERY_SLOT;
     s_notice = s_host.plugged && s_host.plugged() != MOTECH_OK ? "THE SETTINGS COULD NOT BE SAVED" : nullptr;
 }
 
 /**
- * Plugs a pak for the player shown.
+ * Plugs a pak for every player.
  * @param path The path of the pak.
  * @return MOTECH_OK, or the refusal of the shelf, which the page then tells.
  */
 static int plug(const char *path)
 {
-    const int status = IN_PakShelfPlug(s_player, path);
-    if (status == MOTECH_OK)
+    int status = MOTECH_OK, plugged = 0;
+    for (int slot = 0; slot < IN_PAK_SLOTS && status == MOTECH_OK; ++slot) {
+        status = IN_PakShelfPlug(slot, path);
+        plugged += status == MOTECH_OK;
+    }
+    if (plugged > 0)
         swapped();
-    else
+    if (status != MOTECH_OK)
         s_notice = status == MOTECH_ERR_IO ? "THE OLD PAK COULD NOT BE SAVED" : "THAT PAK CANNOT BE USED";
     return status;
 }
@@ -236,26 +409,16 @@ static void turn_pak(int delta)
         s_notice = "NO CONTROLLER PAKS FOUND";
         return;
     }
-    int at = delta > 0 ? -1 : count; /* an unplugged player begins at the first one or at the last */
+    int at = delta > 0 ? -1 : count; /* with none in, a turn begins at the first one or at the last */
     for (int i = 0; i < count; ++i)
-        if (strcmp(files[i].path, IN_PakShelfPath(s_player)) == 0)
+        if (strcmp(files[i].path, IN_PakShelfPath(PAK_SHARED_SLOT)) == 0)
             at = i;
     for (int tries = 0; tries < count; ++tries) {
         at = (at + delta + count) % count;
-        const bool in = strcmp(files[at].path, IN_PakShelfPath(s_player)) == 0;
+        const bool in = strcmp(files[at].path, IN_PakShelfPath(PAK_SHARED_SLOT)) == 0;
         if (in || plug(files[at].path) == MOTECH_OK)
             return;
     }
-}
-
-/** Takes the pak of the player shown out. */
-static void unplug(void)
-{
-    if (IN_PakShelfUnplug(s_player) == MOTECH_OK)
-        swapped();
-    else
-        s_notice = "THE PAK COULD NOT BE SAVED";
-    s_focus = CONTENT_ROW_PAK;
 }
 
 /**
@@ -274,12 +437,13 @@ static void reload(const char *path)
 }
 
 /**
- * Copies the picked file onto the shelf and plugs the copy for the player shown.
+ * Copies the picked file onto the shelf and plugs the copy for every player.
  * @param overwrite True to write over the pak of the same name.
  */
 static void copy_in(bool overwrite)
 {
     char path[IN_PAK_SHELF_PATH] = "";
+    s_view = VIEW_LIST;
     s_focus = CONTENT_ROW_IMPORT;
     /* What a player still has in memory goes to its file before another pak takes the place. */
     if (overwrite && IN_PakFlush(1) != MOTECH_OK) {
@@ -302,7 +466,9 @@ static void import(void)
     if (s_host.pick(s_picked, sizeof s_picked) != MOTECH_OK) {
         s_picked[0] = '\0';
         s_notice = "THAT FILE COULD NOT BE OPENED";
-    } else if (s_picked[0] && !s_host.clashes(s_picked)) {
+    } else if (s_picked[0] && s_host.clashes(s_picked)) {
+        s_view = VIEW_TAKEN;
+    } else if (s_picked[0]) {
         copy_in(false);
     }
 }
@@ -311,53 +477,155 @@ static void import(void)
 static int leave(void)
 {
     s_tab = TAB_MODS;
-    s_player = 0;
+    s_view = VIEW_LIST;
     s_notice = nullptr;
     s_picked[0] = '\0';
     return UI_ScreenClose(CONTENT_SCREEN_OWNER);
 }
 
 /**
- * Takes a press or a turn of a row of the Controller Pak tab.
- * @param action The action.
- * @param delta The way of a turn, plus one for a press.
+ * Notes a change of the chosen profile and shows the list again.
+ * @param status The status of the change. A refused write may still stand in memory, so the seated players look at the pak again.
  */
-static void pak_act(const MwuiAction *action, int delta)
+static void profile_changed(int status)
 {
-    const bool pressed = action->kind == MWUI_ACT_ACTIVATE;
-    s_notice = nullptr;
-    switch (action->id) {
-    case CONTENT_ROW_PLAYER:
-        s_player = (s_player + delta + IN_PAK_SLOTS) % IN_PAK_SLOTS;
+    s_edited |= 1u << (unsigned)s_place;
+    s_view = VIEW_LIST;
+    s_notice = status == MOTECH_OK ? nullptr : "THE PAK COULD NOT BE SAVED";
+}
+
+/** Opens the name of the chosen profile with the cursor after its last letter. */
+static void rename_open(void)
+{
+    s_cursor = NameEdit_Begin(s_name, s_players.name[s_place]);
+    s_view = VIEW_RENAME;
+    s_focus = CONTENT_ROW_LETTER;
+}
+
+/** Writes the new name to the pak. A name with no letter is told and stays open. */
+static void rename_save(void)
+{
+    MoTechUtf8 name = {0};
+    const size_t length = NameEdit_Trim(s_name);
+    if (length == 0) {
+        s_cursor = 0;
+        s_notice = "A NAME NEEDS A LETTER";
+        return;
+    }
+    int status = motech_utf8_view(s_name, length, &name);
+    if (status == MOTECH_OK)
+        status = Pak_PlayerRename(PAK_SHARED_SLOT, s_place, name);
+    profile_changed(status);
+    s_focus = CONTENT_ROW_PROFILE + s_place;
+}
+
+/** Takes the chosen profile off the pak. The cursor goes to the first one that is left. */
+static void profile_delete(void)
+{
+    profile_changed(Pak_PlayerDelete(PAK_SHARED_SLOT, s_place));
+    Pak_PlayersList(PAK_SHARED_SLOT, &s_players);
+    s_focus = CONTENT_ROW_IMPORT;
+    for (int place = PAK_PLAYERS - 1; place >= 0; --place)
+        if (s_players.name[place][0] != '\0')
+            s_focus = CONTENT_ROW_PROFILE + place;
+}
+
+/** Goes one step back from a view to the one it was opened from, with the cursor on the row that opened it. */
+static void view_back(void)
+{
+    switch (s_view) {
+    case VIEW_TAKEN:
+        s_picked[0] = '\0';
+        s_view = VIEW_LIST;
+        s_focus = CONTENT_ROW_IMPORT;
         break;
-    case CONTENT_ROW_PAK:
-        turn_pak(delta);
+    case VIEW_PROFILE:
+        s_view = VIEW_LIST;
+        s_focus = CONTENT_ROW_PROFILE + s_place;
         break;
-    case CONTENT_ROW_IMPORT:
-        if (pressed)
-            import();
+    case VIEW_RENAME:
+    case VIEW_DELETE:
+        s_focus = s_view == VIEW_RENAME ? CONTENT_ROW_RENAME : CONTENT_ROW_DELETE;
+        s_view = VIEW_PROFILE;
         break;
-    case CONTENT_ROW_UNPLUG:
-        if (pressed)
-            unplug();
-        break;
-    default:
+    case VIEW_LIST:
         break;
     }
 }
 
 /**
- * Answers the question of an imported pak.
- * @param id The row that was pressed.
+ * Takes a press or a turn of a row of the list.
+ * @param action The action.
+ * @param delta The way of a turn, plus one for a press.
+ */
+static void list_act(const MwuiAction *action, int delta)
+{
+    const bool pressed = action->kind == MWUI_ACT_ACTIVATE;
+    if (action->id == CONTENT_ROW_PAK) {
+        turn_pak(delta);
+    } else if (pressed && action->id == CONTENT_ROW_IMPORT) {
+        import();
+    } else if (pressed && is_profile(action->id)) {
+        s_place = action->id - CONTENT_ROW_PROFILE;
+        s_view = VIEW_PROFILE;
+        s_focus = CONTENT_ROW_RENAME;
+    }
+}
+
+/**
+ * Takes a press or a turn of a row of the open name.
+ * @param action The action.
+ * @param delta The way of a turn, plus one for a press.
+ */
+static void rename_act(const MwuiAction *action, int delta)
+{
+    const bool pressed = action->kind == MWUI_ACT_ACTIVATE;
+    if (action->id == CONTENT_ROW_NAME)
+        NameEdit_Walk(s_name, &s_cursor, delta);
+    else if (action->id == CONTENT_ROW_LETTER)
+        NameEdit_Turn(s_name, s_cursor, delta);
+    else if (pressed && action->id == CONTENT_ROW_ERASE)
+        NameEdit_Erase(s_name, &s_cursor);
+    else if (pressed && action->id == CONTENT_ROW_SAVE)
+        rename_save();
+}
+
+/**
+ * Takes a press of a row of a question or of the actions of a profile.
+ * @param id The row.
  */
 static void answer(int id)
 {
-    if (id == CONTENT_ROW_OVERWRITE || id == CONTENT_ROW_KEEP_BOTH) {
+    if (s_view == VIEW_TAKEN && (id == CONTENT_ROW_OVERWRITE || id == CONTENT_ROW_KEEP_BOTH)) {
         copy_in(id == CONTENT_ROW_OVERWRITE);
-    } else if (id == CONTENT_ROW_CANCEL) {
-        s_picked[0] = '\0';
-        s_focus = CONTENT_ROW_IMPORT;
+    } else if (s_view == VIEW_PROFILE && id == CONTENT_ROW_RENAME) {
+        rename_open();
+    } else if (s_view == VIEW_PROFILE && id == CONTENT_ROW_DELETE) {
+        s_view = VIEW_DELETE;
+        s_focus = CONTENT_ROW_CANCEL;
+    } else if (s_view == VIEW_DELETE && id == CONTENT_ROW_CONFIRM) {
+        profile_delete();
     }
+}
+
+/**
+ * Takes a press or a turn of a row of the Controller Pak tab in the view it is in.
+ * @param action The action.
+ */
+static void pak_act(const MwuiAction *action)
+{
+    const bool pressed = action->kind == MWUI_ACT_ACTIVATE;
+    const int delta = pressed ? 1 : action->delta;
+    const int back_row = s_view == VIEW_PROFILE ? CONTENT_ROW_BACK : CONTENT_ROW_CANCEL;
+    s_notice = nullptr;
+    if (action->kind == MWUI_ACT_BACK || (pressed && action->id == back_row))
+        view_back();
+    else if (s_view == VIEW_LIST)
+        list_act(action, delta);
+    else if (s_view == VIEW_RENAME)
+        rename_act(action, delta);
+    else if (pressed)
+        answer(action->id);
 }
 
 /**
@@ -379,7 +647,7 @@ static bool row_act(const MwuiAction *action)
             s_focus = action->id;
         return rebuild;
     }
-    pak_act(action, action->kind == MWUI_ACT_ACTIVATE ? 1 : action->delta);
+    pak_act(action);
     return true;
 }
 
@@ -398,16 +666,64 @@ int Content_Action(const MwuiAction *action)
     const bool backs = action->kind == MWUI_ACT_BACK;
     if (!pressed && !backs && action->kind != MWUI_ACT_ADJUST)
         return MOTECH_OK;
-    if (s_picked[0] != '\0') {
-        answer(backs ? CONTENT_ROW_CANCEL : action->id);
-        const int asked = UI_ScreenRefresh(CONTENT_SCREEN_OWNER);
+    if (s_view != VIEW_LIST) {
+        pak_act(action);
+        const int held = UI_ScreenRefresh(CONTENT_SCREEN_OWNER);
         sound_refusal();
-        return asked;
+        return held;
     }
     const bool leaves = pressed && action->id == CONTENT_ROW_BACK;
     if (backs || leaves)
         return leave();
     if (!row_act(action))
+        return MOTECH_OK;
+    const int shown = UI_ScreenRefresh(CONTENT_SCREEN_OWNER);
+    sound_refusal();
+    return shown;
+}
+
+/**
+ * Applies one typed key to the open name.
+ * @param key The key.
+ */
+static void key_apply(const NameKey *key)
+{
+    const int row = UI_SceneFocus(UI_LAYER_MENU);
+    s_notice = nullptr;
+    switch (key->kind) {
+    case NAME_KEY_CHAR:
+        NameEdit_Type(s_name, &s_cursor, (uint32_t)key->ch);
+        break;
+    case UI_NAME_KEY_BACKSPACE:
+        NameEdit_Erase(s_name, &s_cursor);
+        break;
+    case NAME_KEY_CONFIRM:
+        if (row == CONTENT_ROW_CANCEL)
+            view_back();
+        else if (row == CONTENT_ROW_ERASE)
+            NameEdit_Erase(s_name, &s_cursor);
+        else
+            rename_save();
+        break;
+    case UI_NAME_KEY_CANCEL:
+        view_back();
+        break;
+    default:
+        break;
+    }
+}
+
+int Content_Keys(void)
+{
+    NameKey key;
+    bool changed = false;
+    name_entry_set_active(Content_Typist() == TYPIST ? 1u << (unsigned)TYPIST : 0u);
+    /* A key that ends the name leaves the rest to whatever follows. */
+    while (Content_Typist() == TYPIST && name_entry_take(TYPIST, &key)) {
+        key_apply(&key);
+        changed = true;
+    }
+    if (!changed)
         return MOTECH_OK;
     const int shown = UI_ScreenRefresh(CONTENT_SCREEN_OWNER);
     sound_refusal();

@@ -157,12 +157,3 @@ int IN_PakShelfPlug(int player, const char *path)
     const int restored = slot_set(player, before);
     return restored != MOTECH_OK ? restored : MOTECH_ERR_FORMAT;
 }
-
-int IN_PakShelfUnplug(int player)
-{
-    if (!files || player < 0 || player >= IN_PAK_SLOTS)
-        return MOTECH_ERR_INVALID;
-    if (IN_PakFlush(1) != MOTECH_OK)
-        return MOTECH_ERR_IO;
-    return slot_set(player, IN_PAK_UNPLUGGED);
-}

@@ -48,8 +48,20 @@ int G_MenuHonorsAction(int owner, const MwuiAction *action);
 int G_MenuResultsAction(int owner, const MwuiAction *action);
 /** Handles the actions of Player Select. */
 int G_MenuPakAction(int owner, const MwuiAction *action);
-/** Handles the actions of Content Options, and lets go of the players of a pak that left its controller. */
+/**
+ * Handles the actions of Content Options. A seated player follows a new name on the Controller Pak, and one who was deleted or
+ * whose pak left is saved to none.
+ * @param action The action.
+ * @return The status of Content_Action.
+ */
 int G_MenuContentAction(const MwuiAction *action);
+
+/**
+ * Applies the keys typed on the keyboard to the name that Content Options changes, once a frame. The seated players follow as they do
+ * for an action.
+ * @return MOTECH_OK or the refusal of the page.
+ */
+int G_MenuContentKeys(void);
 
 /**
  * Does what an action or a typed key of Player Select asked for and builds the page again. The pick of one player alone and CONTINUE
@@ -62,10 +74,9 @@ int G_MenuPlayerSelectAnswer(const struct PlayerSelectAnswer *answer);
 /**
  * Opens Player Select, which leads a match on to its map page and a Trial to character select. The game settings hold the play mode already.
  * @param players The local players, from 1.
- * @param slot The zero based controller whose pak the one player of a page for one reads.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for more players than the game has profiles, or the refusal of the page.
  */
-int G_MenuOpenPlayerSelect(int players, int slot);
+int G_MenuOpenPlayerSelect(int players);
 
 /**
  * Opens character select for the play mode of the game settings: it seats the players of the mode, creates the selection

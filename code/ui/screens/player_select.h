@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Player Select, screen 19: every local player picks who to play as from the pak in the own controller, or makes a new
- * player on it.
+ * @module Player Select, screen 19: every local player picks who to play as from the one Controller Pak they all share, or makes a
+ * new player on it.
  *
  * The players pick one after another from the one big list on the steel of the Warriors screen, and only the player whose turn it is
- * moves it. A player somebody before took from a shared pak is greyed, and the cursor passes it. Every player can go on as a guest,
+ * moves it. A player somebody before took is greyed, and the cursor passes it. Every player can go on as a guest,
  * whatever the pak holds, and nothing is saved for a guest. Back undoes one step: out of a name, to the turn of the player before, and
  * from the first player to the page before. The pick of one player alone leads on at once. With more, CONTINUE lights up once everyone
  * is ready and any of them can press it.
@@ -62,7 +62,7 @@ typedef enum PlayerSelectPhase {
 /** One player. */
 typedef struct PlayerSelectPanel {
     PlayerSelectPhase phase;
-    int slot;      /* the controller whose pak is read */
+    int slot;      /* the controller whose pak is read, PAK_SHARED_SLOT for everyone */
     int row;       /* the row under the cursor */
     int top;       /* the first row of the list that shows over the pinned GUEST */
     int pick;      /* what a ready player took: a place of the pak or PLAYER_PICK_GUEST */
@@ -108,11 +108,10 @@ static inline int PlayerSelect_Id(int player, int row)
 
 /**
  * Starts the page on the turn of the first player.
- * @param players 1 to PLAYER_SELECT_MOST.
- * @param slot The controller whose pak the one player of a page for one reads. With more players each reads the own.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID for a count or a slot out of range.
+ * @param players 1 to PLAYER_SELECT_MOST. All of them read the pak of PAK_SHARED_SLOT.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a count out of range.
  */
-int PlayerSelect_Begin(int players, int slot);
+int PlayerSelect_Begin(int players);
 
 /**
  * Gives the state the page shows.

@@ -1993,7 +1993,7 @@ static void menu_send(MwuiInput input, int seat) {
 }
 
 /**
- * Offers a typed key to the name of a new player.
+ * Offers a typed key to the name of a player.
  *
  * @param key What the key types.
  * @param ch Its character, for a character.
@@ -2008,15 +2008,21 @@ static bool name_page_take(IN_TypedKey key, int ch) {
 }
 
 /**
- * Applies the keys typed since the last tick to the name of a new player. The one keyboard of the menus types for the player whose
- * turn it is.
+ * Applies the keys typed since the last tick to the name of a new player, for the player whose turn it is, or to the name that Content
+ * Options changes.
  */
 static void name_page_poll(void) {
     PlayerSelectAnswer answer;
-    name_entry_tick(UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER ? PlayerSelect_Typist() : -1);
-    if (!PlayerSelect_Keys(&answer))
-        return;
-    const int status = G_MenuPlayerSelectAnswer(&answer);
+    const int page = UI_ScreenTop(UI_LAYER_MENU);
+    int status = MOTECH_OK;
+    if (page == CONTENT_SCREEN_OWNER) {
+        name_entry_tick(Content_Typist());
+        status = G_MenuContentKeys();
+    } else {
+        name_entry_tick(page == PLAYER_SELECT_OWNER ? PlayerSelect_Typist() : -1);
+        if (PlayerSelect_Keys(&answer))
+            status = G_MenuPlayerSelectAnswer(&answer);
+    }
     if (status != MOTECH_OK)
         (void)fprintf(stderr, "input: the name page refused a typed key: %s\n", motech_status_name(status));
 }

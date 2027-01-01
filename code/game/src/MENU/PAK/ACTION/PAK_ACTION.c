@@ -2,6 +2,8 @@
 /**
  * @module The action handlers of the menu router for the paks: Player Select, screen 19, and Content Options.
  */
+#include <string.h>
+
 #include "COMMON/PLAYERPROFILES.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
@@ -13,6 +15,7 @@
 #include "motech/status.h"
 #include "ui/screens/content_screen.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/pak_card.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
@@ -23,11 +26,11 @@ static constexpr int PAK_MODE_MATCH = 0, PAK_MODE_ONE_PLAYER_TRIAL = 1;
 /** The profiles of the game, one for each local player. */
 static constexpr int PAK_PROFILE_SEATS = sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0];
 
-int G_MenuOpenPlayerSelect(int players, int slot) {
+int G_MenuOpenPlayerSelect(int players) {
     if (players > PAK_PROFILE_SEATS) {
         return MOTECH_ERR_INVALID;
     }
-    const int begun = PlayerSelect_Begin(players, slot);
+    const int begun = PlayerSelect_Begin(players);
     return begun != MOTECH_OK ? begun : UI_ScreenOpen(PLAYER_SELECT_OWNER);
 }
 
@@ -63,7 +66,7 @@ static int go_back(void) {
  */
 static int go_on(void) {
     const PlayerSelectState *state = PlayerSelect_State();
-    const int players = state->players, slot = state->panel[0].slot;
+    const int players = state->players;
     const bool saved = state->panel[0].pick != PLAYER_PICK_GUEST;
     const int closed = UI_ScreenClose(PLAYER_SELECT_OWNER);
     if (closed != MOTECH_OK) {
@@ -73,7 +76,7 @@ static int go_on(void) {
     if (opened == MOTECH_OK) {
         return MOTECH_OK;
     }
-    const int restored = G_MenuOpenPlayerSelect(players, slot);
+    const int restored = G_MenuOpenPlayerSelect(players);
     return restored != MOTECH_OK ? restored : opened;
 }
 
@@ -128,15 +131,45 @@ int G_MenuPakAction(int owner, const MwuiAction *action) {
     return G_MenuPlayerSelectAnswer(&answer);
 }
 
-int G_MenuContentAction(const MwuiAction *action) {
-    const int status = Content_Action(action);
-    const unsigned swapped = Content_TakeSwapped();
-    /* A player loaded from a pak that left its controller is saved to no other. */
+/**
+ * Has a seated player follow a change of its place on the pak. One with a new name keeps the seat under that name, so the progress
+ * still goes to the place. One who was deleted is saved to no pak.
+ * @param profile The profile.
+ */
+static void follow_place(Profile *profile) {
+    uint8_t record[IN_PAKFMT_PROFILE_BYTES];
+    if (Pak_PlayerRead(profile->player, profile->owner, record) != MOTECH_OK) {
+        profile->player = -1;
+        return;
+    }
+    static_assert(sizeof profile->name == COM_PAKNAME_BYTES, "the name opens the record of a player");
+    memcpy(profile->name, record, sizeof profile->name);
+}
+
+/** Has every seated player follow what Content Options did with the pak. A player loaded from a pak that left is saved to no other. */
+static void follow_pak(void) {
+    const unsigned swapped = Content_TakeSwapped(), edited = Content_TakeEdited();
     for (int seat = 0; seat < PAK_PROFILE_SEATS; seat++) {
         Profile *profile = &g_localPlayerProfiles[seat];
-        if (profile->player >= 0 && profile->fresh == 0 && ((swapped >> (unsigned)profile->player) & 1u) != 0) {
+        if (profile->player < 0 || profile->fresh != 0) {
+            continue;
+        }
+        if (((swapped >> (unsigned)profile->player) & 1u) != 0) {
             profile->player = -1;
+        } else if (((edited >> (unsigned)profile->owner) & 1u) != 0) {
+            follow_place(profile);
         }
     }
+}
+
+int G_MenuContentAction(const MwuiAction *action) {
+    const int status = Content_Action(action);
+    follow_pak();
+    return status;
+}
+
+int G_MenuContentKeys(void) {
+    const int status = Content_Keys();
+    follow_pak();
     return status;
 }

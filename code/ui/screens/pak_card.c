@@ -463,3 +463,62 @@ int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE
     const int status = Pak_PlayersWrite(image, note, packet);
     return status < 0 ? status : Pak_CardWrite(player, image);
 }
+
+/**
+ * Opens the record of a player who is on a pak.
+ * @param player Zero based player whose pak it is.
+ * @param place The place of the player on the pak.
+ * @param image Receives the card.
+ * @param packet Receives the packet of its note in host order.
+ * @return The note, MOTECH_ERR_INVALID for a bad argument, MOTECH_ERR_NOT_FOUND for no pak or no player there, or the error of the
+ *         card.
+ */
+static int held_open(int player, int place, uint8_t image[IN_CPAK_BYTES], uint8_t packet[IN_PAKFMT_PLAYER_BYTES])
+{
+    if (player < 0 || player >= IN_PAK_SLOTS || !place_number(place))
+        return MOTECH_ERR_INVALID;
+    const int note = place_open(player, place, image, packet);
+    if (note < 0)
+        return note;
+    return packet[(size_t)(place % PAK_NOTE_PLAYERS) * PROFILE_BYTES] != 0 ? note : MOTECH_ERR_NOT_FOUND;
+}
+
+/**
+ * Seals a changed packet into its card and saves the card.
+ * @param player Zero based player whose pak it is.
+ * @param image The card, changed in place.
+ * @param note The note of the packet.
+ * @param packet The packet in host order. It is encoded in place.
+ * @return MOTECH_OK once the card file holds the packet, or the error of the card.
+ */
+static int packet_save(int player, uint8_t image[IN_CPAK_BYTES], int note, uint8_t packet[IN_PAKFMT_PLAYER_BYTES])
+{
+    const int status = Pak_PlayersWrite(image, note, packet);
+    return status < 0 ? status : Pak_CardWrite(player, image);
+}
+
+int Pak_PlayerRename(int player, int place, MoTechUtf8 name)
+{
+    static uint8_t image[IN_CPAK_BYTES];
+    uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
+    uint8_t bytes[COM_PAKNAME_BYTES];
+    const int encoded = Com_PakNameEncode(name, bytes);
+    if (encoded < 0)
+        return encoded;
+    const int note = held_open(player, place, image, packet);
+    if (note < 0)
+        return note;
+    memcpy(packet + (size_t)(place % PAK_NOTE_PLAYERS) * PROFILE_BYTES, bytes, sizeof bytes);
+    return packet_save(player, image, note, packet);
+}
+
+int Pak_PlayerDelete(int player, int place)
+{
+    static uint8_t image[IN_CPAK_BYTES];
+    uint8_t packet[IN_PAKFMT_PLAYER_BYTES];
+    const int note = held_open(player, place, image, packet);
+    if (note < 0)
+        return note;
+    in_pakfmt_profile_blank(packet + (size_t)(place % PAK_NOTE_PLAYERS) * PROFILE_BYTES);
+    return packet_save(player, image, note, packet);
+}

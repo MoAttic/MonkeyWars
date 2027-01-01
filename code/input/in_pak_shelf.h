@@ -60,14 +60,6 @@ const char *IN_PakShelfPath(int player);
  */
 int IN_PakShelfPlug(int player, const char *path);
 
-/**
- * Takes the pak out of the controller of a player. The pak is saved first and stays on the shelf.
- * @param player Zero based player.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a bad player or a shelf that is not open, MOTECH_ERR_IO when the pak cannot be
- *         saved, or the refusal of the cvar.
- */
-int IN_PakShelfUnplug(int player);
-
 #ifdef __cplusplus
 }
 #endif

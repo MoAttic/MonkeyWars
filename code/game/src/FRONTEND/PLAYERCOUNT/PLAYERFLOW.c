@@ -29,9 +29,8 @@ typedef enum Wish {
     WISH_UNKNOWN      /* a press on a row the screen does not have now */
 } Wish;
 
-/** What the players are chosen for, and the controller whose pak a Trial for one player reads. */
+/** What the players are chosen for. */
 static PlayerFlowMode s_mode = PLAYER_FLOW_MATCH;
-static int s_slot;
 
 /** How long the thud of a confirmed row stands alone before what follows it shows, and how near to its end a tick has to come. */
 static constexpr double CONFIRM_SECONDS = 0.25, CONFIRM_NEAR = 1e-6;
@@ -99,7 +98,7 @@ int G_PlayerFlowReturn(void) {
 int G_PlayerFlowProfiles(void) {
     const bool match = mode_in_force() == PLAYER_FLOW_MATCH;
     const Headcount count = match ? Match_StateGet()->count : UI_SelectStateGet()->trial.count;
-    return G_MenuOpenPlayerSelect(count.humans, match ? 0 : s_slot);
+    return G_MenuOpenPlayerSelect(count.humans);
 }
 
 /**
@@ -162,10 +161,9 @@ static int begin_match(void) {
 
 /**
  * Leads Create Match or a Trial on from the players that were chosen.
- * @param seat The seat of the player who pressed.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-static int begin(int seat) {
+static int begin(void) {
     if (s_mode == PLAYER_FLOW_MATCH) {
         return follow_with(begin_match);
     }
@@ -174,7 +172,6 @@ static int begin(int seat) {
     if (prepared != MOTECH_OK || !ready) {
         return prepared;
     }
-    s_slot = seat < COM_SEAT_LOCAL_MAX ? seat : 0; /* a pad no player holds has no slot of its own */
     return follow_with(G_PlayerFlowProfiles);
 }
 
@@ -214,10 +211,9 @@ void G_PlayerFlowTick(double seconds) {
 /**
  * Takes an accept: the humans lead to the bots on the same screen, and the bots lead on. Humans that fill the match lead on at once.
  * Quickmatch locks the row in with a thud first and goes on after a short wait. Its ready count enters the match.
- * @param seat The seat of the player who pressed.
  * @return MOTECH_OK or a negative MoTechStatus.
  */
-static int accept(int seat) {
+static int accept(void) {
     HeadcountChoice *choice = Headcount_Choice();
     if (choice->step == HEADCOUNT_STEP_READY) {
         return enter_quickmatch();
@@ -230,7 +226,7 @@ static int accept(int seat) {
     if (choice->step == HEADCOUNT_STEP_HUMANS && Headcount_AcceptHumans(choice)) {
         return show_step();
     }
-    return begin(seat);
+    return begin();
 }
 
 /**
@@ -297,7 +293,7 @@ int G_MenuPlayerFlowAction(int owner, const MwuiAction *action) {
     case WISH_TURN:
         return UI_ScreenRefresh(HEADCOUNT_SCREEN);
     case WISH_ON:
-        return accept(action->seat);
+        return accept();
     case WISH_BACK:
         return undo();
     case WISH_UNKNOWN:

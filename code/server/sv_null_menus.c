@@ -222,6 +222,24 @@ unsigned Content_TakeSwapped(void) {
 }
 
 /**
+ * Tells that no player of a pak changed.
+ *
+ * @return 0.
+ */
+unsigned Content_TakeEdited(void) {
+    return 0;
+}
+
+/**
+ * Takes no typed key, since the server has no page.
+ *
+ * @return MOTECH_OK.
+ */
+int Content_Keys(void) {
+    return MOTECH_OK;
+}
+
+/**
  * Refuses the place of the model of the mode.
  *
  * @param target_w Not read.
@@ -560,12 +578,10 @@ int Options_Save(void) {
  * Refuses to start Player Select.
  *
  * @param players Not read.
- * @param slot Not read.
  * @return MOTECH_ERR_UNSUPPORTED.
  */
-int PlayerSelect_Begin(int players, int slot) {
+int PlayerSelect_Begin(int players) {
     (void)players;
-    (void)slot;
     return MOTECH_ERR_UNSUPPORTED;
 }
 

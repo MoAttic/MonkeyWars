@@ -135,6 +135,16 @@ static void add_link(Drawing *draw, const MapLink *link) {
     WirePen_Way(&draw->pen, &way);
 }
 
+/** Adds a link as the ways of its map are. */
+static void add_way(Drawing *draw, int index) {
+    const MapGraph *map = draw->map;
+    if (map->vine != nullptr) {
+        add_vine(draw, &map->link[index], &map->vine[index]);
+    } else {
+        add_link(draw, &map->link[index]);
+    }
+}
+
 /** Finds the box of a place. */
 static MwuiCells box_of(const Drawing *draw, const MapPlace *place) {
     const MapPoint half = half_of(draw, place);
@@ -279,11 +289,7 @@ bool MapGraph_Build(const MapGraph *map, MwuiNode *nodes, int room, MwuiNode pag
     for (int page = 0; page < MAP_PAGES; page++) {
         const int first = draw.pen.count;
         for (int i = 0; known && page == MAP_PAGE_LINKS && i < map->links; i++) {
-            if (map->vine != nullptr) {
-                add_vine(&draw, &map->link[i], &map->vine[i]);
-            } else {
-                add_link(&draw, &map->link[i]);
-            }
+            add_way(&draw, i);
         }
         for (int i = 0; known && page != MAP_PAGE_LINKS && i < map->places; i++) {
             place_parts[page](&draw, &map->place[i]);

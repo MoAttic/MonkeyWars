@@ -91,7 +91,8 @@ static void grow_root(Growth *growth, float from, float to, float half) {
     const Stretch root = {.from = from, .to = to, .half = half, .bends = bends < BENDS_MOST ? bends : BENDS_MOST};
     float sway[BENDS_MOST + 1];
     for (int i = 0; i <= root.bends; i++) {
-        const bool at_place = (i == 0 && from <= 0.0f) || (i == root.bends && to >= 1.0f);
+        const bool leaves = i == 0 && from <= 0.0f, arrives = i == root.bends && to >= 1.0f;
+        const bool at_place = leaves || arrives;
         sway[i] = at_place ? 0.0f : draw(growth) * fminf(VINE_SWAY, 0.06f * growth->length);
     }
     put_root(growth, &root, 0.0f, sway[0]);

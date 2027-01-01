@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "packaging/native/inst.h"
+#include "sys/sys_crash.h"
 #include "sys/sys_prepack.h"
 #include "sys/sys_public.h"
 #include "qcommon/com_format.h"
@@ -100,6 +101,8 @@ static bool pick_file_dialog(const SDL_DialogFileFilter *filters, int filter_cou
                 return false;
             }
         }
+        /* The player is browsing inside a frame: the wait is slow, not hung. */
+        Sys_CrashProgress();
         SDL_Delay(10);
     }
 #ifdef SDL_PLATFORM_ANDROID

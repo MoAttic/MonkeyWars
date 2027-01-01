@@ -317,9 +317,9 @@ static void input_and_name_entry(void) {
     check(!name_entry_screen_up() && !name_entry_offer(NAME_KEY_CHAR, 'a'),
           "no such keyboard player");
     name_entry_tick(3);
-    check(!name_entry_offer(NAME_KEY_CHAR, 0xC9) && !name_entry_offer(NAME_KEY_CHAR, '\t') &&
+    check(!name_entry_offer(NAME_KEY_CHAR, 0xD9) && !name_entry_offer(NAME_KEY_CHAR, '\t') &&
               !name_entry_offer(99, 'a'),
-          "only letters, digits and space type");
+          "only letters of a pak, digits and space type");
     int taken = 0;
     while (name_entry_offer(NAME_KEY_CHAR, 'a'))
         ++taken;

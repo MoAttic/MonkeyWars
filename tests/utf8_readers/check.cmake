@@ -9,6 +9,10 @@ set(row_Com_SlotLetter code/qcommon/com_letters.h code/qcommon/com_pakname.h pac
 set(row_Com_SlotOf code/qcommon/com_letters.h code/qcommon/com_pakname.h code/ui/ui_text.c)
 set(row_Com_PakNameEncode code/qcommon/com_pakname.h code/ui/screens/pak_card.c)
 set(words utf8_bytes Com_SlotLetter Com_SlotOf Com_PakNameEncode)
+# A function counts by its call, so a comment may name it.
+foreach(function Com_SlotLetter Com_SlotOf Com_PakNameEncode)
+    set(call_${function} "(")
+endforeach()
 
 file(GLOB_RECURSE sources RELATIVE "${SOURCE}" "${SOURCE}/code/*.c" "${SOURCE}/code/*.h" "${SOURCE}/code/*.H"
     "${SOURCE}/packaging/*.c" "${SOURCE}/packaging/*.h")
@@ -22,7 +26,7 @@ set(wrong "")
 foreach(source IN LISTS sources)
     file(READ "${SOURCE}/${source}" text)
     foreach(word IN LISTS words)
-        string(FIND "${text}" "${word}" at)
+        string(FIND "${text}" "${word}${call_${word}}" at)
         if(at LESS 0)
             continue()
         endif()

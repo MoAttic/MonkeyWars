@@ -513,7 +513,7 @@ static void text(void) {
     Test_Reset();
     u8 high[] = "\xC3\xA9\xE4\xB8\xAD\xFF" "a\nb";
     OnScreen_DrawTextGlyphs(high, 0, 0, 1, 1, 0, -1, 4);
-    Test_Check(strcmp(g_record.text, "E??a") == 0 && g_record.color[3] == 255,
+    Test_Check(strcmp(g_record.text, "e??a") == 0 && g_record.color[3] == 255,
                "a letter the font lacks is its plain letter or one question mark");
     Test_Reset();
     OnScreen_DrawTextGlyphs(high + 7, 0, 0, 1, 1, 0, 255, 4);

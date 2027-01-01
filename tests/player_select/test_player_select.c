@@ -851,7 +851,7 @@ static void create_types_a_name(void)
     TEST_CHECK(shows("- LETTERS") == 1 && shows("- NEXT SLOT") == 1 && shows("- DONE") == 1 && row_of(0) == PLAYER_ROW_LETTER);
     /* Each turn of a letter moves the cursor to the twin of the row, so it is heard. */
     TEST_CHECK(step(0, MWUI_DIR_UP) == PLAYER_ROW_LETTER_ODD && !strcmp(panel->name, "B"));
-    TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_LETTER && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_LETTER_ODD && !strcmp(panel->name, "@"));
+    TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_LETTER && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_LETTER_ODD && !strcmp(panel->name, "\u00BF"));
     TEST_CHECK(press(0, PLAYER_ROW_ARROW_UP) == MOTECH_OK && !strcmp(panel->name, "A"));
     for (int i = 0; i < 10; ++i)
         TEST_CHECK(act(MWUI_ACT_ADJUST, 0, PLAYER_ROW_LETTER, 1) == MOTECH_OK);

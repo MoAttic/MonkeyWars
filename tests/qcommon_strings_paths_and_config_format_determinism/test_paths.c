@@ -191,16 +191,16 @@ static void check_mods(void) {
     write_text(mods, "file", "not a folder");
 
     Test_Check(Mods_Open(work, "named", nullptr) == MOTECH_OK, "the list opens");
-    static const char *const ids[] = {"", "named", "plain", "unnamed"};
-    static const char *const names[] = {"Vanilla", "A \"quoted\" \\ name", "plain", "unnamed"};
-    Test_Check(Mods_Count() == 4 && Mods_Current() == 1, "only good folders are listed");
+    static const char *const ids[] = {"", "n-wide", "named", "plain", "unnamed"};
+    static const char *const names[] = {"Vanilla", "caf\u00e9", "A \"quoted\" \\ name", "plain", "unnamed"};
+    Test_Check(Mods_Count() == 5 && Mods_Current() == 2, "only good folders are listed");
     for (int i = 0; i < Mods_Count(); ++i) {
         Test_Check(!strcmp(Mods_Id(i), ids[i]) && !strcmp(Mods_Name(i), names[i]), "sorted by id");
         Suite_Note(Mods_Id(i));
         Suite_Note(Mods_Name(i));
     }
     Test_Check(!Mods_Id(-1) && !Mods_Name(Mods_Count()), "outside the list");
-    Test_Check(Mods_Follow("Upper") == MOTECH_ERR_NOT_FOUND && Mods_Current() == 1,
+    Test_Check(Mods_Follow("Upper") == MOTECH_ERR_NOT_FOUND && Mods_Current() == 2,
                "a left out mod");
     Test_Check(Mods_Follow(nullptr) == MOTECH_OK && Mods_Current() == 0, "back to vanilla");
     Mods_Close();

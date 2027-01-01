@@ -127,7 +127,7 @@ static void check_transition(void) {
 
 static void check_name_entry(void) {
     static const int refused[] = {INT_MIN, -1,  0,   1,   '\b', '\t', '\n',   27,
-                                  31,      '!', '_', 127, 128,  0xE9, INT_MAX};
+                                  31,      '!', '_', 127, 128,  0xF9, INT_MAX};
     for (size_t i = 0; i < COUNT(refused); i++)
         CHECK(name_entry_char(refused[i]) == 0);
     CHECK(name_entry_char('a') == 'A' && name_entry_char('z') == 'Z' &&

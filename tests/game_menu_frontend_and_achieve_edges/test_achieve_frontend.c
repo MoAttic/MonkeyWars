@@ -346,8 +346,13 @@ static void check_badges(void) {
 
     memset(g_localPlayerProfiles, 0xFF, sizeof g_localPlayerProfiles);
     HonorsPlayer_Set(&g_localPlayerProfiles[3]);
-    Test_Check(G_BadgesPlayer(&player) == MOTECH_OK && strlen(player.name) == 8,
-               "a full name gets its end mark");
+    Test_Check(G_BadgesPlayer(&player) == MOTECH_OK && player.name[0] == '\0',
+               "a damaged name reads as none");
+    memset(g_localPlayerProfiles[3].name, 'c', sizeof g_localPlayerProfiles[3].name);
+    HonorsPlayer_Set(&g_localPlayerProfiles[3]);
+    Test_Check(G_BadgesPlayer(&player) == MOTECH_OK &&
+                   strcmp(player.name, "\u00C9\u00C9\u00C9\u00C9\u00C9\u00C9\u00C9\u00C9") == 0,
+               "a full name shows its accents and gets its end mark");
     Test_Check(G_BadgesStat(3, BADGES_STAT_MEDALS, &value) == MOTECH_OK &&
                    value == BADGES_MEDAL_TOTAL,
                "bits past the fifty medals are not medals");

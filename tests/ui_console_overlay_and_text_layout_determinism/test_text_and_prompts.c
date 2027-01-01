@@ -74,9 +74,10 @@ static void check_measure_and_layout(const UI_Font *font) {
     Test_Check(UI_TextMeasure(font, "abc", 16.0f) == UI_TextMeasure(font, "ABC", 16.0f),
                "letters have one case");
     Test_Check(UI_TextMeasure(font, "", 16.0f) == 0.0f, "an empty line has no width");
-    Test_Check(UI_TextMeasure(font, "a\nb", 16.0f) < 0.0f &&
-                   UI_TextMeasure(font, "\xc3\xa9", 16.0f) < 0.0f &&
-                   UI_TextMeasure(font, "a", 0.0f) < 0.0f &&
+    Test_Check(UI_TextMeasure(font, "a\nb", 16.0f) == UI_TextMeasure(font, "a?b", 16.0f) &&
+                   UI_TextMeasure(font, "\xe4\xb8\xad", 16.0f) == UI_TextMeasure(font, "?", 16.0f),
+               "a letter the font lacks is as wide as what stands for it");
+    Test_Check(UI_TextMeasure(font, "a", 0.0f) < 0.0f &&
                    UI_TextMeasure(font, "a", NAN) < 0.0f &&
                    UI_TextMeasure(font, "a", INFINITY) < 0.0f &&
                    UI_TextMeasure(nullptr, "a", 16.0f) < 0.0f,

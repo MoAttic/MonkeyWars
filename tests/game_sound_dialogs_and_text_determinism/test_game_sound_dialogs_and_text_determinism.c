@@ -523,7 +523,7 @@ static void run_text(int variant) {
     for (s32 language = 0; language < LANGUAGES; language++) {
         for (s32 shadow = 0; shadow < 2; shadow++) {
             OnScreen_DrawTextGlyphs(text, 10.0f, 20.0f, 0.5f, 0.75f, shadow, 200, language);
-            Test_Check(!strstr(last_line, "HIDDEN") && strstr(last_line, language <= 3 ? "\xc3\xa9$&" : "E$&"),
+            Test_Check(!strstr(last_line, "HIDDEN") && strstr(last_line, language <= 3 ? "\xc3\xa9$&" : "e$&"),
                        "a line ends at its newline and has the accents its font has");
             Test_Check(last_rgba[0] == (shadow ? 0 : 255) && last_rgba[3] == 200,
                        "the style colours the line and its shadow is black");

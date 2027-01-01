@@ -39,7 +39,7 @@ int name_entry_char(int ch)
     static constexpr uint32_t TURNED_QUERY = 0xBF; /* the one mark among the accented letters */
     if (ch <= 0) return 0;
     const uint32_t letter = Com_LetterCapital((uint32_t)ch);
-    const bool plain = (letter >= 'A' && letter <= 'Z') || (letter >= '0' && letter <= '9') || letter == ' ';
+    const bool plain = Com_CodeWithin(letter, 'A', 'Z') || Com_CodeWithin(letter, '0', '9') || letter == ' ';
     const bool accented = letter > 0x7F && letter != TURNED_QUERY && Com_PakNameByte(letter) != 0;
     return plain || accented ? (int)letter : 0;
 }

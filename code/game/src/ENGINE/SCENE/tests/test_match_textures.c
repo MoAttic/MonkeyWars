@@ -93,7 +93,7 @@ static bool host_keeps = true, high_weapons = true, high_in_split = true;
 static int models_loaded[OBJECTS][FIGHTER_VARIANTS];
 static int images_read, masks, discs, clouds, menu_sets;
 static size_t glyphs_known[2], glyphs_registered[2];
-static bool glyph_known[2][128];
+static bool glyph_known[2][256];
 
 /**
  * The fatal seam: no test here expects a stop.

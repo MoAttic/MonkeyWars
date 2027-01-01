@@ -56,6 +56,18 @@ static inline unsigned Com_SlotOf(uint32_t letter)
     return 0;
 }
 
+/**
+ * Tells whether a code point stands in a run of them.
+ * @param code The code point.
+ * @param first The first of the run.
+ * @param last The last of the run.
+ * @return True when it does.
+ */
+static inline bool Com_CodeWithin(uint32_t code, uint32_t first, uint32_t last)
+{
+    return code >= first && code <= last;
+}
+
 /* ---- the case ------------------------------------------------------------------------------------------------------- */
 
 /**
@@ -66,9 +78,8 @@ static inline unsigned Com_SlotOf(uint32_t letter)
 static inline uint32_t Com_LetterTwin(uint32_t letter)
 {
     const uint32_t capital = letter & ~0x20U;
-    const bool ascii = capital >= 'A' && capital <= 'Z';
-    const bool latin = capital >= 0xC0U && capital <= 0xDEU && capital != 0xD7U;
-    if (letter < 0x100U && (ascii || latin))
+    const bool latin = Com_CodeWithin(capital, 0xC0, 0xDE) && capital != 0xD7U;
+    if (latin || Com_CodeWithin(capital, 'A', 'Z'))
         return letter ^ 0x20U;
     if (letter == 0xFFU || letter == 0x178U)
         return letter == 0xFFU ? 0x178U : 0xFFU;
@@ -82,9 +93,8 @@ static inline uint32_t Com_LetterTwin(uint32_t letter)
  */
 static inline uint32_t Com_LetterCapital(uint32_t letter)
 {
-    const bool ascii = letter >= 'a' && letter <= 'z';
-    const bool latin = letter >= 0xE0U && letter <= 0xFFU;
-    return ascii || latin || letter == 0x153U ? Com_LetterTwin(letter) : letter;
+    const bool small = Com_CodeWithin(letter, 'a', 'z') || Com_CodeWithin(letter, 0xE0, 0xFF);
+    return small || letter == 0x153U ? Com_LetterTwin(letter) : letter;
 }
 
 /* ---- the plain letters ------------------------------------------------------------------------------------------------ */
@@ -130,7 +140,7 @@ static inline Com_PlainLetters Com_LetterPlain(uint32_t letter)
         {0x2122, 0x2122, {"TM"}}, {0x2212, 0x2212, {"-"}},  {0x3000, 0x3000, {" "}},  {0xFEFF, 0xFEFF, {""}},
     };
     for (size_t i = 0; i < sizeof others / sizeof others[0]; ++i)
-        if (letter >= others[i].first && letter <= others[i].last)
+        if (Com_CodeWithin(letter, others[i].first, others[i].last))
             return others[i].plain;
     if (letter >= LATIN && letter < LATIN + 0x100U)
         return (Com_PlainLetters){{latin[letter - LATIN]}};
@@ -150,9 +160,12 @@ static inline Com_PlainLetters Com_LetterPlain(uint32_t letter)
  */
 static inline bool Com_LetterJoins(uint32_t code)
 {
-    const bool accent = (code >= 0x0300U && code <= 0x036FU) || (code >= 0x20D0U && code <= 0x20F0U);
-    const bool look = (code >= 0xFE00U && code <= 0xFE0FU) || (code >= 0x1F3FBU && code <= 0x1F3FFU);
-    return accent || look || (code >= 0xE0020U && code <= 0xE01EFU);
+    static const uint32_t runs[][2] = {
+        {0x0300, 0x036F}, {0x20D0, 0x20F0}, {0xFE00, 0xFE0F}, {0x1F3FB, 0x1F3FF}, {0xE0020, 0xE01EF}};
+    for (size_t i = 0; i < sizeof runs / sizeof runs[0]; ++i)
+        if (Com_CodeWithin(code, runs[i][0], runs[i][1]))
+            return true;
+    return false;
 }
 
 /**
@@ -166,11 +179,11 @@ static inline uint32_t Com_LetterNext(const char *bytes, size_t size, size_t *at
 {
     static constexpr uint32_t JOINER = 0x200D, FLAG_FIRST = 0x1F1E6, FLAG_LAST = 0x1F1FF;
     const uint32_t letter = Com_Utf8Next(bytes, size, at);
-    bool half_flag = letter >= FLAG_FIRST && letter <= FLAG_LAST; /* two letters of a country make one flag */
+    bool half_flag = Com_CodeWithin(letter, FLAG_FIRST, FLAG_LAST); /* two letters of a country make one flag */
     while (*at < size) {
         size_t behind = *at;
         const uint32_t code = Com_Utf8Next(bytes, size, &behind);
-        const bool flag = half_flag && code >= FLAG_FIRST && code <= FLAG_LAST;
+        const bool flag = half_flag && Com_CodeWithin(code, FLAG_FIRST, FLAG_LAST);
         if (code != JOINER && !flag && !Com_LetterJoins(code))
             break;
         half_flag = false;

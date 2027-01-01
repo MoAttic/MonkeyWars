@@ -400,15 +400,16 @@ int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const ch
 int UI_TextEmitClipped(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
                        UI_TextAlign align, MoTechColor color, bool keep_tail)
 {
-    const bool given = font && renderer && renderer->draw_quad && line;
+    const bool given = font && renderer && line;
     const bool boxed = box.x1 > box.x0 && box.y1 > box.y0;
-    if (!given || !boxed)
+    if (!given || !boxed || !renderer->draw_quad)
         return MOTECH_ERR_INVALID;
     /* Where each letter starts, of the last ones when the line has more. */
     constexpr size_t MOST = UI_TEXT_CLIP_MAX - 1;
     size_t starts[MOST] = {0}, count = 0, end = 0;
     const size_t size = strlen(line);
-    while (end < size && (keep_tail || count < MOST)) {
+    const size_t wanted = keep_tail ? SIZE_MAX : MOST; /* the tail is known once the whole line is read */
+    while (end < size && count < wanted) {
         starts[count++ % MOST] = end;
         (void)Com_LetterNext(line, size, &end);
     }

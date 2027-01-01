@@ -87,8 +87,8 @@ static inline size_t Com_Utf8Put(uint32_t code, char out[COM_UTF8_MOST])
  */
 static inline size_t Com_Utf8Fit(const char *text, size_t most)
 {
-    const size_t length = strnlen(text, most);
-    return length < most ? length : Com_WholeLetters(text, length);
+    const size_t length = strlen(text);
+    return length <= most ? length : Com_WholeLetters(text, most);
 }
 
 /**

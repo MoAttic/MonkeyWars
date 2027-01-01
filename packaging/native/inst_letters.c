@@ -27,6 +27,13 @@ static bool capital(uint8_t c)
     return c >= 'A' && c <= 'Z';
 }
 
+/* Tells whether a letter of ASCII stands at a place of a line, which may be its end. */
+static bool letter_at(const uint8_t *line, size_t size, size_t at)
+{
+    if (at >= size) return false;
+    return small(line[at]) || capital(line[at]);
+}
+
 /**
  * Measures the printf conversion at a place of a line.
  * @param line The line.
@@ -39,8 +46,8 @@ static size_t conversion(const uint8_t *line, size_t size, size_t at)
     if (line[at] != '%') return 0;
     size_t end = at + 1;
     while (end < size && line[end] != 0 && strchr("-+#.0123456789hlz", line[end])) ++end;
-    const bool ends = end < size && (small(line[end]) || capital(line[end]) || line[end] == '%');
-    return ends ? end + 1 - at : 0;
+    const bool percent = end < size && line[end] == '%';
+    return percent || letter_at(line, size, end) ? end + 1 - at : 0;
 }
 
 /**
@@ -78,8 +85,8 @@ static bool slot_text(const char *language, const uint8_t *line, size_t size)
         }
         capitals += capital(line[at]);
         if (!small(line[at])) continue;
-        const bool inside = at + 1 < size && (small(line[at + 1]) || capital(line[at + 1]));
-        if (!strchr(alphabet->slots, line[at]) || (alphabet->ends_word && inside)) return false;
+        const bool inside = alphabet->ends_word && letter_at(line, size, at + 1);
+        if (inside || !strchr(alphabet->slots, line[at])) return false;
         ++slots;
     }
     return slots > 0 && capitals >= slots && !english(line, size);

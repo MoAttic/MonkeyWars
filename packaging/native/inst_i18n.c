@@ -781,7 +781,8 @@ static int add_fresh(Lang *lang, const char *base, const char *key, const char *
 {
     InstI18nMark moved = mark ? *mark : (InstI18nMark){0}, unmarked = {0};
     char *name = letters(base, key, &unmarked), *text = letters(lang->code, value, &moved);
-    const int put = name && text ? lang_put(lang, name, text, mark ? &moved : NULL, false) : -1;
+    int put = -1; /* out of memory */
+    if (name && text) put = lang_put(lang, name, text, mark ? &moved : NULL, false);
     free(name);
     free(text);
     if (put < 0) return -1;

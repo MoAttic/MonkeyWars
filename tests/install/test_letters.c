@@ -1,11 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The alphabets of the cartridge text: slot text becomes accented letters, and an English line keeps its small letters. The lines are
  * those the cartridges eu-x and de hold. */
-#include "packaging/native/inst_letters.h"
-
 #include <string.h>
 
-#include "test_check.h"
+#include "../test_check.h"
+#include "packaging/native/inst_letters.h"
 
 /** Checks the text of a line. */
 static void reads(const char *language, const char *line, const char *want)

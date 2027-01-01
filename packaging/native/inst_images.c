@@ -946,7 +946,9 @@ static int grave_rows(const ArchiveFont *f)
     const bool free_place = read_glyph(f, GRAVE_U).width <= 0;
     const bool same_wide = plain.width > 0 && grave.width == plain.width;
     const bool above = rows > 0 && glyph_drop(f, GRAVE_A) == glyph_drop(f, PLAIN_A) - rows;
-    return free_place && same_wide && above && under.width > 0 && under.height > 0 ? rows : 0;
+    const bool letter = under.width > 0 && under.height > 0;
+    const bool builds = same_wide && above && letter;
+    return builds && free_place ? rows : 0;
 }
 
 /**

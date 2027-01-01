@@ -265,6 +265,23 @@ static bool apply_filters(const SysLivePlatform *platform, int oled_care, bool c
 }
 
 /**
+ * Reads the field of view of every seat, 0 for one that follows r_fov.
+ *
+ * @param cvars Registry that holds the settings.
+ * @param player_fov Receives the degrees.
+ * @return False when one is not registered.
+ */
+static bool read_player_fov(const MoTechCvarRegistry *cvars, int player_fov[COM_SEAT_MAX]) {
+    for (int player = 0; player < COM_SEAT_MAX; ++player) {
+        char name[SYS_SEAT_CVAR_BYTES];
+        const bool named = Com_SeatCvarName("r_fov", player, name, sizeof name) == COM_SEAT_OK;
+        if (!named || Sys_CvarInt(cvars, name, &player_fov[player]) != MOTECH_OK)
+            return false;
+    }
+    return true;
+}
+
+/**
  * Applies the graphics domain: the MSAA render targets, the sampler filter and the brightness, light and field of view
  * uniforms. The MSAA level comes first, since it is the one a device refuses most.
  *
@@ -284,12 +301,8 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
                             {"r_texAnimInterp", &interp},  {"r_oledCare", &oled_care},   {"r_crt", &crt}};
     if (!read_rows(cvars, rows, sizeof rows / sizeof *rows) || !read_lighting(cvars, &lighting))
         return refuse(error, capacity, "graphics", "a graphics cvar is not registered");
-    for (int player = 0; player < COM_SEAT_MAX; ++player) {
-        char name[SYS_SEAT_CVAR_BYTES];
-        const bool named = Com_SeatCvarName("r_fov", player, name, sizeof name) == COM_SEAT_OK;
-        if (!named || Sys_CvarInt(cvars, name, &player_fov[player]) != MOTECH_OK)
-            return refuse(error, capacity, "graphics", "a field of view cvar is not registered");
-    }
+    if (!read_player_fov(cvars, player_fov))
+        return refuse(error, capacity, "graphics", "a field of view cvar is not registered");
     const char *method = Sys_CvarText(cvars, "r_aaMethod");
     if (!method)
         return refuse(error, capacity, "graphics", "the antialiasing method is not registered");

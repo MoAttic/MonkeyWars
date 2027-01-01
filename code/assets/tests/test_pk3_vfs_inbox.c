@@ -779,6 +779,45 @@ static void test_roms_inbox_scanner(const char *root) {
            "last_cpak_path names imported save");
 }
 
+/* Dumps that give no game say why on every start, also once the inbox remembers that it refused them. */
+static void test_refusal_reason(const char *root) {
+    char user[1024], junk[1100], other[1100], pak[1100], valid[1100];
+    join_path(user, sizeof user, root, "refusal_user");
+    expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare refusal user root");
+    join_path(junk, sizeof junk, user, "roms/a_garbage.z64");
+    join_path(other, sizeof other, user, "roms/b_other_game.z64");
+    join_path(pak, sizeof pak, user, "roms/broken.mpk");
+    join_path(valid, sizeof valid, user, "roms/turok_rw.z64");
+
+    FakePluginCtx ctx = {0};
+    const InstPackImporter plugin = fake_importer(&ctx);
+    char reason[512] = "";
+    expect(write_text(pak, "TOO_SHORT_PAK") == 0, "seed an invalid Controller Pak");
+    expect(!inst_inbox_refusal(user, NULL, &plugin, 1, reason, sizeof reason) && !reason[0], "no ROM file, no reason");
+
+    expect(write_text(junk, "NOT_A_VALID_CARTRIDGE") == 0 && write_text(other, "SOME_OTHER_GAME") == 0, "seed bad dumps");
+    InstInboxResult res = {0};
+    for (int start = 0; start < 2; ++start) {
+        expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "the inbox runs");
+        reason[0] = '\0';
+        expect(inst_inbox_refusal(user, NULL, &plugin, 1, reason, sizeof reason) &&
+                   strcmp(reason, "unrecognized header") == 0,
+               "the start says why");
+    }
+    expect(res.rejected_count == 0, "a later run does not report a remembered file, the refusal still does");
+
+    char extra[1100], empty_user[1100];
+    join_path(extra, sizeof extra, user, "roms");
+    join_path(empty_user, sizeof empty_user, root, "refusal_empty_user");
+    reason[0] = '\0';
+    expect(inst_inbox_refusal(empty_user, extra, &plugin, 1, reason, sizeof reason) && reason[0],
+           "a bad dump of the read-only folder says why too");
+
+    expect(write_text(valid, "RWUSREV1_PAYLOAD_DATA") == 0, "seed a ROM of the game");
+    expect(!inst_inbox_refusal(user, NULL, &plugin, 1, reason, sizeof reason), "a ROM of the game leaves nothing to tell");
+    expect(ctx.loaded == 0, "the query frees what it loaded");
+}
+
 int main(void) {
     char root[256];
     const int named = snprintf(root, sizeof root, "/tmp/mw-pk3-vfs-test-%ld", (long)getpid());
@@ -798,6 +837,7 @@ int main(void) {
     test_extra_rom_dir(root);
     test_mod_rom_stays(root);
     test_stage_keeps_other_rom(root);
+    test_refusal_reason(root);
     rm_tree(root);
     (void)printf("test_pk3_vfs_inbox: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures ? 1 : 0;

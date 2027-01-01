@@ -839,6 +839,32 @@ static int take_file(Inbox *in, const char *filename, size_t index, bool own)
     return 0;
 }
 
+bool inst_inbox_refusal(const char *user_dir, const char *extra_dir, const InstPackImporter *importers, size_t importer_count,
+                        char *reason, size_t reason_cap)
+{
+    char roms_dir[INST_PATH];
+    if (!given(user_dir) || snprintf(roms_dir, sizeof roms_dir, "%s/roms", user_dir) >= (int)sizeof roms_dir) return false;
+    CandidateList list = {0};
+    size_t own_count = 0;
+    if (list_candidates(roms_dir, extra_dir, &list, &own_count) != 0) return false;
+    const Inbox in = {.user_dir = user_dir, .importers = importers, .importer_count = importer_count};
+    bool refused = false, taken = false;
+    for (size_t i = 0; !taken && i < list.count; ++i) {
+        Candidate file = {.filename = list.items[i]};
+        if (!candidate_path(file.path, sizeof file.path, i < own_count ? roms_dir : extra_dir, list.items[i])) continue;
+        if (is_cpak_drop(file.filename, file.path)) continue;
+        char why[512] = "unrecognized ROM file";
+        taken = identify(&in, &file, why, sizeof why);
+        if (taken)
+            release(&file);
+        else if (!refused)
+            snprintf(reason, reason_cap, "%s", why);
+        refused = refused || !taken;
+    }
+    candidates_free(&list);
+    return refused && !taken;
+}
+
 /** Whether a file is a ROM of a game whose pack is not kept. */
 static bool asks_for_pack(const Inbox *in, Candidate *file)
 {

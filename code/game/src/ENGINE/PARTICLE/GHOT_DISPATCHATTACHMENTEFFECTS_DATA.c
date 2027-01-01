@@ -586,9 +586,8 @@ static void spawn_set_physics(const EffectSpawn *spawn, Shared_Particle *effect)
 
 /* Whether a hit of an effect runs the callback of its template, or its kind counts as one that does. */
 static bool spawn_calls_back(const EffectSpawn *spawn) {
-    /* 0xFFFF is an effect without a contact callback. */
     const u16 callbackKind = ((struct EffectModel *)(Effect_PackRef(spawn->resource, spawn->entry->impactRef)))->callbackKind;
-    const bool named = callbackKind != 0xFFFF && EFFECT_HAS(g_effectCallbackFlags[callbackKind].flags, 1U);
+    const bool named = EFFECT_HAS(Events_CallbackFlags(callbackKind), 1U);
     return named || spawn->kind == 104;
 }
 

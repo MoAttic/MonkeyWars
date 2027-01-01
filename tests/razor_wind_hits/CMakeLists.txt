@@ -19,6 +19,9 @@ target_compile_options(test_razor_wind_hits PRIVATE -w -Werror=incompatible-poin
 if(RAGE_SANITIZERS)
     target_compile_options(test_razor_wind_hits PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
     target_link_options(test_razor_wind_hits PRIVATE -fsanitize=address,undefined)
+else()
+    # A bad index stops the test as it stops the program of a player.
+    target_compile_options(test_razor_wind_hits PRIVATE -fsanitize=bounds -fsanitize-trap=bounds)
 endif()
 if(APPLE)
     target_link_options(test_razor_wind_hits PRIVATE -Wl,-dead_strip)

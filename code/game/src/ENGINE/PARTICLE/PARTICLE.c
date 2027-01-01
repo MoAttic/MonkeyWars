@@ -129,7 +129,7 @@ static bool ends_in_fallen(Shared_Particle *particle) {
     const s32 effect = events->effects[FLESH], model = events->particles[FLESH], sound = events->sounds[FLESH];
     /* A hit on one counts here. One that reaches all around counts as it is delivered to every body. */
     float health = 0.0f;
-    if (effect != 0xFFFF && (g_effectCallbackFlags[effect].flags & (HURTS | REACHES_ALL)) == HURTS) {
+    if ((Events_CallbackFlags(effect) & (HURTS | REACHES_ALL)) == HURTS) {
         Shared_DamageParameters params;
         const ContactEffectStyle style = VALUE_BITS(ContactEffectStyle, events->parameters[FLESH]);
         __builtin_memcpy(&params, &style, sizeof params);
@@ -140,7 +140,7 @@ static bool ends_in_fallen(Shared_Particle *particle) {
         return false;
     }
     particle->inst.pos = place;
-    if (effect != 0xFFFF && BITS_HAS(g_effectCallbackFlags[effect].flags, 2U)) {
+    if (BITS_HAS(Events_CallbackFlags(effect), 2U)) {
         Events_DeliverContactEffect(particle, particle, effect, -1, place, VALUE_BITS(ContactEffectStyle, events->parameters[FLESH]));
     }
     if (model != 0xFFFF) {
@@ -697,7 +697,7 @@ static void drop_attachments(Shared_Particle *particle) {
  * source. */
 static void deliver_hit_effect(void *particle, void *struck, s32 effect, struct IntPair parameters) {
     void *source = struck;
-    if (BITS_HAS(g_effectCallbackFlags[effect].flags, 2U)) {
+    if (BITS_HAS(Events_CallbackFlags(effect), 2U)) {
         source = particle;
     }
     Events_DeliverContactEffect(source, particle, effect, -1, g_currentActorInstance.origin, VALUE_BITS(ContactEffectStyle, parameters));
@@ -789,7 +789,7 @@ static void deliver_struck_effect(LiveParticle *actor, LevelActor *struck, s32 e
     if (effect == 0xffff) {
         return;
     }
-    if (BITS_HAS(g_effectCallbackFlags[effect].flags, 4U) && actor->particle.inst.type == 86) {
+    if (BITS_HAS(Events_CallbackFlags(effect), 4U) && actor->particle.inst.type == 86) {
         parameters = scaleDamageValue(parameters, actor->scale);
     }
     deliver_hit_effect(actor, struck, effect, parameters);
@@ -809,7 +809,7 @@ static void deliver_flesh_effect(LiveParticle *actor, LevelActor *struck, const 
     enum { FLESH = 4 };
     const struct Shared_ParticleEvents *events = Effect_PackRef(g_world.batchSlotPool.resource, definition->impactRef);
     const s32 effect = events->effects[FLESH];
-    if (effect != 0xffff && BITS_HAS(g_effectCallbackFlags[effect].flags, 4U)) {
+    if (BITS_HAS(Events_CallbackFlags(effect), 4U)) {
         deliver_hit_effect(actor, struck, effect, events->parameters[FLESH]);
     }
 }
@@ -914,7 +914,7 @@ void Particle_HitTarget(void *particle) {
     if (flare != NULL) {
         hang_flare(flare, owner, boneMatrix, hasMatrix, action);
     }
-    const bool spent = effect != 0xffff && BITS_HAS(g_effectCallbackFlags[effect].flags, 1U);
+    const bool spent = BITS_HAS(Events_CallbackFlags(effect), 1U);
     if (mode == 1 || spent) {
         end_particle(&actor->particle);
     }

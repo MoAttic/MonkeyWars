@@ -134,6 +134,12 @@ extern int g_defaultCameraSurfaceType;
 extern struct CCollisionInfo2_t g_defaultProbeMotionSettings;
 extern f32 g_directionMatrixUnitConstants_de[2];
 extern EffectCallbackRow g_effectCallbackFlags[37];
+/* The delivery flags of an effect number. The number comes from level data, 0xFFFF for no effect: one the table has no row
+ * for has no flags. */
+static inline u32 Events_CallbackFlags(s32 effect) {
+    const u32 rows = sizeof g_effectCallbackFlags / sizeof g_effectCallbackFlags[0];
+    return (u32)effect < rows ? g_effectCallbackFlags[effect].flags : 0U;
+}
 extern float g_effectContributionInitialScale[2];
 #if defined(VERSION_US_REV1)
 extern struct EmacRecord g_emacText;

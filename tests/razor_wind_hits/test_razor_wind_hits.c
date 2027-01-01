@@ -228,8 +228,28 @@ static void test_throw_through_two_fighters(void) {
     Test_Check(s_fighter[0].hits == 2 * THROWS && s_fighter[1].hits == THROWS, "each pass at another fighter than the last one hurts");
 }
 
+/** A pack may name a contact effect the table has no row for. The effect spawns as one without a callback. */
+static void test_effect_number_past_the_table(void) {
+    struct EffectModel *impact = (struct EffectModel *)&s_records[IMPACT];
+    const s32 rows = sizeof g_effectCallbackFlags / sizeof g_effectCallbackFlags[0];
+    const s32 numbers[] = {-1, rows, 0xFFFE, 0xFFFF};
+
+    g_effectCallbackFlags[rows - 1].flags = 5U;
+    Test_Check(Events_CallbackFlags(rows - 1) == 5U, "the last row has its flags");
+    g_effectCallbackFlags[rows - 1].flags = 0U;
+    fill_pool();
+    fill_world();
+    for (size_t i = 0; i < sizeof numbers / sizeof numbers[0]; ++i) {
+        Test_Check(Events_CallbackFlags(numbers[i]) == 0U, "a number without a row has no flags");
+        impact->callbackKind = (u16)numbers[i];
+        end_throw(throw_razor_wind(RAZOR_WIND));
+    }
+    impact->callbackKind = 0xFFFF;
+}
+
 int main(void) {
     fake_pack();
+    test_effect_number_past_the_table();
     test_rapid_throws_at_one_fighter();
     test_throw_through_two_fighters();
     puts("razor_wind_hits: ok");

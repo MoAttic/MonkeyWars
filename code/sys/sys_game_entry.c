@@ -1111,9 +1111,14 @@ static Sys_StartupResult startup_first_run(StartupInboxCtx *s, InstAssetsStatus 
         s->exit_code = missing_data(false, user_dir, assets);
         return SYS_STARTUP_ENDED;
     }
-    /* A refused file says why. Else stale data, or a pack that is none of the game's, says why the screen is back. */
+    /* ROM files that give no game say why, on every start. Else a refused Controller Pak, stale data, or a pack that is none
+     * of the game's, says why the screen is back. */
+    const InstPackImporter importer = inst_ragewars_importer(&inst_game);
+    char refusal[512] = "";
     const char *notice = nullptr;
-    if (res->rejected_count > 0)
+    if (inst_inbox_refusal(user_dir, extra_rom_dir(), &importer, 1, refusal, sizeof refusal))
+        notice = refusal;
+    else if (res->rejected_count > 0)
         notice = res->rejected[0].reason;
     else if (st == INST_ASSETS_OLDER || st == INST_ASSETS_DAMAGED)
         notice = assets->message;

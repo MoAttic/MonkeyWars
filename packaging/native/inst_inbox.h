@@ -142,6 +142,20 @@ size_t inst_inbox_pending_roms(const char *user_dir, const char *extra_dir, cons
                                size_t importer_count);
 
 /**
+ * Tells why the ROM folders give no game: they hold ROM files and no importer takes one of them. A run remembers a refused
+ * file and does not report it again, so a start that asks for a ROM reads the files anew. Controller Paks do not count.
+ * @param user_dir User root directory.
+ * @param extra_dir Read-only extra ROM folder, or NULL.
+ * @param importers Array of registered MoTech pack importers.
+ * @param importer_count Number of importers.
+ * @param reason Receives the reason of the first refused file, the inbox before the read-only folder.
+ * @param reason_cap Capacity of reason.
+ * @return True with a reason. False when there is no ROM file or an importer takes one.
+ */
+bool inst_inbox_refusal(const char *user_dir, const char *extra_dir, const InstPackImporter *importers, size_t importer_count,
+                        char *reason, size_t reason_cap);
+
+/**
  * Copies an external ROM file into <user_dir>/roms/ so --rom and native OS file pickers
  * flow through the exact same inbox pipeline without modifying or deleting the caller's original file.
  * If src_path is already inside <user_dir>/roms/, or a file there holds the same bytes, no copy is made. A different file

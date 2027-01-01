@@ -18,6 +18,7 @@
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "PORT/FIGHTER_BODY.H"
 
+extern u32 g_gameFrameCounter;
 extern void Graphu64_ScaleVector(void *, void *, f32);
 extern void InstHdr_CopyActorPositionAndModel(void *, Triple, Triple *, void **, s32, s32);
 extern CQuatern Graphu64_BuildDirectionQuaternion(Triple *);

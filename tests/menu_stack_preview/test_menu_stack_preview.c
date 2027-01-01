@@ -206,7 +206,9 @@ static void test_start_page(void) {
     const UI_ScreenDef *start = find(TITLE_OWNER_NEW_GAME), *pair = find(TITLE_OWNER_PAIR);
     for (size_t i = 0; i < sizeof trials / sizeof trials[0]; ++i) {
         int focus = 0;
-        (void)snprintf(UI_SelectStateGet()->trial.campaign.graph, sizeof UI_SelectStateGet()->trial.campaign.graph, "%s", trials[i].graph);
+        TrialsCampaign *campaign = &UI_SelectStateGet()->trial.campaign;
+        assert(strlen(trials[i].graph) < sizeof campaign->graph);
+        memcpy(campaign->graph, trials[i].graph, strlen(trials[i].graph) + 1);
         const MwuiNode *panel = &start->build(start->state, &focus)->children[1];
         const MwuiNode *row = panel->children;
         assert(panel->child_count == 4 && focus == TITLE_ID_NEW_CONTINUE);

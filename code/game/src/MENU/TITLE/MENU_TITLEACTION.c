@@ -269,7 +269,10 @@ static int title_pair(const MwuiAction *action) {
             Frontend_ResetPlayedLevels();
         }
         const int closed = UI_ScreenClose(TITLE_OWNER_PAIR);
-        return closed != MOTECH_OK ? closed : title_leave_new_game(run ? TrialsFlow_NewRun : G_MenuOpenCharacterSelect);
+        if (closed != MOTECH_OK) {
+            return closed;
+        }
+        return title_leave_new_game(run ? TrialsFlow_NewRun : G_MenuOpenCharacterSelect);
     }
     case TITLE_ID_PAIR_KEEP:
         return UI_ScreenClose(TITLE_OWNER_PAIR);

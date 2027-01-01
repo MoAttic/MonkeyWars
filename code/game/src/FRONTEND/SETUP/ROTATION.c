@@ -104,7 +104,8 @@ bool Rotation_Runs(void) {
 
 bool Rotation_Leads(void) {
     const int count = Rotation_Runs() ? Arenas_Count(s_rotation.type) : 0;
-    return count > 0 && (s_rotation.kind != ROTATION_GAUNTLET || s_rotation.next < count);
+    const bool over = s_rotation.kind == ROTATION_GAUNTLET && s_rotation.next >= count;
+    return count > 0 && !over;
 }
 
 /**

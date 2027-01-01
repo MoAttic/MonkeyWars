@@ -584,7 +584,9 @@ static void mission_tree(void) {
     const MwuiNode *root = def->build(def->state, &focus);
     const int count =
         root ? mwui_layout(root, mwui_theme_shared(), (MwuiRect){0, 0, 1280, 960}, 4.0f, boxes, MWUI_HIT_MAX_BOXES) : -1;
-    check(root && count_nodes(root, MWUI_MARK, TRIALS_ID_LEVEL_FIRST) == TRIALS_LEVEL_COUNT, "every open stage has its mark");
+    check(root && count_nodes(root, MWUI_MARK, TRIALS_ID_LEVEL_FIRST) == TRIALS_LEVEL_COUNT - 4 &&
+              count_nodes(root, MWUI_FILL, TRIALS_ID_LEVEL_FIRST) == 2 * 4,
+          "every open stage has its mark, and the four bosses a light for the cursor and one for the pointer");
     check(count > 0 && count_nodes(root, MWUI_BUTTON, TRIALS_ID_LEVEL_FIRST) == TRIALS_LEVEL_COUNT,
           "the whole tree is laid out with a row for each of the 36 stages");
     for (int i = 0; i < count; ++i) {

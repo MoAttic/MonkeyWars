@@ -172,8 +172,9 @@ static void add_row(Sheet *sheet, const WeaponRack *rack, int place) {
     const bool ok = slot == UI_SELECT_EQUIP_COLUMNS, under = slot == rack->loadout->column;
     MwuiStep *step = &steps[rack->corner][place];
     *step = (MwuiStep){.up = row_beside(rack, place, -1), .down = row_beside(rack, place, 1)};
+    const MwuiBar bar = under ? MWUI_BAR_STANDS : MWUI_BAR_NONE;
     Sheet_Put(sheet, &inner, (MwuiNode){.kind = ok ? MWUI_BUTTON : MWUI_CHOICE, .id = UI_SelectEquipRow(rack->corner, slot), .bare = 1,
-                                        .bar = under ? MWUI_BAR_STANDS : MWUI_BAR_NONE, .seat = rack->player + 1, .step = step,
+                                        .bar = bar, .seat = rack->player + 1, .step = step,
                                         .cells = Rack_Slot(rack->corner, place)});
 }
 

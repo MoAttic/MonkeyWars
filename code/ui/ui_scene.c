@@ -3341,7 +3341,8 @@ static int draw_line(const Paint *paint, const MoTechRendererApi *r, const RowWo
     const int caps = held->count;
     if (status == MOTECH_OK)
         status = emit_line(held, words->font, r, line->line, at, line->align, style, color);
-    if (status == MOTECH_OK && held->count != caps && words->glass && in_focus(paint->scene, words->node)) {
+    const bool capped = status == MOTECH_OK && held->count != caps, chosen = words->glass && in_focus(paint->scene, words->node);
+    if (capped && chosen) {
         const MoTechRect cap = held->at[held->count - 1].dst;
         status = draw_glow(paint->assets, r, glow_behind((MwuiRect){cap.x, cap.y, cap.x + cap.w, cap.y + cap.h}, paint->scale, paint->lit));
     }

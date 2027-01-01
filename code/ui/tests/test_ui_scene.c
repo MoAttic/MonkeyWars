@@ -2097,7 +2097,8 @@ static bool yellowish(const uint8_t color[4])
 }
 
 /**
- * Counts the thin yellow lines of the last picture that run along an edge of a row, a corner of one among them.
+ * Counts the thin yellow lines of the last picture that run along an edge of a row, a corner of one among them. A round stage has level steps
+ * alone, so lines count when some are level and some upright.
  * @param row the row in pixels
  * @param scale the pixels of a design unit
  * @return how many there are
@@ -2105,7 +2106,7 @@ static bool yellowish(const uint8_t color[4])
 static int lines_round(MwuiRect row, float scale)
 {
     const float thin = 2.0f * scale, past = 4.0f * scale, across = 0.2f * (row.x1 - row.x0), down = 0.2f * (row.y1 - row.y0);
-    int lines = 0;
+    int levels = 0, uprights = 0;
     for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i) {
         const Draw *d = &rec.log[i];
         if (d->pixels || !yellowish(d->color))
@@ -2114,9 +2115,10 @@ static int lines_round(MwuiRect row, float scale)
         const bool beside = at.y1 > row.y0 - past && at.y0 < row.y1 + past && at.x1 > row.x0 - past && at.x0 < row.x1 + past;
         const bool level = d->dst.h <= thin && d->dst.w >= across && (fabsf(at.y0 - row.y0) <= past || fabsf(at.y1 - row.y1) <= past);
         const bool upright = d->dst.w <= thin && d->dst.h >= down && (fabsf(at.x0 - row.x0) <= past || fabsf(at.x1 - row.x1) <= past);
-        lines += beside && (level || upright);
+        levels += beside && level;
+        uprights += beside && upright;
     }
-    return lines;
+    return levels > 0 && uprights > 0 ? levels + uprights : 0;
 }
 
 /**

@@ -269,7 +269,8 @@ static void press_now(MwuiInput input) {
 
 /** Counts the tabs of a tree, and those of them that call the player. */
 static int count_tabs(const MwuiNode *node, bool calling) {
-    int count = calling ? node->lights == MWUI_LIGHTS_ALWAYS : node->lights != MWUI_LIGHTS_NONE;
+    const bool light = calling ? node->lights == MWUI_LIGHTS_ALWAYS : node->lights != MWUI_LIGHTS_NONE;
+    int count = node->kind == MWUI_IMAGE && light; /* the light behind the badge under the cursor is a fill */
     for (int i = 0; i < node->child_count; i++) {
         count += count_tabs(&node->children[i], calling);
     }

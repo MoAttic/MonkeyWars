@@ -200,7 +200,8 @@ int UI_MarkDraw(const MoTechRendererApi *r, const MwuiBox *box, UI_MarkState sta
         return MOTECH_OK;
     }
     Pen pen = {.r = r, .cell = (at.y1 - at.y0) / node->cells.h, .glow = 1.0f, .alpha = HALO_ALPHA, .status = MOTECH_OK};
-    for (int i = HALOS; (state.focused || state.hovered) && i > 0; i--) {
+    const bool lit = state.focused || state.hovered;
+    for (int i = HALOS; lit && i > 0; i--) {
         pill(&pen, inset(at, -(float)i * UI_MARK_REACH / (float)HALOS * pen.cell), k_halo);
     }
     pen.alpha = 255;

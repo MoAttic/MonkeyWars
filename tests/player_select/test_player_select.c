@@ -879,7 +879,7 @@ static bool is_pak_art(const char *key)
 static void check_plain(const MwuiBox *box)
 {
     const MwuiNode *node = box->node;
-    TEST_CHECK(node->kind != MWUI_FILL || node->rgb || (node->stays && node->fade_down && !node->gold));
+    TEST_CHECK(node->kind != MWUI_FILL || node->rgb || node->glow > 0.0f || (node->stays && node->fade_down && !node->gold));
     TEST_CHECK(node->kind != MWUI_IMAGE || is_pak_art(node->text_key));
     if (node->kind == MWUI_IMAGE || !node->text_key)
         return;

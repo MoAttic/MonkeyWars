@@ -161,7 +161,8 @@ static void add_place(Drawing *draw, const MapPlace *place) {
     if (place->alpha == 0 || place->look == MAP_LOOK_NONE || !WirePen_Shows(&draw->pen, box.y, box.y + box.h)) {
         return;
     }
-    if (place->row != 0 && (is_portrait(place) || is_lit(draw, place))) {
+    const bool glows = is_portrait(place) || is_lit(draw, place);
+    if (place->row != 0 && glows) {
         add_glow(draw, place, box, MWUI_LIGHTS_CHOSEN);
     }
     if (place->row != 0 && is_portrait(place)) {
@@ -213,7 +214,8 @@ static void add_row(Drawing *draw, const MapPlace *place) {
 static void add_mark(Drawing *draw, const MapPlace *place) {
     const MwuiCells box = box_of(draw, place);
     const bool marked = place->row != 0 || place->done, ringed = place->look == MAP_LOOK_RING || place->look == MAP_LOOK_WIDE_RING;
-    if (!marked || !ringed || is_lit(draw, place) || !WirePen_Shows(&draw->pen, box.y, box.y + box.h)) {
+    const bool has_mark = marked && ringed && !is_lit(draw, place);
+    if (!has_mark || !WirePen_Shows(&draw->pen, box.y, box.y + box.h)) {
         return;
     }
     WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_MARK, .id = place->row, .mark = MWUI_MARK_RING, .done = place->done, .cells = box,

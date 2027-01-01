@@ -138,11 +138,12 @@ static int build_on(const ConsoleStrap *strap, ConsoleSide side, ConsoleStrapPag
     }
     page->node[2] = ConsoleStrap_Press(strap->id, strap->seat);
     page->node[2].cells = k_sides[side].reach;
+    page->node[2].bar = MWUI_BAR_CURSOR;
     return CONSOLE_STRAP_NODES;
 }
 
 MwuiNode ConsoleStrap_Press(int id, int seat) {
-    return (MwuiNode){.kind = MWUI_BUTTON, .id = id, .bare = 1, .bar = MWUI_BAR_CURSOR, .strap = 1, .say = MWUI_SAY_STRAP, .press = MWUI_PRESS_KEEPS, .seat = seat,
+    return (MwuiNode){.kind = MWUI_BUTTON, .id = id, .bare = 1, .strap = 1, .say = MWUI_SAY_STRAP, .press = MWUI_PRESS_KEEPS, .seat = seat,
                       .step = &k_no_step};
 }
 

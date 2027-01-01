@@ -11,6 +11,7 @@
 #include "moa_example_mods.h"
 #include "packaging/native/inst_content.h"
 #include "packaging/native/inst_packs.h"
+#include "packaging/native/inst_zip.h"
 #include "packaging/native/tests/pack_made.h"
 
 static const char *s_fixtures;
@@ -78,6 +79,28 @@ static const char *rom(const char *kind, const char *name) {
     return to;
 }
 
+/** Puts a zip into the ROM folder that holds a made ROM once or twice. */
+static const char *zipped(const char *kind, const char *name, int files) {
+    char from[INST_PATH], rel[INST_PATH], why[256] = "";
+    Test_Text(from, sizeof from, "%s/%s.z64", s_fixtures, kind);
+    Test_Text(rel, sizeof rel, "roms/%s", name);
+    const char *to = under(rel);
+    void *data = nullptr;
+    size_t size = 0;
+    const MoTechFs *fs = motech_fs_host();
+    Test_Check(fs->read(fs->self, from, DISK_READ_MOST, &data, &size) == MOTECH_OK, from);
+    InstZipWriter *zip = inst_zip_writer_create(to, why, sizeof why);
+    Test_Check(zip != nullptr, why);
+    for (int i = 0; i < files; ++i) {
+        char entry[32];
+        Test_Text(entry, sizeof entry, "rom%d.z64", i);
+        Test_Check(!inst_zip_writer_add(zip, entry, data, size), "the ROM is zipped");
+    }
+    Test_Check(!inst_zip_writer_finish(zip, why, sizeof why), why);
+    free(data);
+    return to;
+}
+
 static void mark(const char *path) {
     Test_Check(motech_installer_mark(s_installer, path) == MOTECH_OK, path);
 }
@@ -102,6 +125,38 @@ static void expect_state(size_t index, MoTechRomState state, const char *what) {
 }
 
 /* ---- the tests ---- */
+
+/** A zip with one ROM lends the ROM, as the first start takes it. Any other zip stays an archive. */
+static void opens_a_zipped_rom(void) {
+    static const char *const kinds[] = {"good", "v64"};
+    static uint8_t plain[1 << 16], unpacked[1 << 16];
+    open_installer();
+    const MoTechInstallerHost *host = &inst_content_config(s_content)->host;
+    MoTechArchiveSource source = {0};
+    Test_Check(host->open(host->self, rom("good", "plain.z64"), &source) == MOTECH_OK, "the plain ROM");
+    const uint64_t size = source.size;
+    const size_t most = size < sizeof plain ? (size_t)size : sizeof plain;
+    Test_Check(source.read(source.self, 0, plain, most) == MOTECH_OK, "its bytes");
+    host->close(host->self, &source);
+    for (size_t i = 0; i < 2; ++i) {
+        Test_Check(host->open(host->self, zipped(kinds[i], "one.zip", 1), &source) == MOTECH_OK, "a zip");
+        Test_Check(source.size == size && source.read(source.self, 0, unpacked, most) == MOTECH_OK && !memcmp(plain, unpacked, most),
+                   "it lends the ROM inside in one order");
+        host->close(host->self, &source);
+    }
+    close_installer();
+
+    open_installer();
+    mark(zipped("good", "two.zip", 2));
+    mark(zipped("good", "one.zip", 1));
+    check_marked();
+    expect_state(0, MOTECH_ROM_ARCHIVE, "a zip of two files is an archive");
+    expect_state(1, MOTECH_ROM_NEW, "a zip of one ROM is its edition");
+    press_first_button(s_installer);
+    finish(s_installer);
+    expect_state(1, MOTECH_ROM_ADDED, "and it is installed from the zip");
+    close_installer();
+}
 
 /** The bytes of a ROM come out in one order, at any place and length. */
 static void reads_every_byte_order(void) {
@@ -142,7 +197,7 @@ static void names_what_a_file_is(void) {
     expect_state(0, MOTECH_ROM_NEW, "a ROM in another byte order is known");
     expect_state(1, MOTECH_ROM_REPEAT, "the same image again is a repeat");
     expect_state(2, MOTECH_ROM_UNKNOWN, "the ROM of another game is not known");
-    expect_state(3, MOTECH_ROM_ARCHIVE, "an archive asks to be unpacked");
+    expect_state(3, MOTECH_ROM_REPEAT, "the zip that the first start takes holds the same image");
     expect_state(4, MOTECH_ROM_DAMAGED, "a cartridge of the game that is cut short is damaged");
     expect_state(5, MOTECH_ROM_DAMAGED, "an empty file is damaged");
     Test_Check(read_rom(0).chosen && !read_rom(2).chosen && !read_rom(4).chosen, "only the known one is chosen");
@@ -298,6 +353,8 @@ static void a_cancel_stops_the_game_too(void) {
 int main(int argc, char **argv) {
     Test_Check(argc == 3, "usage: test_add_content_host FIXTURES WORK_DIR");
     s_fixtures = argv[1];
+    disk_start(argv[2]);
+    opens_a_zipped_rom();
     disk_start(argv[2]);
     reads_every_byte_order();
     names_what_a_file_is();

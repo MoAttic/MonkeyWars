@@ -20,7 +20,7 @@ function(add_content_test name)
     set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 30)
 endfunction()
 add_content_test(add_content_host WRAP moa_mods_install)
-add_content_test(add_content_overlay LINK rw_engine rw_crash_deps WRAP motech_installer_frame)
+add_content_test(add_content_overlay LINK rw_engine rw_crash_deps WRAP motech_installer_frame motech_installer_step)
 add_content_test(add_content_files LINK rw_engine rw_crash_deps WRAP motech_vfs_set_fs motech_fs_host)
 # Every edition of Rage Wars with every set of Turok packs, added while the game runs, and the ROMs that are refused. A made ROM has
 # the digest of the real one.

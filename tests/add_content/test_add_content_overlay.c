@@ -5,6 +5,7 @@
  * The installer, the editions and the disk are real. usage: test_add_content_overlay FIXTURES WORK_DIR
  */
 #include <math.h>
+#include <threads.h>
 
 #include "content_disk.h"
 #include "motech/render.h"
@@ -30,6 +31,19 @@ int stub_frame(MoTechInstaller *installer, float width, float height, MoTechInse
     s_frame = *out;
     s_drawn = installer;
     return status;
+}
+
+int real_step(MoTechInstaller *installer) __asm__("__real_motech_installer_step");
+int stub_step(MoTechInstaller *installer) __asm__("__wrap_motech_installer_step");
+
+static thrd_t s_pictures;          /* the thread that ticks and draws */
+static atomic_int s_read_in_ticks; /* steps of a check that it took itself */
+
+/** Notes a step of a check that holds up a picture. */
+int stub_step(MoTechInstaller *installer) {
+    if (motech_installer_phase(installer) == MOTECH_INSTALLER_CHECK && thrd_equal(thrd_current(), s_pictures))
+        (void)atomic_fetch_add(&s_read_in_ticks, 1);
+    return real_step(installer);
 }
 
 static bool waits(void) {
@@ -83,8 +97,10 @@ static void open_overlay(void) {
 /** Ticks until the installer stands still in a phase. */
 static void tick_until(MoTechInstallerPhase phase) {
     int ticks = 0;
-    while (motech_installer_phase(s_drawn) != phase && ticks++ < TICKS_MOST)
+    while (motech_installer_phase(s_drawn) != phase && ticks++ < TICKS_MOST) {
         Sys_AddContentTick();
+        thrd_sleep(&(struct timespec){.tv_nsec = 100000}, nullptr); /* the time of the thread that reads */
+    }
     Test_Check(ticks < TICKS_MOST, "the work ends");
 }
 
@@ -202,6 +218,34 @@ static void the_pointer_points(void) {
     Sys_AddContentShutdown();
 }
 
+/** A disc image is read whole. No picture waits for it, and a cancel or the end of the game stops the reading. */
+static void a_disc_is_read_beside_the_pictures(void) {
+    enum { DISC_BYTES = 32 << 20 };
+    uint8_t *disc = calloc(1, DISC_BYTES);
+    Test_Check(disc != nullptr, "the memory of a disc");
+    memcpy(disc, "MComprHD", 8);
+    const MoTechFs *fs = motech_fs_host();
+    Test_Check(fs->remove_all(fs->self, under("roms")) == MOTECH_OK && (fs->mkdir)(fs->self, under("roms")) == MOTECH_OK,
+               "an empty ROM folder");
+    put(under("roms/disc.chd"), disc, DISC_BYTES);
+    free(disc);
+    open_overlay();
+    click(MOTECH_INSET_ROW, 1);
+    click(MOTECH_INSET_BUTTON, 0);
+    tick_until(MOTECH_INSTALLER_REVIEW);
+    Test_Check(atomic_load(&s_read_in_ticks) == 0, "no picture read a piece of it");
+
+    Sys_AddContentInput(MOTECH_INSET_BACK); /* to the list of files */
+    click(MOTECH_INSET_BUTTON, 0);
+    Sys_AddContentTick();
+    Sys_AddContentInput(MOTECH_INSET_BACK); /* a cancel while the disc is read */
+    Test_Check(motech_installer_phase(s_drawn) == MOTECH_INSTALLER_BROWSE, "the cancel ends the check");
+    click(MOTECH_INSET_BUTTON, 0);
+    Sys_AddContentTick();
+    Sys_AddContentShutdown(); /* and the game ends while it is read again */
+    Test_Check(!Sys_AddContentActive() && atomic_load(&s_read_in_ticks) == 0, "the reading ends with the game");
+}
+
 /** The end of the game closes an open installer and forgets what waits. */
 static void the_game_can_end(void) {
     const int before = s_reloads;
@@ -217,10 +261,12 @@ int main(int argc, char **argv) {
     Test_Check(argc == 3, "usage: test_add_content_overlay FIXTURES WORK_DIR");
     s_fixtures = argv[1];
     disk_start(argv[2]);
+    s_pictures = thrd_current();
     a_look_changes_nothing();
     an_install_is_loaded_at_once();
     a_match_keeps_its_packs();
     the_pointer_points();
+    a_disc_is_read_beside_the_pictures();
     the_game_can_end();
     return 0;
 }

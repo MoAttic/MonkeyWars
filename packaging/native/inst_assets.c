@@ -195,7 +195,6 @@ static bool map_menu_widgets(uint8_t *image, size_t bytes, const MenuArchiveLayo
 typedef struct {
     const char *cart;
     const char *version;
-    const char *superseded_by; /* the later revision of the same cartridge, which leaves this one nothing to add */
     const InstPackSlice *layout;
     size_t count;
     const InitializerCopy *initializers;
@@ -208,7 +207,7 @@ typedef struct {
 static const RageWarsPackRecipe ragewars_recipes[] = {
     {.cart = "us-rev1", .version = "ragewars-us-rev1-recipe-5", .layout = us_rev1_layout,
      .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0]},
-    {.cart = "us", .version = "ragewars-us-recipe-5", .superseded_by = "us-rev1", .layout = us_rev1_layout,
+    {.cart = "us", .version = "ragewars-us-recipe-5", .layout = us_rev1_layout,
      .count = sizeof us_rev1_layout / sizeof us_rev1_layout[0], .initializers = us_initializers,
      .initializer_count = sizeof us_initializers / sizeof us_initializers[0],
      .overlay_source = 0x164000, .overlay_source_size = 0x51a50, .collision_pointer_delta = 0x6000},
@@ -724,10 +723,7 @@ bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *e
         return inst_edition_whole(game, user, edition_id);
     if (status == INST_ASSETS_BESIDE)
         return edition_whole(game, user, found.beside) && inst_edition_whole(game, user, edition_id);
-    if (status != INST_ASSETS_MISSING)
-        return false; /* an installed pack is mounted, so a stale or damaged one is always made again */
-    const RageWarsPackRecipe *recipe = ragewars_recipe(edition_id);
-    return recipe && recipe->superseded_by && edition_whole(game, user, recipe->superseded_by);
+    return false; /* an installed pack is mounted, so a stale or damaged one is always made again */
 }
 
 /* The pack of the baked light, which stands beside the editions and is none. */

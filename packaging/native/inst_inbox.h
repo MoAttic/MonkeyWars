@@ -54,8 +54,7 @@ typedef struct InstPackImporter {
     size_t (*rank)(const char *edition_id, void *ctx);
 
     /**
-     * Tells whether an edition needs no extraction: its installed pack is current, or the pack of
-     * another edition leaves it nothing to add.
+     * Tells whether an edition needs no extraction: its installed pack is current.
      * @return true when its ROM must not be extracted again.
      */
     bool (*keeps_pack)(const char *user_dir, const char *edition_id, void *ctx);

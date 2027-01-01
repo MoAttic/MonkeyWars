@@ -141,9 +141,11 @@ static bool list_editions(InstContent *content)
 
 /* ---- the reader of a ROM ---- */
 
-/** A file that is lent to the installer. Its bytes are those of the big-endian image, whatever the order of the file. */
+/** A file that is lent to the installer. Its bytes are those of the big-endian image, whatever the order of the file, and for a zip
+ * with one ROM those of the ROM inside. */
 typedef struct {
     FILE *file;
+    uint8_t *bytes;    /* the ROM of a zip, nullptr for a file that is read as it is */
     uint64_t size, at; /* at is where the file stands */
     size_t flip;       /* what turns the place of a byte into its place in the file, within a word */
     bool cartridge, disc;
@@ -151,20 +153,32 @@ typedef struct {
     char path[INST_PATH];
 } Rom;
 
+/** Reads bytes in the order in which the file holds them. */
+static bool rom_fetch(Rom *rom, uint64_t from, void *out, size_t size)
+{
+    if (rom->bytes) {
+        memcpy(out, rom->bytes + from, size);
+        return true;
+    }
+    if (rom->at != from && fseeko(rom->file, (off_t)from, SEEK_SET) != 0) return false;
+    if (fread(out, 1, size, rom->file) != size) return false;
+    rom->at = from + size;
+    return true;
+}
+
 static int rom_read(void *self, uint64_t at, void *out, size_t size)
 {
     Rom *rom = self;
     uint8_t *to = out;
     if (at > rom->size || size > rom->size - at) return MOTECH_ERR_INVALID;
+    if (!rom->flip) return rom_fetch(rom, at, out, size) ? MOTECH_OK : MOTECH_ERR_IO;
     while (size > 0) {
         uint8_t block[BLOCK_BYTES];
         const uint64_t from = at - at % CART_BYTES;
         const size_t skip = (size_t)(at - from);
         const uint64_t left = rom->size - from;
         const size_t held = left < sizeof block ? (size_t)left : sizeof block;
-        if (rom->at != from && fseeko(rom->file, (off_t)from, SEEK_SET) != 0) return MOTECH_ERR_IO;
-        if (fread(block, 1, held, rom->file) != held) return MOTECH_ERR_IO;
-        rom->at = from + held;
+        if (!rom_fetch(rom, from, block, held)) return MOTECH_ERR_IO;
         const size_t taken = held - skip < size ? held - skip : size;
         for (size_t i = 0; i < taken; ++i) to[i] = block[(skip + i) ^ rom->flip];
         to += taken;
@@ -172,6 +186,24 @@ static int rom_read(void *self, uint64_t at, void *out, size_t size)
         size -= taken;
     }
     return MOTECH_OK;
+}
+
+/** Unpacks the ROM of a zip by the rule of the first start (inst_rom_unzip) and puts its first bytes into head. A zip that the
+ * rule refuses stays as it is, and the installer names it an archive. */
+static void rom_unzip(Rom *rom, uint8_t head[HEADER_BYTES])
+{
+    char why[256] = "";
+    size_t size = 0;
+    if (memcmp(head, "PK\3\4", 4) != 0 && memcmp(head, "PK\5\6", 4) != 0) return;
+    rom->bytes = inst_rom_unzip(rom->path, &size, why, sizeof why);
+    if (!rom->bytes) {
+        say(rom->path, why);
+        return;
+    }
+    rom->size = size;
+    rom->at = size < HEADER_BYTES ? size : HEADER_BYTES;
+    memset(head, 0, HEADER_BYTES);
+    memcpy(head, rom->bytes, (size_t)rom->at);
 }
 
 /** Looks at the size and the first bytes of a file. */
@@ -184,7 +216,9 @@ static bool rom_look(Rom *rom)
     rom->size = (uint64_t)size;
     rom->at = fread(head, 1, sizeof head, rom->file);
     if (ferror(rom->file)) return false;
-    rom->disc = rom->at == sizeof head && memcmp(head, k_disc, sizeof k_disc - 1u) == 0;
+    rom_unzip(rom, head);
+    /* A disc is read in parts, so none comes out of a zip. */
+    rom->disc = !rom->bytes && rom->at == sizeof head && memcmp(head, k_disc, sizeof k_disc - 1u) == 0;
     InstOrder order = INST_ORDER_Z64;
     const bool sized = rom->at == sizeof head && rom->size % CART_BYTES == 0;
     rom->cartridge = sized && inst_normalise(head, sizeof head, &order) == 0;
@@ -197,6 +231,7 @@ static bool rom_look(Rom *rom)
 static void rom_close(Rom *rom)
 {
     if (rom->file && fclose(rom->file) != 0) say(rom->path, strerror(errno));
+    free(rom->bytes);
     free(rom);
 }
 

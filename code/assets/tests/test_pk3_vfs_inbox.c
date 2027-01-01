@@ -448,11 +448,10 @@ static bool fake_installed(const char *user_dir, const char *edition_id) {
     return access(pk3, F_OK) == 0;
 }
 
-/* The pack of us-rev1 leaves us nothing to add. */
 static bool fake_keeps(const char *user_dir, const char *edition_id, void *ctx) {
     if (((const FakePluginCtx *)ctx)->stale)
         return false;
-    return fake_installed(user_dir, edition_id) || (!strcmp(edition_id, "us") && fake_installed(user_dir, "us-rev1"));
+    return fake_installed(user_dir, edition_id);
 }
 
 static InstPackImporter fake_importer(FakePluginCtx *ctx) {
@@ -589,7 +588,7 @@ static void seed_editions(const char *user) {
 
 /* Many ROMs in one run: the first edition is extracted first, no edition twice, and the run ends once. */
 static void test_many_editions(const char *root) {
-    char user[1024], path[1100];
+    char user[1024];
     join_path(user, sizeof user, root, "many_user");
     expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare the user root of many editions");
     seed_editions(user);
@@ -598,8 +597,8 @@ static void test_many_editions(const char *root) {
     InstInboxResult res = {0};
     FakeBar bar = {0};
     expect(inst_inbox_process(user, NULL, &plugin, 1, fake_bar, &bar, &res) == 0, "a run over many editions");
-    expect(strcmp(ctx.order, "us-rev1 eu eu-x de ") == 0, "the editions are extracted in their order, each one once");
-    expect(res.installed_count == 4 && res.current_count == 2, "the superseded edition and the second copy need no pack");
+    expect(strcmp(ctx.order, "us-rev1 us eu eu-x de ") == 0, "the editions are extracted in their order, each one once");
+    expect(res.installed_count == 5 && res.current_count == 1, "every edition gets a pack and the second copy none");
     expect(ctx.identified == 6 && ctx.loaded == 0, "each ROM is loaded once and freed");
     expect(ctx.finished == 1, "the levels are lit once, after the last pack");
     expect(strcmp(res.working, "us-rev1") == 0, "the run ends on the edition that plays");
@@ -608,16 +607,7 @@ static void test_many_editions(const char *root) {
     expect(!inst_inbox_has_pending(user, NULL, &plugin, 1), "no edition is pending at the next start");
     expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "the next start");
     expect(res.installed_count == 0 && res.current_count == 6, "every ROM is current");
-    expect(ctx.calls == 4 && ctx.identified == 6 && ctx.finished == 1, "nothing is read, extracted or lit again");
-
-    join_path(path, sizeof path, user, "games/ragewars/us-rev1.pk3");
-    expect(remove(path) == 0, "remove the first pack");
-    join_path(path, sizeof path, user, "roms/e.z64");
-    expect(remove(path) == 0, "remove its ROM");
-    ctx.order[0] = '\0';
-    expect(inst_inbox_has_pending(user, NULL, &plugin, 1), "the superseded edition is pending without the later one");
-    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "a start without the first edition");
-    expect(strcmp(ctx.order, "us ") == 0 && ctx.finished == 2 && ctx.loaded == 0, "the edition that was superseded is extracted");
+    expect(ctx.calls == 5 && ctx.identified == 6 && ctx.finished == 1, "nothing is read, extracted or lit again");
 }
 
 /* A run that installs nothing has no end step, and one whose end step fails keeps its packs. */

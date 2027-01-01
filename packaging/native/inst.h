@@ -77,6 +77,9 @@ const char *inst_order_name(InstOrder order);
 int inst_normalise(uint8_t *bytes, size_t size, InstOrder *order);
 /* Classifies bytes (taken over, freed by inst_rom_free) and fills kind, dump and message. */
 InstRomClass inst_rom_identify(InstRom *rom, const InstGame *game, uint8_t *bytes, size_t size);
+/* The one file of a zip (directories and macOS "__MACOSX/" droppings aside), of at most INST_ROM_LIMIT bytes, which the caller
+ * frees. NULL for a zip that is damaged or does not hold exactly one file that is no archive itself, with why in message. */
+uint8_t *inst_rom_unzip(const char *path, size_t *size, char *message, size_t capacity);
 /* Reads path (refusing more than INST_ROM_LIMIT before reading) and identifies it. */
 InstRomClass inst_rom_load(InstRom *rom, const InstGame *game, const char *path);
 #ifdef RAGE_INSTALL_TEST
@@ -264,8 +267,8 @@ InstAssetsStatus inst_assets_verify_pk3(const InstGame *game, const char *pk3_pa
                                         char *err, size_t err_cap);
 
 /* True when the ROM of an edition needs no extraction: its pack is current and holds every file of its record
- * (inst_record.h), and when it stands beside a whole pack, that one is still installed. An edition without a pack that a later revision supersedes needs none
- * either while the whole pack of that revision is installed. Reads the central directories, pack.json and the records only. */
+ * (inst_record.h), and when it stands beside a whole pack, that one is still installed.
+ * Reads the central directories, pack.json and the records only. */
 bool inst_assets_pack_kept(const InstGame *game, const char *user, const char *edition_id);
 
 /* Test builds only (RAGE_INSTALL_TEST): RAGE_INSTALL_FAIL_AFTER=<bytes>|manifest|rename ends the

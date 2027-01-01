@@ -68,19 +68,19 @@ static bool kept(const char *user, const char *edition)
     return inst_assets_pack_kept(&inst_game, user, edition);
 }
 
-static void later_revision_supersedes(const char *work)
+static void each_revision_has_its_own_pack(const char *work)
 {
     char user[INST_PATH];
     new_user(user, work, "supersede");
     Test_Check(!kept(user, "us") && !kept(user, "us-rev1"), "with no pack both revisions are extracted");
     put_pack(user, "us-rev1", US_REV1, nullptr);
-    Test_Check(kept(user, "us-rev1") && kept(user, "us"), "the later revision leaves the first one nothing to add");
+    Test_Check(kept(user, "us-rev1") && !kept(user, "us"), "the later revision does not stand in for the first one");
     Test_Check(!kept(user, "eu") && !kept(user, "de"), "another edition still adds its own files");
     put_pack(user, "us", "ragewars-us-recipe-1", nullptr);
     Test_Check(!kept(user, "us"), "a stale pack of the first one is mounted and so is made again");
     drop_pack(user, "us");
     drop_pack(user, "us-rev1");
-    Test_Check(!kept(user, "us"), "without the later revision the first one is extracted");
+    Test_Check(!kept(user, "us"), "without any pack the first one is extracted");
     put_pack(user, "us", US, nullptr);
     Test_Check(kept(user, "us") && !kept(user, "us-rev1"), "the first revision never stands in for the later one");
 }
@@ -288,8 +288,8 @@ static bool put_rom(const char *edition, void *ctx)
     return true;
 }
 
-/** The one edition that a later revision leaves without a pack, extracted and audited by itself. */
-static void superseded_alone(const char *work, const char *roms)
+/** The first USA revision, extracted and audited by itself. */
+static void first_revision_alone(const char *work, const char *roms)
 {
     static const char *const alone[] = {"us"};
     char user[INST_PATH];
@@ -313,18 +313,16 @@ static int five_roms(const char *work, const char *roms)
     new_user(user, work, "five");
     Inboxed inboxed = {.user = user, .roms = roms};
     Test_Check(rom_matrix_run(k_editions, EDITIONS, put_rom, &inboxed), "every ROM is in the inbox");
-    run_inbox(user, 4, 1, &told); /* us adds nothing to us-rev1 */
-    pack_path(path, user, "us");
-    Test_Check(access(path, F_OK) != 0, "the superseded revision gets no pack");
-    static const char *const first[] = {"us-rev1", "eu", "eu-x", "de"};
+    run_inbox(user, EDITIONS, 0, &told); /* the packs that ADD CONTENT makes of the same ROMs */
+    static const char *const first[] = {"us-rev1", "us", "eu", "eu-x", "de"};
     audit_packs(user, first, sizeof first / sizeof first[0]);
     check_all_beside(user, "us-rev1", first + 1, sizeof first / sizeof first[0] - 1);
     run_inbox(user, 0, EDITIONS, &told);
 
     /* With both USA editions gone the best that is left becomes whole, and the others stand beside it. */
     static const char *const gone[] = {"us-rev1", "us"};
-    drop_pack(user, "us-rev1");
     for (size_t i = 0; i < sizeof gone / sizeof gone[0]; ++i) {
+        drop_pack(user, gone[i]);
         Test_Text(path, sizeof path, "%s/roms/baserom.%s.z64", user, gone[i]);
         Test_Remove(path);
     }
@@ -341,7 +339,7 @@ static int five_roms(const char *work, const char *roms)
     Packs packs = {.user = user};
     Test_Check(rom_matrix_run(light, 1, entries_fit, &packs), "the light pack holds what its names say");
     Test_Check(motech_fs_host()->remove_all(motech_fs_host()->self, user) == MOTECH_OK, "the user folder is removed");
-    superseded_alone(work, roms);
+    first_revision_alone(work, roms);
     return 0;
 }
 
@@ -350,7 +348,7 @@ int main(int argc, char **argv)
     Test_Check(argc == 2 || argc == 3, "usage: test_multi_rom WORK_DIR [ROM_DIR]");
     Test_Check(!mkdir(argv[1], 0777) || errno == EEXIST, "the work folder is there");
     if (argc == 3) return five_roms(argv[1], argv[2]);
-    later_revision_supersedes(argv[1]);
+    each_revision_has_its_own_pack(argv[1]);
     pack_beside_needs_its_whole_one(argv[1]);
     lost_file_is_extracted_again(argv[1]);
     puts("multi rom: ok");

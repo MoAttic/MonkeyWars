@@ -906,14 +906,14 @@ static int by_rank(const void *a, const void *b)
     return (x->index > y->index) - (x->index < y->index);
 }
 
-/** Installs the packs of the ROMs that wait. A pack that is installed on the way may leave a later ROM nothing to do. */
+/** Installs the packs of the ROMs that wait. A second copy of an edition is not extracted. */
 static int install_ready(Inbox *in)
 {
     if (in->ready_count > 1u) qsort(in->ready, in->ready_count, sizeof *in->ready, by_rank);
     for (size_t i = 0; i < in->ready_count; ++i) {
         Candidate *file = &in->ready[i];
         const bool copy = i > 0 && same_edition(&in->ready[i - 1u], file);
-        if (copy || pack_kept(in, file))
+        if (copy)
             keep(in, file);
         else if (install(in, file) != 0)
             return -1;

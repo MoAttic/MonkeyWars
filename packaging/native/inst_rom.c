@@ -203,12 +203,12 @@ InstRomClass inst_rom_identify(InstRom *rom, const InstGame *game, uint8_t *byte
 }
 
 /* A .zip holding exactly one file (directories and macOS "__MACOSX/" droppings aside): that file is the ROM. */
-static InstRomClass unzip_rom(InstRom *rom, const InstGame *game, const char *path) {
+uint8_t *inst_rom_unzip(const char *path, size_t *size, char *message, size_t capacity) {
     char error[160] = "";
     InstZip *zip = inst_zip_open(path, error, sizeof error);
     if (!zip) {
-        snprintf(rom->message, sizeof rom->message, "%s is a damaged zip archive (%s).", path, error);
-        return done(rom, INST_ROM_ARCHIVE);
+        snprintf(message, capacity, "%s is a damaged zip archive (%s).", path, error);
+        return NULL;
     }
     size_t only = 0, files = 0;
     for (size_t i = 0; i < inst_zip_count(zip); i++)
@@ -217,27 +217,31 @@ static InstRomClass unzip_rom(InstRom *rom, const InstGame *game, const char *pa
             files++;
         }
     if (files != 1) {
-        snprintf(rom->message, sizeof rom->message,
+        snprintf(message, capacity,
                  files ? "This zip holds %zu files. It must hold exactly one: the ROM."
                        : "This zip holds no files. It must hold exactly one: the ROM.",
                  files);
         inst_zip_close(zip);
-        return done(rom, INST_ROM_ARCHIVE);
+        return NULL;
     }
-    size_t size = 0;
-    uint8_t *bytes = inst_zip_extract(zip, only, INST_ROM_LIMIT, &size, error, sizeof error);
-    if (!bytes) {
-        snprintf(rom->message, sizeof rom->message, "Could not unpack the ROM from the zip (%s).", error);
-        inst_zip_close(zip);
-        return done(rom, INST_ROM_ARCHIVE);
-    }
+    uint8_t *bytes = inst_zip_extract(zip, only, INST_ROM_LIMIT, size, error, sizeof error);
     inst_zip_close(zip);
-    if (has_magic(bytes, size, "PK\3\4") || is_other_archive(bytes, size)) {
-        free(bytes);
-        snprintf(rom->message, sizeof rom->message, "The zip holds another archive. Extract the ROM file first.");
-        return done(rom, INST_ROM_ARCHIVE);
+    if (!bytes) {
+        snprintf(message, capacity, "Could not unpack the ROM from the zip (%s).", error);
+        return NULL;
     }
-    return inst_rom_identify(rom, game, bytes, size);
+    if (has_magic(bytes, *size, "PK\3\4") || is_other_archive(bytes, *size)) {
+        free(bytes);
+        snprintf(message, capacity, "The zip holds another archive. Extract the ROM file first.");
+        return NULL;
+    }
+    return bytes;
+}
+
+static InstRomClass unzip_rom(InstRom *rom, const InstGame *game, const char *path) {
+    size_t size = 0;
+    uint8_t *bytes = inst_rom_unzip(path, &size, rom->message, sizeof rom->message);
+    return bytes ? inst_rom_identify(rom, game, bytes, size) : done(rom, INST_ROM_ARCHIVE);
 }
 
 static InstRomClass rom_io_error(InstRom *rom, const char *path, int code) {

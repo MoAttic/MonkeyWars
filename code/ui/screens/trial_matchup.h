@@ -34,7 +34,7 @@ enum { MATCHUP_CORNERS = 4 };
 enum { MATCHUP_GAINS = MWUI_PAGE_ROWS * 16 / 9 - MWUI_PAGE_ROWS * 4 / 3 };
 
 /** How the page takes a window. The cells it gains go to the middle (MwuiGrow) and its bays keep their width. */
-static const MwuiWiden k_matchup_widen = {.most = MATCHUP_MOST, .least = MATCHUP_LEAST, .consoles = 1, .extra = MATCHUP_GAINS};
+[[maybe_unused]] static const MwuiWiden k_matchup_widen = {.most = MATCHUP_MOST, .least = MATCHUP_LEAST, .consoles = 1, .extra = MATCHUP_GAINS};
 
 /** What a length is more at 16:9 than at 4:3, for each cell the page gains. */
 #define MATCHUP_GROWS(from, to) (((to) - (from)) / (float)MATCHUP_GAINS)
@@ -53,11 +53,11 @@ static const MwuiWiden k_matchup_widen = {.most = MATCHUP_MOST, .least = MATCHUP
 #define MATCHUP_ARENA                                                                                                   \
     MATCHUP_MIDDLE(MATCHUP_ARENA_W0, MATCHUP_ARENA_H0, MATCHUP_ARENA_MIDDLE - 0.5f * MATCHUP_ARENA_H0, MATCHUP_ARENA_W1, \
                    MATCHUP_ARENA_H1, MATCHUP_ARENA_MIDDLE - 0.5f * MATCHUP_ARENA_H1)
-static const BayView k_matchup_arena = {.widen = &k_matchup_widen, MATCHUP_ARENA, .hold = MWUI_HOLD_CENTRE};
+[[maybe_unused]] static const BayView k_matchup_arena = {.widen = &k_matchup_widen, MATCHUP_ARENA, .hold = MWUI_HOLD_CENTRE};
 
 /** The windows on the fighters over the plates with their names. */
 #define MATCHUP_FIGHTER_H 66.0f
-static const MwuiCells k_matchup_fighters[MATCHUP_CORNERS] = {
+[[maybe_unused]] static const MwuiCells k_matchup_fighters[MATCHUP_CORNERS] = {
     {18, 15, 66, MATCHUP_FIGHTER_H}, {200, 15, 66, MATCHUP_FIGHTER_H}, {18, 128, 66, MATCHUP_FIGHTER_H}, {200, 128, 66, MATCHUP_FIGHTER_H}};
 
 /**

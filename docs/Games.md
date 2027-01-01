@@ -19,8 +19,11 @@ entry. A player can choose either.
 A new climb of The Netherscape opens with its intro, one sentence on the page of the match entry screen. Any button leads
 on to character select. Continue and the Trials of The Arena never show it.
 
-The match entry screen stands before a match that starts from Create Match, The Gauntlet or Trials. It reads ENTERING and the name
-of the place: the arena, RANDOM ARENA, THE GAUNTLET or the trial. Any button starts the match. No option turns the screen off.
+The match entry screen stands before a match that starts from Create Match or The Gauntlet. It reads ENTERING and the name of the
+place: the arena, RANDOM ARENA or THE GAUNTLET. Any button starts the match. No option turns the screen off.
+On a map of the Trials the stage under the pointer or the cursor shows at the bottom left: its arena, its name, its mode and its goal.
+One press on a stage opens its matchup, with your side on the left and the rivals on the right. The match waits for ENTER MATCH, and
+back leads to the map.
 A Quickmatch has no such screen: ENTER MATCH under its players starts it. Inside a Gauntlet or a run of random arenas, and after a
 Quickmatch, the next match follows the results at once.
 

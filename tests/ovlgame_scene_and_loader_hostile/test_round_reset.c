@@ -60,6 +60,9 @@ int IsModeThirteen(void) {
 void Playerai_ClearDamageTimers(SharedPlayer *player) {
     (void)player;
 }
+void PackArms_LetGo(const SharedPlayer *player) {
+    (void)player;
+}
 void Control_SetProfileMode(void *profile, int mode) {
     (void)profile;
     (void)mode;

@@ -29,6 +29,7 @@ uint32_t G_SoundFlat(uint32_t cue)
 
 int IsModeThirteen(void) { return 1; }
 void Playerai_ClearDamageTimers(SharedPlayer *player) { (void)player; }
+void PackArms_LetGo(const SharedPlayer *player) { (void)player; }
 void Control_SetProfileMode(void *profile, int mode) { (void)profile; (void)mode; }
 void Playerai_InitializePlayerHealth(SharedPlayer *player) { (void)player; }
 void Playerai_InitializeMovementAndAim(void *player) { (void)player; }

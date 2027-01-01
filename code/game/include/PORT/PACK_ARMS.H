@@ -26,6 +26,9 @@ enum { PACK_ARMS_CARRIER = 5 };
 /** Takes every pack weapon from a player and gives those of the settings record, with the rounds a spawn brings. */
 void PackArms_Arm(struct SharedPlayer *player);
 
+/** Empties the hands of a player, so that no reload, wind up or pause between shots outlasts a life. */
+void PackArms_LetGo(const struct SharedPlayer *player);
+
 /**
  * Gives a player a pack weapon.
  * @param player The player.

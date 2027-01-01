@@ -71,6 +71,19 @@ void Arms_SeatsDrop(void) {
 }
 
 /**
+ * Empties the hands of a player and ends the sound they play.
+ * @param player The player.
+ */
+void PackArms_LetGo(const SharedPlayer *player) {
+    for (size_t i = 0; i < ARMS_SEATS; ++i) {
+        if (s_seats[i].player != player)
+            continue;
+        G_SoundStop(s_seats[i].voice);
+        drop_seat(&s_seats[i]);
+    }
+}
+
+/**
  * Finds the hands of a player, set for the weapon the player holds.
  * @param player The player.
  * @param arm Receives the weapon.

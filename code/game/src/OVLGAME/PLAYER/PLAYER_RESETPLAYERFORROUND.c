@@ -21,6 +21,7 @@
 #include "CINEMA/CINEMA.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/TRIAL_FALLS.H"
+#include "PORT/PACK_ARMS.H"
 
 #include <string.h>
 #include "OVLGAME/PLAYER/PLAYER_RESETPLAYERFORROUND.H"
@@ -423,6 +424,11 @@ void Player_ResetRespawnedPlayer(SharedPlayer *player) {
         }
     }
     player->packs[3].owned = player->packs[7].owned = 0; /* the power weapons */
+    /* A respawn names the weapon as held and as requested at once, so no switch follows that would clear the timers of
+     * the life before. */
+    player->weapon.behavior.chargeReserve = 0; /* the reload */
+    player->weapon.behavior.chargeLevel = 0;   /* the second mode of the flare gun */
+    PackArms_LetGo(player);
     carried = ((LevelActor *)(player->attachedEffect));
     if (carried != 0) {
         releaseState(carried, (s32 *)&carried->behavior.flags);

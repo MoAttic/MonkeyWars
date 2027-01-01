@@ -424,7 +424,7 @@ static MwuiNode action_row(void) {
     static MwuiNode actions[RESULTS_MAX_ROWS];
     for (int i = 0; i < s_view.rows; i++) {
         actions[i] = (MwuiNode){.kind = MWUI_BUTTON, .id = s_view.row[i], .text_key = row_key(s_view.row[i]), .bare = 1, .thin = 1,
-                                .bar = MWUI_BAR_CURSOR, .bank = UI_FONT_STYLE_THIN_WHITE, .letters = STEEL_ACTION_LETTERS, .weight = 1.0f};
+                                .bar = MWUI_BAR_CURSOR, .bank = UI_FONT_STYLE_THIN_WHITE, .letters = STEEL_WORDS_LETTERS, .weight = 1.0f};
     }
     const float width = (float)s_view.rows * ACTION_W;
     return (MwuiNode){.kind = MWUI_HBOX, .children = actions, .child_count = s_view.rows,

@@ -84,8 +84,8 @@ extern "C" {
 #define SYS_NET_NAME_MAX 31
 /** The highest number of machines beside the host: the 16 links of a session, one of them for the seats of the host. */
 #define SYS_NET_PEERS_MAX 15
-/** The fighters of a match. */
-#define SYS_NET_PLAYERS_MAX 16
+/** The longest name of a cvar of one seat, with the end of the text. */
+#define SYS_SEAT_CVAR_BYTES 32
 /** World steps, and so snapshots, a second. */
 #define SYS_NET_RATE_MAX 30
 

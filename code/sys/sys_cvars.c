@@ -19,8 +19,6 @@
 
 static_assert(SYS_NET_NAME_MAX < MOTECH_SESSION_NAME_BYTES, "a session carries every accepted player name");
 static_assert(SYS_NET_PEERS_MAX == NET_PEERS_MAX, "a match holds every accepted peer limit");
-static_assert(COM_SEAT_LOCAL_MAX == 8, "every local player has an in_pak row");
-static_assert(SYS_NET_PLAYERS_MAX == NET_PLAYERS_MAX, "a match holds every accepted player limit");
 
 /** How a cvar value is checked before it is stored. */
 typedef enum SysCvarKind {
@@ -111,22 +109,6 @@ static const SysCvarRow table[] = {
     CHOICE("r_renderLines", "0", render_lines_choices),
     /* SYS_FOV_N64 is the lens of the cartridge. A player's own field of view of 0 follows this one. */
     RANGE("r_fov", "75", SYS_FOV_MIN, SYS_FOV_MAX),
-    RANGE("r_fov1", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov2", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov3", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov4", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov5", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov6", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov7", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov8", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov9", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov10", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov11", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov12", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov13", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov14", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov15", "0", 0, SYS_FOV_MAX),
-    RANGE("r_fov16", "0", 0, SYS_FOV_MAX),
     TOGGLE("r_renderScaleSmooth", "0"),
     TOGGLE("r_levelDynamicLighting", START_LEVEL_LIGHTS),
     TOGGLE("r_weaponDynamicLighting", "1"),
@@ -140,22 +122,6 @@ static const SysCvarRow table[] = {
     TOGGLE("r_texAnimInterp", "1"),
     TOGGLE("r_showFps", "0"),
     TOGGLE("r_hudCorners", "1"),
-    TOGGLE("r_hudCorners1", "1"),
-    TOGGLE("r_hudCorners2", "1"),
-    TOGGLE("r_hudCorners3", "1"),
-    TOGGLE("r_hudCorners4", "1"),
-    TOGGLE("r_hudCorners5", "1"),
-    TOGGLE("r_hudCorners6", "1"),
-    TOGGLE("r_hudCorners7", "1"),
-    TOGGLE("r_hudCorners8", "1"),
-    TOGGLE("r_hudCorners9", "1"),
-    TOGGLE("r_hudCorners10", "1"),
-    TOGGLE("r_hudCorners11", "1"),
-    TOGGLE("r_hudCorners12", "1"),
-    TOGGLE("r_hudCorners13", "1"),
-    TOGGLE("r_hudCorners14", "1"),
-    TOGGLE("r_hudCorners15", "1"),
-    TOGGLE("r_hudCorners16", "1"),
     TOGGLE("r_menuRemasteredLook", "1"),
     /* The menu cursor: 0 variant 1, 1 variant 2, 2 off (ui/ui_cursor.h UiCursorStyle). */
     RANGE("ui_cursorStyle", "0", 0, 2),
@@ -214,22 +180,26 @@ static const SysCvarRow table[] = {
     {SYS_CVAR_MATCH_SHOTS, "", 0, SYS_KIND_ANY, 0, 0, nullptr},
     {SYS_CVAR_SHOT_DIR, "", 0, SYS_KIND_ANY, 0, 0, nullptr},
     {SYS_CVAR_BADGE_SEED, "0", 0, SYS_KIND_RANGE, 0, 2147483647, nullptr},
-    /* The Controller Pak card of each player. The Input plugin binds them later, but a +set line runs first. */
-    {"in_pak1", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak2", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak3", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak4", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak5", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak6", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak7", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
-    {"in_pak8", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr},
     RANGE(SYS_CVAR_NET_PORT, "27960", 1, 65535),
     CHOICE(SYS_CVAR_NET_SCOPE, "lan", scope_choices),
     {SYS_CVAR_NET_NAME, "Player", MOTECH_CVAR_ARCHIVE, SYS_KIND_PLAYER_NAME, 0, 0, nullptr},
     RANGE(SYS_CVAR_NET_MAX_PEERS, "7", 1, SYS_NET_PEERS_MAX),
-    RANGE(SYS_CVAR_NET_MAX_PLAYERS, "8", 2, SYS_NET_PLAYERS_MAX),
+    RANGE(SYS_CVAR_NET_MAX_PLAYERS, "8", 2, NET_PLAYERS_MAX),
     RANGE(SYS_CVAR_NET_RATE, "30", 1, SYS_NET_RATE_MAX),
     TOGGLE(SYS_CVAR_NET_PREDICT, "1"),
+};
+
+/** A setting each seat has of its own. The cvars are numbered from 1, as r_fov1 for the first seat. */
+typedef struct SysSeatRow {
+    SysCvarRow row; /* its name is the one without the number */
+    int seats;
+} SysSeatRow;
+
+static const SysSeatRow seat_table[] = {
+    {RANGE("r_fov", "0", 0, SYS_FOV_MAX), COM_SEAT_MAX},
+    {TOGGLE("r_hudCorners", "1"), COM_SEAT_MAX},
+    /* The Controller Pak card of each player. The Input plugin binds them later, but a +set line runs first. */
+    {{"in_pak", "", MOTECH_CVAR_ARCHIVE, SYS_KIND_ANY, 0, 0, nullptr}, COM_SEAT_LOCAL_MAX},
 };
 
 /**
@@ -428,7 +398,27 @@ static bool validate(void *user, const char *value) {
 }
 
 /**
- * Registers every cvar of the table with its default, flags and validator.
+ * Registers one cvar with the default, the flags and the check of a row.
+ *
+ * @param registry Registry owned by the engine.
+ * @param name The name of the cvar.
+ * @param row Its row.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID when the cvar or its validator is refused.
+ */
+static int register_row(MoTechCvarRegistry *registry, const char *name, const SysCvarRow *row) {
+    if (!motech_cvar_register(registry, name, row->def, row->flags)) {
+        (void)fprintf(stderr, "cvars: cannot register %s\n", name);
+        return MOTECH_ERR_INVALID;
+    }
+    if (motech_cvar_set_validator(registry, name, validate, Com_Opaque(row)) != MOTECH_OK) {
+        (void)fprintf(stderr, "cvars: the default of %s fails its own check\n", name);
+        return MOTECH_ERR_INVALID;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Registers every cvar of the two tables with its default, flags and validator.
  *
  * @param registry Registry owned by the engine.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID when a cvar or its validator is refused.
@@ -436,18 +426,18 @@ static bool validate(void *user, const char *value) {
 int Sys_CvarsRegister(MoTechCvarRegistry *registry) {
     if (!registry)
         return MOTECH_ERR_INVALID;
-    for (size_t i = 0; i < sizeof table / sizeof *table; ++i) {
-        const SysCvarRow *row = &table[i];
-        if (!motech_cvar_register(registry, row->name, row->def, row->flags)) {
-            (void)fprintf(stderr, "cvars: cannot register %s\n", row->name);
-            return MOTECH_ERR_INVALID;
-        }
-        if (motech_cvar_set_validator(registry, row->name, validate, Com_Opaque(row)) != MOTECH_OK) {
-            (void)fprintf(stderr, "cvars: the default of %s fails its own check\n", row->name);
-            return MOTECH_ERR_INVALID;
+    int status = MOTECH_OK;
+    for (size_t i = 0; status == MOTECH_OK && i < sizeof table / sizeof *table; ++i)
+        status = register_row(registry, table[i].name, &table[i]);
+    for (size_t i = 0; i < sizeof seat_table / sizeof *seat_table; ++i) {
+        for (int seat = 0; status == MOTECH_OK && seat < seat_table[i].seats; ++seat) {
+            char name[SYS_SEAT_CVAR_BYTES];
+            status = Com_SeatCvarName(seat_table[i].row.name, seat, name, sizeof name) == COM_SEAT_OK
+                         ? register_row(registry, name, &seat_table[i].row)
+                         : MOTECH_ERR_INVALID;
         }
     }
-    return MOTECH_OK;
+    return status;
 }
 
 /**

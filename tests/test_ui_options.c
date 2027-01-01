@@ -674,6 +674,8 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                    s_controls_resets == 0,
                "a turn is no answer");
     put(cvars, "g_gibs", "3");
+    put(cvars, "r_fov1", "90");
+    put(cvars, "r_fov" COM_SEAT_MAX_TEXT, "90");
     put(cvars, "g_blood", "2");
     put(cvars, HEADCOUNT_MOST_CVAR, "16");
     put(cvars, MOTECH_CVAR_S_SPATIAL, "0");
@@ -685,6 +687,12 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
     /* Every setting the reset writes is one the menus turn or the seat overrides of one, and holds its value. */
     for (const OptPresetValue *at = yes->preset; at->cvar; ++at)
         holds(cvars, at->cvar, at->value);
+    for (const OptPresetValue *at = yes->seat_preset; at->cvar; ++at)
+        for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
+            char name[SYS_SEAT_CVAR_BYTES];
+            Test_Check(Com_SeatCvarName(at->cvar, seat, name, sizeof name) == COM_SEAT_OK, "the seat has a cvar");
+            holds(cvars, name, at->value);
+        }
     /* Every setting of the pages goes with it, the cheats and the credits apart. */
     for (int p = 0; p < Options_PageCount(); ++p)
         for (int r = 0; r < Options_PageAt(p)->count; ++r) {

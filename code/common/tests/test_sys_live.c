@@ -305,7 +305,7 @@ static void test_domain_lists(void) {
     size_t total = 0;
     for (int d = 0; d < SYS_LIVE_DOMAIN_COUNT; ++d) {
         const char *names[SYS_LIVE_DOMAIN_CVARS];
-        const size_t count = SysLive_DomainCvars((SysLiveDomain)d, names);
+        const size_t count = SysLive_DomainCvars(registry, (SysLiveDomain)d, names);
         Test_Check(count > 0, "every domain owns a cvar");
         for (size_t i = 0; i < count; ++i) {
             SysLiveDomain owner;
@@ -314,7 +314,14 @@ static void test_domain_lists(void) {
         }
         total += count;
     }
-    Test_Check(total == 45, "forty five cvars are owned, one field of view per seat of the contract");
+    SysLiveDomain owner;
+    Test_Check(SysLive_DomainOf("r_fov1", &owner) && owner == SYS_LIVE_GRAPHICS &&
+                   SysLive_DomainOf("r_fov" COM_SEAT_MAX_TEXT, &owner) && owner == SYS_LIVE_GRAPHICS,
+               "the first and the last seat have their cvar in the graphics");
+    static const char *const strange[] = {"r_fov0", "r_fov01", "r_fov-1", "r_fov1x", "r_fov99999999999", "r_hudCorners1"};
+    for (size_t i = 0; i < sizeof strange / sizeof *strange; ++i)
+        Test_Check(!SysLive_DomainOf(strange[i], &owner), strange[i]);
+    Test_Check(total == 29 + COM_SEAT_MAX, "twenty nine cvars are owned, and a field of view for every seat");
     motech_cvar_registry_destroy(registry);
 }
 

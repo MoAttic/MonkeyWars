@@ -94,6 +94,7 @@ typedef struct OptRow {
     const char *const *values;      /**< Choice cvar texts, or nullptr when the cvar holds the label index. */
     /** The settings an OPT_ROW_PRESET button writes, or nullptr. They stay ordinary rows the player can change afterwards. */
     const OptPresetValue *preset;
+    const OptPresetValue *seat_preset; /**< The settings it writes for every seat, named without the number, or nullptr. */
     OptCaption caption;             /**< The words of the row. */
     OptRowKind kind;
     OptNeeds needs;                 /**< The setting the row hangs on. */

@@ -182,6 +182,10 @@ int main(void) {
                        !takes(registry, fov, "111") && Sys_CvarInt(registry, corners, &on) == MOTECH_OK && on == 1,
                    "every seat of the contract has its cvars");
     }
+    int players = -1;
+    Test_Check(Sys_CvarInt(registry, SYS_CVAR_NET_MAX_PLAYERS, &players) == MOTECH_OK && players == 8 &&
+                   takes(registry, SYS_CVAR_NET_MAX_PLAYERS, COM_SEAT_MAX_TEXT) && !takes(registry, SYS_CVAR_NET_MAX_PLAYERS, "1"),
+               "a hosted match holds as many fighters as there are seats at most");
     Test_Check(takes(registry, SYS_CVAR_FS_GAME, "my-mod_1.2") && !takes(registry, SYS_CVAR_FS_GAME, "../escape") &&
                    takes(registry, SYS_CVAR_FS_GAME, ""),
                "a mod name is one folder name");
@@ -217,12 +221,12 @@ int main(void) {
                    !takes(registry, SYS_CVAR_WINDOW_WIDTH, "100001") && takes(registry, SYS_CVAR_WINDOW_HEIGHT, "10984") &&
                    !takes(registry, SYS_CVAR_WINDOW_HEIGHT, "99999999999999999999"),
                "the window size stops at 100000");
-    static const char *const card_cvars[] = {"in_pak1", "in_pak2", "in_pak3", "in_pak4",
-                                             "in_pak5", "in_pak6", "in_pak7", "in_pak8"};
-    for (size_t i = 0; i < sizeof card_cvars / sizeof *card_cvars; ++i)
-        Test_Check(motech_cvar_find(registry, card_cvars[i]) && takes(registry, card_cvars[i], "off") &&
-                       takes(registry, card_cvars[i], "/tmp/card.mpk"),
+    for (int player = 0; player < COM_SEAT_LOCAL_MAX; ++player) {
+        char card[SYS_SEAT_CVAR_BYTES];
+        Test_Check(Com_PakCvarName(player, card, sizeof card) == COM_SEAT_OK && motech_cvar_find(registry, card) &&
+                       takes(registry, card, "off") && takes(registry, card, "/tmp/card.mpk"),
                    "every Controller Pak cvar is registered with the table and takes a path");
+    }
     Test_Check(takes(registry, SYS_CVAR_NO_DIALOG, "1") && takes(registry, SYS_CVAR_NO_DIALOG, "0") &&
                    !takes(registry, SYS_CVAR_NO_DIALOG, "2"),
                "the dialog switch is a toggle");

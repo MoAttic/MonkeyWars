@@ -12,6 +12,7 @@
 #include <stddef.h>
 
 #include "motech/cvar.h"
+#include "qcommon/com_seat.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -28,8 +29,9 @@ typedef enum SysLiveDomain {
     SYS_LIVE_DOMAIN_COUNT
 } SysLiveDomain;
 
-/** The most cvars one domain owns. */
-#define SYS_LIVE_DOMAIN_CVARS 32
+/** The most cvars one domain owns, one of each seat among them, and the most all domains own. */
+#define SYS_LIVE_DOMAIN_CVARS (32 + COM_SEAT_MAX)
+#define SYS_LIVE_CVARS (64 + COM_SEAT_MAX)
 /** The longest cvar text the rollback snapshot keeps. */
 #define SYS_LIVE_TEXT 128
 /** The longest refusal text. */
@@ -56,11 +58,19 @@ typedef struct SysLiveRefusal {
     char error[SYS_LIVE_ERROR];
 } SysLiveRefusal;
 
+/** A cvar and the domain that owns it. */
+typedef struct SysLiveOwned {
+    const MoTechCvar *cvar;
+    SysLiveDomain domain;
+} SysLiveOwned;
+
 /** The seam state: the dirty domains, the last working cvar values and the refusals of the last reconcile. */
 typedef struct SysLive {
     MoTechCvarRegistry *cvars;
     SysLiveApplyFn apply;
     void *user;
+    SysLiveOwned owned[SYS_LIVE_CVARS]; /* found once, since every frame looks at each */
+    size_t owned_count;
     bool dirty[SYS_LIVE_DOMAIN_COUNT];
     char good[SYS_LIVE_DOMAIN_COUNT][SYS_LIVE_DOMAIN_CVARS][SYS_LIVE_TEXT];
     SysLiveRefusal refusals[SYS_LIVE_REFUSALS];
@@ -85,11 +95,12 @@ bool SysLive_DomainOf(const char *name, SysLiveDomain *domain);
 
 /**
  * Lists the cvars a domain owns.
+ * @param cvars Registry that holds every domain cvar.
  * @param domain The domain.
- * @param names Receives up to SYS_LIVE_DOMAIN_CVARS borrowed names.
+ * @param names Receives up to SYS_LIVE_DOMAIN_CVARS names, which the registry keeps.
  * @return How many cvars the domain owns.
  */
-size_t SysLive_DomainCvars(SysLiveDomain domain, const char *names[SYS_LIVE_DOMAIN_CVARS]);
+size_t SysLive_DomainCvars(const MoTechCvarRegistry *cvars, SysLiveDomain domain, const char *names[SYS_LIVE_DOMAIN_CVARS]);
 
 /**
  * Starts the seam on a registry whose cvars hold the settings the live state matches now. The values become the last

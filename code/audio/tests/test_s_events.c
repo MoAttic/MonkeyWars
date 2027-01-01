@@ -7,6 +7,7 @@
 #include "audio/s_events.h"
 #include "check.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 
 /**
  * Tells whether two floats are close.
@@ -144,7 +145,7 @@ static void check_missing_cues(void)
     /* no listener is set: a positioned sound that starts nothing needs none */
     const S_EventSource placed = {.gain = 1.0f, .pitch = 1.0f, .player = S_EVENT_NEAREST, .spatial = true};
     uint32_t voice = 77;
-    S_EventsAttach(&host);
+    CHECK(S_EventsAttach(&host, COM_SEAT_MAX) == MOTECH_OK);
     for (size_t i = 0; i < sizeof absent / sizeof absent[0]; i++) {
         voice = 77;
         CHECK(S_EventPlay(absent[i], &flat, &voice) == MOTECH_OK && voice == 0);
@@ -193,7 +194,7 @@ static void check_added_cues(void)
     static const uint32_t added[] = {0, 1032, 1120, 1930};
     static const MoTechHost host = {.log = count_error, .pack_read = read_added, .pack_free = keep_table};
     const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
-    S_EventsAttach(&host);
+    CHECK(S_EventsAttach(&host, COM_SEAT_MAX) == MOTECH_OK);
     for (size_t i = 0; i < sizeof added / sizeof added[0]; i++) {
         uint32_t voice = 77;
         /* the row is found and the closed mixer refuses it */
@@ -214,7 +215,7 @@ static void check_hostile(void)
     const float endless[3] = {0, 0, INFINITY};
     const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
 
-    S_EventsAttach(&host);
+    CHECK(S_EventsAttach(&host, COM_SEAT_MAX) == MOTECH_OK);
     errors = 0;
     S_ListenerSet(INT32_MIN, origin, forward);
     S_ListenerSet(INT32_MAX, origin, forward);
@@ -252,6 +253,32 @@ static void check_hostile(void)
     S_ListenerSet(0, origin, origin);
     CHECK(errors == 2);
     S_EventsDetach();
+}
+
+/** The layer has as many listeners as it is asked for, and refuses the seat after the last one. */
+static void check_seat_counts(void)
+{
+    static const int counts[] = {1, 16, 32, 33, 64, 100};
+    static const MoTechHost host = {.log = count_error};
+    const float forward[3] = {0, 0, 1};
+    const float origin[3] = {0, 0, 0};
+    CHECK(S_EventsAttach(&host, 0) == MOTECH_ERR_INVALID && S_EventsAttach(&host, -1) == MOTECH_ERR_INVALID);
+    for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
+        CHECK(S_EventsAttach(&host, counts[i]) == MOTECH_OK);
+        errors = 0;
+        for (int seat = 0; seat < counts[i]; ++seat) {
+            const float place[3] = {(float)seat, 0, 0};
+            S_ListenerSet(seat, place, forward);
+            S_ListenerBody(seat, seat + 1);
+        }
+        CHECK(errors == 0);
+        S_ListenerSet(counts[i], origin, forward);
+        S_ListenerBody(counts[i], 1);
+        CHECK(errors == 2);
+        S_ListenersClear();
+    }
+    S_EventsDetach();
+    errors = 0;
 }
 
 /**
@@ -293,10 +320,10 @@ int main(void)
     CHECK(S_EventPlay(1, &bad_gain, &voice) == MOTECH_ERR_INVALID);
     const S_EventSource bad_pitch = {.gain = 1.0f, .pitch = 0.0f};
     CHECK(S_EventPlay(1, &bad_pitch, &voice) == MOTECH_ERR_INVALID);
-    const S_EventSource bad_player = {.gain = 1.0f, .pitch = 1.0f, .player = S_EVENT_PLAYERS, .spatial = true};
+    const S_EventSource bad_player = {.gain = 1.0f, .pitch = 1.0f, .player = COM_SEAT_MAX, .spatial = true};
     CHECK(S_EventPlay(1, &bad_player, &voice) == MOTECH_ERR_INVALID);
     const S_EventSource unheard = {.gain = 1.0f, .pitch = 1.0f, .player = 0, .spatial = true};
-    CHECK(S_EventPlay(1, &unheard, &voice) == MOTECH_ERR_CONTRACT);
+    CHECK(S_EventPlay(1, &unheard, &voice) == MOTECH_ERR_INVALID); /* a closed layer has no seat */
     /* a world sound names no seat, which was once refused and left every positioned sound silent */
     const S_EventSource anyone = {.gain = 1.0f, .pitch = 1.0f, .player = S_EVENT_NEAREST, .spatial = true};
     CHECK(S_EventPlay(1, &anyone, &voice) == MOTECH_ERR_CONTRACT);
@@ -318,14 +345,9 @@ int main(void)
 
     /* a listener of a bad index is refused and the call returns */
     S_ListenerSet(-1, origin, forward);
-    S_ListenerSet(S_EVENT_PLAYERS, origin, forward);
+    S_ListenerSet(COM_SEAT_MAX, origin, forward);
     S_ListenerSet(0, origin, forward);
-    /* every local seat owns a listener, so the camera of each seat can place its own */
-    for (int seat = 0; seat < S_EVENT_PLAYERS; ++seat) {
-        const float seat_position[3] = {(float)seat, 0, 0};
-        S_ListenerSet(seat, seat_position, forward);
-    }
-    S_EventsDetach();
+    check_seat_counts();
     check_missing_cues();
     check_added_cues();
     check_hostile();

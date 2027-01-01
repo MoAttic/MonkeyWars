@@ -26,8 +26,6 @@ constexpr float BODY_RADIUS = 64.0f;
 constexpr float PLACE_STEP = 1.0f / 1024.0f; /* a smaller change of gain or pan is not heard and not posted */
 constexpr uint64_t SWING_KEY = 0x5377696e67u; /* the pitch swing's own stream: what it draws is heard and never played on */
 
-static_assert(S_EVENT_PLAYERS == (int)MOTECH_SPATIAL_MAX_SEATS, "every player has a seat of its own");
-
 typedef struct VoiceRecord {
     int id;        /* 0 when free */
     bool stopping; /* its owner let it go and the ring had no room for the stop, which stays due */
@@ -59,8 +57,9 @@ typedef struct EventState {
     const MoTechHost *host;
     bool loaded;
     S_CueTable table;
-    MoTechSpatialSeats seats; /* the listeners as the picture shows them, see as_drawn */
-    intptr_t bodies[S_EVENT_PLAYERS]; /* the body each seat listens from, 0 for none */
+    int seat_count;            /* the seats that may listen, 0 while the layer is detached */
+    MoTechSpatialSeats *seats; /* the listeners as the picture shows them, see as_drawn */
+    intptr_t *bodies;          /* the body each seat listens from, 0 for none */
     VoiceRecord voices[VOICE_RECORDS];
     MoTechRng swing;
     bool have_track; /* a numbered track is in force */
@@ -77,15 +76,33 @@ static EventState events;
 static S_PackSource *packs;
 static size_t pack_count;
 
-/**
- * Gives the event layer its host.
- *
- * @param host The engine host table.
- */
-void S_EventsAttach(const MoTechHost *host)
+/** Releases the listeners, so no seat is left. */
+static void seats_forget(void)
 {
+    motech_spatial_seats_destroy(events.seats);
+    free(events.bodies);
+    events.seats = nullptr;
+    events.bodies = nullptr;
+    events.seat_count = 0;
+}
+
+int S_EventsAttach(const MoTechHost *host, int seats)
+{
+    if (seats < 1)
+        return MOTECH_ERR_INVALID;
+    seats_forget();
+    const int status = motech_spatial_seats_create((size_t)seats, &events.seats);
+    if (status != MOTECH_OK)
+        return status;
+    events.bodies = calloc((size_t)seats, sizeof *events.bodies);
+    if (!events.bodies) {
+        seats_forget();
+        return MOTECH_ERR_NOMEM;
+    }
+    events.seat_count = seats;
     events.host = host;
     motech_rng_seed(&events.swing, 0, SWING_KEY);
+    return MOTECH_OK;
 }
 
 /**
@@ -94,6 +111,7 @@ void S_EventsAttach(const MoTechHost *host)
 void S_EventsDetach(void)
 {
     S_EventsReload();
+    seats_forget();
     memset(&events, 0, sizeof events);
 }
 
@@ -379,7 +397,7 @@ static MoTechVec3 as_drawn(MoTechVec3 v)
  */
 void S_ListenerSet(int player, const float position[3], const float forward[3])
 {
-    const bool seated = player >= 0 && player < S_EVENT_PLAYERS;
+    const bool seated = player >= 0 && player < events.seat_count;
     if (!seated || !position || !forward) {
         S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerSet got a bad player or a null vector");
         return;
@@ -399,13 +417,13 @@ void S_ListenerSet(int player, const float position[3], const float forward[3])
     const MoTechSpatialListener ears = {.position = as_drawn((MoTechVec3){position[0], position[1], position[2]}),
                                         .forward = as_drawn((MoTechVec3){forward[0] / level, 0.0f, forward[2] / level}),
                                         .up = {0.0f, 1.0f, 0.0f}};
-    if (motech_spatial_seat_set(&events.seats, (uint32_t)player, &ears) != MOTECH_OK)
+    if (motech_spatial_seat_set(events.seats, (uint32_t)player, &ears) != MOTECH_OK)
         S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerSet got a forward too long to turn into a heading");
 }
 
 void S_ListenerBody(int player, intptr_t body)
 {
-    if (player < 0 || player >= S_EVENT_PLAYERS) {
+    if (player < 0 || player >= events.seat_count) {
         S_HostLog(events.host, MOTECH_LOG_ERROR, "audio: S_ListenerBody got a bad player");
         return;
     }
@@ -417,8 +435,9 @@ void S_ListenerBody(int player, intptr_t body)
  */
 void S_ListenersClear(void)
 {
-    motech_spatial_seats_clear(&events.seats);
-    memset(events.bodies, 0, sizeof events.bodies);
+    motech_spatial_seats_clear(events.seats);
+    for (int seat = 0; seat < events.seat_count; seat++)
+        events.bodies[seat] = 0;
 }
 
 /**
@@ -459,7 +478,7 @@ static bool source_valid(const S_EventSource *source)
         return false;
     if (!source->spatial)
         return true;
-    const bool heard = source->player >= S_EVENT_NEAREST && source->player < S_EVENT_PLAYERS;
+    const bool heard = source->player >= S_EVENT_NEAREST && source->player < events.seat_count;
     const bool placed = isfinite(source->position[0]) && isfinite(source->position[1]) && isfinite(source->position[2]);
     return heard && placed;
 }
@@ -508,15 +527,17 @@ int S_EventPlace(const MoTechSpatialListener *listeners, size_t count, const flo
  */
 static const MoTechSpatialListener *hearing(int player, size_t *count)
 {
-    const MoTechSpatialSeats *seats = &events.seats;
-    *count = seats->count;
+    const MoTechSpatialListener *listeners = motech_spatial_seats_listeners(events.seats);
+    const uint32_t *seats = motech_spatial_seats_indices(events.seats);
+    const size_t seated = motech_spatial_seats_count(events.seats);
+    *count = seated;
     if (player == S_EVENT_NEAREST)
-        return seats->listeners;
+        return listeners;
     size_t at = 0;
-    while (at < seats->count && seats->seats[at] != (uint32_t)player)
+    while (at < seated && seats[at] != (uint32_t)player)
         at++;
-    *count = at < seats->count;
-    return *count ? &seats->listeners[at] : nullptr;
+    *count = at < seated;
+    return *count ? &listeners[at] : nullptr;
 }
 
 /**
@@ -529,9 +550,10 @@ static const MoTechSpatialListener *hearing(int player, size_t *count)
  */
 static bool own_sound(const MoTechSpatialListener *ears, size_t count, intptr_t body)
 {
-    const size_t first = (size_t)(ears - events.seats.listeners);
+    const size_t first = (size_t)(ears - motech_spatial_seats_listeners(events.seats));
+    const uint32_t *seats = motech_spatial_seats_indices(events.seats);
     for (size_t i = 0; body != 0 && i < count; i++) {
-        if (events.bodies[events.seats.seats[first + i]] == body)
+        if (events.bodies[seats[first + i]] == body)
             return true;
     }
     return false;

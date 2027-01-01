@@ -17,6 +17,7 @@
 #include "motech/status.h"
 #include "particle/PARTICLE_SPAWNEFFECTGROUP.H"
 #include "test_check.h"
+#include "qcommon/com_seat.h"
 
 #include <math.h>
 #include <stddef.h>
@@ -135,7 +136,7 @@ static void fresh_match(void) {
             parts[part]->position0 = MUZZLE;
         }
     }
-    S_EventsAttach(&s_host);
+    Test_Check(S_EventsAttach(&s_host, COM_SEAT_MAX) == MOTECH_OK, "the event layer attaches");
     S_ListenerSet(0, head, north);
     S_ListenerBody(0, (intptr_t)&s_players[0]);
     Test_Check(G_SoundFlat(CUE) != 0, "a flat cue plays");

@@ -279,18 +279,17 @@ static bool apply_graphics(const SysLivePlatform *platform, const MoTechCvarRegi
     int brightness, filter, oled_care, crt, msaa, fov, fog, particles, interp;
     Lighting lighting;
     int player_fov[COM_SEAT_MAX];
-    static const char *const player_names[] = {"r_fov1",  "r_fov2",  "r_fov3",  "r_fov4",  "r_fov5",  "r_fov6",
-                                               "r_fov7",  "r_fov8",  "r_fov9",  "r_fov10", "r_fov11", "r_fov12",
-                                               "r_fov13", "r_fov14", "r_fov15", "r_fov16"};
-    static_assert(sizeof player_names / sizeof *player_names == COM_SEAT_MAX, "one field of view cvar per seat");
     const CvarRow rows[] = {{"r_brightness", &brightness}, {"r_textureFilter", &filter}, {"r_msaa", &msaa},
                             {"r_fov", &fov},               {"r_fog", &fog},              {"r_particles", &particles},
                             {"r_texAnimInterp", &interp},  {"r_oledCare", &oled_care},   {"r_crt", &crt}};
     if (!read_rows(cvars, rows, sizeof rows / sizeof *rows) || !read_lighting(cvars, &lighting))
         return refuse(error, capacity, "graphics", "a graphics cvar is not registered");
-    for (int player = 0; player < COM_SEAT_MAX; ++player)
-        if (Sys_CvarInt(cvars, player_names[player], &player_fov[player]))
+    for (int player = 0; player < COM_SEAT_MAX; ++player) {
+        char name[SYS_SEAT_CVAR_BYTES];
+        const bool named = Com_SeatCvarName("r_fov", player, name, sizeof name) == COM_SEAT_OK;
+        if (!named || Sys_CvarInt(cvars, name, &player_fov[player]) != MOTECH_OK)
             return refuse(error, capacity, "graphics", "a field of view cvar is not registered");
+    }
     const char *method = Sys_CvarText(cvars, "r_aaMethod");
     if (!method)
         return refuse(error, capacity, "graphics", "the antialiasing method is not registered");

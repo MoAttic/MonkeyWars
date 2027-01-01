@@ -15,6 +15,7 @@
 #include "motech/audio.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_seat.h"
 #include "sys/sys_cvars.h"
 #include "ui/mwui_theme.h"
 #include "ui/screens/headcount.h"
@@ -60,6 +61,8 @@ static const char *const k_video_tabs[] = {"DISPLAY", "GRAPHICS", "DETAIL", "HUD
 static const char *const k_game_tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
 /* The first tab of the Cheats page. A tab for each mod follows it. */
 #define BASE_TAB "RAGE WARS"
+/* What goes with it for every seat: no field of view of its own. */
+static const OptPresetValue k_n64_seat_preset[] = {{"r_fov", "0"}, {nullptr, nullptr}};
 /* The settings of the original console over every options page. The audio rows and the pointer have no original of their own
  * and go back to their defaults. The binds and the input tuning are reset through the binding's own hook. */
 static const OptPresetValue k_n64_preset[] = {
@@ -69,22 +72,6 @@ static const OptPresetValue k_n64_preset[] = {
     {"r_renderLines", "240"},
     {SYS_CVAR_ASPECT_RATIO, "1"},
     {"r_fov", "75"},
-    {"r_fov1", "0"},
-    {"r_fov2", "0"},
-    {"r_fov3", "0"},
-    {"r_fov4", "0"},
-    {"r_fov5", "0"},
-    {"r_fov6", "0"},
-    {"r_fov7", "0"},
-    {"r_fov8", "0"},
-    {"r_fov9", "0"},
-    {"r_fov10", "0"},
-    {"r_fov11", "0"},
-    {"r_fov12", "0"},
-    {"r_fov13", "0"},
-    {"r_fov14", "0"},
-    {"r_fov15", "0"},
-    {"r_fov16", "0"},
     {SYS_CVAR_FPS_UNLOCK, "1"},
     {SYS_CVAR_FPS_CAP, "30"},
     {SYS_CVAR_VSYNC, "1"},
@@ -183,7 +170,8 @@ enum { OUTPUT_SHOWN = 20 };
 #define SEC_NEEDS(sec, what, text, name, list, texts) \
     {.kind = OPT_ROW_CHOICE, .caption = {text}, .cvar = (name), .labels = (list), .values = (texts), .section = (sec), \
      .needs = (what)}
-#define PRESET(text, list) {.kind = OPT_ROW_PRESET, .caption = {text}, .preset = (list), .section = -1}
+#define PRESET(text, list, seats) \
+    {.kind = OPT_ROW_PRESET, .caption = {text}, .preset = (list), .seat_preset = (seats), .section = -1}
 #define HEADING(text) {.kind = OPT_ROW_LABEL, .caption = {text}, .section = -1}
 #define SEC_CHEAT(sec, text, index) \
     {.kind = OPT_ROW_CHEAT, .caption = {text}, .target = (index), .labels = k_onoff, .section = (sec)}
@@ -269,7 +257,7 @@ static const OptRow k_game_rows[] = {
 };
 static const OptRow k_n64_reset_rows[] = {
     HEADING("ARE YOU SURE?"),
-    PRESET("YES, RESET TO N64", k_n64_preset),
+    PRESET("YES, RESET TO N64", k_n64_preset, k_n64_seat_preset),
     {.kind = OPT_ROW_BACK, .caption = {"CANCEL"}, .section = -1},
 };
 static const OptRow k_audio_rows[] = {
@@ -1288,23 +1276,45 @@ static int row_store(const OptRow *row, const char *text) {
 }
 
 /**
+ * Looks for the settings a preset has for every seat, or writes them.
+ * @param preset Settings named without the number, ended by a nullptr cvar, or nullptr for none.
+ * @param write True to write them.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar or the refusal of the registry.
+ */
+static int seats_apply(const OptPresetValue *preset, bool write) {
+    int status = MOTECH_OK;
+    for (const OptPresetValue *at = preset; at && at->cvar; ++at)
+        for (int seat = 0; status == MOTECH_OK && seat < COM_SEAT_MAX; ++seat) {
+            char name[SYS_SEAT_CVAR_BYTES];
+            const bool named = Com_SeatCvarName(at->cvar, seat, name, sizeof name) == COM_SEAT_OK;
+            if (!named || !motech_cvar_find(s_bind.cvars, name))
+                return MOTECH_ERR_NOT_FOUND;
+            status = write ? motech_cvar_set(s_bind.cvars, name, at->value) : MOTECH_OK;
+        }
+    return status;
+}
+
+/**
  * Resets the controls and writes every setting of a preset. Nothing is changed unless all of them are registered.
- * @param preset Settings, ended by a nullptr cvar.
+ * @param row Preset row.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a missing cvar, MOTECH_ERR_CONTRACT for controls that were not reset or the
  *         refusal of the registry.
  */
-static int preset_apply(const OptPresetValue *preset) {
-    for (const OptPresetValue *at = preset; at->cvar; ++at)
+static int preset_apply(const OptRow *row) {
+    for (const OptPresetValue *at = row->preset; at->cvar; ++at)
         if (!motech_cvar_find(s_bind.cvars, at->cvar))
             return MOTECH_ERR_NOT_FOUND;
+    const int seats = seats_apply(row->seat_preset, false);
+    if (seats != MOTECH_OK)
+        return seats;
     if (!s_bind.controls_reset())
         return MOTECH_ERR_CONTRACT;
-    for (const OptPresetValue *at = preset; at->cvar; ++at) {
+    for (const OptPresetValue *at = row->preset; at->cvar; ++at) {
         const int status = motech_cvar_set(s_bind.cvars, at->cvar, at->value);
         if (status != MOTECH_OK)
             return status;
     }
-    return MOTECH_OK;
+    return seats_apply(row->seat_preset, true);
 }
 
 /**
@@ -1406,7 +1416,7 @@ int Options_RowAdjust(const OptRow *row, int delta) {
     if (row->kind == OPT_ROW_MOD_UNLOCK)
         return mod_switch_set(row, mod_switch(row) == PACK_SWITCH_OFF);
     if (row->kind == OPT_ROW_PRESET)
-        return preset_apply(row->preset);
+        return preset_apply(row);
     MoTechAudioOptions *table;
     if (row_option(row, &table))
         return motech_audio_options_nudge(table, row->cvar, delta);

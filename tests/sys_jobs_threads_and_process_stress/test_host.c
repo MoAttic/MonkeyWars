@@ -316,14 +316,14 @@ static void test_live(void) {
     const char *names[SYS_LIVE_DOMAIN_CVARS];
     for (size_t i = 0; i < 4; ++i) {
         SysLive_MarkDirty(&live, outside[i]);
-        Test_Check(!SysLive_IsDirty(&live, outside[i]) && !SysLive_DomainCvars(outside[i], names) &&
+        Test_Check(!SysLive_IsDirty(&live, outside[i]) && !SysLive_DomainCvars(cvars, outside[i], names) &&
                        !strcmp(SysLive_DomainName(outside[i]), "Unknown"),
                    "a domain outside the list is nothing");
     }
-    const size_t graphics = SysLive_DomainCvars(SYS_LIVE_GRAPHICS, names);
+    const size_t graphics = SysLive_DomainCvars(cvars, SYS_LIVE_GRAPHICS, names);
     Test_Check(graphics > 0 && graphics < SYS_LIVE_DOMAIN_CVARS,
                "every graphics cvar fits the rollback store");
-    Test_Check(!SysLive_DomainCvars(SYS_LIVE_GRAPHICS, nullptr), "no list to fill");
+    Test_Check(!SysLive_DomainCvars(cvars, SYS_LIVE_GRAPHICS, nullptr), "no list to fill");
     SysLiveDomain domain;
     Test_Check(!SysLive_DomainOf(nullptr, &domain) && !SysLive_DomainOf("r_fov", nullptr) &&
                    !SysLive_DomainOf("", &domain),

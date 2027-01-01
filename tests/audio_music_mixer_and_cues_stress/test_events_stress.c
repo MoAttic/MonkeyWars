@@ -16,6 +16,7 @@
 #include "motech/cvar.h"
 #include "motech/status.h"
 #include "test_bank.h"
+#include "qcommon/com_seat.h"
 
 static const MoTechAudioApi *audio_api(void) {
     return S_Plugin().api;
@@ -368,7 +369,7 @@ static void check_hostile_sources(void) {
     S_EventSource zero = good;
     zero.pitch = 0.0f;
     CHECK(S_EventPlay(10, &zero, &voice) == MOTECH_ERR_INVALID);
-    static const int players[] = {INT_MIN, -2, S_EVENT_PLAYERS, INT_MAX};
+    static const int players[] = {INT_MIN, -2, COM_SEAT_MAX, INT_MAX};
     for (size_t i = 0; i < sizeof players / sizeof players[0]; i++) {
         S_EventSource s = good;
         s.player = players[i];
@@ -432,7 +433,7 @@ static void check_routing(void) {
     const float broken[3] = {0, NAN, 1};
     errors = 0;
     S_ListenerSet(-1, at, ahead);
-    S_ListenerSet(S_EVENT_PLAYERS, at, ahead);
+    S_ListenerSet(COM_SEAT_MAX, at, ahead);
     S_ListenerSet(INT_MAX, at, ahead);
     S_ListenerSet(3, nullptr, ahead);
     S_ListenerSet(3, at, nullptr);

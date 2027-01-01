@@ -46,19 +46,19 @@ static void graphics_list_is_whole(void) {
     size_t owned = 0;
     motech_cvar_each(cvars, count_graphics, &owned);
     Test_Check(owned > 0 && owned < SYS_LIVE_DOMAIN_CVARS, "the list has room for every graphics cvar");
-    Test_Check(SysLive_DomainCvars(SYS_LIVE_GRAPHICS, names) == owned, "the list holds every graphics cvar");
+    Test_Check(SysLive_DomainCvars(cvars, SYS_LIVE_GRAPHICS, names) == owned, "the list holds every graphics cvar");
     motech_cvar_registry_destroy(cvars);
 }
 
 static void missing_arguments(void) {
     SysLiveDomain domain;
     Test_Check(!SysLive_DomainOf("r_msaa", NULL) && !SysLive_DomainOf(NULL, &domain), "no name or output");
-    Test_Check(SysLive_DomainCvars(SYS_LIVE_GRAPHICS, NULL) == 0, "no list output");
     SysLive_MarkDirty(NULL, SYS_LIVE_DISPLAY);
     Test_Check(!SysLive_IsDirty(NULL, SYS_LIVE_DISPLAY) && SysLive_Collect(NULL) == 0, "no seam has no work");
     Test_Check(SysLive_Reconcile(NULL) == -1, "no seam is an unknown state");
 
     MoTechCvarRegistry *cvars = registry();
+    Test_Check(SysLive_DomainCvars(cvars, SYS_LIVE_GRAPHICS, NULL) == 0, "no list output");
     SysDisplay display;
     SysPresentation presentation;
     Test_Check(!SysLive_ReadDisplay(NULL, &display) && !SysLive_ReadDisplay(cvars, NULL), "display arguments");

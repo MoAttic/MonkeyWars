@@ -15,6 +15,7 @@
 #include "PORT/FLYOVER.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/LEVEL_TOUR.H"
+#include "qcommon/com_seat.h"
 #include "ui/hud.h"
 #include "CAMERA/CAMERA_VIEW.H"
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
@@ -111,8 +112,8 @@ static inline CGameStatus *hudRules(void) {
 }
 static void draw_flash(GameplayCamera *view, u32 tint) {
     int k;
-    const char *seat_cvar = hud_corners_cvar(Camera_PlayerOf(view));
-    if (seat_cvar == 0) {
+    char seat_cvar[32];
+    if (Com_SeatCvarName("r_hudCorners", Camera_PlayerOf(view), seat_cvar, sizeof seat_cvar) != COM_SEAT_OK) {
         G_Fatal("the seat of a HUD view has no r_hudCorners cvar");
     }
     const int corners = hud_corners_on(G_OptionInt("r_hudCorners"), G_OptionInt(seat_cvar));

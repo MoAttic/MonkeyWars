@@ -14,6 +14,7 @@
 #include "audio/s_resample.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_seat.h"
 
 /* The mixer runs at the cartridge synth's own rate, and the SDL stream resamples to the device. Each
  * cartridge sample then plays one frame for one frame at its recorded pitch, with no image of it above its own band. */
@@ -853,8 +854,10 @@ int S_Open(const MoTechHost *host)
         return MOTECH_ERR_EXISTS;
     if (!host_serves(host))
         return MOTECH_ERR_CONTRACT;
+    const int attached = S_EventsAttach(host, COM_SEAT_MAX);
+    if (attached != MOTECH_OK)
+        return attached;
     state.host = host;
-    S_EventsAttach(host);
     const S_MixerVolumes volumes = {
         .master = host->cvar_register(host, MOTECH_CVAR_S_VOLUME, S_MIXER_DEFAULT_VOLUME, MOTECH_CVAR_ARCHIVE),
         .sfx = host->cvar_register(host, MOTECH_CVAR_S_SFXVOLUME, S_MIXER_DEFAULT_SFX_VOLUME, MOTECH_CVAR_ARCHIVE),
@@ -864,11 +867,13 @@ int S_Open(const MoTechHost *host)
             host->cvar_register(host, MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME, MOTECH_CVAR_ARCHIVE),
     };
     if (!volumes_ready(&volumes)) {
+        S_EventsDetach();
         state.host = nullptr;
         return MOTECH_ERR_CONTRACT;
     }
     state.mixer = S_MixerCreate(OUTPUT_RATE, &volumes);
     if (!state.mixer) {
+        S_EventsDetach();
         state.host = nullptr;
         return MOTECH_ERR_NOMEM;
     }

@@ -2,7 +2,6 @@
 /* The damage, toxic and frozen flash tints and corners keep their numbers in every video mode and view size. */
 #include "../../../tests/test_matrix.h"
 #include "ui/hud.h"
-#include <limits.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -85,10 +84,7 @@ int main(void) {
     check(near_to(corner.left, 240) && near_to(corner.right, 480) && near_to(corner.top, 120) &&
               near_to(corner.bottom, 240),
           "the corner names the view it sits in");
-    /* The seat cvars: one per seat of the contract, the global switch gates them all. */
-    check(strcmp(hud_corners_cvar(0), "r_hudCorners1") == 0 && strcmp(hud_corners_cvar(15), "r_hudCorners16") == 0 &&
-              hud_corners_cvar(HUD_CORNER_SEATS) == 0 && hud_corners_cvar(-1) == 0,
-          "r_hudCorners1 to r_hudCorners16 name the seats and nothing else");
+    /* The global switch gates the switch of every seat. */
     check(hud_corners_on(1, 1) && !hud_corners_on(0, 1) && !hud_corners_on(1, 0) && !hud_corners_on(0, 0),
           "a seat draws corners only while the global and the seat switch are on");
     /* Corners off insets a wide view to 4:3, centred, so the flash sits inside the cartridge frame. */
@@ -106,7 +102,6 @@ int main(void) {
     check(hud_frame_rate_for(37, 0) == 37 && hud_frame_rate_for(984, 0) == 984 &&
               hud_frame_rate_for(984, 1) == HUD_MOVIE_FRAME_RATE,
           "uneven and fast rates read through");
-    check(hud_corners_cvar(INT_MIN) == 0 && hud_corners_cvar(INT_MAX) == 0, "no seat number names a cvar past the table");
     check_every_size();
     check_side_edges();
     puts("ui_hud_flash: ok");

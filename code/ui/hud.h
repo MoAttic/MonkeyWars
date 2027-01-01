@@ -3,8 +3,6 @@
 #define HUD_H
 #include <stdint.h>
 
-#include "qcommon/com_seat.h"
-
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -20,23 +18,6 @@ typedef struct {
     float left, top, right, bottom;
     int ends_at_x; /* x is where the art ends and not where it starts */
 } HudCorner;
-
-/* The seats the per seat HUD corner cvars name, r_hudCorners1 for the first. */
-enum { HUD_CORNER_SEATS = COM_SEAT_MAX };
-
-/**
- * Names the HUD corner cvar of a seat.
- * @param seat Zero based seat.
- * @return The cvar name, or null for a seat outside the table.
- */
-static inline const char *hud_corners_cvar(int seat) {
-    static const char *const names[] = {
-        "r_hudCorners1",  "r_hudCorners2",  "r_hudCorners3",  "r_hudCorners4",  "r_hudCorners5",  "r_hudCorners6",
-        "r_hudCorners7",  "r_hudCorners8",  "r_hudCorners9",  "r_hudCorners10", "r_hudCorners11", "r_hudCorners12",
-        "r_hudCorners13", "r_hudCorners14", "r_hudCorners15", "r_hudCorners16"};
-    static_assert(sizeof names / sizeof *names == HUD_CORNER_SEATS, "every seat has a HUD corner cvar");
-    return seat >= 0 && seat < HUD_CORNER_SEATS ? names[seat] : 0;
-}
 
 /**
  * Tells whether a seat draws its HUD to the corners of its view. The global r_hudCorners switch and the seat switch

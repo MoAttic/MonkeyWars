@@ -17,6 +17,7 @@
 #include "motech/cvar.h"
 #include "motech/status.h"
 #include "test_mixer.h"
+#include "qcommon/com_seat.h"
 
 /**
  * Checks that no part of the audio runs at a rate under or over its range.
@@ -147,7 +148,7 @@ static void check_listener(void)
     const float forward[3] = {0, 0, 1};
     const float lost[3] = {0, NAN, 0};
     const float far_off[3] = {INFINITY, 0, 0};
-    S_EventsAttach(&host);
+    CHECK(S_EventsAttach(&host, COM_SEAT_MAX) == MOTECH_OK);
     S_ListenerSet(0, lost, forward);
     S_ListenerSet(0, origin, far_off);
     CHECK(errors == 2);

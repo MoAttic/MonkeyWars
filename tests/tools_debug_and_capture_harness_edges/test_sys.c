@@ -2,6 +2,7 @@
 /* Truncated text, hostile cvars and rapid lifecycles of the perf log, the frame helpers, the job
  * pool and live apply. */
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_frame_ring.h"
 #include "sys/sys_jobs.h"
@@ -271,25 +272,14 @@ static void live_apply(void) {
         "r_fov",
         "r_fog",
         "r_particles",
-        "r_texAnimInterp",
-        "r_fov1",
-        "r_fov2",
-        "r_fov3",
-        "r_fov4",
-        "r_fov5",
-        "r_fov6",
-        "r_fov7",
-        "r_fov8",
-        "r_fov9",
-        "r_fov10",
-        "r_fov11",
-        "r_fov12",
-        "r_fov13",
-        "r_fov14",
-        "r_fov15",
-        "r_fov16"};
+        "r_texAnimInterp"};
     for (size_t i = 0; i < sizeof graphics / sizeof graphics[0]; ++i)
         set(cvars, graphics[i], "0");
+    for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
+        char name[SYS_SEAT_CVAR_BYTES];
+        Test_Check(Com_SeatCvarName("r_fov", seat, name, sizeof name) == COM_SEAT_OK, "the seat has a cvar");
+        set(cvars, name, "0");
+    }
     set(cvars, "r_msaa", "-2147483648");
     Test_Check(!SysLive_Apply(&platform, SYS_LIVE_GRAPHICS, cvars, error, sizeof error) &&
                    state.samples == 1,

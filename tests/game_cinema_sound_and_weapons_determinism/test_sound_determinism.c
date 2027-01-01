@@ -9,6 +9,7 @@
 #include "audio/s_plugin.h"
 #include "digest.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 
 enum { MIXER_VOICES = 4096, STEPS = 90 };
 
@@ -238,7 +239,7 @@ static void scenario(unsigned char poison) {
     for (int i = 0; i < 1984; ++i) {
         check_maths(i);
     }
-    S_EventsAttach(&host);
+    Test_Check(S_EventsAttach(&host, COM_SEAT_MAX) == MOTECH_OK, "the event layer attaches");
     for (size_t r = 0; r < sizeof rates / sizeof rates[0]; ++r) {
         uint32_t last = 0;
 

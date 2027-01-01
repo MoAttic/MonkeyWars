@@ -18,7 +18,6 @@
 extern "C" {
 #endif
 
-constexpr int S_EVENT_PLAYERS = 16;
 /** The player of a positioned sound that every seat hears: the listener nearest to the sound takes it. */
 constexpr int S_EVENT_NEAREST = -1;
 /** How far a positioned sound carries with the steep falloff. */
@@ -32,7 +31,7 @@ typedef struct S_EventSource {
     float position[3];
     float gain;
     float pitch;
-    int player; /* the listener of a spatial sound, 0 to S_EVENT_PLAYERS - 1 or S_EVENT_NEAREST */
+    int player; /* the listener of a spatial sound, a seat S_EventsAttach made room for or S_EVENT_NEAREST */
     bool spatial;
     bool ui; /* a menu cue: MOTECH_AUDIO_UI, heard while the gameplay sounds are held */
     intptr_t emitter; /* who makes the sound, 0 for no one named, see S_Emitter */
@@ -220,11 +219,13 @@ void S_ListenerBody(int player, intptr_t body);
 void S_ListenersClear(void);
 
 /**
- * Gives the event layer the host that serves data/audio/cues.json. S_Open calls it. The table loads on the
- * first event call and a missing file fails that call with MOTECH_ERR_NOT_FOUND and a host log line.
+ * Gives the event layer the host that serves data/audio/cues.json, and room for the seats that listen. S_Open calls it.
+ * The table loads on the first event call and a missing file fails that call with MOTECH_ERR_NOT_FOUND and a host log line.
  * @param host The engine host table, kept by pointer.
+ * @param seats How many seats may listen, 1 or more. The listeners of an attach before are dropped.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for no seats or MOTECH_ERR_NOMEM. A failure leaves no seat to listen.
  */
-void S_EventsAttach(const MoTechHost *host);
+[[nodiscard]] int S_EventsAttach(const MoTechHost *host, int seats);
 
 /**
  * Drops the host, the loaded table, the voice records and every listener. S_Close calls it.

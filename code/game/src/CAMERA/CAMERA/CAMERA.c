@@ -203,7 +203,6 @@ typedef struct CameraHudSlot {
     bool built[CAMERA_HUD_BUFFERS];
 } CameraHudSlot;
 
-static_assert(COM_SEAT_MAX <= S_EVENT_PLAYERS, "every seat of the contract has an audio listener");
 static CameraViewState s_viewStates[COM_SEAT_MAX];
 /* The surface each seat renders into: window 0 shares the reference surface, any other id is a dedicated surface. */
 static Com_SplitSeatSurface s_seatSurfaces[COM_SEAT_MAX];

@@ -26,6 +26,7 @@
 #include "ui/screens/players_state.h"
 #include "ui/tests/ui_test_pack.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_seat.h"
 
 enum { OWNERS = 6, IDS = 128 };
 static const int owners[OWNERS] = {PLAYERS_SCREEN_HUB, PLAYERS_SCREEN_BINDINGS, PLAYERS_SCREEN_RESET,
@@ -431,15 +432,16 @@ static void keyboard_rows(void)
 }
 
 /**
- * No page of a player names the HUD layout, and the config and the console still set it for each of the eight seats alone.
+ * No page of a player names the HUD layout, and the config and the console still set it for each seat alone.
  */
 static void hud_layout_is_a_cvar(void)
 {
     MoTechCvarRegistry *cvars = motech_engine_cvars(InTest_Engine());
     TEST_CHECK(Players_ScreenDef(20031) == nullptr && words("settings.hud") == nullptr && words("settings.hud.value") == nullptr &&
                words("hub.settings") == nullptr);
-    for (int seat = 0; seat < HUD_CORNER_SEATS; ++seat) {
-        const char *name = hud_corners_cvar(seat);
+    for (int seat = 0; seat < COM_SEAT_MAX; ++seat) {
+        char name[32];
+        TEST_CHECK(Com_SeatCvarName("r_hudCorners", seat, name, sizeof name) == COM_SEAT_OK);
         const MoTechCvar *corners = motech_cvar_find(cvars, name);
         TEST_CHECK(corners && corners->integer == 1 && ((unsigned)corners->flags & (unsigned)MOTECH_CVAR_ARCHIVE) != 0u);
         TEST_CHECK(motech_cvar_set(cvars, name, "0") == MOTECH_OK && corners->integer == 0);

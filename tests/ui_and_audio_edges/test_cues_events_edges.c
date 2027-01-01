@@ -11,6 +11,7 @@
 #include "motech/status.h"
 #include "test_check.h"
 #include "../test_text.h"
+#include "qcommon/com_seat.h"
 
 #define CHECK(cond) Test_Check((cond), #cond)
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
@@ -258,7 +259,7 @@ static const MoTechHost fake_host = {
 static void attach(const char *table) {
     S_EventsDetach();
     pack = (FakePack){.table = table, .status = MOTECH_OK};
-    S_EventsAttach(&fake_host);
+    CHECK(S_EventsAttach(&fake_host, COM_SEAT_MAX) == MOTECH_OK);
 }
 
 static void table_load_failures_are_retried(void) {
@@ -266,10 +267,10 @@ static void table_load_failures_are_retried(void) {
     uint32_t voice = 37;
     S_EventsDetach();
     CHECK(S_EventPlay(1, &flat, &voice) == MOTECH_ERR_CONTRACT);
-    S_EventsAttach(nullptr);
+    CHECK(S_EventsAttach(nullptr, COM_SEAT_MAX) == MOTECH_OK);
     CHECK(S_EventPlay(1, &flat, &voice) == MOTECH_ERR_CONTRACT);
     static const MoTechHost mute = {.log = fake_log};
-    S_EventsAttach(&mute);
+    CHECK(S_EventsAttach(&mute, COM_SEAT_MAX) == MOTECH_OK);
     CHECK(S_EventPlay(1, &flat, &voice) == MOTECH_ERR_CONTRACT && voice == 37);
 
     attach(TABLE(""));
@@ -315,7 +316,7 @@ static void sources_are_checked(void) {
         CHECK(S_EventPlay(1840, &source, nullptr) == MOTECH_OK);
     }
 
-    static const int bad_players[] = {INT_MIN, S_EVENT_NEAREST - 1, S_EVENT_PLAYERS, INT_MAX};
+    static const int bad_players[] = {INT_MIN, S_EVENT_NEAREST - 1, COM_SEAT_MAX, INT_MAX};
     for (size_t i = 0; i < COUNT(bad_players); i++) {
         S_EventSource source = good;
         source.player = bad_players[i];

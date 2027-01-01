@@ -16,6 +16,7 @@
 
 #include "hostile.h"
 #include "test_bank.h"
+#include "qcommon/com_seat.h"
 
 static const uint32_t BAD_RATES[] = {0, 1, 37, 984, 7999, 192001, UINT32_MAX};
 static const uint32_t GOOD_RATES[] = {8000, 11025, 22050, 44100, 48000, 96000, 192000};
@@ -366,7 +367,7 @@ static void events_without_a_host_refuse(void) {
     CHECK(S_EventPlay(1, &bad, nullptr) == MOTECH_ERR_INVALID);
     bad = flat;
     bad.spatial = true;
-    bad.player = S_EVENT_PLAYERS;
+    bad.player = COM_SEAT_MAX;
     CHECK(S_EventPlay(1, &bad, nullptr) == MOTECH_ERR_INVALID);
     bad.player = S_EVENT_NEAREST - 1;
     CHECK(S_EventPlay(1, &bad, nullptr) == MOTECH_ERR_INVALID);
@@ -383,7 +384,7 @@ static void events_without_a_host_refuse(void) {
     CHECK(S_MusicTrack(1, 1.0f, false) == MOTECH_ERR_CONTRACT);
     CHECK(S_MusicEnd() == MOTECH_OK);
     S_ListenerSet(-1, nullptr, nullptr);
-    S_ListenerSet(S_EVENT_PLAYERS, nullptr, nullptr);
+    S_ListenerSet(COM_SEAT_MAX, nullptr, nullptr);
     S_EventsReload();
     S_EventsDetach();
 }

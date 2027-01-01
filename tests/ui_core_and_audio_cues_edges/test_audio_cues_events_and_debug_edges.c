@@ -19,6 +19,7 @@
 #include "motech/status.h"
 #include "test_check.h"
 #include "../test_text.h"
+#include "qcommon/com_seat.h"
 
 #define CHECK(condition) Test_Check((condition), #condition)
 #define COUNT(a) (sizeof(a) / sizeof *(a))
@@ -214,7 +215,7 @@ static void check_bad_sources(void) {
         {.gain = 1, .pitch = -1},
         {.gain = 1, .pitch = NAN},
         {.gain = 1, .pitch = 1, .spatial = true, .player = -2},
-        {.gain = 1, .pitch = 1, .spatial = true, .player = S_EVENT_PLAYERS},
+        {.gain = 1, .pitch = 1, .spatial = true, .player = COM_SEAT_MAX},
         {.gain = 1, .pitch = 1, .spatial = true, .player = INT_MAX},
         {.gain = 1, .pitch = 1, .spatial = true, .position = {0, NAN, 0}},
         {.gain = 1, .pitch = 1, .spatial = true, .position = {0, 0, INFINITY}},
@@ -241,9 +242,9 @@ static void check_closed_events(void) {
     CHECK(S_EventPlay(7, &k_flat, nullptr) == MOTECH_ERR_CONTRACT); /* no host yet */
     check_bad_sources();
 
-    S_EventsAttach(&k_host);
+    CHECK(S_EventsAttach(&k_host, COM_SEAT_MAX) == MOTECH_OK);
     const float origin[3] = {0, 0, 0}, forward[3] = {0, 0, 1};
-    static const int players[] = {INT_MIN, -1, S_EVENT_PLAYERS, INT_MAX};
+    static const int players[] = {INT_MIN, -1, COM_SEAT_MAX, INT_MAX};
     g_errors = 0;
     for (size_t i = 0; i < COUNT(players); i++)
         S_ListenerSet(players[i], origin, forward);

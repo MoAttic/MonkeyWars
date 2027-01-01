@@ -15,6 +15,7 @@
 #include "audio/s_events.h"
 #include "audio/s_plugin.h"
 #include "renderer/r_model.h"
+#include "qcommon/com_seat.h"
 
 enum { CUE = 1840, CACHE_BLOCKS = 4 };
 
@@ -240,7 +241,7 @@ static void test_moved_voice_follows_the_picture(void) {
 static void expect_only_seat_0(const char *when, CVector3 place) {
     const int heard = play_at(0, place);
     EXPECT(heard == MOTECH_OK, "%s: seat 0 does not hear: %d", when, heard);
-    for (int seat = 1; seat < S_EVENT_PLAYERS; seat++) {
+    for (int seat = 1; seat < COM_SEAT_MAX; seat++) {
         const int stale = play_at(seat, place);
         EXPECT(stale == MOTECH_ERR_CONTRACT, "%s: seat %d still listens: %d", when, seat, stale);
     }
@@ -298,7 +299,7 @@ static void test_clear_drops_every_seat(void) {
     const CVector3 place = {0.0f, 0.0f, 100.0f};
     const float ear[3] = {0.0f, 0.0f, 0.0f};
     const float ahead[3] = {0.0f, 0.0f, 1.0f};
-    for (int seat = 0; seat < S_EVENT_PLAYERS; seat++)
+    for (int seat = 0; seat < COM_SEAT_MAX; seat++)
         S_ListenerSet(seat, ear, ahead);
     S_ListenersClear();
     EXPECT(play_at(S_EVENT_NEAREST, place) == MOTECH_ERR_CONTRACT, "a cleared seat hears");
@@ -308,7 +309,7 @@ static void test_clear_drops_every_seat(void) {
 
 int main(void) {
     view_boot();
-    S_EventsAttach(&host);
+    EXPECT(S_EventsAttach(&host, COM_SEAT_MAX) == MOTECH_OK, "the event layer attaches to %d seats", COM_SEAT_MAX);
     test_pan_follows_the_picture();
     test_moved_voice_follows_the_picture();
     test_own_shot_of_each_seat();

@@ -8,6 +8,7 @@
 #include "audio/s_events.h"
 #include "check.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 
 #define YARD "{\"kind\":\"level\",\"id\":\"yard\"}"
 #define ROW(cue, pick, path)                                                                                          \
@@ -226,7 +227,7 @@ static void check_enemy_spot(void)
     static const MoTechHost host = {.log = count_error, .pack_read = serve_sight, .pack_free = keep};
     const int before = errors;
     S_EventsPacks(&pack, 1);
-    S_EventsAttach(&host);
+    CHECK(S_EventsAttach(&host, COM_SEAT_MAX) == MOTECH_OK);
     S_PackQuip quip = {0};
     CHECK(S_PackQuipOf("fixture", "scout", "enemy_spot", &quip) && quip.chance == 0.25f && quip.cooldown == 12.0f);
     CHECK(!S_PackQuipOf("fixture", "scout", "quip", &quip));
@@ -263,7 +264,7 @@ int main(void)
     const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
     S_EventsPacks(&fixture, 1);
     CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "lift") == 0); /* no host yet */
-    S_EventsAttach(&host);
+    CHECK(S_EventsAttach(&host, COM_SEAT_MAX) == MOTECH_OK);
     CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "lift") == S_CUE_PACK_FIRST + 1);
     CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "pickup") == S_CUE_PACK_FIRST);
     CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "pickup") == S_CUE_PACK_FIRST + 2);
@@ -277,7 +278,7 @@ int main(void)
     CHECK(S_EventPlay(S_CUE_PACK_FIRST + 3, &flat, nullptr) == MOTECH_ERR_NOT_FOUND);
     /* the packs outlive a close of the audio */
     S_EventsDetach();
-    S_EventsAttach(&host);
+    CHECK(S_EventsAttach(&host, COM_SEAT_MAX) == MOTECH_OK);
     CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "lift") == S_CUE_PACK_FIRST + 1);
     S_EventsPacks(nullptr, 0);
     CHECK(S_PackCue("fixture", S_OWNER_LEVEL, "yard", "lift") == 0);

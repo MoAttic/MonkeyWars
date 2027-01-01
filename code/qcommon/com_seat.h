@@ -10,6 +10,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 
 /** The seats of a match, people and bots. Every table of seats, views and player records takes its length from this number.
  * It is a macro so that a help text can hold it, as COM_SEAT_MAX_TEXT. */
@@ -55,18 +56,48 @@ typedef struct {
 } Com_SeatTable;
 
 /**
- * Gives the name of the Controller Pak cvar of a slot.
- * @param slot Controller Pak slot, zero or more.
- * @param out Receives "in_pak" and the slot plus one.
+ * Gives the name of a cvar of one seat, as r_fov1 for the first seat of r_fov.
+ * @param family The name without its number.
+ * @param seat Seat or slot, zero or more.
+ * @param out Receives the family and the seat plus one.
  * @param capacity Bytes of out.
- * @return COM_SEAT_OK, or COM_SEAT_ERR_RANGE for a negative slot or an out too small to hold the name.
+ * @return COM_SEAT_OK, or COM_SEAT_ERR_RANGE for a negative seat or an out too small to hold the name.
  */
-static inline int Com_PakCvarName(int slot, char *out, size_t capacity) {
-    if (slot < 0 || out == NULL) {
+static inline int Com_SeatCvarName(const char *family, int seat, char *out, size_t capacity) {
+    if (family == NULL || seat < 0 || out == NULL) {
         return COM_SEAT_ERR_RANGE;
     }
-    const int written = snprintf(out, capacity, "in_pak%d", slot + 1);
+    const int written = snprintf(out, capacity, "%s%u", family, (unsigned)seat + 1U);
     return (written > 0 && (size_t)written < capacity) ? COM_SEAT_OK : COM_SEAT_ERR_RANGE;
+}
+
+/** Gives the name of the Controller Pak cvar of a slot, as Com_SeatCvarName does for in_pak. */
+static inline int Com_PakCvarName(int slot, char *out, size_t capacity) {
+    return Com_SeatCvarName("in_pak", slot, out, capacity);
+}
+
+/**
+ * Finds the seat a cvar belongs to.
+ * @param family The name without its number.
+ * @param name The name of a cvar.
+ * @return The seat from 0, or -1 for a name that is not one of a seat of a match.
+ */
+static inline int Com_SeatOfCvar(const char *family, const char *name) {
+    const size_t length = strlen(family);
+    if (strncmp(name, family, length) != 0 || name[length] < '1' || name[length] > '9') {
+        return -1;
+    }
+    int number = 0;
+    for (const char *digit = name + length; *digit != '\0'; digit++) {
+        if (*digit < '0' || *digit > '9') {
+            return -1;
+        }
+        number = number * 10 + (*digit - '0');
+        if (number > COM_SEAT_MAX) {
+            return -1;
+        }
+    }
+    return number - 1;
 }
 
 /**

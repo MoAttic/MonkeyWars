@@ -11,6 +11,7 @@
 #include "audio/s_plugin.h"
 #include "check.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 
 enum { VOICES = 8 };
 
@@ -162,7 +163,7 @@ static void open_layer(void)
     started = 0;
     commands = 0;
     ring_full = false;
-    S_EventsAttach(&HOST);
+    CHECK(S_EventsAttach(&HOST, COM_SEAT_MAX) == MOTECH_OK);
     S_ListenerSet(0, ORIGIN, NORTH);
 }
 
@@ -397,7 +398,7 @@ static void check_own_shot(void)
     enum { SHOOTER = 100, OTHER = 200 };
     open_layer();
     S_ListenerBody(-1, SHOOTER);
-    S_ListenerBody(S_EVENT_PLAYERS, SHOOTER);
+    S_ListenerBody(COM_SEAT_MAX, SHOOTER);
     S_ListenerBody(0, SHOOTER);
 
     const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};

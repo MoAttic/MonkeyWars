@@ -8,11 +8,14 @@
 #include "sys_cvars.h"
 #include "qcommon/com_format.h"
 
-/** The cvars each domain owns. Every cvar of the table belongs to exactly one domain. */
-static const struct {
+/** A cvar, or the cvars of every seat by the name without the number, and the domain that owns it. */
+typedef struct Owner {
     const char *name;
     SysLiveDomain domain;
-} owners[] = {
+} Owner;
+
+/** The cvars each domain owns. Every cvar of the two tables belongs to exactly one domain. */
+static const Owner owners[] = {
     {SYS_CVAR_FULLSCREEN, SYS_LIVE_DISPLAY},
     {SYS_CVAR_WINDOW_WIDTH, SYS_LIVE_DISPLAY},
     {SYS_CVAR_WINDOW_HEIGHT, SYS_LIVE_DISPLAY},
@@ -37,29 +40,36 @@ static const struct {
     {"r_particles", SYS_LIVE_GRAPHICS},
     {"r_texAnimInterp", SYS_LIVE_GRAPHICS},
     {"r_fov", SYS_LIVE_GRAPHICS},
-    {"r_fov1", SYS_LIVE_GRAPHICS},
-    {"r_fov2", SYS_LIVE_GRAPHICS},
-    {"r_fov3", SYS_LIVE_GRAPHICS},
-    {"r_fov4", SYS_LIVE_GRAPHICS},
-    {"r_fov5", SYS_LIVE_GRAPHICS},
-    {"r_fov6", SYS_LIVE_GRAPHICS},
-    {"r_fov7", SYS_LIVE_GRAPHICS},
-    {"r_fov8", SYS_LIVE_GRAPHICS},
-    {"r_fov9", SYS_LIVE_GRAPHICS},
-    {"r_fov10", SYS_LIVE_GRAPHICS},
-    {"r_fov11", SYS_LIVE_GRAPHICS},
-    {"r_fov12", SYS_LIVE_GRAPHICS},
-    {"r_fov13", SYS_LIVE_GRAPHICS},
-    {"r_fov14", SYS_LIVE_GRAPHICS},
-    {"r_fov15", SYS_LIVE_GRAPHICS},
-    {"r_fov16", SYS_LIVE_GRAPHICS},
     {SYS_CVAR_RENDERER, SYS_LIVE_BACKEND},
     {SYS_CVAR_ADAPTER, SYS_LIVE_BACKEND},
     {SYS_CVAR_SMP, SYS_LIVE_THREADING},
     {SYS_CVAR_WORKER_THREADS, SYS_LIVE_THREADING},
     {SYS_CVAR_FS_GAME, SYS_LIVE_VFS_MODS},
 };
-enum { OWNER_COUNT = sizeof owners / sizeof *owners };
+static const Owner seat_owners[] = {{"r_fov", SYS_LIVE_GRAPHICS}};
+enum {
+    OWNER_COUNT = sizeof owners / sizeof *owners,
+    SEAT_OWNER_COUNT = sizeof seat_owners / sizeof *seat_owners,
+    OWNED_COUNT = OWNER_COUNT + SEAT_OWNER_COUNT * COM_SEAT_MAX
+};
+static_assert(OWNED_COUNT <= SYS_LIVE_CVARS, "the seam has room for every owned cvar");
+
+/**
+ * Names an owned cvar.
+ *
+ * @param index The cvar, below OWNED_COUNT. Those of the seats come last.
+ * @param name Receives the name.
+ * @return The domain that owns it.
+ */
+static SysLiveDomain owned_at(size_t index, char name[SYS_SEAT_CVAR_BYTES]) {
+    if (index < OWNER_COUNT) {
+        Com_Text(name, SYS_SEAT_CVAR_BYTES, "%s", owners[index].name);
+        return owners[index].domain;
+    }
+    const Owner *owner = &seat_owners[(index - OWNER_COUNT) / COM_SEAT_MAX];
+    Com_Text(name, SYS_SEAT_CVAR_BYTES, "%s%d", owner->name, (int)((index - OWNER_COUNT) % COM_SEAT_MAX) + 1);
+    return owner->domain;
+}
 
 /**
  * Names a domain.
@@ -86,21 +96,32 @@ bool SysLive_DomainOf(const char *name, SysLiveDomain *domain) {
             *domain = owners[i].domain;
             return true;
         }
+    for (size_t i = 0; name && domain && i < SEAT_OWNER_COUNT; ++i)
+        if (Com_SeatOfCvar(seat_owners[i].name, name) >= 0) {
+            *domain = seat_owners[i].domain;
+            return true;
+        }
     return false;
 }
 
 /**
  * Lists the cvars a domain owns.
  *
+ * @param cvars Registry that holds every domain cvar.
  * @param domain The domain.
- * @param names Receives the borrowed names.
+ * @param names Receives the names, which the registry keeps.
  * @return How many cvars the domain owns.
  */
-size_t SysLive_DomainCvars(SysLiveDomain domain, const char *names[SYS_LIVE_DOMAIN_CVARS]) {
+size_t SysLive_DomainCvars(const MoTechCvarRegistry *cvars, SysLiveDomain domain, const char *names[SYS_LIVE_DOMAIN_CVARS]) {
     size_t count = 0;
-    for (size_t i = 0; names && i < OWNER_COUNT; ++i)
-        if (owners[i].domain == domain && count < SYS_LIVE_DOMAIN_CVARS)
-            names[count++] = owners[i].name;
+    for (size_t i = 0; names && i < OWNED_COUNT; ++i) {
+        char name[SYS_SEAT_CVAR_BYTES];
+        if (owned_at(i, name) != domain)
+            continue;
+        const MoTechCvar *cvar = motech_cvar_find(cvars, name);
+        if (cvar && count < SYS_LIVE_DOMAIN_CVARS)
+            names[count++] = cvar->name;
+    }
     return count;
 }
 
@@ -112,7 +133,7 @@ size_t SysLive_DomainCvars(SysLiveDomain domain, const char *names[SYS_LIVE_DOMA
  */
 static void snapshot(SysLive *live, SysLiveDomain domain) {
     const char *names[SYS_LIVE_DOMAIN_CVARS];
-    const size_t count = SysLive_DomainCvars(domain, names);
+    const size_t count = SysLive_DomainCvars(live->cvars, domain, names);
     for (size_t i = 0; i < count; ++i) {
         const MoTechCvar *cvar = motech_cvar_find(live->cvars, names[i]);
         Com_Text(live->good[domain][i], SYS_LIVE_TEXT, "%s", cvar ? cvar->string : "");
@@ -129,7 +150,7 @@ static void snapshot(SysLive *live, SysLiveDomain domain) {
  */
 static const char *oversize(const MoTechCvarRegistry *cvars, SysLiveDomain domain) {
     const char *names[SYS_LIVE_DOMAIN_CVARS];
-    const size_t count = SysLive_DomainCvars(domain, names);
+    const size_t count = SysLive_DomainCvars(cvars, domain, names);
     for (size_t i = 0; i < count; ++i) {
         const MoTechCvar *cvar = motech_cvar_find(cvars, names[i]);
         if (cvar && strlen(cvar->string) >= SYS_LIVE_TEXT)
@@ -147,7 +168,7 @@ static const char *oversize(const MoTechCvarRegistry *cvars, SysLiveDomain domai
  */
 static bool restore(SysLive *live, SysLiveDomain domain) {
     const char *names[SYS_LIVE_DOMAIN_CVARS];
-    const size_t count = SysLive_DomainCvars(domain, names);
+    const size_t count = SysLive_DomainCvars(live->cvars, domain, names);
     bool ok = true;
     for (size_t i = 0; i < count; ++i) {
         if (motech_cvar_set(live->cvars, names[i], live->good[domain][i]) != MOTECH_OK) {
@@ -172,11 +193,16 @@ bool SysLive_Init(SysLive *live, MoTechCvarRegistry *cvars, SysLiveApplyFn apply
     if (!live || !cvars || !apply)
         return false;
     *live = (SysLive){.cvars = cvars, .apply = apply, .user = user};
-    for (size_t i = 0; i < OWNER_COUNT; ++i)
-        if (!motech_cvar_find(cvars, owners[i].name)) {
-            (void)fprintf(stderr, "live: %s is not registered\n", owners[i].name);
+    for (size_t i = 0; i < OWNED_COUNT; ++i) {
+        char name[SYS_SEAT_CVAR_BYTES];
+        const SysLiveDomain domain = owned_at(i, name);
+        const MoTechCvar *cvar = motech_cvar_find(cvars, name);
+        if (!cvar) {
+            (void)fprintf(stderr, "live: %s is not registered\n", name);
             return false;
         }
+        live->owned[live->owned_count++] = (SysLiveOwned){.cvar = cvar, .domain = domain};
+    }
     for (int domain = 0; domain < SYS_LIVE_DOMAIN_COUNT; ++domain) {
         const char *name = oversize(cvars, (SysLiveDomain)domain);
         if (name) {
@@ -186,8 +212,8 @@ bool SysLive_Init(SysLive *live, MoTechCvarRegistry *cvars, SysLiveApplyFn apply
     }
     for (int domain = 0; domain < SYS_LIVE_DOMAIN_COUNT; ++domain)
         snapshot(live, (SysLiveDomain)domain);
-    for (size_t i = 0; i < OWNER_COUNT; ++i)
-        motech_cvar_clear_modified(cvars, owners[i].name);
+    for (size_t i = 0; i < live->owned_count; ++i)
+        motech_cvar_clear_modified(cvars, live->owned[i].cvar->name);
     return true;
 }
 
@@ -208,7 +234,7 @@ bool SysLive_SetGood(SysLive *live, const char *name, const char *value) {
     if (!SysLive_DomainOf(name, &domain))
         return false;
     const char *names[SYS_LIVE_DOMAIN_CVARS];
-    const size_t count = SysLive_DomainCvars(domain, names);
+    const size_t count = SysLive_DomainCvars(live->cvars, domain, names);
     for (size_t i = 0; i < count; ++i) {
         if (!strcmp(names[i], name)) {
             Com_Text(live->good[domain][i], SYS_LIVE_TEXT, "%s", value);
@@ -249,11 +275,11 @@ bool SysLive_IsDirty(const SysLive *live, SysLiveDomain domain) {
 size_t SysLive_Collect(SysLive *live) {
     if (!live)
         return 0;
-    for (size_t i = 0; i < OWNER_COUNT; ++i) {
-        const MoTechCvar *cvar = motech_cvar_find(live->cvars, owners[i].name);
-        if (cvar && cvar->modified) {
-            live->dirty[owners[i].domain] = true;
-            motech_cvar_clear_modified(live->cvars, owners[i].name);
+    for (size_t i = 0; i < live->owned_count; ++i) {
+        const SysLiveOwned *owned = &live->owned[i];
+        if (owned->cvar->modified) {
+            live->dirty[owned->domain] = true;
+            motech_cvar_clear_modified(live->cvars, owned->cvar->name);
         }
     }
     size_t count = 0;

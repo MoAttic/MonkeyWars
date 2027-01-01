@@ -142,12 +142,14 @@ static bool wheel_turns(s32 fighter) {
     return shown && Menu_PlayerIsChoosing(fighter) && UI_SelectStateGet()->cursor[seat] == UI_SELECT_ID_CHARACTER_RANDOM;
 }
 
-/** Shows the next fighter on every question mark, one each authored frame as the cartridge does at its thirty a second, and
+/** Shows the next fighter on every question mark, thirty a second as the cartridge does, and
  * forgets the walk of a fighter whose cursor left. A faster build steps the pose of the fighter on show in between. */
 static void turn_wheels(void) {
+    static float seconds;
+    const bool due = Game_TimerStep(&seconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP));
     for (s32 player = 0; player < COM_SEAT_MAX; player++) {
         if (wheel_turns(player)) {
-            if (Game_AuthoredFrameDue()) {
+            if (due) {
                 Menu_RandomizeCharacterPreview(player);
             }
         } else {

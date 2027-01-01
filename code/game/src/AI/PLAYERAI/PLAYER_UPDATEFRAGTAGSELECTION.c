@@ -92,12 +92,13 @@ static s32 full_health(const SharedPlayer *player) {
 /* The monkey assignment icon (sprite 507) is a HUD element. The original cartridge drew it from inside this world
    update, which broke the 3D world span of the frame (a mid frame target seal on the native renderer, lost lighting
    state in Enhanced mode). The update now only queues the views that show the icon, one slot per view, and the HUD pass of
-   that view places and draws it through Player_DrawFragTagAssignmentIcon. A request is drawn for one authored frame, then
+   that view places and draws it through Player_DrawFragTagAssignmentIcon. A request is drawn for a thirtieth of a second, then
    dropped, so the icon keeps the cadence the update gave it at any tick rate. */
 #define FRAGTAG_ICON_SLOTS 8
 typedef struct FragTagIcon {
     GameplayCamera *view; /* null for a free slot */
     bool drawn;
+    float seconds; /* time since its first draw */
 } FragTagIcon;
 static FragTagIcon s_fragTagIcons[FRAGTAG_ICON_SLOTS];
 
@@ -131,7 +132,7 @@ static void FragTag_QueueAssignmentIcon(GameplayCamera *view) {
     }
 }
 
-/* HUD pass: draws the icon queued for this view and clears it once its authored frame is over. */
+/* HUD pass: draws the icon queued for this view and clears it once its time is over. */
 void Player_DrawFragTagAssignmentIcon(const void *view) {
     s32 i;
     for (i = 0; i < FRAGTAG_ICON_SLOTS; i++) {
@@ -139,7 +140,7 @@ void Player_DrawFragTagAssignmentIcon(const void *view) {
         if ((icon->view == 0) || (icon->view != view)) {
             continue;
         }
-        if (icon->drawn && Game_AuthoredFrameDue()) {
+        if (icon->drawn && Game_TimerStep(&icon->seconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
             *icon = (FragTagIcon){0};
             continue;
         }
@@ -315,7 +316,7 @@ static void FragTag_CountDownFlip(s8 *world) {
     g_gameSettings.counters.m_FragTagMode = 7;
 }
 
-/* Runs one stage of the round. The wheel and the flip count the calls, so it runs on authored frames alone. */
+/* Runs one stage of the round. The wheel and the flip count the calls, so it runs thirty times a second. */
 static void FragTag_RunStage(s8 *world, s32 eligible) {
     CGameStatus *rules = &g_gameSettings.counters;
 
@@ -352,6 +353,7 @@ static void FragTag_RunStage(s8 *world, s32 eligible) {
 }
 
 void Player_UpdateFragTagSelection(s8 *world) {
+    static float stageSeconds;
     if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
         return;
     }
@@ -362,7 +364,7 @@ void Player_UpdateFragTagSelection(s8 *world) {
         Playerai_EndRound(world);
         return;
     }
-    if (!Game_AuthoredFrameDue()) {
+    if (!Game_TimerStep(&stageSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
         return;
     }
     const s32 eligible = Playerai_CountEligiblePlayers((char *)world);

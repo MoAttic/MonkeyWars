@@ -51,9 +51,6 @@ extern void Player_SetAchievementFlag7(char *, s32);
 #define g_profileSlotEnabledFlags ((s8 *)(ProfileStorage() + 0xe))
 
 
-#include "COMMON/PROFILE_FIELDS.H"
-#define g_profileUnlockGroupFlags ((u8 *)(ProfileStorage() + 0x7d))
-
 extern void Random_SetSelectedStage(s32, s32);
 extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern s32 Control_IsControllerConnected(s32);
@@ -428,7 +425,27 @@ void Frontend_EnsureStatsProfile(void) {
     Player_InitializeProfileSlot(0);
 }
 
-/* Seats the first player for the One Player row of the main menu: controller mode 3, a fresh profile slot 0 that has every
+/* Counts the modes of the cartridge that are unlocked: 0, 1 for Time Trial, or 2 with Frag Fest. Unlock group bit 1 of any loaded
+ * profile shows Time Trial, bit 2 shows both, and the EXTRA MODES cheat counts as both. */
+int Frontend_UnlockedTrialModes(void) {
+    enum { GROUP_TIME_TRIAL = 1, GROUP_FRAG_FEST = 2, EXTRA_MODES = 0x20000000 };
+    int modes = (g_gameSettings.flags & EXTRA_MODES) != 0 ? 2 : 0;
+
+    for (int i = 0; i < IN_PLAYERS; i++) {
+        Profile *profile = &g_localPlayerProfiles[i];
+        if (profile->player < 0) {
+            continue;
+        }
+        if (Defs_TestBit(&profile->groupFlags, GROUP_FRAG_FEST)) {
+            modes = 2;
+        } else if (modes == 0 && Defs_TestBit(&profile->groupFlags, GROUP_TIME_TRIAL)) {
+            modes = 1;
+        }
+    }
+    return modes;
+}
+
+/* Seats the first player for Time Trial: controller mode 3, a fresh profile slot 0 that has every
  * achievement flag set on its first creation. */
 void Frontend_SeatOnePlayer(void) {
     Shared_PlayerSettingsRecord *status = g_gameSettings.playerSettings;
@@ -445,7 +462,7 @@ void Frontend_SeatOnePlayer(void) {
     g_gameSettings.controllerMode = 3;
 }
 
-/* Seats the first player for the Trial Catalog row of the main menu: controller mode 4 and no stage preset. */
+/* Seats the first player for Frag Fest: controller mode 4 and no stage preset. */
 void Frontend_SeatCatalogPlayer(void) {
     Shared_PlayerSettingsRecord *status = g_gameSettings.playerSettings;
 

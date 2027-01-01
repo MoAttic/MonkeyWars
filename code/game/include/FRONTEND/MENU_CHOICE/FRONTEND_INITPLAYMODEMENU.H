@@ -11,6 +11,7 @@ void Frontend_PrepareCustomGame(void);
 void Frontend_ResetPlayedLevels(void);
 void Frontend_SeatCatalogPlayer(void);
 void Frontend_SeatOnePlayer(void);
+int Frontend_UnlockedTrialModes(void);
 int Frontend_ShuffleQuickmatch(void);
 int Frontend_StartAttractDemo(void);
 void Frontend_StartNextQuickmatch(void);

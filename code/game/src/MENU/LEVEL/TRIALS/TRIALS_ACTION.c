@@ -17,9 +17,11 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "FRONTEND/RESULTS_MARKLINKEDTRIALSAVAILABLE.H"
 #include "MENU/PAUSELOADOUT.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
@@ -44,6 +46,7 @@ extern void Random_SetSelectedStage(s32 kind, s32 level);
 extern void Scene_CopyLevelName(Shared_World *world, s32 level, void *name, s32 capacity);
 extern s32 Defs_TestBit(void *bits, s32 index);
 extern void Defs_SetBitValue(u8 *bits, s32 index, s32 value);
+extern void *Scene_GetBlLevelData(Shared_World *world, s32 level);
 
 static_assert(TRIALS_LEVEL_COUNT == (int)TRIAL_CATALOGUE_COUNT, "the trial map shows every trial");
 
@@ -212,10 +215,30 @@ static int trials_quit(const MwuiAction *action) {
     return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }
 
+/**
+ * Puts the fighter a Frag Fest trial sets in the seat of its player, as the map of the cartridge does. Other play modes keep the
+ * fighter the player chose.
+ * @param trial The trial.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a trial with no level data.
+ */
+static int trials_set_fighter(int trial) {
+    enum { LEVEL_FIGHTER_BYTE = 4 }; /* in the level record */
+    if (g_gameSettings.controllerMode != TRIALS_PLAY_FRAG_FEST) {
+        return MOTECH_OK;
+    }
+    const u8 *level = Scene_GetBlLevelData(&g_world, trial);
+    if (level == nullptr) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    Fighter_Seat(&g_gameSettings.playerSettings[g_trialCatalogue.player], level[LEVEL_FIGHTER_BYTE]);
+    return MOTECH_OK;
+}
+
 /** Sets the match to the chosen trial. The play mode stays: it picks the preset of the two player trial. */
 static void trials_set_stage(void) {
     const struct ResultsOptionEntry *stage = &g_trialCatalogueStages[g_trialCatalogue.selection];
     Random_SetSelectedStage(stage->first, stage->second);
+    (void)trials_set_fighter(g_trialCatalogue.selection); /* the map showed this trial, so its level loads */
 }
 
 /**
@@ -374,13 +397,49 @@ static bool trials_leaves(const MwuiAction *action, int row) {
     return pressed || action->kind == MWUI_ACT_BACK;
 }
 
+/**
+ * Counts the entries the list shows: a locked mode of the cartridge has no row.
+ * @return How many.
+ */
+static int trials_listed(void) {
+    return TrialsCampaign_Count() - TRIALS_LOCKED_ENTRIES + Frontend_UnlockedTrialModes();
+}
+
+/**
+ * Enters Time Trial or Frag Fest for one player, as the main menu of the cartridge does: Time Trial at character select and Frag
+ * Fest, whose trials set the fighter, at the map.
+ * @param campaign The entry.
+ * @return MOTECH_OK or the refusal of the page.
+ */
+static int trials_enter_mode(const TrialsCampaign *campaign) {
+    UI_SelectTrial *trial = &UI_SelectStateGet()->trial;
+    trial->campaign = *campaign;
+    trial->count = (Headcount){.humans = 1};
+    for (size_t i = 0; i < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; i++) {
+        Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[i];
+        seat->enabled = 0;
+        seat->locked = 0;
+        seat->watched = 0;
+    }
+    if (campaign->play_mode == TRIALS_PLAY_TIME) {
+        Frontend_SeatOnePlayer();
+        return G_MenuOpenCharacterSelect();
+    }
+    Frontend_SeatCatalogPlayer();
+    return UI_ScreenOpen(TRIALS_OWNER_CATALOG);
+}
+
 int G_TrialsChoose(int place) {
-    if (TrialsCampaign_At(place) == nullptr) {
+    const TrialsCampaign *campaign = TrialsCampaign_At(place);
+    if (campaign == nullptr || place >= trials_listed()) {
         return MOTECH_ERR_NOT_FOUND;
     }
     trials_place = place;
     const int closed = UI_ScreenClose(TRIALS_OWNER_SUBMENU);
-    return closed != MOTECH_OK ? closed : G_PlayerFlowOpen(PLAYER_FLOW_TRIAL);
+    if (closed != MOTECH_OK) {
+        return closed;
+    }
+    return campaign->play_mode != 0 ? trials_enter_mode(campaign) : G_PlayerFlowOpen(PLAYER_FLOW_TRIAL);
 }
 
 /**
@@ -395,7 +454,7 @@ static int trials_list(const MwuiAction *action) {
     }
     if (action->kind == MWUI_ACT_FOCUS) {
         /* A long list turns with the cursor. */
-        return TrialsCampaign_Count() > TRIALS_LIST_ROWS ? UI_ScreenRefresh(TRIALS_OWNER_SUBMENU) : MOTECH_OK;
+        return trials_listed() > TRIALS_LIST_ROWS ? UI_ScreenRefresh(TRIALS_OWNER_SUBMENU) : MOTECH_OK;
     }
     if (!accept) {
         return MOTECH_OK;
@@ -412,7 +471,7 @@ int G_TrialsList(TrialsList *list) {
     if (!list) {
         return MOTECH_ERR_INVALID;
     }
-    *list = (TrialsList){.count = TrialsCampaign_Count(), .place = trials_place};
+    *list = (TrialsList){.count = trials_listed(), .place = trials_place};
     return MOTECH_OK;
 }
 
@@ -432,7 +491,7 @@ const char *G_TrialsListTitle(int place) {
 
 bool G_TrialsListDisabled(int place) {
     const TrialsCampaign *campaign = TrialsCampaign_At(place);
-    return campaign == nullptr || campaign->disabled;
+    return campaign == nullptr || campaign->disabled || place >= trials_listed();
 }
 
 TrialsNotice G_TrialsNotice(void) {
@@ -568,6 +627,10 @@ int G_TrialsCatalog(TrialsCatalog *catalog) {
         else
             catalog->stage[i] = drawn[i] ? TRIAL_STAGE_SHUT : TRIAL_STAGE_HIDDEN;
         catalog->next[i] = (TrialNeighbours){next[STAGE_RIGHT], next[STAGE_LEFT], next[STAGE_UP], next[STAGE_DOWN]};
+    }
+    const int fighter = trials_set_fighter(map->selection);
+    if (fighter != MOTECH_OK) {
+        return fighter;
     }
     int seats[MENU_TRIAL_FIGHTERS];
     const int seated = Menu_TrialSeats(seats);

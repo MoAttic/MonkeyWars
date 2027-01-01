@@ -397,6 +397,27 @@ void Frontend_StartQuickmatchPlayers(int humans, int bots) {
 
 /* ---- the title slice beside screen 9's CONTINUE ------------------------------------------------------------------ */
 
+/* Time Trial and Frag Fest stay locked here, so nothing enters them. */
+int Frontend_UnlockedTrialModes(void);
+int Frontend_UnlockedTrialModes(void) {
+    return 0;
+}
+void Frontend_SeatOnePlayer(void);
+void Frontend_SeatOnePlayer(void) {
+    Test_Check(false, "no locked mode is entered");
+}
+void Frontend_SeatCatalogPlayer(void);
+void Frontend_SeatCatalogPlayer(void) {
+    Test_Check(false, "no locked mode is entered");
+}
+void *Scene_GetBlLevelData(void *world, s32 level);
+void *Scene_GetBlLevelData(void *world, s32 level) {
+    (void)world;
+    (void)level;
+    Test_Check(false, "no Frag Fest map is read");
+    return nullptr;
+}
+
 /* The other rows of the title slice, which no test here presses. */
 void Frontend_EnsureStatsProfile(void);
 void Frontend_EnsureStatsProfile(void) {

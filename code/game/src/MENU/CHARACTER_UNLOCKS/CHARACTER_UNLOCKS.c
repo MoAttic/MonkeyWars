@@ -540,9 +540,8 @@ static constexpr u8 SELECT_MODE_ONE_PLAYER_TRIAL = 1;
 static constexpr u8 SELECT_MODE_TWO_PLAYER_TRIAL = 2;
 
 bool Menu_InTrial(void) {
-    return g_gameSettings.controllerMode == SELECT_MODE_ONE_PLAYER_TRIAL ||
-           g_gameSettings.controllerMode == SELECT_MODE_TWO_PLAYER_TRIAL ||
-           g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+    const u8 mode = g_gameSettings.controllerMode;
+    return (mode >= SELECT_MODE_ONE_PLAYER_TRIAL && mode <= TRIALS_PLAY_FRAG_FEST) || mode == PLAY_MODE_TRIALS_GRAPH;
 }
 
 /**

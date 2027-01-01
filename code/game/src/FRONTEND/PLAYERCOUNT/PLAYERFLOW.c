@@ -9,6 +9,7 @@
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
 #include "motech/status.h"
+#include "trials/trials_campaign.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/ui_scene.h"
@@ -101,10 +102,14 @@ int G_PlayerFlowBeforeMaps(void) {
 }
 
 /**
- * Opens the page before character select again: the map page of Create Match, or Player Select of a Trial.
+ * Opens the page before character select again: the map page of Create Match, the list of the Trials for Time Trial, or Player
+ * Select of another Trial.
  * @return MOTECH_OK or the refusal of the page.
  */
 int G_PlayerFlowBeforeFighters(void) {
+    if (g_gameSettings.controllerMode == TRIALS_PLAY_TIME) {
+        return UI_ScreenOpen(TRIALS_OWNER_SUBMENU);
+    }
     return mode_in_force() == PLAYER_FLOW_MATCH ? UI_ScreenOpen(MATCH_SCREEN_MAPS) : G_PlayerFlowProfiles();
 }
 

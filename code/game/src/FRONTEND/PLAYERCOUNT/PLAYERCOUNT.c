@@ -26,7 +26,7 @@
 extern void Frontend_PrepareCustomGame(void);
 
 /** The play modes of the game settings that choose characters. */
-enum { PLAY_MODE_CUSTOM = 0, PLAY_MODE_ONE_PLAYER_TRIAL = 1, PLAY_MODE_TWO_PLAYER_TRIAL = 2, PLAY_MODE_GAUNTLET = 3 };
+enum { PLAY_MODE_CUSTOM = 0, PLAY_MODE_ONE_PLAYER_TRIAL = 1, PLAY_MODE_TWO_PLAYER_TRIAL = 2, PLAY_MODE_TIME_TRIAL = 3 };
 
 /**
  * Counts the fighters of the play mode in force that no join request holds: the people, and the bot of a Trial.
@@ -37,7 +37,7 @@ static int mode_players(void) {
     case PLAY_MODE_CUSTOM:
         return Match_StateGet()->count.humans;
     case PLAY_MODE_ONE_PLAYER_TRIAL:
-    case PLAY_MODE_GAUNTLET:
+    case PLAY_MODE_TIME_TRIAL:
         return 1;
     case PLAY_MODE_TWO_PLAYER_TRIAL:
         return 2;

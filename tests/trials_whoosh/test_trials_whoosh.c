@@ -24,8 +24,10 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "FRONTEND/MENU_CHOICE/FRONTEND_INITPLAYMODEMENU.H"
 #include "FRONTEND/RESULTSOPTIONSSCREEN.H"
 #include "MENU/PAUSELOADOUT.H"
+#include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_FLOW.H"
@@ -150,6 +152,29 @@ int G_PauseStartTrial(void) {
 int G_PlayerFlowOpen(PlayerFlowMode mode) {
     assert(mode == PLAYER_FLOW_TRIAL);
     return UI_ScreenOpen(HEADCOUNT_SCREEN);
+}
+
+/* Time Trial and Frag Fest stay locked here, so nothing enters them. */
+int Frontend_UnlockedTrialModes(void) {
+    return 0;
+}
+void Frontend_SeatOnePlayer(void) {
+    assert(false);
+}
+void Frontend_SeatCatalogPlayer(void) {
+    assert(false);
+}
+void *Scene_GetBlLevelData(Shared_World *world, s32 level);
+void *Scene_GetBlLevelData(Shared_World *world, s32 level) {
+    (void)world;
+    (void)level;
+    assert(false);
+    return nullptr;
+}
+void Fighter_Seat(Shared_PlayerSettingsRecord *record, int number) {
+    (void)record;
+    (void)number;
+    assert(false);
 }
 
 /* The recording screen registry. */

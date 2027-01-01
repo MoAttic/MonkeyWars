@@ -82,8 +82,9 @@ static void clear_fill(void) {
     }
 }
 
-/** The starters, by the corner that opens on each: Turok, the Mantid Drone, the Elite Guard and Adon. They stand around the question mark
- * and are open in every play mode, so no seat opens on a character it may not choose. */
+/** The starters, by the corner that opens on each: Turok, the Mantid Drone, the Elite Guard and
+ * Adon. They stand around the question mark and are open in every play mode, so no seat opens on a
+ * character it may not choose. */
 static const s32 k_starters[SELECT_CORNERS] = {0, 1, 7, 5};
 
 /**
@@ -566,7 +567,8 @@ static bool offers_as_match(void) {
 }
 
 /**
- * Works out which of the seventeen characters are open in the current trial kind: the starters and those the profiles unlocked.
+ * Works out which of the seventeen characters are open in the current trial kind: the starters and
+ * those the profiles unlocked.
  * @param bits Receives one bit per roster row.
  */
 static void character_unlock_bits(u8 bits[4]) {

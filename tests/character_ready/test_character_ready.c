@@ -2339,8 +2339,8 @@ static void check_hostile_actions(void) {
                "back releases both pages");
 }
 
-/** A pack character that does not load is hidden at the confirm, its player goes to the starter of its corner and no
- * bot can take it. The cast fake keeps it hidden, so this check runs last. */
+/** A pack character that does not load is hidden at the confirm, its player goes to the starter of
+ * its corner and no bot can take it. The cast fake keeps it hidden, so this check runs last. */
 static void check_broken_character(void) {
     open_characters(1);
     Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && !shown(UI_SELECT_OWNER_CHARACTER)->pack_hidden(0),
@@ -2350,9 +2350,11 @@ static void check_broken_character(void) {
                    UI_ScreenTop(UI_LAYER_MENU) == UI_SELECT_OWNER_CHARACTER,
                "the confirm of a broken character leaves the page open");
     const UI_SelectState *state = shown(UI_SELECT_OWNER_CHARACTER);
-    Test_Check(state->pack_hidden(0) && state->named == -1 && state->seat[0].choosing && state->seat[0].cell == ROW_FIRST,
+    Test_Check(state->pack_hidden(0) && state->named == -1 && state->seat[0].choosing &&
+                   state->seat[0].cell == ROW_FIRST,
                "it is hidden and its player stands on the starter of its corner");
-    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK && stands_on(0, ROW_FIRST),
+    Test_Check(act(MWUI_ACT_FOCUS, UI_SELECT_ID_PACK_CELL, 0) == MOTECH_OK &&
+                   stands_on(0, ROW_FIRST),
                "a cursor cannot choose it again");
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");
 

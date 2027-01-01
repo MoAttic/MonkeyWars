@@ -80,7 +80,8 @@ static bool character_open(int character) {
     return false;
 }
 
-/** The starters are open to a new profile and to an empty seat in every play mode, and nobody else is. */
+/** The starters are open to a new profile and to an empty seat in every play mode, and nobody else
+ * is. */
 static void check_starters(void) {
     static const int starters[] = {0, 1, 5, 7};
     static const u8 modes[] = {MODE_MATCH, MODE_ONE_PLAYER, MODE_TWO_PLAYER};
@@ -98,7 +99,8 @@ static void check_starters(void) {
         }
     }
     for (int seat = 0; seat < STARTERS; seat++) {
-        Test_Check(character_open(Menu_FirstFighter(seat)), "a seat opens on a character it may choose");
+        Test_Check(character_open(Menu_FirstFighter(seat)),
+                   "a seat opens on a character it may choose");
     }
 }
 
@@ -136,7 +138,8 @@ static void check_characters(void) {
     Test_Check(count_open() == STARTERS, "an empty seat unlocks no character beside the starters");
     Fixture_Option("g_unlockAllWeapons", true);
     Fixture_Option("g_unlockAllTrials", true);
-    Test_Check(count_open() == STARTERS, "the switches of the weapons and the trials unlock no character");
+    Test_Check(count_open() == STARTERS,
+               "the switches of the weapons and the trials unlock no character");
     Fixture_Options(false, false);
     Fixture_Option("g_unlockAllCharacters", true);
     Test_Check(count_open() == ROSTER - 4,

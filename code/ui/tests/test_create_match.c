@@ -2155,8 +2155,9 @@ static MwuiRect square_at(int id, float w, float h) {
 }
 
 /**
- * The starters stand around the question mark in every shape of window: Turok above, the Mantid Drone left, Adon right and the Elite
- * Guard below. Every other character has its own square once it is open, the Mantid Mites right of and two below the question mark.
+ * The starters stand around the question mark in every shape of window: Turok above, the Mantid
+ * Drone left, Adon right and the Elite Guard below. Every other character has its own square once
+ * it is open, the Mantid Mites right of and two below the question mark.
  * @param assets The assets.
  */
 static void check_starter_squares(const UI_Assets *assets) {
@@ -2165,7 +2166,8 @@ static void check_starter_squares(const UI_Assets *assets) {
         int character, column, row; /* from the question mark */
     } places[] = {{TUROK, 0, -1}, {DRONE, -1, 0}, {ADON, 1, 0}, {GUARD, 0, 1}, {MITES, 1, 2}};
     enum { PLACES = sizeof places / sizeof places[0], STARTERS = PLACES - 1 };
-    static const float sizes[][2] = {{1440, 1080}, {1920, 1080}, {2400, 1080}}; /* 4:3, 16:9 and 20:9 */
+    static const float sizes[][2] = {
+        {1440, 1080}, {1920, 1080}, {2400, 1080}}; /* 4:3, 16:9 and 20:9 */
     for (int every = 0; every < 2; every++) {
         const int count = every ? PLACES : STARTERS;
         cast_game(0);
@@ -2179,15 +2181,19 @@ static void check_starter_squares(const UI_Assets *assets) {
         for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
             const float w = sizes[s][0], h = sizes[s][1], step = h / 222.0f * 34.0f;
             show_at(assets, w, h);
-            Test_Check(on_screen(UI_SELECT_ID_CHARACTER_CELL + MITES) == (every != 0), "the Mantid Mites are earned");
+            Test_Check(on_screen(UI_SELECT_ID_CHARACTER_CELL + MITES) == (every != 0),
+                       "the Mantid Mites are earned");
             const MwuiRect middle = square_at(UI_SELECT_ID_CHARACTER_RANDOM, w, h);
             for (int i = 0; i < count; i++) {
                 const float x = step * (float)places[i].column, y = step * (float)places[i].row;
                 const MwuiRect want = {middle.x0 + x, middle.y0 + y, middle.x1 + x, middle.y1 + y};
-                Test_Check(same_box(square_at(UI_SELECT_ID_CHARACTER_CELL + places[i].character, w, h), want, 1.0f),
-                           "the character stands in its own square");
+                Test_Check(
+                    same_box(square_at(UI_SELECT_ID_CHARACTER_CELL + places[i].character, w, h),
+                             want, 1.0f),
+                    "the character stands in its own square");
             }
-            Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") && shows("0036") == (every != 0),
+            Test_Check(shows("0035") && shows("0022") && shows("0032") && shows("0027") &&
+                           shows("0036") == (every != 0),
                        "with its portrait");
         }
     }

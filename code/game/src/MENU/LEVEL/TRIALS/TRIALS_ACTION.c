@@ -2,7 +2,7 @@
 /**
  * @module Holds the trial map and answers the actions of the trial map, its quit question, the list, the players and the notice
  * of the Trials and the Badges screen. Every move between these screens is a plain open and close with no sound: only the match start of
- * another slice (G_PauseOpenMatchup) whooshes.
+ * another slice (G_PauseOpenMatchup and G_PauseStartTrial) whooshes.
  */
 #include <ctype.h>
 #include <stdint.h>
@@ -165,7 +165,7 @@ static int trials_pads(void) {
 
 /**
  * Opens the Options page over the map, on the glass of the steel console with the fighters as they stand beside the map: one with its
- * loadout on the mission tree, as wide as the window in The Netherscape, and two in one window. The cursor of the map stands on the same trial when the page
+ * loadout on the mission tree, as wide as the window in The Netherscape, and two with a window each. The cursor of the map stands on the same trial when the page
  * closes.
  * @return MOTECH_OK or the refusal of the Options page, which leaves the tree as it was.
  */
@@ -212,15 +212,24 @@ static int trials_quit(const MwuiAction *action) {
     return action->kind == MWUI_ACT_FOCUS || action->kind == MWUI_ACT_NONE ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
 }
 
-/**
- * Goes on to the matchup of the chosen trial.
- * @return MOTECH_OK or the refusal of its screen.
- */
-static int trials_start(void) {
+/** Sets the match to the chosen trial. The play mode stays: it picks the preset of the two player trial. */
+static void trials_set_stage(void) {
     const struct ResultsOptionEntry *stage = &g_trialCatalogueStages[g_trialCatalogue.selection];
-    /* The play mode stays: it picks the preset of the two player trial. */
     Random_SetSelectedStage(stage->first, stage->second);
-    return G_PauseOpenMatchup(); /* over the map, so back from it is the map again */
+}
+
+/**
+ * Goes on from a trial that was tapped: to its matchup over the map, or on a map of two to the drawer, which asks about its match.
+ * @param owner The page of the tree.
+ * @return MOTECH_OK or the refusal of a page.
+ */
+static int trials_choose_stage(int owner) {
+    if (Menu_TrialPair()) {
+        TrialDrawer_Show(TRIAL_DRAWER_MATCH);
+        return UI_ScreenRefresh(owner);
+    }
+    trials_set_stage();
+    return G_PauseOpenMatchup();
 }
 
 /**
@@ -252,8 +261,53 @@ static int trials_back(int owner, bool run) {
 }
 
 /**
- * Answers the mission tree. A step and the pointer move the cursor to a stage, which the preview then shows, and a tap on a stage goes on to
- * its matchup. Back asks whether to leave. Back on the map of a run slides the drawer in, and with none out it leads to the list, for the run
+ * Answers a row of the drawer that asks about a match: ENTER MATCH starts it, and GO BACK slides the drawer in and starts nothing.
+ * @param owner The page of the map.
+ * @param run Whether it is the map of a run.
+ * @param action What was done to ENTER MATCH or GO BACK.
+ * @return MOTECH_OK or the first failing status.
+ */
+static int trials_answer(int owner, bool run, const MwuiAction *action) {
+    if (action->kind != MWUI_ACT_ACTIVATE) {
+        return MOTECH_OK;
+    }
+    if (action->id == TRIALS_ID_GO_BACK) {
+        TrialDrawer_Hide();
+        return UI_ScreenRefresh(owner);
+    }
+    if (run) {
+        return TrialsFlow_StartRoom();
+    }
+    trials_set_stage();
+    return G_PauseStartTrial();
+}
+
+/**
+ * Answers a stage of the mission tree. A step and the pointer move the cursor to it, and a tap chooses it. While the drawer asks about a match
+ * only a tap chooses another stage, and a cursor that got out of the drawer goes back to it.
+ * @param owner The page of the tree.
+ * @param action Solved menu action.
+ * @return As trials_catalog.
+ */
+static int trials_stage(int owner, const MwuiAction *action) {
+    const int trial = action->id - TRIALS_ID_LEVEL_FIRST;
+    const bool tapped = action->kind == MWUI_ACT_ACTIVATE;
+    if (trial < 0 || trial >= TRIALS_LEVEL_COUNT) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    if (!Defs_TestBit(g_trialCatalogue.owned, trial)) {
+        return MOTECH_ERR_INVALID;
+    }
+    if (!tapped && TrialDrawer_Asks()) {
+        return UI_ScreenRefresh(owner);
+    }
+    const int picked = trials_pick(owner, trial);
+    return picked == MOTECH_OK && tapped ? trials_choose_stage(owner) : picked;
+}
+
+/**
+ * Answers the mission tree. A step and the pointer move the cursor to a stage, and a tap on a stage goes on to its matchup, or with two fighters
+ * slides the drawer out, which asks about its match. Back slides a drawer in and else asks whether to leave. Back on the map of a run leads to the list, for the run
  * is kept. The strap of the tree and the list of a run open the options.
  * @param owner The page of the tree.
  * @param action Solved menu action.
@@ -267,21 +321,16 @@ static int trials_catalog(int owner, const MwuiAction *action) {
     if (action->id == TRIALS_ID_OPTIONS) {
         return action->kind == MWUI_ACT_ACTIVATE ? trials_options() : MOTECH_OK;
     }
+    if (action->id == TRIALS_ID_ENTER || action->id == TRIALS_ID_GO_BACK) {
+        return trials_answer(owner, run, action);
+    }
     if (run) {
         return TrialsFlow_MapAction(action);
     }
     if (action->kind != MWUI_ACT_ACTIVATE && action->kind != MWUI_ACT_FOCUS) {
         return MOTECH_OK;
     }
-    if (action->id < TRIALS_ID_LEVEL_FIRST || action->id >= TRIALS_ID_LEVEL_FIRST + TRIALS_LEVEL_COUNT) {
-        return MOTECH_ERR_NOT_FOUND;
-    }
-    const int trial = action->id - TRIALS_ID_LEVEL_FIRST;
-    if (!Defs_TestBit(g_trialCatalogue.owned, trial)) {
-        return MOTECH_ERR_INVALID;
-    }
-    const int picked = trials_pick(owner, trial);
-    return picked == MOTECH_OK && action->kind == MWUI_ACT_ACTIVATE ? trials_start() : picked;
+    return trials_stage(owner, action);
 }
 
 /**

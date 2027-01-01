@@ -1405,9 +1405,7 @@ static BayView tree_window(int corner) {
     const bool second = Rack_CornerOf(corner).lower;
     switch (s_state.bays) {
     case UI_SELECT_BAYS_WIDE:
-        return BayView_Console((MwuiCells)CONSOLE_BAY_WIDE, s_state.narrow_bays, false);
-    case UI_SELECT_BAYS_SHARED:
-        return BayView_Console(second ? (MwuiCells)CONSOLE_BAY_SHARED_SECOND : (MwuiCells)CONSOLE_BAY_SHARED, s_state.narrow_bays, false);
+        return BayView_Console(second ? (MwuiCells)CONSOLE_BAY_WIDE_SECOND : (MwuiCells)CONSOLE_BAY_WIDE, s_state.narrow_bays, false);
     case UI_SELECT_BAYS_MATCHUP:
         return Matchup_FighterView(corner);
     case UI_SELECT_BAYS_RACKED:

@@ -523,17 +523,26 @@ static bool map_page(int top) {
 }
 
 /** Names the square the arena shows in: the preview of a map of the Trials or of Create Match (map_preview.h), the middle of a matchup, the
- * lower bay of the options over a map and over a match, or the bay of the match options, which has no rack. */
+ * lower bay of the options over a map and over a match, or the bay of the match options, which has no rack. Two fighters of a Trial have both
+ * bays, so their arena is the one of the drawer, and it stays behind the glass there while the options are over the map. */
 static int arena_square(void) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     if (s_view_trial && matchup_up()) {
         return TRIALS_ID_VIEW_MATCHUP;
+    }
+    if (s_view_trial && Menu_TrialPair()) {
+        return MAP_PREVIEW_DRAWER_VIEW;
     }
     const bool trial_map = s_view_trial && map_page(top);
     if (trial_map || top == MATCH_SCREEN_MAPS) {
         return MAP_PREVIEW_VIEW;
     }
     return s_view_trial || s_flight.camera != nullptr ? TRIALS_ID_VIEW_LOWER : MATCH_VIEW_ARENA;
+}
+
+/** Tells whether the arena has to wait for the drawer of a map of two fighters, which shows it only while it stands with a match. */
+static bool behind_drawer(void) {
+    return s_view_trial && Menu_TrialPair() && map_page(UI_ScreenTop(UI_LAYER_MENU)) && !TrialDrawer_ShowsArena();
 }
 
 /** Puts the arena view over its square. The camera takes its box on the reference screen the target stretches. */
@@ -577,6 +586,16 @@ static void follow_window(void) {
     }
 }
 
+/** Shuts and opens the glass over the arena as the drawer before it moves. */
+static void follow_drawer(void) {
+    static bool s_behind;
+    const bool behind = behind_drawer();
+    if (s_view_open && behind != s_behind) {
+        s_behind = behind;
+        UI_SceneArenaWaits(behind || s_arena_bay.phase != MOTECH_BAY_LIVE);
+    }
+}
+
 void Menu_StepTrialDrawer(double seconds) {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     uint32_t target_w = 0, target_h = 0;
@@ -598,6 +617,7 @@ void Menu_StepTrialDrawer(double seconds) {
             G_Fatal("the map does not build again: %s", motech_status_name(status));
         }
     }
+    follow_drawer();
 }
 
 /**
@@ -616,7 +636,7 @@ static void step_arena_bay(int level, bool ready) {
     }
     const bool stands = s_arena_bay.phase == MOTECH_BAY_LIVE;
     if (level < 0 || stands != stood) {
-        UI_SceneArenaWaits(!stands);
+        UI_SceneArenaWaits(!stands || behind_drawer());
     }
 }
 
@@ -785,7 +805,7 @@ static void show_career(void) {
 /**
  * Finds who stands beside a map of the Trials and where.
  * @param seats Receives the seat of each corner, nullptr for an empty one.
- * @return Where the bays are. Two fighters share the upper window, and the second has the place of the lower corner.
+ * @return Where the bays are. A fighter with no rack fills its window, and the second of two has the lower one.
  */
 static UI_SelectBays map_fighters(const Shared_PlayerSettingsRecord *seats[BAY_CORNERS]) {
     static const PreviewBaySeat corners[MENU_TRIAL_FIGHTERS] = {PREVIEW_BAY_UPPER, PREVIEW_BAY_LOWER};
@@ -794,10 +814,8 @@ static UI_SelectBays map_fighters(const Shared_PlayerSettingsRecord *seats[BAY_C
     for (int i = 0; i < seated; i++) {
         seats[corners[i]] = &g_gameSettings.playerSettings[taken[i]];
     }
-    if (Menu_TrialPair()) {
-        return UI_SELECT_BAYS_SHARED;
-    }
-    return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH ? UI_SELECT_BAYS_WIDE : UI_SELECT_BAYS_RACKED;
+    const bool plain = Menu_TrialPair() || g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+    return plain ? UI_SELECT_BAYS_WIDE : UI_SELECT_BAYS_RACKED;
 }
 
 /** Shows the fighter of CAREER STATS, those beside a map of the Trials, or those who meet in a matchup. */

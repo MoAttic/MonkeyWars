@@ -114,13 +114,18 @@ int TrialsFlow_Level(void);
 const char *TrialsFlow_Theme(void);
 
 /**
- * Answers the map of a run. The cursor moves to a room, and a step up past the last one or the wheel peeks. A tap on a room slides the
- * drawer out and shows it there, and a tap on the room the drawer shows, or on the drawer, leads to the notice of its match. The
- * weapon chooser and the items open from their own buttons alone.
+ * Answers the map of a run. The cursor moves to a room, and a step up past the last one or the wheel peeks. A tap on a room leads to its
+ * matchup, or with two fighters to the drawer, which asks about its match. The weapon chooser and the items open from their own buttons alone.
  * @param action The action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the map does not own, or a refusal.
  */
 int TrialsFlow_MapAction(const MwuiAction *action);
+
+/**
+ * Keeps the run and starts the match of the room under the cursor from the map, as ENTER MATCH in the drawer of two fighters does.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND with no room under the cursor, or the refusal of the start.
+ */
+int TrialsFlow_StartRoom(void);
 
 /**
  * Reads the pictures of the guns a player of the run carries into the next match. The record of the seat is armed only as that

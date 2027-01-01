@@ -20,7 +20,12 @@ static const MwuiCells k_windows[SIDE_WINDOWS] = {[SIDE_WINDOW_UPPER] = SIDE_WIN
                                                   [SIDE_WINDOW_LOWER] = SIDE_WINDOW_LOWER_CELLS,
                                                   [SIDE_WINDOW_RIGHT_UPPER] = SIDE_WINDOW_RIGHT_UPPER_CELLS,
                                                   [SIDE_WINDOW_RIGHT_LOWER] = SIDE_WINDOW_RIGHT_LOWER_CELLS,
-                                                  [SIDE_WINDOW_PREVIEW] = CONSOLE_BAY_PREVIEW};
+                                                  [SIDE_WINDOW_PREVIEW] = CONSOLE_BAY_PREVIEW,
+                                                  [SIDE_WINDOW_RIGHT_PREVIEW] = CONSOLE_BAY_DRAWER_PREVIEW};
+
+MwuiCells SideWindow_Box(SideWindow window) {
+    return k_windows[window];
+}
 
 MwuiCells SideWindow_Room(SideWindow window) {
     const MwuiCells at = k_windows[window];

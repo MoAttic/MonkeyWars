@@ -27,7 +27,7 @@ enum {
     TRIALS_OWNER_NOTICE = 20021,
     TRIALS_OWNER_QUIT = 20047,
     TRIALS_OWNER_INTRO = 20057, /* the intro of a new climb of The Netherscape */
-    TRIALS_OWNER_MATCHUP = 20058 /* who meets whom, before the match of a Trial (trial_matchup.h) */
+    TRIALS_OWNER_MATCHUP = 20058 /* who meets whom, before the match of a Trial of one fighter (trial_matchup.h) */
 };
 
 /** The counts of the cartridge the pages of HONORS read for one player. */
@@ -56,8 +56,8 @@ enum {
     TRIALS_ID_BACK = 1,
     TRIALS_ID_OK = 4,
     TRIALS_ID_VIEW_UPPER = 6, /* the upper bay: the fighter of the first player */
-    TRIALS_ID_VIEW_SECOND = 5, /* the fighter of the second player, who shares that bay */
-    TRIALS_ID_VIEW_LOWER = 7, /* the lower bay, where the options over a map show its arena */
+    TRIALS_ID_VIEW_SECOND = 5, /* the lower bay of a map of two: the fighter of the second player */
+    TRIALS_ID_VIEW_LOWER = 7, /* the lower bay, where the options over a map of one show its arena */
     TRIALS_ID_OPTIONS = 8,    /* the strap of the mission tree or a row in the drawer of a run, which opens the options over the map */
     TRIALS_ID_YES = 9,        /* leaves the tree for the main menu */
     TRIALS_ID_NO = 10,        /* stays on the tree */
@@ -66,6 +66,8 @@ enum {
     TRIALS_ID_CONSOLE = 15,   /* the steel that takes the pointer from what lies under it and does nothing */
     TRIALS_ID_PULL = 16,      /* the strap of a run: slides the drawer out and in */
     TRIALS_ID_VIEW_MATCHUP = 18, /* the window on the arena between the two consoles of the matchup */
+    TRIALS_ID_ENTER = 19,     /* in the drawer of a map of two: starts the match of the chosen stage */
+    TRIALS_ID_GO_BACK = 20,   /* under it: slides the drawer in, and the map stands as before */
     TRIALS_ID_LEVEL_FIRST = 100,
     TRIALS_ID_LIST_FIRST = 1000, /* plus the place in the list of the Trials */
     TRIALS_ID_PEEK_UP = 2000,    /* the map of a run: a step up past the last open room moves the camera */
@@ -125,7 +127,7 @@ typedef struct TrialsCatalog {
     TrialStage stage[TRIALS_LEVEL_COUNT];
     TrialNeighbours next[TRIALS_LEVEL_COUNT];
     int focus;                            /* the trial the cursor starts on, always an open one */
-    int fighters;                         /* 1, or 2 who share the upper bay. The lower one shows the stage under the cursor */
+    int fighters;                         /* 1, with the stage under the cursor in the lower bay, or 2 with a bay each */
     ConsoleLoadout loadout;               /* the rack of one fighter on the mission tree. Two have none, and neither has one of a run */
 } TrialsCatalog;
 

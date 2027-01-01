@@ -33,7 +33,7 @@ int Menu_TrialLoadout(int player, int *weapons_out, int max_weapons);
 enum { MENU_TRIAL_FIGHTERS = 2 };
 
 /**
- * Tells whether the trial in play is one for two, whose fighters share the upper bay of its console.
+ * Tells whether the trial in play is one for two, whose fighters have a bay of its console each, and whose map asks about a match in its drawer.
  * @return True in a two player trial and in a run for two.
  */
 static inline bool Menu_TrialPair(void) {

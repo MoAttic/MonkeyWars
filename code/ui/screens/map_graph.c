@@ -205,7 +205,8 @@ static void add_row(Drawing *draw, const MapPlace *place) {
         return;
     }
     const float y = scrolls ? fminf(fmaxf(place->at.y, pane->top), pane->bottom) : place->at.y;
-    const MwuiPress press = draw->map->hovers ? MWUI_PRESS_FOCUSES : MWUI_PRESS_PICKS;
+    const MwuiPress moves = draw->map->hovers ? MWUI_PRESS_FOCUSES : MWUI_PRESS_PICKS;
+    const MwuiPress press = draw->map->marks ? MWUI_PRESS_KEEPS : moves;
     WirePen_Put(&draw->pen, (MwuiNode){.kind = MWUI_BUTTON, .id = place->row, .bare = 1, .wheels = draw->map->wheels, .press = press,
                          .step = place->step, .cells = shown ? box_of(draw, place) : (MwuiCells){place->at.x, y, 0.0f, 0.0f}});
 }

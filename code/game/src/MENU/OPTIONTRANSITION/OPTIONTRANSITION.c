@@ -11,9 +11,9 @@
  * track of the match returns behind the black (PORT/PAUSE_STATE.H). A confirmed quit and a confirmed skip sweep to black, whatever started the match.
  *
  * A match set up by hand and a Gauntlet wait at the notice, which names the place they are entered at. It stands in the steel console of the
- * setup pages, with the arena of the match in the lower bay. A Trial waits at its matchup, which shows its fighters and their rivals. Accepting
- * either sounds the menu whoosh and wipes it and all below it to black with the cartridge's options image transition, which darkens as
- * long as the original's (menu_transition.h). The end of the wipe releases the setup scene and starts the configured match.
+ * setup pages, with the arena of the match in the lower bay. A Trial of one fighter waits at its matchup, which shows its fighters and their rivals, and
+ * one of two in the drawer of its map. Accepting any of them sounds the menu whoosh and wipes it and all below it to black with the
+ * cartridge's options image transition, which darkens as long as the original's (menu_transition.h). The end of the wipe releases the setup scene and starts the configured match.
  *
  * A Quickmatch has no notice. It whooshes and wipes from the page it was entered on, and one that follows another starts behind the
  * black that left the results. The screen stays black until the session leaves the mode of the menu, whose own fade in follows.
@@ -145,6 +145,17 @@ int G_PauseSweepBack(int page) {
     return sweep_page(page, arrive_behind_page, G_PauseMusicFade);
 }
 
+/** Starts the configured match behind the black. The match start closes the screens that are still open. */
+static int begin_match(void) {
+    CL_QuickMatch_ClearIntroOverlay();
+    Menu_CloseArenaView();
+    Setup_Release();
+    s_quickmatch_origin = 0;
+    Stage_StartConfiguredMatch();
+    Control_SetControllerMode(1);
+    return MOTECH_OK;
+}
+
 /**
  * Starts the configured match from the screen that waits for it. That screen closes first, while the screens it stands on are whole, and
  * the match start closes those.
@@ -157,18 +168,22 @@ static int leave_for_match(int waits) {
     if (closed != MOTECH_OK) {
         return closed;
     }
-    CL_QuickMatch_ClearIntroOverlay();
-    Menu_CloseArenaView();
-    Setup_Release();
-    s_quickmatch_origin = 0;
-    Stage_StartConfiguredMatch();
-    Control_SetControllerMode(1);
-    return MOTECH_OK;
+    return begin_match();
 }
 
 /** Starts the match of the notice. */
 static int start_match(void) {
     return leave_for_match(PAUSE_SCREEN_START);
+}
+
+/** Starts the match of a Trial from its map. */
+static int start_from_map(void) {
+    G_PauseHoldBlack(); /* before any screen under the solid last frame closes */
+    return begin_match();
+}
+
+int G_PauseStartTrial(void) {
+    return G_PauseSweep(MENU_SWEEP_TRIALS, start_from_map);
 }
 
 /** Starts the match of a Trial. Its matchup gives the seats back as it closes, and the match start seats the same rivals again, from the random
@@ -277,7 +292,8 @@ int G_PauseStartAction(const MwuiAction *action) {
 }
 
 /**
- * Acts on the matchup of a Trial, screen 20058. It waits for ENTER MATCH alone. While the wipe runs every action is ignored.
+ * Acts on the matchup of a Trial, screen 20058. ENTER MATCH starts the match, and GO BACK and back lead to the map. While the wipe
+ * runs every action is ignored.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen it closed.
  */
@@ -288,7 +304,8 @@ int G_PauseMatchupAction(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_ACTIVATE && action->id == MATCHUP_ID_ENTER) {
         return G_PauseSweep(MENU_SWEEP_TRIALS, start_trial);
     }
-    if (action->kind == MWUI_ACT_BACK) {
+    const bool declined = action->kind == MWUI_ACT_ACTIVATE && action->id == MATCHUP_ID_GO_BACK;
+    if (declined || action->kind == MWUI_ACT_BACK) {
         return UI_ScreenClose(TRIALS_OWNER_MATCHUP);
     }
     return MOTECH_OK;

@@ -129,6 +129,12 @@ int G_PauseOpen(const struct Shared_PlayerSettingsRecord *record);
 int G_PauseOpenMatchStart(void);
 
 /**
+ * Starts the match of the chosen Trial from the map that asked about it in its drawer: the whoosh and its sweep to black, then the match.
+ * @return MOTECH_OK, or the status of the refused cue, which starts nothing and leaves the map as it was.
+ */
+int G_PauseStartTrial(void);
+
+/**
  * Seats the rivals of the chosen Trial and opens its matchup, screen 20058, whose ENTER MATCH starts the match. It opens over the map.
  * @return MOTECH_OK or the status of UI_ScreenOpen, which leaves the map and the seats as they were.
  */
@@ -193,7 +199,7 @@ int G_PauseMatchAction(const MwuiAction *action);
 int G_PauseRulesAction(const MwuiAction *action);
 /** The match start notice, screen 25. */
 int G_PauseStartAction(const MwuiAction *action);
-/** The matchup of a Trial, screen 20058: ENTER MATCH starts the match and back leads to the map. */
+/** The matchup of a Trial, screen 20058: ENTER MATCH starts the match, and GO BACK and back lead to the map. */
 int G_PauseMatchupAction(const MwuiAction *action);
 /** Releases the match under the pause screens so a new match or the exit screen may open. */
 void G_PauseReleaseMatch(void);

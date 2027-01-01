@@ -8,7 +8,6 @@
 #include <string.h>
 
 #include "qcommon/com_format.h"
-#include "ui/screens/side_window.h"
 
 /** The most lines of the name, of the mode, of the goal and of all of them, and the bytes of a line as a literal key. */
 enum { NAME_LINES = 1, MODE_LINES = 1, GOAL_LINES = 2, LINES_MOST = NAME_LINES + MODE_LINES + GOAL_LINES, LINE_BYTES = 66 };
@@ -107,27 +106,34 @@ static void add_lines(SideWindowPage *page, const MapPreview *preview) {
 
 /** Adds the picture over the words, on the black that is behind all of the window. */
 static void add_picture(SideWindowPage *page, const MapPreview *preview) {
-    page->window = SIDE_WINDOW_PREVIEW;
+    const SideWindow whole = page->window;
+    const bool right = whole == SIDE_WINDOW_RIGHT_LOWER;
+    page->window = right ? SIDE_WINDOW_RIGHT_PREVIEW : SIDE_WINDOW_PREVIEW;
     switch (preview->picture) {
     case MAP_PREVIEW_FLIGHT:
-        SideWindow_AddArena(page, MAP_PREVIEW_VIEW);
+        SideWindow_AddArena(page, right ? MAP_PREVIEW_DRAWER_VIEW : MAP_PREVIEW_VIEW);
         break;
     case MAP_PREVIEW_PLAN:
         SideWindow_AddGlass(page);
-        SideWindow_Add(page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = preview->plan, .fit = MWUI_FIT_CONTAIN, .cells = CONSOLE_BAY_PREVIEW});
+        SideWindow_Add(page, (MwuiNode){.kind = MWUI_IMAGE, .text_key = preview->plan, .fit = MWUI_FIT_CONTAIN,
+                                        .cells = SideWindow_Box(page->window)});
         break;
     case MAP_PREVIEW_SHUTTER:
         SideWindow_AddShutter(page);
         break;
     }
-    page->window = SIDE_WINDOW_LOWER;
+    page->window = whole;
+}
+
+void MapPreview_Add(SideWindowPage *page, const MapPreview *preview) {
+    add_picture(page, preview);
+    add_lines(page, preview);
 }
 
 MwuiNode MapPreview_Build(const MapPreview *preview) {
     static SideWindowPage page;
     SideWindow_Begin(&page, SIDE_WINDOW_LOWER);
     SideWindow_AddBlack(&page);
-    add_picture(&page, preview);
-    add_lines(&page, preview);
+    MapPreview_Add(&page, preview);
     return SideWindow_Page(&page);
 }

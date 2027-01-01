@@ -728,10 +728,10 @@ int TrialsFlow_Catalog(TrialsCatalog *catalog) {
 }
 
 /**
- * Goes on to the matchup of the room under the cursor, over the page that stands.
- * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND with no room under the cursor, or the refusal of the start.
+ * Keeps the run and sets the match to the room under the cursor.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND with no room under the cursor.
  */
-static int start_room(void) {
+static int set_room(void) {
     const TrialsRoom *room = TrialsPage_Room(&s_run.page, s_run.at);
     if (room == nullptr) {
         return MOTECH_ERR_NOT_FOUND;
@@ -739,7 +739,25 @@ static int start_room(void) {
     keep_run();
     g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
     Random_SetSelectedStage((s32)room->mode, room->level);
-    return G_PauseOpenMatchup();
+    return MOTECH_OK;
+}
+
+int TrialsFlow_StartRoom(void) {
+    const int status = set_room();
+    return status == MOTECH_OK ? G_PauseStartTrial() : status;
+}
+
+/**
+ * Goes on from a room that was tapped: to its matchup over the map, or on a map of two to the drawer, which asks about its match.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND with no room under the cursor, or the refusal of a page.
+ */
+static int choose_room(void) {
+    if (s_run.seats == TRIALS_RUN_SEATS) {
+        TrialDrawer_Show(TRIAL_DRAWER_MATCH);
+        return UI_ScreenRefresh(TRIALS_OWNER_CATALOG);
+    }
+    const int status = set_room();
+    return status == MOTECH_OK ? G_PauseOpenMatchup() : status;
 }
 
 /**
@@ -784,14 +802,17 @@ static int open_racks(void) {
 }
 
 /**
- * Moves the cursor to a room, which the preview then shows. A tap on a room goes on to its matchup. The camera follows a step alone: under the
- * pointer the map stands still.
+ * Moves the cursor to a room, and a tap chooses it. While the drawer asks about a match only a tap chooses another room. The camera follows a
+ * step alone: under the pointer the map stands still.
  * @param room The number of the room.
  * @param action What moved it there.
  * @return MOTECH_OK or a refusal.
  */
 static int take_room(int room, const MwuiAction *action) {
     const bool tapped = action->kind == MWUI_ACT_ACTIVATE, stepped = !tapped && !action->hovers;
+    if (!tapped && TrialDrawer_Asks()) {
+        return UI_ScreenRefresh(TRIALS_OWNER_CATALOG); /* the cursor goes back to the drawer */
+    }
     int status = TrialsRun_Focus(&s_run, room);
     if (stepped) {
         TrialMap_Hold(false);
@@ -802,25 +823,26 @@ static int take_room(int room, const MwuiAction *action) {
     if (status == MOTECH_OK) {
         status = UI_ScreenRefresh(TRIALS_OWNER_CATALOG);
     }
-    return status == MOTECH_OK && tapped ? start_room() : status;
+    return status == MOTECH_OK && tapped ? choose_room() : status;
 }
 
 /**
- * Slides the drawer the other way than it went last.
+ * Slides the drawer in, or out with the list of the run.
  * @return MOTECH_OK or the refusal of the page.
  */
 static int pull_drawer(void) {
     if (TrialDrawer_IsOut()) {
         TrialDrawer_Hide();
     } else {
-        TrialDrawer_Show();
+        TrialDrawer_Show(TRIAL_DRAWER_LIST);
     }
     return UI_ScreenRefresh(TRIALS_OWNER_CATALOG);
 }
 
 /**
  * Answers the map of a run. A step and the pointer move the cursor to a room, and a step up past the last one or the wheel peeks. A tap on a
- * room leads to its matchup. The strap slides the drawer out and in, and the weapon chooser and the items open from the list in it alone.
+ * room leads to its matchup, or with two fighters to the drawer, which asks about its match. The strap slides the drawer out and in, and the
+ * weapon chooser and the items open from the list in it alone.
  * @param action The action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an id the map does not own, or a refusal.
  */

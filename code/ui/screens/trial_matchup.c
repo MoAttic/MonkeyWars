@@ -48,9 +48,9 @@ static const MwuiNode k_glass[] = {
     {.kind = MWUI_FILL, .rock = 1, .hold = MWUI_HOLD_SPAN, .cells = {GLASS_LEFT, 18, GLASS_WIDE, 184}, PAGE_SOFT(18, 202)},
     PAGE_SCREEN_GLASS(GLASS_LEFT, GLASS_WIDE)};
 
-/** The arena in its rim, the glass with the four dots that stands there until the arena has a picture, and ENTER MATCH. The row has the
- * yellow background of every row under the focus, and its words are 431 pixels wide at 1440 by 1080 and 581 at 1920 by 1080, as words
- * keep a pixel of their box free. */
+/** The arena in its rim, the glass with the four dots that stands there until the arena has a picture, ENTER MATCH and GO BACK. Each row has the
+ * yellow background of every row under the focus, and the words of ENTER MATCH are 431 pixels wide at 1440 by 1080 and 581 at 1920
+ * by 1080, as words keep a pixel of their box free. */
 #define WAITING_GLASS .waits = 1, MATCHUP_ARENA
 #define WORDS_WIDE(pixels) ((pixels) * (float)MWUI_PAGE_ROWS / 1080.0f)
 static const MwuiNode k_middle[] = {
@@ -66,6 +66,9 @@ static const MwuiNode k_middle[] = {
     {.kind = MWUI_BUTTON, .id = MATCHUP_ID_ENTER, .bare = 1, .bar = MWUI_BAR_CURSOR, MATCHUP_MIDDLE(99.0f, 18.0f, 137.0f, 132.0f, 21.0f, 159.0f)},
     {.kind = MWUI_LABEL, .text_key = "=ENTER MATCH", .bare = 1, .thin = 1, .fits = 1, .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE,
      .letters = ENTER_LETTERS, MATCHUP_MIDDLE(WORDS_WIDE(432.0f), 18.0f, 137.0f, WORDS_WIDE(582.0f), 21.0f, 159.0f)},
+    {.kind = MWUI_BUTTON, .id = MATCHUP_ID_GO_BACK, .bare = 1, .bar = MWUI_BAR_CURSOR, MATCHUP_MIDDLE(60.0f, 15.0f, 159.0f, 76.0f, 17.0f, 183.0f)},
+    {.kind = MWUI_LABEL, .text_key = "=GO BACK", .bare = 1, .thin = 1, .fits = 1, .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_CENTRE,
+     .letters = ENTER_LETTERS, MATCHUP_MIDDLE(44.0f, 15.0f, 159.0f, 56.0f, 17.0f, 183.0f)},
 };
 
 /** A window of the page being built and the words it keeps. */
@@ -158,7 +161,7 @@ static MwuiNode build_steel(ConsoleSide side) {
 }
 
 /**
- * Builds the screen, with the focus on ENTER MATCH, its one row.
+ * Builds the screen, with the focus on ENTER MATCH.
  * @param state Unused.
  * @param focus_id Receives the row.
  * @return The root, which stays until the next build, or nullptr while no matchup stands or for a side with too many fighters or with none.

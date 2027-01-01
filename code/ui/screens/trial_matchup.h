@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The matchup of a Trial, screen 20058, which stands between its map and its match: the fighters of the player in the left console,
- * their rivals in the right one, and between them the arena over ENTER MATCH. No other word stands in the middle. It waits for
- * ENTER MATCH, and back leads to the map.
+ * @module The matchup of a Trial of one fighter, screen 20058, which stands between its map and its match: the fighters of the player in the left
+ * console, their rivals in the right one, and between them the arena over ENTER MATCH and GO BACK. No other word stands in the middle. It
+ * waits for ENTER MATCH, and GO BACK and back lead to the map. The map of two fighters asks in its drawer (trial_drawer.h) and has no matchup.
  *
  * Each console has two windows. The first fighter of a side has the upper one. The second has the lower one, and three or more share it
  * as faces. A boss is always the first of the rivals.
@@ -22,8 +22,8 @@
 extern "C" {
 #endif
 
-/** The rows of the screen: ENTER MATCH, and the window on the fighter of each corner. */
-enum { MATCHUP_ID_ENTER = 1, MATCHUP_ID_FIGHTER = 10 };
+/** The rows of the screen: ENTER MATCH, GO BACK, and the window on the fighter of each corner. */
+enum { MATCHUP_ID_ENTER = 1, MATCHUP_ID_GO_BACK = 2, MATCHUP_ID_FIGHTER = 10 };
 
 /** The corners, as character select numbers them: upper left, upper right, lower left and lower right. */
 enum { MATCHUP_CORNERS = 4 };

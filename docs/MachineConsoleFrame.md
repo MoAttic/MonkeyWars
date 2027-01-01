@@ -7,13 +7,17 @@ Loadout. This is its canonical name in code, comments and docs.
 
 - Asymmetric: Trials Level Select and Gauntlet. The left console holds the portrait or text bay, the OPTIONS strap and
   the 3D preview bay (the skull) or dark glass. A narrow bar closes the right edge of the screen.
-- Drawer: the map of The Netherscape. The strap of the left console slides the right console of the cartridge out over the map and in
-  again, and back slides it in. Its own strap is off, so one plain plate of steel stands between its bays. Its lower bay lists INVENTORY,
-  LOADOUT and OPTIONS and its upper bay is empty glass. The mission tree has the edge of the drawer and no drawer.
+- Drawer: the right console of the cartridge, which slides out over a map of the Trials. Its own strap is off, so one plain plate of steel
+  stands between its bays. Back slides it in.
+  - On a map of two fighters a press on a stage slides it out. Its upper bay has ENTER MATCH over GO BACK, and its lower bay shows the stage.
+    The cursor is in it until it slides in, and the pointer over another stage only marks that one. ENTER MATCH starts the match from the map.
+  - On the map of The Netherscape the strap of the left console slides it out and in. Its lower bay lists INVENTORY, LOADOUT and OPTIONS and
+    its upper bay is empty glass.
+  - The mission tree of one fighter has the edge of the drawer and no drawer.
 - While the drawer is away its edge closes the page in place of the bar: the inner rail of the right console, 15 cells, joined to its outer
   trim, 12 cells. It ends where the drawer ends, so the margin of 2 cells at the edge of the page stays black with the drawer in and out.
-- Matchup: the screen before the match of a Trial. Two consoles with no strap face each other, the fighters of the player in the left
-  one and the rivals in the right one. The arena stands between them over ENTER MATCH. The first fighter of a side has the upper bay, a
+- Matchup: the screen before the match of a Trial of one fighter. Two consoles with no strap face each other, the fighters of the player in the left
+  one and the rivals in the right one. The arena stands between them over ENTER MATCH and GO BACK. The first fighter of a side has the upper bay, a
   second one the lower bay, and three or more share the lower bay as faces. A boss comes first.
 - Symmetric: Character Select and Weapon Loadout. The right console mirrors the left one about the centre column and
   the screen sits between them. The screen registry marks these with `NEEDS_WIDE_RIGHT_BAR`.
@@ -41,9 +45,10 @@ Loadout. This is its canonical name in code, comments and docs.
   paused match are narrow: they keep the width of the cartridge in every window.
 - The rack beside a fighter shows each weapon as weapon select does: its engraved shape (`ui/weapon_icon.h`) in a steel tile. A plate
   covers every other slot. The picture of the rack is cut to the rows of the plates, never squeezed into them.
-- Beside a map of the Trials the lower bay shows the stage under the cursor: the arena in 66 by 44 cells and its words under it. One fighter
-  of the mission tree has the upper bay with a rack. One who climbs The Netherscape fills it, 66 by 79 cells, and two fighters share it, 33
-  by 79 cells each. Those have no rack. The number of a fighter with no rack stands in the upper inner corner. The lower inner corner stays free for badges of what a player uses, which
+- Beside a map of the Trials of one fighter the lower bay shows the stage under the cursor: the arena in 66 by 44 cells and its words under
+  it. One fighter of the mission tree has the upper bay with a rack. One who climbs The Netherscape fills it, 66 by 79 cells. Two fighters
+  fill a bay each, the first the upper one, and keep it while the drawer slides and under the options. Those have no rack. The number of a
+  fighter with no rack stands in the upper inner corner. The lower inner corner stays free for badges of what a player uses, which
   stack upward from there.
 - From back to front a map of the Trials has its glass, the map, the left console, its arena, the edge and the drawer. The map keeps its
   size. It glides under the left console until the chosen stage stands five cells clear of the drawer, and back when the drawer is in. In a
@@ -62,7 +67,7 @@ Loadout. This is its canonical name in code, comments and docs.
   of a Trials run. `select_screens.c` and `weapon_select.c` fill them.
 - `code/ui/screens/trials_screens.c` and `match_screens.c` place the consoles of their pages.
 - `code/ui/screens/trial_drawer.c` holds how far the drawer is out and how far the map glides. `trial_drawer_page.c` draws it.
-- `code/ui/screens/map_preview.c` draws what the cursor of a map stands on, for the maps of the Trials and the map page of Create
+- `code/ui/screens/map_preview.c` draws what the cursor of a map stands on, for the maps of the Trials, their drawer and the map page of Create
   Match, and `trial_matchup.c` the matchup.
 - `code/ui/screens/console_steel.c` cuts the steel around the bays and builds the edge of a drawer that is away. `console_strap.c` builds the
   straps, paints them out for a plain plate and makes their warm steel. `seat_badge.h` builds the number of a fighter.

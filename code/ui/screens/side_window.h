@@ -20,13 +20,14 @@
 extern "C" {
 #endif
 
-/** The windows. The preview is the upper part of the lower left one. */
+/** The windows. Each preview is the upper part of the lower one of its side. */
 typedef enum SideWindow {
     SIDE_WINDOW_UPPER,
     SIDE_WINDOW_LOWER,
     SIDE_WINDOW_PREVIEW,
     SIDE_WINDOW_RIGHT_UPPER,
     SIDE_WINDOW_RIGHT_LOWER,
+    SIDE_WINDOW_RIGHT_PREVIEW,
     SIDE_WINDOWS
 } SideWindow;
 
@@ -95,6 +96,13 @@ typedef struct SideWindowLines {
 typedef struct SideWindowCount {
     const char *label, *value; /* the text keys of its words, at the left, and of the number, at the right */
 } SideWindowCount;
+
+/**
+ * Gives the box of a window.
+ * @param window The window.
+ * @return The box in cells.
+ */
+MwuiCells SideWindow_Box(SideWindow window);
 
 /**
  * Gives the room of a window, which is its box without the padding.

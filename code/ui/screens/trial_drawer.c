@@ -15,6 +15,7 @@
 static constexpr float COLUMNS_MOST = (float)MWUI_PAGE_ROWS * 16.0f / 9.0f;
 
 static struct {
+    TrialDrawerHolds holds;
     bool out;         /* where it is sent */
     float from;       /* the share of it that was out as the slide began */
     double at, takes; /* how far the slide is and how long it takes, equal at rest */
@@ -45,7 +46,8 @@ static void send(bool out) {
     s_drawer.takes = out ? BAY_OPEN_SECONDS : BAY_CLOSE_SECONDS;
 }
 
-void TrialDrawer_Show(void) {
+void TrialDrawer_Show(TrialDrawerHolds holds) {
+    s_drawer.holds = holds;
     send(true);
 }
 
@@ -61,6 +63,18 @@ void TrialDrawer_Shut(void) {
 
 bool TrialDrawer_IsOut(void) {
     return s_drawer.out;
+}
+
+TrialDrawerHolds TrialDrawer_Holds(void) {
+    return s_drawer.holds;
+}
+
+bool TrialDrawer_Asks(void) {
+    return s_drawer.out && s_drawer.holds == TRIAL_DRAWER_MATCH;
+}
+
+bool TrialDrawer_ShowsArena(void) {
+    return TrialDrawer_Asks() && s_drawer.at >= s_drawer.takes;
 }
 
 bool TrialDrawer_Shows(void) {

@@ -177,7 +177,7 @@ int TrialMap_Build(const TrialMap *map, MwuiNode pages[TRIAL_MAP_PAGES]) {
         }
     }
     const MapGraph graph = {.place = places, .places = map->rooms + PEEK_ROWS, .link = links, .links = count, .pane = pane(), .wheels = true,
-                            .hovers = true, .left = TrialDrawer_Glide()};
+                            .hovers = true, .marks = TrialDrawer_Asks(), .left = TrialDrawer_Glide()};
     if (!MapGraph_Build(&graph, nodes, sizeof nodes / sizeof nodes[0], pages)) {
         (void)fprintf(stderr, "trials: the map of the run does not fit its nodes\n");
     }

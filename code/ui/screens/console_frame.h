@@ -5,8 +5,8 @@
  * lower bay shows the arena. Nothing else of it shows: the rock stands behind the glass and black around it. An options page opened from the
  * main menu wears no console.
  *
- * Two fighters of a Trial share the upper window, so the lower one is free for the arena beside them too. They have no rack, and neither has
- * one who climbs The Netherscape alone and fills that window. A fighter with no rack has its number in the upper inner corner.
+ * Two fighters of a Trial have a window each, so their page shows no arena. They have no rack, and neither has one who climbs The Netherscape
+ * alone and fills the upper window. A fighter with no rack has its number in the upper inner corner.
  */
 #ifndef UI_SCREENS_CONSOLE_FRAME_H
 #define UI_SCREENS_CONSOLE_FRAME_H
@@ -39,7 +39,7 @@ typedef struct ConsoleFrame {
     bool narrow;  /* the bays keep the width of the cartridge in every window: over a paused match and the map of a run. Those of two
                      fighters always do */
     bool wide;    /* a fighter alone fills the upper window and has no rack: over the map of The Netherscape */
-    int fighters; /* 1, or 2 who share the upper window */
+    int fighters; /* 1, or 2 who have a window each */
     ConsoleLoadout loadout; /* of a fighter with a rack */
 } ConsoleFrame;
 
@@ -108,17 +108,17 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, const int *badge, int badges);
 /** The most nodes ConsoleFrame_Rack adds: the rack and a tile in each of its six slots. */
 enum { CONSOLE_RACK_NODES = 1 + CONSOLE_FRAME_BADGES * STEEL_TILE_NODES };
 
-/** The turning fighters in the upper window of the left console. */
+/** The turning fighters in the windows of the left console. */
 typedef struct ConsoleCrew {
     int id[CONSOLE_FRAME_FIGHTERS]; /* of the window on each, 0 for none */
-    int fighters;  /* 1, or 2 who share the window */
-    bool wide;     /* one alone fills it and has its number in place of the rack, as two always have */
+    int fighters;  /* 1 in the upper window, or 2 with a window each */
+    bool wide;     /* one alone fills the window and has its number in place of the rack, as two always have */
     bool floats;   /* what comes before them on the page is cut out of their windows */
     const ConsoleLoadout *loadout; /* of the rack, which a fighter without one does not read */
 } ConsoleCrew;
 
-/** The nodes of two fighters: two windows, a number of four nodes for each and the line between the two. */
-enum { CONSOLE_PAIR_NODES = 11 };
+/** The nodes of two fighters: two windows and a number of four nodes for each. */
+enum { CONSOLE_PAIR_NODES = 10 };
 
 /** The most nodes of the fighters: one window and its rack, which are more than two fighters take. */
 enum { CONSOLE_CREW_NODES = 1 + CONSOLE_RACK_NODES };

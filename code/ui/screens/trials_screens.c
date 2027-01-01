@@ -31,8 +31,8 @@ constexpr int TRIALS_TEXT_SIZE = 64;
 
 /* ---- the mission tree, owners 10 and 15 -------------------------------------------------------------------------- */
 
-/** The heading over the map. Words lie over every picture of a page, so it ends short of the drawer of a run in every window and shrinks
- * to its room. */
+/** The heading over the map. Words lie over every picture of a page, so it ends short of the drawer in every window and shrinks to its
+ * room. */
 static const MwuiNode k_tree_words[] = {
     {.kind = MWUI_LABEL, .text_key = "trials.heading", .bare = 1, .thin = 1, .bank = UI_FONT_STYLE_THIN_WHITE, .align = MWUI_ALIGN_LEFT,
      .fits = 1, .hold = MWUI_HOLD_CENTRE_RIGHT, .cells = {106, 8, TRIAL_DRAWER_LEFT - TRIAL_DRAWER_CLEAR - 106, 9}},
@@ -45,7 +45,7 @@ enum {
     TREE_BLACK = TREE_FIRST + TRIAL_TREE_PAGES, /* what is behind the windows of the left console */
     TREE_STEEL,
     TREE_BAYS,
-    TREE_PREVIEW, /* the stage under the cursor, in the lower of them */
+    TREE_PREVIEW, /* the stage under the cursor, in the lower of them, and empty beside two fighters */
     TREE_SHIELD, /* takes the pointer from the stages under the left console */
     TREE_WORDS,
     TREE_STRAP,
@@ -94,7 +94,7 @@ static MwuiNode build_strap(bool run) {
 }
 
 /**
- * Builds the fighters in the upper window of the left console. The map glides under them too, so it is cut out of their windows.
+ * Builds the fighters in the windows of the left console. The map glides under them too, so it is cut out of their windows.
  * @param catalog The map.
  * @return The page.
  */
@@ -106,15 +106,49 @@ static MwuiNode build_bays(const TrialsCatalog *catalog) {
 }
 
 /**
- * Gives the mission tree or the map of a run and puts the cursor on the stage the game suggests. In the list of the drawer of a run it
- * stays where it is, also while the map glides, until the drawer is hidden or another room is chosen.
+ * Builds the stages of a map and tells the drawer where the chosen one ends.
+ * @param catalog The map.
+ * @param pages Receives the pages of the stages.
+ * @return The row of the chosen stage.
+ */
+static int build_stages(const TrialsCatalog *catalog, MwuiNode pages[TRIAL_TREE_PAGES]) {
+    static_assert((int)TRIAL_MAP_PAGES == (int)TRIAL_TREE_PAGES, "the map of a run takes the pages of the tree");
+    int stage = TRIALS_ID_LEVEL_FIRST + catalog->focus;
+    if (catalog->map != nullptr) {
+        stage = TrialMap_Build(catalog->map, pages);
+    } else {
+        TrialTree_Build(catalog, pages);
+    }
+    clear_stage(&pages[MAP_PAGE_ROWS], stage);
+    return stage;
+}
+
+/**
+ * Finds where the cursor stands: in the drawer while that is out and the same stage is chosen, and else on the stage. A drawer that asks about a
+ * match takes the cursor as it comes out. The list of a run leaves it on the room until a step leads there. The pointer chooses a room from
+ * the list too, so a cursor left in the list of the room before goes to the new one.
+ * @param stage The row of the chosen stage.
+ * @param focus The row the cursor was on.
+ * @return The row.
+ */
+static int cursor_row(int stage, int focus) {
+    static int shown_stage; /* the stage the page showed last */
+    const bool stays = stage == shown_stage && TrialDrawer_IsOut() && TrialDrawerPage_Has(focus);
+    shown_stage = stage;
+    if (stays) {
+        return focus;
+    }
+    return TrialDrawer_Asks() ? TRIALS_ID_ENTER : stage;
+}
+
+/**
+ * Gives the mission tree or the map of a run and puts the cursor on the stage the game suggests, or in the drawer (cursor_row).
  * @param state Unused.
  * @param focus_id Holds the row under the cursor or 0, and receives the row to focus.
  * @return The root, or nullptr when the game holds no mission tree.
  */
 static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     static MwuiNode pages[TREE_PAGES], root;
-    static int listed_room; /* the row of the room whose list the page showed last */
     TrialsCatalog catalog = {0};
     (void)state;
     if (G_TrialsCatalog(&catalog) != MOTECH_OK) {
@@ -139,30 +173,20 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
         (void)fprintf(stderr, "trials: the trial under the cursor has no preset\n");
         return nullptr;
     }
-    pages[TREE_PREVIEW] = MapPreview_Build(&preview);
+    const bool pair = catalog.fighters == TRIALS_FIGHTERS;
+    pages[TREE_PREVIEW] = pair ? (MwuiNode){.kind = MWUI_PAGE} : MapPreview_Build(&preview);
     pages[TREE_SHIELD] = build_shield();
-    static_assert((int)TRIAL_MAP_PAGES == (int)TRIAL_TREE_PAGES, "the map of a run takes the pages of the tree");
-    int page = TREE_DRAWER, room = 0;
+    int page = TREE_DRAWER;
     pages[TREE_WORDS] = (MwuiNode){.kind = MWUI_PAGE, MWUI_CHILDREN(k_tree_words)};
     pages[TREE_STRAP] = build_strap(catalog.map != nullptr);
-    if (catalog.map != nullptr) {
-        room = TrialMap_Build(catalog.map, &pages[TREE_FIRST]);
-        clear_stage(&pages[TREE_FIRST + MAP_PAGE_ROWS], room);
-        /* The pointer chooses a room from the list too, so a cursor left in the list of the room before goes to the new one. */
-        const bool stays = room == listed_room && TrialDrawer_IsOut() && TrialDrawerPage_Lists(*focus_id);
-        *focus_id = stays ? *focus_id : room;
-        listed_room = room;
-    } else {
-        TrialTree_Build(&catalog, &pages[TREE_FIRST]);
-        *focus_id = TRIALS_ID_LEVEL_FIRST + catalog.focus;
-        clear_stage(&pages[TREE_FIRST + MAP_PAGE_ROWS], *focus_id);
-    }
-    if (catalog.map != nullptr && TrialDrawer_Shows()) {
-        TrialDrawerPage_Build(room, &pages[page]);
+    const int stage = build_stages(&catalog, &pages[TREE_FIRST]);
+    *focus_id = cursor_row(stage, *focus_id);
+    if (TrialDrawer_Shows()) {
+        TrialDrawerPage_Build(stage, &preview, &pages[page]);
         page += TRIAL_DRAWER_PAGES;
     }
     root = (MwuiNode)PAGE_SETUP_ROOT(.children = pages, .child_count = page);
-    root.square = PageConsoleWiden(true); /* the drawer of a run has its room beside narrow bays */
+    root.square = PageConsoleWiden(true); /* the drawer has its room beside narrow bays */
     return &root;
 }
 

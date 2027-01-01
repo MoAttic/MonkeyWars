@@ -42,16 +42,19 @@ int UI_ArenaViewportRect(int node_id, bool narrow, float target_w, float target_
         int id;
         MwuiCells cells;
         bool racked;
-    } squares[] = {{MATCH_VIEW_ARENA, CONSOLE_BAY_ARENA, false},
-                   {TRIALS_ID_VIEW_LOWER, CONSOLE_BAY_ARENA, true},
-                   {PAUSE_VIEW_NOTICE_ARENA, CONSOLE_BAY_ARENA, true},
-                   {MAP_PREVIEW_VIEW, CONSOLE_BAY_PREVIEW, false}};
+        MwuiHold hold;
+    } squares[] = {{MATCH_VIEW_ARENA, CONSOLE_BAY_ARENA, false, MWUI_HOLD_LEFT},
+                   {TRIALS_ID_VIEW_LOWER, CONSOLE_BAY_ARENA, true, MWUI_HOLD_LEFT},
+                   {PAUSE_VIEW_NOTICE_ARENA, CONSOLE_BAY_ARENA, true, MWUI_HOLD_LEFT},
+                   {MAP_PREVIEW_VIEW, CONSOLE_BAY_PREVIEW, false, MWUI_HOLD_LEFT},
+                   {MAP_PREVIEW_DRAWER_VIEW, CONSOLE_BAY_DRAWER_PREVIEW, false, MWUI_HOLD_RIGHT}};
     if (node_id == TRIALS_ID_VIEW_MATCHUP) {
         return BayView_Box(&k_matchup_arena, target_w, target_h, out);
     }
     for (size_t i = 0; i < sizeof squares / sizeof squares[0]; i++) {
         if (squares[i].id == node_id) {
-            const BayView view = BayView_Console(squares[i].cells, narrow, squares[i].racked);
+            BayView view = BayView_Console(squares[i].cells, narrow, squares[i].racked);
+            view.hold = squares[i].hold;
             return BayView_Box(&view, target_w, target_h, out);
         }
     }

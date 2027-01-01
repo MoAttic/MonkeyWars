@@ -145,26 +145,18 @@ static void add_number(MwuiNode *out, int *count, int player, MwuiCells bay) {
 }
 
 int ConsoleFrame_Crew(MwuiNode out[CONSOLE_CREW_NODES], const ConsoleCrew *crew) {
-    static const MwuiCells racked = CONSOLE_BAY_FIGHTER, wide = CONSOLE_BAY_WIDE;
-    static const MwuiCells shared[CONSOLE_FRAME_FIGHTERS] = {CONSOLE_BAY_SHARED, CONSOLE_BAY_SHARED_SECOND};
-    static constexpr float LINE = 0.5f; /* the cells of the line between two fighters */
-    enum { LINE_RGB = 0x8A919C };
-    static_assert(CONSOLE_PAIR_NODES == CONSOLE_FRAME_FIGHTERS * (1 + SEAT_BADGE_NODES) + 1 && CONSOLE_CREW_NODES >= CONSOLE_PAIR_NODES,
+    static const MwuiCells racked = CONSOLE_BAY_FIGHTER;
+    static const MwuiCells wide[CONSOLE_FRAME_FIGHTERS] = {CONSOLE_BAY_WIDE, CONSOLE_BAY_WIDE_SECOND};
+    static_assert(CONSOLE_PAIR_NODES == CONSOLE_FRAME_FIGHTERS * (1 + SEAT_BADGE_NODES) && CONSOLE_CREW_NODES >= CONSOLE_PAIR_NODES,
                   "two fighters and a fighter beside a rack both fit");
     int count = 0;
-    if (crew->fighters == CONSOLE_FRAME_FIGHTERS) {
-        for (int i = 0; i < CONSOLE_FRAME_FIGHTERS; i++) {
-            add_plain_bay(out, &count, crew, i, shared[i]);
+    if (crew->wide || crew->fighters == CONSOLE_FRAME_FIGHTERS) {
+        for (int i = 0; i < crew->fighters; i++) {
+            add_plain_bay(out, &count, crew, i, wide[i]);
         }
-        for (int i = 0; i < CONSOLE_FRAME_FIGHTERS; i++) {
-            add_number(out, &count, i, shared[i]);
+        for (int i = 0; i < crew->fighters; i++) {
+            add_number(out, &count, i, wide[i]);
         }
-        out[count++] = (MwuiNode){.kind = MWUI_FILL, .rgb = LINE_RGB, .cells = {shared[1].x - 0.5f * LINE, shared[1].y, LINE, shared[1].h}};
-        return count;
-    }
-    if (crew->wide) {
-        add_plain_bay(out, &count, crew, 0, wide);
-        add_number(out, &count, 0, wide);
         return count;
     }
     out[count] = ConsoleFrame_Bay(crew->id[0], racked);
@@ -173,12 +165,15 @@ int ConsoleFrame_Crew(MwuiNode out[CONSOLE_CREW_NODES], const ConsoleCrew *crew)
 }
 
 /**
- * Builds the two bays: the turning fighters above, and below them the window on the arena.
+ * Builds the two bays: a fighter in each, or one above and the window on the arena below.
  * @param out Receives the nodes.
  * @return How many there are.
  */
 static int build_bays(MwuiNode out[BAY_NODES]) {
     const int count = ConsoleFrame_Crew(out, &(ConsoleCrew){.fighters = s_frame.fighters, .wide = s_frame.wide, .loadout = &s_frame.loadout});
+    if (s_frame.fighters == CONSOLE_FRAME_FIGHTERS) {
+        return count;
+    }
     out[count] = ConsoleFrame_Bay(0, (MwuiCells)CONSOLE_BAY_ARENA);
     return count + 1;
 }

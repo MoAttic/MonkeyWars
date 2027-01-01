@@ -158,8 +158,7 @@ typedef struct UI_SelectRing {
 /** Where the fighters of the Trials, of a paused match and of its options stand. */
 typedef enum UI_SelectBays {
     UI_SELECT_BAYS_RACKED, /* in the upper bay, beside a rack */
-    UI_SELECT_BAYS_WIDE,   /* one who has no rack fills the upper window of the steel */
-    UI_SELECT_BAYS_SHARED, /* two share that window */
+    UI_SELECT_BAYS_WIDE,   /* who has no rack fills a window of the steel: one the upper one, and two both */
     UI_SELECT_BAYS_MATCHUP /* in the four windows of two consoles that face each other, by corner (trial_matchup.h) */
 } UI_SelectBays;
 

@@ -26,9 +26,13 @@ On the map page of Create Match the pointer or the cursor chooses an arena, and 
 bottom left: its picture, its name, its mode and whether teams play, with how to win over it. RANDOM and GAUNTLET show the emblem
 of the mode.
 
-On a map of the Trials the stage under the pointer or the cursor shows at the bottom left: its arena, its name, its mode and its goal.
-One press on a stage opens its matchup, with your side on the left and the rivals on the right. The match waits for ENTER MATCH, and
-back leads to the map.
+On a map of the Trials for one the stage under the pointer or the cursor shows at the bottom left: its arena, its name, its mode and its
+goal. One press on a stage opens its matchup, with your side on the left and the rivals on the right. The match waits for ENTER MATCH,
+and GO BACK leads to the map.
+
+On a map for two each fighter has a window on the left. One press on a stage slides out the right console, with ENTER MATCH and GO BACK
+at the top and the stage under them. GO BACK slides it in again.
+
 A Quickmatch has no such screen: ENTER MATCH under its players starts it. Inside a Gauntlet or a run of random arenas, and after a
 Quickmatch, NEXT MATCH on the results starts the next match at once.
 

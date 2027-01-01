@@ -39,6 +39,7 @@
 #include "ui/screens/title_state.h"
 #include "ui/screens/trials_screens.h"
 #include "ui/tests/ui_test_pack.h"
+#include "ui/tests/wheel_fonts.h"
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 
@@ -856,6 +857,22 @@ static void file_names_keep_their_letters(void)
     }
 }
 
+/** The letter before A is the last one the font of the cartridge can draw. A step forward goes back to A. */
+static void wheel_offers_what_the_font_has(void)
+{
+    static const struct {
+        bool accents;
+        const char *before;
+    } cartridges[] = {{false, "@"}, {true, "\u00BF"}};
+    const PlayerSelectPanel *panel = &PlayerSelect_State()->panel[0];
+    for (size_t i = 0; i < sizeof cartridges / sizeof cartridges[0]; ++i) {
+        const WheelFont font = wheel_font_bind(cartridges[i].accents);
+        TEST_CHECK(press(0, PLAYER_ROW_ARROW_DOWN) == MOTECH_OK && !strcmp(panel->name, cartridges[i].before));
+        TEST_CHECK(press(0, PLAYER_ROW_ARROW_UP) == MOTECH_OK && !strcmp(panel->name, "A"));
+        wheel_font_unbind(font);
+    }
+}
+
 /** A name is typed with the four directions, and a press on it makes a new player of the cartridge and picks it. */
 static void create_types_a_name(void)
 {
@@ -870,8 +887,10 @@ static void create_types_a_name(void)
     TEST_CHECK(shows("- LETTERS") == 1 && shows("- NEXT SLOT") == 1 && shows("- DONE") == 1 && row_of(0) == PLAYER_ROW_LETTER);
     /* Each turn of a letter moves the cursor to the twin of the row, so it is heard. */
     TEST_CHECK(step(0, MWUI_DIR_UP) == PLAYER_ROW_LETTER_ODD && !strcmp(panel->name, "B"));
-    TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_LETTER && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_LETTER_ODD && !strcmp(panel->name, "\u00BF"));
+    TEST_CHECK(step(0, MWUI_DIR_DOWN) == PLAYER_ROW_LETTER && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_LETTER_ODD);
+    TEST_CHECK(!strcmp(panel->name, "@")); /* no font is bound, so no letter with an accent is offered */
     TEST_CHECK(press(0, PLAYER_ROW_ARROW_UP) == MOTECH_OK && !strcmp(panel->name, "A"));
+    wheel_offers_what_the_font_has();
     for (int i = 0; i < 10; ++i)
         TEST_CHECK(act(MWUI_ACT_ADJUST, 0, PLAYER_ROW_LETTER, 1) == MOTECH_OK);
     TEST_CHECK(panel->cursor == 6 && !strcmp(panel->name, "AAAAAAA"));

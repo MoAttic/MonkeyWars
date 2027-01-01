@@ -41,13 +41,12 @@ static unsigned cell_of(const UI_Font *font, uint32_t letter)
     if (letter < UI_FONT_FIRST + UI_FONT_COUNT)
         return letter < UI_FONT_FIRST ? UI_FONT_COUNT : letter - UI_FONT_FIRST;
     const unsigned slot = letter == COM_U_GRAVE ? COM_SLOT_U_GRAVE : Com_SlotOf(letter);
-    if (slot == 0 || !has_accents(font) || font->metrics.widths[slot - UI_FONT_FIRST] <= 0)
+    if (slot == 0 || !font || !has_accents(font) || font->metrics.widths[slot - UI_FONT_FIRST] <= 0)
         return UI_FONT_COUNT;
     return slot - UI_FONT_FIRST;
 }
 
-/** Tells com_letters.h which letters a UI_Font has a cell for. */
-static bool has_cell(const void *font, uint32_t letter)
+bool UI_FontHas(const void *font, uint32_t letter)
 {
     return cell_of(font, letter) != UI_FONT_COUNT;
 }
@@ -62,7 +61,7 @@ static bool has_cell(const void *font, uint32_t letter)
 static float archive_width(const UI_Font *font, Line line)
 {
     int64_t total = 0, count = 0;
-    Com_Letters letters = Com_LettersOf(line.bytes, line.size, has_cell, font);
+    Com_Letters letters = Com_LettersOf(line.bytes, line.size, UI_FontHas, font);
     for (uint32_t letter = 0; Com_LettersTake(&letters, &letter); count++)
         total += font->metrics.widths[cell_of(font, letter)];
     if (count > 1)
@@ -322,7 +321,7 @@ static int line_emit(const UI_Font *font, const MoTechRendererApi *renderer, Lin
     if (laid != MOTECH_OK)
         return laid;
     float pen = 0.0f;
-    Com_Letters letters = Com_LettersOf(line.bytes, line.size, has_cell, font);
+    Com_Letters letters = Com_LettersOf(line.bytes, line.size, UI_FontHas, font);
     for (uint32_t letter = 0; Com_LettersTake(&letters, &letter);) {
         const unsigned index = cell_of(font, letter);
         const float ink = (float)font->metrics.widths[index];

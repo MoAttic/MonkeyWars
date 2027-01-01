@@ -11,6 +11,8 @@
 #include "ui/name_edit.h"
 #include "ui/name_entry.h"
 #include "ui/ui_scene.h"
+#include "ui/ui_screen.h"
+#include "ui/ui_text.h"
 
 /** The rows of the list that show at once, for one player alone and over the slots of more. */
 enum { SHOWN_ALONE = 6, SHOWN_OVER_SLOTS = 4 };
@@ -245,7 +247,7 @@ static void name_open(PlayerSelectPanel *panel)
  */
 static void name_turn(PlayerSelectPanel *panel, int delta)
 {
-    NameEdit_Turn(panel->name, panel->cursor, delta);
+    NameEdit_Turn(panel->name, panel->cursor, delta, UI_FontHas, UI_ScreenFont());
     ++panel->turns;
 }
 

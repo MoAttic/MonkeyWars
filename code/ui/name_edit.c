@@ -52,11 +52,11 @@ uint32_t NameEdit_Letter(const char name[COM_PAKNAME_TEXT], int cursor)
     return cursor >= 0 && cursor < letters.count ? letters.letter[cursor] : 0;
 }
 
-void NameEdit_Turn(char name[COM_PAKNAME_TEXT], int cursor, int delta)
+void NameEdit_Turn(char name[COM_PAKNAME_TEXT], int cursor, int delta, Com_FontHas has, const void *font)
 {
     NameLetters letters = letters_read(name);
     if (cursor < letters.count)
-        letters.letter[cursor] = Com_PakNameStep(letters.letter[cursor], delta);
+        letters.letter[cursor] = Com_PakNameStep(letters.letter[cursor], delta, has, font);
     else
         letters.letter[letters.count++] = 'A';
     letters_write(name, &letters);

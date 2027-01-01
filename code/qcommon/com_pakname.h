@@ -102,12 +102,14 @@ static inline int Com_PakNameDecode(const uint8_t bytes[COM_PAKNAME_BYTES], char
 
 /**
  * Gives the letter after or before one in the order of the name entry: A to Z, the space, the marks and digits of ASCII up to @,
- * the accented letters of the slots, then A again. Ú comes once.
+ * the accented letters of the slots, then A again. Ú comes once. A letter the font cannot draw is passed by.
  * @param letter A letter of the order.
  * @param delta Plus one for the next, minus one for the one before.
- * @return The letter, or A for one outside the order.
+ * @param has Tells what the font has.
+ * @param font The font.
+ * @return The letter, or A for one outside the order and for a font that has no letter of it.
  */
-static inline uint32_t Com_PakNameStep(uint32_t letter, int delta)
+static inline uint32_t Com_PakNameStep(uint32_t letter, int delta, Com_FontHas has, const void *font)
 {
     /* The places of the order: 26 capitals, then the marks, then the slots. */
     static constexpr int CAPITALS = 26, MARKS = '@' - ' ' + 1, PLACES = CAPITALS + (int)COM_SLOT_COUNT + MARKS;
@@ -119,7 +121,7 @@ static inline uint32_t Com_PakNameStep(uint32_t letter, int delta)
         place = CAPITALS + MARKS + byte - (int)COM_SLOT_FIRST;
     else if (byte <= '@')
         place = CAPITALS + byte - ' ';
-    for (;;) {
+    for (int tried = 0; tried < PLACES; ++tried) {
         place = (place + (delta < 0 ? PLACES - 1 : 1)) % PLACES;
         int next = 'A' + place;
         if (place >= CAPITALS + MARKS)
@@ -127,9 +129,10 @@ static inline uint32_t Com_PakNameStep(uint32_t letter, int delta)
         else if (place >= CAPITALS)
             next = ' ' + place - CAPITALS;
         const uint32_t found = Com_PakNameLetter((uint8_t)next);
-        if (Com_PakNameByte(found) == next) /* slot v is passed by, since slot q draws the same letter */
+        if (Com_PakNameByte(found) == next && has(font, found)) /* slot v is passed by, since slot q draws the same letter */
             return found;
     }
+    return 'A';
 }
 
 #endif

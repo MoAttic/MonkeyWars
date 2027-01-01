@@ -26,6 +26,7 @@
 #include "ui/screens/expansions_screen.h"
 #include "ui/screens/pak_card.h"
 #include "ui/tests/ui_test_pack.h"
+#include "ui/tests/wheel_fonts.h"
 #include "ui/ui_screen.h"
 
 struct Profile g_localPlayerProfiles[IN_PLAYERS];
@@ -370,7 +371,13 @@ static void rename_by_the_rows(void)
     TEST_CHECK(shows("NAME:") && shows("BETA") && shows("LETTER 5:") && shows("END") && shows("SAVE") && shows("CANCEL"));
     TEST_CHECK(focus() == CONTENT_ROW_LETTER && turn(CONTENT_ROW_NAME, 1) == MOTECH_OK && shows("LETTER 5:"));
     TEST_CHECK(turn(CONTENT_ROW_LETTER, 1) == MOTECH_OK && shows("BETAA") && shows("A"));
+    const WheelFont american = wheel_font_bind(false);
+    TEST_CHECK(turn(CONTENT_ROW_LETTER, -1) == MOTECH_OK && shows("BETA@")); /* the American font has no accent */
+    TEST_CHECK(turn(CONTENT_ROW_LETTER, 1) == MOTECH_OK && shows("BETAA"));
+    wheel_font_unbind(american);
+    const WheelFont european = wheel_font_bind(true);
     TEST_CHECK(turn(CONTENT_ROW_LETTER, -1) == MOTECH_OK && shows("BETA\u00BF")); /* the last letter of the cartridge stands before A */
+    wheel_font_unbind(european);
     TEST_CHECK(press(CONTENT_ROW_ERASE) == MOTECH_OK && shows("BETA") && shows("END"));
     TEST_CHECK(turn(CONTENT_ROW_NAME, -1) == MOTECH_OK && shows("LETTER 4:") && turn(CONTENT_ROW_LETTER, 1) == MOTECH_OK && shows("BETB"));
 

@@ -41,8 +41,10 @@ uint32_t NameEdit_Letter(const char name[COM_PAKNAME_TEXT], int cursor);
  * @param name The name.
  * @param cursor The place.
  * @param delta Plus one for the next letter of the order, minus one for the one before.
+ * @param has Tells what the font that draws the name has. A letter it lacks is not offered.
+ * @param font The font.
  */
-void NameEdit_Turn(char name[COM_PAKNAME_TEXT], int cursor, int delta);
+void NameEdit_Turn(char name[COM_PAKNAME_TEXT], int cursor, int delta, Com_FontHas has, const void *font);
 
 /**
  * Moves the cursor one place inside the letters and the one place after them.

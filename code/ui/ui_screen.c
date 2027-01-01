@@ -480,6 +480,14 @@ int UI_ScreenBind(UI_Assets *assets, MoTechVfs *vfs)
     return MOTECH_OK;
 }
 
+const UI_Font *UI_ScreenFont(void)
+{
+    pthread_mutex_lock(&g_lock);
+    const UI_Font *font = UI_AssetsFont(g_assets);
+    pthread_mutex_unlock(&g_lock);
+    return font;
+}
+
 /**
  * Adds a picture made at run time to the bound assets.
  * @param key the key

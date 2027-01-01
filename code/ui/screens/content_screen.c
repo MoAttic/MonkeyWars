@@ -23,6 +23,7 @@
 #include "ui/screens/rom_text.h"
 #include "ui/ui_scene.h"
 #include "ui/ui_screen.h"
+#include "ui/ui_text.h"
 
 static_assert((int)EXPANSIONS_ROW_END <= (int)CONTENT_ROW_BACK && (int)CONTENT_ROW_END <= (int)EXPANSIONS_ROW_PACK,
               "the rows of the mods have ids of their own");
@@ -587,7 +588,7 @@ static void rename_act(const MwuiAction *action, int delta)
     if (action->id == CONTENT_ROW_NAME)
         NameEdit_Walk(s_name, &s_cursor, delta);
     else if (action->id == CONTENT_ROW_LETTER)
-        NameEdit_Turn(s_name, s_cursor, delta);
+        NameEdit_Turn(s_name, s_cursor, delta, UI_FontHas, UI_ScreenFont());
     else if (pressed && action->id == CONTENT_ROW_ERASE)
         NameEdit_Erase(s_name, &s_cursor);
     else if (pressed && action->id == CONTENT_ROW_SAVE)

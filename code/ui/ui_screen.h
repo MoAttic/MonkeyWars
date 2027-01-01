@@ -137,6 +137,12 @@ int UI_ScreenCheck(const UI_ScreenDef *def, char *why, size_t capacity);
 int UI_ScreenBind(UI_Assets *assets, MoTechVfs *vfs);
 
 /**
+ * Gives the menu font of the bound assets, which the open menus draw their words with.
+ * @return The font, or nullptr while nothing is bound.
+ */
+const UI_Font *UI_ScreenFont(void);
+
+/**
  * Adds a picture made at run time to the assets of the open menus, under a key a screen then names.
  * @param key The key.
  * @param image The picture, which must live until UI_ScreenImageRemove or the end of the assets.

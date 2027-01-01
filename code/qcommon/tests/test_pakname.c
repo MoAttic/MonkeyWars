@@ -97,6 +97,37 @@ static void a_record_ends_where_its_bytes_do(void)
     Test_Check(Com_PakNameDecode(after, text) == MOTECH_OK && !strcmp(text, "A"), "what stands behind the end is no name");
 }
 
+/** A font with every letter, one of ASCII alone, one that also has Ü, and one with nothing. */
+static bool has_all(const void *font, uint32_t letter)
+{
+    (void)font;
+    (void)letter;
+    return true;
+}
+
+static bool has_ascii_and(const void *font, uint32_t letter)
+{
+    return letter < 0x80 || (font && letter == *(const uint32_t *)font);
+}
+
+static bool has_none(const void *font, uint32_t letter)
+{
+    return !has_all(font, letter);
+}
+
+/** The pad passes by the letters the font cannot draw. */
+static void the_order_passes_what_the_font_lacks(void)
+{
+    static const uint32_t u_diaeresis = 0xDC;
+    Test_Check(Com_PakNameStep('@', 1, has_ascii_and, nullptr) == 'A' && Com_PakNameStep('A', -1, has_ascii_and, nullptr) == '@',
+               "a font without accents wraps behind the marks");
+    Test_Check(Com_PakNameStep('@', 1, has_ascii_and, &u_diaeresis) == 0xDC && Com_PakNameStep(0xDC, 1, has_ascii_and, &u_diaeresis) == 'A',
+               "a letter the font has is offered");
+    Test_Check(Com_PakNameStep(0xC9, 1, has_ascii_and, nullptr) == 'A' && Com_PakNameStep(0xC9, -1, has_ascii_and, nullptr) == '@',
+               "a name with an accent steps off it");
+    Test_Check(Com_PakNameStep('B', 1, has_none, nullptr) == 'A', "a font with no letter of the order starts at A");
+}
+
 /** The pad steps through every letter of the contract once and back. */
 static void the_order_has_every_letter_once(void)
 {
@@ -105,17 +136,19 @@ static void the_order_has_every_letter_once(void)
     int steps = 0;
     do {
         const uint8_t byte = Com_PakNameByte(letter);
-        const uint32_t next = Com_PakNameStep(letter, 1);
+        const uint32_t next = Com_PakNameStep(letter, 1, has_all, nullptr);
         Test_Check(byte != 0 && !seen[byte], "a letter comes once");
         seen[byte] = true;
-        Test_Check(Com_PakNameStep(next, -1) == letter, "a step back undoes a step");
+        Test_Check(Com_PakNameStep(next, -1, has_all, nullptr) == letter, "a step back undoes a step");
         letter = next;
     } while (++steps < 200 && letter != 'A');
     Test_Check(steps == 59 + 23, "the 59 characters and the 23 letters of the slots");
-    Test_Check(Com_PakNameStep('Z', 1) == ' ' && Com_PakNameStep('/', 1) == '0' && Com_PakNameStep('@', 1) == 0xC7 &&
-                   Com_PakNameStep(0xBF, 1) == 'A' && Com_PakNameStep('A', -1) == 0xBF,
+    Test_Check(Com_PakNameStep('Z', 1, has_all, nullptr) == ' ' && Com_PakNameStep('/', 1, has_all, nullptr) == '0' &&
+                   Com_PakNameStep('@', 1, has_all, nullptr) == 0xC7 && Com_PakNameStep(0xBF, 1, has_all, nullptr) == 'A' &&
+                   Com_PakNameStep('A', -1, has_all, nullptr) == 0xBF,
                "the accented letters stand between the marks and A");
-    Test_Check(Com_PakNameStep(0x4E2D, 1) == 'A' && Com_PakNameStep(0, -1) == 'A', "a letter of no order starts at A");
+    Test_Check(Com_PakNameStep(0x4E2D, 1, has_all, nullptr) == 'A' && Com_PakNameStep(0, -1, has_all, nullptr) == 'A',
+               "a letter of no order starts at A");
 }
 
 int main(void)
@@ -125,5 +158,6 @@ int main(void)
     every_byte_reads_or_is_damaged();
     a_record_ends_where_its_bytes_do();
     the_order_has_every_letter_once();
+    the_order_passes_what_the_font_lacks();
     return EXIT_SUCCESS;
 }

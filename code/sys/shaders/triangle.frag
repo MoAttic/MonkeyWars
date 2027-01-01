@@ -12,6 +12,9 @@
  * bake and the tone curve. lit gives the same colour there, and reads a normal and a list of lights that change nothing.
  * RW_KEEPS_ALL 1 builds a body for the draws without an alpha compare, with no discard in it. A tiled GPU can then skip a
  * pixel that a nearer surface hides. The glyph, the edge smoothing and the flat body never drop a pixel.
+ * RW_ROLE names what a lit draw is when the host knows: 1 a wall of a level with a light profile, 2 a body there and 3 the
+ * weapon in the hand there. The body then holds the light of that one alone. One that holds them all has more values alive than
+ * a phone GPU has registers, and moves them through memory for every light of every pixel. 0 takes any draw.
  * MOTECH_SHADOW_TAPS is how many texels a shadow edge reads: 1, 4 or 9. */
 #ifndef MOTECH_SHADOW_TAPS
 #define MOTECH_SHADOW_TAPS 4
@@ -22,6 +25,9 @@
 #endif
 #ifndef RW_KEEPS_ALL
 #define RW_KEEPS_ALL 0
+#endif
+#ifndef RW_ROLE
+#define RW_ROLE 0
 #endif
 #define RW_HAS_COMPARE (RW_KEEPS_ALL == 0 && RW_VARIANT != 6)
 #define RW_HAS_GLYPH (RW_VARIANT == 2)
@@ -142,6 +148,22 @@ RW_UNIFORM_BLOCK(3, 0) Material {
 #endif
 } material;
 #if RW_SHADER_LIT
+/* What the draw is. */
+#if RW_ROLE == 0
+bool is_body() { return material.light_info.z > 0.5; }
+bool is_weapon() { return material.light_info.w > 0.5; }
+bool is_pickup() { return material.light_info.z > 1.5; }
+bool is_baked() { return material.level.w < 1.5; }
+bool has_own_light() { return material.own_diffuse.w > 0.5; }
+bool has_light_behind() { return material.own_behind.w > 0.0; }
+#else
+bool is_body() { return RW_ROLE == 2; }
+bool is_weapon() { return RW_ROLE == 3; }
+bool is_pickup() { return false; }
+bool is_baked() { return RW_ROLE == 1; }
+bool has_own_light() { return false; }
+bool has_light_behind() { return false; }
+#endif
 /* The lights that a level has of its own: those that shine on its walls, and the lamps that its bake holds. */
 int level_total() { return int(material.rig_sky.w) + int(material.room.x); }
 /* The visibility texel of a baked wall, read before its lights are added. */
@@ -161,7 +183,7 @@ float motech_light_visibility(int light) {
     }
     if (material.level.w < 0.5 || light >= level_total()) return 1.0;
     float share = material.share[light >> 2][light & 3];
-    return material.level.w > 1.5 ? share : wall_visibility[int(share + 0.5)];
+    return is_baked() ? wall_visibility[int(share + 0.5)] : share;
 }
 #endif
 RW_FRAG_OUT
@@ -278,7 +300,6 @@ vec4 fxaa_color() {
 #if RW_HAS_LIGHTS
 /* MOTECH_LIGHT_SURFACE */
 int light_total() { return int(material.counts.y) * 65536 + int(material.counts.x); }
-bool is_pickup() { return material.light_info.z > 1.5; }
 /* What a pickup takes of a light that is not of the level, so a flash beside it leaves it in its room. */
 const float PICKUP_SHOTS = 0.5;
 /* What the body of this pass takes of a light: all of it, but for the shots that it fired itself. */
@@ -290,7 +311,7 @@ float own_share(int light) {
 }
 /* Finds the flat normal of a wall, on the side its own normal N points to. A body and the weapon in the hand have none. */
 void face_find(vec3 N) {
-    if (material.light_info.z > 0.5 || material.light_info.w > 0.5) return;
+    if (is_body() || is_weapon()) return;
     vec3 flat_side = cross(dFdx(vertex_world), dFdy(vertex_world));
     face_normal = dot(flat_side, N) < 0.0 ? -flat_side : flat_side;
 }
@@ -315,7 +336,7 @@ const float LAMP_NEAR = 0.72;
  * light as anywhere else. A sun has no place, and a body takes all of a lamp. */
 float lamp_share(int path, int light, vec3 reach) {
     bool lamp = light < level_total() && motech_light_at(light * MOTECH_LIGHT_ROWS).w > 0.0;
-    if (!lamp || material.light_info.z > 0.5 || material.light_info.w > 0.5) return 1.0;
+    if (!lamp || is_body() || is_weapon()) return 1.0;
     float exposure = path == LIT_RIG ? 1.0 : material.level.y * (path == LIT_WALL ? 1.0 : material.room.y);
     float most = max(reach.r, max(reach.g, reach.b)) / MOTECH_PI * exposure;
     return min(LAMP_NEAR / max(most, 1e-6), 1.0);
@@ -336,12 +357,12 @@ struct Gathered {
  * which took seconds for each body. */
 Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smooth_side, vec3 around) {
     Gathered sum = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
-    bool weapon = material.light_info.w > 0.5;
+    bool weapon = is_weapon();
     bool wall = path == LIT_WALL;
     bool baked = path == LIT_BAKED;
     int total = int(material.rig_range.w);
     int preview_row = int(material.own_direction.w);
-    bool preview = material.own_diffuse.w > 0.5 && preview_row > 0 && dot(vertex_normal, material.own_direction.xyz) > 0.0;
+    bool preview = has_own_light() && preview_row > 0 && dot(vertex_normal, material.own_direction.xyz) > 0.0;
     for (int turn = 0; turn < total + (preview ? 1 : 0); ++turn) {
         bool itself = turn == total;
         int light = itself ? preview_row - 1 : int(material.reaching[turn >> 2][turn & 3]);
@@ -540,7 +561,7 @@ vec3 pickup_rim(vec3 N, vec3 V, vec3 tint) {
 }
 /* The brightest that a lit surface shows. The weapon in the hand and a pickup stay below the brightest walls. */
 float surface_ceiling() {
-    return material.light_info.w > 0.5 || is_pickup() ? min(material.rig_ground.w, WEAPON_CEILING) : material.rig_ground.w;
+    return is_weapon() || is_pickup() ? min(material.rig_ground.w, WEAPON_CEILING) : material.rig_ground.w;
 }
 /* The weak light around a body on a surface with the normal N. */
 vec3 air_light(vec3 N) {
@@ -565,7 +586,7 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
     float len2 = dot(vertex_normal, vertex_normal);
     bool flat_draw = len2 < 0.01;
     if (flat_draw && path < LIT_LEVEL) return shaded;
-    bool weapon = material.light_info.w > 0.5;
+    bool weapon = is_weapon();
     bool pickup = is_pickup();
     bool textured = material.combiner.x < 0.5;
     /* A baked wall keeps its place in the images in the red and green of its vertex colour, and takes its colour from the
@@ -627,8 +648,8 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
     Gathered light = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
     if (!flat_draw) {
         light = gather_lights(path, own_end, shots_first, N, smooth_side, around);
-        if (material.own_diffuse.w > 0.5) shaded = relief(shaded, vertex_normal * inversesqrt(len2), light.open);
-        if (material.own_behind.w > 0.0) shaded = behind_light(shaded, tex.rgb, N, V);
+        if (has_own_light()) shaded = relief(shaded, vertex_normal * inversesqrt(len2), light.open);
+        if (has_light_behind()) shaded = behind_light(shaded, tex.rgb, N, V);
     }
     if (path == LIT_SELF) return shaded;
     if (!textured) albedo = shaded;
@@ -645,7 +666,7 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
     vec3 rim = vec3(0.0);
     if (!flat_draw && pickup)
         rim = pickup_rim(N, V, tint) * (path == LIT_RIG ? to_linear(albedo) : albedo); /* linear on either path */
-    else if (!flat_draw && material.light_info.z > 0.5)
+    else if (!flat_draw && is_body())
         rim = body_rim(N, V, albedo);
     vec3 color = albedo * around;
     if (path == LIT_RIG) {
@@ -762,7 +783,7 @@ void main() {
     /* A baked wall keeps its place in the images in the red and green of its vertex colour. That place is no shade: the bake
      * is its light, so every combiner reads a white shade. Or a colour mixed by program, as a liquid's, loses a channel by
      * where it happens to lie in the images. */
-    if (material.level.x > 0.5 && material.level.w < 1.5) shade.rgb = vec3(1.0);
+    if (material.level.x > 0.5 && is_baked()) shade.rgb = vec3(1.0);
 #endif
     vec4 shaded;
     if (RW_STATE_COMBINER < 0.5) {
@@ -796,6 +817,8 @@ void main() {
 #endif
 #if RW_VARIANT == 8
     shaded.rgb = quiet_wall(tex, shaded.rgb);
+#elif RW_ROLE != 0
+    shaded.rgb = lit_surface(is_baked() ? LIT_WALL : LIT_LEVEL, tex, shaded.rgb);
 #elif RW_HAS_LIGHTS
     bool rig = false;
     rig = abs(material.rig_fog.w) > 0.5;
@@ -804,12 +827,12 @@ void main() {
         shaded.rgb = lit_surface(self_lit                 ? LIT_SELF
                                  : !rig                   ? LIT_BAKED
                                  : material.level.x < 0.5 ? LIT_RIG
-                                 : material.level.w < 1.5 ? LIT_WALL
+                                 : is_baked()             ? LIT_WALL
                                                           : LIT_LEVEL,
                                  tex, shaded.rgb);
     /* A part that adds its light onto the frame keeps its black clear. Under Dynamic the light of the level falls on the weapon as
      * well, with no floor. */
-    if (material.light_info.w > 0.5 && material.camera_pos.w < 0.5 && !rig)
+    if (is_weapon() && material.camera_pos.w < 0.5 && !rig)
         shaded.rgb = weapon_floor(shaded.rgb, tex.rgb);
 #endif
     /* One fog for both lighting modes. The host states the mode, the colour and the range (Sys_GpuFogUniforms). */

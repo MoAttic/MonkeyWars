@@ -225,24 +225,37 @@ static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, 
 }
 
 /**
- * Tells whether a batch is a wall that shows its bake and nothing else: no light reaches it, and its pass asks for none of what
- * the lit bodies add. Its normal then changes no pixel.
+ * What a lit batch is, for a device that holds a program for each. SYS_ROLE_ANY is every other batch. A quiet wall shows its bake
+ * and nothing else: no light reaches it, so its normal changes no pixel.
+ */
+typedef enum Sys_GpuRole { SYS_ROLE_ANY = 0, SYS_ROLE_WALL, SYS_ROLE_BODY, SYS_ROLE_WEAPON, SYS_ROLE_QUIET_WALL, SYS_ROLES } Sys_GpuRole;
+
+/**
+ * Tells what a batch of a level with a light profile is. A batch whose pass asks for a light of its own, for a light behind it or
+ * for the looks of a pickup or a self lit surface is any batch.
  * @param set Light set of the pass, or NULL.
  * @param pass The pass.
  * @param material Material of the batch.
  * @param reaching How many lights reach it.
- * @return True when it is.
+ * @return Its role.
  */
-static inline bool Sys_GpuQuietWall(const R_LightSet *set, const R_Pass *pass, const R_Material *material, uint32_t reaching) {
-    if (!set || reaching != 0)
-        return false;
-    const bool baked = set->linear && pass->rig && pass->baked;
-    const bool thing = pass->weapon_pass || pass->body || pass->pickup;
+static inline Sys_GpuRole Sys_GpuRoleOf(const R_LightSet *set, const R_Pass *pass, const R_Material *material, uint32_t reaching) {
+    if (!set || !set->linear || !pass->rig)
+        return SYS_ROLE_ANY;
     const bool rimmed = pass->lighting.enabled && pass->lighting.rim > 0.0f;
     const bool relief = pass->relief && material->normal_map != 0;
-    const bool plain = !pass->self_lit && pass->own_shadow == 0;
-    const bool asks = thing || rimmed || relief;
-    return baked && plain && !asks;
+    const bool own_look = pass->self_lit || pass->pickup;
+    const bool own_light = pass->own_shadow != 0 || relief || rimmed;
+    if (own_look || own_light)
+        return SYS_ROLE_ANY;
+    const bool thing = pass->weapon_pass || pass->body;
+    if (pass->baked && thing)
+        return SYS_ROLE_ANY;
+    if (pass->baked)
+        return reaching != 0 ? SYS_ROLE_WALL : SYS_ROLE_QUIET_WALL;
+    if (pass->weapon_pass)
+        return pass->body ? SYS_ROLE_ANY : SYS_ROLE_WEAPON;
+    return pass->body ? SYS_ROLE_BODY : SYS_ROLE_ANY;
 }
 
 #endif

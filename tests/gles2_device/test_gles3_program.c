@@ -15,8 +15,20 @@ static const char *const names[SYS_GLES3_PROGRAMS] = {
     [SYS_GLES3_COMBINER] = "combiner", [SYS_GLES3_COMBINER_SOLID] = "combiner_solid",
     [SYS_GLES3_GLYPH] = "glyph",       [SYS_GLES3_FXAA] = "fxaa",         [SYS_GLES3_LIT] = "lit",
     [SYS_GLES3_LIT_SOLID] = "lit_solid", [SYS_GLES3_LIT_COMBINER] = "lit_combiner",
-    [SYS_GLES3_LIT_COMBINER_SOLID] = "lit_combiner_solid", [SYS_GLES3_WALL] = "wall",
-    [SYS_GLES3_WALL_SOLID] = "wall_solid", [SYS_GLES3_FLAT] = "flat"};
+    [SYS_GLES3_LIT_COMBINER_SOLID] = "lit_combiner_solid", [SYS_GLES3_QUIET_WALL] = "quiet_wall",
+    [SYS_GLES3_LIT_WALL] = "lit_wall",
+    [SYS_GLES3_LIT_WALL_SOLID] = "lit_wall_solid",
+    [SYS_GLES3_LIT_COMBINER_WALL] = "lit_combiner_wall",
+    [SYS_GLES3_LIT_COMBINER_WALL_SOLID] = "lit_combiner_wall_solid",
+    [SYS_GLES3_LIT_BODY] = "lit_body",
+    [SYS_GLES3_LIT_BODY_SOLID] = "lit_body_solid",
+    [SYS_GLES3_LIT_COMBINER_BODY] = "lit_combiner_body",
+    [SYS_GLES3_LIT_COMBINER_BODY_SOLID] = "lit_combiner_body_solid",
+    [SYS_GLES3_LIT_WEAPON] = "lit_weapon",
+    [SYS_GLES3_LIT_WEAPON_SOLID] = "lit_weapon_solid",
+    [SYS_GLES3_LIT_COMBINER_WEAPON] = "lit_combiner_weapon",
+    [SYS_GLES3_LIT_COMBINER_WEAPON_SOLID] = "lit_combiner_weapon_solid",
+    [SYS_GLES3_QUIET_WALL_SOLID] = "quiet_wall_solid", [SYS_GLES3_FLAT] = "flat"};
 
 /** The program of a draw with a combiner, an alpha compare and lights of a shadow tier, or none. */
 static SysGles3Program program_of(uint32_t combiner, uint32_t compare, const R_LightSet *lights) {
@@ -45,10 +57,18 @@ static void rules(void) {
     Sys_GpuBatchPlan soft = {.state = {.combiner_mode = R_COMBINER_MODULATE, .soft = 1.0f}};
     Test_Check(Sys_Gles3ProgramOf(&soft, nullptr) == SYS_GLES3_PLAIN_SOLID, "smoke reads the scene depth in the plain program");
     const R_LightSet level = {.linear = true};
-    Sys_GpuBatchPlan wall = {.state = {.combiner_mode = R_COMBINER_GUEST}, .quiet = true};
-    Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_WALL_SOLID, "a wall that no light reaches");
+    Sys_GpuBatchPlan wall = {.state = {.combiner_mode = R_COMBINER_GUEST}, .role = SYS_ROLE_QUIET_WALL};
+    Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_QUIET_WALL_SOLID, "a wall that no light reaches");
     wall.state.alpha_compare = drops;
-    Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_WALL, "a grate that no light reaches drops pixels");
+    Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_QUIET_WALL, "a grate that no light reaches drops pixels");
+    wall.role = SYS_ROLE_WALL;
+    Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_LIT_COMBINER_WALL, "a lit grate of a level");
+    wall.state = (R_DrawState){.combiner_mode = R_COMBINER_MODULATE};
+    Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_LIT_WALL_SOLID, "a lit wall of a level");
+    wall.role = SYS_ROLE_BODY;
+    Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_LIT_BODY_SOLID, "a body of a level");
+    wall.role = SYS_ROLE_WEAPON;
+    Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_LIT_WEAPON_SOLID, "the weapon in the hand");
     for (int program = 0; program < SYS_GLES3_PROGRAMS; ++program)
         Test_Check(strncmp(Sys_Gles3Head((SysGles3Program)program), SYS_GLES3_VERSION, strlen(SYS_GLES3_VERSION)) == 0,
                    "the version line stands first");

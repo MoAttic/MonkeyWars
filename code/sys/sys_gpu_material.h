@@ -35,7 +35,7 @@ typedef struct Sys_GpuBatchPlan {
     uint32_t sampler_filter; /* of the plan's pipeline: R_FILTER_NEAREST or R_FILTER_LINEAR */
     uint32_t shown_filter;   /* of the image that is bound, which the composite may turn */
     float three_point;
-    bool quiet;                          /* a wall that shows its bake alone (Sys_GpuQuietWall) */
+    Sys_GpuRole role;                    /* what a lit batch is, for a device with a program for each */
     uint32_t reaching_count;             /* the lights that can change it, none for a batch that is not lit */
     float reaching[SYS_REACHING_LIGHTS]; /* their numbers */
 } Sys_GpuBatchPlan;
@@ -61,7 +61,7 @@ static inline Sys_GpuBatchPlan Sys_GpuPlanBatch(const R_Pass *pass, const R_Batc
     const R_LightSet *set = pass->lit ? pass->lights : NULL;
     if (set)
         plan.reaching_count = Sys_GpuReachingLights(plan.reaching, set, pass, batch);
-    plan.quiet = Sys_GpuQuietWall(set, pass, material, plan.reaching_count);
+    plan.role = Sys_GpuRoleOf(set, pass, material, plan.reaching_count);
     return plan;
 }
 

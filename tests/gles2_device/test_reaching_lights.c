@@ -122,6 +122,36 @@ static void rules(void) {
     set.linear = true;
 }
 
+/** What each batch of a level is, and that a pass with a look or a light of its own takes the program that holds all. */
+static void roles(void) {
+    const R_Material plain = {0}, mapped = {.normal_map = 1};
+    const R_Pass before = pass;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_BODY, "a fighter");
+    Test_Check(Sys_GpuRoleOf(nullptr, &pass, &plain, 0) == SYS_ROLE_ANY, "a draw without lights");
+    pass.pickup = true;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_ANY, "a pickup");
+    pass = before;
+    pass.self_lit = true;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 0) == SYS_ROLE_ANY, "a self lit surface");
+    pass = before;
+    pass.relief = true;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_BODY, "relief asks for nothing without a map");
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &mapped, 3) == SYS_ROLE_ANY, "relief under a map");
+    pass = before;
+    pass.body = false;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_ANY, "a thing that is no body");
+    pass.weapon_pass = true;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_WEAPON, "the weapon in the hand");
+    pass.weapon_pass = false;
+    pass.baked = true;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &mapped, 3) == SYS_ROLE_WALL, "a wall with a map");
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &mapped, 0) == SYS_ROLE_QUIET_WALL, "a wall that no light reaches");
+    set.linear = false;
+    Test_Check(Sys_GpuRoleOf(&set, &pass, &plain, 3) == SYS_ROLE_ANY, "a level without a light profile");
+    set.linear = true;
+    pass = before;
+}
+
 /** A spot that points away from the batch, or whose cone passes beside it, is black there. */
 static void cones(void) {
     uint64_t left_out = 0;
@@ -201,5 +231,6 @@ int main(void) {
     cones();
     tiles();
     rules();
+    roles();
     return EXIT_SUCCESS;
 }

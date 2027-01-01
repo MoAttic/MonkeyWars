@@ -14,11 +14,13 @@
 #include "motech/status.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_lights.h"
+#include "sys/sys_gpu_reach.h"
 #include "sys/sys_public.h"
 #include "test_check.h"
 
 #include <GLES3/gl3.h>
 #include <SDL3/SDL_video.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -90,8 +92,10 @@ void GL_APIENTRY glInvalidateFramebuffer(GLenum target, GLsizei count, const GLe
     real(target, count, attachments);
 }
 
-static uint8_t texels[IMAGE * IMAGE * 4];
-static const R_Texture image = {.width = IMAGE, .height = IMAGE, .rgba8 = texels, .serial = 1};
+static uint8_t texels[IMAGE * IMAGE * 4], bumps[IMAGE * IMAGE * 4];
+static const R_Texture images[2] = {{.width = IMAGE, .height = IMAGE, .rgba8 = texels, .serial = 1},
+                                    {.width = IMAGE, .height = IMAGE, .rgba8 = bumps, .serial = 2}};
+static const R_Material bumpy = {.texture_index = 0, .normal_map = 1, .filter = R_FILTER_NEAREST};
 static const R_Material material = {.texture_index = 0, .filter = R_FILTER_NEAREST};
 static const uint32_t order[6] = {0, 1, 2, 0, 2, 3};
 static const float normals[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
@@ -112,7 +116,7 @@ static R_Pass quad_pass(int which, const R_LightSet *lights, uint32_t compare) {
     R_PassInit(&pass);
     pass.clear_flags = which == FLOOR ? R_CLEAR_ALL : R_CLEAR_NONE;
     pass.mesh = (R_Mesh){.vertices = corners[which], .vertex_count = 4, .indices = order, .index_count = 6,
-                         .normals = normals, .textures = &image, .texture_count = 1, .materials = &material,
+                         .normals = normals, .textures = images, .texture_count = 2, .materials = &material,
                          .material_count = 1, .batches = &batch, .batch_count = 1};
     pass.has_mesh = true;
     states[which] = R_DrawStateFromMaterial(&material);
@@ -178,10 +182,72 @@ static unsigned char *draw_wall(const R_LightSet *set) {
     return rgb;
 }
 
+/** What a batch of a level can be, as the lit programs are split. */
+typedef enum Taker { TAKER_WALL, TAKER_BODY, TAKER_WEAPON, TAKERS } Taker;
+
+/**
+ * A wall, a body or the weapon of a level, alone and outside of play. Its picture is freed with Sys_FreeCapture. The program that
+ * holds all takes a mapped pass with relief, and relief under an even light scales a colour by one, so both draw the same.
+ */
+static unsigned char *draw_taker(const R_LightSet *set, Taker taker, uint32_t combiner, bool whole) {
+    static const float black[4] = {0, 0, 0, 1};
+    static const R_BodyLight around = {.air = {{0.2f, 0.1f, 0.1f}, {0.1f, 0.2f, 0.1f}, {0.1f, 0.1f, 0.2f}, {0.2f, 0.2f, 0.1f},
+                                               {0.1f, 0.2f, 0.2f}, {0.2f, 0.1f, 0.2f}},
+                                       .share = {0.8f, 0.6f}, .level = 0.9f};
+    R_CommandList list = {0};
+    R_Pass pass = quad_pass(combiner == R_COMBINER_GUEST ? BODY : FLOOR, set, R_ALPHA_COMPARE_NONE);
+    pass.mesh.vertices = corners[FLOOR];
+    pass.mesh.materials = &bumpy;
+    pass.clear_flags = R_CLEAR_ALL;
+    pass.shadow_caster = 0;
+    pass.baked = taker == TAKER_WALL;
+    pass.body = taker == TAKER_BODY;
+    pass.weapon_pass = taker == TAKER_WEAPON;
+    pass.body_light = pass.baked ? nullptr : &around;
+    pass.relief = whole;
+    for (size_t i = 0; i < 3; ++i)
+        pass.lighting.ambient[i] = 0.5f;
+    const Sys_GpuRole role = Sys_GpuRoleOf(set, &pass, &bumpy, 2);
+    Test_Check((role == SYS_ROLE_ANY) == whole, "the pass takes the program that the test means");
+    R_Begin(&list, black);
+    unsigned char *rgb = nullptr;
+    uint32_t width = 0, height = 0;
+    Test_Check(R_SubmitPass(&list, &pass) && Sys_Render(&list) && Sys_Present(), "the surface is drawn");
+    Test_Check(Sys_CaptureFrameToMemory(&rgb, &width, &height), "the surface reads back");
+    R_Free(&list);
+    return rgb;
+}
+
+/** Each split program draws what the one that holds all does, under a sun with a shadow and a lamp. */
+static void split_programs(const R_LightSet *set) {
+    static const char *const names[TAKERS] = {"wall", "body", "weapon"};
+    static const uint32_t combiners[2] = {R_COMBINER_MODULATE, R_COMBINER_GUEST};
+    for (Taker taker = TAKER_WALL; taker < TAKERS; ++taker)
+        for (size_t i = 0; i < 2; ++i) {
+            unsigned char *split = draw_taker(set, taker, combiners[i], false);
+            unsigned char *whole = draw_taker(set, taker, combiners[i], true);
+            int most = 0, low = 255, high = 0;
+            for (size_t at = 0; at < (size_t)WIDTH * HEIGHT * 3u; ++at)
+                most = SDL_max(most, abs(split[at] - whole[at]));
+            for (int x = WIDTH / 10; x < WIDTH * 9 / 10; ++x) {
+                const int value = split[((size_t)(HEIGHT / 2) * WIDTH + (size_t)x) * 3u];
+                low = SDL_min(low, value);
+                high = SDL_max(high, value);
+            }
+            (void)printf("%s, combiner %u: apart %d, from %d to %d\n", names[taker], combiners[i], most, low, high);
+            Test_Check(most <= 1, "a split program draws what the whole one does");
+            Test_Check(high > low + 10, "the lights shade the surface");
+            Sys_FreeCapture(split);
+            Sys_FreeCapture(whole);
+        }
+}
+
 int main(void) {
     const Sys_Config config = {.application_id = "rage-device-budget-test", .window_title = "device budget",
                                .width = WIDTH, .height = HEIGHT, .offscreen = true};
     memset(texels, 200, sizeof texels);
+    for (size_t i = 0; i < sizeof bumps; i += 4)
+        memcpy(bumps + i, (const uint8_t[4]){150, 110, 240, 255}, 4);
     make_quad(corners[FLOOR], -90, -90, 90, 90, 0);
     make_quad(corners[BODY], -20, -20, 20, 20, 40);
     make_quad(corners[FENCE], 40, -80, 80, -40, 60);
@@ -249,6 +315,14 @@ int main(void) {
     Test_Check(quiet[middle * 3u + WIDTH * 3u / 2u] > 40, "the wall is lit by its bake");
     Sys_FreeCapture(quiet);
     Sys_FreeCapture(lit);
+    rows[1] = (MoTechLightRow){.position = {-40, 30, 60}, .inverse_range = 0.005f, .radiance = {4000, 3000, 2000},
+                               .source_radius = 1.0f, .outer_cosine = -2.0f};
+    R_LightSet level = lights;
+    level.light_count = level.world_light_count = level.rig_count = 2;
+    level.linear = true;
+    level.exposure = 1.0f;
+    level.bake_scale = 0.3f;
+    split_programs(&level);
     Test_Check(Sys_SetMsaa(4), "the device takes four samples");
     make_meter(4);
     dropped = 0;

@@ -252,7 +252,8 @@ static bool is_profile(int id)
 {
     const int place = id - CONTENT_ROW_PROFILE;
     const bool listed = s_tab == TAB_PAK && s_view == VIEW_LIST;
-    return listed && place >= 0 && place < PAK_PLAYERS && s_players.name[place][0] != '\0';
+    const bool in_range = place >= 0 && place < PAK_PLAYERS;
+    return listed && in_range && s_players.name[place][0] != '\0';
 }
 
 /**
@@ -267,7 +268,7 @@ static bool has_row(const MwuiNode *nodes, int count, int id)
     for (int i = 0; i < count; ++i)
         if (id != 0 && nodes[i].id == id && !nodes[i].disabled)
             return true;
-    return is_profile(id) || (s_tab == TAB_MODS && Expansions_Holds(id));
+    return s_tab == TAB_MODS ? Expansions_Holds(id) : is_profile(id);
 }
 
 const MwuiNode *Content_Build(void *state, int *focus_id)
@@ -279,6 +280,7 @@ const MwuiNode *Content_Build(void *state, int *focus_id)
         pak_read();
     const bool holds = s_tab == TAB_PAK && s_view != VIEW_LIST;
     const bool cancels = holds && s_view != VIEW_PROFILE;
+    const int way_out = cancels ? CONTENT_ROW_CANCEL : CONTENT_ROW_BACK;
     int count = 0;
     nodes[count++] = (MwuiNode){.kind = MWUI_TABS, .id = CONTENT_ROW_TAB, .text_key = "content.tab", .disabled = holds};
     nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_SUBPAGE_HEAD_GAP};
@@ -299,7 +301,7 @@ const MwuiNode *Content_Build(void *state, int *focus_id)
     if (has_row(nodes, count, s_focus))
         *focus_id = s_focus;
     else if (!has_row(nodes, count, *focus_id))
-        *focus_id = cancels ? CONTENT_ROW_CANCEL : holds ? CONTENT_ROW_BACK : CONTENT_ROW_TAB;
+        *focus_id = holds ? way_out : CONTENT_ROW_TAB;
     s_focus = 0;
     return ConsoleFrame_Wrap(&panel);
 }
@@ -307,9 +309,11 @@ const MwuiNode *Content_Build(void *state, int *focus_id)
 const char *Content_Words(void *state, const char *key)
 {
     /* The page is the port's own: the cartridge has no words for it but GO BACK. */
+    const char *tab = s_tab == TAB_PAK ? "CONTROLLER PAK" : "CONTENT PACKS";
+    const char *typed = s_name[0] ? s_name : "NO NAME";
     const struct {
         const char *key, *words;
-    } lines[] = {{"content.tab", s_tab == TAB_PAK ? "CONTROLLER PAK" : "CONTENT PACKS"},
+    } lines[] = {{"content.tab", tab},
                  {"content.back", RomText(ROM_TEXT_GO_BACK)},
                  {"pak.caption", "PAK:"},
                  {"pak.name", s_pak_line},
@@ -320,7 +324,7 @@ const char *Content_Words(void *state, const char *key)
                  {"pak.rename", "RENAME"},
                  {"pak.delete", "DELETE"},
                  {"pak.name_caption", "NAME:"},
-                 {"pak.typed", s_name[0] ? s_name : "NO NAME"},
+                 {"pak.typed", typed},
                  {"pak.letter_caption", s_letter_line},
                  {"pak.letter", letter_words()},
                  {"pak.erase", "ERASE"},
@@ -596,7 +600,8 @@ static void rename_act(const MwuiAction *action, int delta)
  */
 static void answer(int id)
 {
-    if (s_view == VIEW_TAKEN && (id == CONTENT_ROW_OVERWRITE || id == CONTENT_ROW_KEEP_BOTH)) {
+    const bool copies = id == CONTENT_ROW_OVERWRITE || id == CONTENT_ROW_KEEP_BOTH;
+    if (s_view == VIEW_TAKEN && copies) {
         copy_in(id == CONTENT_ROW_OVERWRITE);
     } else if (s_view == VIEW_PROFILE && id == CONTENT_ROW_RENAME) {
         rename_open();
@@ -617,8 +622,9 @@ static void pak_act(const MwuiAction *action)
     const bool pressed = action->kind == MWUI_ACT_ACTIVATE;
     const int delta = pressed ? 1 : action->delta;
     const int back_row = s_view == VIEW_PROFILE ? CONTENT_ROW_BACK : CONTENT_ROW_CANCEL;
+    const bool leaves = pressed && action->id == back_row;
     s_notice = nullptr;
-    if (action->kind == MWUI_ACT_BACK || (pressed && action->id == back_row))
+    if (leaves || action->kind == MWUI_ACT_BACK)
         view_back();
     else if (s_view == VIEW_LIST)
         list_act(action, delta);

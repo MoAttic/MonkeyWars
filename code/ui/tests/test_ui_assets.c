@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../screens/console_steel.h"
 #include "../../../tests/test_check.h"
 #include "../menu_rock.h"
 #include "../portrait_key.h"
@@ -445,6 +446,47 @@ static void check_portrait_bound(const Fixture *fixture)
     motech_vfs_destroy(vfs);
 }
 
+/** The resting edge of the right console is 25 texels of one plate: its inner rail and its outer trim with no step in the light where they
+ * meet, and nothing of the strap in it. The picture of the test has the two levels the capture was measured with. */
+static void check_rest_edge(const Fixture *fixture)
+{
+    enum { WIDE = 100, HIGH = 217, RAIL_LEVEL = 104, TRIM_LEVEL = 94, OUTLINE = 20, EDGE_WIDE = 25, JOIN = 15 };
+    static uint8_t console[4 * WIDE * HIGH];
+    for (int i = 0; i < WIDE * HIGH; i++) {
+        const int x = i % WIDE, y = i / WIDE;
+        const int grey = x == 12 || x == 94 ? OUTLINE : x < WIDE / 2 ? RAIL_LEVEL : TRIM_LEVEL;
+        const bool strap = y >= 101 && y < 119 && x >= 23 && x < 95;
+        const uint8_t texel[4] = {(uint8_t)(strap ? 250 : grey), (uint8_t)(strap ? 0 : grey), (uint8_t)(strap ? 0 : grey), 255};
+        memcpy(console + 4 * (size_t)i, texel, sizeof texel);
+    }
+    const MoTechImage art[UI_ART_COUNT] = {{1, 1, g_one}, {1, 1, g_one}}, picture = {WIDE, HIGH, console};
+    UI_Assets *assets = nullptr;
+    Test_Check(UI_AssetsBorrow(fixture->skins, fixture->banks, &fixture->metrics, art, &assets) == MOTECH_OK &&
+                   UI_AssetsAddImage(assets, UI_ART_CONSOLE_RIGHT, &picture) == MOTECH_OK,
+               "the console of the test is held");
+    MwuiNode rest[CONSOLE_REST_NODES];
+    ConsoleSteel_Rest(rest);
+    const MwuiNode root = {.kind = MWUI_PAGE, .children = rest, .child_count = CONSOLE_REST_NODES};
+    Test_Check(UI_AssetsPrepare(assets, nullptr, &root) == MOTECH_OK, "the edge is made from it");
+    static const int rows[] = {50, 110};
+    for (size_t r = 0; r < sizeof rows / sizeof rows[0]; r++) {
+        uint8_t line[2 * WIDE] = {0};
+        int columns = 0;
+        for (int n = 0; n < CONSOLE_REST_NODES; n++) {
+            const MoTechImage *image = UI_AssetsImage(assets, rest[n].text_key);
+            for (int x = 0; x < (int)rest[n].part.w; x++) {
+                const uint8_t *px = image->rgba + 4 * (size_t)(rows[r] * (int)image->width + (int)rest[n].part.x + x);
+                Test_Check(px[0] == px[1] && px[1] == px[2], "no colour of the strap is left");
+                line[columns++] = px[0];
+            }
+        }
+        for (int x = JOIN - 2; x < JOIN + 3; x++)
+            Test_Check(abs((int)line[x + 1] - (int)line[x]) <= 2, "no step shows where the two meet");
+        Test_Check(columns == EDGE_WIDE, "the edge is its rail and its trim and no more");
+    }
+    UI_AssetsFree(assets);
+}
+
 /**
  * Runs the asset size checks.
  * @return 0 when every check passes
@@ -459,6 +501,7 @@ int main(void)
     check_weapon_icons(&fixture);
     check_portrait_bound(&fixture);
     check_edge_fill();
+    check_rest_edge(&fixture);
     check_ink();
     check_etch();
     /* A wide and a tall rock of odd sides, past the enlargement limit, thin so the healing of each texel stays quick. */

@@ -198,7 +198,7 @@ static void check_strap(bool out) {
 }
 
 /** With the drawer away its edge is the right end of the page, and it is as wide as the one in the picture of the story: 130 pixels at 1080
- * lines, and a pixel more or less for the whole texels it is cut on. */
+ * lines with the black margin, and a pixel more or less for the whole texels it is cut on. */
 static void check_edge(void) {
     const float end = cells_at((MwuiCells){281, 0, 1, 1}, MWUI_HOLD_RIGHT).x1, middle = cells_at((MwuiCells){230, 0, 1, 1}, MWUI_HOLD_RIGHT).x0;
     float from = s_laid.w, to = 0.0f;
@@ -211,7 +211,7 @@ static void check_edge(void) {
         }
     }
     expect(fabsf(to - end) <= 1.0f, "the edge ends with the steel and leaves the margin of the left console");
-    expect(fabsf((to - from) / s_laid.cell * 1080.0f / (float)MWUI_PAGE_ROWS - 130.0f) <= 2.0f, "it is the inner rail joined to the outer trim");
+    expect(fabsf(((to - from) / s_laid.cell + 2.0f) * 1080.0f / (float)MWUI_PAGE_ROWS - 130.0f) <= 2.0f, "it is the inner rail joined to the outer trim");
 }
 
 /** The drawer has the flight over the words of the stage in its upper window and the list in its lower one, and no light steel shows past it. */

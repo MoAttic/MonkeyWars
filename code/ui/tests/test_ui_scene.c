@@ -2317,6 +2317,60 @@ static void check_hover_lights(const MwuiTheme *theme, const UI_Assets *assets, 
     UI_SceneClearAll();
 }
 
+/** Counts the draws of the warm steel of the left strap in the last picture of the page. */
+static int warm_draws(const UI_Assets *assets)
+{
+    const uint8_t *const art = UI_AssetsImage(assets, UI_ART_CONSOLE_WARM_LEFT)->rgba;
+    int draws = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+        draws += rec.log[i].pixels == art;
+    return draws;
+}
+
+/**
+ * Checks that the steel of a strap warms up under the pointer while the cursor stays on another row, for the strap as it is built and for
+ * one whose button lies elsewhere in its page, as on PLAYER AWARDS. A light that marks the cursor itself stays on its row.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ */
+static void check_strap_warms(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api)
+{
+    enum { STRAP = 441, ROW };
+    static ConsoleStrapPage built;
+    static MwuiNode rows[4];
+    const ConsoleStrap strap = {.text = "ALL AWARDS", .button = "=2", .id = STRAP};
+    for (int apart = 0; apart < 2; ++apart) {
+        rows[0] = (MwuiNode){.kind = MWUI_BUTTON, .id = ROW, .bare = 1, .bar = MWUI_BAR_CURSOR, .cells = {120, 40, 120, 20}};
+        rows[1] = (MwuiNode){.kind = MWUI_FILL, .id = ROW, .glow = 3.0f, .lights = MWUI_LIGHTS_CHOSEN, .cells = {120, 40, 120, 20}};
+        if (apart) {
+            rows[2] = ConsoleStrap_Press(STRAP, 0);
+            rows[2].bar = MWUI_BAR_PAGE;
+            rows[2].hold = MWUI_HOLD_LEFT;
+            rows[2].cells = (MwuiCells){15, 103, 62, 15};
+            rows[3] = ConsoleStrap_Warm(STRAP, CONSOLE_SIDE_LEFT);
+        } else {
+            rows[2] = ConsoleStrap_Build(&strap, CONSOLE_SIDE_LEFT, &built);
+        }
+        const MwuiNode root = {.kind = MWUI_PAGE, .square = &k_console_widen, .children = rows, .child_count = apart ? 4 : 3};
+        const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                .design_h = theme->design_h, .focus_id = ROW, .text = words};
+        UI_SceneClearAll();
+        UI_ScenePointerRest();
+        Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page with a strap sets");
+        draw_again(assets, api);
+        Test_Check(warm_draws(assets) == 0, "the strap rests cold");
+        point_to(assets, api, STRAP);
+        Test_Check(UI_SceneFocus(UI_LAYER_MENU) == ROW, "the pointer leaves the cursor where it stands");
+        Test_Check(warm_draws(assets) == 1, "the steel of the strap warms up under the pointer");
+        MwuiRect light;
+        Test_Check(glow_of(assets, &light) != 0, "and the light of the cursor stays on its row");
+        point_to(assets, api, ROW);
+        Test_Check(warm_draws(assets) == 0, "and cools when the pointer leaves it");
+    }
+    UI_SceneClearAll();
+}
+
 /**
  * Checks a soft light a page puts behind a picture: it shows under the focus, under the pointer or always as it says, and its fade is as
  * wide on every side of a wide box.
@@ -3375,7 +3429,7 @@ static void check_trial_button_words(const MoTechImage skins[MWUI_SKIN_COUNT], c
     static uint8_t px[8 * 4 * 4];
     const MoTechImage picture = {8, 4, px};
     static const char *const plates[] = {UI_ART_CONSOLE_PLAIN_LEFT, UI_ART_CONSOLE_PLAIN_RIGHT, UI_ART_CONSOLE_WARM_LEFT,
-                                         UI_ART_CONSOLE_WARM_RIGHT};
+                                         UI_ART_CONSOLE_WARM_RIGHT, "rest/0002"};
     UI_FontMetrics wide = *metrics;
     wide.letter_spacing = FONT_CELL_W - 1; /* a word of the list at its own size is wider than its row */
     UI_Assets *assets = nullptr;
@@ -4569,9 +4623,13 @@ int main(void)
     Test_Check(UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_LEFT, &picture) == MOTECH_OK &&
                    UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_RIGHT, &picture) == MOTECH_OK,
                "and the consoles with no strap");
-    Test_Check(UI_AssetsAddImage(assets, UI_ART_CONSOLE_WARM_LEFT, &picture) == MOTECH_OK &&
-                   UI_AssetsAddImage(assets, UI_ART_CONSOLE_WARM_RIGHT, &picture) == MOTECH_OK,
-               "and the warm steel of their straps");
+    static uint8_t warm_px[sizeof image_px];
+    const MoTechImage warm = {8, 4, warm_px};
+    memset(warm_px, 255, sizeof warm_px);
+    Test_Check(UI_AssetsAddImage(assets, UI_ART_CONSOLE_WARM_LEFT, &warm) == MOTECH_OK &&
+                   UI_AssetsAddImage(assets, UI_ART_CONSOLE_WARM_RIGHT, &picture) == MOTECH_OK &&
+                   UI_AssetsAddImage(assets, "rest/0002", &picture) == MOTECH_OK,
+               "and the warm steel of their straps and the resting edge");
     static uint8_t dark_px[sizeof image_px], award_px[sizeof image_px];
     const MoTechImage dark = {8, 4, dark_px}, award = {8, 4, award_px};
     Test_Check(UI_AssetsAddImage(assets, "award/0/locked", &dark) == MOTECH_OK &&
@@ -4860,6 +4918,7 @@ int main(void)
 
     check_hover_lights(theme, assets, &api);
     check_glow_node(theme, assets, &api);
+    check_strap_warms(theme, assets, &api);
     check_round_bar(theme, assets, &api, skin_px);
     check_model_bound(theme);
     keycap_page(assets, &api);

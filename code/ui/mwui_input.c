@@ -521,7 +521,8 @@ static void answer_gesture(MwuiNav *nav, const MwuiBox *boxes, int count, const 
     case MOTECH_GESTURE_WHEEL_TURN: {
         const bool turns = takes_wheel(find(boxes, count, id));
         /* Over any other row of an upright page the wheel scrolls the page under the pointer, so the cursor stays. */
-        wheel_on(nav, id, focuses && (turns || boxes[0].node->scrolls != MWUI_SCROLLS_UPRIGHT));
+        const bool moves = turns || boxes[0].node->scrolls != MWUI_SCROLLS_UPRIGHT;
+        wheel_on(nav, id, focuses && moves);
         if (turns)
             *out = act(MWUI_ACT_ADJUST, id, gesture->turn);
         break;

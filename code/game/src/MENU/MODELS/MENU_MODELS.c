@@ -533,7 +533,8 @@ static int arena_square(void) {
     if (s_view_trial && matchup_up()) {
         return TRIALS_ID_VIEW_MATCHUP;
     }
-    if ((s_view_trial && map_page(top)) || top == MATCH_SCREEN_MAPS) {
+    const bool trial_map = s_view_trial && map_page(top);
+    if (trial_map || top == MATCH_SCREEN_MAPS) {
         return MAP_PREVIEW_VIEW;
     }
     return s_view_trial || s_flight.camera != nullptr ? TRIALS_ID_VIEW_LOWER : MATCH_VIEW_ARENA;

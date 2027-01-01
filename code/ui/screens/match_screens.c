@@ -234,8 +234,8 @@ static const char *sides_words(const MatchMode *mode) {
  */
 static bool preview_page(MwuiNode *out) {
     const char *mode = ModeWords(match_state.mode.title);
-    MapPreview preview = {.name = match_state.arena, .mode = mode ? mode : "", .goal = sides_words(&match_state.mode),
-                          .picture = match_state.packed ? MAP_PREVIEW_SHUTTER : MAP_PREVIEW_FLIGHT};
+    const MapPreviewPicture undrawn = match_state.packed ? MAP_PREVIEW_SHUTTER : MAP_PREVIEW_FLIGHT;
+    MapPreview preview = {.name = match_state.arena, .mode = mode ? mode : "", .goal = sides_words(&match_state.mode), .picture = undrawn};
     if (match_state.packed && match_state.plan[0] != '\0') {
         preview.picture = MAP_PREVIEW_PLAN;
         preview.plan = match_state.plan;

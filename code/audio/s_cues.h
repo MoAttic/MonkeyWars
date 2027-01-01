@@ -83,9 +83,10 @@ const S_Cue *S_CuesCue(const S_CueTable *table, uint32_t id);
  * 2423, a respawn that finds no start asks for 540, and gameplay capture reported 0 and 1032. The
  * random power pickup asks for 350 to 358 and 360 to 362.
  * Particle effects ask for 420, 454, 513, 552, 905, 2524, 2960 and 2995, model animations ask for
- * 810 and 2510, a weapon's trigger release asks for 2622 and a thrown Sentry Turret for 3130. The
- * sound bank of every edition holds the same ids and none of these, nor 359 inside the pickup's
- * block, so the cartridge starts nothing for them. The importer never writes a row for one, and a pack may add one.
+ * 810 and 2510, a weapon's trigger release asks for 2622, the put-away motion 20010 of the Sentry
+ * Turret asks for 3120 and a thrown Sentry Turret for 3130. The sound bank of every edition holds
+ * the same ids and none of these, nor 359 inside the pickup's block, so the cartridge starts nothing
+ * for them. The importer never writes a row for one, and a pack may add one.
  * @param id The cue id.
  * @return True for an id whose missing row is no fault of the pack.
  */

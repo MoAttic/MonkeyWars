@@ -241,7 +241,8 @@ static inline bool Sys_GpuQuietWall(const R_LightSet *set, const R_Pass *pass, c
     const bool rimmed = pass->lighting.enabled && pass->lighting.rim > 0.0f;
     const bool relief = pass->relief && material->normal_map != 0;
     const bool plain = !pass->self_lit && pass->own_shadow == 0;
-    return baked && plain && !(thing || rimmed || relief);
+    const bool asks = thing || rimmed || relief;
+    return baked && plain && !asks;
 }
 
 #endif

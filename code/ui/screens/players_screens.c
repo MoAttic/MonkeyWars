@@ -693,6 +693,35 @@ static const MwuiNode *build_select(void)
 }
 
 /**
+ * Adds the rows over the settings of the Gamepad page: the controllers, the tabs and, on the second tab, the rumble test.
+ * @return The number of nodes of the page so far.
+ */
+static int pad_head(void)
+{
+    int count = 0;
+    device_nodes[count++] = (MwuiNode){.kind = pads_turn() ? MWUI_TABS : MWUI_BUTTON, .id = PLAYERS_ID_PAD,
+                                       .text_key = "pad.name"};
+    device_nodes[count++] = (MwuiNode){.kind = MWUI_TABS, .id = PLAYERS_ID_PAD_TABS, .text_key = "pad.page"};
+    device_nodes[count++] = head_gap;
+    if (pad_tab)
+        device_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_VIBRATE, .text_key = "device.vibrate"};
+    return count;
+}
+
+/**
+ * Gives the row that copies the settings on show to every other controller. It greys while there is no other.
+ * @param focus_id The row under the cursor, which moves to Back when this one greys.
+ * @return The node.
+ */
+static MwuiNode apply_row(int *focus_id)
+{
+    const bool alone = !pads_turn();
+    if (alone && *focus_id == PLAYERS_ID_APPLY)
+        *focus_id = PLAYERS_ID_BACK;
+    return (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_APPLY, .text_key = "device.apply", .disabled = alone};
+}
+
+/**
  * Builds a device page. The gamepad page turns through the connected controllers over their settings, and ends in the copy of
  * the settings on show to all of them, which greys while there is no other.
  * @param device The device.
@@ -710,14 +739,9 @@ static const MwuiNode *build_device(PlayersDevice device, int *focus_id)
     int to = rows;
     if (pad) {
         settle_pads();
-        device_nodes[count++] = (MwuiNode){.kind = pads_turn() ? MWUI_TABS : MWUI_BUTTON, .id = PLAYERS_ID_PAD,
-                                           .text_key = "pad.name"};
-        device_nodes[count++] = (MwuiNode){.kind = MWUI_TABS, .id = PLAYERS_ID_PAD_TABS, .text_key = "pad.page"};
-        device_nodes[count++] = head_gap;
+        count = pad_head();
         from = pad_tab ? PAD_STICK_ROWS : 0;
         to = pad_tab ? rows : PAD_STICK_ROWS;
-        if (pad_tab)
-            device_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_VIBRATE, .text_key = "device.vibrate"};
     }
     for (int i = from; i < to; ++i) {
         if (!Com_Format(device_keys[i][0], sizeof device_keys[i][0], "device.row.%d", i) ||
@@ -736,10 +760,7 @@ static const MwuiNode *build_device(PlayersDevice device, int *focus_id)
     }
     device_nodes[count++] = (MwuiNode){.kind = MWUI_SPACER, .min_h = room};
     if (pad)
-        device_nodes[count++] = (MwuiNode){.kind = MWUI_BUTTON, .id = PLAYERS_ID_APPLY, .text_key = "device.apply",
-                                           .disabled = !pads_turn()};
-    if (pad && !pads_turn() && *focus_id == PLAYERS_ID_APPLY)
-        *focus_id = PLAYERS_ID_BACK;
+        device_nodes[count++] = apply_row(focus_id);
     device_nodes[count++] = back_row;
     device_root = (MwuiNode){.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, .compact = 1, .children = device_nodes,
                              .child_count = count};
@@ -897,7 +918,8 @@ int Players_Step(void)
 {
     const int top = UI_ScreenTop(UI_LAYER_MENU);
     const bool page = top == PLAYERS_SCREEN_GAMEPAD;
-    if ((!page && top != PLAYERS_SCREEN_HUB) || !UI_SceneSettled(UI_LAYER_MENU))
+    const bool follows = page || top == PLAYERS_SCREEN_HUB;
+    if (!follows || !UI_SceneSettled(UI_LAYER_MENU))
         return MOTECH_OK; /* a page that still moves is looked at once it stands */
     const unsigned pads = connected_pads();
     if (page && pads == 0u)

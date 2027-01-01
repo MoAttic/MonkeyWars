@@ -5,6 +5,7 @@
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include <stddef.h>
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_OPTIONS.H"
@@ -91,10 +92,14 @@ static s32 full_health(const SharedPlayer *player) {
 /* The monkey assignment icon (sprite 507) is a HUD element. The original cartridge drew it from inside this world
    update, which broke the 3D world span of the frame (a mid frame target seal on the native renderer, lost lighting
    state in Enhanced mode). The update now only queues the views that show the icon, one slot per view, and the HUD pass of
-   that view places and draws it through Player_DrawFragTagAssignmentIcon. A request is drawn once, then dropped, so the
-   icon keeps the cadence the update gave it. */
+   that view places and draws it through Player_DrawFragTagAssignmentIcon. A request is drawn for one authored frame, then
+   dropped, so the icon keeps the cadence the update gave it at any tick rate. */
 #define FRAGTAG_ICON_SLOTS 8
-static GameplayCamera *s_fragTagIconViews[FRAGTAG_ICON_SLOTS];
+typedef struct FragTagIcon {
+    GameplayCamera *view; /* null for a free slot */
+    bool drawn;
+} FragTagIcon;
+static FragTagIcon s_fragTagIcons[FRAGTAG_ICON_SLOTS];
 
 /* The steps the selection wheel turns before the chosen number is taken off: 20 less for each player past one, and never
  * under 20, so a match of five or six still turns it. Past ten players it takes two steps for each, since the chosen number
@@ -110,30 +115,36 @@ extern void Playerai_DrawHudSprite1FB(void *unusedPlayer, struct GameplayCamera 
 
 /* Queues the icon for a view, once for each view. A full table drops the request. */
 static void FragTag_QueueAssignmentIcon(GameplayCamera *view) {
-    GameplayCamera **slot = 0;
+    FragTagIcon *slot = 0;
     s32 i;
     for (i = 0; i < FRAGTAG_ICON_SLOTS; i++) {
-        if (s_fragTagIconViews[i] == view) {
-            return;
+        if (s_fragTagIcons[i].view == view) {
+            slot = &s_fragTagIcons[i];
+            break;
         }
-        if ((slot == 0) && (s_fragTagIconViews[i] == 0)) {
-            slot = &s_fragTagIconViews[i];
+        if ((slot == 0) && (s_fragTagIcons[i].view == 0)) {
+            slot = &s_fragTagIcons[i];
         }
     }
     if (slot != 0) {
-        *slot = view;
+        *slot = (FragTagIcon){.view = view};
     }
 }
 
-/* HUD pass: draws and clears the icon queued for this view. */
+/* HUD pass: draws the icon queued for this view and clears it once its authored frame is over. */
 void Player_DrawFragTagAssignmentIcon(const void *view) {
     s32 i;
     for (i = 0; i < FRAGTAG_ICON_SLOTS; i++) {
-        GameplayCamera *queued = s_fragTagIconViews[i];
-        if ((queued != 0) && (queued == view)) {
-            s_fragTagIconViews[i] = 0;
-            Playerai_DrawHudSprite1FB(0, queued);
+        FragTagIcon *const icon = &s_fragTagIcons[i];
+        if ((icon->view == 0) || (icon->view != view)) {
+            continue;
         }
+        if (icon->drawn && Game_AuthoredFrameDue()) {
+            *icon = (FragTagIcon){0};
+            continue;
+        }
+        icon->drawn = true;
+        Playerai_DrawHudSprite1FB(0, icon->view);
     }
 }
 
@@ -304,6 +315,7 @@ static void FragTag_CountDownFlip(s8 *world) {
     g_gameSettings.counters.m_FragTagMode = 7;
 }
 
+/* Runs one stage of the round. The wheel and the flip count the calls, so it runs on authored frames alone. */
 static void FragTag_RunStage(s8 *world, s32 eligible) {
     CGameStatus *rules = &g_gameSettings.counters;
 
@@ -348,6 +360,9 @@ void Player_UpdateFragTagSelection(s8 *world) {
     }
     if (G_MatchReached(people_of((const CPlayerPool *)(void *)world)) && (g_gameSettings.counters.elapsed == 0)) {
         Playerai_EndRound(world);
+        return;
+    }
+    if (!Game_AuthoredFrameDue()) {
         return;
     }
     const s32 eligible = Playerai_CountEligiblePlayers((char *)world);

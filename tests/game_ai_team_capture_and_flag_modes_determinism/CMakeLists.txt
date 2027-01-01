@@ -20,6 +20,7 @@ set(units
     "${game}/AI/NAV/TARGET/TARGET.c"
     "${game}/AI/NAV/FARTHEST/FARTHEST.c"
     "${game}/AI/NAV/JUMPROUTE/JUMPROUTE.c"
+    "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c"
     "${game}/PICKUP/PICKUP_APPLYSPECIALPICKUP.c"
     "${game}/FRONTEND/RANDOM/RANDOM_REPLACETEXTOCCURRENCES.c"
     "${game}/FRONTEND/STAGE/BOSS_STATE.c"
@@ -61,7 +62,7 @@ if(UNIX)
     target_link_libraries(test_game_ai_team_modes PRIVATE m)
 endif()
 
-foreach(suite capture tag team_bot determinism)
+foreach(suite capture tag tag_wheel_rate tag_flip_rate team_bot determinism)
     add_test(NAME game_ai_team_modes_${suite} COMMAND test_game_ai_team_modes ${suite})
     set_tests_properties(game_ai_team_modes_${suite} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()

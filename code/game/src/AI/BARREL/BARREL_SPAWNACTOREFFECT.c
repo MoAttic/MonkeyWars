@@ -1,4 +1,5 @@
 #include <math.h>
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/VECTOR4F.H"
@@ -93,10 +94,12 @@ extern void Actor_ApplySupportingPlatformMotion(LevelActor *, void *, f32);
 extern f32 Actor_UpdateActorStateAnimation(LevelActor *, Dest *, f32);
 
 /** Runs one actor's state and returns the step its animation takes: none while the actor waits, and else the frame step at
- * the pace of the state. */
+ * the pace of the state. The wait counts authored frames. */
 f32 Barrel_UpdateActorController(LevelActor *src, Dest *dst, f32 frameStep) {
     if (dst->pending != 0) {
-        dst->pending--;
+        if (Game_AuthoredFrameDue()) {
+            dst->pending--;
+        }
         return 0.0f;
     }
     if ((src->behavior.table != 0) && (src->definition != 0)) {

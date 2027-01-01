@@ -17,6 +17,7 @@
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "test_check.h"
+#include "tick_clock.h"
 
 extern s32 Player_UpdatePlayerRespawnDelay(MenuBuildState *menu, MessageList *unused);
 extern s32 Player_RespawnItemPlayer(MenuBuildEntry *unused, MenuBuildState *menu,
@@ -156,6 +157,27 @@ static void case_pulse(void) {
     Test_Check(s_alpha == 85, "a negative opening draws the faintest prompt");
 }
 
+/** Ten seconds of ticks move the pulse as far at any tick rate: 300 authored frames of 20 steps. */
+static void case_pulse_rate(void) {
+    MenuBuildState owner = {0};
+    MenuBuildState style = {.openA = 1.0f, .openB = 1.0f};
+    CItemInfo caption = {0};
+
+    g_screenImageResourcesEnabled = 0;
+    for (int i = 0; i < TICK_RATES; i++) {
+        MenuBuildEntry entry = {.menu = &owner};
+        int moved = 0;
+        Tick_Start();
+        for (int tick = 0; tick < 10 * k_tickRates[i]; tick++) {
+            const int before = entry.selection;
+            Tick_Next(k_tickRates[i]);
+            Player_DrawPulsingMenuSprite(&entry, &caption, NULL, &style);
+            moved += (entry.selection - before + 512) % 512;
+        }
+        Test_Check(moved == 6000, "the prompt pulses as fast at any tick rate");
+    }
+}
+
 typedef struct {
     const char *name;
     void (*run)(void);
@@ -167,6 +189,7 @@ static const Case CASES[] = {
     CASE(respawn),
     CASE(respawn_without_player),
     CASE(pulse),
+    CASE(pulse_rate),
 };
 
 int main(int argc, char **argv) {

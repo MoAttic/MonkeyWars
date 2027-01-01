@@ -17,6 +17,7 @@
 #include "COMMON/GAMEPLAY_MOVEMENT.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MATH_HELPERS.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_SEAT.H"
@@ -52,12 +53,12 @@ static size_t seat_of(const SharedPlayer *player) {
     return (size_t)player->playerIndex;
 }
 
-/** Gives the share of a stride that a player walks in one tick. The step clock of the cartridge counts the same pace. */
-static float stride_of(const SharedPlayer *player) {
+/** Gives the share of a stride that a player walks in a time of its own. The step clock of the cartridge counts the same pace. */
+static float stride_of(const SharedPlayer *player, double seconds) {
     const bool walks = player->actionState == WALKS || player->actionState == TURNS;
     if (!walks || player->onGround == 0 || player->verticalSpeed <= g_playerWalkingStepSpeedThreshold)
         return 0.0f;
-    return Game_StepUnits(g_tickSeconds) / g_playerWalkingStepInterval;
+    return Game_StepUnits(seconds) / g_playerWalkingStepInterval;
 }
 
 /** Tells whether a player fights another one, who lives and is not cloaked. */
@@ -111,11 +112,13 @@ static void step_player(SharedPlayer *player) {
     FighterLines lines = {0};
     const bool quips = S_PackQuipOf(character->pack, character->id, "quip", &lines.quip);
     const bool spots = S_PackQuipOf(character->pack, character->id, "enemy_spot", &lines.spot);
-    const FighterMoves moves = {.seconds = (float)g_tickSeconds,
+    /* The voice keeps the pace of its player, whom slow motion, haste and a stun hold back or speed up. */
+    const double seconds = g_tickSeconds * (double)Player_TimeScale(player);
+    const FighterMoves moves = {.seconds = (float)seconds,
                                 .alive = player->health > 0,
                                 .airborne = player->actionState >= JUMPS && player->actionState <= LEAPS,
                                 .swimming = ((uint32_t)player->actor.motionState & 0x1000u) != 0,
-                                .stride = stride_of(player),
+                                .stride = stride_of(player, seconds),
                                 .shooting = Fighter_Shoots(player),
                                 .seen = quips || spots ? look_around(player) : 0,
                                 .draw = motech_rng_unit_f32(Com_RngLocal(COM_RNG_QUIP))};

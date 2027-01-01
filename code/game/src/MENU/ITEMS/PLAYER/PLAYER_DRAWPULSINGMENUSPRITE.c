@@ -98,7 +98,8 @@ void Player_DrawPulsingMenuSprite(MenuBuildEntry *spriteState, CItemInfo *captio
     s32 phase;
     s32 amount;
     (void)unusedBounds;
-    phase = spriteState->selection = (spriteState->selection + 20) % 512;
+    /* The pulse moves on by authored frames. */
+    phase = spriteState->selection = (spriteState->selection + (Game_AuthoredFrameDue() ? 20 : 0)) % 512;
     if (phase >= 256) {
         amount = (s32) ((f32) (512 - phase) * menuStyle->openA * menuStyle->openB);
     } else {

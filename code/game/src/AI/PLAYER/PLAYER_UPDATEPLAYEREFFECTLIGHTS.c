@@ -1,5 +1,6 @@
 #include "PORT/MENU_SEAM.H"
 #include "PORT/MATCH_ROLES.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SCENE_RESOURCE_STATE.H"
@@ -170,7 +171,6 @@ static inline void placePlayerLight(SharedPlayer *player, struct CDLight_t *ligh
     offset.z = offsetZ;
     Gobjinst_TransformVectorByActorAim(&position, player, offset);
     Graphu64_AddVec3(&position, &position, &player->actor.position0);
-    light->m_bEnabled = 1;
     /* Through s32: a position past the halfword range wraps instead of being undefined. */
     light->x = (s16)(s32)position.x;
     light->y = (s16)(s32)(position.y + Gobjinst_GetActorHeight(player) * *heightScale);
@@ -178,14 +178,15 @@ static inline void placePlayerLight(SharedPlayer *player, struct CDLight_t *ligh
     light->m_ColorFade = *radius;
 }
 
-/* The light of one slot, allocated from the pattern on first use. NULL when the pool is full. */
+/* The light of one slot, allocated from the pattern and lit on first use. NULL when the pool is full. */
 static struct CDLight_t *held_light(SharedPlayer *player, int slot, char *pattern) {
     struct CDLight_t *light = player->effectLights[slot];
     if (light == 0) {
         light = Gdynlight_AllocateLightNode(&g_world.resources.dynamicLightPool, pattern);
-    }
-    if (light != 0) {
-        player->effectLights[slot] = light;
+        if (light != 0) {
+            light->m_bEnabled = 1;
+            player->effectLights[slot] = light;
+        }
     }
     return light;
 }
@@ -197,16 +198,17 @@ static void release_light(SharedPlayer *player, int slot) {
     }
 }
 
-/* Blinks the two timer lights as the powerup runs out, more often in its last part. */
+/* Lights the two timer lights. They blink as the powerup runs out, more often in its last part, and a blink lasts an
+ * authored frame. */
 static void flicker_range_lights(SharedPlayer *player) {
-    if (player->powerupCountdown >= g_playerRangeLightFirstInterval) {
+    const bool blinks = player->powerupCountdown < g_playerRangeLightFirstInterval;
+    if (blinks && !Game_AuthoredFrameDue()) {
         return;
     }
     s32 flicker = 1;
-    if (player->powerupCountdown < g_playerRangeLightSecondInterval) {
-        flicker = (Graphu64_NextRandom() % 100) < 50 ? 0 : 1;
-    } else if ((Graphu64_NextRandom() % 100) < 15) {
-        flicker = 0;
+    if (blinks) {
+        const s32 darkPercent = player->powerupCountdown < g_playerRangeLightSecondInterval ? 50 : 15;
+        flicker = (Graphu64_NextRandom() % 100) < darkPercent ? 0 : 1;
     }
     for (int slot = 0; slot < 2; slot++) {
         struct CDLight_t *const light = player->effectLights[slot];

@@ -98,6 +98,8 @@ uint64_t World_Hash(uint64_t hash, const void *bytes, size_t size);
 
 void Test_Capture(void);
 void Test_Tag(void);
+void Test_TagWheelRate(void);
+void Test_TagFlipRate(void);
 void Test_TeamBot(void);
 void Test_Determinism(void);
 

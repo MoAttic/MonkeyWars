@@ -1,3 +1,4 @@
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
 #include "COMMON/WORLD.H"
@@ -17,8 +18,8 @@
    the player, g_worldFrozenFlag is set, bit 1 of g_gameSettings is set or the player's state is below 2, it
    advances the tick counter at 0x84C modulo the period (a fifth of it while 0x80C is set), counting
    only kind 0x20 while the value at 0x670 is positive, and on each wrap takes one from each of the
-   three slot counts at 0x5F4 without going below zero. Written from its own assembly with early
-   returns and a clamp-at-zero decrement. */
+   three slot counts at 0x5F4 without going below zero. The counter and its period are authored frames.
+   Written from its own assembly with early returns and a clamp-at-zero decrement. */
 
 
 int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *player) {
@@ -32,6 +33,9 @@ int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *player) {
 
 void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind) {
     s32 tick;
+    if (!Game_AuthoredFrameDue()) {
+        return;
+    }
     if (Cinema_IsSequenceActive() != 0) {
         return;
     }

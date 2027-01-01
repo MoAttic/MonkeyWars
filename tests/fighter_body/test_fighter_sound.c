@@ -10,6 +10,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/GAME_SESSION.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/FIGHTER_BODY.H"
 #include "PORT/FIGHTER_SEAT.H"
@@ -208,6 +209,43 @@ static void check_pair(SharedPlayer *player, SharedPlayer *foe) {
     player->next = NULL;
 }
 
+/** The voice runs at the pace of its player at any tick rate: a quarter of it in slow motion, a third more in haste. */
+static void check_pace(SharedPlayer *player) {
+    static const int rates[] = {30, 60, 120, 144};
+    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; ++i) {
+        const int second = rates[i];
+        g_tickSeconds = 1.0 / second;
+        player->actionState = WALKS;
+        player->fxFlags = 0;
+        Fighter_SoundReset();
+        Test_Check(hears(second, " footstep footstep"), "a step each 0.4 seconds at any tick rate");
+        player->fxFlags = PLAYER_FX_SLOWMO;
+        Fighter_SoundReset();
+        Test_Check(hears(second, "") && hears(3 * second, " footstep footstep"), "a slowed walk steps each 1.6 seconds");
+        player->fxFlags = PLAYER_FX_HASTE;
+        Fighter_SoundReset();
+        Test_Check(hears(second, " footstep footstep footstep"), "a hasty walk steps each 0.3 seconds");
+
+        player->actionState = STANDS;
+        player->fxFlags = PLAYER_FX_SLOWMO;
+        Fighter_SoundReset();
+        s_shoots = true;
+        Test_Check(hears(1, " attack"), "a slowed player attacks");
+        s_shoots = false;
+        Test_Check(hears(2 * second, ""), "and rests for half a second of its own");
+        s_shoots = true;
+        Test_Check(hears(1, ""), "so the next shot goes on with the attack");
+        s_shoots = false;
+        Test_Check(hears(4 * second, ""), "a whole second of its own ends it");
+        s_shoots = true;
+        Test_Check(hears(1, " attack"), "and the next shot is a new one");
+        s_shoots = false;
+    }
+    g_tickSeconds = 1.0 / 30.0;
+    player->fxFlags = 0;
+    Fighter_SoundReset();
+}
+
 int main(void) {
     static SharedPlayer player, foe;
     static Shared_PlayerSettingsRecord foe_record;
@@ -226,6 +264,8 @@ int main(void) {
     Test_Check(hears(60, ""), "a base character makes the sounds of the game alone");
     record.look = 1;
     Test_Check(hears(30, " footstep footstep"), "a step each 0.4 seconds, the pace of the cartridge");
+    check_pace(&player);
+    player.actionState = WALKS;
     player.verticalSpeed = 1.0f;
     Test_Check(hears(60, ""), "a creep is silent");
     player.actionState = RISES;

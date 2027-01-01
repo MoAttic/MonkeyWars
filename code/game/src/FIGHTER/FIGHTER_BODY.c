@@ -19,6 +19,7 @@
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/REQUESTRECAT10.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -702,7 +703,8 @@ bool Fighter_BodyOf(SharedPlayer *player, FighterBody *out) {
     if (seat == NULL)
         return false;
     const bool fresh = seat->frame != g_gameFrameCounter;
-    step_pose(seat, fresh && !match_paused() ? seconds_since(seat->frame) : 0.0f);
+    /* The body keeps the pace of its player, as the body of a base character does. */
+    step_pose(seat, fresh && !match_paused() ? seconds_since(seat->frame) * Player_TimeScale(player) : 0.0f);
     seat->health = player->health;
     seat->frame = g_gameFrameCounter;
     float world[16];

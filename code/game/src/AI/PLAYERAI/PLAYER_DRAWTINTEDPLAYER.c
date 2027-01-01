@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/PLAYER_BODY.H"
@@ -137,7 +138,9 @@ void Playerai_UpdateDamageTimers(void *actor, f32 frameStep) {
                 frameDamage *= g_playerDamageTimerFrameScale.value;
             }
             if (damageEffect->m_bIsInflator != 0) {
-                Playerai_AddReactionReserve(actor, 0.0933333337f, damageEffect->m_pDamageSource);
+                /* The share of one authored frame, which slow motion never held back. */
+                Playerai_AddReactionReserve(actor, 0.0933333337f * Game_StepScale(g_frameElapsedTime),
+                                            damageEffect->m_pDamageSource);
                 if ((f32)((SharedPlayer *)(actor))->health <= frameDamage) {
                     frameDamage = g_playerDamageTimerFrameDefault.value;
                 }

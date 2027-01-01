@@ -2,6 +2,7 @@
 /* Frag Tag: who is picked, how the retaliation pickup turns the tag round, what a death or a
  * leaving player does to it, the clock of the match and the tag limit. */
 #include "test_world.h"
+#include "tick_clock.h"
 
 extern void Playerai_RespawnFragTagPlayer(void *player);
 extern void *Playerai_FindTransientPlayer(CPlayerPool *pool);
@@ -135,6 +136,77 @@ static void check_retaliation(void) {
     Test_Check(Playerai_FindTransientPlayer(World_Pool()) == &g_w.players[2],
                "and that player is found again");
     Test_Check(World_Last(EVENT_MUSIC) == MUSIC_BEFORE, "the music from before returns");
+}
+
+/** Runs the HUD pass of every view and returns how many icons it showed. */
+static int draw_icons(void) {
+    World_ForgetEvents();
+    for (int i = 0; i < SEATS; ++i) {
+        Player_DrawFragTagAssignmentIcon(&g_w.views[i]);
+    }
+    return World_Events(EVENT_ICON);
+}
+
+/** Runs one tick of the round. */
+static void tick_round(int hz) {
+    Tick_Next(hz);
+    World_Select();
+}
+
+/** The wheel turns as long at any tick rate, and its icon stands on one view after the other with
+ * no gap. */
+static void check_wheel_rate(int hz) {
+    World_Boot(0xA5, MODE_TAG, 1);
+    CGameStatus *rules = World_Rules();
+    rules->m_FragTagSelectionType = 0;
+    Tick_Start();
+    (void)draw_icons(); /* what the matches before left: shown once, then dropped */
+    Test_Check(draw_icons() == 0, "no icon is left over");
+    int ticks = 0;
+    bool turns = false;
+    while (rules->m_FragTagMode != ROUND_PLAY) {
+        tick_round(hz);
+        Test_Check(++ticks < 2 * hz, "the wheel stops");
+        const int icons = draw_icons();
+        turns = turns || icons != 0;
+        Test_Check(icons == (turns ? 1 : 0), "one view shows the icon on every tick of the wheel");
+    }
+    /* The start, the pick and the 18 steps from the first place to the last. */
+    Test_Check(Tick_Lasts(ticks, hz, 20), "the wheel turns as long at any tick rate");
+    int shown = 1;
+    for (int i = 0; i < hz; ++i) {
+        tick_round(hz);
+        shown += draw_icons();
+    }
+    Test_Check(shown >= hz / 30 && shown <= hz / 30 + 1, "the last icon stands for one frame");
+}
+
+/** The retaliation and its music last seven and a half seconds at any tick rate. */
+static void check_flip_rate(int hz) {
+    World_Boot(0x5A, MODE_TAG, 1);
+    make_it(2);
+    World_Retaliate(2, 1);
+    Tick_Start();
+    int ticks = 0;
+    while (World_Last(EVENT_MUSIC) == MUSIC_RETALIATION) {
+        tick_round(hz);
+        Test_Check(++ticks < 8 * hz, "the retaliation ends");
+    }
+    Test_Check(Tick_Lasts(ticks, hz, 2 + FLIP_TICKS), "the retaliation is as long at any tick rate");
+    Test_Check(World_Last(EVENT_MUSIC) == MUSIC_BEFORE && World_OnlyIt() == 2,
+               "the music and the tag come back together");
+}
+
+void Test_TagWheelRate(void) {
+    for (int i = 0; i < TICK_RATES; ++i) {
+        check_wheel_rate(k_tickRates[i]);
+    }
+}
+
+void Test_TagFlipRate(void) {
+    for (int i = 0; i < TICK_RATES; ++i) {
+        check_flip_rate(k_tickRates[i]);
+    }
 }
 
 static void check_death_and_leaving(void) {

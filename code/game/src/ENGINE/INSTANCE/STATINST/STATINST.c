@@ -1,4 +1,5 @@
 #include "PORT/VALUE_BITS.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "RENDER/MATERIAL_COLOR_AND_FOG_VIEWS.H"
 #include "COMMON/PROPGEOMETRY.H"
@@ -69,6 +70,7 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
     u16 updatedRenderFlags;
     u8 next_timer;
     StaticModelAnimationDescriptor *descriptor;
+    const s32 fadeStep = Game_AuthoredFrameDue() ? 1 : 0; /* the fade counts authored frames */
 
     Graphu64_SubtractVectors(&cameraOffset, &camera->position,
                   &owner->position);
@@ -98,7 +100,7 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
             owner->fade = 0;
             return 0;
         }
-        nextFade = (__typeof__(nextFade))((u8)owner->fade - 1);
+        nextFade = (__typeof__(nextFade))((u8)owner->fade - fadeStep);
         owner->fade = (u8)nextFade;
         if (nextFade < 0) {
             owner->fade = 0;
@@ -106,7 +108,7 @@ s32 Statinst_UpdateDistanceFade(void *prop, void *cameraAddress) {
         updatedRenderFlags = (__typeof__(updatedRenderFlags))((u32)owner->flags | 4U);
         goto block_20;
     } else if (owner->fade < 8) {
-        next_timer = (u8)owner->fade + 1;
+        next_timer = (__typeof__(next_timer))((u8)owner->fade + fadeStep);
         if ((u32)owner->flags & 0x200U) {
             owner->fade = 8;
             owner->flags =

@@ -8,6 +8,7 @@
 #include "CAMERA/CAMERA_LENS.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/MULTIPLAYEROPTIONS.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/TRIPLE.H"
@@ -56,6 +57,7 @@ struct FighterPose {
 static struct FighterRig s_rig;
 static struct FighterPose s_pose;
 static FighterInput s_input;
+static float s_passed; /* the seconds of the last step of a pose */
 static int s_sounds;
 static CVector3 s_heard;
 static const void *s_speaker; /* the player whose own sound it is */
@@ -181,8 +183,9 @@ void FighterPose_Reset(FighterPose *pose) {
     (void)pose;
 }
 int FighterPose_Step(FighterPose *pose, const FighterInput *input, float seconds) {
-    (void)pose, (void)seconds;
+    (void)pose;
     s_input = *input;
+    s_passed = seconds;
     return MOTECH_OK;
 }
 const MoTechPose *FighterPose_Joints(const FighterPose *pose) {
@@ -549,6 +552,21 @@ static void check_speed(SharedPlayer *player) {
     Test_Check(right > 0.0f && s_input.side > 0.0f, "a side speed above 0 goes to the right of the body");
     *player = kept;
 }
+/* A body moves at the pace of its player, so the feet stay with the steps that are heard. */
+static void check_pace(SharedPlayer *player) {
+    static const struct {
+        uint32_t flags;
+        float pace;
+    } paces[] = {{0, 1.0f}, {PLAYER_FX_SLOWMO, 0.25f}, {PLAYER_FX_HASTE, 4.0f / 3.0f}};
+    FighterBody body;
+    for (size_t i = 0; i < sizeof paces / sizeof paces[0]; i++) {
+        player->fxFlags = paces[i].flags;
+        g_gameFrameCounter++;
+        Test_Check(Fighter_BodyOf(player, &body), "a pack character has a body at any pace");
+        Test_Check(fabsf(s_passed - paces[i].pace * (float)g_tickSeconds) < 1e-6f, "its pose passes the time of its player");
+    }
+    player->fxFlags = 0;
+}
 static void check_wheel(void) {
     enum { FRAMES = 3000, KEPT = COM_SEAT_MAX + 12, REST = 30 };
     bool seen[CAST] = {false};
@@ -623,6 +641,7 @@ int main(void) {
     Test_Check(stands_at(records[1], 100, 384.32f, 290), "at yaw 0 the nose points to -z, 100 units in a metre");
     Test_Check(fabsf(records[1][13] - records[0][13] - 184.32f) < 0.01f, "1.8432 metres stand as tall as a base character");
     check_speed(&player);
+    check_pace(&player);
 
     check_gun(&player, base);
     /* A quarter turn of the bone about y, as the arms of the base body swing it. */

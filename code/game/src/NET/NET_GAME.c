@@ -51,7 +51,7 @@ enum {
     PLACES = 512, /* the steps whose own places are kept, over 2 seconds at the fastest tick rate */
     HELD = 16,   /* from this action state on a fighter dies, lies, is stunned or waits, and its input moves nothing */
     FALLEN = 18, /* the action state of a dead fighter that waits for its return */
-    RETURN_FRAMES = 76, /* the wait of the killed by overlay in authored frames, after which a fighter returns by itself */
+    RETURN_FRAMES = 76, /* the wait of the killed by overlay in thirtieths, after which a fighter returns by itself */
     PRESS_FRAMES = 20   /* about the time that overlay takes to open. A press after it returns the fighter at once */
 };
 
@@ -184,7 +184,7 @@ static void bring_back(SharedPlayer *player) {
     if (player->view != NULL || player->health != 0 || player->actionState != FALLEN) {
         return;
     }
-    if (Game_AuthoredFrameDue()) {
+    if (Game_TimerStep(&player->lapSeconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / 30.0f)) {
         player->lapTimer++;
     }
     const bool pressed = player->lapTimer > PRESS_FRAMES && player->actionFlags != 0;

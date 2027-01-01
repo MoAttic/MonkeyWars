@@ -118,12 +118,14 @@ static void draw_menu_models(void) {
 
 /* Blanks the screen for the frames a selection message holds it. */
 static void draw_selection_blank(GameSession *world) {
+    static float s_seconds;
     if (g_selectionMessageStage == 0) {
+        s_seconds = 0.0f;
         return;
     }
     ClearDepthRect(world, 0, g_hudReferenceViewportWidth, 0, g_hudReferenceViewportHeight, 0);
     Hud_Fill(0.0f, 0.0f, (f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight, 0, 0, 0, 255);
-    if (Game_AuthoredFrameDue()) {
+    if (Game_TimerStep(&s_seconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / 30.0f)) {
         g_selectionMessageStage--;
     }
 }

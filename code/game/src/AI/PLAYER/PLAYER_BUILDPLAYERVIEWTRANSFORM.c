@@ -172,17 +172,6 @@ static void hand_look(SharedPlayer *player) {
     }
 }
 
-/* Turns the spin of the world by five degrees each authored frame. */
-static void turn_world_spin(CPlayerPool *world) {
-    if (!Game_AuthoredFrameDue()) {
-        return;
-    }
-    world->m_TriangleSpin += 5;
-    if (world->m_TriangleSpin >= 360) {
-        world->m_TriangleSpin = 0;
-    }
-}
-
 /* Takes the command of a player from the death stage, the network or its pad. */
 static void command_player(SharedPlayer *player, bool staged) {
     bool commanded = staged;
@@ -237,7 +226,6 @@ void Player_UpdateWorldPlayers(CPlayerPool *world) {
     if (g_gameSettings.state == 11 || g_gameSettings.state == 8) {
         return;
     }
-    turn_world_spin(world);
     const bool staged = G_DeathStageStep();
     for (SharedPlayer *player = world->m_ActiveList.head; player != 0; player = (SharedPlayer *)player->next) {
         run_player(player, staged);

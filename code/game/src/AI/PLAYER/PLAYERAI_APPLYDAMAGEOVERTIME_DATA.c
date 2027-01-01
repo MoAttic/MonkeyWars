@@ -16,9 +16,9 @@
 
 /* Drains a player's ammunition over time: unless Cinema_IsSequenceActive reports a pause, Playerai_IsRoundEndState blocks
    the player, g_worldFrozenFlag is set, bit 1 of g_gameSettings is set or the player's state is below 2, it
-   advances the tick counter at 0x84C modulo the period (a fifth of it while 0x80C is set), counting
-   only kind 0x20 while the value at 0x670 is positive, and on each wrap takes one from each of the
-   three slot counts at 0x5F4 without going below zero. The counter and its period are authored frames.
+   adds the frame to the time at 0x84C (the period is a fifth while 0x80C is set), counting
+   only kind 0x20 while the value at 0x670 is positive, and at the end of each period takes one from each of
+   the three slot counts at 0x5F4 without going below zero. The caller gives the period in thirtieths.
    Written from its own assembly with early returns and a clamp-at-zero decrement. */
 
 
@@ -32,10 +32,6 @@ int Playerai_SelectedWeaponUsesAmmo(struct SharedPlayer *player) {
 }
 
 void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind) {
-    s32 tick;
-    if (!Game_AuthoredFrameDue()) {
-        return;
-    }
     if (Cinema_IsSequenceActive() != 0) {
         return;
     }
@@ -61,9 +57,8 @@ void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind) {
     if (((SharedPlayer *)(player))->shield > 0.0f && kind != 32) {
         return;
     }
-    tick = (((SharedPlayer *)(player))->periodicTick + 1) % period;
-    ((SharedPlayer *)(player))->periodicTick = tick;
-    if (tick != 0) {
+    if (!Game_TimerStep(&((SharedPlayer *)(player))->periodicSeconds, Game_StepSeconds(g_frameElapsedTime),
+                        (float)period / 30.0f)) {
         return;
     }
     for (s32 slot = 0; slot < 3; slot++) {

@@ -224,8 +224,9 @@ static bool any_monochrome_view(void) {
 }
 
 void Scene_StepGlints(Shared_World *world) {
-    /* The cartridge spawned them once a frame of its own, and each lives a set time. */
-    if (!Game_AuthoredFrameDue() || !any_monochrome_view()) {
+    /* They spawn thirty times a second, and each lives a set time. */
+    static float s_seconds;
+    if (!Game_TimerStep(&s_seconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / 30.0f) || !any_monochrome_view()) {
         return;
     }
     int spawned = 0;

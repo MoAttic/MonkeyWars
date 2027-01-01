@@ -28,7 +28,6 @@ enum {
     HEALTH_POINT = 256, /* health is 24.8 fixed point */
     NO_DISTANCE = -1,
     TRIAL_HUNTER = 12, /* the trial character that hunts its target wherever it is */
-    HIT_REMEMBERED = 451 /* attackedTimer counts down from 500, so a hit counts for 50 frames */
 };
 
 /* Where a target stands to the heading of a bot: how near it must be, and how much farther it counts than one ahead. */
@@ -136,7 +135,7 @@ s32 Nav_EvaluateAttackTarget(AiController *brain, s32 index) {
     const f32 range = Scaled_GetScaledAttackRange(brain);
     const NoticeBand *band = bandAt(Barrel_GetSignedAngleToPoint(brain->player, target->actor.position0));
     if (monkey == nullptr && notices(brain, target, distance, band, range)) return 1;
-    if (brain->lastAttacker != target || brain->attackedTimer < HIT_REMEMBERED) return 0;
+    if (brain->lastAttacker != target || brain->attackedSeconds < 0.5f / 30.0f) return 0;
     if (*distance >= (s32)(range * AHEAD.reach) * 2) return 0;
     weighByBand(distance, band);
     weigh(distance, (1.0f - Scaled_GetScaledAggression(brain)) * CALM_WEIGHT + CALM_WEIGHT);

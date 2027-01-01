@@ -76,7 +76,7 @@ void Nav_ResetPlayerState(s32 *state) {
     ai->frames = 0;
     ai->visible = 0;
     ai->jumpTimer = -1;
-    ai->attackedTimer = 0;
+    ai->attackedSeconds = 0.0f;
     ai->lastAttacker = 0;
     ai->timer = 0;
     ai->actionDelay = 0;
@@ -87,7 +87,8 @@ void Nav_ResetPlayerState(s32 *state) {
     ai->previousPortalLink = -1;
     ai->askedLift = ai->askedStrafe = 0.0f;
     ai->steppedAside = 0;
-    ai->swapWait = 0;
+    ai->swapSeconds = 0.0f;
+    ai->thinkSeconds = THINK_SECONDS; /* the first step decides */
     Nav_ResetStall(ai);
 }
 
@@ -154,16 +155,12 @@ void Nav_SettleBossGauges(const CPlayerPool *pool) {
 }
 
 /**
- * Counts the waits of a bot down by one authored frame.
+ * Counts the waits of a bot down by the time of one decision.
  * @param brain The bot.
  */
 static void count_waits(AiController *brain) {
-    if (brain->attackedTimer > 0) {
-        brain->attackedTimer--;
-    }
-    if (brain->swapWait > 0) {
-        brain->swapWait--;
-    }
+    brain->attackedSeconds = fmaxf(0.0f, brain->attackedSeconds - THINK_SECONDS);
+    brain->swapSeconds = fmaxf(0.0f, brain->swapSeconds - THINK_SECONDS);
 }
 
 void Nav_UpdateComputerPlayerStatus(AiController *brain) {
@@ -173,8 +170,8 @@ void Nav_UpdateComputerPlayerStatus(AiController *brain) {
 #line 108
         return;
     }
-    /* A bot decides on authored frames alone. Its last command stands in between them. */
-    if (!Game_AuthoredFrameDue()) {
+    /* A bot decides thirty times a second. Its last command stands in between. */
+    if (!Game_TimerStep(&brain->thinkSeconds, Game_StepSeconds(g_frameElapsedTime), THINK_SECONDS)) {
         Player_CommandRepeat(brain->player);
         return;
     }

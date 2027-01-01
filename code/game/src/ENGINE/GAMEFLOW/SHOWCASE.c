@@ -38,8 +38,8 @@ extern void Gsky_ResetFadeState(void *camera);
 extern CCameraText *Gsky_PostScaledScreenMessage(void *owner, void *pool, u8 *text, f32 size);
 extern void Gsky_ClearScreenMessage(void *message);
 
-/* The showcase steps once an authored frame, so its times hold at any tick rate. */
-enum { MATCH_MODE = 13, FRAMES_PER_SECOND = GAME_AUTHORED_HZ };
+/* The showcase steps thirty times a second, so its times hold at any tick rate. */
+enum { MATCH_MODE = 13, STEPS_PER_SECOND = 30 };
 
 static Com_Showcase s_clock;
 static Com_ViewAsk s_ask;
@@ -239,8 +239,11 @@ static void note_light(void) {
 }
 
 void G_ShowcaseFrame(void) {
+    static float s_seconds;
+    if (!Game_TimerStep(&s_seconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / (float)STEPS_PER_SECOND))
+        return;
     const Com_ShowcaseStep step = Com_ShowcaseAdvance(&s_clock, scene_now(), G_OptionInt("g_lightingCycle"),
-                                                      G_OptionInt("g_viewCycle"), FRAMES_PER_SECOND);
+                                                      G_OptionInt("g_viewCycle"), STEPS_PER_SECOND);
     if (step.started) {
         s_introDirection = 1;
         /* The wall clock places the scene in a screen recording. It never steers the game. */
@@ -274,7 +277,7 @@ float G_ShowcaseIntroTime(float time, float step, float start, float end) {
 }
 
 int G_ShowcaseTitleAlpha(void) {
-    return G_ShowcaseIntroLoop() ? Com_ShowcaseTitleAlpha(&s_clock, FRAMES_PER_SECOND) : 255;
+    return G_ShowcaseIntroLoop() ? Com_ShowcaseTitleAlpha(&s_clock, STEPS_PER_SECOND) : 255;
 }
 
 uint32_t G_ShowcaseViewCut(void) {

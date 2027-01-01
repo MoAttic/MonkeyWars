@@ -173,7 +173,7 @@ struct SharedPlayer {
     f32 bump;
     f32 surfaced;
     s32 collisionState;
-    s32 periodicTick;
+    float periodicSeconds; /* time into the period of the ammunition drain */
     s32 sequenceBusy;
     f32 effectCountdown;
     s32 roundResetWordA;
@@ -225,6 +225,7 @@ struct SharedPlayer {
     f32 nameWidths[8];
     s32 laps;
     s32 lapTimer;
+    float lapSeconds; /* time into the next count of lapTimer for a fighter of the network */
     u8 messageHistory[5][21];
     u8 fxColor[3];
     s32 historyIndex;

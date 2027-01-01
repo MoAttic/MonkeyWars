@@ -47,15 +47,18 @@ static inline s32 idlePause(GameSession *world) {
  }
  return 0;
 }
+/* Stills the capture counts in one second of play. */
+static const float CAPTURE_HZ = 30.0f;
 /* Tells whether the frame just built is one the still capture counts, thirty a second at any tick rate. The flyover counts by
- * the place of its camera and not by the authored clock: that clock can stand half a frame off the start of the flyover. */
+ * the place of its camera and not by play time: that can stand half a still off the start of the flyover. */
 static bool captureCounts(int flyover, float seconds) {
     static float s_place = -1.0f; /* the thirtieth the flyover camera counted last */
+    static float s_seconds = 1.0f / 30.0f; /* the first frame counts */
     if (!flyover) {
         s_place = -1.0f;
-        return Game_AuthoredFrameDue();
+        return Game_TimerStep(&s_seconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / CAPTURE_HZ);
     }
-    const float place = floorf(seconds * (float)GAME_AUTHORED_HZ + 0.001f);
+    const float place = floorf(seconds * CAPTURE_HZ + 0.001f);
     const bool moved = place != s_place;
     s_place = place;
     return moved;
@@ -111,7 +114,7 @@ void UpdateFrameTiming(GameSession *world) {
 #line 121
     BuildAndSubmitSessionFrame(world);
     noteBuiltFrame(g_gameFrameCounter != framesBuilt);
-    if (g_gameFrameCounter != framesBuilt && Game_AuthoredFrameDue()) {
+    if (g_gameFrameCounter != framesBuilt) {
         G_ShowcaseFrame();
     }
     world->transitionTime = world->transitionTime + g_frameElapsedTime;

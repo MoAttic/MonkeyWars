@@ -566,7 +566,7 @@ void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
     Playerai_CountHit(credited, packet);
     if ((credited != damaged) && (damaged->computerControlled != 0)) {
         damaged->aiController->lastAttacker = credited;
-        damaged->aiController->attackedTimer = 500;
+        damaged->aiController->attackedSeconds = 5.0f / 3.0f;
     }
     if (damaged->health == 0) {
         Playerai_CountFall(damaged, credited, packet);

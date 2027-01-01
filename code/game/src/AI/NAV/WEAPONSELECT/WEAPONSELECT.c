@@ -287,8 +287,8 @@ int Nav_HoldPinnedWeapon(AiController *brain) {
     return 1;
 }
 
-/** The authored frames a bot stays with a weapon it swapped to, five seconds. */
-enum { SWAP_WAIT = 150 };
+/** Seconds a bot stays with a weapon it swapped to. */
+static const float SWAP_SECONDS = 5.0f;
 
 /** Of 100 choices, those in which a bot of the console draws again with a loaded weapon in its hand. */
 enum { SWAP_PERCENT = 21 };
@@ -299,7 +299,7 @@ static void Nav_RequestWeapon(AiController *brain, s32 weapon) {
     player->requestedWeapon = (s16)weapon;
     if (weapon != player->selectedWeapon) {
         brain->actionDelay = 0;
-        brain->swapWait = SWAP_WAIT;
+        brain->swapSeconds = SWAP_SECONDS;
     }
 }
 
@@ -311,7 +311,7 @@ static void Nav_RequestWeapon(AiController *brain, s32 weapon) {
  * @return False at the rate of the console, which knows no wait.
  */
 static bool swap_waits(const AiController *brain, s32 weapon) {
-    return brain->swapWait > 0 && !Weapon_IsMelee(weapon) && !Nav_SwapsRapidly();
+    return brain->swapSeconds > 0.5f / 30.0f && !Weapon_IsMelee(weapon) && !Nav_SwapsRapidly();
 }
 
 /**
@@ -363,7 +363,7 @@ static void request_any(AiController *brain) {
 
     Nav_RequestRandomArmedWeapon(brain);
     if (player->requestedWeapon != asked) {
-        brain->swapWait = SWAP_WAIT;
+        brain->swapSeconds = SWAP_SECONDS;
     }
 }
 

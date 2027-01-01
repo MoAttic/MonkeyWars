@@ -156,7 +156,7 @@ typedef struct AiController {
     s32 frames; /* 0x318: frames spent in the behavior */
     s32 visible; /* 0x31C: the target was in sight at the last check */
     s32 jumpTimer; /* 0x320: frames until the next jump */
-    s32 attackedTimer; /* 0x324: set to 500 when hit, counts down */
+    float attackedSeconds; /* 0x324: how long a hit still counts */
     void *lastAttacker;
 #line 172
     s32 previousPortalLink; /* 0x32C */
@@ -180,7 +180,8 @@ typedef struct AiController {
     f32 askedLift; /* the stick its behavior asked for, before the step aside */
     f32 askedStrafe;
     s32 steppedAside; /* set while the stick holds a step aside */
-    s32 swapWait; /* authored frames until the bot may put a loaded weapon away again (AI/NAV/SWAPRATE.H) */
+    float swapSeconds; /* until the bot may put a loaded weapon away again (AI/NAV/SWAPRATE.H) */
+    float thinkSeconds; /* time into the period between two decisions of the bot */
 } AiController;
 
 extern void OnScreen_SetFirstBarTarget(char *, s32);

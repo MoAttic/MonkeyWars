@@ -14,6 +14,7 @@
  * VideoCore IV draws in tiles. The depth of a target is never read after its last pass, so it is discarded there, and the GPU
  * does not write it to memory.
  */
+#include "qcommon/com_screen.h"
 #include "sys_gles2_state.h"
 #include "sys_gpu_gl.h"
 #include "sys_gpu_index.h"
@@ -701,16 +702,24 @@ static bool es2_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
  * @return True when shown.
  */
 static bool es2_show(int window_width, int window_height) {
-    /* GL holds the last row of the target first. */
-    static const R_Vertex corners[4] = {{{-1, 1, 0}, {1, 1, 1, 1}, {0, 1}},
-                                        {{1, 1, 0}, {1, 1, 1, 1}, {1, 1}},
-                                        {{-1, -1, 0}, {1, 1, 1, 1}, {0, 0}},
-                                        {{1, -1, 0}, {1, 1, 1, 1}, {1, 0}}};
+    /* GL holds the last row of the target first. Each quarter turn clockwise gives every corner of the glass the next
+     * place of the picture. */
+    static const float places[4][4][2] = {{{0, 1}, {1, 1}, {0, 0}, {1, 0}},
+                                          {{0, 0}, {0, 1}, {1, 0}, {1, 1}},
+                                          {{1, 0}, {0, 0}, {1, 1}, {0, 1}},
+                                          {{1, 1}, {1, 0}, {0, 1}, {0, 0}}};
+    const uint32_t turns = Com_ScreenTurns();
+    const float (*uv)[2] = places[turns];
+    const R_Vertex corners[4] = {{{-1, 1, 0}, {1, 1, 1, 1}, {uv[0][0], uv[0][1]}},
+                                 {{1, 1, 0}, {1, 1, 1, 1}, {uv[1][0], uv[1][1]}},
+                                 {{-1, -1, 0}, {1, 1, 1, 1}, {uv[2][0], uv[2][1]}},
+                                 {{1, -1, 0}, {1, 1, 1, 1}, {uv[3][0], uv[3][1]}}};
     static const float camera[SYS_CAMERA_FLOATS] = {[0] = 1, [5] = 1, [10] = 1, [15] = 1};
     static const float block[SYS_MATERIAL_FLOATS] = {[8] = R_COMBINER_TEXTURE_ONLY, [11] = 1.0f, [26] = 1.0f, [27] = 1.0f};
     Sys_PresentRect rect;
-    if (!Sys_PresentFit((uint32_t)gl.full.width, (uint32_t)gl.full.height, (uint32_t)window_width, (uint32_t)window_height,
-                        &rect))
+    int upright_w = window_width, upright_h = window_height;
+    Com_ScreenUpright(&upright_w, &upright_h);
+    if (!Sys_PresentFit((uint32_t)gl.full.width, (uint32_t)gl.full.height, (uint32_t)upright_w, (uint32_t)upright_h, &rect))
         return Sys_VideoFail("fit the picture into the window");
     const bool same = (int)rect.width == gl.full.width && (int)rect.height == gl.full.height;
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -733,7 +742,13 @@ static bool es2_show(int window_width, int window_height) {
     glBufferData(GL_ARRAY_BUFFER, sizeof corners, corners, GL_STREAM_DRAW);
     gl.pointed = SIZE_MAX;
     point_at(0);
-    glViewport((GLint)rect.x, window_height - (GLint)(rect.y + rect.height), (GLsizei)rect.width, (GLsizei)rect.height);
+    /* The letterbox is centered, so a turn only swaps the sides of the rectangle and its two margins. */
+    const bool sideways = turns % 2u != 0u;
+    const GLint left = (GLint)(sideways ? rect.y : rect.x);
+    const GLint top = (GLint)(sideways ? rect.x : rect.y);
+    const GLsizei across = (GLsizei)(sideways ? rect.height : rect.width);
+    const GLsizei down = (GLsizei)(sideways ? rect.width : rect.height);
+    glViewport(left, window_height - top - down, across, down);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_DRAWS, 1);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTICES, 4);

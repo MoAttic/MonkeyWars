@@ -31,6 +31,8 @@ static const char *const k_bodies_values[] = {"0", "10", "30", "60", "300", "600
 static const char *const k_gibs[] = {"OFF", "ORIGINAL", "HIGH", "EXTREME", nullptr};
 /* A horizontal split puts one view over the other, a vertical one puts them side by side. */
 static const char *const k_two_player[] = {"HORIZONTAL", "VERTICAL", nullptr};
+static const char *const k_orientation[] = {"AUTO", "SYSTEM", "LANDSCAPE", "0", "90", "180", "270", nullptr};
+static const char *const k_orientation_values[] = {"auto", "system", "landscape", "0", "90", "180", "270", nullptr};
 static const char *const k_two_player_values[] = {"1", "0", nullptr};
 static const char *const k_three_player[] = {"LEFT", "CENTER", "RIGHT", nullptr};
 /* The most warriors of a match on offer. Each label is its cvar text, so a number set in the console shows as it is. */
@@ -77,6 +79,7 @@ static const OptPresetValue k_n64_preset[] = {
     {SYS_CVAR_VSYNC, "1"},
     {SYS_CVAR_VRR, "0"},
     {SYS_CVAR_DISPLAY, "0"},
+    {SYS_CVAR_ORIENTATION, SYS_ORIENTATION_DEFAULT},
     {SYS_CVAR_RENDERER, "auto"},
     {"r_brightness", "50"},
     {"r_levelDynamicLighting", "0"},
@@ -208,6 +211,7 @@ static const OptRow k_video_rows[] = {
     SEC_OUTPUT(0, OPT_ROW_FRAME_LIMIT, "FRAME LIMIT", SYS_CVAR_FPS_CAP),
     SEC_OUTPUT(0, OPT_ROW_SYNC, "VERTICAL SYNC", SYS_CVAR_VSYNC),
     SEC_OUTPUT(0, OPT_ROW_MONITOR, "DISPLAY", SYS_CVAR_DISPLAY),
+    SEC_CHOICE_TEXT(0, "SCREEN ORIENTATION", SYS_CVAR_ORIENTATION, k_orientation, k_orientation_values),
     SEC_CHOICE_TEXT(0, "GRAPHICS API", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
     /* Tab 1: GRAPHICS */
     SEC_RANGE(1, ROM(ROM_TEXT_BRIGHTNESS), "r_brightness", 0, 100, 5, true),

@@ -49,6 +49,7 @@ static const char *const renderer_choices[] = {"auto", "opengl", "vulkan", "soft
 static const char *const speaker_choices[] = {"auto", "headphones", "stereo", "surround51", "surround71", nullptr};
 static const char *const latency_choices[] = {"low", "balanced", "safe", nullptr};
 static const char *const scope_choices[] = {"lan", "direct", nullptr};
+static const char *const orientation_choices[] = {"auto", "system", "landscape", "0", "90", "180", "270", nullptr};
 /* The lines the picture is rendered at, 0 for the window's own size. */
 static const char *const render_lines_choices[] = {"0", "240", "480", "720", "1080", nullptr};
 /* The antialiasing method: 0 off, a pass over the drawn picture, or samples of each pixel in one of two ways. */
@@ -85,6 +86,7 @@ static const SysCvarRow table[] = {
     {SYS_CVAR_FPS_CAP, "max", MOTECH_CVAR_ARCHIVE, SYS_KIND_FPS_CAP, 0, 0, nullptr},
     TOGGLE(SYS_CVAR_VSYNC, "1"),
     TOGGLE(SYS_CVAR_VRR, "0"),
+    CHOICE(SYS_CVAR_ORIENTATION, SYS_ORIENTATION_DEFAULT, orientation_choices),
     CHOICE(SYS_CVAR_RENDERER, "auto", renderer_choices),
     {SYS_CVAR_ADAPTER, "auto", MOTECH_CVAR_ARCHIVE, SYS_KIND_HARDWARE, 0, 0, nullptr},
     RANGE(SYS_CVAR_DISPLAY, "0", 0, SYS_DISPLAY_MAX),

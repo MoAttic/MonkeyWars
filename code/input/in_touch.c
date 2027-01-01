@@ -13,6 +13,7 @@
 #include "in_sdl.h"
 #include "in_tune.h"
 #include "motech/touch.h"
+#include "qcommon/com_screen.h"
 
 enum { SEAT_ONE = 0, LEFT_X_AXIS = 0, LEFT_Y_AXIS = 1 };
 
@@ -284,6 +285,7 @@ bool IN_TouchEvent(const SDL_Event *event)
         IN_Log(MOTECH_LOG_ERROR, "a finger arrived without a window size: %s", SDL_GetError());
         return true;
     }
+    Com_ScreenUpright(&width, &height); /* the finger is already on the upright picture */
     if ((float)width != surface_width || (float)height != surface_height) {
         IN_TouchReset();
         const int status = IN_TouchSurface((float)width, (float)height);

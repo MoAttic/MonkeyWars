@@ -43,6 +43,14 @@ extern "C" {
 #define SYS_CVAR_VSYNC "r_vsync"
 /** 1 follows a variable refresh display when vsync is on. */
 #define SYS_CVAR_VRR "r_vrr"
+/** Screen Orientation: auto, system, landscape, 0, 90, 180 or 270. */
+#define SYS_CVAR_ORIENTATION "r_orientation"
+/** The Screen Orientation of a device that has saved none, as MoTech sets it for a phone and a PC. */
+#ifdef __ANDROID__
+#define SYS_ORIENTATION_DEFAULT "landscape"
+#else
+#define SYS_ORIENTATION_DEFAULT "0"
+#endif
 /** Renderer choice: auto, opengl, vulkan or software. */
 #define SYS_CVAR_RENDERER "r_renderer"
 /** Adapter name or auto. */

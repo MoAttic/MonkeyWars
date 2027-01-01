@@ -72,6 +72,7 @@
 #include "input/in_pad.h"
 #include "input/in_pak.h"
 #include "input/in_pak_shelf.h"
+#include "qcommon/com_screen.h"
 #include "qcommon/com_format.h"
 #include "qcommon/com_note.h"
 #include "qcommon/com_matchspec.h"
@@ -2528,6 +2529,7 @@ static uint32_t menu_poll_pointers(void) {
         (void)fprintf(stderr, "input: %zu pointer events and no window size to map them with\n", pointer_count);
         return 0u;
     }
+    Com_ScreenUpright(&ww, &wh);
     uint32_t clicked = 0u;
     for (size_t i = 0; i < pointer_count; ++i) {
         const int status = UI_ScreenPointer(&pointer_events[i], (float)ww, (float)wh);
@@ -2582,6 +2584,7 @@ static uint32_t add_content_pointers(void) {
     SDL_Window *window = Sys_Window();
     if (!window || !SDL_GetWindowSize(window, &window_w, &window_h) || !Sys_RenderTargetSize(&target_w, &target_h))
         return 0u;
+    Com_ScreenUpright(&window_w, &window_h);
     const MoTechPointerSurface surface = {(float)window_w, (float)window_h, (float)target_w, (float)target_h};
     for (size_t i = 0; i < count; ++i) {
         clicked |= sys_menu_clicked(events[i].kind);

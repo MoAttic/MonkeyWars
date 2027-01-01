@@ -9,6 +9,7 @@
  */
 #include "qcommon/com_format.h"
 #include "qcommon/com_note.h"
+#include "qcommon/com_screen.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_present.h"
 #include "renderer/r_public.h"
@@ -392,8 +393,10 @@ bool Sys_SetFullscreen(bool fullscreen) {
 float Sys_VideoAspect(void) {
     int width = 0;
     int height = 0;
-    if (!sys_headless && sys_window && window_pixel_size(&width, &height))
+    if (!sys_headless && sys_window && window_pixel_size(&width, &height)) {
+        Com_ScreenUpright(&width, &height);
         return (float)width / (float)height;
+    }
     return target_height ? (float)target_width / (float)target_height : 0.0f;
 }
 
@@ -439,8 +442,9 @@ static bool render_masked(const R_CommandList *commands) {
     uint32_t width = 0;
     uint32_t height = 0;
     {
-        const int w = SDL_GetAtomicInt(&cached_window_w);
-        const int h = SDL_GetAtomicInt(&cached_window_h);
+        int w = SDL_GetAtomicInt(&cached_window_w);
+        int h = SDL_GetAtomicInt(&cached_window_h);
+        Com_ScreenUpright(&w, &h);
         if (w < 1 || h < 1)
             return Sys_VideoFail("get window size for the render target");
         width = (uint32_t)w;
@@ -509,6 +513,7 @@ bool Sys_VideoSize(uint32_t *width, uint32_t *height) {
         return false;
     if (!window_pixel_size(&w, &h))
         return false;
+    Com_ScreenUpright(&w, &h);
     *width = (uint32_t)w;
     *height = (uint32_t)h;
     return true;
@@ -1166,7 +1171,10 @@ uint64_t Sys_MemoryLimit(void) {
 /** Reads the render size of the window. False for a window with no pixels. */
 static bool window_target_size(uint32_t *w, uint32_t *h) {
     int window_w = 0, window_h = 0;
-    return window_pixel_size(&window_w, &window_h) && render_size_for((uint32_t)window_w, (uint32_t)window_h, w, h);
+    if (!window_pixel_size(&window_w, &window_h))
+        return false;
+    Com_ScreenUpright(&window_w, &window_h);
+    return render_size_for((uint32_t)window_w, (uint32_t)window_h, w, h);
 }
 
 /**

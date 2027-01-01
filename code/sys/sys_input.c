@@ -14,9 +14,11 @@
 
 #include "motech/engine.h"
 #include "motech/pointer.h"
+#include "qcommon/com_screen.h"
 
 #include "input/in_life.h"
 #include "input/in_look.h"
+#include "input/in_orientation.h"
 #include "input/in_sdl.h"
 #include "sys_engine.h"
 #include "sys_local.h"
@@ -27,6 +29,8 @@
 
 static Sys_EventHook event_hook;
 static void *event_hook_context;
+/* The refusal of a Screen Orientation is said once. */
+static bool orientation_refused;
 /* What the window holds now. The mouse is captured relative only while the decision says so. */
 static bool mouse_captured;
 static bool cursor_shown = true;
@@ -106,6 +110,8 @@ static bool pointer_on_target(MoTechPointerPoint *mapped, float *picture_h)
     uint32_t target_h = 0;
     if (!SDL_GetWindowSize(sys_window, &window_w, &window_h) || !Sys_RenderTargetSize(&target_w, &target_h))
         return false;
+    IN_OrientationPlace(&point.x, &point.y, (float)window_w, (float)window_h);
+    Com_ScreenUpright(&window_w, &window_h);
     const MoTechPointerSurface surface = {(float)window_w, (float)window_h, (float)target_w, (float)target_h};
     const int status = motech_pointer_map(surface, point, mapped);
     const bool refused = status != MOTECH_OK && status != MOTECH_ERR_NOT_FOUND;
@@ -236,8 +242,18 @@ bool Sys_PollInput(Sys_Input *input)
     *input = (Sys_Input){0};
     if (sys_headless)
         return true;
+    MoTechEngine *engine = Sys_Engine();
+    if (engine && !IN_OrientationSync(motech_engine_cvars(engine)) && !orientation_refused) {
+        orientation_refused = true;
+        (void)fputs("sys_input: Screen Orientation is refused\n", stderr);
+    }
+    int window_w = 0;
+    int window_h = 0;
+    if (Com_ScreenTurns() != 0u && !SDL_GetWindowSize(sys_window, &window_w, &window_h))
+        return false;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+        IN_OrientationEvent(&event, window_w, window_h);
         if (event_hook)
             event_hook(event_hook_context, &event);
         IN_SdlEvent(&event);

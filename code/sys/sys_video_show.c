@@ -8,6 +8,7 @@
 #include "motech_crt.h"
 #include "motech_oled_care.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_screen.h"
 #include "sys_gpu.h"
 #include "sys_local.h"
 
@@ -233,7 +234,10 @@ bool Sys_Show(const SysShowTexture *texture, uint32_t window_width, uint32_t win
     Sys_PresentRect place;
     if (!show.device)
         return Sys_VideoFail("show without a MoTech device");
-    if (!Sys_PresentFit(texture->width, texture->height, window_width, window_height, &place))
+    const uint32_t turns = Com_ScreenTurns();
+    const bool sideways = turns % 2u != 0u;
+    if (!Sys_PresentFit(texture->width, texture->height, sideways ? window_height : window_width,
+                        sideways ? window_width : window_height, &place))
         return Sys_VideoFail("fit the picture into the window");
     if (!lend(texture) || !set_crt() || !set_oled_care())
         return false;
@@ -245,6 +249,7 @@ bool Sys_Show(const SysShowTexture *texture, uint32_t window_width, uint32_t win
         .dest = {(int32_t)place.x, (int32_t)place.y, (int32_t)place.width, (int32_t)place.height},
         .linear = Sys_ScaleLinear(same, sys_world_smooth) ? 1u : 0u,
         .brightness = 1.0f, /* the scene is drawn with the brightness in it */
+        .turns = turns,
         .design_width = (int32_t)place.width,
         .design_height = (int32_t)place.height};
     return show.device->show(show.device->self, &picture) == MOTECH_OK ||

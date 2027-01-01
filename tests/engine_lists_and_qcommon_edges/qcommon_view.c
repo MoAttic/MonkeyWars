@@ -139,7 +139,7 @@ static void test_split(void) {
     Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};
     const int ports[2] = {0, 1};
     const int wild[1] = {COM_SEAT_MAX};
-    Com_SplitRoute route;
+    static Com_SplitRoute route;
     Com_SurfaceTarget target;
     surfaces[1] = (Com_SplitSeatSurface){.window = 2, .width = 419, .height = 1999};
     Test_Check(Com_SplitRouteViews(&route, spec, surfaces, wild, 1, 1, 1, 1) == COM_SPLIT_ERR_RANGE,

@@ -13,7 +13,7 @@ static void routing(void) {
     for (size_t s = 0; s < sizeof sizes / sizeof *sizes; ++s) {
         const float aspect = sizes[s][0] / sizes[s][1];
         const Com_SurfaceDivision spec = {.ideal_cell_aspect = 4.0f / 3.0f, .count = 2};
-        Com_SurfaceMap map;
+        static Com_SurfaceMap map;
         int shared = -1;
         int own = -1;
         Com_SurfaceTarget target;
@@ -36,7 +36,7 @@ static void routing(void) {
 }
 
 static void refusals(void) {
-    Com_SurfaceMap map;
+    static Com_SurfaceMap map;
     int surface = -1;
     int own = -1;
     Test_Check(Com_SurfaceMapInit(&map, 4) == COM_SURFACE_OK, "a map");
@@ -76,7 +76,7 @@ static void extreme_projection(void) {
     } cases[] = {{419.0f, 1999.0f, FLT_MAX}, {1337.0f, 777.0f, FLT_TRUE_MIN}};
     for (size_t i = 0; i < sizeof cases / sizeof *cases; ++i) {
         const Com_SurfaceDivision spec = {.ideal_cell_aspect = 4.0f / 3.0f, .count = 2};
-        Com_SurfaceMap map;
+        static Com_SurfaceMap map;
         int surface = -1;
         int seats[COM_SEAT_MAX];
         Test_Check(Com_SurfaceMapInit(&map, 2) == COM_SURFACE_OK &&

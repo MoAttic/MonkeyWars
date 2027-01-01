@@ -164,8 +164,8 @@ static void test_refusals(void) {
     Test_Check(Com_SurfaceDivide(NULL, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "no spec is refused");
     spec.count = 0;
     Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "no views are refused");
-    spec.count = COM_SEAT_MAX + 1;
-    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "too many views are refused");
+    spec.count = 257;
+    Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_OK && grid.count == 257, "views have no most");
     spec = spec_of(&shapes[0], 2);
     spec.width = 0.0f;
     Test_Check(Com_SurfaceDivide(&spec, &grid, NULL) == COM_SURFACE_ERR_VIEWPORT, "an empty surface is refused");
@@ -193,7 +193,7 @@ static void test_refusals(void) {
 static void test_non_finite(void) {
     static const float hostile[] = {NAN, INFINITY, -INFINITY, -1.0f};
     MoTechViewportGridLayout grid = {0};
-    Com_SurfaceMap map;
+    static Com_SurfaceMap map;
     int surface = -1;
     Test_Check(Com_SurfaceMapInit(&map, 2) == COM_SURFACE_OK, "a map of two seats");
     for (size_t i = 0; i < sizeof hostile / sizeof *hostile; ++i) {
@@ -285,7 +285,7 @@ static void test_seats(void) {
 }
 
 static void test_surfaces(void) {
-    Com_SurfaceMap map;
+    static Com_SurfaceMap map;
     Com_SurfaceTarget target;
     int shared = -1, window_a = -1, window_b = -1;
     int seats[COM_SEAT_MAX];
@@ -343,7 +343,7 @@ static void test_surfaces(void) {
     Test_Check(Com_SurfaceMapSplit(&map, 0, 0, &spec, 4.0f / 3.0f) == COM_SURFACE_OK, "the shared window splits again");
 
     /* A second dedicated surface cannot hold two seats. */
-    Com_SurfaceMap solo;
+    static Com_SurfaceMap solo;
     Test_Check(Com_SurfaceMapInit(&solo, 2) == COM_SURFACE_OK &&
                    Com_SurfaceMapAdd(&solo, COM_SURFACE_DEDICATED, 100, 100, 5, &window_a) == COM_SURFACE_OK &&
                    Com_SurfaceMapDedicate(&solo, 0, window_a, 1.0f) == COM_SURFACE_OK &&
@@ -357,7 +357,7 @@ static void test_surface_matrix(void) {
         for (size_t c = 0; c < sizeof counts / sizeof *counts; c++) {
             const Shape *shape = &shapes[s];
             const int count = counts[c];
-            Com_SurfaceMap map;
+            static Com_SurfaceMap map;
             Com_SurfaceDivision spec = spec_of(shape, count);
             Com_ViewRect rects[COM_SEAT_MAX];
             int surface;

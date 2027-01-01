@@ -5,7 +5,9 @@
  */
 #include "qcommon/com_surface.h"
 
+#include <limits.h>
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 static bool surface_ok(const Com_SurfaceMap *map, int surface) {
@@ -40,7 +42,7 @@ static float from_units(int32_t units, int shift) {
 }
 
 static bool division_ok(const Com_SurfaceDivision *division) {
-    const bool counted = division->count >= 1 && division->count <= COM_SEAT_MAX && division->columns >= 0;
+    const bool counted = division->count >= 1 && division->columns >= 0;
     const bool sized = positive(division->width) && positive(division->height) &&
                        positive(division->width / division->height);
     return counted && sized && margins_ok(&division->safe);
@@ -63,20 +65,43 @@ static bool plan_inside(const Com_SurfaceDivision *division, int shift, MoTechVi
     return motech_viewport_grid_plan(spec, plan) == MOTECH_OK;
 }
 
-/* The rectangles of the first count cells of a plan, in surface units. False for a cell with no area. */
-static bool fill_views(const MoTechViewportGridLayout *plan, int count, int shift, Com_ViewRect *views) {
-    MoTechViewportCell cells[COM_SEAT_MAX];
-    if (motech_viewport_grid_fill(plan, cells, COM_SEAT_MAX) != MOTECH_OK) {
+/* The rectangle of one cell of a plan, in surface units. False for a cell with no area. */
+static bool cell_rect(const MoTechViewportGridLayout *plan, int view, int shift, Com_ViewRect *out) {
+    MoTechViewportCell cell;
+    if (motech_viewport_grid_cell(plan, (uint32_t)view, &cell) != MOTECH_OK) {
         return false;
     }
-    for (int view = 0; view < count; view++) {
-        const MoTechViewportPixels *cell = &cells[view].scissor;
-        views[view] = (Com_ViewRect){.left = from_units(cell->px_x, shift),
-                                     .top = from_units(cell->px_y, shift),
-                                     .width = from_units(cell->px_w, shift),
-                                     .height = from_units(cell->px_h, shift),
-                                     .aspect = cells[view].aspect};
-        if (!positive(views[view].width) || !positive(views[view].height)) {
+    *out = (Com_ViewRect){.left = from_units(cell.scissor.px_x, shift),
+                          .top = from_units(cell.scissor.px_y, shift),
+                          .width = from_units(cell.scissor.px_w, shift),
+                          .height = from_units(cell.scissor.px_h, shift),
+                          .aspect = cell.aspect};
+    return positive(out->width) && positive(out->height);
+}
+
+/* Plans the grid of a division in which every view has an area, and the shift of its units. */
+static bool plan_views(const Com_SurfaceDivision *division, MoTechViewportGridLayout *plan, int *shift) {
+    if (!division_ok(division)) {
+        return false;
+    }
+    /* ilogbf and not frexpf: the Windows frexpf calls frexp, a name the release audit denies. */
+    *shift = UNIT_BITS - 1 - ilogbf(fmaxf(division->width, division->height));
+    MoTechViewportGridSpec spec = {.area = {.px_w = units_of(division->width, *shift),
+                                            .px_h = units_of(division->height, *shift)},
+                                   .count = (uint32_t)division->count,
+                                   .cell_aspect = division->ideal_cell_aspect,
+                                   .columns = (uint32_t)division->columns,
+                                   .last_row = division->last_row,
+                                   .prefer_columns = division->prefer_columns};
+    if (motech_viewport_grid_plan(&spec, plan) != MOTECH_OK) {
+        return false;
+    }
+    if (division->count >= 2 && !plan_inside(division, *shift, &spec, plan)) {
+        return false;
+    }
+    Com_ViewRect rect;
+    for (int view = 0; view < division->count; view++) {
+        if (!cell_rect(plan, view, *shift, &rect)) {
             return false;
         }
     }
@@ -84,37 +109,17 @@ static bool fill_views(const MoTechViewportGridLayout *plan, int count, int shif
 }
 
 int Com_SurfaceDivide(const Com_SurfaceDivision *division, MoTechViewportGridLayout *grid, Com_ViewRect *rects) {
-    if (division == NULL) {
-        return COM_SURFACE_ERR_VIEWPORT;
-    }
     const bool nowhere = grid == NULL && rects == NULL;
-    if (nowhere || !division_ok(division)) {
-        return COM_SURFACE_ERR_VIEWPORT;
-    }
-    /* ilogbf and not frexpf: the Windows frexpf calls frexp, a name the release audit denies. */
-    const int shift = UNIT_BITS - 1 - ilogbf(fmaxf(division->width, division->height));
-    MoTechViewportGridSpec spec = {.area = {.px_w = units_of(division->width, shift), .px_h = units_of(division->height, shift)},
-                                   .count = (uint32_t)division->count,
-                                   .cell_aspect = division->ideal_cell_aspect,
-                                   .columns = (uint32_t)division->columns,
-                                   .last_row = division->last_row,
-                                   .prefer_columns = division->prefer_columns};
     MoTechViewportGridLayout plan;
-    if (motech_viewport_grid_plan(&spec, &plan) != MOTECH_OK) {
-        return COM_SURFACE_ERR_VIEWPORT;
-    }
-    if (division->count >= 2 && !plan_inside(division, shift, &spec, &plan)) {
-        return COM_SURFACE_ERR_VIEWPORT;
-    }
-    Com_ViewRect views[COM_SEAT_MAX];
-    if (!fill_views(&plan, division->count, shift, views)) {
+    int shift;
+    if (division == NULL || nowhere || !plan_views(division, &plan, &shift)) {
         return COM_SURFACE_ERR_VIEWPORT;
     }
     if (grid != NULL) {
         *grid = plan;
     }
-    if (rects != NULL) {
-        memcpy(rects, views, (size_t)division->count * sizeof *rects);
+    for (int view = 0; rects != NULL && view < division->count; view++) {
+        (void)cell_rect(&plan, view, shift, &rects[view]);
     }
     return COM_SURFACE_OK;
 }
@@ -127,21 +132,60 @@ float Com_SurfaceGridAspect(const MoTechViewportGridLayout *grid, float base_asp
 }
 
 int Com_SurfaceMapInit(Com_SurfaceMap *map, int seat_count) {
-    if (map == NULL || seat_count < 1 || seat_count > COM_SEAT_MAX) {
+    if (map == NULL || seat_count < 1) {
         return COM_SURFACE_ERR_RANGE;
     }
-    memset(map, 0, sizeof *map);
+    if (seat_count > map->seat_room) {
+        Com_SurfaceTarget *targets = realloc(map->targets, (size_t)seat_count * sizeof *targets);
+        if (targets == NULL) {
+            return COM_SURFACE_ERR_MEMORY;
+        }
+        map->targets = targets;
+        map->seat_room = seat_count;
+    }
+    memset(map->targets, 0, (size_t)seat_count * sizeof *map->targets);
     map->seat_count = seat_count;
+    map->surface_count = 0;
     return COM_SURFACE_OK;
 }
 
+void Com_SurfaceMapFree(Com_SurfaceMap *map) {
+    if (map == NULL) {
+        return;
+    }
+    free(map->surfaces);
+    free(map->targets);
+    *map = (Com_SurfaceMap){0};
+}
+
+/* Makes room for one more surface. */
+static bool surface_room(Com_SurfaceMap *map) {
+    if (map->surface_count < map->surface_room) {
+        return true;
+    }
+    if (map->surface_room > INT_MAX / 2) {
+        return false;
+    }
+    const int room = map->surface_room > 0 ? 2 * map->surface_room : 4;
+    Com_Surface *surfaces = realloc(map->surfaces, (size_t)room * sizeof *surfaces);
+    if (surfaces == NULL) {
+        return false;
+    }
+    map->surfaces = surfaces;
+    map->surface_room = room;
+    return true;
+}
+
 int Com_SurfaceMapAdd(Com_SurfaceMap *map, Com_SurfaceKind kind, float width, float height, int window, int *out) {
-    const bool no_room = map == NULL || out == NULL || map->surface_count >= COM_SURFACE_MAX;
+    const bool missing = map == NULL || out == NULL;
     const bool sized = positive(width) && positive(height) && positive(width / height);
     const bool unknown = kind != COM_SURFACE_SHARED && kind != COM_SURFACE_DEDICATED;
     const bool odd = window < 0 || unknown;
-    if (no_room || !sized || odd) {
+    if (missing || !sized || odd) {
         return COM_SURFACE_ERR_RANGE;
+    }
+    if (!surface_room(map)) {
+        return COM_SURFACE_ERR_MEMORY;
     }
     Com_Surface *surface = &map->surfaces[map->surface_count];
     surface->kind = kind;
@@ -175,8 +219,8 @@ int Com_SurfaceMapSplit(Com_SurfaceMap *map, int surface, int first_seat, const 
     local.width = target->width;
     local.height = target->height;
     MoTechViewportGridLayout grid;
-    Com_ViewRect rects[COM_SEAT_MAX];
-    if (Com_SurfaceDivide(&local, &grid, rects) != COM_SURFACE_OK) {
+    int shift;
+    if (!plan_views(&local, &grid, &shift)) {
         return COM_SURFACE_ERR_VIEWPORT;
     }
     const float projection_aspect = Com_SurfaceGridAspect(&grid, base_aspect);
@@ -185,7 +229,7 @@ int Com_SurfaceMapSplit(Com_SurfaceMap *map, int surface, int first_seat, const 
     }
     for (int view = 0; view < division->count; view++) {
         Com_SurfaceTarget *seat_target = &map->targets[first_seat + view];
-        seat_target->rect = rects[view];
+        (void)cell_rect(&grid, view, shift, &seat_target->rect);
         seat_target->bound = true;
         seat_target->surface = surface;
         seat_target->kind = COM_SURFACE_SHARED;

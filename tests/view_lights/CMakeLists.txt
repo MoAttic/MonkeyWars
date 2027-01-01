@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The point lights of the views. The real frame switch and the real view setup fill the real slots of effects.c. The functions and
+# The point lights of the views. The real view setup gives the renderer the lights of any number of views. The functions and
 # globals the test does not reach are dropped with their sections.
 set(game "${PROJECT_SOURCE_DIR}/code/game/src")
-set(units "${game}/DATA/NATIVE/effects.c" "${game}/ENGINE/DEFS/DEFS.c" "${game}/ENGINE/DEFS/DEFS_TOGGLESAVEDFLAG.c")
+set(units "${game}/ENGINE/DEFS/DEFS.c")
 set_source_files_properties(${units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")

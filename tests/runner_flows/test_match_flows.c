@@ -398,7 +398,7 @@ static void split_views(void)
         Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};
         for (int seat = 0; seat < COM_SEAT_MAX; ++seat) surfaces[seat] = (Com_SplitSeatSurface){0, w, h};
         Com_SurfaceDivision division = {.width = w, .height = h, .ideal_cell_aspect = 4.0f / 3.0f, .count = 2};
-        Com_SplitRoute route;
+        static Com_SplitRoute route;
         Com_SurfaceTarget a, b;
         if (Com_SplitApplyLayout(COM_SPLIT_LAYOUT_COLUMNS, 2, &division) != COM_SPLIT_OK ||
             Com_SplitRouteViews(&route, division, surfaces, ports, 2, w, h, 4.0f / 3.0f) != COM_SPLIT_OK ||
@@ -433,7 +433,7 @@ static int split_faults(float width, float height, int views, int layout)
     static const Com_SplitSeatSurface surfaces[COM_SEAT_MAX];
     static const int ports[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     Com_SurfaceDivision division = {.width = width, .height = height, .ideal_cell_aspect = 4.0f / 3.0f, .count = views};
-    Com_SplitRoute route;
+    static Com_SplitRoute route;
     Com_SurfaceTarget at[sizeof ports / sizeof ports[0]];
     Test_Check(Com_SplitApplyLayout(layout, views, &division) == COM_SPLIT_OK &&
                    Com_SplitRouteViews(&route, division, surfaces, ports, views, width, height, 4.0f / 3.0f) == COM_SPLIT_OK,

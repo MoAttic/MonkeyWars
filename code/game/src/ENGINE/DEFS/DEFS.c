@@ -28,11 +28,7 @@ extern void Scene_NativePropLights(f32 x, f32 y, f32 z);
 #line 14
 
 
-/* Update the active view lights and advance its eight slots. */
-
-extern s32 g_pointLightBufferOffset;
-
-extern UnitLight g_pointLightBuffer[];
+/* Give the renderer the lights of the active view. */
 
 #include "COMMON/WORLD.H"
 extern void *Gdynlight_GetFirstLight(void *intrusiveList);
@@ -233,27 +229,10 @@ s32 Defs_ReadResourceWord(s32 byteOffset) {
     return Cache_SectionKey(Cache_RootSections(), 0);
 }
 
-/* A view space coordinate as the halfword of a light: held at the ends of its range, zero for no number. */
-static s16 light_coordinate(f32 value) {
-    if (!(value > (f32)INT16_MIN)) {
-        return value != value ? 0 : INT16_MIN;
-    }
-    return value < (f32)INT16_MAX ? (s16)value : INT16_MAX;
-}
-
-/* A faded colour channel as its byte, held in 0 to 255. */
-static u8 light_channel(f32 value) {
-    if (!(value > 0.0f)) {
-        return 0;
-    }
-    return value < 255.0f ? (u8)value : 255;
-}
-
 void Defs_SetupPointLights(char *view) {
     struct CDLight_t *node;
-    LightData *data;
-    f32 position[4];
-    f32 out[4];
+    const LightData *data;
+    f32 position[3];
     s32 i;
 
     {
@@ -266,64 +245,35 @@ void Defs_SetupPointLights(char *view) {
         Scene_NativePropLights(cam->position.x, cam->position.y, cam->position.z);
     }
     node = ((struct CDLight_t *)(Gdynlight_GetFirstLight(&g_world.resources.dynamicLightPool)));
-#line 400
-    if (node == 0) {
-        g_pointLightBufferOffset += POINT_LIGHTS_EACH_VIEW;
-        return;
-    }
-    if (g_pointLightBufferOffset < 0 || g_pointLightBufferOffset > POINT_LIGHT_SLOTS - POINT_LIGHTS_EACH_VIEW) {
-        G_Fatal("Defs_SetupPointLights: the view starts at light slot %d of %d", (int)g_pointLightBufferOffset,
-                (int)POINT_LIGHT_SLOTS);
-    }
-    for (i = 0; i < POINT_LIGHTS_EACH_VIEW; i++) {
-        if (node != 0 && node->m_bEnabled != 0) {
-            data = ((LightData *)(node->m_pROMLight));
-#line 410
+    for (i = 0; i < POINT_LIGHTS_EACH_VIEW && node != 0; i++) {
+        if (node->m_bEnabled != 0) {
+            data = ((const LightData *)(node->m_pROMLight));
             position[0] = node->x;
             position[1] = node->y;
             position[2] = node->z;
-            Graphu64_TransformPoint((char *)&((GameplayCamera *)(void *)view)->worldToView, position, out);
-            g_pointLightBuffer[i + g_pointLightBufferOffset].dir[0] = light_coordinate(-out[0]);
-            g_pointLightBuffer[i + g_pointLightBufferOffset].dir[1] = light_coordinate(out[1]);
-            g_pointLightBuffer[i + g_pointLightBufferOffset].dir[2] = light_coordinate(-out[2]);
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[3] = light_channel((f32)data->color[3] * node->m_ColorFade);
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[2] = light_channel((f32)data->color[0] * node->m_ColorFade);
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[1] = light_channel((f32)data->color[1] * node->m_ColorFade);
-            g_pointLightBuffer[i + g_pointLightBufferOffset].color[0] = light_channel((f32)data->color[2] * node->m_ColorFade);
-            g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = (s16)data->falloff;
-            g_pointLightBuffer[i + g_pointLightBufferOffset].near = data->near;
-            g_pointLightBuffer[i + g_pointLightBufferOffset].range = 32640;
-            {
-                /* The sphere that holds the light's own reach: Gdynlight_AccumulateLightDirections lights an actor
-                 * whose summed axis distance is under the falloff, a diamond inside the sphere of that radius. The
-                 * colour and intensity are the node's own. The descriptor the node was allocated with names its
-                 * kind, which sets only the curve, wrap and gleam. The node's guest word is the handle a particle
-                 * that owns this light holds, so that particle can replace it with its own profile. */
-                const unsigned kind = (unsigned)Player_EffectLightKind(data);
-                const f32 shown[3] = {(f32)data->color[0] * (1.0f / 255.0f), (f32)data->color[1] * (1.0f / 255.0f),
-                                      (f32)data->color[2] * (1.0f / 255.0f)};
-                if (kind == R_WORLD_LIGHT_PLAYER_RANGE) {
-                    /* The flashlight that a player carries. */
-                    f32 color[3];
-                    R_ShotLinear(shown, color);
-                    R_LightsAddShot((uintptr_t)node, 0u, position, R_ShotCarriedLamp(), color, 1.0f);
-                } else if (kind != R_WORLD_LIGHT_PLAYER_MODE) {
-                    /* The mark of a mode lights nothing. */
-                    const R_WorldLightProfile *shape = R_WorldLightProfileFor(kind);
-                    R_LightsAddWorld((uintptr_t)node, position[0], position[1], position[2], (f32)data->falloff, shown[0],
-                                     shown[1], shown[2], node->m_ColorFade, shape->falloff, shape->wrap, shape->spec_scale,
-                                     shape->flags);
-                }
+            /* The sphere that holds the light's own reach: Gdynlight_AccumulateLightDirections lights an actor
+             * whose summed axis distance is under the falloff, a diamond inside the sphere of that radius. The
+             * colour and intensity are the node's own. The descriptor the node was allocated with names its
+             * kind, which sets only the curve, wrap and gleam. The node's guest word is the handle a particle
+             * that owns this light holds, so that particle can replace it with its own profile. */
+            const unsigned kind = (unsigned)Player_EffectLightKind(data);
+            const f32 shown[3] = {(f32)data->color[0] * (1.0f / 255.0f), (f32)data->color[1] * (1.0f / 255.0f),
+                                  (f32)data->color[2] * (1.0f / 255.0f)};
+            if (kind == R_WORLD_LIGHT_PLAYER_RANGE) {
+                /* The flashlight that a player carries. */
+                f32 color[3];
+                R_ShotLinear(shown, color);
+                R_LightsAddShot((uintptr_t)node, 0u, position, R_ShotCarriedLamp(), color, 1.0f);
+            } else if (kind != R_WORLD_LIGHT_PLAYER_MODE) {
+                /* The mark of a mode lights nothing. */
+                const R_WorldLightProfile *shape = R_WorldLightProfileFor(kind);
+                R_LightsAddWorld((uintptr_t)node, position[0], position[1], position[2], (f32)data->falloff, shown[0],
+                                 shown[1], shown[2], node->m_ColorFade, shape->falloff, shape->wrap, shape->spec_scale,
+                                 shape->flags);
             }
-        } else {
-            g_pointLightBuffer[i + g_pointLightBufferOffset].falloff = -0x8000;
         }
-        if (node != 0) {
-            node = ((struct CDLight_t *)(Gdynlight_GetNextLight(&g_world.resources.dynamicLightPool, node)));
-#line 430
-        }
+        node = ((struct CDLight_t *)(Gdynlight_GetNextLight(&g_world.resources.dynamicLightPool, node)));
     }
-    g_pointLightBufferOffset += POINT_LIGHTS_EACH_VIEW;
 }
 
 /* g_DefsEncodedWords_Defs.CPP */

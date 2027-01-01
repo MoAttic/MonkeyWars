@@ -35,7 +35,8 @@
 extern void Cinema_AddMessage(const char *goal);
 extern void Cinema_ClearMessageCount(void);
 extern void CCinema_DrawMessages(void);
-extern void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer);
+extern void Camera_StepMessages(void *owner, GameplayCamera *racer, bool fadeDue);
+extern void Camera_DrawMessages(const GameplayCamera *racer);
 extern void Camera_UpdateScreenMessages(struct ScreenMessageOwner *owner, GameplayCamera *pool);
 extern CCameraText *Gsky_PostTargetedScreenMessage(void *owner, void *pool, u8 *text,
                                                    intptr_t target, f32 size);
@@ -413,7 +414,8 @@ static void run_cues(int hook) {
 static int drain(void) {
     int tick = 0;
     for (; camera()->objects.count && tick < TICK_LIMIT; tick++) {
-        Camera_DrawAndAdvanceMessages(owner(), camera());
+        Camera_StepMessages(owner(), camera(), Game_AuthoredFrameDue());
+        Camera_DrawMessages(camera());
         mix_queue();
     }
     Test_Check(tick < TICK_LIMIT, "every message expires");
@@ -470,7 +472,8 @@ static void run_queue(int rate, int variant) {
     Test_Check(queued(0)->kind == 4 && queued(1)->kind == 1, "the newer message waits");
     int tick = 0;
     for (; queued(0) && queued(0)->kind != 3 && tick < TICK_LIMIT; tick++) {
-        Camera_DrawAndAdvanceMessages(o, view);
+        Camera_StepMessages(o, view, Game_AuthoredFrameDue());
+        Camera_DrawMessages(view);
         mix_queue();
     }
     Test_Check(view->objects.count == 1 && queued_is(0, "DELTA"), "the old message left");

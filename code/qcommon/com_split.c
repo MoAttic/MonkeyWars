@@ -2,7 +2,7 @@
 #include "qcommon/com_split.h"
 
 #include <math.h>
-#include <string.h>
+#include <stdlib.h>
 
 int Com_SplitApplyLayout(int layout, int views, Com_SurfaceDivision *division) {
     if (division == NULL || layout < 0 || layout >= COM_SPLIT_LAYOUT_COUNT) {
@@ -151,23 +151,41 @@ static bool add_dedicated(Com_SplitRoute *route, const Com_SplitSeatSurface *sur
     return true;
 }
 
+static bool route_room(Com_SplitRoute *route, int views) {
+    if (views <= route->room) {
+        return true;
+    }
+    int *seat_of = realloc(route->seat_of, (size_t)views * sizeof *seat_of);
+    if (seat_of == NULL) {
+        return false;
+    }
+    route->seat_of = seat_of;
+    route->room = views;
+    return true;
+}
+
 int Com_SplitRouteViews(Com_SplitRoute *route, Com_SurfaceDivision division, const Com_SplitSeatSurface *surfaces,
                         const int *ports, int views, float reference_width, float reference_height,
                         float base_aspect) {
     const bool missing = route == NULL || surfaces == NULL || ports == NULL;
-    if (missing || views < 1 || views > COM_SPLIT_MAX) {
+    if (missing || views < 1) {
         return COM_SPLIT_ERR_RANGE;
     }
-    memset(route, 0, sizeof *route);
+    /* A routing that fails names no view. */
+    route->views = 0;
+    route->shared = 0;
+    if (!route_room(route, views)) {
+        return COM_SPLIT_ERR_MEMORY;
+    }
     const int shared = number_seats(route, surfaces, ports, views);
     if (shared < 0) {
         return COM_SPLIT_ERR_RANGE;
     }
-    route->views = views;
-    route->shared = shared;
     if (Com_SurfaceMapInit(&route->map, views) != COM_SURFACE_OK) {
         return COM_SPLIT_ERR_SURFACE;
     }
+    route->views = views;
+    route->shared = shared;
     if (shared > 0 && !add_shared(route, division, reference_width, reference_height, base_aspect)) {
         return COM_SPLIT_ERR_SURFACE;
     }
@@ -175,6 +193,15 @@ int Com_SplitRouteViews(Com_SplitRoute *route, Com_SurfaceDivision division, con
         return COM_SPLIT_ERR_SURFACE;
     }
     return COM_SPLIT_OK;
+}
+
+void Com_SplitRouteFree(Com_SplitRoute *route) {
+    if (route == NULL) {
+        return;
+    }
+    Com_SurfaceMapFree(&route->map);
+    free(route->seat_of);
+    *route = (Com_SplitRoute){0};
 }
 
 int Com_SplitTarget(const Com_SplitRoute *route, int view, Com_SurfaceTarget *out) {

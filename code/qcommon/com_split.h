@@ -16,7 +16,8 @@ typedef enum {
     COM_SPLIT_OK = 0,
     COM_SPLIT_ERR_RANGE = -1,   /* a count, seat or size outside its range */
     COM_SPLIT_ERR_SURFACE = -2, /* the surface map refused the routing */
-    COM_SPLIT_ERR_LAYOUT = -3   /* a layout value that names no layout */
+    COM_SPLIT_ERR_LAYOUT = -3,  /* a layout value that names no layout */
+    COM_SPLIT_ERR_MEMORY = -4   /* the tables of a routing could not grow */
 } Com_SplitStatus;
 
 /** The values of the g_twoPlayerLayout cvar: side by side columns, or stacked rows. */
@@ -108,32 +109,34 @@ bool Com_SplitClamp(float left, float top, float width, float height, float surf
  */
 bool Com_SplitDivides(int views, bool sequence);
 
-/** The most views a routing holds. */
-enum { COM_SPLIT_MAX = COM_SEAT_MAX };
-
-/** The routing of the views of a frame. */
+/** The routing of the views of a frame, as many as it is given. It starts zeroed and keeps its tables from one frame
+ * to the next until Com_SplitRouteFree. */
 typedef struct {
     Com_SurfaceMap map;
-    int seat_of[COM_SPLIT_MAX]; /* map seat of each view in list order */
+    int *seat_of; /* map seat of each view in list order */
+    int room;     /* views seat_of holds */
     int views;
-    int shared;                 /* views that divide the reference surface */
+    int shared;   /* views that divide the reference surface */
 } Com_SplitRoute;
 
 /**
  * Routes every view to a surface target. A view whose seat holds a dedicated surface takes the whole of it. The other
  * views divide the reference surface by the division, in list order, and come first in the map.
- * @param route Receives the map and the map seat of each view.
+ * @param route Zeroed or used before. Receives the map and the map seat of each view.
  * @param division How the shared views divide it. Its count is replaced by the number of shared views.
  * @param surfaces The surface of each seat of the contract.
- * @param ports Seat of each view in list order.
- * @param views Views, 1 to COM_SEAT_MAX.
+ * @param ports Seat of each view in list order, below COM_SEAT_MAX. Views may share a seat.
+ * @param views Views, 1 or more.
  * @param reference_width Width of the reference surface.
  * @param reference_height Height of the reference surface.
  * @param base_aspect Aspect the projection of the whole surface is built for.
- * @return COM_SPLIT_OK, COM_SPLIT_ERR_RANGE or COM_SPLIT_ERR_SURFACE.
+ * @return COM_SPLIT_OK, COM_SPLIT_ERR_RANGE, COM_SPLIT_ERR_SURFACE or COM_SPLIT_ERR_MEMORY.
  */
 int Com_SplitRouteViews(Com_SplitRoute *route, Com_SurfaceDivision division, const Com_SplitSeatSurface *surfaces,
                         const int *ports, int views, float reference_width, float reference_height, float base_aspect);
+
+/** Releases the tables of a routing and leaves it zeroed. */
+void Com_SplitRouteFree(Com_SplitRoute *route);
 
 /**
  * Reads the target of a view from a routing.

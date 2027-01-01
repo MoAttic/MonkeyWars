@@ -17,7 +17,8 @@
 extern void OnScreen_UpdateMoverScript(COverlay *mover);
 extern s32 OnScreen_StartMoverScript(void *widget, s32 *script);
 extern void OnScreen_DrawStatusBar(Hud *hud, s32 which);
-extern void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer);
+extern void Camera_StepMessages(void *owner, GameplayCamera *racer, bool fadeDue);
+extern void Camera_DrawMessages(const GameplayCamera *racer);
 extern void ItemMenu_UpdateToggleMenu(ToggleMenu *menu, SharedPlayer *input);
 
 static int s_returned;
@@ -121,7 +122,8 @@ static void play(Run *run, int period) {
         const uint64_t at_x = (uint64_t)(int64_t)(mover.x * 256.0f), at_y = (uint64_t)(int64_t)(mover.y * 256.0f);
         note(run, MOVER, end, (int64_t)(((uint64_t)mover.state << 48u) ^ (at_x << 24u) ^ at_y));
 
-        Camera_DrawAndAdvanceMessages(&message_owner, camera);
+        Camera_StepMessages(&message_owner, camera, Game_AuthoredFrameDue());
+        Camera_DrawMessages(camera);
         note(run, MESSAGE, end, (int64_t)message.kind * 1000 + message.m_nAlpha);
 
         input.inputFlags = start < RELEASE_TIME ? 0x20 : 0;
@@ -241,7 +243,7 @@ static void draw_messages(GameplayCamera *camera, int count, bool flagged) {
         List_AppendIntrusive(&camera->objects, &messages[i]);
     }
     s_lines = 0;
-    Camera_DrawAndAdvanceMessages(&message_owner, camera);
+    Camera_DrawMessages(camera);
 }
 
 /* No line of a view reaches into the line under it, and one player keeps the rows of the cartridge step. */

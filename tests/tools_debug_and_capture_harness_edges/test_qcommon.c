@@ -115,12 +115,13 @@ static void split_screen(void) {
                "no such layout");
 
     Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};
-    int ports[COM_SPLIT_MAX];
-    for (int i = 0; i < COM_SPLIT_MAX; ++i)
-        ports[i] = i;
-    Com_SplitRoute route;
+    enum { VIEWS = 65 };
+    int ports[VIEWS];
+    for (int i = 0; i < VIEWS; ++i)
+        ports[i] = i % COM_SEAT_MAX;
+    static Com_SplitRoute route;
     for (int i = 0; i < 200; ++i) {
-        const int views = 1 + i % COM_SPLIT_MAX;
+        const int views = 1 + i % VIEWS;
         surfaces[0] = (Com_SplitSeatSurface){i % 2, 419, 1999};
         Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, views, 20000, 10984, 1) ==
                        COM_SPLIT_OK,
@@ -134,7 +135,7 @@ static void split_screen(void) {
                        Com_SplitTarget(&route, INT_MIN, &target) == COM_SPLIT_ERR_RANGE,
                    "no such view");
     }
-    Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, INT_MAX, 1, 1, 1) ==
+    Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, INT_MIN, 1, 1, 1) ==
                        COM_SPLIT_ERR_RANGE &&
                    Com_SplitRouteViews(&route, spec, surfaces, ports, 0, 1, 1, 1) ==
                        COM_SPLIT_ERR_RANGE,

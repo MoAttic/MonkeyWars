@@ -30,7 +30,8 @@ struct UnitLight {
     u16 range;
 };
 
-/* The slots of g_pointLightBuffer. Every view fills eight of them, any seat may have a view, and two frames take turns. */
+/* A view takes the lights of at most eight nodes. The slot counts size g_pointLightBuffer of the guest data, which no
+ * view writes, so the number of views has no bound here. */
 enum {
     POINT_LIGHTS_EACH_VIEW = 8,
     POINT_LIGHTS_EACH_FRAME = POINT_LIGHTS_EACH_VIEW * COM_SEAT_MAX,

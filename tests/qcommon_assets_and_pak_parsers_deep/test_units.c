@@ -145,9 +145,9 @@ static void viewports(void) {
 }
 
 static void surfaces_and_split(void) {
-    Com_SurfaceMap map;
+    static Com_SurfaceMap map;
     EXPECT(Com_SurfaceMapInit(&map, 0) == COM_SURFACE_ERR_RANGE);
-    EXPECT(Com_SurfaceMapInit(&map, COM_SEAT_MAX + 1) == COM_SURFACE_ERR_RANGE);
+    EXPECT(Com_SurfaceMapInit(&map, -1) == COM_SURFACE_ERR_RANGE);
     EXPECT(Com_SurfaceMapInit(&map, COM_SEAT_MAX) == COM_SURFACE_OK);
     int surface = -1;
     for (int i = 0; i < HOSTILE; ++i)
@@ -155,10 +155,9 @@ static void surfaces_and_split(void) {
                COM_SURFACE_ERR_RANGE);
     EXPECT(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, FLT_MAX, FLT_MIN, 0, &surface) ==
            COM_SURFACE_ERR_RANGE);
-    for (int i = 0; i < COM_SURFACE_MAX; ++i)
+    for (int i = 0; i < 257; ++i)
         EXPECT(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 419, 1999, 0, &surface) ==
                COM_SURFACE_OK);
-    EXPECT(Com_SurfaceMapAdd(&map, COM_SURFACE_SHARED, 1, 1, 0, &surface) == COM_SURFACE_ERR_RANGE);
     Com_SurfaceDivision spec = {.ideal_cell_aspect = 1, .count = INT_MAX};
     EXPECT(Com_SurfaceMapSplit(&map, 0, 1, &spec, 1) == COM_SURFACE_ERR_RANGE);
     spec.count = 2;
@@ -177,15 +176,15 @@ static void surfaces_and_split(void) {
     for (int i = 0; i < COM_SEAT_MAX; ++i)
         ports[i] = i;
     const Com_SurfaceDivision division = {.ideal_cell_aspect = 4.0f / 3.0f};
-    Com_SplitRoute route;
-    for (int views = 1; views <= COM_SPLIT_MAX; ++views) {
+    static Com_SplitRoute route;
+    for (int views = 1; views <= COM_SEAT_MAX; ++views) {
         EXPECT(Com_SplitRouteViews(&route, division, seats, ports, views, 1337, 777, 4.0f / 3.0f) ==
                COM_SPLIT_OK);
         for (int v = 0; v < views; ++v)
             EXPECT(Com_SplitTarget(&route, v, &target) == COM_SPLIT_OK);
         EXPECT(Com_SplitTarget(&route, views, &target) == COM_SPLIT_ERR_RANGE);
     }
-    EXPECT(Com_SplitRouteViews(&route, division, seats, ports, COM_SEAT_MAX + 1, 1, 1, 1) ==
+    EXPECT(Com_SplitRouteViews(&route, division, seats, ports, 0, 1, 1, 1) ==
            COM_SPLIT_ERR_RANGE);
     EXPECT(Com_SplitRouteViews(&route, division, seats, ports, 2, NAN, 1, 1) ==
            COM_SPLIT_ERR_SURFACE);

@@ -6,7 +6,6 @@
 #include "COMMON/VIEWFLAGS.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/WEAPON_SCREEN_MESSAGE_OPERATIONS.H"
-extern void Camera_DrawAndAdvanceMessages(void *owner, GameplayCamera *racer);
 extern void Camera_DrawViewportBorder(GameplayCamera *racer);
 extern void Camera_UpdateScreenMessages(struct ScreenMessageOwner*owner, GameplayCamera *pool);
 extern ViewFlags g_cameraRenderFlagState;

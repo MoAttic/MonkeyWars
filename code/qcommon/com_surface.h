@@ -8,11 +8,9 @@
 #ifndef COM_SURFACE_H
 #define COM_SURFACE_H
 #include <stdbool.h>
+#include <stddef.h>
 
 #include "motech/viewport.h"
-#include "qcommon/com_seat.h"
-
-enum { COM_SURFACE_MAX = COM_SEAT_MAX };
 
 typedef enum {
     COM_SURFACE_OK = 0,
@@ -20,7 +18,8 @@ typedef enum {
     COM_SURFACE_ERR_KIND = -2,    /* a call that does not fit the kind of the surface */
     COM_SURFACE_ERR_BOUND = -3,   /* a seat that already has a target, or a dedicated surface already taken */
     COM_SURFACE_ERR_UNBOUND = -4, /* a seat with no target */
-    COM_SURFACE_ERR_VIEWPORT = -5 /* the viewport division refused the request */
+    COM_SURFACE_ERR_VIEWPORT = -5, /* the viewport division refused the request */
+    COM_SURFACE_ERR_MEMORY = -6    /* the table of a map could not grow */
 } Com_SurfaceStatus;
 
 typedef enum {
@@ -46,7 +45,7 @@ typedef struct {
     bool prefer_columns;     /* a tie between two grids goes to the one with more columns */
     MoTechViewportLastRow last_row; /* where a last row with fewer views than columns stands */
     int columns;             /* a fixed column count, 0 to choose the grid by the shape of the surface */
-    int count;               /* views, 1 to COM_SEAT_MAX */
+    int count;               /* views, 1 or more */
 } Com_SurfaceDivision;
 
 typedef struct {
@@ -64,11 +63,13 @@ typedef struct {
     float projection_aspect; /* aspect the seat's projection is built for */
 } Com_SurfaceTarget;
 
+/* A map starts zeroed, holds as many seats and surfaces as it is given and keeps its tables from one use to the next
+ * until Com_SurfaceMapFree. A seat of a map is the place of one view. */
 typedef struct {
-    Com_Surface surfaces[COM_SURFACE_MAX];
-    int surface_count;
-    Com_SurfaceTarget targets[COM_SEAT_MAX];
-    int seat_count;
+    Com_Surface *surfaces;
+    int surface_count, surface_room;
+    Com_SurfaceTarget *targets;
+    int seat_count, seat_room;
 } Com_SurfaceMap;
 
 /**
@@ -89,7 +90,7 @@ int Com_SurfaceDivide(const Com_SurfaceDivision *division, MoTechViewportGridLay
  */
 float Com_SurfaceGridAspect(const MoTechViewportGridLayout *grid, float base_aspect);
 
-/** Starts a map for seat_count seats with no surfaces. */
+/** Starts a zeroed or used map over for seat_count seats, 1 or more, with no surfaces. */
 int Com_SurfaceMapInit(Com_SurfaceMap *map, int seat_count);
 
 /**
@@ -112,9 +113,12 @@ int Com_SurfaceMapDedicate(Com_SurfaceMap *map, int seat, int surface, float bas
 /** Gives the target of a seat, COM_SURFACE_ERR_UNBOUND when none was bound. */
 int Com_SurfaceMapTarget(const Com_SurfaceMap *map, int seat, Com_SurfaceTarget *out);
 
-/** Lists the seats routed to a surface in seat order and gives their number. out holds COM_SEAT_MAX seats. */
+/** Lists the seats routed to a surface in seat order and gives their number. out holds the seats of the map. */
 int Com_SurfaceMapSeats(const Com_SurfaceMap *map, int surface, int *out);
 
 /** Clears the targets of every seat on a surface so the surface can be divided again. */
 int Com_SurfaceMapReset(Com_SurfaceMap *map, int surface);
+
+/** Releases the tables of a map and leaves it zeroed. */
+void Com_SurfaceMapFree(Com_SurfaceMap *map);
 #endif

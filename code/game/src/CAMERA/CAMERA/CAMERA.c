@@ -175,15 +175,29 @@ static inline SharedPlayer *find_owner(const GameplayCamera *entity) {
     return 0;
 }
 
+/* Gives a table of the views room for need entries, the new ones zeroed. The views have no most. */
+static void *camera_grow(void *held, int *room, int need, size_t size) {
+    if (need <= *room) {
+        return held;
+    }
+    unsigned char *grown = realloc(held, (size_t)need * size);
+    if (grown == 0) {
+        G_Fatal("no memory for the tables of %d views", need);
+    }
+    memset(grown + (size_t)*room * size, 0, (size_t)(need - *room) * size);
+    *room = need;
+    return grown;
+}
+
 static int camera_owner_port(const void *owner) {
-    enum { CAMERA_OWNER_MAX = 64 };
+    static int *devices;
+    static int room;
     SharedPlayer *p;
-    int devices[CAMERA_OWNER_MAX];
     int count = 0;
     int self = -1;
     if (!owner) return 0;
     for (p = (SharedPlayer *)g_gameSession.menu->m_ActiveList.head; p != 0; p = (SharedPlayer *)p->next) {
-        if (count >= CAMERA_OWNER_MAX) G_Fatal("the active player list exceeds %d owners", CAMERA_OWNER_MAX);
+        devices = camera_grow(devices, &room, count + 1, sizeof *devices);
         if (p == owner) self = count;
         devices[count++] = Port_LocalControllerPort((const struct ControllerProfile *)p->controller);
     }
@@ -191,10 +205,9 @@ static int camera_owner_port(const void *owner) {
     return Com_SplitPortOf(devices, count, self, COM_SEAT_MAX);
 }
 
-/* More slots than cameras can live at once (every seat and the rendering camera), so only a slot left by a camera that
- * is gone, after a level reload moved the pool, is ever taken over. */
-enum { CAMERA_HUD_SLOTS = 2 * COM_SEAT_MAX, CAMERA_HUD_BUFFERS = 3 };
-static_assert(CAMERA_HUD_SLOTS > COM_SEAT_MAX + 1, "a live camera never loses its HUD projection");
+/* A HUD projection lasts while its camera draws. There are two slots for every camera that can live at once, so only a
+ * slot left by a camera that is gone, after a level reload moved the pool, is ever taken over. */
+enum { CAMERA_HUD_BUFFERS = 3 };
 
 typedef struct CameraHudSlot {
     const void *camera;
@@ -229,7 +242,10 @@ void Camera_SeatSurfaceSet(int seat, int window, float width, float height) {
     const f32 surfaceWidth = window ? width : 0.0f;
     s_seatSurfaces[seat] = (Com_SplitSeatSurface){window, surfaceWidth, window ? height : 0.0f};
 }
-static CameraHudSlot s_hudSlots[CAMERA_HUD_SLOTS];
+/* Each slot stands alone, so a matrix handed out stays where it is while the table grows. */
+static CameraHudSlot **s_hudSlots;
+static int s_hudSlotCount;
+static int s_hudSlotRoom;
 static const float k_identityModelview[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
 /**
@@ -267,34 +283,47 @@ const float *Camera_HudProjection(const void *camera, int index) {
     if (index < 0 || index >= CAMERA_HUD_BUFFERS) {
         return NULL;
     }
-    for (int slot = 0; slot < CAMERA_HUD_SLOTS; slot++) {
-        if (s_hudSlots[slot].camera == camera && s_hudSlots[slot].built[index]) {
-            return s_hudSlots[slot].matrix[index];
+    for (int slot = 0; slot < s_hudSlotCount; slot++) {
+        if (s_hudSlots[slot]->camera == camera && s_hudSlots[slot]->built[index]) {
+            return s_hudSlots[slot]->matrix[index];
         }
     }
     return NULL;
 }
 
 /**
- * Keeps the float HUD projection of a camera for Camera_HudProjection. A new camera takes the slot stored longest ago,
- * free slots first.
+ * Keeps the float HUD projection of a camera for Camera_HudProjection. A new camera takes a new slot until every
+ * camera has two, then the slot stored longest ago.
  * @param camera The gameplay camera.
  * @param index Lighting buffer index.
  * @param matrix Sixteen floats to keep.
  */
 static void camera_store_hud_projection(const void *camera, int index, const float *matrix) {
     static uint64_t stores;
-    CameraHudSlot *claimed = &s_hudSlots[0];
+    CameraHudSlot *claimed = 0;
+    CameraHudSlot *oldest = 0;
     if (index < 0 || index >= CAMERA_HUD_BUFFERS) {
         G_Fatal("camera HUD projection buffer %d does not exist", index);
     }
-    for (int slot = 0; slot < CAMERA_HUD_SLOTS; slot++) {
-        if (s_hudSlots[slot].camera == camera) {
-            claimed = &s_hudSlots[slot];
-            break;
+    for (int slot = 0; slot < s_hudSlotCount && claimed == 0; slot++) {
+        if (s_hudSlots[slot]->camera == camera) {
+            claimed = s_hudSlots[slot];
+        } else if (oldest == 0 || s_hudSlots[slot]->stored < oldest->stored) {
+            oldest = s_hudSlots[slot];
         }
-        if (s_hudSlots[slot].stored < claimed->stored) {
-            claimed = &s_hudSlots[slot];
+    }
+    if (claimed == 0) {
+        /* The views of the players and the rendering camera. */
+        const int wanted = 2 * ((int)g_gameSession.players->active.count + 1);
+        if (s_hudSlotCount < wanted) {
+            s_hudSlots = camera_grow(s_hudSlots, &s_hudSlotRoom, s_hudSlotCount + 1, sizeof *s_hudSlots);
+            claimed = calloc(1, sizeof *claimed);
+            if (claimed == 0) {
+                G_Fatal("no memory for the HUD projection of a view");
+            }
+            s_hudSlots[s_hudSlotCount++] = claimed;
+        } else {
+            claimed = oldest;
         }
     }
     if (claimed->camera != camera) {
@@ -802,10 +831,14 @@ typedef struct CameraWeaponProjection {
     f32 matrix[16];
 } CameraWeaponProjection;
 
-/* Keep the weapon projections alive for the same two frame buffers as the world projection, scaling cleanly
- * across up to 32 simultaneous viewport cameras without hardcoded 1P or 4P limits. */
-#define CAMERA_MAX_VIEWS 32
-static CameraWeaponProjection weaponProjections[2][CAMERA_MAX_VIEWS];
+/* The weapon projections of one camera, alive for the same two frame buffers as its world projection. */
+typedef struct CameraWeaponSlot {
+    CameraWeaponProjection buffers[2];
+} CameraWeaponSlot;
+
+/* One per camera index. Each stands alone, so a projection handed out stays where it is while the table grows. */
+static CameraWeaponSlot **s_weaponSlots;
+static int s_weaponSlotRoom;
 
 /* The viewport division of the views that share the reference surface. Two views divide as the 2 PLAYER SCREEN option
  * says, any other count follows the surface shape. */
@@ -905,17 +938,16 @@ static float Camera_FilledAspect(const GameplayCamera *camera) {
  * 3 PLAYER LAYOUT option places it. */
 static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
     const int views = (int)state->active.count;
-    Com_SplitRoute route;
-    int ports[COM_SEAT_MAX];
+    static Com_SplitRoute route;
+    static int *ports;
+    static int portRoom;
     int shared = 0;
     Com_SurfaceDivision spec;
     GameplayCamera *view = (GameplayCamera *)state->active.head;
     if (views < 1) {
         return;
     }
-    if (views > COM_SEAT_MAX) {
-        G_Fatal("%d views exceed the %d seats of the viewport contract", views, COM_SEAT_MAX);
-    }
+    ports = camera_grow(ports, &portRoom, views, sizeof *ports);
     for (int i = 0; i < views && view != 0; i++, view = (GameplayCamera *)view->next) {
         ports[i] = camera_owner_port(find_owner(view));
         shared += s_seatSurfaces[ports[i]].window == 0;
@@ -942,14 +974,20 @@ static void Camera_SolveViewRects(struct ScreenMessageOwner *state) {
     }
 }
 
-/* The weapon projection of the camera's view. An index outside the viewport pool is a fault in the camera pool and
- * stops the run. */
+/* The weapon projection of the camera's view. A negative index is a fault in the camera pool and stops the run. */
 static CameraWeaponProjection *Camera_GetWeaponProjection(const GameplayCamera *camera) {
-    if ((u32)camera->index >= CAMERA_MAX_VIEWS) {
-        (void)fputs("camera index outside the viewport pool\n", stderr);
-        abort();
+    const int index = (int)camera->index;
+    if (index < 0) {
+        G_Fatal("camera index %d is no view", index);
     }
-    return &weaponProjections[g_lightingBufferIndex][camera->index];
+    s_weaponSlots = camera_grow(s_weaponSlots, &s_weaponSlotRoom, index + 1, sizeof *s_weaponSlots);
+    if (s_weaponSlots[index] == 0) {
+        s_weaponSlots[index] = calloc(1, sizeof **s_weaponSlots);
+        if (s_weaponSlots[index] == 0) {
+            G_Fatal("no memory for the weapon projection of view %d", index);
+        }
+    }
+    return &s_weaponSlots[index]->buffers[g_lightingBufferIndex];
 }
 
 void Sky_UpdateSceneEffects(void *scene, void *host);                  /* extern */
@@ -1836,19 +1874,21 @@ static void camera_step_framing_transition(const struct ScreenMessageOwner *came
 }
 
 void Camera_StepActiveViews(void *owner) {
+    static float fadeSeconds;
     struct ScreenMessageOwner *cameras = owner;
+    const bool fadeDue = Game_TimerStep(&fadeSeconds, Game_StepSeconds(g_frameElapsedTime), (float)GAME_AUTHORED_SECONDS);
     if (cameras->allocation != 0) {
         Cache_MarkResourceInUse(0, ((void *)(cameras->allocation)));
     }
     camera_step_framing_transition(cameras);
     for (GameplayCamera *view = (GameplayCamera *)(cameras->active.head); view != 0;
          view = (GameplayCamera *)(view->next)) {
-        Camera_StepMessages(owner, view);
+        Camera_StepMessages(owner, view, fadeDue);
         if (Cinema_IsSequenceActive() != 0 || Cinema_IsSequenceInWindow() != 0) {
             break;
         }
     }
-    Camera_StepMessages(owner, &cameras->rendering);
+    Camera_StepMessages(owner, &cameras->rendering, fadeDue);
 }
 
 /* Update split-screen rectangles, advance transient effects, and merge visible bounds. */
@@ -2128,8 +2168,8 @@ static f32 message_glyph_rows(const u8 *text) {
 
 /* Fades a drawn message in, holds it and fades it out. The fades count authored frames. The hold runs on frame time,
  * so it steps on every frame. */
-static void camera_step_message(CCameraText *message) {
-    switch (message->kind == 3 || Game_AuthoredFrameDue() ? message->kind : 0) {
+static void camera_step_message(CCameraText *message, bool fadeDue) {
+    switch (message->kind == 3 || fadeDue ? message->kind : 0) {
     case 2:
         message->m_nAlpha += 31;
         if (message->m_nAlpha >= 255) {
@@ -2166,7 +2206,7 @@ static void camera_step_message(CCameraText *message) {
     }
 }
 
-void Camera_StepMessages(void *owner, GameplayCamera *racer) {
+void Camera_StepMessages(void *owner, GameplayCamera *racer, bool fadeDue) {
     struct ScreenMessageOwner *race = owner;
     if (Cinema_IsSequenceInWindow() != 0) {
         Camera_UpdateScreenMessages(race, racer);
@@ -2176,7 +2216,7 @@ void Camera_StepMessages(void *owner, GameplayCamera *racer) {
     for (CCameraText *message = (CCameraText *)(racer->objects.tail); message != 0; message = prev) {
         prev = (CCameraText *)(message->prev);
         if (message->kind != 0) {
-            camera_step_message(message);
+            camera_step_message(message, fadeDue);
         }
         if (message->kind == 0) {
             List_RemoveIntrusive(&racer->objects, message);

@@ -76,8 +76,9 @@ void Camera_StepActiveViews(void *owner);
  * Advances the screen messages of one view by a tick and retires the finished ones.
  * @param owner The screen message owner, which takes the retired messages back.
  * @param view The gameplay camera of the view.
+ * @param fadeDue True on the ticks a fade moves on, one authored frame apart. A held message counts every tick.
  */
-void Camera_StepMessages(void *owner, struct GameplayCamera *view);
+void Camera_StepMessages(void *owner, struct GameplayCamera *view, bool fadeDue);
 
 /**
  * Draws the screen messages of one view and changes none of them.

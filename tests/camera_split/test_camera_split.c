@@ -27,7 +27,7 @@
 
 extern void Camera_UpdateViewportLayoutAndBounds(struct ScreenMessageOwner *state);
 
-enum { ARENA_VIEWS = 5 };
+enum { ARENA_VIEWS = 257 };
 
 static struct {
     struct ScreenMessageOwner state;
@@ -283,6 +283,29 @@ static void test_hostile_placement_values(void) {
     set_three_player_layout(COM_SPLIT_PLACE_LEFT);
 }
 
+/* Views have no most: each of 65 and of 257 takes a part of the screen of its own. */
+static void test_many_views(void) {
+    static const int counts[] = {65, 257};
+    static Rect r[ARENA_VIEWS];
+    g_hudReferenceViewportWidth = 3840;
+    g_hudReferenceViewportHeight = 2160;
+    for (size_t c = 0; c < sizeof counts / sizeof *counts; c++) {
+        const int count = counts[c];
+        int outside = 0, covered = 0;
+        layout(count, 0, 0, 0, r);
+        for (int i = 0; i < count; i++) {
+            outside += !(r[i].width > 0 && r[i].height > 0 && r[i].left >= 0 && r[i].top >= 0 &&
+                         r[i].left + r[i].width <= 3840.5f && r[i].top + r[i].height <= 2160.5f);
+            for (int o = 0; o < i; o++)
+                covered += r[i].left + 0.5f < r[o].left + r[o].width && r[o].left + 0.5f < r[i].left + r[i].width &&
+                           r[i].top + 0.5f < r[o].top + r[o].height && r[o].top + 0.5f < r[i].top + r[i].height;
+        }
+        EXPECT(outside == 0 && covered == 0, "%d views: %d leave the screen, %d pairs overlap", count, outside, covered);
+    }
+    g_hudReferenceViewportWidth = 320;
+    g_hudReferenceViewportHeight = 240;
+}
+
 static void test_one_player(void) {
     Rect r[1];
     layout(1, 0, 0, 0, r);
@@ -345,6 +368,7 @@ int main(void) {
     test_two_players();
     test_two_players_on_the_small_grid();
     test_four_players();
+    test_many_views();
     test_fewer_players_at_dynamic_sizes();
     test_no_views();
     test_hostile_placement_values();

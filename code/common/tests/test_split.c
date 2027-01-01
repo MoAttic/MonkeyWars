@@ -84,14 +84,14 @@ static void test_aspect_and_clamp(void) {
 
 static void test_dividers(void) {
     Test_Check(!Com_SplitDivides(0, false) && !Com_SplitDivides(1, false), "a view on its own has no divider");
-    Test_Check(Com_SplitDivides(2, false) && Com_SplitDivides(COM_SPLIT_MAX, false), "the views of a split screen have them");
+    Test_Check(Com_SplitDivides(2, false) && Com_SplitDivides(257, false), "the views of a split screen have them");
     Test_Check(!Com_SplitDivides(1, true) && !Com_SplitDivides(4, true), "nor has the one a sequence draws, however many wait behind it");
 }
 
 static void test_routing(void) {
     Com_SplitSeatSurface surfaces[COM_SEAT_MAX] = {0};
     Com_SurfaceDivision spec = {0};
-    Com_SplitRoute route;
+    static Com_SplitRoute route;
     Com_SurfaceTarget target;
     spec.ideal_cell_aspect = 4.0f / 3.0f;
     spec.prefer_columns = true;
@@ -133,10 +133,42 @@ static void test_routing(void) {
                    route.shared == 0,
                "a dedicated surface for every seat routes");
     const int bad[] = {0, COM_SEAT_MAX};
-    Test_Check(Com_SplitRouteViews(&route, spec, shared, bad, 2, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_ERR_RANGE &&
-                   Com_SplitRouteViews(&route, spec, shared, every, COM_SEAT_MAX + 1, 320.0f, 240.0f, 4.0f / 3.0f) ==
-                       COM_SPLIT_ERR_RANGE,
-               "a seat or a view count outside the contract is refused");
+    Test_Check(Com_SplitRouteViews(&route, spec, shared, bad, 2, 320.0f, 240.0f, 4.0f / 3.0f) == COM_SPLIT_ERR_RANGE,
+               "a seat outside the contract is refused");
+}
+
+/* The views of a frame have no most: they share the seats, divide the surface and keep off each other. */
+static void test_many_views(void) {
+    static const int counts[] = {65, 257, 4, 65};
+    static const Com_SplitSeatSurface shared[COM_SEAT_MAX];
+    static Com_SplitRoute route;
+    static int ports[257];
+    static Com_SurfaceTarget at[257];
+    const Com_SurfaceDivision spec = {.ideal_cell_aspect = 4.0f / 3.0f, .prefer_columns = true};
+    for (int i = 0; i < 257; ++i)
+        ports[i] = i % COM_SEAT_MAX;
+    for (size_t c = 0; c < sizeof counts / sizeof *counts; ++c) {
+        const int views = counts[c];
+        Test_Check(Com_SplitRouteViews(&route, spec, shared, ports, views, 3840.0f, 2160.0f, 16.0f / 9.0f) ==
+                           COM_SPLIT_OK &&
+                       route.views == views && route.shared == views,
+                   "many views route");
+        int faults = 0;
+        for (int i = 0; i < views; ++i) {
+            Test_Check(Com_SplitTarget(&route, i, &at[i]) == COM_SPLIT_OK, "each view has a target");
+            const Com_ViewRect *a = &at[i].rect;
+            faults += !(a->width > 0.0f && a->height > 0.0f && a->left >= 0.0f && a->top >= 0.0f &&
+                        a->left + a->width <= 3840.5f && a->top + a->height <= 2160.5f);
+            for (int other = 0; other < i; ++other) {
+                const Com_ViewRect *b = &at[other].rect;
+                faults += a->left + 0.5f < b->left + b->width && b->left + 0.5f < a->left + a->width &&
+                          a->top + 0.5f < b->top + b->height && b->top + 0.5f < a->top + a->height;
+            }
+        }
+        Test_Check(faults == 0, "every view has a part of the surface of its own");
+    }
+    Com_SplitRouteFree(&route);
+    Test_Check(route.views == 0 && route.seat_of == NULL && route.map.targets == NULL, "a freed routing is zeroed");
 }
 
 static void test_forward(void) {
@@ -178,6 +210,7 @@ int main(void) {
     test_aspect_and_clamp();
     test_dividers();
     test_routing();
+    test_many_views();
     test_forward();
     return 0;
 }

@@ -47,6 +47,22 @@ foreach(name camera_split camera_far)
     set_tests_properties(${name} PROPERTIES LABELS unit TIMEOUT 30)
 endforeach()
 
+# The real Camera_DrawActiveViews with 65 views. The passes it calls are recorders, so no renderer is opened.
+add_executable(test_camera_draw test_camera_draw.c camera_draw_passes.c "${camera_unit}")
+set_source_files_properties(test_camera_draw.c camera_draw_passes.c PROPERTIES COMPILE_OPTIONS "-Werror")
+target_link_options(test_camera_draw PRIVATE -Wl,--allow-multiple-definition -Wl,--gc-sections)
+target_include_directories(test_camera_draw PRIVATE "${root}/code" "${root}/tests")
+target_compile_definitions(test_camera_draw PRIVATE NON_MATCHING VERSION_US _LANGUAGE_C F3DEX_GBI_2)
+target_compile_options(test_camera_draw PRIVATE -fno-strict-aliasing -ffunction-sections -fdata-sections
+    ${RAGE_ORIGINAL_C_WARNING_FLAGS} -UNDEBUG -idirafter "${root}/code/game/include")
+if(RAGE_SANITIZERS)
+    target_compile_options(test_camera_draw PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(test_camera_draw PRIVATE -fsanitize=address,undefined)
+endif()
+target_link_libraries(test_camera_draw PRIVATE rw_engine m)
+add_test(NAME camera_draw COMMAND test_camera_draw)
+set_tests_properties(camera_draw PROPERTIES LABELS unit TIMEOUT 30)
+
 # The message, emitter, flare and lens paths on the real units, with the sprite draw recorded.
 set(camera_text_units
     "${root}/code/game/src/CAMERA/CAMERA/CAMERA_LENS.c"

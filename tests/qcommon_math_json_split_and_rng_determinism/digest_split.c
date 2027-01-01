@@ -73,7 +73,7 @@ static void layouts(Digest *digest, int variant, float width, float height) {
                 Test_Check(Com_SplitApplyLayout(layout, players, &spec) == COM_SPLIT_OK &&
                                Com_SplitApplyPlacement(placement, &spec) == COM_SPLIT_OK,
                            "the layout and placement apply");
-                Com_SplitRoute route;
+                static Com_SplitRoute route;
                 Suite_Fill(&route, sizeof route);
                 Test_Check(Com_SplitRouteViews(&route, spec, shared, ports, players, width, height,
                                                base_aspect) == COM_SPLIT_OK &&
@@ -107,7 +107,7 @@ static void dedicated(Digest *digest, float width, float height) {
         ports[seat] = COM_SEAT_MAX - 1 - seat;
     }
     const Com_SurfaceDivision spec = {.ideal_cell_aspect = base_aspect};
-    Com_SplitRoute route;
+    static Com_SplitRoute route;
     Suite_Fill(&route, sizeof route);
     Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, COM_SEAT_MAX, width, height,
                                    base_aspect) == COM_SPLIT_OK &&
@@ -137,8 +137,6 @@ static void dedicated(Digest *digest, float width, float height) {
                    "a port outside the seats is refused");
     Test_Check(Com_SplitRouteViews(&route, spec, surfaces, ports, 0, width, height, base_aspect) ==
                        COM_SPLIT_ERR_RANGE &&
-                   Com_SplitRouteViews(&route, spec, surfaces, ports, COM_SEAT_MAX + 1, width,
-                                       height, base_aspect) == COM_SPLIT_ERR_RANGE &&
                    Com_SplitRouteViews(&route, spec, surfaces, &ports[1], 1, 0, height,
                                        base_aspect) == COM_SPLIT_ERR_SURFACE,
                "a count or surface outside the contract is refused");

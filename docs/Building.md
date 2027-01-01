@@ -119,6 +119,20 @@ draws the baked light of the levels, so it refuses `r_levelDynamicLighting 1` an
 bilinear texture filter. `r_aaMethod` still smooths edges. On a build machine without the arm64 packages, unpack them and
 `wayland-protocols` in a folder and pass it as `-DRAGE_ARM64_SYSROOT`. `sh tools/ci/linux-arm64.sh` builds the game and starts it under `qemu-aarch64`.
 
+### The Tiny benchmark
+
+`monkeywars_tiny_bench` draws a fixed arena on one thread of the processor, with no cartridge, window or GPU. The renderer of
+the game builds each frame and `code/tiny` draws it. Only the benchmark does this. The game still needs a GPU.
+
+```sh
+cmake --build build/linux-x86_64-release --target monkeywars_tiny_bench
+build/linux-x86_64-release/monkeywars_tiny_bench --width 640 --height 360
+sh ci/tiny.sh
+```
+
+`ci/tiny.sh` cross builds the benchmark for 64-bit ARM Linux, starts it under `qemu-aarch64` and holds it to 256 MiB.
+`RAGE_ARM64_SYSROOT` names the folder of the unpacked arm64 packages.
+
 ## Debug
 
 ```sh

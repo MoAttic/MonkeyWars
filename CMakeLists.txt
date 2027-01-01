@@ -183,6 +183,8 @@ if(MOTECH_FUZZ)
     return()
 endif()
 
+include(cmake/tiny.cmake)
+
 if(BUILD_TESTING)
     include(cmake/test_source_tree.cmake)
     include(cmake/test_discovery.cmake)

@@ -55,9 +55,6 @@ static int row_mirror(const OptRow *row) {
         const bool taken = color && level && Shared_BloodTake(&g_gameSettings, Options_RowIndex(color), Options_RowIndex(level));
         return taken ? MOTECH_OK : MOTECH_ERR_INVALID;
     }
-    if (strcmp(row->cvar, "r_brightness") == 0) {
-        g_gameSettings.lightingGamma = (u32)(Options_RowLevel(row) * 255.0f + 0.5f);
-    }
     return MOTECH_OK;
 }
 

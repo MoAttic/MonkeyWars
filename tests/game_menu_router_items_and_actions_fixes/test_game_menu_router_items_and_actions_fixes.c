@@ -384,10 +384,6 @@ const OptRow *Options_RowFind(const char *cvar) {
     (void)cvar;
     return nullptr;
 }
-float Options_RowLevel(const OptRow *row) {
-    (void)row;
-    return 0.0f;
-}
 int Options_RowIndex(const OptRow *row) {
     (void)row;
     return -1;

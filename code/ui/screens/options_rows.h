@@ -298,8 +298,8 @@ void Options_CreditsReset(void);
 void Options_CreditsStep(double seconds);
 
 /**
- * Copies the cvar a row just changed into the game setting that still holds the same option for the running match: the blood
- * color and the brightness. A preset row copies every setting it wrote.
+ * Copies the cvar a row just changed into the game setting that still holds the same option for the running match: the
+ * blood. A preset row copies every setting it wrote.
  * @param row The row.
  * @return MOTECH_OK, also for a row with no such setting, or MOTECH_ERR_INVALID when the blood cvar holds no label.
  * @behavior Implemented by the game in code/game/src/MENU/SETTINGS/SETTINGS_ACTION.c.

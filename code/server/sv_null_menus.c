@@ -466,17 +466,6 @@ const OptRow *Options_RowFind(const char *cvar) {
 }
 
 /**
- * Gives the level of a row.
- *
- * @param row Not read.
- * @return 0.
- */
-float Options_RowLevel(const OptRow *row) {
-    (void)row;
-    return 0.0f;
-}
-
-/**
  * Counts the tabs of a page, which no page of the server has.
  *
  * @param page Not read.

@@ -280,11 +280,6 @@ int Options_RowIndex(const OptRow *row) {
     return strcmp(row->cvar, "g_blood") == 0 ? s_blood_level : s_row_index;
 }
 
-float Options_RowLevel(const OptRow *row) {
-    (void)row;
-    return 0.0f;
-}
-
 MoTechEngine *Sys_Engine(void) {
     return nullptr;
 }
@@ -483,11 +478,16 @@ static void the_console_stands_with_the_pause(void) {
     Test_Check(!ConsoleFrame_Get()->up && s_fighter == nullptr, "a match that is torn down takes the console and the fighter off");
 }
 
-/** A turned blood color reaches the running match, and a row with no cvar changes nothing. */
+/** A turned blood color reaches the running match, and a row with no cvar changes nothing. A turned brightness stays in
+ * r_brightness alone, which the renderer applies, so it never also blends the lit models toward white. */
 static void rows_reach_the_match(void) {
     const OptRow blood = {.cvar = "g_bloodColor"};
     const OptRow amount = {.cvar = "g_blood"};
     const OptRow bare = {0};
+    const OptRow brightness = {.cvar = "r_brightness"};
+    g_gameSettings.lightingGamma = 7;
+    Test_Check(G_OptionRowMirror(&brightness) == MOTECH_OK && g_gameSettings.lightingGamma == 7,
+               "a turned brightness leaves the lighting of the match alone");
     g_gameSettings.bloodMode = 1;
     Test_Check(G_OptionRowMirror(&bare) == MOTECH_OK && g_gameSettings.bloodMode == 1, "a row with no cvar is left alone");
     static const u8 modes[] = {BLOOD_RED, BLOOD_GREEN, BLOOD_NONE};

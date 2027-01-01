@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # The OpenGL ES 2.0 device of the Tiny target. gles2_state proves its rules with no GPU. The picture tests draw the same scenes
 # on both OpenGL ES devices and on the desktop device, in SDL's offscreen video driver, and compare them pixel by pixel.
+# reaching_lights proves that no lit draw steps through the lights of the whole level. gles3_program proves which program a draw of the phone runs, and device_budget_gles3 what a frame costs there.
 # cmake/test_layers.cmake moves the picture tests to the slice layer. A machine without the devices fails them.
 add_executable(test_gles2_state test_gles2_state.c)
 target_include_directories(test_gles2_state PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
@@ -8,6 +9,18 @@ target_link_libraries(test_gles2_state PRIVATE rw_engine)
 rw_warnings(test_gles2_state)
 add_test(NAME gles2_state COMMAND test_gles2_state)
 set_tests_properties(gles2_state PROPERTIES LABELS unit TIMEOUT 10)
+add_executable(test_reaching_lights test_reaching_lights.c)
+target_include_directories(test_reaching_lights PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_link_libraries(test_reaching_lights PRIVATE rw_engine)
+rw_warnings(test_reaching_lights)
+add_test(NAME reaching_lights COMMAND test_reaching_lights)
+set_tests_properties(reaching_lights PROPERTIES LABELS unit TIMEOUT 10)
+add_executable(test_gles3_program test_gles3_program.c)
+target_include_directories(test_gles3_program PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_link_libraries(test_gles3_program PRIVATE rw_engine)
+rw_warnings(test_gles3_program)
+add_test(NAME gles3_program COMMAND test_gles3_program rules)
+set_tests_properties(gles3_program PROPERTIES LABELS unit TIMEOUT 10)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT RAGE_GPU STREQUAL "sdl")
     return()
@@ -49,9 +62,52 @@ foreach(device gles2 gles3)
     set_tests_properties(device_pictures_same_${device} PROPERTIES LABELS unit TIMEOUT 60 FIXTURES_REQUIRED device_pictures)
 endforeach()
 # The texts that Android embeds, held to the rules of GLSL ES 3.00. The driver of the host takes more than a phone does.
-foreach(shader triangle_vert triangle_frag shadow_vert shadow_frag)
-    string(REGEX REPLACE "^.*_" "" stage "${shader}")
-    add_test(NAME gles3_text_${shader}
-        COMMAND "${GLSLANG_VALIDATOR}" -S ${stage} "${CMAKE_CURRENT_BINARY_DIR}/gles3-texts/${shader}.glsl")
-    set_tests_properties(gles3_text_${shader} PROPERTIES LABELS unit TIMEOUT 10)
+set(joined "${CMAKE_CURRENT_BINARY_DIR}/gles3-joined")
+file(MAKE_DIRECTORY "${joined}")
+add_test(NAME gles3_texts COMMAND test_gles3_program texts "${CMAKE_CURRENT_BINARY_DIR}/gles3-texts" "${joined}")
+set_tests_properties(gles3_texts PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_SETUP gles3_texts)
+foreach(shader triangle_vert shadow_vert shadow_frag plain plain_solid combiner combiner_solid glyph fxaa lit lit_solid
+        lit_combiner lit_combiner_solid flat)
+    set(stage frag)
+    if(shader MATCHES "_vert$")
+        set(stage vert)
+    endif()
+    add_test(NAME gles3_text_${shader} COMMAND "${GLSLANG_VALIDATOR}" -S ${stage} "${joined}/${shader}.glsl")
+    set_tests_properties(gles3_text_${shader} PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_REQUIRED gles3_texts)
 endforeach()
+# A phone skips hidden pixels only behind a program that cannot drop one, so these hold no discard once their lines are chosen.
+foreach(shader plain_solid combiner_solid lit_solid lit_combiner_solid flat glyph fxaa)
+    add_test(NAME gles3_keeps_${shader} COMMAND "${GLSLANG_VALIDATOR}" -E -S frag "${joined}/${shader}.glsl")
+    set_tests_properties(gles3_keeps_${shader} PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_REQUIRED gles3_texts
+        PASS_REGULAR_EXPRESSION "void main" FAIL_REGULAR_EXPRESSION "discard")
+endforeach()
+
+# The cost of a frame on the phone's device. The device is a part of the program, so its profiler marks are on in every build,
+# and its glInvalidateFramebuffer is the one of the test.
+set(target test_device_budget_gles3)
+add_executable(${target} test_device_budget.c "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gl.c"
+    "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gles3.c" ${headers})
+target_include_directories(${target} BEFORE PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/gles3-texts")
+target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_compile_definitions(${target} PRIVATE glInvalidateFramebuffer=Test_InvalidateFramebuffer)
+target_compile_options(${target} PRIVATE -UMOTECH_PROFILE -DMOTECH_PROFILE=1)
+target_link_libraries(${target} PRIVATE rw_engine ${RAGE_SDL_TARGET} "${RAGE_GLESV2_HOST}")
+rw_warnings(${target})
+add_test(NAME device_budget_gles3 COMMAND ${target})
+get_test_property(device_pictures_gles3 ENVIRONMENT budget_environment)
+set_tests_properties(device_budget_gles3 PROPERTIES LABELS unit TIMEOUT 120 ENVIRONMENT "${budget_environment}")
+
+# The verdict of tools/android/profile_budget.awk on a run inside the budget, on a slow one and on one that was killed.
+find_program(RAGE_AWK awk REQUIRED)
+set(budget "${PROJECT_SOURCE_DIR}/tools/android/profile_budget.awk")
+foreach(run good slow killed)
+    add_test(NAME android_profile_budget_${run}
+        COMMAND "${RAGE_AWK}" -f "${budget}" "${CMAKE_CURRENT_SOURCE_DIR}/profile/${run}.jsonl"
+            "${CMAKE_CURRENT_SOURCE_DIR}/profile/${run}.txt")
+    set_tests_properties(android_profile_budget_${run} PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()
+set_tests_properties(android_profile_budget_good PROPERTIES FAIL_REGULAR_EXPRESSION "over budget|no verdict"
+    PASS_REGULAR_EXPRESSION "frames=2 fps=60.1 wall_p95_ms=16.7 gpu_p95_ms=9.1 draws_max=131 passes_max=38 readbacks=0")
+set_tests_properties(android_profile_budget_slow PROPERTIES
+    PASS_REGULAR_EXPRESSION "over budget: gpu_p95_ms 32.1.*over budget: wall_p95_ms 33.4.*over budget: readbacks 1")
+set_tests_properties(android_profile_budget_killed PROPERTIES PASS_REGULAR_EXPRESSION "no verdict")

@@ -8,6 +8,7 @@
 #include "qcommon/com_note.h"
 #include "sys_local.h"
 #include "sys_noise_seed.h"
+#include "motech/profiler.h"
 
 #include <GLES2/gl2.h>
 #include <stdatomic.h>
@@ -104,6 +105,7 @@ static GLuint compile(GLenum type, const SysGlStage *stage) {
 }
 
 unsigned Sys_GlProgram(const SysGlStage *vertex, const SysGlStage *fragment, const char *const *attributes) {
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PIPELINE_CREATES, 1);
     const GLuint stages[2] = {compile(GL_VERTEX_SHADER, vertex), compile(GL_FRAGMENT_SHADER, fragment)};
     GLuint program = 0;
     GLint linked = 0;
@@ -207,6 +209,7 @@ static bool upload_set(const R_Mesh *mesh, size_t keep) {
             next[i] = now->set[i];
         } else {
             next[i].name = upload_image(source->rgba8, source->width, source->height);
+            MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TEXTURE_BYTES, image_bytes(source->width, source->height));
             ++made;
         }
         next[i].serial = source->serial;
@@ -253,6 +256,8 @@ void Sys_GlSceneClip(float to_clip[16], const R_Pass *pass) {
 
 bool Sys_GlPassState(const R_Pass *pass, const R_PassTarget *plan, int height, float brightness) {
     const bool clears = plan->clear_color || plan->clear_depth;
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PASSES, 1);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_CLEARS, plan->clear_color + plan->clear_depth);
     if (clears) {
         glDisable(GL_SCISSOR_TEST);
         glDepthMask(GL_TRUE);
@@ -322,6 +327,7 @@ bool Sys_GlRead(SysGlPicture *out, int width, int height) {
     if (ok) {
         glPixelStorei(GL_PACK_ALIGNMENT, 1);
         glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_READBACKS, 1);
         ok = glGetError() == GL_NO_ERROR;
     }
     if (ok) {
@@ -459,7 +465,9 @@ static bool gl_draw(const R_CommandList *commands) {
                                     .world_width = commands->world_width,
                                     .world_height = commands->world_height,
                                     .clock_passed = commands->clock_passed};
+    MOTECH_PROFILE_BEGIN(draw_zone, "Frame Draw", MOTECH_PROFILE_TAG_RENDER, MOTECH_PROFILE_CPU);
     bool ok = held.has_target ? sys_gl_version.draw(&shown, &picture, &held.textures) : Sys_VideoFail("draw without a render target");
+    MOTECH_PROFILE_END(draw_zone);
     if (ok && held.copy_wanted && !held.copy_started) {
         held.copy_started = sys_gl_version.copy();
         held.copy_wanted = false;

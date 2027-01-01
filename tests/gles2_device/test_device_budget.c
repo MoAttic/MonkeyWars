@@ -1,0 +1,200 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module What a frame may cost on the OpenGL ES 3.0 device, which Android runs. It draws a lit room with a body that casts a
+ * shadow, a fence that drops pixels and a bar of the HUD, and counts the driver calls. A frame in play makes no program, uploads
+ * no texture, reads nothing back, draws each batch once and the body once more for its shadow, and drops its depth. The numbers
+ * do not depend on the speed of the machine.
+ *
+ * The device is compiled into this program with the profiler marks on, whatever the build, and this unit takes the marks.
+ */
+#include "motech/profiler.h"
+#include "motech/shadow.h"
+#include "motech/status.h"
+#include "renderer/r_draw.h"
+#include "renderer/r_lights.h"
+#include "sys/sys_public.h"
+#include "test_check.h"
+
+#include <GLES3/gl3.h>
+#include <SDL3/SDL_video.h>
+#include <string.h>
+
+enum { WIDTH = 320, HEIGHT = 240, FRAMES = 4, IMAGE = 8 };
+enum { FLOOR, BODY, FENCE, BAR, PASSES };
+enum { FAR_LAMPS = 60 };
+
+static uint64_t counted[MOTECH_PROFILE_COUNTER_COUNT];
+static unsigned dropped; /* framebuffers whose depth was dropped */
+
+void motech_profile_count(uint32_t counter, uint64_t amount) { counted[counter] += amount; }
+void motech_profile_zone_begin(const MoTechProfileSite *site) { (void)site; }
+void motech_profile_zone_end(const MoTechProfileSite *site) { (void)site; }
+void motech_profile_arena(const MoTechProfileSite *site, uint64_t used, uint64_t capacity) {
+    (void)site;
+    (void)used;
+    (void)capacity;
+}
+void motech_profile_gpu_time(uint64_t ns) { (void)ns; }
+void motech_profile_frame_end(void) {}
+void motech_profile_stack(const void *stack) { (void)stack; }
+
+/* The build sends the device's glInvalidateFramebuffer here (CMakeLists.txt). */
+void GL_APIENTRY glInvalidateFramebuffer(GLenum target, GLsizei count, const GLenum *attachments) {
+    typedef void(GL_APIENTRY * Invalidate)(GLenum, GLsizei, const GLenum *);
+    const Invalidate real = (Invalidate)SDL_GL_GetProcAddress("glInvalidateFramebuffer");
+    Test_Check(real != nullptr, "the driver drops a framebuffer");
+    for (GLsizei i = 0; i < count; ++i)
+        dropped += attachments[i] == GL_DEPTH_ATTACHMENT;
+    real(target, count, attachments);
+}
+
+static uint8_t texels[IMAGE * IMAGE * 4];
+static const R_Texture image = {.width = IMAGE, .height = IMAGE, .rgba8 = texels, .serial = 1};
+static const R_Material material = {.texture_index = 0, .filter = R_FILTER_NEAREST};
+static const uint32_t order[6] = {0, 1, 2, 0, 2, 3};
+static const float normals[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+static const R_Batch batch = {.index_count = 6};
+static R_Vertex corners[PASSES][4];
+static R_DrawState states[PASSES];
+
+static void make_quad(R_Vertex out[4], float left, float bottom, float right, float top, float z) {
+    const float x[4] = {left, right, right, left}, y[4] = {top, top, bottom, bottom};
+    for (int i = 0; i < 4; ++i)
+        out[i] = (R_Vertex){.position = {x[i], y[i], z}, .color = {0.8f, 0.8f, 0.8f, 1},
+                            .uv = {i == 1 || i == 2 ? 1.0f : 0.0f, i >= 2 ? 1.0f : 0.0f}};
+}
+
+/** A pass with one quad. The scene lies in a box of 200 units and the eye looks along -z. */
+static R_Pass quad_pass(int which, const R_LightSet *lights, uint32_t compare) {
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.clear_flags = which == FLOOR ? R_CLEAR_ALL : R_CLEAR_NONE;
+    pass.mesh = (R_Mesh){.vertices = corners[which], .vertex_count = 4, .indices = order, .index_count = 6,
+                         .normals = normals, .textures = &image, .texture_count = 1, .materials = &material,
+                         .material_count = 1, .batches = &batch, .batch_count = 1};
+    pass.has_mesh = true;
+    states[which] = R_DrawStateFromMaterial(&material);
+    states[which].depth_test = states[which].depth_write = which != BAR;
+    states[which].alpha_compare = compare;
+    if (which == BODY) { /* texel times shade, as a combiner program */
+        static const uint32_t inputs[4] = {R_CI_TEXEL, R_CI_ZERO, R_CI_SHADE, R_CI_ZERO};
+        states[which].combiner_mode = R_COMBINER_GUEST;
+        for (uint32_t slot = 0; slot < 4; ++slot)
+            states[which].combine[R_COMBINE_SLOT(0, 0, slot)] = states[which].combine[R_COMBINE_SLOT(0, 1, slot)] = inputs[slot];
+    }
+    states[which].alpha_cutoff = 0.0f; /* no alpha lies under it, so a compare drops nothing */
+    pass.draw_states = &states[which];
+    pass.draw_state_count = 1;
+    memset(pass.model, 0, sizeof pass.model);
+    pass.model[0] = pass.model[5] = pass.model[10] = pass.model[15] = 1.0f;
+    memset(pass.projection.matrix, 0, sizeof pass.projection.matrix);
+    pass.projection.matrix[0] = pass.projection.matrix[5] = 0.01f;
+    pass.projection.matrix[10] = -0.005f;
+    pass.projection.matrix[14] = 0.5f;
+    pass.projection.matrix[15] = 1.0f;
+    pass.ui = which == BAR;
+    if (which == FLOOR || which == BODY) {
+        pass.lit = pass.rig = true;
+        pass.lights = lights;
+        pass.shadow_caster = which == BODY ? 1u : 0u;
+    }
+    return pass;
+}
+
+/** One frame, and its picture, freed with Sys_FreeCapture. The counters hold the draw alone. */
+static unsigned char *draw_frame(const R_LightSet *lights, uint32_t compare) {
+    static const float black[4] = {0, 0, 0, 1};
+    R_CommandList list = {0};
+    R_Begin(&list, black);
+    for (int which = 0; which < PASSES; ++which) {
+        const R_Pass pass = quad_pass(which, lights, which == FENCE ? (uint32_t)R_ALPHA_COMPARE_NONE + 1u : compare);
+        Test_Check(R_SubmitPass(&list, &pass), "a pass is valid");
+    }
+    memset(counted, 0, sizeof counted);
+    dropped = 0;
+    Test_Check(Sys_Render(&list), "the frame is drawn");
+    uint64_t kept[MOTECH_PROFILE_COUNTER_COUNT];
+    memcpy(kept, counted, sizeof kept);
+    unsigned char *rgb = nullptr;
+    uint32_t width = 0, height = 0;
+    Test_Check(Sys_Present() && Sys_CaptureFrameToMemory(&rgb, &width, &height), "the frame is shown and read back");
+    memcpy(counted, kept, sizeof counted);
+    R_Free(&list);
+    return rgb;
+}
+
+static void exactly(MoTechProfileCounter counter, uint64_t want, const char *what) {
+    (void)printf("%-52s %llu of %llu\n", what, (unsigned long long)counted[counter], (unsigned long long)want);
+    Test_Check(counted[counter] == want, what);
+}
+
+static void frame_costs(uint32_t samples) {
+    exactly(MOTECH_PROFILE_PIPELINE_CREATES, 0, "a frame in play makes no program");
+    exactly(MOTECH_PROFILE_READBACKS, 0, "a frame in play reads nothing back");
+    exactly(MOTECH_PROFILE_TEXTURE_BYTES, 0, "a frame in play uploads no texture");
+    exactly(MOTECH_PROFILE_DRAWS, PASSES + 1, "each batch draws once, and the body once for its shadow");
+    exactly(MOTECH_PROFILE_PASSES, PASSES + 1, "the passes of the list and the shadow pass");
+    exactly(MOTECH_PROFILE_TARGET_BINDS, 2, "the shadow atlas and the picture are bound once each");
+    exactly(MOTECH_PROFILE_COPIES, samples > 1 ? 1 : 0, "only a multisampled picture is resolved");
+    exactly(MOTECH_PROFILE_PIPELINE_CHANGES, 4, "the lit, the combiner, the fence and the flat program, once each");
+    Test_Check(dropped == 1, "the depth of the picture is dropped");
+}
+
+int main(void) {
+    const Sys_Config config = {.application_id = "rage-device-budget-test", .window_title = "device budget",
+                               .width = WIDTH, .height = HEIGHT, .offscreen = true};
+    memset(texels, 200, sizeof texels);
+    make_quad(corners[FLOOR], -90, -90, 90, 90, 0);
+    make_quad(corners[BODY], -20, -20, 20, 20, 40);
+    make_quad(corners[FENCE], 40, -80, 80, -40, 60);
+    make_quad(corners[BAR], -90, 70, 0, 80, 80);
+    Test_Check(Sys_Init(&config) && Sys_SetRenderSize(WIDTH, HEIGHT), "the device opens offscreen");
+    Test_Check(counted[MOTECH_PROFILE_PIPELINE_CREATES] > 0, "the programs are made when the device opens");
+    const R_Pass first = quad_pass(FLOOR, nullptr, R_ALPHA_COMPARE_NONE);
+    Test_Check(Sys_SetRenderResources(&first.mesh), "the texture uploads");
+
+    const MoTechLight sun = {.type = MOTECH_LIGHT_DIRECTIONAL, .direction = motech_vec3_normalize((MoTechVec3){1, 0, -1}),
+                             .color = {1, 1, 1}, .intensity = 2.0f};
+    const MoTechShadowCaster caster = {.center = {0, 0, 40}, .radius = 30.0f, .id = 1};
+    const MoTechVec3 eye = {0, 0, 200};
+    const MoTechShadowRequest request = {.lights = &sun, .casters = &caster, .eyes = &eye, .light_count = 1, .caster_count = 1,
+                                         .eye_count = 1,
+                                         .budget = {.atlas_side = 2048, .tile_side_max = 256, .tile_side_min = 256,
+                                                    .tile_count = 64, .tiles_per_caster = 1, .throw_length = 300.0f}};
+    MoTechShadowPlan plan = {0};
+    MoTechLightRow rows[1 + FAR_LAMPS] = {0};
+    Test_Check(motech_shadow_plan(&request, &plan) == MOTECH_OK && plan.tile_count == 1, "the shadow has a tile");
+    Test_Check(motech_light_pack(&sun, 0, nullptr, &plan, &rows[0]) == MOTECH_OK, "the sun packs");
+    R_LightSet lights = {.lights = rows, .light_count = 1, .world_light_count = 1, .tiles = plan.tiles,
+                               .tile_count = plan.tile_count, .atlas_side = 2048, .rig_count = 1,
+                               .rig_sky = {0.2f, 0.2f, 0.2f}, .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f,
+                               .rig_on = true, .shadow_quality = R_SHADOW_HIGH};
+    unsigned char *solid = nullptr;
+    for (int frame = 0; frame < FRAMES; ++frame) {
+        Sys_FreeCapture(solid);
+        solid = draw_frame(&lights, R_ALPHA_COMPARE_NONE);
+        frame_costs(1);
+    }
+    /* The programs without a discard give the picture of those with one. */
+    unsigned char *compared = draw_frame(&lights, (uint32_t)R_ALPHA_COMPARE_NONE + 1u);
+    Test_Check(memcmp(solid, compared, (size_t)WIDTH * HEIGHT * 3u) == 0, "a program that keeps every pixel draws the same");
+    /* The shadow of the body lies on the floor to its right, so the lit program ran with its tile. */
+    const size_t middle = (size_t)(HEIGHT / 2) * WIDTH;
+    const size_t shaded = (middle + WIDTH / 2 + WIDTH / 5) * 3u, bright = (middle + WIDTH / 2 - WIDTH / 5) * 3u;
+    (void)printf("shadow %d, light %d\n", solid[shaded], solid[bright]);
+    Test_Check(solid[shaded] + 20 < solid[bright], "the body throws its shadow");
+    Sys_FreeCapture(compared);
+    for (int i = 1; i <= FAR_LAMPS; ++i)
+        rows[i] = (MoTechLightRow){.position = {1000.0f + 10.0f * (float)i, 0, 0}, .inverse_range = 0.01f,
+                                   .radiance = {1e6f, 1e6f, 1e6f}, .outer_cosine = -2.0f};
+    lights.light_count = lights.world_light_count = 1 + FAR_LAMPS;
+    unsigned char *crowded = draw_frame(&lights, R_ALPHA_COMPARE_NONE);
+    Test_Check(memcmp(solid, crowded, (size_t)WIDTH * HEIGHT * 3u) == 0, "lamps out of reach change no pixel");
+    Sys_FreeCapture(solid);
+    Sys_FreeCapture(crowded);
+    Test_Check(Sys_SetMsaa(4), "the device takes four samples");
+    Sys_FreeCapture(draw_frame(&lights, R_ALPHA_COMPARE_NONE));
+    frame_costs(4);
+    Sys_Shutdown();
+    return EXIT_SUCCESS;
+}

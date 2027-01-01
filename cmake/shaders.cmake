@@ -150,17 +150,18 @@ if(NOT RAGE_GPU STREQUAL "sdl")
     return()
 endif()
 
+rage_shader(triangle_vert vert triangle.vert "")
 foreach(stage vert frag)
-    rage_shader(triangle_${stage} ${stage} triangle.${stage} "")
     rage_shader(shadow_${stage} ${stage} shadow.${stage} "")
 endforeach()
 
-# The mesh fragment stage is also built as smaller bodies, selected by RW_VARIANT (1 plain, 2 glyph, 3 lit, 4 program,
-# 5 the edge smoothing of the composite, 6 flat). A modulate draw with no lights, alpha compare, three point filter, fade or
+# The mesh fragment stage is built in the bodies that RW_VARIANT selects (1 plain, 2 glyph, 3 lit, 4 program,
+# 5 the edge smoothing of the composite, 6 flat, 7 lit program). A modulate draw with no lights, alpha compare, three point filter, fade or
 # soft edge runs the flat body. Any other draw that
 # needs no lights, no combiner program and no volumetric fog runs the plain body, a lit draw runs the lit body of its shadow
 # tier, a combiner program with neither lights nor volumetric fog runs the program body, and a glyph runs the glyph body, so a
 # device with no hardware (a software rasterizer) neither compiles nor steps the whole body for every pixel.
+rage_shader(triangle_lit_program_frag frag triangle.frag "#define RW_VARIANT 7\n")
 rage_shader(triangle_plain_frag frag triangle.frag "#define RW_VARIANT 1\n")
 rage_shader(triangle_program_frag frag triangle.frag "#define RW_VARIANT 4\n")
 rage_shader(triangle_glyph_frag frag triangle.frag "#define RW_VARIANT 2\n")

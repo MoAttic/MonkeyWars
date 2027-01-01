@@ -1,0 +1,3 @@
+# TYPE motech_gpu_readbacks counter
+motech_gpu_readbacks_total 0
+# EOF

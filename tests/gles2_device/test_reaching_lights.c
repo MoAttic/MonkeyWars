@@ -1,0 +1,135 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The lights that a lit batch names for its fragment stage (Sys_GpuReachingLights). A light left out must give no pixel
+ * of the batch anything, and a level full of lamps must leave a batch only the few around it. It needs no GPU.
+ */
+#include "sys/sys_gpu_light.h"
+#include "test_check.h"
+
+enum { LAMPS = 60, SUNS = 1, ROOM = 40, LEVEL = SUNS + LAMPS, SHOTS = 2, LIGHTS = LEVEL + SHOTS, ROUNDS = 400 };
+
+static MoTechLightRow rows[LIGHTS];
+static R_Vertex corners[3];
+static const uint32_t order[3] = {0, 1, 2};
+static const R_Batch batch = {.index_count = 3};
+static R_BodyLight around;
+static R_LightSet set = {.lights = rows, .light_count = LIGHTS, .world_light_count = LIGHTS, .rig_count = LEVEL - ROOM,
+                         .room_count = ROOM, .rig_on = true, .linear = true};
+static R_Pass pass;
+static float list[SYS_REACHING_LIGHTS];
+
+static uint32_t seed = 1;
+
+/** A number from low to high, the same in every run. */
+static float pick(float low, float high) {
+    seed = seed * 1664525u + 1013904223u;
+    return low + (high - low) * (float)(seed >> 8) / 16777215.0f;
+}
+
+static bool listed(uint32_t count, size_t light) {
+    for (uint32_t i = 0; i < count; ++i)
+        if (list[i] == (float)light)
+            return true;
+    return false;
+}
+
+static uint32_t reach(void) { return Sys_GpuReachingLights(list, &set, &pass, &batch); }
+
+/** A level 2000 units wide, each lamp with a range of 100 to 300. The sun is light 0, and the last two lights are shots. */
+static void make_level(void) {
+    for (size_t i = 0; i < LIGHTS; ++i) {
+        rows[i] = (MoTechLightRow){.radiance = {1, 1, 1}, .outer_cosine = -2.0f};
+        if (i < SUNS)
+            continue;
+        rows[i].inverse_range = 1.0f / pick(100, 300);
+        for (size_t axis = 0; axis < 3; ++axis)
+            rows[i].position[axis] = pick(-1000, 1000);
+    }
+}
+
+static void make_batch(void) {
+    const float middle[3] = {pick(-1000, 1000), pick(-1000, 1000), pick(-1000, 1000)};
+    for (size_t i = 0; i < 3; ++i)
+        for (size_t axis = 0; axis < 3; ++axis)
+            corners[i].position[axis] = middle[axis] + pick(-150, 150);
+}
+
+/** The square of the distance from a point of the triangle to a light, over the square of its range. */
+static float share_of_range(size_t light) {
+    float at[3], square = 0.0f;
+    const float a = pick(0, 1), b = pick(0, 1 - a);
+    for (size_t axis = 0; axis < 3; ++axis) {
+        const float local = corners[0].position[axis] * a + corners[1].position[axis] * b + corners[2].position[axis] * (1 - a - b);
+        at[axis] = local + pass.model[12 + axis] - rows[light].position[axis];
+        square += at[axis] * at[axis];
+    }
+    return square * rows[light].inverse_range * rows[light].inverse_range;
+}
+
+static void nothing_is_lost(void) {
+    uint64_t kept = 0;
+    for (int round = 0; round < ROUNDS; ++round) {
+        make_batch();
+        const uint32_t count = reach();
+        kept += count;
+        Test_Check(listed(count, 0), "the sun reaches everything");
+        for (size_t light = SUNS; light < LIGHTS; ++light)
+            for (int spot = 0; spot < 20 && !listed(count, light); ++spot)
+                Test_Check(share_of_range(light) >= 1.0f || light + 1 == LEVEL, "a light left out is black on the batch");
+    }
+    (void)printf("a batch steps through %.1f of %d lights\n", (double)kept / ROUNDS, LIGHTS);
+    Test_Check(kept < (uint64_t)ROUNDS * LIGHTS / 8, "most lights of a level stay out of a batch");
+}
+
+/** Puts every light on the batch, so that only the rules of the pass leave one out. */
+static void all_near(void) {
+    for (size_t i = SUNS; i < LIGHTS; ++i) {
+        rows[i].inverse_range = 0.001f;
+        for (size_t axis = 0; axis < 3; ++axis)
+            rows[i].position[axis] = corners[0].position[axis];
+    }
+}
+
+static void rules(void) {
+    const size_t room = LEVEL - ROOM;
+    all_near();
+    Test_Check(reach() == LIGHTS - 1 && !listed(LIGHTS - 1, LEVEL - 1), "a body takes every light but the one without a tile");
+    around.share[5] = 0.0f;
+    Test_Check(!listed(reach(), 5), "a lamp that a wall holds off a body stays out");
+    around.share[5] = 1.0f;
+    pass.baked = true;
+    rows[room].tile_count = 1.0f;
+    const uint32_t wall = reach();
+    Test_Check(listed(wall, room) && !listed(wall, room + 1), "a wall reads a lamp of its bake only under a shadow");
+    Test_Check(wall == room + 1 + SHOTS, "and the lights of the level and the shots");
+    rows[room].tile_count = 0.0f;
+    pass.ui = true;
+    Test_Check(reach() == room, "a wall without lights of the frame keeps those of the level");
+    pass.ui = pass.baked = false;
+    pass.rig = false;
+    const uint32_t loose = reach();
+    Test_Check(!listed(loose, 0) && listed(loose, LIGHTS - 1), "a pass without the rig takes no light of the level");
+    pass.rig = pass.self_lit = true;
+    Test_Check(reach() == 0, "a self lit surface takes none");
+    pass.self_lit = false;
+    set.linear = false;
+    Test_Check(reach() == LIGHTS, "a level without a light profile has no such lamp");
+    set.linear = true;
+}
+
+int main(void) {
+    R_PassInit(&pass);
+    pass.mesh = (R_Mesh){.vertices = corners, .vertex_count = 3, .indices = order, .index_count = 3};
+    pass.has_mesh = pass.lit = pass.rig = pass.body = true;
+    pass.lights = &set;
+    pass.body_light = &around;
+    for (size_t i = 0; i < R_LEVEL_LIGHTS; ++i)
+        around.share[i] = 1.0f;
+    memset(pass.model, 0, sizeof pass.model);
+    pass.model[0] = pass.model[5] = pass.model[10] = pass.model[15] = 1.0f;
+    pass.model[12] = 30.0f;
+    make_level();
+    nothing_is_lost();
+    rules();
+    return EXIT_SUCCESS;
+}

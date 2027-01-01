@@ -1,33 +1,38 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The mesh fragment stage, one body for every device. The prologue in front of it (prologue_spirv.glsl, prologue_es3.glsl or
  * prologue_es2.glsl) gives the version line and the placement macros. */
-/* RW_VARIANT picks how much of the body is built. 0 is the whole body. 1 (plain) has the modulate, untextured, texture only
+/* RW_VARIANT picks how much of the body is built, and a text without one does not compile, so no draw runs a body that holds
+ * what it cannot ask for. 1 (plain) has the modulate, untextured, texture only
  * and decal combiners, the tint, the alpha compare and distance or vertex factor fog, with no lights, no combiner program and
  * no glyph. 2 (glyph) draws only the glyph. 3 (lit) is plain with the lights and their shadows. 4 (program)
- * is plain with the combiner program. 5 (fxaa) draws only the composite with its edges smoothed. The host picks the smallest
+ * is plain with the combiner program, and 7 (lit program) is lit with it. 5 (fxaa) draws only the composite with its edges smoothed. The host picks the smallest
  * body that holds what a draw asks for, so a body never runs a branch the draw cannot take. 6 (flat) is plain for a modulate
  * with no alpha compare, three point filter, fade or soft edge: those parts of the state are constants in it, so a software
  * device steps none of their branches.
+ * RW_KEEPS_ALL 1 builds a body for the draws without an alpha compare, with no discard in it. A tiled GPU can then skip a
+ * pixel that a nearer surface hides. The glyph, the edge smoothing and the flat body never drop a pixel.
  * MOTECH_SHADOW_TAPS is how many texels a shadow edge reads: 1, 4 or 9. */
 #ifndef MOTECH_SHADOW_TAPS
 #define MOTECH_SHADOW_TAPS 4
 #endif
 #define MOTECH_LIGHT_SPECULAR 0
 #ifndef RW_VARIANT
-#define RW_VARIANT 0
+#error RW_VARIANT names the body to build
 #endif
-#define RW_HAS_GLYPH (RW_VARIANT == 0 || RW_VARIANT == 2)
-#define RW_HAS_FXAA (RW_VARIANT == 0 || RW_VARIANT == 5)
+#ifndef RW_KEEPS_ALL
+#define RW_KEEPS_ALL 0
+#endif
+#define RW_HAS_COMPARE (RW_KEEPS_ALL == 0 && RW_VARIANT != 6)
+#define RW_HAS_GLYPH (RW_VARIANT == 2)
+#define RW_HAS_FXAA (RW_VARIANT == 5)
 #define RW_HAS_SURFACE (RW_VARIANT != 2 && RW_VARIANT != 5)
-#define RW_HAS_LIGHTS (RW_VARIANT == 0 || RW_VARIANT == 3)
-#define RW_HAS_PROGRAM (RW_VARIANT == 0 || RW_VARIANT == 4)
-#define RW_HAS_FULL (RW_VARIANT == 0)
+#define RW_HAS_LIGHTS (RW_VARIANT == 3 || RW_VARIANT == 7)
+#define RW_HAS_PROGRAM (RW_VARIANT == 4 || RW_VARIANT == 7)
 /* The parts of the draw state that the body branches on. They are read from the material block, but for a device that makes a
  * program for each state (RW_STATE_FIXED), whose own lines give them as constants. */
 #if !RW_STATE_FIXED
 #if RW_VARIANT == 6
 #define RW_STATE_COMBINER 0.0
-#define RW_STATE_COMPARE 0.0
 #define RW_STATE_HARD 0.0
 #define RW_STATE_FADE 0.0
 #define RW_STATE_SOFT 0.0
@@ -111,7 +116,8 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
     vec4 rig_sky;     /* rgb the level's light from above, w the number of level lights at the head of the light list */
     vec4 rig_fog;     /* w 0 without the rig, 2 for a self lit surface, else the sign that turns the normal outward */
-    vec4 rig_range;   /* x how much more light of shots the weapon shows, y what a body takes of its own shots, z bump maps */
+    vec4 rig_range;   /* x how much more light of shots the weapon shows, y what a body takes of its own shots, z bump maps,
+                         w how many lights reach this draw (reaching) */
     vec4 rig_ground;  /* rgb the level's light from below, w the ceiling of a lit surface */
     vec4 rig_tint;    /* rgb what is left of a sun in a shadow */
     vec4 rig_rim;     /* rgb the light on the outline of a body */
@@ -130,6 +136,9 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 own_behind;    /* xyz the way to the light behind a preview, w its grey, or 0 for none */
     vec4 soft;          /* x one over the range in which the draw fades near the scene, or 0 for none, y and z what turns a stored
                            depth into a view distance (soft_depth.glsl) */
+#if RW_SHADER_LIT
+    vec4 reaching[24];  /* the numbers of the lights that can change a pixel of this draw (Sys_GpuReachingLights) */
+#endif
 } material;
 #if RW_SHADER_LIT
 /* The lights that a level has of its own: those that shine on its walls, and the lamps that its bake holds. */
@@ -318,7 +327,7 @@ struct Gathered {
     float dark;  /* what bodies hold off a wall of the light that has no tile of its own */
     float open;  /* how much of the light of the draw passes the preview itself */
 };
-/* Adds up the lights on a surface with the normal N: as own up to own_end, and as shots from shots_first on. around is the baked
+/* Adds up the lights that reach a surface with the normal N: as own up to own_end, and as shots from shots_first on. around is the baked
  * light of a wall. N has the relief of the normal map and shades the surface. smooth_side has none, and a body looks the shadows
  * of its own lights up along it, or each bump would push its lookup another way and the body would speckle itself. The last
  * turn is no light: it reads the tile that holds the light of the draw off a preview. Every lit path takes its light and its
@@ -329,12 +338,12 @@ Gathered gather_lights(int path, int own_end, int shots_first, vec3 N, vec3 smoo
     bool weapon = material.light_info.w > 0.5;
     bool wall = path == LIT_WALL;
     bool baked = path == LIT_BAKED;
-    int total = path == LIT_SELF ? 0 : max(light_total(), max(own_end, wall ? shots_first : 0));
+    int total = int(material.rig_range.w);
     int preview_row = int(material.own_direction.w);
     bool preview = material.own_diffuse.w > 0.5 && preview_row > 0 && dot(vertex_normal, material.own_direction.xyz) > 0.0;
     for (int turn = 0; turn < total + (preview ? 1 : 0); ++turn) {
         bool itself = turn == total;
-        int light = itself ? preview_row - 1 : turn;
+        int light = itself ? preview_row - 1 : int(material.reaching[turn >> 2][turn & 3]);
         int row = light * MOTECH_LIGHT_ROWS;
         bool shot = light >= shots_first && light < light_total();
         if (!itself && baked && !shot) continue;
@@ -736,19 +745,6 @@ void main() {
 }
 #else
 void main() {
-#if RW_HAS_FULL
-    if (RW_STATE_COMBINER > 5.5) {
-        vec4 smoothed = fxaa_color();
-        RW_WRITE(vec4(smoothed.rgb * material.combiner.w, smoothed.a));
-        return;
-    }
-    if (RW_STATE_COMBINER > 3.5 && RW_STATE_COMBINER < 4.5) {
-        /* No alpha compare and no fog on a glyph: the guest draws it in blend mode 21 with fog off. */
-        vec4 glyph = glyph_color();
-        RW_WRITE(vec4(glyph.rgb * material.combiner.w, glyph.a));
-        return;
-    }
-#endif
     /* The tile shift scales the coordinate before wrap, mirror and clamp, which the sampler applies. */
     vec2 uv = vertex_uv * RW_STATE_SHIFT;
     vec4 tex = surface_texel(uv);
@@ -776,6 +772,7 @@ void main() {
 #endif
     }
     shaded.rgb = mix(shaded.rgb, material.tint.rgb, RW_STATE_TINT);
+#if RW_HAS_COMPARE
     if (RW_STATE_COMPARE > 0.5) {
         if (RW_STATE_COMPARE < 1.5) {
             if (shaded.a < material.parameters.x)
@@ -787,6 +784,7 @@ void main() {
             discard;
         }
     }
+#endif
     bool rig = false;
 #if RW_HAS_LIGHTS
     rig = abs(material.rig_fog.w) > 0.5;

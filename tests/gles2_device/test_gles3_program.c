@@ -1,0 +1,77 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module Which mesh program of the OpenGL ES 3.0 device a draw runs. It needs no GPU.
+ *
+ *   rules                      checks the choice
+ *   texts <folder> <folder>    joins each program of the first folder's shader bodies as the driver gets it, into the second
+ */
+#include "sys/sys_gles3_program.h"
+#include "test_check.h"
+
+#include <string.h>
+
+static const char *const names[SYS_GLES3_PROGRAMS] = {
+    [SYS_GLES3_PLAIN] = "plain",       [SYS_GLES3_PLAIN_SOLID] = "plain_solid",
+    [SYS_GLES3_COMBINER] = "combiner", [SYS_GLES3_COMBINER_SOLID] = "combiner_solid",
+    [SYS_GLES3_GLYPH] = "glyph",       [SYS_GLES3_FXAA] = "fxaa",         [SYS_GLES3_LIT] = "lit",
+    [SYS_GLES3_LIT_SOLID] = "lit_solid", [SYS_GLES3_LIT_COMBINER] = "lit_combiner",
+    [SYS_GLES3_LIT_COMBINER_SOLID] = "lit_combiner_solid", [SYS_GLES3_FLAT] = "flat"};
+
+/** The program of a draw with a combiner, an alpha compare and lights of a shadow tier, or none. */
+static SysGles3Program program_of(uint32_t combiner, uint32_t compare, const R_LightSet *lights) {
+    const Sys_GpuBatchPlan plan = {.state = {.combiner_mode = combiner, .alpha_compare = compare}};
+    return Sys_Gles3ProgramOf(&plan, lights);
+}
+
+static void rules(void) {
+    static const uint32_t none = R_ALPHA_COMPARE_NONE, drops = R_ALPHA_COMPARE_NONE + 1;
+    Test_Check(program_of(R_COMBINER_MODULATE, none, nullptr) == SYS_GLES3_FLAT, "a simple draw runs the flat program");
+    Test_Check(program_of(R_COMBINER_MODULATE, drops, nullptr) == SYS_GLES3_PLAIN, "an alpha compare needs the plain program");
+    Test_Check(program_of(R_COMBINER_DECAL, none, nullptr) == SYS_GLES3_PLAIN_SOLID, "a decal keeps every pixel");
+    Test_Check(program_of(R_COMBINER_GUEST, none, nullptr) == SYS_GLES3_COMBINER_SOLID, "a combiner that keeps every pixel");
+    Test_Check(program_of(R_COMBINER_GUEST, drops, nullptr) == SYS_GLES3_COMBINER, "a combiner that drops pixels");
+    Test_Check(program_of(R_COMBINER_GLYPH, none, nullptr) == SYS_GLES3_GLYPH, "a glyph");
+    Test_Check(program_of(R_COMBINER_FXAA, none, nullptr) == SYS_GLES3_FXAA, "the edge smoothing");
+    for (uint32_t tier = R_SHADOW_OFF; tier < R_SHADOW_LEVELS; ++tier) {
+        const R_LightSet lights = {.shadow_quality = tier};
+        Test_Check(program_of(R_COMBINER_MODULATE, none, &lights) == SYS_GLES3_LIT_SOLID, "a lit wall keeps every pixel");
+        Test_Check(program_of(R_COMBINER_MODULATE, drops, &lights) == SYS_GLES3_LIT, "a lit fence drops pixels");
+        Test_Check(program_of(R_COMBINER_GUEST, none, &lights) == SYS_GLES3_LIT_COMBINER_SOLID,
+                   "a lit wall with a combiner keeps every pixel");
+        Test_Check(program_of(R_COMBINER_GUEST, drops, &lights) == SYS_GLES3_LIT_COMBINER,
+                   "a lit fence with a combiner drops pixels");
+    }
+    Sys_GpuBatchPlan soft = {.state = {.combiner_mode = R_COMBINER_MODULATE, .soft = 1.0f}};
+    Test_Check(Sys_Gles3ProgramOf(&soft, nullptr) == SYS_GLES3_PLAIN_SOLID, "smoke reads the scene depth in the plain program");
+    for (int program = 0; program < SYS_GLES3_PROGRAMS; ++program)
+        Test_Check(strncmp(Sys_Gles3Head((SysGles3Program)program), SYS_GLES3_VERSION, strlen(SYS_GLES3_VERSION)) == 0,
+                   "the version line stands first");
+}
+
+/** Writes a head and a shader body into a file. */
+static void join(const char *head, const char *from, const char *body, const char *to, const char *name) {
+    char path[4096], chunk[4096];
+    Test_Check(snprintf(path, sizeof path, "%s/%s.glsl", from, body) < (int)sizeof path, "the path of a body fits");
+    FILE *in = fopen(path, "rb");
+    Test_Check(in != nullptr, path);
+    Test_Check(snprintf(path, sizeof path, "%s/%s.glsl", to, name) < (int)sizeof path, "the path of a text fits");
+    FILE *out = fopen(path, "wb");
+    Test_Check(out != nullptr && fputs(head, out) >= 0, path);
+    for (size_t got = fread(chunk, 1, sizeof chunk, in); got; got = fread(chunk, 1, sizeof chunk, in))
+        Test_Check(fwrite(chunk, 1, got, out) == got, "the text is written");
+    Test_Check(!ferror(in) && fclose(in) == 0 && fclose(out) == 0, "the text is stored");
+}
+
+int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "rules") == 0) {
+        rules();
+        return EXIT_SUCCESS;
+    }
+    Test_Check(argc == 4 && strcmp(argv[1], "texts") == 0, "usage: rules | texts <folder> <folder>");
+    for (int program = 0; program < SYS_GLES3_PROGRAMS; ++program)
+        join(Sys_Gles3Head((SysGles3Program)program), argv[2], "triangle_frag", argv[3], names[program]);
+    static const char *const others[] = {"triangle_vert", "shadow_vert", "shadow_frag"};
+    for (size_t i = 0; i < sizeof others / sizeof *others; ++i)
+        join(SYS_GLES3_VERSION, argv[2], others[i], argv[3], others[i]);
+    return EXIT_SUCCESS;
+}

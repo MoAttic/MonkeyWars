@@ -10,6 +10,7 @@
 #include "sys_crash.h"
 #include "sys_frame_ring.h"
 #include "sys_gpu.h"
+#include "sys_gpu_body.h"
 #include "sys_gpu_material.h"
 #include "sys_gpu_upload.h"
 #include "sys_local.h"
@@ -28,15 +29,16 @@
 #include "shadow_frag.h"
 #include "shadow_vert.h"
 #include "triangle_flat_frag.h"
-#include "triangle_frag.h"
 #include "triangle_fxaa_frag.h"
 #include "triangle_glyph_frag.h"
 #include "triangle_lit_high_frag.h"
 #include "triangle_lit_low_frag.h"
 #include "triangle_lit_medium_frag.h"
+#include "triangle_lit_program_frag.h"
 #include "triangle_plain_frag.h"
 #include "triangle_program_frag.h"
 #include "triangle_vert.h"
+#include "motech/profiler.h"
 #include "motech/status.h"
 #include "motech_sdl3_gpu.h"
 #define VK_NO_PROTOTYPES
@@ -63,22 +65,8 @@ static MoTechSdl3Gpu *presenter;
 /* The largest edge that the open device makes and the MoTech device shows. */
 static uint32_t max_edge;
 static SDL_GPUShader *vertex_shader;
-/* The mesh fragment stage in the sizes of triangle.frag: the whole body, the plain body, the combiner program body, the
- * glyph body, the edge smoothing body of the composite, the lit bodies (lights and their shadows), one for each
- * count of texels a shadow edge reads, and the flat body. */
-typedef enum {
-    FRAG_FULL = 0,
-    FRAG_PLAIN,
-    FRAG_PROGRAM,
-    FRAG_GLYPH,
-    FRAG_FXAA,
-    FRAG_LIT_LOW,
-    FRAG_LIT_MEDIUM,
-    FRAG_LIT_HIGH,
-    FRAG_FLAT,
-    FRAG_VARIANTS
-} FragVariant;
-static SDL_GPUShader *fragment_shaders[FRAG_VARIANTS];
+/* The mesh fragment stage of each body. */
+static SDL_GPUShader *fragment_shaders[SYS_BODY_COUNT];
 /* A pipeline and the samplers it has run with, one bit for each sys_sampler_slot. */
 typedef struct {
     SDL_GPUGraphicsPipeline *pipeline;
@@ -87,7 +75,7 @@ typedef struct {
 /* By fragment body, depth test, depth write, cull and blend, for the sample count of the target. Made when first used or by
  * prewarm, and released when the sample count changes. A state that tests no depth never writes it, so it shares the
  * pipeline of the same state with the write off. */
-static PipelineSlot pipelines[FRAG_VARIANTS][2][2][SYS_PIPELINE_CULL_MODES][SYS_PIPELINE_BLEND_MODES];
+static PipelineSlot pipelines[SYS_BODY_COUNT][2][2][SYS_PIPELINE_CULL_MODES][SYS_PIPELINE_BLEND_MODES];
 /* What SDL calls each R_CULL value. */
 static const SDL_GPUCullMode cull_modes[SYS_PIPELINE_CULL_MODES] = {SDL_GPU_CULLMODE_NONE, SDL_GPU_CULLMODE_FRONT,
                                                                     SDL_GPU_CULLMODE_BACK};
@@ -665,53 +653,6 @@ static SDL_GPUColorTargetBlendState blend_state_of(uint32_t blend_mode) {
 }
 
 /**
- * Whether the flat body holds a batch with no lights: a modulate of the texel by the shade, with no alpha compare, no three
- * point filter, no fade into a next image and no soft edge. Tint and fog stay in that body.
- *
- * @param plan Plan of the batch.
- * @return True when the flat body draws it as the plain body would.
- */
-static bool draws_flat(const Sys_GpuBatchPlan *plan) {
-    const bool modulates = plan->state.combiner_mode == R_COMBINER_MODULATE;
-    const bool keeps_all = plan->state.alpha_compare == R_ALPHA_COMPARE_NONE;
-    const bool hardware_filtered = plan->three_point <= 0.0f;
-    const bool still = plan->images.share <= 0.0f;
-    const bool hard_edged = plan->state.soft <= 0.0f;
-    const bool plain_surface = modulates && keeps_all;
-    const bool plain_texel = hardware_filtered && still;
-    return plain_surface && plain_texel && hard_edged;
-}
-
-/**
- * Picks the smallest fragment body that holds what a draw asks for: the glyph body for a glyph, the edge smoothing
- * body for its composite, the flat body for a draw that draws_flat names, the plain body for any other
- * draw with no combiner program and no lights, the program body for a combiner program with no lights, the
- * lit body of the shadow tier for a draw with lights and no program, and the whole body for the rest.
- *
- * @param plan Plan of the batch.
- * @param lights The lights of the pass, or NULL when it is not lit.
- * @return The body.
- */
-static FragVariant fragment_variant_of(const Sys_GpuBatchPlan *plan, const R_LightSet *lights) {
-    const R_DrawState *state = &plan->state;
-    if (state->combiner_mode == R_COMBINER_GLYPH)
-        return FRAG_GLYPH;
-    if (state->combiner_mode == R_COMBINER_FXAA)
-        return FRAG_FXAA;
-    const bool program = state->combiner_mode > R_COMBINER_DECAL;
-    if (program && lights)
-        return FRAG_FULL;
-    if (!lights && program)
-        return FRAG_PROGRAM;
-    if (!lights)
-        return draws_flat(plan) ? FRAG_FLAT : FRAG_PLAIN;
-    if (lights->shadow_quality == R_SHADOW_HIGH)
-        return FRAG_LIT_HIGH;
-    const bool soft_low = lights->shadow_quality == R_SHADOW_LOW && lights->soft;
-    return lights->shadow_quality == R_SHADOW_MEDIUM || soft_low ? FRAG_LIT_MEDIUM : FRAG_LIT_LOW;
-}
-
-/**
  * Draws one triangle with a pipeline and a sampler into targets of its own and waits for it. A software Vulkan compiles a
  * shader variant when it first runs it, so this puts each compile in a submit of its own: no frame carries many of them,
  * and each one that finishes is progress the hang watchdog sees.
@@ -780,14 +721,14 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
 /**
  * Builds the pipeline of a draw state for the current sample count.
  *
- * @param variant The fragment body the draw runs.
+ * @param body The fragment body the draw runs.
  * @param depth_test Depth test on.
  * @param depth_write Depth write on, only true with the depth test on.
  * @param cull_mode An R_CULL value.
  * @param blend_mode An R_BLEND value.
  * @return The pipeline, or NULL when the device refused it.
  */
-static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_test, bool depth_write,
+static SDL_GPUGraphicsPipeline *create_pipeline(Sys_GpuBody body, bool depth_test, bool depth_write,
                                                 uint32_t cull_mode, uint32_t blend_mode) {
     const SDL_GPUVertexBufferDescription buffer_description = {
         .slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
@@ -807,7 +748,7 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
                                             .blend_state = blend_state_of(blend_mode)};
     const SDL_GPUGraphicsPipelineCreateInfo info = {
         .vertex_shader = vertex_shader,
-        .fragment_shader = fragment_shaders[variant],
+        .fragment_shader = fragment_shaders[body],
         .vertex_input_state = {.vertex_buffer_descriptions = &buffer_description,
                                .num_vertex_buffers = 1,
                                .vertex_attributes = attributes,
@@ -828,6 +769,7 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
     const uint64_t created_ns = Sys_Nanoseconds();
     Sys_VideoStageSet("create material pipeline");
     SDL_GPUGraphicsPipeline *pipeline = SDL_CreateGPUGraphicsPipeline(device, &info);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PIPELINE_CREATES, 1);
     Sys_VideoStageSet("idle");
     if (!pipeline) {
         (void)Sys_VideoFail("create material pipeline");
@@ -842,7 +784,7 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
     const uint64_t pipelines_made = ++pipelines_created;
     if (!Sys_VideoPrewarming()) { /* a state the prewarm table lacks: the first frame that draws it waited for it */
         Com_Note("video: pipeline made in play, body %d, depth test %d, depth write %d, cull %u, blend %u, %.1f ms",
-                 (int)variant, depth_test, depth_write, (unsigned)cull_mode, (unsigned)blend_mode,
+                 (int)body, depth_test, depth_write, (unsigned)cull_mode, (unsigned)blend_mode,
                  (double)took_ns / 1e6);
     }
     if (took_ns >= (uint64_t)250 * 1000000u) {
@@ -856,7 +798,7 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
  * Gives the pipeline of a draw state, building it when it is first asked for and running it once for each sampler it is
  * first asked for with.
  *
- * @param variant The fragment body the draw runs.
+ * @param body The fragment body the draw runs.
  * @param depth_test Depth test on.
  * @param depth_write Depth write on, which only counts with the depth test on.
  * @param cull_mode An R_CULL value.
@@ -864,19 +806,19 @@ static SDL_GPUGraphicsPipeline *create_pipeline(FragVariant variant, bool depth_
  * @param sampler_slot The sys_sampler_slot of the draw's sampler.
  * @return The pipeline, or NULL when the state is out of range or the device refused it.
  */
-static SDL_GPUGraphicsPipeline *get_pipeline(FragVariant variant, bool depth_test, bool depth_write, uint32_t cull_mode,
+static SDL_GPUGraphicsPipeline *get_pipeline(Sys_GpuBody body, bool depth_test, bool depth_write, uint32_t cull_mode,
                                              uint32_t blend_mode, uint32_t sampler_slot) {
     const uint32_t dt = depth_test ? 1u : 0u;
     const uint32_t dw = depth_test && depth_write ? 1u : 0u;
-    const bool unknown_shape = (unsigned)variant >= FRAG_VARIANTS || cull_mode > R_CULL_BACK;
+    const bool unknown_shape = (unsigned)body >= SYS_BODY_COUNT || cull_mode > R_CULL_BACK;
     const bool unknown_use = blend_mode > R_BLEND_SCREEN || sampler_slot >= SYS_PIPELINE_SAMPLERS;
     if (unknown_shape || unknown_use)
         return NULL;
-    PipelineSlot *slot = &pipelines[variant][dt][dw][cull_mode][blend_mode];
+    PipelineSlot *slot = &pipelines[body][dt][dw][cull_mode][blend_mode];
     if (!slot->pipeline) {
-        if (!device || !vertex_shader || !fragment_shaders[variant])
+        if (!device || !vertex_shader || !fragment_shaders[body])
             return NULL;
-        slot->pipeline = create_pipeline(variant, depth_test, dw != 0, cull_mode, blend_mode);
+        slot->pipeline = create_pipeline(body, depth_test, dw != 0, cull_mode, blend_mode);
         if (!slot->pipeline)
             return NULL;
     }
@@ -998,6 +940,7 @@ static bool create_depth_pipelines(void) {
         for (uint32_t cull = 0; cull < SYS_PIPELINE_CULL_MODES; ++cull) {
             info.rasterizer_state.cull_mode = cull_modes[cull];
             depth_pipelines[cull] = SDL_CreateGPUGraphicsPipeline(device, &info);
+            MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PIPELINE_CREATES, 1);
             ready = ready && depth_pipelines[cull];
         }
     }
@@ -1135,43 +1078,40 @@ static void release_shaders(void) {
         SDL_ReleaseGPUShader(device, vertex_shader);
         vertex_shader = NULL;
     }
-    for (size_t v = 0; v < FRAG_VARIANTS; ++v)
-        if (fragment_shaders[v]) {
-            SDL_ReleaseGPUShader(device, fragment_shaders[v]);
-            fragment_shaders[v] = NULL;
+    for (size_t body = 0; body < SYS_BODY_COUNT; ++body)
+        if (fragment_shaders[body]) {
+            SDL_ReleaseGPUShader(device, fragment_shaders[body]);
+            fragment_shaders[body] = NULL;
         }
 }
 
 /**
- * Makes one fragment body of the mesh, which reads the mesh images and two storage buffers.
- *
- * @param bytes The shader bytes.
- * @param size Their byte count.
- * @return The shader, or NULL.
- */
-static SDL_GPUShader *create_mesh_fragment(const unsigned char *bytes, size_t size) {
-    return create_shader(bytes, size, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-}
-
-/**
- * Makes the vertex shader and every fragment body of the mesh, or none of them.
+ * Makes the vertex shader and every fragment body of the mesh, or none of them. Each body reads the mesh images and two
+ * storage buffers.
  *
  * @return True when all stand.
  */
 static bool create_mesh_shaders(void) {
+    static const struct {
+        const unsigned char *bytes;
+        size_t size;
+    } bodies[SYS_BODY_COUNT] = {
+        [SYS_BODY_LIT_PROGRAM] = {triangle_lit_program_frag, sizeof triangle_lit_program_frag},
+        [SYS_BODY_PLAIN] = {triangle_plain_frag, sizeof triangle_plain_frag},
+        [SYS_BODY_PROGRAM] = {triangle_program_frag, sizeof triangle_program_frag},
+        [SYS_BODY_GLYPH] = {triangle_glyph_frag, sizeof triangle_glyph_frag},
+        [SYS_BODY_FXAA] = {triangle_fxaa_frag, sizeof triangle_fxaa_frag},
+        [SYS_BODY_LIT_LOW] = {triangle_lit_low_frag, sizeof triangle_lit_low_frag},
+        [SYS_BODY_LIT_MEDIUM] = {triangle_lit_medium_frag, sizeof triangle_lit_medium_frag},
+        [SYS_BODY_LIT_HIGH] = {triangle_lit_high_frag, sizeof triangle_lit_high_frag},
+        [SYS_BODY_FLAT] = {triangle_flat_frag, sizeof triangle_flat_frag}};
     vertex_shader = create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
-    fragment_shaders[FRAG_FULL] = create_mesh_fragment(triangle_frag, sizeof(triangle_frag));
-    fragment_shaders[FRAG_PLAIN] = create_mesh_fragment(triangle_plain_frag, sizeof(triangle_plain_frag));
-    fragment_shaders[FRAG_PROGRAM] = create_mesh_fragment(triangle_program_frag, sizeof(triangle_program_frag));
-    fragment_shaders[FRAG_GLYPH] = create_mesh_fragment(triangle_glyph_frag, sizeof(triangle_glyph_frag));
-    fragment_shaders[FRAG_FXAA] = create_mesh_fragment(triangle_fxaa_frag, sizeof(triangle_fxaa_frag));
-    fragment_shaders[FRAG_LIT_LOW] = create_mesh_fragment(triangle_lit_low_frag, sizeof(triangle_lit_low_frag));
-    fragment_shaders[FRAG_LIT_MEDIUM] = create_mesh_fragment(triangle_lit_medium_frag, sizeof(triangle_lit_medium_frag));
-    fragment_shaders[FRAG_LIT_HIGH] = create_mesh_fragment(triangle_lit_high_frag, sizeof(triangle_lit_high_frag));
-    fragment_shaders[FRAG_FLAT] = create_mesh_fragment(triangle_flat_frag, sizeof(triangle_flat_frag));
     bool shaders_ready = vertex_shader != NULL;
-    for (size_t v = 0; v < FRAG_VARIANTS; ++v)
-        shaders_ready = shaders_ready && fragment_shaders[v] != NULL;
+    for (size_t body = 0; body < SYS_BODY_COUNT; ++body) {
+        fragment_shaders[body] =
+            create_shader(bodies[body].bytes, bodies[body].size, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
+        shaders_ready = shaders_ready && fragment_shaders[body] != NULL;
+    }
     if (!shaders_ready) {
         (void)Sys_VideoFail("create mesh shaders");
         release_shaders();
@@ -1341,6 +1281,7 @@ static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, si
     const SDL_GPUBufferRegion index_dest = {.buffer = index_buffer, .size = total_index_bytes};
     SDL_UploadToGPUBuffer(copy, &vertex_source, &vertex_dest, true);
     SDL_UploadToGPUBuffer(copy, &index_source, &index_dest, true);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, (uint64_t)total_vertex_bytes + total_index_bytes);
     SDL_EndGPUCopyPass(copy);
     return true;
 }
@@ -1592,6 +1533,7 @@ static void bind_images(SDL_GPURenderPass *pass, const BatchImages *images) {
         {.texture = images->next_normal, .sampler = images->relief},
         {.texture = images->scene_depth, .sampler = exact}};
     SDL_BindGPUFragmentSamplers(pass, 0, bindings, MESH_IMAGES);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TEXTURE_BINDS, MESH_IMAGES);
 }
 
 /* What a depth pass has bound: a batch that repeats it pushes and binds nothing. */
@@ -1625,11 +1567,14 @@ static void bind_cut(SDL_GPUCommandBuffer *buffer, SDL_GPURenderPass *pass, cons
         .sampler = samplers[state.sampler.wrap_u][state.sampler.wrap_v][R_FILTER_NEAREST]};
     const bool first = !bound->texture;
     const bool scaled = wanted.cut[2] != bound->cut[2] || wanted.cut[3] != bound->cut[3];
-    if (first || scaled || wanted.cut[0] != bound->cut[0])
+    if (first || scaled || wanted.cut[0] != bound->cut[0]) {
         SDL_PushGPUFragmentUniformData(buffer, 0, wanted.cut, sizeof(wanted.cut));
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_UNIFORM_BYTES, sizeof(wanted.cut));
+    }
     if (first || wanted.texture != bound->texture || wanted.sampler != bound->sampler) {
         const SDL_GPUTextureSamplerBinding binding = {.texture = wanted.texture, .sampler = wanted.sampler};
         SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TEXTURE_BINDS, 1);
     }
     *bound = wanted;
 }
@@ -1667,6 +1612,8 @@ static SDL_GPURenderPass *begin_depth_pass(SDL_GPUCommandBuffer *buffer, SDL_GPU
                                                  .store_op = SDL_GPU_STOREOP_STORE,
                                                  .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
                                                  .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PASSES, 1);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_CLEARS, 1);
     return SDL_BeginGPURenderPass(buffer, NULL, 0, &depth);
 }
 
@@ -1722,6 +1669,8 @@ static void draw_batch_depth(SDL_GPUCommandBuffer *buffer, SDL_GPURenderPass *pa
     const int32_t first_vertex = (int32_t)(places.vertices[at] / (uint32_t)sizeof(R_Vertex));
     bind_cut(buffer, pass, &passes[at], batch, clock_passed, bound);
     SDL_DrawGPUIndexedPrimitives(pass, batch->index_count, 1, first_index + batch->first_index, first_vertex, 0);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_DRAWS, 1);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_INDICES, batch->index_count);
 }
 
 /**
@@ -1842,8 +1791,7 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch
                                                Sys_GpuBatchPlan *plan) {
     *plan = Sys_GpuPlanBatch(pass, batch, picture);
     const R_LightSet *light_set = pass->lit ? pass->lights : NULL;
-    const FragVariant variant = fragment_variant_of(plan, light_set);
-    return get_pipeline(variant, plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode,
+    return get_pipeline(Sys_GpuBodyOf(plan, light_set), plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode,
                         plan->state.blend_mode,
                         sys_sampler_slot(plan->state.sampler.wrap_u, plan->state.sampler.wrap_v, plan->sampler_filter));
 }
@@ -1970,6 +1918,8 @@ static bool start_render_pass(PassEncoder *encoder, const ListPass *list, size_t
         .stencil_load_op = SDL_GPU_LOADOP_DONT_CARE,
         .stencil_store_op = SDL_GPU_STOREOP_DONT_CARE};
     encoder->pass = SDL_BeginGPURenderPass(encoder->buffer, &color, 1, &depth);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PASSES, 1);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_CLEARS, plan->clear_color + plan->clear_depth);
     return encoder->pass != NULL;
 }
 
@@ -2054,6 +2004,7 @@ static void apply_camera(PassEncoder *encoder, const FramePlan *frame, size_t p,
     memcpy(camera_bits, camera_uniforms, sizeof(camera_bits));
     if (!encoder->have_camera || memcmp(encoder->set_camera, camera_bits, sizeof(camera_bits)) != 0) {
         SDL_PushGPUVertexUniformData(encoder->buffer, 0, camera_uniforms, sizeof(camera_uniforms));
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_UNIFORM_BYTES, sizeof(camera_uniforms));
         memcpy(encoder->set_camera, camera_bits, sizeof(camera_bits));
         encoder->have_camera = true;
         ++encoder->counts->uniform_pushes;
@@ -2077,18 +2028,18 @@ static void apply_camera(PassEncoder *encoder, const FramePlan *frame, size_t p,
  * @return False when the device refused the batch's pipeline.
  */
 static bool draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListPass *list, const R_Batch *batch) {
-    const R_Material *material = &list->desc->mesh.materials[batch->material_index];
     Sys_GpuBatchPlan plan_of_batch;
     SDL_GPUGraphicsPipeline *pipeline = batch_pipeline(list->desc, batch, frame->picture, &plan_of_batch);
     if (!pipeline)
         return false;
     float uniforms[SYS_MATERIAL_FLOATS];
-    Sys_GpuMaterialUniforms(uniforms, list->desc, material, &plan_of_batch, list->lights, frame->picture);
+    Sys_GpuMaterialUniforms(uniforms, list->desc, batch, &plan_of_batch, list->lights, frame->picture);
     /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
      * so a run of draws of one material costs the draw call alone. */
     if (!encoder->have_uniforms || memcmp((const unsigned char *)encoder->bound_uniforms,
                                           (const unsigned char *)uniforms, sizeof(uniforms)) != 0) {
         SDL_PushGPUFragmentUniformData(encoder->buffer, 0, uniforms, sizeof(uniforms));
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_UNIFORM_BYTES, sizeof(uniforms));
         ++encoder->counts->uniform_pushes;
         memcpy(encoder->bound_uniforms, uniforms, sizeof(uniforms));
         encoder->have_uniforms = true;
@@ -2096,6 +2047,7 @@ static bool draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListP
     const bool pipeline_changed = pipeline != encoder->bound_pipeline;
     if (pipeline_changed) {
         SDL_BindGPUGraphicsPipeline(encoder->pass, pipeline);
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PIPELINE_CHANGES, 1);
         ++encoder->counts->pipeline_binds;
         encoder->bound_pipeline = pipeline;
     }
@@ -2106,6 +2058,8 @@ static bool draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListP
         encoder->bound_images = wanted_images;
     }
     SDL_DrawGPUIndexedPrimitives(encoder->pass, batch->index_count, 1, batch->first_index, 0, 0);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_DRAWS, 1);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_INDICES, batch->index_count);
     return true;
 }
 
@@ -2285,6 +2239,7 @@ static SDL_GPUTransferBuffer *encode_capture(SDL_GPUCommandBuffer *buffer, uint3
         const SDL_GPUTextureTransferInfo dest = {
             .transfer_buffer = download, .pixels_per_row = width, .rows_per_layer = height};
         SDL_DownloadFromGPUTexture(copy, &source, &dest);
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_READBACKS, 1);
         SDL_EndGPUCopyPass(copy);
     } else if (download) {
         SDL_ReleaseGPUTransferBuffer(device, download);
@@ -2451,6 +2406,7 @@ static SDL_GPUFence *submit_download(SDL_GPUTransferBuffer *download) {
     const SDL_GPUTextureTransferInfo dest = {
         .transfer_buffer = download, .pixels_per_row = full.width, .rows_per_layer = full.height};
     SDL_DownloadFromGPUTexture(copy, &source, &dest);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_READBACKS, 1);
     SDL_EndGPUCopyPass(copy);
     return SDL_SubmitGPUCommandBufferAndAcquireFence(buffer);
 }

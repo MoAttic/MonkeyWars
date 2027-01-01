@@ -7,6 +7,7 @@
 
 #include "sys_crash.h"
 #include "sys_gpu.h"
+#include "motech/profiler.h"
 
 enum { PIXEL_BYTES = 4, FIRST_COPIES = 32 };
 
@@ -155,6 +156,7 @@ static void record_one(SDL_GPUCopyPass *pass, SDL_GPUTransferBuffer *staging, co
                                      .h = copy->rows,
                                      .d = 1};
     SDL_UploadToGPUTexture(pass, &from, &to, false);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TEXTURE_BYTES, 4u * (uint64_t)copy->width * copy->rows);
 }
 
 /**

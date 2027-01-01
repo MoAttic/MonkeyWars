@@ -76,12 +76,12 @@ static inline void Sys_GpuCameraUniforms(float *out, const R_Pass *pass, const R
  * Fills the material block of a batch.
  * @param out The block, SYS_MATERIAL_FLOATS floats.
  * @param pass The pass.
- * @param material Material of the batch.
+ * @param batch The batch.
  * @param plan Plan of the batch.
  * @param set Light set of the pass, or NULL when it is not lit.
  * @param picture The picture.
  */
-static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const R_Material *material,
+static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const R_Batch *batch,
                                            const Sys_GpuBatchPlan *plan, const R_LightSet *set, const Sys_GpuPicture *picture) {
     const R_DrawState *state = &plan->state;
     const uint32_t lights_used = Sys_GpuLightsUsed(set, pass);
@@ -120,7 +120,9 @@ static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const
     if (!set)
         return;
     Sys_GpuRigUniforms(out, set, pass);
-    Sys_GpuOwnLightUniforms(out, pass, material);
+    const uint32_t reaching = Sys_GpuReachingLights(out + SYS_MATERIAL_REACHING, set, pass, batch);
+    out[SYS_MATERIAL_RIG + 11] = (float)reaching;
+    Sys_GpuOwnLightUniforms(out, pass, &pass->mesh.materials[batch->material_index]);
     Sys_GpuBehindUniforms(out, pass->lights, pass);
 }
 

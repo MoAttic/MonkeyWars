@@ -9,28 +9,34 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "renderer/r_lights.h"
 #include "renderer/r_public.h"
 #include "renderer/r_shots.h"
 
 /* The floats of the material block of triangle.frag, and where its rig fields (rig_sky), the size of the image
  * (room.zw, OpenGL ES 2.0 alone), the light of the draw (own_ambient), the fade of its image (fade), the size of the next
- * image (fade.zw, OpenGL ES 2.0 alone), the light behind a preview (own_behind) and the fade near the scene (soft) start. */
+ * image (fade.zw, OpenGL ES 2.0 alone), the light behind a preview (own_behind), the fade near the scene (soft) and the
+ * lights that reach the batch (reaching) start. */
 enum {
-    SYS_MATERIAL_FLOATS = 208,
+    SYS_MATERIAL_FLOATS = 304,
     SYS_MATERIAL_RIG = 56,
     SYS_MATERIAL_IMAGE = 182,
     SYS_MATERIAL_OWN = 184,
     SYS_MATERIAL_FADE = 196,
     SYS_MATERIAL_NEXT = 198,
     SYS_MATERIAL_BEHIND = 200,
-    SYS_MATERIAL_SOFT = 204
+    SYS_MATERIAL_SOFT = 204,
+    SYS_MATERIAL_REACHING = 208,
+    SYS_REACHING_LIGHTS = 96 /* the most lights of a frame */
 };
 
 static_assert(SYS_MATERIAL_RIG + 32 + R_LEVEL_LIGHTS + 24 + 4 == SYS_MATERIAL_OWN);
 static_assert(SYS_MATERIAL_OWN + 12 == SYS_MATERIAL_FADE);
 static_assert(SYS_MATERIAL_FADE + 4 == SYS_MATERIAL_BEHIND);
 static_assert(SYS_MATERIAL_BEHIND + 4 == SYS_MATERIAL_SOFT);
-static_assert(SYS_MATERIAL_SOFT + 4 == SYS_MATERIAL_FLOATS);
+static_assert(SYS_MATERIAL_SOFT + 4 == SYS_MATERIAL_REACHING);
+static_assert(SYS_MATERIAL_REACHING + SYS_REACHING_LIGHTS == SYS_MATERIAL_FLOATS);
+static_assert(R_LEVEL_LIGHTS + R_MAX_DYNAMIC_LIGHTS <= SYS_REACHING_LIGHTS);
 
 /**
  * Gives how the shader tells the parts of bodies from walls.
@@ -54,6 +60,89 @@ static inline uint32_t Sys_GpuLightsUsed(const R_LightSet *set, const R_Pass *pa
     if (!set || pass->ui)
         return 0;
     return (uint32_t)(pass->weapon_pass ? set->light_count : set->world_light_count);
+}
+
+/** The box around the corners of a batch, in the space the lights are in. */
+typedef struct Sys_GpuBox {
+    float low[3], high[3];
+} Sys_GpuBox;
+
+/**
+ * Measures the box around a batch. The model matrix moves the corners, so a pixel of the batch lies inside the box.
+ * @param pass The pass.
+ * @param batch A batch of its mesh, with at least one index.
+ * @return The box.
+ */
+static inline Sys_GpuBox Sys_GpuBatchBox(const R_Pass *pass, const R_Batch *batch) {
+    const float *m = pass->model;
+    Sys_GpuBox box = {{INFINITY, INFINITY, INFINITY}, {-INFINITY, -INFINITY, -INFINITY}};
+    for (uint32_t i = 0; i < batch->index_count; ++i) {
+        const float *at = pass->mesh.vertices[pass->mesh.indices[batch->first_index + i]].position;
+        for (size_t axis = 0; axis < 3; ++axis) {
+            const float moved = m[axis] * at[0] + m[4 + axis] * at[1] + m[8 + axis] * at[2] + m[12 + axis];
+            box.low[axis] = fminf(box.low[axis], moved);
+            box.high[axis] = fmaxf(box.high[axis], moved);
+        }
+    }
+    return box;
+}
+
+/**
+ * Tells whether a light gives a box anything before its cone and its shadows. A light with a place is black from its range on,
+ * and the sun has no range. The bound is a thousandth wide, so the rounding of a pixel never meets it.
+ * @param row Row of the light.
+ * @param box The box.
+ * @return False only for a light that is black at every point of the box.
+ */
+static inline bool Sys_GpuLightReaches(const MoTechLightRow *row, const Sys_GpuBox *box) {
+    if (!(row->inverse_range > 0.0f))
+        return true;
+    float square = 0.0f;
+    for (size_t axis = 0; axis < 3; ++axis) {
+        const float off = fmaxf(fmaxf(box->low[axis] - row->position[axis], row->position[axis] - box->high[axis]), 0.0f);
+        square += off * off;
+    }
+    return square * row->inverse_range * row->inverse_range < 1.001f;
+}
+
+/**
+ * Lists the lights that can change a pixel of a batch, in their order. The fragment stage steps through these alone. Every light
+ * left out gives the batch nothing in gather_lights of triangle.frag, so the picture is the same. Without the list each pixel
+ * reads every lamp of the level, which took a phone most of its frame.
+ * @param out Receives the numbers of the lights, SYS_REACHING_LIGHTS floats.
+ * @param set Light set of the pass.
+ * @param pass A lit pass.
+ * @param batch A batch of its mesh.
+ * @return How many.
+ */
+static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, const R_Pass *pass, const R_Batch *batch) {
+    if (pass->rig && pass->self_lit)
+        return 0;
+    const bool profiled = set->linear && pass->rig;
+    const bool wall = profiled && pass->baked;
+    const size_t suns = set->rig_count, level = suns + (profiled ? set->room_count : 0);
+    /* What the lights of the level give, a wall and the weapon take with no light of the frame on the pass too. */
+    size_t end = Sys_GpuLightsUsed(set, pass);
+    if (wall || (pass->rig && pass->weapon_pass))
+        end = end > level ? end : level;
+    const Sys_GpuBox box = Sys_GpuBatchBox(pass, batch);
+    uint32_t found = 0;
+    /* A pass without the rig has the light of the level in its colours, so it takes the others alone. */
+    for (size_t light = pass->rig ? 0 : suns; light < end; ++light) {
+        const MoTechLightRow *row = &set->lights[light];
+        const bool lamp = row->inverse_range > 0.0f, of_level = light < level;
+        /* A lamp of the bake changes a wall only where a body casts from it. */
+        if (wall && of_level && light >= suns && !(row->tile_count > 0.0f))
+            continue;
+        /* The last lamp stands for the light without a tile, which gives a body nothing. */
+        if (profiled && !wall && set->room_count > 0 && light + 1 == level)
+            continue;
+        if (profiled && !wall && of_level && lamp && pass->body_light && !(pass->body_light->share[light] > 0.0f))
+            continue;
+        if (Sys_GpuLightReaches(row, &box))
+            out[found++] = (float)light;
+    }
+    return found;
 }
 
 static inline float Sys_GpuCameraFog(const R_Pass *pass) {
@@ -149,7 +238,6 @@ static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R
     rig[8] = set->weapon_lift;
     rig[9] = R_SHOT_SELF_SHARE;
     rig[10] = set->rig_bump ? 1.0f : 0.0f;
-    rig[11] = 0.0f;
     memcpy(rig + 12, set->rig_ground, sizeof set->rig_ground);
     rig[15] = set->rig_ceiling;
     memcpy(rig + 16, set->rig_shadow_tint, sizeof set->rig_shadow_tint);
@@ -176,7 +264,7 @@ static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R
  * @param passes Passes.
  * @param count Their number.
  * @param out Receives the set, or NULL when no pass is lit.
- * @return False when two lit passes name different sets.
+ * @return False when two lit passes name different sets, or one with more lights than a batch can name.
  */
 static inline bool Sys_GpuFrameLights(const R_Pass *passes, size_t count, const R_LightSet **out) {
     *out = NULL;
@@ -187,7 +275,7 @@ static inline bool Sys_GpuFrameLights(const R_Pass *passes, size_t count, const 
             return false;
         *out = passes[p].lights;
     }
-    return true;
+    return !*out || (*out)->light_count <= SYS_REACHING_LIGHTS;
 }
 
 /**

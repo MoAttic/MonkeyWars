@@ -149,7 +149,7 @@ static void blocks(void) {
                               .world_width = 40, .world_height = 30};
     float block[SYS_MATERIAL_FLOATS];
     Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(&pass, &batch, &picture);
-    Sys_GpuMaterialUniforms(block, &pass, &material, &plan, nullptr, &picture);
+    Sys_GpuMaterialUniforms(block, &pass, &batch, &plan, nullptr, &picture);
     Test_Check(near(block[SYS_MATERIAL_IMAGE], 0), "a change of image alone changes no block of the other devices");
     Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, plan.images.texture, &plan, &picture);
     Test_Check(plan.sampler_filter == R_FILTER_NEAREST && near(block[9], 1), "the three point filter samples by point");
@@ -158,13 +158,13 @@ static void blocks(void) {
     Test_Check(near(block[SYS_MATERIAL_IMAGE], 8) && near(block[SYS_MATERIAL_IMAGE + 1], 4), "the size of the image");
     picture.texture_filter = SYS_TEXTURE_FILTER_HARDWARE;
     plan = Sys_GpuPlanBatch(&pass, &batch, &picture);
-    Sys_GpuMaterialUniforms(block, &pass, &material, &plan, nullptr, &picture);
+    Sys_GpuMaterialUniforms(block, &pass, &batch, &plan, nullptr, &picture);
     Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, plan.images.texture, &plan, &picture);
     Test_Check(plan.sampler_filter == R_FILTER_LINEAR && near(block[SYS_MATERIAL_IMAGE], 0), "a hardware filter needs no size");
     state.combiner_mode = R_COMBINER_FXAA;
     pass.composite = true;
     plan = Sys_GpuPlanBatch(&pass, &batch, &picture);
-    Sys_GpuMaterialUniforms(block, &pass, &material, &plan, nullptr, &picture);
+    Sys_GpuMaterialUniforms(block, &pass, &batch, &plan, nullptr, &picture);
     Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, &pass, plan.images.texture, &plan, &picture);
     Test_Check(near(block[SYS_MATERIAL_IMAGE], 40) && near(block[SYS_MATERIAL_IMAGE + 1], 30) && near(block[11], 1),
                "the composite reads the world picture and keeps its brightness");

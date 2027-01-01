@@ -9,11 +9,17 @@
  * plain target. The OpenGL device of MoTech shows that target in the window (sys_video_show.h). A capture reads the resolved
  * target, so it is the same on every screen. GLES 3.0 has no storage buffers, so the lights and shadow tiles are RGBA32F data
  * textures read with texelFetch, and the normals of a lit pass are a vertex stream. Neither list has a fixed count.
+ *
+ * A phone GPU draws tile by tile in memory of its own. Each draw runs the smallest program that holds it, and one that keeps
+ * every pixel has no discard (sys_gles3_program.h). The depth of a picture is dropped once the picture is drawn, or the GPU
+ * would write it out to memory every frame.
  */
 #include "sys_gpu_gl.h"
+#include "sys_gles3_program.h"
 #include "renderer/r_draw.h"
 #include "sys_local.h"
 #include "sys_video_show.h"
+#include "motech/profiler.h"
 #include "motech/status.h"
 #include "shadow_frag.h"
 #include "shadow_vert.h"
@@ -70,6 +76,7 @@ typedef struct BoundImage {
 
 /* What the last batch left bound, so a repeat sets nothing again. */
 typedef struct Bound {
+    GLuint program; /* 0 after a depth picture */
     uint32_t state;
     BoundImage images[UNIT_COUNT]; /* of the units that a batch binds */
     bool have_material;
@@ -79,7 +86,7 @@ typedef struct Bound {
 static struct {
     MoTechGpuGl *presenter; /* the MoTech device in this context, which shows the picture */
     bool swapped;           /* the last show reached the window */
-    GLuint program, shadow_program, vao;
+    GLuint programs[SYS_GLES3_PROGRAMS], shadow_program, vao;
     GLuint streams[STREAM_COUNT], blocks[BLOCK_COUNT];
     GLuint samplers[SAMPLERS];
     int edge_most;
@@ -299,6 +306,96 @@ static bool open_presenter(void) {
     return Sys_ShowOpen(motech_gpu_gl_api(gl.presenter), delete_shown);
 }
 
+/* The vertex attributes in the order of their places. */
+static const char *const attributes[] = {"position", "color", "uv", "normal", NULL};
+
+/**
+ * Makes one mesh program and ties its blocks and its images. A program without lights has no image of the lights, and the
+ * driver takes the place of an image that is not there as nothing to set.
+ *
+ * @param program Which one.
+ * @return True when made.
+ */
+static bool make_mesh_program(SysGles3Program program) {
+    static const char *const images[UNIT_COUNT] = {
+        [UNIT_COLOR] = "color_texture",   [UNIT_LIGHTS] = "light_data",
+        [UNIT_TILES] = "tile_data",       [UNIT_ATLAS] = "shadow_atlas",
+        [UNIT_BAKE_LIGHT] = "bake_light", [UNIT_BAKE_VISIBILITY] = "bake_visibility",
+        [UNIT_NORMAL_MAP] = "normal_map", [UNIT_NEXT] = "next_texture",
+        [UNIT_NEXT_NORMAL] = "next_normal", [UNIT_SCENE_DEPTH] = "scene_depth"};
+    const GLuint name = Sys_GlProgram(&(SysGlStage){SYS_GLES3_VERSION, triangle_vert, sizeof triangle_vert},
+                                      &(SysGlStage){Sys_Gles3Head(program), triangle_frag, sizeof triangle_frag}, attributes);
+    gl.programs[program] = name;
+    if (!name)
+        return Sys_VideoFail("compile and link a mesh program");
+    if (!tie_block(name, "Camera", BLOCK_CAMERA) || !tie_block(name, "Material", BLOCK_MATERIAL))
+        return false;
+    glUseProgram(name);
+    for (GLint unit = 0; unit < UNIT_COUNT; ++unit)
+        glUniform1i(glGetUniformLocation(name, images[unit]), unit);
+    return true;
+}
+
+#if MOTECH_PROFILE
+/* The GPU time of a picture, which only a profile build asks for. The MoTech device times its own show. */
+enum { TIMER_SLOTS = 4, TIME_ELAPSED = 0x88BF, GPU_DISJOINT = 0x8FBB };
+typedef void(GL_APIENTRY *ReadTime)(GLuint query, GLenum what, GLuint64 *ns);
+static struct {
+    ReadTime read; /* NULL on a driver without the timer */
+    GLuint queries[TIMER_SLOTS];
+    bool waits[TIMER_SLOTS];
+    unsigned slot;
+} timer;
+
+/** Finds the timer of the driver. */
+static void timer_open(void) {
+    timer = (typeof(timer)){0};
+    if (!SDL_GL_ExtensionSupported("GL_EXT_disjoint_timer_query"))
+        return;
+    timer.read = (ReadTime)SDL_GL_GetProcAddress("glGetQueryObjectui64vEXT");
+    if (timer.read)
+        glGenQueries(TIMER_SLOTS, timer.queries);
+}
+
+/** Deletes the queries of the timer. */
+static void timer_close(void) { glDeleteQueries(TIMER_SLOTS, timer.queries); }
+
+/** Hands on every time that the driver has ready and starts the time of this picture. It never waits for the GPU. */
+static void timer_begin(void) {
+    if (!timer.read)
+        return;
+    GLint disjoint = 0;
+    glGetIntegerv(GPU_DISJOINT, &disjoint);
+    for (unsigned i = 0; i < TIMER_SLOTS; ++i) {
+        GLuint ready = 0;
+        if (timer.waits[i])
+            glGetQueryObjectuiv(timer.queries[i], GL_QUERY_RESULT_AVAILABLE, &ready);
+        if (!ready)
+            continue;
+        GLuint64 ns = 0;
+        timer.read(timer.queries[i], GL_QUERY_RESULT, &ns);
+        timer.waits[i] = false;
+        if (!disjoint)
+            MOTECH_PROFILE_GPU_TIME(ns);
+    }
+    glBeginQuery(TIME_ELAPSED, timer.queries[timer.slot]);
+}
+
+/** Ends the time of this picture. */
+static void timer_end(void) {
+    if (!timer.read)
+        return;
+    glEndQuery(TIME_ELAPSED);
+    timer.waits[timer.slot] = true;
+    timer.slot = (timer.slot + 1) % TIMER_SLOTS;
+}
+#else
+static void timer_open(void) {}
+static void timer_close(void) {}
+static void timer_begin(void) {}
+static void timer_end(void) {}
+#endif
+
 /**
  * Makes the programs, the buffers and the samplers.
  *
@@ -307,34 +404,24 @@ static bool open_presenter(void) {
 static bool es3_open(void) {
     if (!open_presenter())
         return false;
-    static const char *const attributes[] = {"position", "color", "uv", "normal", NULL};
-    static const char *const images[UNIT_COUNT] = {
-        [UNIT_COLOR] = "color_texture",   [UNIT_LIGHTS] = "light_data",
-        [UNIT_TILES] = "tile_data",       [UNIT_ATLAS] = "shadow_atlas",
-        [UNIT_BAKE_LIGHT] = "bake_light", [UNIT_BAKE_VISIBILITY] = "bake_visibility",
-        [UNIT_NORMAL_MAP] = "normal_map", [UNIT_NEXT] = "next_texture",
-        [UNIT_NEXT_NORMAL] = "next_normal", [UNIT_SCENE_DEPTH] = "scene_depth"};
     GLint texture_edge = 0, buffer_edge = 0, samples = 0;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &texture_edge);
     glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &buffer_edge);
     glGetIntegerv(GL_MAX_SAMPLES, &samples);
     gl.edge_most = SDL_min(SDL_min(texture_edge, buffer_edge), (GLint)Sys_ShowEdge());
     gl.samples_most = samples > 0 ? (uint32_t)samples : 1u;
-    gl.program = Sys_GlProgram(&(SysGlStage){"", triangle_vert, sizeof triangle_vert},
-                               &(SysGlStage){"", triangle_frag, sizeof triangle_frag}, attributes);
-    gl.shadow_program = Sys_GlProgram(&(SysGlStage){"", shadow_vert, sizeof shadow_vert},
-                                      &(SysGlStage){"", shadow_frag, sizeof shadow_frag}, attributes);
-    if (!gl.program || !gl.shadow_program)
-        return Sys_VideoFail("compile and link the mesh and shadow programs");
-    if (!tie_block(gl.program, "Camera", BLOCK_CAMERA) || !tie_block(gl.program, "Material", BLOCK_MATERIAL))
-        return false;
+    for (size_t program = 0; program < SYS_GLES3_PROGRAMS; ++program)
+        if (!make_mesh_program((SysGles3Program)program))
+            return false;
+    gl.shadow_program = Sys_GlProgram(&(SysGlStage){SYS_GLES3_VERSION, shadow_vert, sizeof shadow_vert},
+                                      &(SysGlStage){SYS_GLES3_VERSION, shadow_frag, sizeof shadow_frag}, attributes);
+    if (!gl.shadow_program)
+        return Sys_VideoFail("compile and link the shadow program");
     if (!tie_block(gl.shadow_program, "Tile", BLOCK_TILE) || !tie_block(gl.shadow_program, "Cut", BLOCK_CUT))
         return false;
-    glUseProgram(gl.program);
-    for (GLint unit = 0; unit < UNIT_COUNT; ++unit)
-        glUniform1i(glGetUniformLocation(gl.program, images[unit]), unit);
     glUseProgram(gl.shadow_program);
-    glUniform1i(glGetUniformLocation(gl.shadow_program, images[UNIT_COLOR]), UNIT_COLOR);
+    glUniform1i(glGetUniformLocation(gl.shadow_program, "color_texture"), UNIT_COLOR);
+    timer_open();
     glGenFramebuffers(1, &gl.shadow_fbo);
     glGenVertexArrays(1, &gl.vao);
     glGenBuffers(STREAM_COUNT, gl.streams);
@@ -390,6 +477,7 @@ static void fill_block(GLuint block, const float *floats, size_t size) {
     glBindBuffer(GL_UNIFORM_BUFFER, gl.blocks[block]);
     glBufferData(GL_UNIFORM_BUFFER, (GLsizeiptr)size, floats, GL_STREAM_DRAW);
     glBindBufferBase(GL_UNIFORM_BUFFER, block, gl.blocks[block]);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_UNIFORM_BYTES, size);
 }
 
 /**
@@ -414,6 +502,8 @@ static void point_at(const PassOffsets *offsets) {
 static void draw_triangles(const PassOffsets *offsets, const R_Batch *batch) {
     glDrawElements(GL_TRIANGLES, (GLsizei)batch->index_count, GL_UNSIGNED_INT,
                    (const void *)((size_t)offsets->at[STREAM_INDICES] + (size_t)batch->first_index * sizeof(uint32_t)));
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_DRAWS, 1);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_INDICES, batch->index_count);
 }
 
 /**
@@ -458,6 +548,7 @@ static bool upload_geometry(const R_CommandList *commands) {
         const GLenum kind = stream == STREAM_INDICES ? GL_ELEMENT_ARRAY_BUFFER : GL_ARRAY_BUFFER;
         glBindBuffer(kind, gl.streams[stream]);
         glBufferData(kind, (GLsizeiptr)(total ? total : 4u), NULL, GL_STREAM_DRAW);
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, total);
         for (size_t p = 0; p < commands->pass_count; ++p) {
             const R_Mesh *mesh = &commands->passes[p].mesh;
             const uint64_t bytes = stream_bytes(&commands->passes[p], stream);
@@ -504,6 +595,7 @@ static void draw_batch_depth(const R_Pass *body, const R_Batch *batch, const Pas
     fill_block(BLOCK_CUT, cut, sizeof cut);
     const uint32_t image = R_MaterialCaster(&body->mesh.materials[batch->material_index], clock_passed);
     glBindTexture(GL_TEXTURE_2D, Sys_GlTextureOf(textures, image)->name);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TEXTURE_BINDS, 1);
     glBindSampler(UNIT_COLOR, sampler_of(state.sampler.wrap_u, state.sampler.wrap_v, R_FILTER_NEAREST));
     draw_triangles(offsets, batch);
 }
@@ -571,6 +663,8 @@ static void begin_depth_picture(void) {
     glDepthRangef(0.0f, 1.0f);
     glClearDepthf(1.0f);
     glClear(GL_DEPTH_BUFFER_BIT);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PASSES, 1);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_CLEARS, 1);
 }
 
 /**
@@ -578,7 +672,10 @@ static void begin_depth_picture(void) {
  *
  * @param set The targets.
  */
-static void draw_into(const GlTargets *set) { glBindFramebuffer(GL_FRAMEBUFFER, set->samples > 1 ? set->msaa_fbo : set->fbo); }
+static void draw_into(const GlTargets *set) {
+    glBindFramebuffer(GL_FRAMEBUFFER, set->samples > 1 ? set->msaa_fbo : set->fbo);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TARGET_BINDS, 1);
+}
 
 /**
  * Draws the solid surfaces of the scene, depth alone, into the texture that the soft draws of the same passes read.
@@ -597,6 +694,7 @@ static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t 
         return true;
     glActiveTexture(GL_TEXTURE0 + UNIT_COLOR);
     glBindFramebuffer(GL_FRAMEBUFFER, set->scene_fbo);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TARGET_BINDS, 1);
     if (!set->scene_depth)
         set->scene_depth = make_readable_depth(set->width, set->height);
     if (!set->scene_depth)
@@ -622,7 +720,6 @@ static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t 
             draw_batch_depth(body, &body->mesh.batches[i], &gl.offsets[p], textures, commands->clock_passed);
         }
     }
-    glUseProgram(gl.program);
     *bound = (Bound){.state = SYS_GL_STATE_NONE};
     draw_into(set);
     return true;
@@ -639,6 +736,7 @@ static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t 
 static bool draw_shadows(const R_CommandList *commands, const R_LightSet *set, SysGlTextures *textures) {
     glActiveTexture(GL_TEXTURE0 + UNIT_COLOR);
     glBindFramebuffer(GL_FRAMEBUFFER, gl.shadow_fbo);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TARGET_BINDS, 1);
     if (gl.shadow_side != set->atlas_side && !make_atlas(set->atlas_side))
         return false;
     begin_depth_picture();
@@ -687,11 +785,12 @@ static bool prepare_lights(const R_CommandList *commands, const R_LightSet *set,
 static void bind_image(GLuint unit, GLuint texture, GLuint sampler) {
     glActiveTexture(GL_TEXTURE0 + unit);
     glBindTexture(GL_TEXTURE_2D, texture);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TEXTURE_BINDS, 1);
     glBindSampler(unit, sampler);
 }
 
 /**
- * Binds the program of the mesh and the images that the whole frame shares.
+ * Binds the images that the whole frame shares.
  *
  * @param set The light set of the frame, or NULL.
  * @param textures The texture set.
@@ -700,7 +799,6 @@ static void bind_frame(const R_LightSet *set, const SysGlTextures *textures) {
     const bool baked = set && set->linear;
     const GLuint white = textures->white.name;
     const GLuint smooth = sampler_of(R_WRAP_CLAMP, R_WRAP_CLAMP, R_FILTER_LINEAR);
-    glUseProgram(gl.program);
     bind_image(UNIT_LIGHTS, gl.lights.name, 0);
     bind_image(UNIT_TILES, gl.tiles.name, 0);
     /* A frame with no shadow reads white, which is the depth of nothing in the way. */
@@ -765,14 +863,19 @@ static void bind_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan, GLuint
  */
 static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPicture *picture, GLuint scene_depth,
                        SysGlTextures *textures, Bound *bound) {
-    const R_Material *material = &pass->mesh.materials[batch->material_index];
     const R_LightSet *set = pass->lit ? pass->lights : NULL;
     const Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(pass, batch, picture);
+    const GLuint program = gl.programs[Sys_Gles3ProgramOf(&plan, set)];
+    if (bound->program != program) {
+        glUseProgram(program);
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PIPELINE_CHANGES, 1);
+        bound->program = program;
+    }
     Sys_GlBatchState(&plan.state, &bound->state);
     float block[SYS_MATERIAL_FLOATS];
     uint32_t words[SYS_MATERIAL_FLOATS];
     static_assert(sizeof words == sizeof block, "one word per uniform");
-    Sys_GpuMaterialUniforms(block, pass, material, &plan, set, picture);
+    Sys_GpuMaterialUniforms(block, pass, batch, &plan, set, picture);
     memcpy(words, block, sizeof words);
     if (!bound->have_material || memcmp(bound->material, words, sizeof words) != 0) {
         fill_block(BLOCK_MATERIAL, block, sizeof block);
@@ -814,17 +917,22 @@ static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_
 }
 
 /**
- * Resolves the multisampled colour of a set of targets and drops its samples. Leaves the scissor test off.
+ * Resolves the multisampled colour of a set of targets and drops its samples, and drops the depth of the picture, which
+ * nothing reads after its last draw. Leaves the scissor test off.
  *
- * @param set The targets.
+ * @param set The targets, which are the bound framebuffer.
  */
 static void resolve(const GlTargets *set) {
     glDisable(GL_SCISSOR_TEST);
-    if (set->samples <= 1)
+    if (set->samples <= 1) {
+        const GLenum depth = GL_DEPTH_ATTACHMENT;
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &depth);
         return;
+    }
     glBindFramebuffer(GL_READ_FRAMEBUFFER, set->msaa_fbo);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, set->fbo);
     glBlitFramebuffer(0, 0, set->width, set->height, 0, 0, set->width, set->height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_COPIES, 1);
     const GLenum discard[2] = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT};
     glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, discard);
 }
@@ -844,14 +952,14 @@ static bool fit_world(const R_CommandList *commands) {
 }
 
 /**
- * Draws a frame into the target.
+ * Draws the passes of a frame.
  *
  * @param commands The frame, with at least one pass.
  * @param picture The picture.
  * @param textures The texture set.
  * @return True when drawn.
  */
-static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *picture, SysGlTextures *textures) {
+static bool draw_passes(const R_CommandList *commands, const Sys_GpuPicture *picture, SysGlTextures *textures) {
     size_t composite_at = 0;
     const R_LightSet *set = NULL;
     if (!Sys_GlCompositeAt(commands, &composite_at))
@@ -890,6 +998,21 @@ static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
     }
     resolve(target);
     return true;
+}
+
+/**
+ * Draws a frame into the target. A profile build times it on the GPU.
+ *
+ * @param commands The frame, with at least one pass.
+ * @param picture The picture.
+ * @param textures The texture set.
+ * @return True when drawn.
+ */
+static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *picture, SysGlTextures *textures) {
+    timer_begin();
+    const bool drawn = draw_passes(commands, picture, textures);
+    timer_end();
+    return drawn;
 }
 
 /**
@@ -947,6 +1070,7 @@ static bool es3_copy(void) {
     glBindFramebuffer(GL_READ_FRAMEBUFFER, gl.full.fbo);
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, gl.full.width, gl.full.height, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_READBACKS, 1);
     gl.copy_fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
     gl.copy_width = gl.full.width;
@@ -995,7 +1119,9 @@ static void es3_close(void) {
     glDeleteBuffers(STREAM_COUNT, gl.streams);
     glDeleteBuffers(BLOCK_COUNT, gl.blocks);
     glDeleteVertexArrays(1, &gl.vao);
-    glDeleteProgram(gl.program);
+    for (size_t program = 0; program < SYS_GLES3_PROGRAMS; ++program)
+        glDeleteProgram(gl.programs[program]);
+    timer_close();
     glDeleteProgram(gl.shadow_program);
     glDeleteTextures(3, (const GLuint[3]){gl.lights.name, gl.tiles.name, gl.shadow_atlas});
     glDeleteFramebuffers(1, &gl.shadow_fbo);
@@ -1020,9 +1146,9 @@ static uint32_t es3_samples_most(void) { return gl.samples_most; }
 /**
  * Counts the programs made since the opening.
  *
- * @return Two, the mesh and the shadow program.
+ * @return The mesh programs and the shadow program. Every one is made at the opening.
  */
-static uint64_t es3_programs_made(void) { return 2; }
+static uint64_t es3_programs_made(void) { return SYS_GLES3_PROGRAMS + 1; }
 
 const SysGlVersion sys_gl_version = {.name = "OpenGL ES 3.0",
                                      .needs = "MonkeyWars needs OpenGL ES 3.0. Update the system of this device.",

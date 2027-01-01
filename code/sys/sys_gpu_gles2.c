@@ -22,6 +22,7 @@
 #include "depth_es2_vert.h"
 #include "triangle_es2_frag.h"
 #include "triangle_es2_vert.h"
+#include "motech/profiler.h"
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>
 #include <string.h>
@@ -316,6 +317,7 @@ static void give_material(Program *program, const float *block) {
             continue;
         memcpy(program->given[m], words, sizeof words);
         glUniform4fv(program->places[m], 1, block + members[m].at);
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_UNIFORM_BYTES, sizeof words);
     }
 }
 
@@ -349,6 +351,7 @@ static void give_span(const Program *program, const R_Mesh *mesh, const R_Batch 
 static void bind_image(SysGlTexture *texture, const R_SamplerState *wrap, bool linear, bool smaller) {
     static const GLint wraps[3] = {[R_WRAP_REPEAT] = GL_REPEAT, [R_WRAP_CLAMP] = GL_CLAMP_TO_EDGE, [R_WRAP_MIRROR] = GL_MIRRORED_REPEAT};
     glBindTexture(GL_TEXTURE_2D, texture->name);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TEXTURE_BINDS, 1);
     const uint32_t filter = (uint32_t)linear + (uint32_t)(linear && smaller);
     const uint32_t wanted = 1u + wrap->wrap_u + wrap->wrap_v * 3u + filter * 9u;
     if (texture->sampling == wanted)
@@ -469,6 +472,7 @@ static bool upload_geometry(const R_CommandList *commands) {
     }
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl.indices);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(gl.shorts.count * sizeof(uint16_t)), gl.shorts.items, GL_STREAM_DRAW);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, total + gl.shorts.count * sizeof(uint16_t));
     gl.pointed = SIZE_MAX;
     return true;
 }
@@ -503,6 +507,8 @@ static void draw_runs(const R_Batch *batch, size_t from, const Draw **draw) {
         point_at(from + (size_t)(*draw)->run.base * sizeof(R_Vertex));
         glDrawElements(GL_TRIANGLES, (GLsizei)(*draw)->run.count, GL_UNSIGNED_SHORT,
                        (const void *)((*draw)->first * sizeof(uint16_t)));
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_DRAWS, 1);
+        MOTECH_PROFILE_COUNT(MOTECH_PROFILE_INDICES, (*draw)->run.count);
     }
 }
 
@@ -577,6 +583,8 @@ static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t 
     glDepthMask(GL_TRUE);
     glClearDepthf(1.0f);
     glClear(GL_DEPTH_BUFFER_BIT);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PASSES, 1);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_CLEARS, 1);
     for (size_t p = from; p < end; ++p) {
         const R_Pass *pass = &commands->passes[p];
         R_PassTarget plan;
@@ -612,9 +620,8 @@ static bool draw_mesh(const R_Pass *pass, Target *into, const R_PassTarget *targ
     ++gl.pass;
     for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
         const R_Batch *batch = &pass->mesh.batches[i];
-        const R_Material *material = &pass->mesh.materials[batch->material_index];
         const Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(pass, batch, picture);
-        Sys_GpuMaterialUniforms(block, pass, material, &plan, NULL, picture);
+        Sys_GpuMaterialUniforms(block, pass, batch, &plan, NULL, picture);
         Sys_Gles2ImageSize(block + SYS_MATERIAL_IMAGE, pass, plan.images.texture, &plan, picture);
         if (plan.images.share > 0.0f)
             Sys_Gles2ImageSize(block + SYS_MATERIAL_NEXT, pass, plan.images.next_texture, &plan, picture);
@@ -728,6 +735,8 @@ static bool es2_show(int window_width, int window_height) {
     point_at(0);
     glViewport((GLint)rect.x, window_height - (GLint)(rect.y + rect.height), (GLsizei)rect.width, (GLsizei)rect.height);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_DRAWS, 1);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTICES, 4);
     return glGetError() == GL_NO_ERROR ? Sys_GlSwap() : Sys_GlFail("show the picture");
 }
 

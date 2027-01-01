@@ -431,7 +431,8 @@ static void check_picture(MoTechCvarRegistry *cvars) {
         {"N64 SCREEN BLUR:", "r_renderScaleSmooth", 2, 2, {"0", "1"}, {"OFF", "ON"}},
         {"GRAPHICS API:", SYS_CVAR_RENDERER, 0, 4, {"auto", "vulkan", "opengl", "software"},
          {"SYSTEM DEFAULT", "VULKAN DEFAULT", "OPENGL", "SOFTWARE"}},
-        {"OLED CARE:", "r_oledCare", 1, 3, {"0", "1", "2"}, {"OFF", "GENTLE", "STRONG"}},
+        {"OLED CARE:", "r_oledCare", 2, 3, {"0", "1", "2"}, {"OFF", "GENTLE", "STRONG"}},
+        {"CRT SCANLINES:", "r_crt", 2, 2, {"0", "1"}, {"OFF", "ON"}},
         {"ASPECT RATIO:", SYS_CVAR_ASPECT_RATIO, 0, 5, {"0", "1", "2", "3", "4"},
          {"NATIVE", "4:3 (N64)", "16:9", "16:10", "21:9"}},
     };
@@ -603,7 +604,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                 {"r_levelDynamicLighting", "0"}, {"r_weaponDynamicLighting", "0"}, {"r_propDynamicLighting", "0"},
                 {"r_bumpMaps", "0"}, {"r_shadowQuality", "0"}, {"r_fog", "1"}, {"r_particles", "0"}, {"r_texAnimInterp", "0"},
                 {"g_weaponModels", "1"}, {"r_aaMethod", "0"},
-                {"r_textureFilter", "0"}, {"r_oledCare", "0"}, {"r_renderScaleSmooth", "1"}, {MOTECH_CVAR_S_VOLUME, "0.8"},
+                {"r_textureFilter", "0"}, {"r_oledCare", "0"}, {"r_crt", "0"}, {"r_renderScaleSmooth", "1"}, {MOTECH_CVAR_S_VOLUME, "0.8"},
                 {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"}, {"g_blood", "1"},
                 {"g_twoPlayerLayout", "0"}, {"g_threePlayerLayout", "1"}, {"g_allyBotSplit", "0"}, {"g_ragdoll", "0"}, {"g_gibs", "1"},
                 {"g_corpsefade", "0"}, {"g_fragTagBug", "1"}, {"g_flyoverRun", "1"}, {"g_botRapidSwap", "1"},

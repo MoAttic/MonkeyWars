@@ -5,6 +5,7 @@
 #include "sys_video_show.h"
 
 #include "motech/status.h"
+#include "motech_crt.h"
 #include "motech_oled_care.h"
 #include "qcommon/com_format.h"
 #include "sys_gpu.h"
@@ -12,14 +13,16 @@
 
 /* The name of the picture among the targets of the device. */
 enum { PICTURE = 1 };
-/* The HUD is part of the picture, so a show holds no overlay and the filter gets the least room it
- * takes. */
-enum { OVERLAY_ROOM = 1 };
+/* The HUD is part of the picture, so the game sends no overlay. The CRT filter adds one run with
+ * one quad, its lines, and OLED Care below it has room for them. */
+enum { GAME_RUNS = 0, LINES_ROOM = 1 };
 
 static struct {
     const MoTechGpuApi *device; /* with the filters around it, nullptr when nothing is open */
     MoTechOledHealthFilter *oled;
-    Sys_OledCare oled_mode; /* the mode in force in the filter */
+    MoTechCrtFilter *crt;
+    Sys_OledCare oled_mode; /* the modes in force in the filters */
+    bool crt_on;
     SysShowFree free_texture;
     SysShowTexture lent; /* what the device borrows, all zero for nothing */
     bool dropped;        /* the game gave up the lent texture, so the end of the loan frees it */
@@ -116,11 +119,27 @@ static bool lend(const SysShowTexture *texture) {
 }
 
 /**
+ * Turns the lines of the CRT filter on or off as the setting says.
+ *
+ * @return True when set.
+ */
+static bool set_crt(void) {
+    if (show.crt_on == sys_crt)
+        return true;
+    MoTechCrtConfig config;
+    if (motech_crt_preset(sys_crt ? MOTECH_CRT_ON : MOTECH_CRT_OFF, &config) != MOTECH_OK ||
+        motech_crt_set_config(show.crt, &config) != MOTECH_OK)
+        return Sys_VideoFail("set the CRT filter");
+    show.crt_on = sys_crt;
+    return true;
+}
+
+/**
  * Puts the chosen mode and the time into the OLED Care filter.
  *
  * @return True when set.
  */
-static bool set_filters(void) {
+static bool set_oled_care(void) {
     if (show.oled_mode != sys_oled_care) {
         static const uint32_t modes[] = {[SYS_OLED_CARE_OFF] = MOTECH_OLED_CARE_OFF,
                                          [SYS_OLED_CARE_GENTLE] = MOTECH_OLED_CARE_GENTLE,
@@ -146,14 +165,21 @@ bool Sys_ShowOpen(const MoTechGpuApi *device, SysShowFree free_texture) {
     MoTechGpuLimits limits = {.table = MOTECH_TABLE_HEADER(MoTechGpuLimits)};
     if (device->limits(device->self, &limits) != MOTECH_OK)
         return Sys_VideoFail("read the limits of the MoTech device");
-    /* Each filter wraps the device before it. The show runs through the last one. */
+    /* Each filter wraps the one before it and the show runs through the last, so OLED Care moves
+     * the lines of the CRT filter with the picture. */
     MoTechOledHealthFilter *oled = nullptr;
-    if (motech_oled_care_create(device, OVERLAY_ROOM, OVERLAY_ROOM, &oled) != MOTECH_OK)
+    if (motech_oled_care_create(device, LINES_ROOM, LINES_ROOM, &oled) != MOTECH_OK)
         return Sys_VideoFail("make the OLED Care filter");
+    MoTechCrtFilter *crt = nullptr;
+    if (motech_crt_create(motech_oled_care_api(oled), GAME_RUNS, &crt) != MOTECH_OK) {
+        motech_oled_care_destroy(oled);
+        return Sys_VideoFail("make the CRT filter");
+    }
     const int32_t edge =
         limits.surface_side < limits.output_side ? limits.surface_side : limits.output_side;
-    show = (typeof(show)){.device = motech_oled_care_api(oled),
+    show = (typeof(show)){.device = motech_crt_api(crt),
                           .oled = oled,
+                          .crt = crt,
                           .oled_mode = SYS_OLED_CARE_OFF, /* a new filter is off */
                           .free_texture = free_texture,
                           .edge = (uint32_t)edge};
@@ -169,6 +195,7 @@ void Sys_ShowClose(void) {
     if (!end_loan() && show.dropped)
         show.free_texture(
             &show.lent); /* it has said why it failed, and the device goes with its loans */
+    motech_crt_destroy(show.crt);
     motech_oled_care_destroy(show.oled);
     show = (typeof(show)){0};
 }
@@ -208,7 +235,7 @@ bool Sys_Show(const SysShowTexture *texture, uint32_t window_width, uint32_t win
         return Sys_VideoFail("show without a MoTech device");
     if (!Sys_PresentFit(texture->width, texture->height, window_width, window_height, &place))
         return Sys_VideoFail("fit the picture into the window");
-    if (!lend(texture) || !set_filters())
+    if (!lend(texture) || !set_crt() || !set_oled_care())
         return false;
     const bool same = place.width == texture->width && place.height == texture->height;
     const MoTechGpuShow picture = {

@@ -24,6 +24,7 @@ enum Call {
     BRIGHTNESS,
     FILTER,
     OLED_CARE,
+    CRT,
     MSAA,
     LIGHTING,
     FOG,
@@ -98,6 +99,9 @@ static bool texture_filter(void *user, int mode, char *error, size_t capacity) {
 static bool oled_care(void *user, int mode, char *error, size_t capacity) {
     return record(user, OLED_CARE, (uint64_t)(int64_t)mode, 0, error, capacity);
 }
+static bool crt(void *user, bool on, char *error, size_t capacity) {
+    return record(user, CRT, on, 0, error, capacity);
+}
 static bool msaa(void *user, unsigned samples, char *error, size_t capacity) {
     Fake *fake = user;
     fake->samples = samples;
@@ -155,9 +159,9 @@ static uint64_t live_sequence(unsigned char poison) {
     fake.refusals_left = 0;
     forget(&fake);
     SysLivePlatform platform = {&fake,        threading,  backend,        monitor, display,
-                                presentation, brightness, texture_filter, oled_care, msaa,
-                                lighting,     fog,        particles,      texture_interp, fov,
-                                mods,         textures_dirty};
+                                presentation, brightness, texture_filter, oled_care, crt,
+                                msaa,         lighting,   fog,            particles, texture_interp,
+                                fov,          mods,       textures_dirty};
     MoTechCvarRegistry *cvars = motech_cvar_registry_create();
     Test_Check(cvars && Sys_CvarsRegister(cvars) == MOTECH_OK, "cvars");
     SysLive live;

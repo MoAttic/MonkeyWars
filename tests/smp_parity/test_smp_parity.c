@@ -8,11 +8,12 @@
  *   test_smp_parity switch  turns r_smp on or off before each frame, among resizes, sample counts, worker jobs that register
  *                           textures and new GPU devices, and compares each picture with the one of r_smp 0
  *   test_smp_parity shown   captures what the MoTech device shows in windows of three shapes, at r_smp 0 and 1 and with the
- *                           OLED Care filter, and finds every pixel of the drawn picture in it with black bars around
+ *                           CRT and OLED Care filters, and finds every pixel of the drawn picture in it with black bars around
  */
 #include "motech/gpu.h"
 #include "motech/render.h"
 #include "motech/status.h"
+#include "motech_crt.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_host.h"
 #include "renderer/r_plugin.h"
@@ -592,8 +593,15 @@ static size_t nearest(int at, uint32_t source, uint32_t shown) {
     return (size_t)(((float)at + 0.5f) * (float)source / (float)shown + 1.0f / 256.0f);
 }
 
-/** Whether the output holds the drawn picture at its place moved by an offset, times a brightness, over black. */
-static bool output_holds(uint32_t width, uint32_t height, int dx, int dy, float brightness) {
+/** What the lines of the CRT filter leave of a color in a row of the picture. */
+static float line_share(int down, uint32_t height) {
+    const double light = motech_crt_row_light((uint32_t)down, motech_crt_rows((int32_t)height, 240), 35);
+    return (float)pow(light, 1.0 / 2.2);
+}
+
+/** Whether the output holds the drawn picture at its place moved by an offset, times a brightness and with the lines of the CRT
+ * filter when that is on, over black. */
+static bool output_holds(uint32_t width, uint32_t height, int dx, int dy, float brightness, bool lines) {
     Sys_PresentRect place;
     Test_Check(Sys_PresentFit(width, height, (uint32_t)watch.width, (uint32_t)watch.height, &place), "the picture has a place");
     const int left = (int)place.x + dx, top = (int)place.y + dy;
@@ -605,8 +613,9 @@ static bool output_holds(uint32_t width, uint32_t height, int dx, int dy, float 
             const size_t row = inside ? nearest(down, height, place.height) : 0u;
             const size_t column = inside ? nearest(across, width, place.width) : 0u;
             const size_t from = (row * width + column) * 4u;
+            const float kept = inside && lines ? brightness * line_share(down, place.height) : brightness;
             for (unsigned channel = 0; channel < 3; ++channel) {
-                const float wanted = inside ? (float)picture[from + channel] * brightness : 0.0f;
+                const float wanted = inside ? (float)picture[from + channel] * kept : 0.0f;
                 if (fabsf((float)(got >> channel * 8u & 255u) - wanted) > (float)CHANNEL_STEP)
                     return false;
             }
@@ -628,27 +637,36 @@ static void show_in_window(int width, int height, bool smp) {
             uint32_t w = 0, h = 0;
             (void)draw_frame((Scene)s, n);
             Test_Check(Sys_RenderTargetSize(&w, &h) && watch.shows == before + 1, "a frame is shown once");
-            if (!output_holds(w, h, 0, 0, 1.0f))
+            if (!output_holds(w, h, 0, 0, 1.0f, false))
                 (void)fprintf(stderr, "%s frame %u, %ux%u in %dx%d\n", scene_names[s], n, w, h, width, height);
-            Test_Check(output_holds(w, h, 0, 0, 1.0f), "the window holds the drawn picture between black bars");
+            Test_Check(output_holds(w, h, 0, 0, 1.0f, false), "the window holds the drawn picture between black bars");
         }
-    /* The filter moves the picture along the edge of a square of two pixels and dims it. */
-    Test_Check(Sys_SetOledCare(SYS_OLED_CARE_GENTLE), "OLED Care turns on");
+    /* OLED Care moves the picture along the edge of a square of two pixels and dims it. CRT lays its lines over the picture. */
     uint32_t w = 0, h = 0;
+    for (unsigned filters = 1; filters < 4; ++filters) {
+        const bool crt = filters & 1u, care = filters & 2u;
+        Sys_SetCrt(crt);
+        Test_Check(Sys_SetOledCare(care ? SYS_OLED_CARE_GENTLE : SYS_OLED_CARE_OFF), "the filters are set");
+        (void)draw_frame(SPLIT, 0);
+        Test_Check(Sys_RenderTargetSize(&w, &h) && !output_holds(w, h, 0, 0, 1.0f, false), "a filter changes what is shown");
+        if (!care) {
+            Test_Check(output_holds(w, h, 0, 0, 1.0f, true), "the lines lie over the whole picture");
+            continue;
+        }
+        unsigned places = 0;
+        for (int dy = -2; dy <= 2; ++dy)
+            for (int dx = -2; dx <= 2; ++dx)
+                if (abs(dx) == 2 || abs(dy) == 2)
+                    places += output_holds(w, h, dx, dy, 0.95f, crt) ? 1u : 0u;
+        Test_Check(places == 1, "the filtered picture stands whole at one place of the orbit");
+    }
+    Sys_SetCrt(false);
+    Test_Check(Sys_SetOledCare(SYS_OLED_CARE_OFF), "the filters turn off");
     (void)draw_frame(SPLIT, 0);
-    Test_Check(Sys_RenderTargetSize(&w, &h) && !output_holds(w, h, 0, 0, 1.0f), "the filter changes what is shown");
-    unsigned places = 0;
-    for (int dy = -2; dy <= 2; ++dy)
-        for (int dx = -2; dx <= 2; ++dx)
-            if (abs(dx) == 2 || abs(dy) == 2)
-                places += output_holds(w, h, dx, dy, 0.95f) ? 1u : 0u;
-    Test_Check(places == 1, "the filtered picture stands whole at one place of the orbit");
-    Test_Check(Sys_SetOledCare(SYS_OLED_CARE_OFF), "OLED Care turns off");
-    (void)draw_frame(SPLIT, 0);
-    Test_Check(output_holds(w, h, 0, 0, 1.0f), "and the picture is back");
+    Test_Check(output_holds(w, h, 0, 0, 1.0f, false), "and the picture is back");
     watch.on = false;
     close_platform();
-    (void)printf("shown    %dx%d at r_smp %d, %u frames and the filter\n", width, height, smp, frames);
+    (void)printf("shown    %dx%d at r_smp %d, %u frames and the filters\n", width, height, smp, frames);
 }
 
 static void show_everywhere(void) {

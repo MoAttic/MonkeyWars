@@ -102,6 +102,7 @@ static const OptPresetValue k_n64_preset[] = {
     {"r_msaa", "0"},
     {"r_textureFilter", "0"},
     {"r_oledCare", "0"},
+    {"r_crt", "0"},
     {"r_renderScaleSmooth", "1"},
     {SYS_CVAR_SMP, "0"},
     {"r_showFps", "0"},
@@ -225,7 +226,6 @@ static const OptRow k_video_rows[] = {
     SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "SHADOW DETAIL:", "r_shadowQuality", k_shadow, nullptr),
     SEC_CHOICE(1, "FOG:", "r_fog", k_fog),
     SEC_CHOICE(1, "PARTICLES:", "r_particles", k_particles),
-    SEC_CHOICE(1, "OLED CARE:", "r_oledCare", k_oled_care),
     /* Tab 2: DETAIL */
     SEC_CHOICE(2, "MODEL DETAIL:", "g_weaponModels", k_weapons),
     SEC_OUTPUT(2, OPT_ROW_ANTIALIAS, "ANTIALIASING:", "r_aaMethod"),
@@ -233,6 +233,8 @@ static const OptRow k_video_rows[] = {
     SEC_CHOICE(2, "TEXTURE FILTERING:", "r_textureFilter", k_filter),
     SEC_CHOICE(2, "TEXTURE ANIMATION:", "r_texAnimInterp", k_texture_motion),
     SEC_TOGGLE(2, "N64 SCREEN BLUR:", "r_renderScaleSmooth"),
+    SEC_TOGGLE(2, "CRT SCANLINES:", "r_crt"),
+    SEC_CHOICE(2, "OLED CARE:", "r_oledCare", k_oled_care),
     SEC_TOGGLE(2, "THREADED RENDERING:", SYS_CVAR_SMP),
     /* Tab 3: HUD */
     SEC_TOGGLE(3, "SHOW FPS:", "r_showFps"),

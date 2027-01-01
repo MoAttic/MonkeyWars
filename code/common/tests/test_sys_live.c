@@ -69,6 +69,7 @@ static void test_every_cvar_owner(void) {
         {"r_fpsUnlock", SYS_LIVE_PRESENTATION},   {"r_fpsCap", SYS_LIVE_PRESENTATION},
         {"r_brightness", SYS_LIVE_GRAPHICS},      {"r_textureFilter", SYS_LIVE_GRAPHICS},
         {"r_aaMethod", SYS_LIVE_GRAPHICS},        {"r_oledCare", SYS_LIVE_GRAPHICS},
+        {"r_crt", SYS_LIVE_GRAPHICS},
         {"r_msaa", SYS_LIVE_GRAPHICS},            {"r_levelDynamicLighting", SYS_LIVE_GRAPHICS},
         {"r_weaponDynamicLighting", SYS_LIVE_GRAPHICS}, {"r_propDynamicLighting", SYS_LIVE_GRAPHICS},
         {"r_shadowQuality", SYS_LIVE_GRAPHICS},   {"r_bumpMaps", SYS_LIVE_GRAPHICS},
@@ -105,6 +106,7 @@ static void test_write_marks_domain_and_applies(void) {
         {"r_fpsUnlock", "0", SYS_LIVE_PRESENTATION}, {"r_fpsCap", "120", SYS_LIVE_PRESENTATION},
         {"r_brightness", "60", SYS_LIVE_GRAPHICS},   {"r_textureFilter", "1", SYS_LIVE_GRAPHICS},
         {"r_aaMethod", "msaa", SYS_LIVE_GRAPHICS},   {"r_oledCare", "1", SYS_LIVE_GRAPHICS},
+        {"r_crt", "1", SYS_LIVE_GRAPHICS},
         {"r_msaa", "4", SYS_LIVE_GRAPHICS},          {"r_levelDynamicLighting", "0", SYS_LIVE_GRAPHICS},
         {"r_weaponDynamicLighting", "0", SYS_LIVE_GRAPHICS}, {"r_propDynamicLighting", "0", SYS_LIVE_GRAPHICS},
         {"r_shadowQuality", "1", SYS_LIVE_GRAPHICS}, {"r_bumpMaps", "0", SYS_LIVE_GRAPHICS},
@@ -312,7 +314,7 @@ static void test_domain_lists(void) {
         }
         total += count;
     }
-    Test_Check(total == 44, "forty four cvars are owned, one field of view per seat of the contract");
+    Test_Check(total == 45, "forty five cvars are owned, one field of view per seat of the contract");
     motech_cvar_registry_destroy(registry);
 }
 

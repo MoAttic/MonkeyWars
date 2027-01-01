@@ -25,6 +25,7 @@ static const struct {
     {"r_brightness", SYS_LIVE_GRAPHICS},
     {"r_textureFilter", SYS_LIVE_GRAPHICS},
     {"r_oledCare", SYS_LIVE_GRAPHICS},
+    {"r_crt", SYS_LIVE_GRAPHICS},
     {"r_aaMethod", SYS_LIVE_GRAPHICS},
     {"r_msaa", SYS_LIVE_GRAPHICS},
     {"r_levelDynamicLighting", SYS_LIVE_GRAPHICS},

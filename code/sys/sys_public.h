@@ -264,6 +264,9 @@ bool Sys_GetWorldSmooth(void);
  * Captures hold the picture without it. Off by default. Takes with the next present. False for a value that is no mode. */
 typedef enum { SYS_OLED_CARE_OFF, SYS_OLED_CARE_GENTLE, SYS_OLED_CARE_STRONG } Sys_OledCare;
 bool Sys_SetOledCare(Sys_OledCare mode);
+/* The CRT filter of MoTech over the shown picture: the dark and bright lines of an old television. Captures hold the picture
+ * without it. Off by default. Takes with the next present. */
+void Sys_SetCrt(bool on);
 /* Whether the device shows its picture through the filters of MoTech. The OpenGL ES 2.0 device does not. */
 bool Sys_ShowFiltersSupported(void);
 /* Playback device changes: a device added, removed, or its format (including the default's) changed. The hook runs on the

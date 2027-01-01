@@ -260,6 +260,7 @@ static void live_apply(void) {
         "r_brightness",
         "r_textureFilter",
         "r_oledCare",
+        "r_crt",
         "r_aaMethod",
         "r_msaa",
         "r_levelDynamicLighting",

@@ -104,6 +104,7 @@ static const SysCvarRow table[] = {
     RANGE("r_textureFilter", START_TEXTURE_FILTER, 0, 2),
     /* The numbers of Sys_OledCare: off, gentle, strong. */
     RANGE("r_oledCare", "0", 0, 2),
+    TOGGLE("r_crt", "0"),
     CHOICE("r_msaa", "0", aa_level_choices),
     CHOICE("r_aaMethod", "0", aa_method_choices),
     CHOICE("r_renderLines", "0", render_lines_choices),

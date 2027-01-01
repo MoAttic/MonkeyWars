@@ -1453,12 +1453,26 @@ static bool live_texture_filter(void *user, int mode, char *error, size_t capaci
     return true;
 }
 
+/** Refuses a filter of the shown picture on a device that has none. */
+static bool live_filter_taken(bool on, char *error, size_t capacity) {
+    if (!on || Sys_ShowFiltersSupported())
+        return true;
+    Com_Text(error, capacity, "this device shows its picture without filters");
+    return false;
+}
+
+static bool live_crt(void *user, bool on, char *error, size_t capacity) {
+    (void)user;
+    if (!live_filter_taken(on, error, capacity))
+        return false;
+    Sys_SetCrt(on);
+    return true;
+}
+
 static bool live_oled_care(void *user, int mode, char *error, size_t capacity) {
     (void)user;
-    if (mode != SYS_OLED_CARE_OFF && !Sys_ShowFiltersSupported()) {
-        Com_Text(error, capacity, "this device shows its picture without filters");
+    if (!live_filter_taken(mode != SYS_OLED_CARE_OFF, error, capacity))
         return false;
-    }
     if (!Sys_SetOledCare((Sys_OledCare)mode)) {
         Com_Text(error, capacity, "OLED Care %d is not a mode", mode);
         return false;
@@ -1597,6 +1611,7 @@ static bool live_start(void) {
                                       .brightness = live_brightness,
                                       .texture_filter = live_texture_filter,
                                       .oled_care = live_oled_care,
+                                      .crt = live_crt,
                                       .msaa = live_msaa,
                                       .lighting = live_lighting,
                                       .fog = live_fog,
@@ -1615,6 +1630,7 @@ static bool live_start(void) {
     (void)SysLive_SetGood(&live, "r_brightness", "50");
     (void)SysLive_SetGood(&live, "r_textureFilter", "0");
     (void)SysLive_SetGood(&live, "r_oledCare", "0");
+    (void)SysLive_SetGood(&live, "r_crt", "0");
     (void)SysLive_SetGood(&live, "r_aaMethod", "0");
     (void)SysLive_SetGood(&live, "r_msaa", "0");
     (void)SysLive_SetGood(&live, "r_levelDynamicLighting", "0");

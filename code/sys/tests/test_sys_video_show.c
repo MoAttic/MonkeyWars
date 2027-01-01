@@ -11,9 +11,11 @@
 #include "sys/sys_video_show.h"
 
 #include "motech/status.h"
+#include "motech_crt.h"
 #include "sys/sys_local.h"
 #include "test_check.h"
 
+#include <math.h>
 #include <string.h>
 
 enum { OUTPUT_MOST = 320 * 320, NOTES = 32, SIDE_MOST = 96 };
@@ -147,6 +149,7 @@ static void begin(void) {
     refuse_show = false;
     now_ns = 0;
     Test_Check(Sys_SetOledCare(SYS_OLED_CARE_OFF), "the filter is off");
+    Sys_SetCrt(false);
     Sys_SetWorldSmooth(false);
     Test_Check(Sys_ShowOpen(&watched, free_texture), "the show opens");
 }
@@ -338,6 +341,58 @@ static void the_filter_moves_and_dims(void) {
 }
 
 /**
+ * Checks the lines over a white picture as large as the output, each row against the rule of
+ * MoTech.
+ *
+ * @param top First row of the picture, which may lie above the output.
+ * @param rows Output rows of one line.
+ * @param scale What the picture is dimmed by.
+ * @param what The rule.
+ */
+static void lines_over_white(int32_t top, uint32_t rows, double scale, const char *what) {
+    for (int32_t y = 0; y < output_h; ++y) {
+        double wanted = 0.0;
+        if (y >= top && y < top + output_h)
+            wanted =
+                255.0 * scale * pow(motech_crt_row_light((uint32_t)(y - top), rows, 35), 1.0 / 2.2);
+        for (uint32_t channel = 0; channel < 3; ++channel)
+            Test_Check(fabs((double)(at(output_w / 2, y) >> channel * 8u & 255u) - wanted) <= 2.0,
+                       what);
+    }
+}
+
+/**
+ * The lines of the CRT filter, alone and with OLED Care below it.
+ */
+static void the_lines_of_a_television(void) {
+    static uint32_t pixels[64 * 48], plain[OUTPUT_MOST];
+    begin();
+    set_output(64, 480);
+    SysShowTexture texture = four_views(pixels, 8, 60);
+    for (size_t i = 0; i < 8u * 60u; ++i)
+        pixels[i] = 0xffffffffu;
+    Test_Check(Sys_Show(&texture, 64, 480) && !last_show.overlay_count,
+               "no lines while the filter is off");
+    memcpy(plain, shot, sizeof plain);
+    Sys_SetCrt(true);
+    Test_Check(Sys_Show(&texture, 64, 480) && last_show.overlay_count == 1,
+               "the lines are one run of the overlay");
+    lines_over_white(0, motech_crt_rows(480, 240), 1.0, "each row keeps its share of the light");
+    Test_Check(Sys_SetOledCare(SYS_OLED_CARE_GENTLE) && Sys_Show(&texture, 64, 480) &&
+                   last_show.overlay_count == 1,
+               "both filters at once");
+    Test_Check(last_show.dest.y == -1 && last_show.brightness < 1.0f,
+               "OLED Care moves and dims the picture with its lines");
+    lines_over_white(last_show.dest.y, motech_crt_rows(480, 240), 0.95,
+                     "the lines move with the picture");
+    Test_Check(Sys_SetOledCare(SYS_OLED_CARE_OFF), "OLED Care turns off");
+    Sys_SetCrt(false);
+    Test_Check(Sys_Show(&texture, 64, 480) && !memcmp(plain, shot, sizeof plain),
+               "off again is the picture as it was");
+    end();
+}
+
+/**
  * Hard and smooth pixels.
  */
 static void the_scale_filter_follows_the_setting(void) {
@@ -386,6 +441,7 @@ int main(void) {
     one_loan_serves_every_show();
     rows_from_the_bottom();
     the_filter_moves_and_dims();
+    the_lines_of_a_television();
     the_scale_filter_follows_the_setting();
     refusals_reach_the_game();
     (void)puts("sys_video_show ok");

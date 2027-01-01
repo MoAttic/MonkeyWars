@@ -136,12 +136,12 @@ static s32 ribbon_pingpong_frame(s32 frame, s32 count) {
     return (s32)(step >= count ? period - step : step);
 }
 
-/* The playback modes that draw a random frame: one anew each authored frame, and one kept for the life of the ribbon. */
+/* The playback modes that draw a random frame: one anew each thirtieth of a second, and one kept for the life of the ribbon. */
 enum { RIBBON_RANDOM_EACH_FRAME = 4, RIBBON_RANDOM_KEPT = 5 };
 
 void Fx_AdvanceRibbonFrame(ItemMenuRenderNode *state) {
     const AnimationFrameDefinition *const definition = state->node;
-    if (Game_AuthoredFrameDue() && definition->mode == RIBBON_RANDOM_EACH_FRAME) {
+    if (definition->mode == RIBBON_RANDOM_EACH_FRAME && Game_TimerStep(&state->frameSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
         state->cachedFrame = -1;
     }
 }

@@ -175,11 +175,11 @@ static void draw_turning_counter(SharedPlayer *player, const HudCounterView *are
     if (mover->state < 2) {
         OnScreen_DrawSpriteResource(counter->picture, 0, picture.x, picture.y, picture.scaleX, picture.scaleY, 1, tint);
     } else {
-        if (Game_AuthoredFrameDue() && ++*counter->turned >= images * HUD_TURN_ROUNDS) {
+        if (mover->stepped && ++*counter->turned >= images * HUD_TURN_ROUNDS) {
             *counter->turned = 0;
             mover->state = 1;
         }
-        OnScreen_DrawSpriteTurn(counter->picture, *counter->turned, images, picture, tint);
+        OnScreen_DrawSpriteTurn(counter->picture, *counter->turned, images, mover->stepped, picture, tint);
     }
     HUD_ANCHOR_END();
 }
@@ -379,7 +379,7 @@ static void draw_kill_name(const HudPass *hud, s32 slot, f32 x, f32 y, f32 *prio
         }
         Onscrn_DrawTextF(text, left, top + scaleY * 16.0f, player->killHistoryTimers[slot], 0, 0, scaleX * 0.5f, scaleY);
     }
-    if (Game_AuthoredFrameDue()) {
+    if (player->hudMovers[9].stepped) {
         player->killHistoryTimers[slot] -= 6;
     }
     if (player->killHistoryTimers[slot] < 0) {
@@ -433,7 +433,7 @@ static void draw_still_score(const HudPass *hud, f32 x, f32 y, u32 tint) {
 static void draw_turning_score(const HudPass *hud, f32 x, f32 y, u32 tint, s32 frames) {
     SharedPlayer *const player = hud->player;
     const f32 scaleX = hud->scaleX, scaleY = hud->scaleY;
-    if (Game_AuthoredFrameDue() && ++player->scoreFrame >= frames * HUD_TURN_ROUNDS) {
+    if (player->hudMovers[9].stepped && ++player->scoreFrame >= frames * HUD_TURN_ROUNDS) {
         player->scoreFrame = 0;
         player->hudMovers[9].state = 1;
         clear_kill_history(player);
@@ -442,7 +442,7 @@ static void draw_turning_score(const HudPass *hud, f32 x, f32 y, u32 tint, s32 f
         OnScreen_DrawSpriteResource(514, 0, x, y + scaleY * 11.0f, scaleX, scaleY * 1.5f, 1, tint);
     }
     const s32 picture = hudRules()->teams != 0 ? 516 : 506;
-    OnScreen_DrawSpriteTurn(picture, player->scoreFrame, frames,
+    OnScreen_DrawSpriteTurn(picture, player->scoreFrame, frames, player->hudMovers[9].stepped,
                             (HudSpritePlace){x + hud->across * 8.0f, y + scaleY * 16.0f, scaleX, scaleY * 1.5f}, tint);
     OnScreen_SetupTextRendering();
     OnScreen_SetTextScale(1.0f, 1.0f);
@@ -1087,7 +1087,7 @@ static bool cannot_zoom(SharedPlayer *player) {
     return G_IsMonkey(player->record);
 }
 
-/* What a sight covers of the way to its target in one authored frame, and where it stands when it is fully up. */
+/* What a sight covers of the way to its target in a thirtieth of a second, and where it stands when it is fully up. */
 static constexpr f32 ZOOM_SHARE = 0.25f;
 static constexpr f32 ZOOM_FULL = 0.7f;
 
@@ -1429,7 +1429,7 @@ static void vary_animation(SharedPlayer *player) {
     if (player->actor.currentTrack.current != low) {
         Gobjinst_RequestAnimationIndex(player, low, 0);
         player->actor.currentTrack.blending = 0;
-    } else if (Game_AuthoredFrameDue() && Graphu64_RandomFloat(100.0f) < 0.4f) {
+    } else if (Game_TimerStep(&player->varySeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP)) && Graphu64_RandomFloat(100.0f) < 0.4f) {
         Gobjinst_RequestAnimationIndex(player, high, 0);
         player->actor.currentTrack.blending = 0;
     }
@@ -1482,7 +1482,7 @@ static void apply_cheats(SharedPlayer *player) {
 
 /* Wears off the force marker, a third of it at a time and at least five. */
 static void wear_marker(SharedPlayer *player) {
-    if (!Game_AuthoredFrameDue() || player->forceMarkerCounter == 0) {
+    if (!Game_TimerStep(&player->markerSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP)) || player->forceMarkerCounter == 0) {
         return;
     }
     const s32 count = player->forceMarkerCounter;
@@ -1565,7 +1565,7 @@ static void run_timed_effect(SharedPlayer *player) {
 
 /* The effect that burns ammo of the second class each frame. */
 static void run_fuelled_effect(SharedPlayer *player) {
-    if (!Game_AuthoredFrameDue()) {
+    if (!Game_TimerStep(&player->fuelSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
         return;
     }
     player->fxTime -= 1.0f;

@@ -36,7 +36,7 @@ extern void *Fx_AllocateRibbonVertices(void *vertexPool, s32 vertexCount);
 extern void Fx_ResetRibbonVertexPool(void *object);
 extern void *Fx_AllocateRibbonSegment(RibbonWorld *world, void *ribbon);
 extern void Fx_DrawBoundedParticleQuads(RibbonWorld *world);
-extern s32 g_particleQuadDisplayListState;
+extern s32 g_impactMarkLaidThisFrame;
 extern void GraphU64_PackFixedMatrix(f32 *matrix, void *packed);
 extern Box g_cameraVolumeBounds;
 extern u32 g_lightingBufferIndex;
@@ -370,7 +370,7 @@ static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
 /* Lays a mark on the floor at a place. */
 static void place_mark(float x, float y, float z)
 {
-    g_particleQuadDisplayListState = 0;
+    g_impactMarkLaidThisFrame = 0;
     Test_Check(Fx_SpawnImpactMark(&world, (CVector3){x, y, z}, (CVector3){0.0f, 1.0f, 0.0f}, R_DECAL_BULLET, ink),
                "a mark");
 }

@@ -276,6 +276,13 @@ struct SharedPlayer {
     s32 messageNext;
     CVector3 smoothVelocity; /* eased velocity the camera and body follow */
     COverlay hudMovers[15]; /* on screen movers of the player HUD */
+    /* Seconds into the running thirtieth of each thing of this player that steps thirty times a second. */
+    f32 blinkSeconds;
+    f32 varySeconds;
+    f32 markerSeconds;
+    f32 fuelSeconds;
+    f32 idleSeconds;
+    f32 overlaySeconds;
 };
 
 

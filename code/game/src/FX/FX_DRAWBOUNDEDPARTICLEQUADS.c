@@ -540,8 +540,9 @@ void Fx_UpdateEffectLists(void *owner) {
         Fx_ResetImpactEffects();
     }
     if (g_gameSession.simFrozen == 0) {
-        /* Marks age by the cartridge frame. */
-        if (Game_AuthoredFrameDue()) {
+        /* Marks age thirty times a second. */
+        static float markSeconds;
+        if (Game_TimerStep(&markSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
             R_Decals_Advance();
         }
         R_Smoke_Advance(g_frameElapsedTime / (f32)GAME_TIME_UNITS_PER_SECOND);

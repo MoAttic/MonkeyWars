@@ -208,7 +208,7 @@ struct Shared_Particle {
     s8 space; /* reference frame the particle is placed in (-8..2): Particle_ParentTransform_SharedParticleinstance picks its parent transform, Particle_BuildMatrix_SharedParticleinstance its ground clamp */
     union {
         s8 collisionNode; /* 0x1D1: skeleton node of the target a riding particle (flags 0x10000) follows */
-        s8 quiver; /* a stuck particle's (flags 0x20000) quiver strength 0..127, decaying 6 a frame */
+        s8 quiver; /* a stuck particle's (flags 0x20000) quiver strength 0..127, decaying 3 a thirtieth of a second */
     };
     u8 prim[3];
     u8 env[3];
@@ -227,6 +227,7 @@ struct Shared_Particle {
     f32 frameMoved; /* how far its last update moved frame */
     u32 frameBuild; /* g_gameFrameCounter of the frame of that update */
     u64 seenBy; /* one bit for each view that had it in sight */
+    f32 quiverSeconds; /* into the thirtieth that settles the quiver */
 };
 #if defined(__i386__)
 _Static_assert(offsetof(struct Shared_Particle, flags) == 0x5C, "particle layout");

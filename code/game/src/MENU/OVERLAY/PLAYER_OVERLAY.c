@@ -29,9 +29,9 @@ extern s32 Playerai_IsPlayerInactive(void *player);
 extern void Player_PlacePlayerForRound(SharedPlayer *player);
 extern void Match_ResetMatchControllerState(void *match);
 
-/** The share an overlay comes in or goes out by in one authored frame. */
+/** The share an overlay comes in or goes out by in a thirtieth of a second. */
 static constexpr f32 FADE_STEP = 0.4f;
-/** The authored frames a person who touches nothing stays down. */
+/** The thirtieths of a second a person who touches nothing stays down. */
 enum { IDLE_FRAMES = 76 };
 /** The lines of one kind the cartridge picks from. */
 enum { LINE_VARIANTS = 7 };
@@ -77,7 +77,7 @@ static bool idle_wait_over(SharedPlayer *player) {
     if (!Player_IsHumanSeat(player) || Playerai_IsPlayerInactive(player) == 0) {
         return false;
     }
-    player->lapTimer += Game_AuthoredFrameDue() ? 1 : 0;
+    player->lapTimer += Game_TimerStep(&player->idleSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP)) ? 1 : 0;
     return player->lapTimer >= IDLE_FRAMES;
 }
 
@@ -110,7 +110,7 @@ static bool game_is_over(void) {
     return out;
 }
 
-/** Moves the overlay on its way by one authored frame. Returns true once its last frame is over. */
+/** Moves the overlay on its way by one step, thirty a second. Returns true once its last frame is over. */
 static bool step_phase(PlayerOverlay *overlay) {
     switch (overlay->phase) {
     case PLAYER_OVERLAY_WAITS:
@@ -172,7 +172,7 @@ void PlayerOverlay_Update(GameplayCamera *camera) {
         return;
     }
     const bool over = overlay->phase < PLAYER_OVERLAY_FADES && is_over(overlay);
-    if (Game_AuthoredFrameDue() && step_phase(overlay)) {
+    if (Game_TimerStep(&overlay->player->overlaySeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP)) && step_phase(overlay)) {
         PlayerOverlay_Clear(camera);
         return;
     }

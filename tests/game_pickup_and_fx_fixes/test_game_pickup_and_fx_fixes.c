@@ -10,7 +10,7 @@
 #include "SYSTEM/FX_SPAWNIMPACTMARK.H"
 
 extern void Hud_InitializeWorldActorPools(RibbonWorld *world);
-extern s32 g_particleQuadDisplayListState;
+extern s32 g_impactMarkLaidThisFrame;
 
 enum { MARKS = 100 };
 
@@ -33,9 +33,9 @@ static bool floor_ground(const float low[3], const float high[3], MoTechLevelMes
 static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
 
 static void check_refused(CVector3 position, CVector3 normal, const char *description) {
-    g_particleQuadDisplayListState = 0;
+    g_impactMarkLaidThisFrame = 0;
     Test_Check(!Fx_SpawnImpactMark(&world, position, normal, R_DECAL_BULLET, ink), description);
-    Test_Check(g_particleQuadDisplayListState == 0 && world.recordList.count == MARKS,
+    Test_Check(g_impactMarkLaidThisFrame == 0 && world.recordList.count == MARKS,
                "a refused mark uses nothing");
 }
 
@@ -55,7 +55,7 @@ int main(void) {
         check_refused((CVector3){0.0f, bad[i], 0.0f}, up, "a position with a bad y is refused");
         check_refused((CVector3){0.0f, 0.0f, bad[i]}, up, "a position with a bad z is refused");
     }
-    g_particleQuadDisplayListState = 0;
+    g_impactMarkLaidThisFrame = 0;
     Test_Check(Fx_SpawnImpactMark(&world, at, up, R_DECAL_BULLET, ink), "a finite mark is still laid");
     return 0;
 }

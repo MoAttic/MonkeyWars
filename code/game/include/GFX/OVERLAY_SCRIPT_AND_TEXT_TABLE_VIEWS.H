@@ -22,6 +22,8 @@ struct COverlay {
     f32 rate;
     f32 fade; /* 0x34: alpha of the HUD element this mover places, 0 to 255 */
     s32 handle; /* 0x38: resource handle initialized by the mover constructor */
+    f32 seconds;  /* into the running thirtieth of a second */
+    bool stepped; /* whether the last update stepped the script */
 };
 struct OnScreenImageTableView {
     s16 count;

@@ -24,12 +24,13 @@ extern u32 g_gameFrameCounter;
 R_ImagePlay Image_PlayMoved(f32 place, f32 moved, s32 *first);
 
 /**
- * Finds the way of a counter that turns by whole images on every authored frame.
- * @param count The counter after the step of this frame, 0 or more. On an authored frame that step is in it.
+ * Finds the way of a counter that turns by whole images thirty times a second.
+ * @param count The counter after the step of this tick, 0 or more.
  * @param step Images it turns by.
+ * @param stepped Whether the counter moved in this tick.
  * @param first Receives the image as Image_PlayMoved gives it.
  * @return The clock of the play as Image_PlayMoved gives it.
  */
-R_ImagePlay Image_PlayCounted(s32 count, s32 step, s32 *first);
+R_ImagePlay Image_PlayCounted(s32 count, s32 step, bool stepped, s32 *first);
 
 #endif

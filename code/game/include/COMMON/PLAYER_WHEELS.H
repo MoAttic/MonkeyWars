@@ -57,7 +57,8 @@ typedef struct CItemMenu_t {
     CItem entries[4];
     short m_LastItemPos;
     short m_ItemAlphaFade;
-    int m_FrameCount;
+    int m_FrameCount; /* thirtieths of a second */
+    float seconds;    /* into the running thirtieth */
 } CItemMenu;
 
 #endif

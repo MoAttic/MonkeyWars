@@ -78,7 +78,7 @@ static void add_marks(const DetRun *run, Digest *digest) {
     for (int i = 0; i < 130; ++i) {
         const CVector3 at = {(f32)run->width * 0.5f - (f32)i, (f32)run->height * 0.25f, (f32)i};
         const CVector3 normal = {(f32)(i % 3), (f32)run->height, (f32)(i % 2)};
-        g_particleQuadDisplayListState = 0;
+        g_impactMarkLaidThisFrame = 0;
         Det_Int(digest, Fx_SpawnImpactMark(&world, at, normal, (R_DecalKind)(i % R_DECAL_KINDS), ink));
         /* A second mark in the same frame is refused. */
         Det_Int(digest, Fx_SpawnImpactMark(&world, at, normal, R_DECAL_BULLET, ink));

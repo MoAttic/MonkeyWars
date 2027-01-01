@@ -208,9 +208,9 @@ static void restart_life(Shared_Particle *particle) {
     particle->life = (__typeof__(particle->life))((f32)particle->lifetime * 32.0f);
 }
 
-/* The quiver settles by the cartridge frame. */
+/* The quiver settles at the cartridge pace. */
 static void settle_quiver(Shared_Particle *particle) {
-    const f32 quiver = (f32)particle->quiver - (Game_AuthoredFrameDue() ? 3.0f : 0.0f);
+    const f32 quiver = (f32)particle->quiver - (Game_TimerStep(&particle->quiverSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP)) ? 3.0f : 0.0f);
     particle->quiver = (__typeof__(particle->quiver))((quiver < 0.0f) ? 0 : (s32)quiver);
 }
 

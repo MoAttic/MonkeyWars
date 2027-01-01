@@ -209,7 +209,7 @@ static void test_particle_quads(void) {
 
     /* Past the ring's places, then a camera volume that holds nothing. */
     for (int i = 0; i <= R_DECAL_PLACES; ++i) {
-        g_particleQuadDisplayListState = 0;
+        g_impactMarkLaidThisFrame = 0;
         Test_Check(Fx_SpawnImpactMark(&world, at, up, R_DECAL_BULLET, ink), "a mark");
     }
     int live = 0;
@@ -223,9 +223,9 @@ static void test_particle_quads(void) {
 
     const CVector3 broken = {NAN, INFINITY, -INFINITY};
     const CVector3 zero = {0.0f, 0.0f, 0.0f};
-    g_particleQuadDisplayListState = 0;
+    g_impactMarkLaidThisFrame = 0;
     Test_Check(!Fx_SpawnImpactMark(&world, broken, zero, R_DECAL_BULLET, ink), "a broken place lays no mark");
-    Test_Check(g_particleQuadDisplayListState == 0, "and uses nothing");
+    Test_Check(g_impactMarkLaidThisFrame == 0, "and uses nothing");
 }
 
 static int calls;

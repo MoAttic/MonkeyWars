@@ -16,12 +16,13 @@ enum { HUD_TURN_ROUNDS = 4 };
  * Draws an icon that turns. Its pictures fade into each other where animated textures fade (r_texAnimInterp), up to the one it
  * rests on.
  * @param resourceId Resource id of the set.
- * @param turned Authored frames of the turn with the step of this frame, 0 on the authored frame that ends it.
+ * @param turned Thirtieths of the turn with the step of this tick, 0 on the tick that ends it.
+ * @param stepped Whether the turn moved in this tick.
  * @param images Pictures of the set, 1 or more.
  * @param place Where the picture goes and its scale.
  * @param rgba Tint, red in the top byte and alpha in the low byte.
  */
-void OnScreen_DrawSpriteTurn(s32 resourceId, s32 turned, s32 images, HudSpritePlace place, u32 rgba);
+void OnScreen_DrawSpriteTurn(s32 resourceId, s32 turned, s32 images, bool stepped, HudSpritePlace place, u32 rgba);
 
 /**
  * Draws one image of a set on its way through others of the set.

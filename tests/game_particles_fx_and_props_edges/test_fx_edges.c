@@ -303,15 +303,15 @@ static void test_marks(void) {
     R_Decals_Reset(floor_ground);
     for (int p = 0; p < count; ++p) {
         for (int n = 0; n < count; ++n) {
-            g_particleQuadDisplayListState = 0;
+            g_impactMarkLaidThisFrame = 0;
             const CVector3 at = positions[p], up = normals[n];
             const bool finite = isfinite(at.x) && isfinite(at.y) && isfinite(at.z) && isfinite(up.x) && isfinite(up.y) && isfinite(up.z);
             const bool laid = Fx_SpawnImpactMark(&world, at, up, R_DECAL_SCORCH, ink);
             Test_Check(finite || !laid, "no mark is laid at a place that is not finite");
-            Test_Check(g_particleQuadDisplayListState == (laid ? 1 : 0), "a refusal uses nothing");
+            Test_Check(g_impactMarkLaidThisFrame == (laid ? 1 : 0), "a refusal uses nothing");
         }
     }
-    g_particleQuadDisplayListState = 0;
+    g_impactMarkLaidThisFrame = 0;
     Test_Check(!Fx_SpawnImpactMark(&world, positions[0], normals[0], (R_DecalKind)INT_MIN, ink) &&
                    !Fx_SpawnImpactMark(&world, positions[0], normals[0], (R_DecalKind)INT_MAX, ink),
                "kinds far outside the table are refused");

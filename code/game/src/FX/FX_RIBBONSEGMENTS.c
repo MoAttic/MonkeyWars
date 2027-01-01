@@ -283,11 +283,11 @@ static f32 Fx_RibbonFrameStep(const ItemMenuRenderNode *state) {
 }
 
 /**
- * Lets a linked ribbon go of its owner after three cartridge frames with no new segment.
+ * Lets a linked ribbon go of its owner after three thirtieths of a second with no new segment.
  * @param state Ribbon effect state.
  */
 static void Fx_ReleaseIdleRibbon(ItemMenuRenderNode *state) {
-    if (!(state->flags & 8u) || !Game_AuthoredFrameDue()) {
+    if (!(state->flags & 8u) || !Game_TimerStep(&state->idleSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
         return;
     }
     if (state->retries < 3) {

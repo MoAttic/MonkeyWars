@@ -318,12 +318,12 @@ static void test_effect_inputs(void) {
 
     const CVector3 at = {0.0f, 0.0f, 0.0f};
     const CVector3 up = {0.0f, 1.0f, 0.0f};
-    g_particleQuadDisplayListState = 0;
+    g_impactMarkLaidThisFrame = 0;
     static const float ink[4] = {0.0f, 0.0f, 0.0f, 0.8f};
     Test_Check(!Fx_SpawnImpactMark(&world, at, up, (R_DecalKind)INT_MIN, ink) &&
                    !Fx_SpawnImpactMark(&world, at, up, (R_DecalKind)INT_MAX, ink),
                "a kind far off the table is refused");
-    Test_Check(g_particleQuadDisplayListState == 0, "and uses nothing");
+    Test_Check(g_impactMarkLaidThisFrame == 0, "and uses nothing");
 }
 
 static int calls;

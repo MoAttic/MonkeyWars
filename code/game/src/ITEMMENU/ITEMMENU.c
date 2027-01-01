@@ -107,8 +107,8 @@ static void advance_open_state(ToggleMenu *toggleMenu, const SharedPlayer *input
 
 void ItemMenu_UpdateToggleMenu(ToggleMenu *toggleMenu, SharedPlayer *input) {
     CItemMenu *menu = (CItemMenu *)toggleMenu;
-    /* The counters count authored frames. The buttons are read on every frame. */
-    const bool due = Game_AuthoredFrameDue();
+    /* The counters count thirtieths of a second. The buttons are read on every tick. */
+    const bool due = Game_TimerStep(&menu->seconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP));
 
     if (due) {
         menu->m_FrameCount++;

@@ -198,11 +198,11 @@ static void release_light(SharedPlayer *player, int slot) {
     }
 }
 
-/* Lights the two timer lights. They blink as the powerup runs out, more often in its last part, and a blink lasts an
- * authored frame. */
+/* Lights the two timer lights. They blink as the powerup runs out, more often in its last part, and a blink lasts a
+ * thirtieth of a second. */
 static void flicker_range_lights(SharedPlayer *player) {
     const bool blinks = player->powerupCountdown < g_playerRangeLightFirstInterval;
-    if (blinks && !Game_AuthoredFrameDue()) {
+    if (blinks && !Game_TimerStep(&player->blinkSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
         return;
     }
     s32 flicker = 1;

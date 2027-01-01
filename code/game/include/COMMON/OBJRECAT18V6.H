@@ -70,6 +70,8 @@ struct ItemMenuRenderNode {
         s32 retries;
     };
     s32 palette; /* the TEXTURE_PALETTE value its texture is drawn in */
+    f32 idleSeconds;  /* into the thirtieth that counts a linked ribbon with no new segment */
+    f32 frameSeconds; /* into the thirtieth a random frame is held */
 };
 #if defined(__i386__)
 _Static_assert(offsetof(struct ItemMenuRenderNode, first) == 0x0C, "ribbon node record");
@@ -79,7 +81,7 @@ _Static_assert(offsetof(struct ItemMenuRenderNode, phase) == 0x28, "ribbon node 
 _Static_assert(offsetof(struct ItemMenuRenderNode, tail) == 0x44, "ribbon node record");
 _Static_assert(offsetof(struct ItemMenuRenderNode, amount) == 0x4C, "ribbon node record");
 _Static_assert(offsetof(struct ItemMenuRenderNode, clearedWord) == 0x50, "ribbon node record");
-_Static_assert(sizeof(struct ItemMenuRenderNode) == 0x58, "ribbon node record");
+_Static_assert(sizeof(struct ItemMenuRenderNode) == 0x60, "ribbon node record");
 #endif
 
 struct RibbonNodeList;

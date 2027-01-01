@@ -84,7 +84,7 @@ void OnScreen_DrawStatusBar(Hud *hud, s32 which) {
     x = (s32) bar->mover.x;
     y = (s32) (bar->mover.y + (f32) offset * scale);
     OnScreen_UpdateMoverScript(&bar->mover);
-    if (bar->mover.state == 1 && Game_AuthoredFrameDue()) {
+    if (bar->mover.state == 1 && bar->mover.stepped) {
         value = bar->mover.handle;
         /* The distance is taken in 64 bits, so no count steps past the ends of its range. */
         if (value < target) {
@@ -246,8 +246,9 @@ static bool step_mover(COverlay *m, s32 bottom, s32 right) {
 }
 
 void OnScreen_UpdateMoverScript(COverlay *m) {
-    /* A script, its waits and its glides count authored frames. */
-    if (!Game_AuthoredFrameDue()) {
+    /* A script, its waits and its glides count thirtieths of a second. */
+    m->stepped = Game_TimerStep(&m->seconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP));
+    if (!m->stepped) {
         return;
     }
     const s32 bottom = g_hudReferenceViewportHeight + 96;

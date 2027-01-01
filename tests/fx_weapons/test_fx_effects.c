@@ -180,9 +180,9 @@ static void test_marks(void) {
 
     reset_world();
     R_Decals_Reset(floor_ground);
-    g_particleQuadDisplayListState = 0;
+    g_impactMarkLaidThisFrame = 0;
     Test_Check(!Fx_SpawnImpactMark(0, at, up, R_DECAL_BULLET, ink), "no world");
-    Test_Check(g_particleQuadDisplayListState == 0 && world.recordList.count == MARKS, "a refusal uses nothing");
+    Test_Check(g_impactMarkLaidThisFrame == 0 && world.recordList.count == MARKS, "a refusal uses nothing");
     Test_Check(Fx_SpawnImpactMark(&world, at, up, R_DECAL_BULLET, ink), "a mark is laid");
     Test_Check(R_Decals_Get(0, &mark) && mark.vertex_count != 0, "on the floor");
     Test_Check(world.recordList.count == MARKS - 1, "the scene is marked as holding effects");
@@ -195,7 +195,7 @@ static void test_marks(void) {
     reset_world();
     g_world.batchSlotPool.resource = &blood;
     R_Decals_Reset(floor_ground);
-    g_particleQuadDisplayListState = 0;
+    g_impactMarkLaidThisFrame = 0;
     Test_Check(!Fx_LayMark(0, at, up, R_DECAL_BLOOD, 1.0f, ink) && !Fx_LayMark(&world, at, up, R_DECAL_BLOOD, 0.0f, ink),
                "no world and no size");
     Test_Check(world.recordList.count == MARKS, "a refusal holds nothing");

@@ -73,7 +73,7 @@ static uint64_t play_round(int marks) {
 
     R_Decals_Reset(floor_ground);
     for (int i = 0; i < marks; ++i) {
-        g_particleQuadDisplayListState = 0;
+        g_impactMarkLaidThisFrame = 0;
         const CVector3 at = {(f32)i, 2.0f, 3.0f};
         Test_Check(Fx_SpawnImpactMark(&world, at, (CVector3){0, 1, 0}, R_DECAL_BULLET, ink),
                    "a mark is laid even past the ring's places");

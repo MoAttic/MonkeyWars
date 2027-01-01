@@ -1291,8 +1291,25 @@ static int uninstall_main(int argc, char **argv) {
 }
 
 /**
- * Finds the user folder: --user-dir, the portable folder, RECOMPLAUNCHER_DATA, else the standard folder. A portable start
- * also carries over what an earlier release left, as Setup does.
+ * Creates the folders of the user folder. A portable start also carries over what an earlier release left, as Setup does.
+ * A start that can do neither ends here.
+ *
+ * @param user User folder.
+ * @param unpacked Program folder of a portable start, or nullptr for any other start.
+ */
+static void prepare_user(const char *user, const char *unpacked) {
+    char error[512];
+    if (inst_user_prepare_game(user, inst_game.game_id)) {
+        Com_Text(error, sizeof error, "cannot create the user folder: %s", strerror(errno));
+        fail_user_folder(user, error);
+    }
+    if (unpacked && !inst_upgrade_carry(unpacked, user, error, sizeof error)) {
+        fail_user_folder(user, error);
+    }
+}
+
+/**
+ * Finds the user folder: --user-dir, the portable folder, RECOMPLAUNCHER_DATA, else the standard folder.
  *
  * @param options Parsed options, the portable folder may change user_dir.
  * @param base Program folder.
@@ -1319,14 +1336,7 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
     if (inst_shimmy_user_dir(options->user_dir, user, capacity, error, sizeof error)) {
         fail_user_folder(options->user_dir, error);
     }
-    if (inst_user_prepare_game(user, inst_game.game_id)) {
-        char text[512];
-        Com_Text(text, sizeof text, "cannot create the user folder: %s", strerror(errno));
-        fail_user_folder(user, text);
-    }
-    if (unpacked && !inst_upgrade_carry(base, user, error, sizeof error)) {
-        fail_user_folder(user, error);
-    }
+    prepare_user(user, unpacked ? base : nullptr);
     if (snprintf(config_dir, sizeof config_dir, "%s/config", user) >= (int)sizeof config_dir) {
         (void)fprintf(stderr, "%s: config folder path too long: %s\n", inst_game.game, user);
         return EXIT_RUNTIME;

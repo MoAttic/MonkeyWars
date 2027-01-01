@@ -577,6 +577,59 @@ static void test_odd_simulation_and_picture_rates(void)
     R_InterpDestroy(st);
 }
 
+/* What only the draw records, such as a camera, misses the ticks that no picture shows. It glides on over them, one step
+ * before the shown tick, as what every tick records does. A cut, a jump or a missed tick that a picture showed snaps. */
+static void test_unseen_ticks_keep_a_drawn_track(void)
+{
+    static const int bursts[] = {1, 3, 8, 2, 12, 1};
+    R_InterpState *st = R_InterpCreate();
+    CHECK(st != NULL);
+    float m[16];
+    R_InterpSample s;
+    int tick = 0;
+    for (size_t picture = 0; picture < sizeof bursts / sizeof bursts[0]; ++picture) {
+        for (int left = bursts[picture]; left > 0; --left) {
+            ++tick;
+            R_InterpBeginTick(st);
+            if (left > 1) {
+                R_InterpTickUnseen(st);
+            }
+        }
+        make_translation_yaw((Pose){(float)tick * 6.0f, 0.0f, 0.0f, 0.0f, 1.0f}, m);
+        R_InterpRecord(st, 0xD1u, R_INTERP_SIMPLE, 0, 1u, 0xD000u, m, R_INTERP_FLAG_NONE);
+        CHECK(R_InterpLookupAddr(st, 0xD000u, &s));
+        if (picture > 0) {
+            CHECK(!s.snapped && s.moved);
+            CHECK(fabsf(s.prev[12] - (float)(tick - 1) * 6.0f) < 1e-3f && s.curr[12] == (float)tick * 6.0f);
+        }
+    }
+
+    /* A cut on an unseen tick still holds on the shown one. */
+    R_InterpBeginTick(st);
+    R_InterpTickUnseen(st);
+    R_InterpCutOwner(st, 0xD1u);
+    R_InterpBeginTick(st);
+    R_InterpRecord(st, 0xD1u, R_INTERP_SIMPLE, 0, 1u, 0xD000u, m, R_INTERP_FLAG_NONE);
+    CHECK(R_InterpLookupAddr(st, 0xD000u, &s) && s.snapped);
+
+    /* A jump over unseen ticks is one that each step of it is too long for. */
+    R_InterpBeginTick(st);
+    R_InterpTickUnseen(st);
+    R_InterpBeginTick(st);
+    make_translation_yaw((Pose){(float)tick * 6.0f + 9000.0f, 0.0f, 0.0f, 0.0f, 1.0f}, m);
+    R_InterpRecord(st, 0xD1u, R_INTERP_SIMPLE, 0, 1u, 0xD000u, m, R_INTERP_FLAG_NONE);
+    CHECK(R_InterpLookupAddr(st, 0xD000u, &s) && s.snapped);
+
+    /* A shown tick without the thing is a gap, also with an unseen one behind it. */
+    R_InterpBeginTick(st);
+    R_InterpBeginTick(st);
+    R_InterpTickUnseen(st);
+    R_InterpBeginTick(st);
+    R_InterpRecord(st, 0xD1u, R_INTERP_SIMPLE, 0, 1u, 0xD000u, m, R_INTERP_FLAG_NONE);
+    CHECK(R_InterpLookupAddr(st, 0xD000u, &s) && s.snapped);
+    R_InterpDestroy(st);
+}
+
 int main(void)
 {
     test_non_finite_input_is_refused();
@@ -587,6 +640,7 @@ int main(void)
     test_quaternion_slerp_and_fixed_decode();
     test_samples_of_the_tick_before_survive_one_tick();
     test_catchup_leaves_the_tick_before_whole();
+    test_unseen_ticks_keep_a_drawn_track();
     test_same_tick_double_update_and_reclamation();
     test_camera_and_held_weapon_stay_locked_between_ticks();
     test_nonuniform_scale_keeps_rotating();

@@ -1315,6 +1315,7 @@ void R_ModelFrameUnseen(void) {
     pthread_mutex_lock(&lock);
     frame_unseen = true;
     pthread_mutex_unlock(&lock);
+    R_InterpGlobalTickUnseen();
 }
 
 /**

@@ -55,6 +55,10 @@ void R_InterpReset(R_InterpState *state);
 /* Advance to the next fixed simulation tick, clearing per-tick address bindings. */
 void R_InterpBeginTick(R_InterpState *state);
 
+/* Tells that no picture shows the open tick, so what only the draw records misses it. A track goes on over such ticks
+ * when it was recorded on the last shown one. Called after R_InterpBeginTick, which forgets it for the next tick. */
+void R_InterpTickUnseen(R_InterpState *state);
+
 /* Mark an engine owner (camera, player, actor, weapon) as cut/teleported/respawned so its next
  * published transform snaps (prev = curr) with zero smearing. */
 void R_InterpCutOwner(R_InterpState *state, uint64_t owner);
@@ -121,6 +125,7 @@ bool R_InterpApplyViewTurn(const float in[16], float yaw, float pitch, float out
 R_InterpState *R_InterpGlobal(void);
 void R_InterpGlobalReset(void);
 void R_InterpGlobalBeginTick(void);
+void R_InterpGlobalTickUnseen(void);
 void R_InterpGlobalCutOwner(uint64_t owner);
 void R_InterpGlobalRecord(uint64_t owner, uint32_t kind, uint32_t sub, uint64_t tag,
                           uintptr_t addr, const float curr[16], uint32_t flags);

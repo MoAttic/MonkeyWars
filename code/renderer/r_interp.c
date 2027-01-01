@@ -75,6 +75,8 @@ typedef struct {
 struct R_InterpState {
     InterpTickSnap snaps[2]; /* [tick & 1] is the current tick, the other one the tick before */
     uint64_t tick;
+    uint64_t unseen_before; /* the ticks in a row right before this one that no picture showed */
+    bool unseen;            /* no picture shows this tick */
     uint32_t bind_gen;
     size_t track_cap;
     size_t track_count;
@@ -227,6 +229,8 @@ void R_InterpReset(R_InterpState *state)
     state->active_cameras = 0;
     state->bind_gen = 1u;
     state->tick++;
+    state->unseen_before = 0;
+    state->unseen = false;
     snap_clear(&state->snaps[0]);
     snap_clear(&state->snaps[1]);
 }
@@ -283,7 +287,7 @@ static bool rehash_tracks(R_InterpState *state, size_t new_cap)
         if (!t->used) {
             continue;
         }
-        if (t->last_tick + R_INTERP_STALE_TICKS < state->tick) {
+        if (t->last_tick + R_INTERP_STALE_TICKS + state->unseen_before < state->tick) {
             continue;
         }
         size_t slot = (size_t)hash_track(t->owner, t->kind, t->sub) & mask;
@@ -346,6 +350,8 @@ void R_InterpBeginTick(R_InterpState *state)
         return;
     }
     state->tick++;
+    state->unseen_before = state->unseen ? state->unseen_before + 1u : 0u;
+    state->unseen = false;
     snap_clear(&state->snaps[state->tick & 1u]); /* it held the tick before the last one */
     state->bind_count = 0;
     state->active_cameras = 0;
@@ -362,6 +368,13 @@ void R_InterpBeginTick(R_InterpState *state)
         if (state->track_count * 10u >= state->track_cap * 5u) {
             (void)rehash_tracks(state, state->track_cap * 2u);
         }
+    }
+}
+
+void R_InterpTickUnseen(R_InterpState *state)
+{
+    if (state) {
+        state->unseen = true;
     }
 }
 
@@ -617,15 +630,26 @@ static void track_repeat(InterpTrack *track, bool cut, const float curr[16])
     track->moved = (!track->snapped && !matrices_equal(track->prev, curr)) ? 1u : 0u;
 }
 
-/* A track recorded on a later tick. It moves on from the tick before, and starts again after a gap. */
-static void track_advance(InterpTrack *track, uint64_t tick, bool cut, const float curr[16])
+/* A track recorded on a later tick. It moves on from the tick before, and starts again after a gap. What only the draw
+ * records misses the ticks that no picture showed. That is no gap: it moved evenly over them, so the tick before is the
+ * last step of that way, and a jump is judged by one step as on every other tick. */
+static void track_advance(InterpTrack *track, const R_InterpState *state, bool cut, const float curr[16])
 {
-    const bool next = track->last_tick + 1u == tick && !cut;
-    if (!next || is_teleport_jump(track->curr, curr, track->kind)) {
+    const uint64_t steps = state->tick - track->last_tick;
+    if (cut || steps > state->unseen_before + 1u) {
         track_snap(track, curr);
         return;
     }
-    memcpy(track->prev, track->curr, 16u * sizeof(float));
+    float before[16];
+    memcpy(before, track->curr, sizeof(before));
+    if (steps > 1u) {
+        R_InterpEvalMatrix(track->curr, curr, (float)(steps - 1u) / (float)steps, track->kind, before);
+    }
+    if (is_teleport_jump(before, curr, track->kind)) {
+        track_snap(track, curr);
+        return;
+    }
+    memcpy(track->prev, before, sizeof(before));
     track->snapped = 0;
     track->moved = !matrices_equal(track->prev, curr) ? 1u : 0u;
 }
@@ -669,7 +693,7 @@ static void record_track(R_InterpState *state, uint64_t owner, uint32_t kind, ui
         if (again) {
             track_repeat(track, cut, curr);
         } else {
-            track_advance(track, state->tick, cut, curr);
+            track_advance(track, state, cut, curr);
         }
     }
     if (!again && kind == R_INTERP_CAMERA_PROJ) {
@@ -1288,6 +1312,11 @@ void R_InterpGlobalReset(void)
 void R_InterpGlobalBeginTick(void)
 {
     R_InterpBeginTick(R_InterpGlobal());
+}
+
+void R_InterpGlobalTickUnseen(void)
+{
+    R_InterpTickUnseen(R_InterpGlobal());
 }
 
 void R_InterpGlobalCutOwner(uint64_t owner)

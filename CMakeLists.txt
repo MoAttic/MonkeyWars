@@ -83,7 +83,6 @@ include(cmake/gpu.cmake)
 include(cmake/deps.cmake)
 # The directory of the manifest that holds the install facts and the dump table (cmake/install.cmake reads it).
 set(RAGE_PORT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/code/sys")
-include(cmake/profile.cmake)
 include(cmake/warnings.cmake)
 set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)

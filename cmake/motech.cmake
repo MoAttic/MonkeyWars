@@ -6,18 +6,20 @@ set(MOTECH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(MOTECH_GIT_URL "https://github.com/MoAttic/MoTech.git" CACHE STRING "MoTech repository URL")
 set(MOTECH_GIT_TAG "ea22da51835450c923fd1f331f565724699dd917" CACHE STRING "Pinned MoTech commit SHA")
 
-# The engine profiler: Debug and RelWithDebInfo builds on 64 bit Linux carry it, every other build holds none of it.
+# The engine profiler: Debug and RelWithDebInfo builds on 64 bit Linux and Android carry it, every other build holds none
+# of it.
 # A fuzz build (MOTECH_FUZZ) brings counters of its own and has no profiler.
 set(RAGE_PROFILER OFF)
-if(NOT MOTECH_FUZZ AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|aarch64)$"
+if(NOT MOTECH_FUZZ AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|Android)$" AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|aarch64)$"
         AND CMAKE_SIZEOF_VOID_P EQUAL 8 AND CMAKE_BUILD_TYPE MATCHES "^(Debug|RelWithDebInfo)$")
     set(RAGE_PROFILER ON)
 endif()
 set(MOTECH_PROFILE ${RAGE_PROFILER} CACHE BOOL "" FORCE)
 # Function times come from Clang's XRay runtime, which cannot link beside AddressSanitizer: both carry the same
-# sanitizer support code. A sanitizer build keeps the zones, memory owners and counters.
+# sanitizer support code. A sanitizer build keeps the zones, memory owners and counters, as does an Android build, whose
+# Clang brings no XRay runtime for the phone.
 set(RAGE_PROFILER_XRAY OFF)
-if(RAGE_PROFILER AND CMAKE_C_COMPILER_ID STREQUAL "Clang" AND NOT RAGE_SANITIZERS)
+if(RAGE_PROFILER AND NOT ANDROID AND CMAKE_C_COMPILER_ID STREQUAL "Clang" AND NOT RAGE_SANITIZERS)
     set(RAGE_PROFILER_XRAY ON)
     add_compile_options($<$<COMPILE_LANGUAGE:C>:-fxray-instrument>) # function times of the engine and the game
 endif()

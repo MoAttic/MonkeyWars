@@ -150,7 +150,6 @@ static void fixture(void) {
     set_below("ANDROID_HOME", "sdk");
     set("ANDROID_NDK_HOME", nullptr);
     set("NATIVE_BASE", nullptr);
-    set("RAGE_PROFILE", nullptr);
     set("FETCHCONTENT_BASE_DIR", nullptr);
     set("RAGE_DEPS_OFFLINE", nullptr);
     set("RAGE_ANDROID_KEY_DIR", nullptr);
@@ -186,6 +185,9 @@ static void native_builds(void) {
     has("-DFETCHCONTENT_BASE_DIR=deps -DRAGE_DEPS_OFFLINE=ON "
         "-DFETCHCONTENT_FULLY_DISCONNECTED=ON\n");
     Test_Check(times("-DANDROID_ABI=") == 1, "only the asked ABI");
+    Test_Check(times("-DCMAKE_BUILD_TYPE=Release ") == 1, "a build without --profile is a release build");
+    Test_Check(BUILD("--native-only", "--profile", "--abis", "arm64-v8a") == 0, "a profile build");
+    has("-DCMAKE_BUILD_TYPE=RelWithDebInfo ");
     set("RAGE_DEPS_OFFLINE", "0");
     Test_Check(BUILD("--native-only", "--abis", "x86") == 0, "an online configure");
     has("-DRAGE_DEPS_OFFLINE=OFF\n");
@@ -254,9 +256,9 @@ static void bad_flags(void) {
     set("JOBS", nullptr);
     REFUSED("no build width", "--native-only");
     set("JOBS", "1");
-    set("RAGE_PROFILE", "maybe");
-    REFUSED("an unknown profile switch", "--native-only");
-    set("RAGE_PROFILE", nullptr);
+    REFUSED("a profile of a 32 bit ABI", "--native-only", "--profile", "--abis", "arm64-v8a x86");
+    REFUSED("a profile of the ABIs of a release", "--native-only", "--profile");
+    REFUSED("a release with the profiler", "--profile", "--sign", "release", "--version", "1.0.0");
     clang_says = "clang version 22.1.0";
     REFUSED("another clang", "--native-only");
     clang_says = "clang version 23.0.0";

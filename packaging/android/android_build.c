@@ -17,7 +17,8 @@
  * <checkout>/build/android NATIVE_BASE    native build trees are <NATIVE_BASE>-<abi>        default
  * $OUT/native
  *   --abis LIST    the native builds the APK carries, default "arm64-v8a armeabi-v7a x86_64 x86"
- *   RAGE_PROFILE   ON builds a Tracy capture library (OFF by default)
+ *   --profile      build with the profiler of MoTech (RelWithDebInfo). It needs --abis with 64 bit ABIs alone and never
+ *                  signs a release. A run writes its files under profile in the app's folder of the shared storage
  *   --sign MODE    debug (default, a throwaway key) or release
  *   --version V    the package version, required for release
  *   --native-only  build libmain.so, libSDL3.so, monkeywars_glow_icon.png and
@@ -55,12 +56,13 @@ typedef struct {
     const char *version;
     const char *key_dir;
     const char *jobs;
-    const char *profile;
+    bool profile;
     Mode mode;
 } Build;
 
 static const char usage[] = "usage: android_build <checkout> [--out DIR] [--abis LIST] "
-                            "[--sign debug|release] [--version V] [--native-only|--package-only]\n";
+                            "[--sign debug|release] [--version V] [--profile] "
+                            "[--native-only|--package-only]\n";
 
 static int refuse(const char *why) {
     (void)fprintf(stderr, "%s\n", why);
@@ -119,6 +121,10 @@ static int read_abis(Build *build, char *list) {
                 return BAD_USE;
             }
         }
+        if (build->profile && strstr(known[found], "64") == nullptr) {
+            (void)fprintf(stderr, "The profiler needs a 64 bit ABI: %s\n", abi);
+            return BAD_USE;
+        }
         build->abis[build->abi_count++] = known[found];
     }
     return build->abi_count > 0 ? 0 : refuse("ABIS must name at least one Android ABI");
@@ -133,6 +139,8 @@ static int check_signing(const Build *build) {
         return refuse("--sign release needs --version");
     if (strpbrk(build->version, "/ ") != nullptr)
         return refuse("--version must be a plain version string");
+    if (release && build->profile)
+        return refuse("--profile builds no release");
     return 0;
 }
 
@@ -147,6 +155,11 @@ static int read_options(Build *build, int argc, char **argv, char *abi_list, siz
             if (build->mode != MODE_FULL)
                 return refuse(usage);
             build->mode = native ? MODE_NATIVE : MODE_PACKAGE;
+            i++;
+            continue;
+        }
+        if (strcmp(argv[i], "--profile") == 0) {
+            build->profile = true;
             i++;
             continue;
         }
@@ -271,14 +284,12 @@ static bool read_line(const char *path, char line[PATH_ROOM]) {
 }
 
 static bool configure(const Build *build, const char *abi, const char *tree) {
-    char profile[64];
     char toolchain[PATH_ROOM];
     char ndk[PATH_ROOM];
     char llvm[PATH_ROOM];
     char target[64];
     char deps[PATH_ROOM];
     const char *shared = setting("FETCHCONTENT_BASE_DIR", "");
-    PATH_OF(profile, "-DRAGE_PROFILE=%s", build->profile);
     PATH_OF(toolchain, "-DCMAKE_TOOLCHAIN_FILE=%s/cmake/toolchains/android-ndk.cmake", build->root);
     PATH_OF(ndk, "-DANDROID_NDK=%s", build->ndk);
     PATH_OF(llvm, "-DRAGE_LLVM_BIN_DIR=%s", build->llvm);
@@ -291,12 +302,12 @@ static bool configure(const Build *build, const char *abi, const char *tree) {
                            (char *)tree,
                            (char *)"-G",
                            (char *)"Ninja",
-                           (char *)"-DCMAKE_BUILD_TYPE=Release",
+                           build->profile ? (char *)"-DCMAKE_BUILD_TYPE=RelWithDebInfo"
+                                          : (char *)"-DCMAKE_BUILD_TYPE=Release",
                            (char *)"-DBUILD_TESTING=OFF",
                            (char *)"-DRAGE_ANDROID=ON",
                            (char *)"-DRAGE_LINKER=lld",
                            (char *)"-DRAGE_THIN_LTO=ON",
-                           profile,
                            toolchain,
                            ndk,
                            llvm,
@@ -469,16 +480,13 @@ static int package(const Build *build) {
     return EXIT_SUCCESS;
 }
 
-/** Reads the settings of the environment: the build width, the profile and the native build trees. */
+/** Reads the settings of the environment: the build width and the native build trees. */
 static int read_settings(Build *build) {
     if (build->mode != MODE_PACKAGE) {
         build->jobs = setting("JOBS", nullptr);
         if (build->jobs == nullptr)
             return refuse("JOBS is unset: set JOBS to the build width every build here takes");
     }
-    build->profile = setting("RAGE_PROFILE", "OFF");
-    if (strcmp(build->profile, "ON") != 0 && strcmp(build->profile, "OFF") != 0)
-        return refuse("RAGE_PROFILE must be ON or OFF");
     const char *base = setting("NATIVE_BASE", nullptr);
     if (base != nullptr)
         PATH_OF(build->native, "%s", base);

@@ -28,6 +28,9 @@ takes `--version` and the key folder in `RAGE_ANDROID_KEY_DIR`, and writes
 `MonkeyWars-<version>-android-universal.apk`. The output folder is `build/android` unless
 `--out` names another.
 
+`--profile --abis arm64-v8a` builds the APK with the profiler of MoTech. `tools/android/phone.sh profile SECONDS` starts it on
+the phone, pulls `spans.jsonl` and `metrics.txt`, and fails when the run breaks the frame or render budget.
+
 Install the APK on the selected test device.
 
 ```sh

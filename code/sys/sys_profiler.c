@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_system.h>
 #include <SDL3/SDL_time.h>
 #include <stdio.h>
 
@@ -12,6 +13,8 @@
 
 /* One 60 Hz frame. */
 static const uint64_t FRAME_BUDGET_NS = 16666667u;
+/* The frames of trace.json, a minute of them at 60 Hz. */
+static const uint64_t TRACE_FRAMES = 3600;
 enum { THREADS = MOTECH_PROFILER_THREADS_MAX, SPANS = 1 << 14, ALLOCATIONS = 1 << 20, PATH_CAP = 4096 };
 
 static MoTechProfiler *profiler;
@@ -32,6 +35,13 @@ int Sys_ProfilerStart(const char *user_dir, const char *base_dir, const char *ve
         (void)fprintf(stderr, "profiler: no clock: %s\n", SDL_GetError());
         return MOTECH_ERR_IO;
     }
+#ifdef SDL_PLATFORM_ANDROID
+    user_dir = SDL_GetAndroidExternalStoragePath();
+    if (!user_dir) {
+        (void)fprintf(stderr, "profiler: no shared storage: %s\n", SDL_GetError());
+        return MOTECH_ERR_IO;
+    }
+#endif
     /* A run needs a folder of its own, so it takes its start time in nanoseconds as its name. */
     char folder[PATH_CAP];
     const int length = snprintf(folder, sizeof folder, "%s/profile/%lld", user_dir, (long long)now);
@@ -60,7 +70,7 @@ int Sys_ProfilerStart(const char *user_dir, const char *base_dir, const char *ve
                                          .spans = SPANS,
                                          .allocations = ALLOCATIONS,
                                          .trace_first = 0,
-                                         .trace_frames = 0};
+                                         .trace_frames = TRACE_FRAMES};
     int status = motech_profiler_create(&config, &profiler);
     if (status != MOTECH_OK) {
         (void)fprintf(stderr, "profiler: the run did not start: %s\n", motech_status_name(status));

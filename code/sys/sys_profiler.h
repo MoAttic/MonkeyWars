@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The engine profiler of Debug and RelWithDebInfo builds. A run writes its spans and metrics into a new folder
- * under <user dir>/profile. Without MOTECH_PROFILE both calls are empty, so a release holds none of the profiler.
+ * under <user dir>/profile, and on Android under profile in the app's folder of the shared storage, which adb reads. Without MOTECH_PROFILE both calls are empty, so a release holds none of the profiler.
  */
 #ifndef SYS_PROFILER_H
 #define SYS_PROFILER_H

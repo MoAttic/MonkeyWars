@@ -2,7 +2,8 @@
 /* What a load does to the pictures after it. The frame loop, the clock of the engine (sys/sys_play_clock.h) and the MoTech
  * engine are the real ones, and the display, the time and the game are faked. A tick loads for a while and starts a camera,
  * as a flyover and the arena bay of a menu do. The camera must then run at the speed of the pictures from the first one on.
- * A picture that is slow and loads nothing is still caught up. */
+ * A picture that is slow and loads nothing is still caught up, except a hitch of a menu, which is left out so that what a
+ * click starts behind it is seen from its first step. */
 #include "motech/engine.h"
 #include "motech/plugin.h"
 #include "motech/status.h"
@@ -22,6 +23,7 @@ static struct {
     uint64_t now_ns;
     uint64_t stall_ns;   /* what the stalled tick takes */
     bool loads;          /* it takes that for a load */
+    bool menu;           /* every picture is a menu */
     unsigned cap;        /* pictures a second, 0 for no cap */
     unsigned ticks;      /* run so far */
     unsigned pictures;   /* shown since the stalled one */
@@ -140,6 +142,8 @@ static void picture(int interpolated) {
     (void)interpolated;
     const unsigned ticks = s.ticks - s.before;
     s.before = s.ticks;
+    if (s.menu)
+        Sys_PlayClockMenu();
     if (s.stalled) {
         s.stalled = false;
         s.stalled_at = s.now_ns;
@@ -158,9 +162,9 @@ static void picture(int interpolated) {
 }
 
 /* Runs the loop past one stalled tick and for half a second more. */
-static void run(unsigned cap, unsigned stall_ms, bool loads) {
+static void run(unsigned cap, unsigned stall_ms, bool loads, bool menu) {
     const uint64_t start = s.now_ns != 0 ? s.now_ns : UINT64_C(5000000000);
-    s = (typeof(s)){.now_ns = start, .stall_ns = stall_ms * UINT64_C(1000000), .loads = loads, .cap = cap};
+    s = (typeof(s)){.now_ns = start, .stall_ns = stall_ms * UINT64_C(1000000), .loads = loads, .menu = menu, .cap = cap};
     s.wanted = cap != 0 ? cap / 2u : 500000000u / UNCAPPED_WORK_NS;
     const MoTechEngineConfig config = {.table = TABLE_HEADER(MoTechEngineConfig),
                                        .tick_rate = {.ticks = TICK_HZ, .period_ns = MOTECH_NS_PER_SECOND},
@@ -182,8 +186,8 @@ static void run(unsigned cap, unsigned stall_ms, bool loads) {
     Sys_FrameHooksSet(nullptr);
     motech_engine_shutdown(engine);
     motech_engine_destroy(engine);
-    (void)printf("%4u Hz, %4u ms %s: %u ticks in the next picture, at most %u, %u in the half second after\n", cap, stall_ms,
-                 loads ? "load" : "slow", s.first, s.most, s.after);
+    (void)printf("%4u Hz, %4u ms %s%s: %u ticks in the next picture, at most %u, %u in the half second after\n", cap, stall_ms,
+                 loads ? "load" : "slow", menu ? " menu" : "", s.first, s.most, s.after);
 }
 
 int main(void) {
@@ -191,15 +195,25 @@ int main(void) {
     const unsigned half_second = TICK_HZ / 2;
     for (size_t c = 0; c < sizeof caps / sizeof *caps; ++c) {
         for (size_t l = 0; l < sizeof loads_ms / sizeof *loads_ms; ++l) {
-            run(caps[c], loads_ms[l], true);
+            run(caps[c], loads_ms[l], true, false);
             Test_Check(s.first <= 1, "the picture after a load runs no tick of the load");
             Test_Check(s.most <= 1, "no later picture catches the load up");
             Test_Check(s.after + 1 >= half_second && s.after <= half_second + 1, "the half second after a load is as long as any");
         }
     }
-    run(60, 50, false);
+    run(60, 50, false, false);
     Test_Check(s.first >= 3, "a slow picture that loads nothing is caught up");
-    run(60, 1000, false);
+    run(60, 1000, false, false);
     Test_Check(s.first == TICKS_MAX, "up to the most ticks of one picture");
+    static const unsigned hitches_ms[] = {67, 83, 100, 133, 1000};
+    for (size_t c = 0; c < sizeof caps / sizeof *caps; ++c) {
+        for (size_t h = 0; h < sizeof hitches_ms / sizeof *hitches_ms; ++h) {
+            run(caps[c], hitches_ms[h], false, true);
+            Test_Check(s.first <= 1, "the picture after a hitch of a menu runs no tick of the hitch");
+            Test_Check(s.most <= 1, "no later picture of the menu catches the hitch up");
+        }
+    }
+    run(60, 40, false, true);
+    Test_Check(s.first >= 2, "a menu that is merely slow is caught up");
     return 0;
 }

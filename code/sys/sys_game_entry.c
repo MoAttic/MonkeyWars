@@ -2941,6 +2941,8 @@ static void frame_picture(int interpolated) {
     (void)interpolated;
     uint32_t still = 0;
     note_loads();
+    if (UI_ScreenTop(UI_LAYER_MENU) >= 0 && !Runner_MatchInPlay())
+        Sys_PlayClockMenu();
     RageRunner_Picture();
     if (RageRunner_TakeShot(&still) != 0)
         (void)CL_CaptureMenu(still); /* a refusal is named there, and the scenario goes on */

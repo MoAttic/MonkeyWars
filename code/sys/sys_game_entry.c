@@ -400,11 +400,20 @@ static void extract_span(float to) {
     extract_start.to = to;
 }
 
+/* Gives a screen that was opened again the menu font it showed before, with no second pause. */
+static void extract_keep_font(void) {
+    const MoTechExtractTheme theme = sys_extract_theme();
+    if (motech_extract_screen_fonts_ready(&extract_start.screen, &theme) != MOTECH_OK ||
+        motech_extract_screen_advance(&extract_start.screen, MOTECH_EXTRACT_PAUSE_SECONDS) != MOTECH_OK)
+        (void)fprintf(stderr, "%s: the extraction screen did not keep its font\n", inst_game.game);
+}
+
 /* Opens the screen for a run over that many ROMs of the game and of example mods. The list keeps a place for each, at most
  * one for every edition of the game, and one place for a run that has none. The first report of the run draws it, so its
  * first picture has text. A screen that shows the look for the ROMs already goes on: no row stands on it yet. */
 static void extract_open(size_t roms, size_t mods) {
     const bool goes_on = extract_start.open;
+    const bool swapped = goes_on && extract_start.screen.phase == MOTECH_EXTRACT_ROMS;
     const float filled = goes_on ? extract_start.screen.fraction : 0.0f;
     extract_start = (StartupExtract){.began_ns = goes_on ? extract_start.began_ns : Sys_Nanoseconds()};
     const MoTechExtractSounds sounds = {.whoosh = extract_whoosh};
@@ -416,6 +425,8 @@ static void extract_open(size_t roms, size_t mods) {
         (void)fprintf(stderr, "%s: the extraction screen did not start\n", inst_game.game);
         return;
     }
+    if (swapped)
+        extract_keep_font();
     extract_start.open = true;
     extract_start.from = filled;
     extract_start.to = filled + (SYS_EXTRACT_PREWARM_FROM - filled) * share;

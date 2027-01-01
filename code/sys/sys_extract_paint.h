@@ -147,10 +147,10 @@ static inline SysExtractField sys_extract_check_field(void) {
     return (SysExtractField){
         .texels = motech_font_atlas(),
         .pitch = MOTECH_FONT_ATLAS_W,
-        .x = (uint32_t)roundf(quad.u0 * wide),
-        .y = (uint32_t)roundf(quad.v0 * high),
-        .w = (uint32_t)roundf((quad.u1 - quad.u0) * wide),
-        .h = (uint32_t)roundf((quad.v1 - quad.v0) * high),
+        .x = (uint32_t)(roundf(quad.u0 * wide)),
+        .y = (uint32_t)(roundf(quad.v0 * high)),
+        .w = (uint32_t)(roundf((quad.u1 - quad.u0) * wide)),
+        .h = (uint32_t)(roundf((quad.v1 - quad.v0) * high)),
         .spread = (float)MOTECH_FONT_SDF_SPREAD,
     };
 }
@@ -163,8 +163,8 @@ static inline void sys_extract_check_size(const MoTechExtractFrame *frame, uint3
         if (!frame->lines[i].checked ||
             motech_font_check((MoTechFontPen){.size = frame->lines[i].size}, &quad) != MOTECH_OK)
             continue;
-        *width = (uint32_t)fminf(fmaxf(ceilf(quad.x1 - quad.x0), 1.0f), (float)SYS_EXTRACT_CHECK_MAX);
-        *height = (uint32_t)fminf(fmaxf(ceilf(quad.y1 - quad.y0), 1.0f), (float)SYS_EXTRACT_CHECK_MAX);
+        *width = (uint32_t)(fminf(fmaxf(ceilf(quad.x1 - quad.x0), 1.0f), (float)SYS_EXTRACT_CHECK_MAX));
+        *height = (uint32_t)(fminf(fmaxf(ceilf(quad.y1 - quad.y0), 1.0f), (float)SYS_EXTRACT_CHECK_MAX));
         return;
     }
 }

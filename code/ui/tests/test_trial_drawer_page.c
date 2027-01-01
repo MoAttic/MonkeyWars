@@ -193,7 +193,7 @@ static void check_away(const Page *page, const struct Map *map) {
     Test_Check(first < 0 && arenas_of(page) == 0 && said_of(page).count == 0, "the drawer is not on the page");
     Test_Check(box_of(page, MWUI_BUTTON, TRIALS_ID_DRAWER) == nullptr, "nothing covers a stage");
     Test_Check((box_of(page, MWUI_BUTTON, TRIALS_ID_CONSOLE) != nullptr) == (TrialDrawer_Glide() > 0.0f), "but the left console while the map stands aside");
-    const MwuiRect edge = cells_at(page, (MwuiCells){TRIAL_DRAWER_REST, 2, 27, 217}, MWUI_HOLD_RIGHT);
+    const MwuiRect edge = cells_at(page, (MwuiCells){(float)TRIAL_DRAWER_REST, 2, 27, 217}, MWUI_HOLD_RIGHT);
     const MwuiBox *chosen = box_of(page, MWUI_BUTTON, page->focus);
     Test_Check(same(around(page, UI_ART_CONSOLE_PLAIN_RIGHT), edge), "its edge closes the page");
     Test_Check(chosen != nullptr && chosen->rect.x1 <= edge.x0 + 1.0f, "and the chosen stage stands clear of it");

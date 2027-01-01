@@ -94,7 +94,7 @@ void TrialDrawer_Clear(float right) {
 /** Aims the map. The drawer is held to the right and the map to the middle, so a wide window has more room between the two. */
 static void aim_map(void) {
     const float wider = 0.5f * (TrialDrawer_Columns() - (float)MWUI_PAGE_COLUMNS);
-    const float edge = s_drawer.out ? TRIAL_DRAWER_LEFT - TRIAL_DRAWER_CLEAR : TRIAL_DRAWER_REST;
+    const float edge = s_drawer.out ? TRIAL_DRAWER_LEFT - TRIAL_DRAWER_CLEAR : (float)TRIAL_DRAWER_REST;
     s_drawer.map.aim = fmaxf(s_drawer.right - edge - wider, 0.0f);
 }
 

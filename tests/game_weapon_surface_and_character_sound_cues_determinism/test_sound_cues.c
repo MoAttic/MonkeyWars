@@ -874,7 +874,7 @@ static uint64_t movement_run(int kind, int rate, s32 slot) {
         }
     }
     Test_Check((s_count > 0) == (slot != SILENT_STEP_SLOT) && s_count < rate * SECONDS / 4,
-               "movement cues keep their own cadence, not the tick rate");
+               "a movement sounds now and then, unless the character has no step sound");
     return log_digest();
 }
 
@@ -900,8 +900,13 @@ static void determinism_matrix(void) {
     for (int run = 0; run < 2; run++) {
         fresh_run(fills[run]);
         for (int kind = 0; kind < KINDS; kind++) {
+            int cues = 0;
             for (int rate = 0; rate < RATES; rate++) {
                 digest[run][kind][rate] = movement_run(kind, TICK_RATES[rate], 3);
+                if (rate == 0) {
+                    cues = s_count;
+                }
+                Test_Check(s_count == cues, "movement cues keep their own cadence, not the tick rate");
             }
         }
         other[run] = movement_run(0, TICK_RATES[1], SILENT_STEP_SLOT);

@@ -5,7 +5,7 @@
  * the start records. No ROM is ever changed. usage: test_add_content_host FIXTURES WORK_DIR
  */
 #include <errno.h>
-#include <time.h>
+#include <threads.h>
 
 #include "content_disk.h"
 #include "moa_example_mods.h"
@@ -32,10 +32,10 @@ MoaModsStatus stub_moa_mods_install(const MoaModsFolders *folders, MoaModsScan *
     const MoaModsProgress at = {.rom = rom, .activity = MOA_MODS_UNPACKING, .file = "a.glb", .done = 1, .total = 2, .fraction = 0.5f};
     char folder[INST_PATH];
     Test_Check(scan->count == 1 && !strcmp(rom->serial, "NUS-NTUP-EUR"), "one pack is asked for, by its serial");
-    while (s_mod == MOD_WAITS) {
-        if (!progress(&at, context))
-            return MOA_MODS_STOPPED;
-        (void)nanosleep(&(struct timespec){.tv_nsec = 1000000}, nullptr);
+    if (s_mod == MOD_WAITS) {
+        while (progress(&at, context))
+            thrd_yield();
+        return MOA_MODS_STOPPED;
     }
     if (s_mod == MOD_FULL) {
         errno = ENOSPC;

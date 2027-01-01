@@ -5,18 +5,11 @@
  * leaves nothing. usage: test_add_content_real WORK_DIR
  */
 #include <stdio.h>
-#include <time.h>
 
 #include "content_disk.h"
 #include "packaging/native/inst_content.h"
 
 enum { SKIPPED = 77 };
-
-static double now(void) {
-    struct timespec at = {0};
-    (void)clock_gettime(CLOCK_MONOTONIC, &at);
-    return (double)at.tv_sec + 1e-9 * (double)at.tv_nsec;
-}
 
 /** Marks the ROM and has it read. */
 static MoTechInstaller *read_rom(const InstContent *content, const char *rom) {
@@ -35,19 +28,13 @@ static MoTechRomState state_of(const MoTechInstaller *installer) {
     return at.state;
 }
 
-/** Installs and measures the longest step, which a frame of the game waits for. */
+/** Installs one step at a time, as the frames of the game do. */
 static void install(MoTechInstaller *installer) {
-    double longest = 0.0;
     size_t steps = 0;
-    const double began = now();
     press_first_button(installer);
-    for (; motech_installer_busy(installer); ++steps) {
-        const double start = now();
+    for (; motech_installer_busy(installer); ++steps)
         Test_Check(motech_installer_step(installer) == MOTECH_OK, "a step");
-        const double took = now() - start;
-        longest = took > longest ? took : longest;
-    }
-    (void)printf("installed in %.1f s and %zu steps, the longest %.1f ms\n", now() - began, steps, 1e3 * longest);
+    (void)printf("installed in %zu steps\n", steps);
 }
 
 int main(int argc, char **argv) {
@@ -67,9 +54,7 @@ int main(int argc, char **argv) {
     press_first_button(installer);
     for (int i = 0; i < STEPS_BEFORE_CANCEL && motech_installer_busy(installer); ++i)
         Test_Check(motech_installer_step(installer) == MOTECH_OK, "a step");
-    const double cancelled = now();
     motech_installer_destroy(installer);
-    (void)printf("cancelled in %.2f s\n", now() - cancelled);
 
     installer = read_rom(content, rom);
     Test_Check(state_of(installer) == MOTECH_ROM_NEW, "a cancel leaves it new");

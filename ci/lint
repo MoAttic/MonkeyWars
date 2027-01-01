@@ -11,9 +11,10 @@ cd "$(dirname -- "$0")/.."
 sh tools/ci/n64_gate.sh
 . tools/ci/require-llvm.sh
 
-build=${CI_BUILD_DIR:-build/ci}
+# tools/ci/ci.sh names its own full tree. Alone, the tree holds these tools and the guard and configures no game.
+build=${CI_BUILD_DIR:-build/lint}
 jobs=${JOBS:-2}
-[ -f "$build/CMakeCache.txt" ] || cmake --preset linux-x86_64-release -B "$build" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+[ -f "$build/CMakeCache.txt" ] || cmake --preset linux-x86_64-release -B "$build" -DRAGE_LINT_TREE=ON
 cmake --build "$build" --parallel "$jobs" --target format_check layer_audit runtime_overlay_lint fatal_lint \
     requirements_check motech_guard
 "$build/requirements_check" .

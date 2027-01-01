@@ -48,6 +48,11 @@ set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
 FetchContent_MakeAvailable(MoTech)
 unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
+if(RAGE_LINT_TREE)
+    unset(CMAKE_COMPILE_WARNING_AS_ERROR)
+    motech_enable_guardrails(CONFIG "${PROJECT_SOURCE_DIR}/tools/motech_guard.cfg")
+    return()
+endif()
 # The UDP network plugin is its own project inside the engine source and builds against the engine's motech_net.
 add_subdirectory("${motech_SOURCE_DIR}/plugins/netudp" "${CMAKE_BINARY_DIR}/_deps/motech_netudp-build" EXCLUDE_FROM_ALL)
 # The achievement service that code/sys/sys_game_entry.c opens. No other unit of the game knows it.

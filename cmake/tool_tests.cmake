@@ -9,8 +9,8 @@ rage_host_tool(RAGE_PAK_FIXTURE pak_fixture tools/pak_fixture.c "${CMAKE_CURRENT
     "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_cpak.c" "${CMAKE_CURRENT_SOURCE_DIR}/code/input/in_pakfmt.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/code/qcommon/com_badge_seed.c")
 
-# The host tools and their tests check results with the headers of code/.
-include_directories("${CMAKE_CURRENT_SOURCE_DIR}/code")
+# rage_git_tool and the audit tools of ci/lint.
+include(cmake/lint_tools.cmake)
 # Every test a CMake file declares carries a gate label.
 if(UNIX)
     add_executable(test_test_labels cmake/test_test_labels.c)
@@ -45,35 +45,16 @@ if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     target_sources(test_deb_record PRIVATE code/qcommon/com_json.c)
     target_link_libraries(test_deb_record PRIVATE Threads::Threads m)
 endif()
-# rage_git_tool(<name> <folder> <test name> [test args...]): the tool <folder>/<name>.c and its test
-# <folder>/test_<name>.c, which holds the tool's source and answers for git.
-function(rage_git_tool name folder test)
-    add_executable(${name} ${folder}/${name}.c cmake/tools/host_run.c)
-    add_executable(test_${name} ${folder}/test_${name}.c)
-    target_include_directories(test_${name} PRIVATE tests)
-    foreach(target ${name} test_${name})
-        target_include_directories(${target} PRIVATE cmake/tools)
-        target_compile_definitions(${target} PRIVATE _XOPEN_SOURCE=700)
-        target_link_libraries(${target} PRIVATE rage_options)
-    endforeach()
-    add_test(NAME ${test} COMMAND test_${name} "${CMAKE_CURRENT_BINARY_DIR}/${name}-test" ${ARGN})
-    set_tests_properties(${test} PROPERTIES LABELS unit)
-endfunction()
 # The capture scene rules, run by hand, and the lints and gates of tools/ci/ci.sh and tools/ci/check.sh.
 if(UNIX AND NOT CMAKE_CROSSCOMPILING)
     rage_git_tool(scene_map tools/capture capture_scene_map "${CMAKE_CURRENT_SOURCE_DIR}")
     rage_git_tool(native_module_lint tools/ci ci_native_module_lint)
     rage_git_tool(modoc_lint tools/ci ci_modoc_lint)
-    rage_git_tool(runtime_overlay_lint tools/ci ci_runtime_overlay_lint "${CMAKE_CURRENT_SOURCE_DIR}")
-    rage_git_tool(fatal_lint tools/ci ci_fatal_lint)
-    rage_git_tool(layer_audit tools/ci ci_layer_audit)
     rage_git_tool(tidy_gate tools/ci ci_tidy_gate)
     rage_git_tool(commit_msg tools/ci ci_commit_msg)
     # Run by the check-gpu target of code/renderer/tests.
     rage_git_tool(gpu_check tools/ci ci_gpu_check)
     rage_git_tool(unit_duration_gate tools/ci ci_unit_duration_gate)
-    rage_git_tool(format_check tools/ci ci_format_check)
-    rage_git_tool(requirements_check tools/ci ci_requirements)
     # The release and packaging tools of the workflows, and the capture commands run by hand.
     rage_git_tool(android_apk tools/ci ci_android_apk "${CMAKE_CURRENT_SOURCE_DIR}")
     rage_git_tool(android_signing tools/ci ci_android_signing)

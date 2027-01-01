@@ -406,7 +406,8 @@ static bool has_coin(int item) {
 static bool turns_there(const Glass *glass, int item, MwuiCells at) {
     const float open = fold_open();
     const bool whole = at.x >= glass->left && at.x + at.w <= glass->right;
-    if (!whole || !award_turns(open) || s_page.turning_count == HONORS_ITEMS_MOST || has_coin(item)) {
+    const bool turns = whole && award_turns(open), room = s_page.turning_count < HONORS_ITEMS_MOST && !has_coin(item);
+    if (!turns || !room) {
         return false;
     }
     s_page.turning[s_page.turning_count++] =

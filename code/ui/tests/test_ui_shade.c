@@ -91,10 +91,10 @@ static void check_tab(void) {
     free(lit);
 }
 
-/** Tells whether a texel has a solid one within two texels, as the soft edge of a crisp shape does and a halo does not. */
+/** Tells whether a texel has a solid one within six texels, as the edge and the sharp corners of a crisp shape do and a halo does not. */
 static bool hugs_solid(const uint8_t *rgba, int w, int h, int x, int y) {
-    for (int row = y - 2; row <= y + 2; row++)
-        for (int column = x - 2; column <= x + 2; column++)
+    for (int row = y - 6; row <= y + 6; row++)
+        for (int column = x - 6; column <= x + 6; column++)
             if (row >= 0 && row < h && column >= 0 && column < w && rgba[4 * (row * w + column) + 3] == 255)
                 return true;
     return false;

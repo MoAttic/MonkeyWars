@@ -73,19 +73,16 @@ static constexpr TabShape k_down = {.columns = UI_SHADE_TAB_WIDE + UI_SHADE_TAB_
 static constexpr float UPRIGHT_ARROW = 6.0f;
 /** How black the shadow is at the edge of the tab, and how much of its light a scanline takes. */
 static constexpr float SHADOW = 0.4f, SCANLINE = 0.2f;
-/** The strongest alpha of the glow on the tab around a lit arrow and of the glow on the glass, and how far the first reaches. */
-static constexpr float GLOW_TAB = 0.55f, GLOW_GLASS = 0.4f, GLOW_REACH = 3.5f;
 
 /** A colour with parts from 0 to 255. */
 typedef struct Colour {
     float r, g, b;
 } Colour;
 
-/** The steel at the top and at the foot of the tab, its bevel in the light and in the shade, the groove, the arrow and its light. */
+/** The steel at the top and at the foot of the tab, its bevel in the light and in the shade, the groove, the arrow and the lit one. */
 static constexpr Colour STEEL_TOP = {84.0f, 86.0f, 87.0f}, STEEL_FOOT = {54.0f, 56.0f, 58.0f}, BEVEL_LIT = {164.0f, 162.0f, 156.0f},
                         BEVEL_DARK = {24.0f, 24.0f, 25.0f}, GROOVE = {38.0f, 25.0f, 14.0f}, ARROW_TOP = {170.0f, 116.0f, 50.0f},
-                        ARROW_FOOT = {128.0f, 86.0f, 38.0f}, LIT_TOP = {255.0f, 212.0f, 104.0f}, LIT_FOOT = {255.0f, 168.0f, 56.0f},
-                        GLOW = {255.0f, 150.0f, 36.0f};
+                        ARROW_FOOT = {128.0f, 86.0f, 38.0f}, LIT_TOP = {255.0f, 212.0f, 104.0f}, LIT_FOOT = {255.0f, 168.0f, 56.0f};
 
 /** Goes a share of the way from one colour to another. */
 static Colour mix(Colour from, Colour to, float share) {
@@ -166,21 +163,14 @@ static void draw_tab_at(uint8_t *texel, const TabShape *tab, float x, float y) {
 }
 
 /**
- * Draws a point of the light of a tab: the bright arrow, its glow on the steel and the glow on the glass.
+ * Draws a point of the light of a tab: the bright arrow alone, with an edge one texel wide and no scanline.
  * @param texel Receives the texel.
  * @param tab The shape of the tab.
  * @param x Cells from the edge under the steel.
  * @param y Cells from the top of the tab.
  */
 static void draw_light_at(uint8_t *texel, const TabShape *tab, float x, float y) {
-    const float edge = tab_edge(tab, x, y), arrow = arrow_edge(tab, x, y), on = inside(edge);
-    const float near = unit(1.0f - fmaxf(arrow, 0.0f) / GLOW_REACH), out = unit(1.0f - fmaxf(edge, 0.0f) / TAB_FADE);
-    /* The glass glows beside the arrow and not along the whole tab. */
-    const float beside = unit(1.4f - fabsf(y - 0.5f * TAB_HIGH) / (0.5f * TAB_HIGH));
-    const float glow = on * GLOW_TAB * near * near + (1.0f - on) * GLOW_GLASS * out * out * beside;
-    const float lit = inside(arrow), alpha = lit + (1.0f - lit) * glow;
-    const Colour colour = mix(LIT_TOP, LIT_FOOT, unit(y / TAB_HIGH));
-    put(texel, mix(GLOW, colour, alpha > 0.0f ? lit / alpha : 0.0f), scanline(y), alpha);
+    put(texel, mix(LIT_TOP, LIT_FOOT, unit(y / TAB_HIGH)), 1.0f, inside(arrow_edge(tab, x, y) * (float)TAB_TEXELS));
 }
 
 /**
@@ -256,7 +246,7 @@ static int compose_portrait(uint8_t **rgba) {
 
 /* ---- the glow ----------------------------------------------------------------------------------------------------------- */
 
-/** The yellow of the glow, that of the arrows of the glass panel (glass_shade.c), and its strongest alpha. */
+/** The yellow of the glow and its strongest alpha. */
 static constexpr Colour GLOW_YELLOW = {255.0f, 176.0f, 48.0f};
 static constexpr float GLOW_ALPHA = 0.62f;
 

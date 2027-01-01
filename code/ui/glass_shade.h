@@ -18,7 +18,7 @@
 #define GLASS_SHADE_BAR_LIT "glass/bar/lit"
 /** The texels of the picture of the bar that hold one of its round ends, and the texels of its height. */
 enum { GLASS_SHADE_BAR_END = 16, GLASS_SHADE_BAR_HIGH = 76 };
-/** The image keys of the arrows, and of those under the pointer with their glow. */
+/** The image keys of the arrows, and of the brighter ones under the pointer. */
 #define GLASS_SHADE_ARROW_LEFT "glass/arrow/left"
 #define GLASS_SHADE_ARROW_RIGHT "glass/arrow/right"
 #define GLASS_SHADE_ARROW_LIT_LEFT "glass/arrow/lit/left"
@@ -39,7 +39,7 @@ typedef struct GlassShape {
 static constexpr GlassShape GLASS_SHAPE_LARGE = {.wide = 112.0f, .high = 39.3f, .slope = 6.0f, .line = 1.25f};
 static constexpr GlassShape GLASS_SHAPE_SMALL = {.wide = 66.0f, .high = 25.9f, .slope = 4.0f, .line = 1.0f};
 
-/** The gold of an arrow and the room its glow has round it in the picture, as shares of the height of the gold. */
+/** The gold of an arrow and the clear room round it in the picture, as shares of the height of the gold. */
 static constexpr float GLASS_ARROW_WIDE = 0.535f, GLASS_ARROW_ROOM = 0.28f;
 
 /**

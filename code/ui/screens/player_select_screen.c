@@ -41,7 +41,7 @@ typedef enum Face { FACE_MENU = 0, FACE_SMALL } Face;
 typedef enum Light { LIGHT_HEAD = 0, LIGHT_CURSOR, LIGHT_IDLE, LIGHT_OFF } Light;
 
 /** How much the cartridge blends in, out of 255: the boxed icon and the row under a cursor. */
-enum { ALPHA_EMBLEM = 148, ALPHA_CURSOR = 200 };
+enum { ALPHA_EMBLEM = 148, ALPHA_CURSOR = 200, ALPHA_HINT_ARROW = 170 };
 /** The size of a boxed icon of the archive in its own pixels. */
 enum { BOXED_WIDE = 30, BOXED_HIGH = 24 };
 
@@ -272,11 +272,13 @@ static void add_actions(MwuiStep *above, int above_row)
  * @param up True for the arrow that points up.
  * @param x The middle across in pixels.
  * @param y The middle down.
+ * @return The arrow.
  */
-static void add_upright(bool up, float x, float y)
+static MwuiNode *add_upright(bool up, float x, float y)
 {
     MwuiNode *arrow = add_icon(UI_ART_ARROWS_UPRIGHT, x, y, STEEL_ARROW_LONG, STEEL_ARROW_DEEP);
     arrow->part = (MwuiCells){0, up ? 0.0f : (float)(STEEL_ARROW_LONG - STEEL_ARROW_DEEP), STEEL_ARROW_LONG, STEEL_ARROW_DEEP};
+    return arrow;
 }
 
 /**
@@ -343,7 +345,7 @@ static void add_letter(const PlayerSelectPanel *who, int index, float x)
 static const char k_confirm_cap[] = "player.confirm.cap";
 
 /**
- * Appends the soft light behind what a press of the pointer takes in the hints, there while the pointer is on it.
+ * Appends the soft light behind the words a press of the pointer takes in the hints, there while the pointer is on it.
  * @param row The row of the press.
  * @param cells The box of what it lights.
  */
@@ -354,24 +356,34 @@ static void add_hint_glow(int row, MwuiCells cells)
                          .cells = {cells.x - 0.5f * REACH, cells.y - 0.5f * REACH, cells.w + REACH, cells.h + REACH}});
 }
 
+/**
+ * Dims a drawn arrow of the hints and appends it again at full strength, there while the pointer is on its press.
+ * @param arrow The arrow.
+ * @param row The row of the press.
+ */
+static void add_hint_light(MwuiNode *arrow, int row)
+{
+    MwuiNode lit = *arrow;
+    lit.id = PlayerSelect_Id(PlayerSelect_Active(), row);
+    lit.lights = MWUI_LIGHTS_POINTED;
+    arrow->alpha = ALPHA_HINT_ARROW;
+    (void)add(lit);
+}
+
 /** Appends what the controller does to a name: the arrows for the letters and the places, and the button that ends it. */
 static void add_hints(void)
 {
     static const char *const words[] = {"- LETTERS", "- NEXT SLOT", "- DONE"};
     static constexpr float ICONS = STEEL_MIDDLE - 154.0f, LEFT = ICONS - 36.0f, HALF = 220.0f;
     static constexpr float HIGH = HINTS_Y, PLACES = HIGH + HINTS_PITCH, DONE = PLACES + HINTS_PITCH, ARROWS = 24.0f;
-    add_hint_glow(PLAYER_ROW_ARROW_UP, Steel_Px(ICONS - 24.0f, HIGH - 24.0f, ICONS + 24.0f, HIGH - 2.0f));
-    add_hint_glow(PLAYER_ROW_ARROW_DOWN, Steel_Px(ICONS - 24.0f, HIGH + 2.0f, ICONS + 24.0f, HIGH + 24.0f));
-    add_hint_glow(PLAYER_ROW_ARROW_LEFT, Steel_Px(ICONS - 24.0f, PLACES - ARROWS, ICONS - 2.0f, PLACES + ARROWS));
-    add_hint_glow(PLAYER_ROW_ARROW_RIGHT, Steel_Px(ICONS + 2.0f, PLACES - ARROWS, ICONS + 24.0f, PLACES + ARROWS));
     add_hint_glow(PLAYER_ROW_DONE, Steel_Px(LEFT, DONE - ARROWS, ICONS + 214.0f, DONE + STEEL_LINE));
     for (int i = 0; i < 3; ++i)
         add_words(ICONS + 34.0f + HALF, HIGH + HINTS_PITCH * (float)i, HALF, 1.0f, FACE_SMALL, LIGHT_HEAD, words[i])->align =
             MWUI_ALIGN_LEFT;
-    add_upright(true, ICONS, HIGH - 13.0f);
-    add_upright(false, ICONS, HIGH + 13.0f);
-    (void)add_icon(UI_ART_ARROW_LEFT, ICONS - 13.0f, PLACES, STEEL_ARROW_DEEP, STEEL_ARROW_LONG);
-    (void)add_icon(UI_ART_ARROW_RIGHT, ICONS + 13.0f, PLACES, STEEL_ARROW_DEEP, STEEL_ARROW_LONG);
+    add_hint_light(add_upright(true, ICONS, HIGH - 13.0f), PLAYER_ROW_ARROW_UP);
+    add_hint_light(add_upright(false, ICONS, HIGH + 13.0f), PLAYER_ROW_ARROW_DOWN);
+    add_hint_light(add_icon(UI_ART_ARROW_LEFT, ICONS - 13.0f, PLACES, STEEL_ARROW_DEEP, STEEL_ARROW_LONG), PLAYER_ROW_ARROW_LEFT);
+    add_hint_light(add_icon(UI_ART_ARROW_RIGHT, ICONS + 13.0f, PLACES, STEEL_ARROW_DEEP, STEEL_ARROW_LONG), PLAYER_ROW_ARROW_RIGHT);
     add_words(ICONS - 5.0f, DONE, 31.0f, 1.0f, FACE_SMALL, LIGHT_HEAD, "")->text_key = k_confirm_cap;
     (void)add_row(MWUI_BUTTON, PLAYER_ROW_ARROW_UP, Steel_Px(LEFT, HIGH - 26.0f, ICONS + 36.0f, HIGH));
     (void)add_row(MWUI_BUTTON, PLAYER_ROW_ARROW_DOWN, Steel_Px(LEFT, HIGH, ICONS + 36.0f, HIGH + 24.0f));

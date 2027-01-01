@@ -3,7 +3,7 @@
  * @module The floating glass panel of character select: one choice at a time under its own name, on glass in a worn bronze line with cut corners.
  *
  * It stands in the middle of the screen while one fighter alone is chosen for, else in the bay of its fighter. It opens from a line, folds flat
- * and lets one row give way to the next, each in ten ticks. Under the pointer the bar gets a yellow background and an arrow a soft glow,
+ * and lets one row give way to the next, each in ten ticks. Under the pointer the bar gets a yellow background and an arrow turns a brighter gold,
  * and nothing on it has an outline. Every node of it is on the menu grid and the page places it (select_screens.c).
  */
 #ifndef UI_SCREENS_GLASS_PANEL_H

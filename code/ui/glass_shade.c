@@ -213,11 +213,9 @@ static int compose_bar(bool light, uint8_t **rgba, uint32_t *width, uint32_t *he
 
 /** The texels of the height of the gold. */
 constexpr int ARROW_TEXELS = 64;
-/** The gold at the top and at the foot, the same under the pointer, and the glow. */
+/** The gold at the top and at the foot, and the same under the pointer. */
 static constexpr Colour GOLD_TOP = {255.0f, 188.0f, 58.0f}, GOLD_FOOT = {178.0f, 104.0f, 12.0f}, LIT_TOP = {255.0f, 248.0f, 134.0f},
-                        LIT_FOOT = {255.0f, 172.0f, 36.0f}, GLOW = {255.0f, 176.0f, 48.0f};
-/** The strongest alpha of the glow. */
-static constexpr float GLOW_ALPHA = 0.45f;
+                        LIT_FOOT = {255.0f, 172.0f, 36.0f};
 /** A dent: the blots of the gold in texels, how high one has to be and how dark it gets. */
 static constexpr float DENT_WIDE = 9.0f, DENT_HIGH = 5.0f, DENT_FROM = 0.62f, DENT_DARK = 0.45f;
 
@@ -227,20 +225,7 @@ static float arrow_edge(float x, float y) {
     return fmaxf(x - length, (fabsf(y) * length - x * half) / hypotf(length, half));
 }
 
-/** Measures how far a place lies from a line between two others. */
-static float line_apart(float x, float y, float from_x, float from_y, float to_x, float to_y) {
-    const float across = to_x - from_x, down = to_y - from_y;
-    const float along = clamp_share(((x - from_x) * across + (y - from_y) * down) / (across * across + down * down));
-    return hypotf(x - from_x - along * across, y - from_y - along * down);
-}
-
-/** Measures how far a place past an arrow lies from it, round its corners too, in texels. */
-static float arrow_apart(float x, float y) {
-    const float length = GLASS_ARROW_WIDE * (float)ARROW_TEXELS, half = 0.5f * (float)ARROW_TEXELS, aside = fabsf(y);
-    return fminf(line_apart(x, aside, 0.0f, 0.0f, length, half), line_apart(x, aside, length, 0.0f, length, half));
-}
-
-/** Makes an arrow. */
+/** Makes an arrow. The one under the pointer is brighter gold with no dent, and nothing lies round either. */
 static int compose_arrow(bool right, bool light, uint8_t **rgba, uint32_t *width, uint32_t *height) {
     const float room = GLASS_ARROW_ROOM * (float)ARROW_TEXELS;
     const int columns = (int)lroundf(GLASS_ARROW_WIDE * (float)ARROW_TEXELS + 2.0f * room);
@@ -253,11 +238,10 @@ static int compose_arrow(bool right, bool light, uint8_t **rgba, uint32_t *width
         const int column = i % columns, row = i / columns;
         const float x = (float)(right ? columns - 1 - column : column) + 0.5f - room, y = (float)row + 0.5f - 0.5f * (float)rows;
         const float edge = arrow_edge(x, y), gold = clamp_share(0.5f - edge), down = clamp_share(y / (float)ARROW_TEXELS + 0.5f);
-        const float dent = clamp_share((blot_of((float)column / DENT_WIDE, (float)row / DENT_HIGH) - DENT_FROM) / (1.0f - DENT_FROM));
-        const float near = clamp_share(1.0f - arrow_apart(x, y) / room), glow = light ? (1.0f - gold) * GLOW_ALPHA * near * near : 0.0f;
+        const float blot = blot_of((float)column / DENT_WIDE, (float)row / DENT_HIGH);
+        const float dent = light ? 0.0f : clamp_share((blot - DENT_FROM) / (1.0f - DENT_FROM));
         const Colour face = light ? blend_colours(LIT_TOP, LIT_FOOT, down) : blend_colours(GOLD_TOP, GOLD_FOOT, down);
-        const float alpha = gold + glow, share = alpha > 0.0f ? gold / alpha : 0.0f;
-        write_texel(pixels + 4 * (size_t)i, blend_colours(GLOW, face, share), 1.0f - DENT_DARK * dent * share, alpha);
+        write_texel(pixels + 4 * (size_t)i, face, 1.0f - DENT_DARK * dent, gold);
     }
     *rgba = pixels;
     *width = (uint32_t)columns;

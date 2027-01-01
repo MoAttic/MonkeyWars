@@ -14,7 +14,7 @@
 #include "motech/status.h"
 #include "ui/archive_art.h"
 #include "ui/mwui_theme.h"
-#include "ui/screens/action_pair.h"
+#include "ui/screens/award_slots.h"
 #include "ui/screens/badge_grid.h"
 #include "ui/screens/bay_view.h"
 #include "ui/screens/console_page.h"

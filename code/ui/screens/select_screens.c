@@ -55,6 +55,7 @@
 #include "ui/screens/glass_panel.h"
 #include "ui/screens/rom_text.h"
 #include "ui/screens/scroll_arrows.h"
+#include "ui/screens/seat_badge.h"
 #include "ui/screens/select_rack.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/steel_tile.h"

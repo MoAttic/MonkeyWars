@@ -108,7 +108,7 @@ static void click(MoTechInsetPart part, size_t index) {
 
 /** Marks the first file of the folder and installs it, with the pointer alone. */
 static void add_first_file(void) {
-    click(MOTECH_INSET_ROW, 0);
+    click(MOTECH_INSET_ROW, 1); /* the way up is the first row */
     click(MOTECH_INSET_BUTTON, 0);
     tick_until(MOTECH_INSTALLER_REVIEW);
     click(MOTECH_INSET_BUTTON, 0);

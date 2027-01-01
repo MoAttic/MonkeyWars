@@ -46,7 +46,7 @@ static inline MoTechDigest digest_of(const char *path) {
     size_t size = 0;
     MoTechDigest digest = {0};
     Test_Check(fs->read(fs->self, path, DISK_READ_MOST, &data, &size) == MOTECH_OK, path);
-    motech_pack_digest(data, size, &digest);
+    motech_pack_sha256(data, size, &digest);
     free(data);
     return digest;
 }

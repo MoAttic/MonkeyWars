@@ -132,7 +132,7 @@ static void check_standing(bool large, bool hand) {
     Test_Check(found.arrows == 2 && found.lit == (hand ? 2 : 0) && (found.bar_lit != nullptr) == hand, "the lights are those of the player with the pointer");
     const MwuiCells bar = found.bar->cells, back = found.back->cells, on = found.on->cells;
     Test_Check(bar.x > at.x && bar.x + bar.w < at.x + at.w && bar.y + bar.h < at.y + at.h, "the bar lies inside the line");
-    Test_Check(back.x == bar.x && fabsf(on.x + on.w - bar.x - bar.w) < 1e-3f && back.x + back.w <= found.value->cells.x &&
+    Test_Check(back.x == bar.x && fabsf(on.x + on.w - bar.x - bar.w) < 1e-3f && back.x + back.w <= found.value->cells.x + 1e-3f &&
                    found.value->cells.x + found.value->cells.w <= on.x + 1e-3f,
                "each end of it takes a press on its arrow and the value stands between them");
 }

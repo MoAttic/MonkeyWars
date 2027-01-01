@@ -52,7 +52,9 @@ static int s_drives[UI_SELECT_PLAYERS] = {0, 1, 2, 3, 4, 5, 6, 7}; /* the seat e
 void G_SelectSnapshot(int owner, UI_SelectState *state)
 {
     (void)owner;
+    const UI_SelectRing ring = state->ring; /* the page's own, which the game leaves alone */
     *state = s_game;
+    state->ring = ring;
     for (int player = 0; player < UI_SELECT_PLAYERS; player++)
         state->drives[player] = s_drives[player];
 }
@@ -166,6 +168,7 @@ static void open_screen(const UI_Assets *assets, int owner)
 {
     UI_ScreenReset();
     UI_SceneClearAll();
+    UI_SelectStateGet()->ring = (UI_SelectRing){0}; /* a new visit */
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the screen opens");
     /* The doors slide open first, and the page draws its words once they stand still. */
     for (int i = 0; i < 40; i++)

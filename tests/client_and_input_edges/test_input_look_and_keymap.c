@@ -316,6 +316,10 @@ static void labels(void)
         Test_Check(menu[i] == 1, "every menu target is on one row");
     for (int i = 0; i < IN_COMMAND_COUNT; ++i)
         Test_Check(command[i] == 1, "every offered command is on one row");
+    IN_BindRow offered[IN_BINDING_PAGE_ROWS];
+    Test_Check(IN_CategoryRows(IN_BIND_COMMANDS, offered) == 2 && !strcmp(IN_BindRowCommand(offered[0]), "view_next") &&
+                   !strcmp(IN_BindRowCommand(offered[1]), "view_prev"),
+               "the console page offers the two view commands and no other");
     for (int i = 0; i < IN_ACT_GAME_COUNT; ++i)
         Test_Check(game[i] <= 1, "no game target is listed twice");
 }

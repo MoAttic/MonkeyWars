@@ -29,8 +29,6 @@ enum { IN_BINDING_PAGE_ROWS = 6 };
 typedef enum IN_BindCommand {
     IN_COMMAND_VIEW_NEXT,
     IN_COMMAND_VIEW_PREV,
-    IN_COMMAND_LIGHTING,
-    IN_COMMAND_SHOW_FPS,
     IN_COMMAND_COUNT
 } IN_BindCommand;
 

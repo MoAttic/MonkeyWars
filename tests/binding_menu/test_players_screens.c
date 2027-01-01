@@ -12,6 +12,7 @@
 
 #include "in_actions.h"
 #include "in_control_labels.h"
+#include "in_keymap.h"
 #include "in_life.h"
 #include "in_plugin.h"
 #include "in_script.h"
@@ -195,7 +196,7 @@ static float height_of(int owner)
 static int wrong_gaps(int owner, int head, int actions, int missing)
 {
     int focus = 0;
-    const MwuiNode *
+    const MwuiNode *root = build(owner, &focus);
     const MwuiSpacing *spacing = &mwui_theme_shared()->spacing;
     const int foot = actions > 0 ? root->child_count - 1 - actions : -1;
     const float room = MWUI_ACTIONS_GAP + (float)missing * (spacing->compact_h + spacing->gap);
@@ -244,7 +245,7 @@ static void bindings_tabs(void)
         {"LOOK UP", "LOOK DOWN", "LOOK LEFT", "LOOK RIGHT", nullptr},
         {"MENU UP", "MENU DOWN", "MENU LEFT", "MENU RIGHT", "PREVIOUS PAGE", "NEXT PAGE", nullptr},
         {"PAUSE", "MENU CONFIRM", "MENU BACK", "MENU OPTIONS", nullptr},
-        {"NEXT CHARACTER", "PREV CHARACTER", "DYNAMIC LIGHT", "SHOW FPS", nullptr},
+        {"NEXT CHARACTER", "PREV CHARACTER", nullptr},
     };
     const float tall = height_of(PLAYERS_SCREEN_BINDINGS);
     /* The rows fit the glass of the console, 176 of the 222 rows of the screen. */
@@ -342,8 +343,8 @@ static void capture_key(int scancode)
 }
 
 /**
- * The cells of the Console tab bind the view commands and the cvar toggles. A command the console does not have starts no
- * capture. Restores the factory binds.
+ * The cells of the Console tab bind the two view commands and no other. A command the console does not have starts no
+ * capture. The light and the frame counter have no row, and the bind of the console still takes both. Restores the factory binds.
  */
 static void command_cells(void)
 {
@@ -352,18 +353,16 @@ static void command_cells(void)
     TEST_CHECK(Players_CellKey(0, 0) == nullptr && !strcmp(words("bind.cell.0"), "NONE"));
     TEST_CHECK(!Players_CaptureCell(0, 0) && !Players_Capturing() && strstr(UI_BindingError(), "view_next") != nullptr);
     MoTechConsole *console = motech_engine_console(InTest_Engine());
-    for (int row = 0; row <= IN_COMMAND_LIGHTING; ++row) {
-        const char *name = IN_BindRowCommand((IN_BindRow){.kind = IN_BIND_KIND_COMMAND, .target = row});
-        TEST_CHECK(motech_console_register(console, name, view_command, nullptr, "") == MOTECH_OK);
-    }
+    static const char *const commands[] = {"view_next", "view_prev", "dynamic_light"};
+    for (size_t i = 0; i < sizeof commands / sizeof commands[0]; ++i)
+        TEST_CHECK(motech_console_register(console, commands[i], view_command, nullptr, "") == MOTECH_OK);
     static const struct {
         int scancode;
         const char *key, *bind;
     } rows[] = {{SDL_SCANCODE_V, "v", "view_next"},
-                {SDL_SCANCODE_B, "b", "view_prev"},
-                {SDL_SCANCODE_L, "l", "dynamic_light"},
-                {SDL_SCANCODE_F3, "f3", "toggle r_showFps"}};
-    for (int row = 0; row < 4; ++row) {
+                {SDL_SCANCODE_B, "b", "view_prev"}};
+    TEST_CHECK(IN_COMMAND_COUNT == 2);
+    for (int row = 0; row < IN_COMMAND_COUNT; ++row) {
         TEST_CHECK(Players_CaptureCell(row, 0));
         capture_key(rows[row].scancode);
         TEST_CHECK(Players_CellKey(row, 0) && !strcmp(Players_CellKey(row, 0), rows[row].key) &&
@@ -371,6 +370,10 @@ static void command_cells(void)
         TEST_CHECK(!strcmp(motech_config_binding(IN_Config(), rows[row].key), rows[row].bind));
     }
     TEST_CHECK(!strcmp(words("bind.cell.0"), MWUI_CAP_MARK "cap/=V" MWUI_CAP_MARK));
+    TEST_CHECK(IN_KeymapAssignCommand(IN_Config(), "l", "dynamic_light") == MOTECH_OK &&
+               !strcmp(motech_config_binding(IN_Config(), "l"), "dynamic_light"));
+    TEST_CHECK(IN_KeymapAssignCommand(IN_Config(), "f3", "toggle r_showFps") == MOTECH_OK &&
+               !strcmp(motech_config_binding(IN_Config(), "f3"), "toggle r_showFps"));
     TEST_CHECK(UI_BindingReset() && Players_CellKey(0, 0) == nullptr);
     Players_CategoryTurn(1);
     TEST_CHECK(Players_Category() == IN_BIND_MOVEMENT);
@@ -488,6 +491,7 @@ static void players_offered(void)
     int bars = 0;
     int shown = 0;
     for (int tab = 0; tab < 2; ++tab) {
+        TEST_CHECK(wrong_gaps(PLAYERS_SCREEN_GAMEPAD, 3, 1, tab ? 2 : 0) == 0);
         root = build(PLAYERS_SCREEN_GAMEPAD, &focus);
         for (int row = 0; row < Players_DeviceRows(); ++row) {
             char key[24];

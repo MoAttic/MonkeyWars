@@ -34,8 +34,6 @@ static const struct {
 } command_rows[IN_COMMAND_COUNT] = {
     [IN_COMMAND_VIEW_NEXT] = {"NEXT CHARACTER", "view_next"},
     [IN_COMMAND_VIEW_PREV] = {"PREV CHARACTER", "view_prev"},
-    [IN_COMMAND_LIGHTING] = {"DYNAMIC LIGHT", "dynamic_light"},
-    [IN_COMMAND_SHOW_FPS] = {"SHOW FPS", "toggle r_showFps"},
 };
 
 static const struct {
@@ -50,8 +48,7 @@ static const struct {
     [IN_BIND_MENU_NAV] = {6, {MENU(IN_MENU_UP), MENU(IN_MENU_DOWN), MENU(IN_MENU_LEFT), MENU(IN_MENU_RIGHT),
                               MENU(IN_MENU_PREV_PAGE), MENU(IN_MENU_NEXT_PAGE)}},
     [IN_BIND_MENU_ACTIONS] = {4, {GAME(IN_ACT_START), MENU(IN_MENU_CONFIRM), MENU(IN_MENU_BACK), MENU(IN_MENU_OPTIONS)}},
-    [IN_BIND_COMMANDS] = {4, {COMMAND(IN_COMMAND_VIEW_NEXT), COMMAND(IN_COMMAND_VIEW_PREV), COMMAND(IN_COMMAND_LIGHTING),
-                              COMMAND(IN_COMMAND_SHOW_FPS)}},
+    [IN_BIND_COMMANDS] = {2, {COMMAND(IN_COMMAND_VIEW_NEXT), COMMAND(IN_COMMAND_VIEW_PREV)}},
 };
 
 /**

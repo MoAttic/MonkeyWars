@@ -138,7 +138,8 @@ static void same_layout(const MoTechExtractFrame *a, const MoTechExtractFrame *b
     for (size_t i = 0; i < a->line_count; ++i) {
         const MoTechExtractLine *one = &a->lines[i], *two = &b->lines[i];
         Test_Check(one->x == two->x && one->baseline_y == two->baseline_y && one->size == two->size, "a line keeps its place");
-        Test_Check(one->centered == two->centered && same_color(one->color, two->color), "a line keeps its look");
+        Test_Check(one->align == two->align && one->checked == two->checked && same_color(one->color, two->color),
+                   "a line keeps its look");
     }
 }
 
@@ -249,10 +250,11 @@ static void the_layout_hangs_on_the_edges(void) {
         const float left = frame.track.x, right = w - frame.track.x - frame.track.w;
         Test_Check(fabsf(left - right) < 0.01f * w && left < 0.05f * w && frame.track.y > h * 0.8f, "the bar spans the bottom edge");
         Test_Check(frame.fill.w == frame.track.w, "and is full");
-        Test_Check(status->centered && fabsf(status->x - w * 0.5f) < 0.5f && status->size < prompt->size * 0.5f &&
+        Test_Check(status->align == MOTECH_EXTRACT_ALIGN_CENTER && fabsf(status->x - w * 0.5f) < 0.5f &&
+                       status->size < prompt->size * 0.5f &&
                        status->baseline_y > frame.track.y + frame.track.h && status->baseline_y < h,
                    "the small line is centered under the bar");
-        Test_Check(prompt->centered && fabsf(prompt->x - w * 0.5f) < 0.5f &&
+        Test_Check(prompt->align == MOTECH_EXTRACT_ALIGN_CENTER && fabsf(prompt->x - w * 0.5f) < 0.5f &&
                        fabsf(prompt->baseline_y - 0.35f * prompt->size - h * 0.5f) < 0.02f * h,
                    "the prompt stands in the middle");
         sys_extract_paint(&frame, &font, (uint32_t)w, (uint32_t)h, &paint);
@@ -271,8 +273,96 @@ static void the_layout_hangs_on_the_edges(void) {
     }
 }
 
+/* The left and right end of the rectangles of one skin and color in a picture, between two rows of pixels. */
+typedef struct {
+    float left, right;
+    int count;
+} Ends;
+
+static Ends ends_of(const SysExtractPaint *paint, SysExtractSkin skin, float top, float bottom) {
+    Ends ends = {.left = INFINITY, .right = -INFINITY};
+    for (uint32_t i = 0; i < paint->count; ++i) {
+        const SysExtractQuad *q = &paint->quad[i];
+        if (q->skin != skin || q->y + q->h * 0.5f < top || q->y + q->h * 0.5f > bottom)
+            continue;
+        ends.left = fminf(ends.left, q->x);
+        ends.right = fmaxf(ends.right, q->x + q->w);
+        ++ends.count;
+    }
+    return ends;
+}
+
+/* POWERED BY ends at its place beside the wordmark and a finished row ends on a check mark, in a narrow font as in a wide one. */
+static void labels_and_checks_stand_in_every_font(void) {
+    static uint8_t rgba[ATLAS_W * ATLAS_H * 4];
+    memset(rgba, 255, sizeof rgba);
+    static const uint8_t cells[] = {CELL - 5, CELL};
+    static MoTechExtractScreen screen;
+    const MoTechExtractTheme theme = sys_extract_theme();
+    const MoTechExtractSummary summary = {.assets = 2u, .bytes = 1u, .seconds = 0.5};
+    Test_Check(motech_extract_screen_init(&screen, 2u, (MoTechExtractSounds){silent, nullptr}) == MOTECH_OK &&
+                   motech_extract_screen_fonts_ready(&screen, &theme) == MOTECH_OK &&
+                   motech_extract_screen_advance(&screen, MOTECH_EXTRACT_PAUSE_SECONDS) == MOTECH_OK &&
+                   motech_extract_screen_add_rom(&screen, "NUS-NRWE-USA") == MOTECH_OK &&
+                   motech_extract_screen_add_rom(&screen, "NUS-NTUP-EUR") == MOTECH_OK,
+               "a screen on its second ROM");
+    static MoTechExtractFrame work, done;
+    Test_Check(motech_extract_screen_frame(&screen, 1280.0f, 720.0f, &work) == MOTECH_OK &&
+                   motech_extract_screen_complete(&screen, &summary) == MOTECH_OK &&
+                   motech_extract_screen_frame(&screen, 1280.0f, 720.0f, &done) == MOTECH_OK,
+               "its frame at work and its last one");
+    for (size_t f = 0; f < sizeof cells; ++f) {
+        uint8_t widths[SYS_BOOT_FONT_COUNT];
+        memset(widths, cells[f], sizeof widths);
+        SysBootFont font;
+        static SysExtractPaint paint;
+        Test_Check(sys_boot_font_init(&font, rgba, ATLAS_W, ATLAS_H, 1, widths, 1), "a font");
+        sys_extract_paint(&work, &font, 1280, 720, &paint);
+        const MoTechExtractLine *label = line_of(&work, "POWERED BY");
+        const Ends powered = ends_of(&paint, SYS_EXTRACT_TEXT, label->baseline_y - label->size, label->baseline_y);
+        Test_Check(powered.count == 9 && fabsf(powered.right - label->x) <= 1.0f, "POWERED BY ends at its place");
+        Test_Check(ends_of(&paint, SYS_EXTRACT_CHECK, 0.0f, 720.0f).count == 1, "one row is finished");
+
+        sys_extract_paint(&done, &font, 1280, 720, &paint);
+        Test_Check(ends_of(&paint, SYS_EXTRACT_CHECK, 0.0f, 720.0f).count == 2, "both rows are finished");
+        for (size_t i = 0; i < 2u; ++i) {
+            const MoTechExtractLine *row = &done.lines[i];
+            const float top = row->baseline_y - row->size, bottom = row->baseline_y;
+            const Ends text = ends_of(&paint, SYS_EXTRACT_TEXT, top, bottom);
+            const Ends check = ends_of(&paint, SYS_EXTRACT_CHECK, top, bottom);
+            Test_Check(row->checked && check.count == 1 && text.count > 0, "a row and its check mark");
+            Test_Check(check.left < text.right + row->size * 0.3f && check.right > text.right + row->size * 0.5f,
+                       "the check mark follows the text");
+            Test_Check(text.left + check.right < 1280.0f + row->size * 0.4f && text.left + check.right > 1280.0f,
+                       "both are centered as one piece");
+        }
+        rectangles_fit(&paint);
+    }
+
+    /* The picture of the check mark is a shape on a clear ground, and one clear pixel where no row is finished. */
+    uint32_t wide = 0, high = 0;
+    sys_extract_check_size(&done, &wide, &high);
+    static uint8_t mark[SYS_EXTRACT_CHECK_MAX * SYS_EXTRACT_CHECK_MAX * 4];
+    Test_Check(wide > 20 && wide <= SYS_EXTRACT_CHECK_MAX && high > 20 && high <= SYS_EXTRACT_CHECK_MAX, "the mark has a size");
+    sys_extract_check_draw(mark, wide, high);
+    size_t inked = 0;
+    for (size_t i = 0; i < (size_t)wide * high; ++i)
+        inked += mark[4 * i + 3] > 200;
+    Test_Check(inked > (size_t)wide * high / 20 && inked < (size_t)wide * high / 2 && mark[3] == 0, "a shape on a clear ground");
+    static MoTechExtractFrame huge;
+    Test_Check(motech_extract_screen_frame(&screen, 16000.0f, 9000.0f, &huge) == MOTECH_OK, "a huge target");
+    sys_extract_check_size(&huge, &wide, &high);
+    Test_Check(wide <= SYS_EXTRACT_CHECK_MAX && high <= SYS_EXTRACT_CHECK_MAX, "the picture stays in its bounds");
+    Test_Check(motech_extract_screen_press(&screen) &&
+                   motech_extract_screen_frame(&screen, 1280.0f, 720.0f, &done) == MOTECH_OK,
+               "a dismissed screen");
+    sys_extract_check_size(&done, &wide, &high);
+    Test_Check(wide == 1u && high == 1u, "no check mark, one pixel");
+}
+
 int main(void) {
     the_layout_hangs_on_the_edges();
+    labels_and_checks_stand_in_every_font();
     steps_read_back();
     frames_become_rectangles();
     the_font_swaps_in_place();

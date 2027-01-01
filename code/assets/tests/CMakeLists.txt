@@ -39,6 +39,8 @@ target_link_libraries(assets_test_pack_texture PRIVATE rage_pk3 rage_install mot
 assets_test(assets_test_pk3_vfs_inbox test_pk3_vfs_inbox.c ${assets_mount})
 target_include_directories(assets_test_pk3_vfs_inbox PRIVATE "${PROJECT_SOURCE_DIR}")
 target_link_libraries(assets_test_pk3_vfs_inbox PRIVATE rage_pk3 rage_install motech_pack motech_character Threads::Threads)
+# The test makes up the ROM of an example mod, which the library knows by its digest.
+target_link_options(assets_test_pk3_vfs_inbox PRIVATE "LINKER:--wrap=moa_mods_identify")
 
 # The catalog of the additive packs, on packs written by the test.
 assets_test(assets_test_pack_additive test_pack_additive.c ../pack_additive.c ../pack_weapon.c ../pack_arsenal.c ../pack_cast.c

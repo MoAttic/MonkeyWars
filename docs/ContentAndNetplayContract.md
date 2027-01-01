@@ -11,7 +11,7 @@ Every platform uses the same folders.
 | Folder | Content |
 |---|---|
 | `games/ragewars/` | the game packs made from your ROM |
-| `roms/` | the inbox for ROMs, with refused files in `roms/rejected/` |
+| `roms/` | the inbox for ROMs of the game and of example mods, with refused files in `roms/rejected/` |
 | `mods/<id>/` | mods that replace files. `fs_game` names the active one |
 | `packs/<id>/<id>.rompack` or `.modpak` | additive packs, mounted at start and on **Refresh**. One that is turned off is in no header |
 | `overrides/ragewars/` | loose files of your own over the game packs |

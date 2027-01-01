@@ -27,7 +27,7 @@ include public-domain/permissive test code, OFL-1.1 font data, and separately
 licensed sample media). These are not part of the project's GPL grant.
 
 Every build fetches, never copies: MoTech (the engine core and its plugins, pinned in `cmake/motech.cmake`),
-ozz-animation and Jolt Physics (pinned in `cmake/fighter.cmake`), SDL3,
+ozz-animation and Jolt Physics (pinned in `cmake/fighter.cmake`), MoAExampleMods (pinned in `cmake/moa.cmake`), SDL3,
 the installer kit (MIT, pinned in `cmake/install.cmake`) and stb 0bc88af (MIT or public domain).
 
 ## Third-party components in the Linux package
@@ -41,6 +41,7 @@ the package under `licenses/<name>/`, from `packaging/linux/licenses/` and from 
 |---|---|---|---|
 | SDL3 (pin above) | static in `monkeywars` | zlib | licenses/sdl3/LICENSE |
 | MoTech | static in `monkeywars` | see the MoTech repository | none |
+| MoAExampleMods | static in `monkeywars` | see the MoAExampleMods repository | none |
 | Installer kit and UDP backend | static in `monkeywars` | MIT | none |
 | stb (stb_vorbis) | static in `monkeywars` | MIT or public domain | licenses/stb/LICENSE |
 | ozz-animation (pin above) | static in `monkeywars` | MIT | licenses/ozz-animation/LICENSE |

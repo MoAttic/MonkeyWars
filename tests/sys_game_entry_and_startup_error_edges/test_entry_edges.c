@@ -202,6 +202,97 @@ EDGE_STUB(bool, Sys_VideoDrawExtract, void) {
     return real_Sys_VideoDrawExtract();
 }
 
+/* The example mods of a start. Off, the library answers for itself. */
+typedef struct ModsStub {
+    bool on, slow;    /* slow: the look for the ROMs takes a second and reports once */
+    size_t count;     /* ROMs that wait */
+    size_t refused;   /* of them, from the last one on */
+    MoaModsStatus scan_status;
+    int scans, installs;
+    size_t rows_at_start;
+    float start, half; /* how full the bar of the screen was before the install and half way through it */
+    char roms[INST_PATH], extra[INST_PATH], user[INST_PATH];
+} ModsStub;
+
+static ModsStub mods_stub;
+
+EDGE_REAL(MoaModsStatus, moa_mods_identify, const char *path, MoaModsRom *out);
+EDGE_STUB(MoaModsStatus, moa_mods_identify, const char *path, MoaModsRom *out) {
+    if (!mods_stub.on || !strstr(path, "turok"))
+        return real_moa_mods_identify(path, out);
+    *out = (MoaModsRom){.id = "turok1", .title = "Turok", .serial = "NUS-NTUP-EUR"};
+    return MOA_MODS_OK;
+}
+
+EDGE_REAL(MoaModsStatus, moa_mods_scan, const MoaModsFolders *folders, MoaModsProgressFn progress, void *context,
+          MoaModsScan *out);
+EDGE_STUB(MoaModsStatus, moa_mods_scan, const MoaModsFolders *folders, MoaModsProgressFn progress, void *context,
+          MoaModsScan *out) {
+    if (!mods_stub.on)
+        return real_moa_mods_scan(folders, progress, context, out);
+    static const char *const made[][2] = {{"turok1", "NUS-NTUP-EUR"}, {"gtasa", "SLUS-20946"}};
+    ++mods_stub.scans;
+    Test_Text(mods_stub.roms, sizeof mods_stub.roms, "%s", folders->roms);
+    Test_Text(mods_stub.extra, sizeof mods_stub.extra, "%s", folders->extra_roms ? folders->extra_roms : "");
+    Test_Text(mods_stub.user, sizeof mods_stub.user, "%s", folders->user);
+    const MoaModsProgress quick = {.activity = MOA_MODS_CHECKING, .file = "gtasa.chd", .done = 1, .total = 4, .fraction = 0.25f};
+    Test_Check(progress(&quick, context) && !drawn.frames, "a short look shows nothing");
+    if (mods_stub.slow) {
+        *(uint64_t *)context -= 1000000000u; /* it began a second ago */
+        const MoaModsProgress late = {.activity = MOA_MODS_CHECKING, .file = "gtasa.chd", .done = 2, .total = 4, .fraction = 0.5f};
+        Test_Check(progress(&late, context) && extract_start.open && drawn.frames > 0, "a long look shows on the screen");
+        Test_Check(!strcmp(extract_start.screen.status, "Checking gtasa.chd  (2 / 4)") && extract_start.screen.fraction > 0.0f &&
+                       extract_start.screen.fraction < SYS_EXTRACT_SCAN_TO,
+                   "it names the file and fills the first part of the bar");
+    }
+    *out = (MoaModsScan){.count = mods_stub.count, .current = 2u - mods_stub.count};
+    for (size_t i = 0; i < mods_stub.count; ++i)
+        out->roms[i] = (MoaModsRom){.id = made[i][0], .title = made[i][0], .serial = made[i][1]};
+    if (mods_stub.scan_status != MOA_MODS_OK)
+        Test_Text(out->message, sizeof out->message, "the stub folder cannot be read");
+    return mods_stub.scan_status;
+}
+
+EDGE_REAL(MoaModsStatus, moa_mods_install, const MoaModsFolders *folders, MoaModsScan *scan, MoaModsProgressFn progress,
+          void *context);
+EDGE_STUB(MoaModsStatus, moa_mods_install, const MoaModsFolders *folders, MoaModsScan *scan, MoaModsProgressFn progress,
+          void *context) {
+    if (!mods_stub.on)
+        return real_moa_mods_install(folders, scan, progress, context);
+    ++mods_stub.installs;
+    Test_Check(!strcmp(folders->roms, mods_stub.roms) && !strcmp(folders->user, mods_stub.user), "the folders of the look");
+    mods_stub.rows_at_start = extract_start.screen.rom_count;
+    mods_stub.start = extract_start.screen.fraction;
+    for (size_t i = 0; i < scan->count; ++i) {
+        MoaModsRom *rom = &scan->roms[i];
+        const float rows = (float)scan->count;
+        const MoaModsProgress steps[] = {
+            {.activity = MOA_MODS_UNPACKING, .file = "0000.png", .done = 7, .total = 7, .fraction = ((float)i + 0.5f) / rows},
+            {.activity = MOA_MODS_INDEXING, .done = 1, .total = 2, .fraction = ((float)i + 0.9f) / rows},
+            {.activity = MOA_MODS_WRITING, .file = "out.rompack", .rate = 24.5, .fraction = ((float)i + 1.0f) / rows}};
+        for (size_t k = 0; k < sizeof steps / sizeof steps[0]; ++k) {
+            MoaModsProgress step = steps[k];
+            step.rom = rom;
+            step.row = i;
+            step.rows = scan->count;
+            const float before = extract_start.screen.fraction;
+            Test_Check(progress(&step, context), "the install goes on");
+            Test_Check(extract_start.screen.fraction >= before, "the bar never falls");
+            if (i == 0 && k == 0)
+                mods_stub.half = extract_start.screen.fraction;
+        }
+        Test_Check(!strcmp(extract_start.screen.status, "Writing out.rompack  24.5 MB/s"), "the last step stands under the bar");
+        rom->state = i + mods_stub.refused < scan->count ? MOA_MODS_INSTALLED : MOA_MODS_REFUSED;
+        if (rom->state == MOA_MODS_INSTALLED) {
+            rom->assets = 200;
+            rom->bytes = 1000000;
+        } else {
+            Test_Text(rom->message, sizeof rom->message, "the stub image is cut");
+        }
+    }
+    return mods_stub.refused ? MOA_MODS_FAILED : MOA_MODS_OK;
+}
+
 /* The pause before the font swap waits a frame at a time. No other wait of a start is that short. */
 EDGE_REAL(void, SDL_Delay, Uint32 milliseconds);
 EDGE_STUB(void, SDL_Delay, Uint32 milliseconds) {
@@ -712,9 +803,13 @@ static int bar_step(void *context) {
     startup_bar_progress(0.5f, "Reading a.z64  (0 / 1)", &bar);
     Test_Check(!extract_start.open && drawn.bars == 1 && !drawn.frames, "with no screen the bar takes the report");
 
-    extract_open(inst_game.dump_count + 1u);
+    extract_open(inst_game.dump_count + 1u, 0u);
     Test_Check(extract_start.open && extract_start.screen.rom_slots == inst_game.dump_count, "a place for every edition");
-    extract_open(1u);
+    extract_open(inst_game.dump_count + 1u, 2u);
+    Test_Check(extract_start.screen.rom_slots == inst_game.dump_count + 2u, "and one for every mod that waits");
+    extract_open(inst_game.dump_count, MOTECH_EXTRACT_MAX_ROMS);
+    Test_Check(extract_start.open && extract_start.screen.rom_slots == MOTECH_EXTRACT_MAX_ROMS, "the list has an end");
+    extract_open(1u, 0u);
     Test_Check(extract_start.open && extract_start.screen.phase == MOTECH_EXTRACT_FONTS &&
                    extract_start.screen.rom_slots == 1u,
                "a screen at its font step with a place for the ROM");
@@ -738,7 +833,7 @@ static int bar_step(void *context) {
     extract_finish(false);
     Test_Check(!extract_start.open && extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE, "a completed screen");
 
-    extract_open(0u);
+    extract_open(0u, 0u);
     extract_finish(false);
     Test_Check(!extract_start.open && extract_start.screen.phase != MOTECH_EXTRACT_COMPLETE,
                "a screen that installed nothing completes nothing");
@@ -790,6 +885,112 @@ static int steady_step(void *context) {
     edge_path(path, sizeof path, step->user, "idle");
     edge_mkdirs(path);
     Test_Check(inbox_task(path) == 0 && drawn.bars > 0 && drawn.frames == 0, "a start with no file has the bar alone");
+    Sys_VideoSetBootFont(nullptr);
+    Sys_BootFontRelease();
+    return 0;
+}
+
+/* A start whose game plays and that looks for example mods. */
+static void mods_start(const Step *step, const char *name, ModsStub set, char path[EDGE_PATH]) {
+    mods_stub = set;
+    mods_stub.on = true;
+    edge_path(path, EDGE_PATH, step->user, name);
+    edge_mkdirs(path);
+    drawn = (Drawn){0};
+}
+
+/* The mods that wait install on the screen of the start, each under its own row, and the rest of a start is as it was. */
+static int mods_step(void *context) {
+    const Step *step = context;
+    char path[EDGE_PATH], whole[EDGE_PATH], extra[EDGE_PATH], roms[INST_PATH];
+    stub_assets_ok = true;
+    font_pack(whole, "mods.pk3", true);
+    Test_Check(startup_font_from_pack(whole), "the font of the installed pack");
+
+    /* Two mods wait, and the second is refused. */
+    mods_start(step, "two", (ModsStub){.count = 2, .refused = 1}, path);
+    edge_path(extra, sizeof extra, step->user, "library");
+    Test_Check(!setenv("RAGE_EXTRA_ROM_DIR", extra, 1) && inbox_task(path) == 0, "a start with two mods");
+    Test_Check(!unsetenv("RAGE_EXTRA_ROM_DIR"), "environment");
+    Test_Text(roms, sizeof roms, "%s/roms", path);
+    Test_Check(!strcmp(mods_stub.roms, roms) && !strcmp(mods_stub.extra, extra) && !strcmp(mods_stub.user, path),
+               "the folders of the player");
+    Test_Check(mods_stub.scans == 1 && mods_stub.installs == 1, "one look and one install");
+    Test_Check(drawn.frames > 0 && drawn.bars == 0 && drawn.swaps == 1, "the extraction screen alone, whose font swaps once");
+    Test_Check(extract_start.screen.rom_slots == 2u && extract_start.screen.rom_count == 2u, "a place and a row for each");
+    Test_Check(strstr(extract_start.screen.roms[0], "NUS-NTUP-EUR") && strstr(extract_start.screen.roms[1], "SLUS-20946"),
+               "the rows name the ROMs");
+    Test_Check(mods_stub.start == 0.0f && fabsf(mods_stub.half - 0.25f * SYS_EXTRACT_PREWARM_FROM) < 1e-6f,
+               "with no ROM of the game the mods fill its part of the bar");
+    Test_Check(extract_start.installed && extract_start.summary.assets == 200u && extract_start.summary.bytes == 1000000u,
+               "the summary holds the installed mod alone");
+    extract_finish(false);
+    Test_Check(extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE, "the screen completes");
+
+    /* Every mod is up to date: nothing is installed and the start has its loading bar. */
+    mods_start(step, "two", (ModsStub){0}, path);
+    Test_Check(inbox_task(path) == 0 && mods_stub.scans == 1 && mods_stub.installs == 0,
+               "a start with every mod up to date installs none");
+    Test_Check(!extract_start.open && drawn.frames == 0 && drawn.bars > 0, "and shows the bar alone");
+
+    /* The ROM of a mod and one of the game whose extraction fails: two places, and the mod installs all the same. */
+    Sys_BootFontRelease();
+    mods_start(step, "both", (ModsStub){.count = 1}, path);
+    roms_file(path, "dump.z64");
+    stub_rom_loads = 1;
+    Test_Check(inbox_task(path) == 0 && mods_stub.installs == 1, "a failed ROM of the game stops no mod");
+    Test_Check(extract_start.screen.rom_slots == 2u && mods_stub.rows_at_start == 1u && extract_start.screen.rom_count == 2u,
+               "the ROM of the game comes first");
+    Test_Check(mods_stub.start < 0.5f * SYS_EXTRACT_PREWARM_FROM + 1e-6f && mods_stub.half > mods_stub.start,
+               "each ROM fills its part of the bar");
+    Test_Check(extract_start.installed && drawn.bars == 0, "the mod is installed");
+    extract_finish(false);
+
+    /* A cartridge that a mod is made from stays in the inbox and takes one place. */
+    stub_rom_loads = -1;
+    mods_start(step, "kept", (ModsStub){.count = 1}, path);
+    roms_file(path, "turok.z64");
+    Test_Check(startup_font_from_pack(whole) && inbox_task(path) == 0, "a start with the cartridge of a mod");
+    Test_Check(edge_exists(path, "roms/turok.z64") && !edge_exists(path, "roms/rejected"), "the cartridge stays");
+    Test_Check(extract_start.screen.rom_slots == 1u && extract_start.screen.rom_count == 1u, "one place for one ROM");
+    extract_finish(false);
+
+    /* A long look shows on the screen, which then goes on with the places of the ROMs, or to the prewarm with none. */
+    mods_start(step, "slow", (ModsStub){.count = 2, .slow = true}, path);
+    Test_Check(inbox_task(path) == 0 && drawn.bars == 0 && drawn.swaps == 1, "one screen from the look to the prewarm");
+    const float looked = 0.5f * SYS_EXTRACT_SCAN_TO;
+    Test_Check(extract_start.screen.rom_slots == 2u &&
+                   fabsf(mods_stub.half - looked - 0.25f * (SYS_EXTRACT_PREWARM_FROM - looked)) < 1e-6f,
+               "the install fills the bar from where the look ended");
+    extract_finish(false);
+    mods_start(step, "slow", (ModsStub){.slow = true}, path);
+    Test_Check(inbox_task(path) == 0 && drawn.bars == 0 && extract_start.open && !extract_start.installed,
+               "a long look that finds nothing keeps its screen");
+    Test_Check(fabsf(extract_start.screen.fraction - SYS_EXTRACT_PREWARM_FROM) < 1e-6f, "and the prewarm fills the rest");
+    extract_finish(true);
+    Test_Check(!extract_start.open && !UI_UnpackHoldActive(), "with nothing installed there is no press");
+
+    /* Every mod is refused, and a folder cannot be read: the start goes on. */
+    mods_start(step, "refused", (ModsStub){.count = 1, .refused = 1}, path);
+    Test_Check(inbox_task(path) == 0 && mods_stub.installs == 1 && !extract_start.installed,
+               "a refused mod leaves a start that plays");
+    extract_finish(true);
+    Test_Check(!UI_UnpackHoldActive(), "and asks for no press");
+    mods_start(step, "unread", (ModsStub){.count = 1, .scan_status = MOA_MODS_FAILED}, path);
+    Test_Check(inbox_task(path) == 0 && mods_stub.installs == 0 && !extract_start.open, "a look that fails installs nothing");
+
+    /* Without a game that plays the mods wait for it. */
+    stub_assets_ok = false;
+    mods_start(step, "first", (ModsStub){.count = 1}, path);
+    Test_Check(inbox_task(path) == EXIT_USER && mods_stub.installs == 0, "no mod is installed before the game");
+
+    /* A start that installed a mod alone holds its finished screen for the press, as one that extracted a ROM does. */
+    stub_assets_ok = true;
+    mods_start(step, "press", (ModsStub){.count = 1}, path);
+    Test_Check(inbox_task(path) == 0, "a start with one mod");
+    extract_finish(true);
+    Test_Check(extract_start.screen.phase == MOTECH_EXTRACT_COMPLETE && UI_UnpackHoldActive(), "the screen waits for the press");
+    mods_stub = (ModsStub){0};
     Sys_VideoSetBootFont(nullptr);
     Sys_BootFontRelease();
     return 0;
@@ -1052,6 +1253,8 @@ int main(int argc, char **argv) {
         step(inbox_step, "inbox");
     } else if (!strcmp(argv[1], "steady")) {
         step(steady_step, "steady");
+    } else if (!strcmp(argv[1], "mods")) {
+        step(mods_step, "mods");
     } else if (!strcmp(argv[1], "determinism")) {
         determinism();
     } else {

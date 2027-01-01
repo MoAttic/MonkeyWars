@@ -48,7 +48,8 @@ static const File clean[] = {
            "android toolchain android-build-tools=35.0.0\n"
            "android apt unzip\n"
            "source dep SDL3=https://example.com/SDL.git@" SDL "\n"
-           "source dep MoTech=https://example.com/MoTech.git@" MOTECH "\n"},
+           "source dep MoTech=https://example.com/MoTech.git@" MOTECH "\n"
+           "source dep Mods=https://example.com/Mods.git@" SDL "\n"},
     {CI_WORKFLOW, "jobs:\n  test:\n" BOOT ASK("apt build") TAKE ASK("llvm ci") TAKE
      "  build-linux-arm64:\n" BOOT ASK("apt build linux-arm64") TAKE},
     {RELEASE_WORKFLOW, "jobs:\n"
@@ -75,6 +76,8 @@ static const File clean[] = {
     {"cmake/deps.cmake", "rage_dep(SDL3 https://example.com/SDL.git " SDL ")\n"},
     {"cmake/sdl3.cmake", ""},
     {"cmake/install.cmake", ""},
+    {"cmake/moa.cmake", "    rage_dep(Mods https://example.com/Mods.git " SDL "\n"
+                        "    rage_dep(Mods \"${server}/Mods.git\" " MOTECH "\n"},
     {"cmake/shaders.cmake", "find_program(GLSLANG_VALIDATOR glslangValidator REQUIRED)\n"},
     {"cmake/motech.cmake", "set(MOTECH_GIT_URL \"https://example.com/MoTech.git\")\n"
                            "set(MOTECH_GIT_TAG \"" MOTECH "\")\n"},
@@ -237,6 +240,7 @@ static void check_jobs_cruft_and_pins(void) {
     changed(RELEASE_WORKFLOW, "p35-bt", "p34-bt", "does not say key: android-sdk-v1-p35");
     changed("cmake/deps.cmake", "7f3a", "0000", "CMake pins a source");
     changed("cmake/motech.cmake", "809c", "0000", "pins a source CMake does not: MoTech=");
+    changed("cmake/moa.cmake", "7f3a", "0000", "pins a source CMake does not: Mods=");
 }
 
 int main(int argc, char **argv) {

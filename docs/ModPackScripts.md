@@ -46,4 +46,4 @@ MoAttic/MoA is not public yet, so a build leaves the host out and says so. With 
 cmake --preset linux-x86_64-moa-release
 ```
 
-It sets `RAGE_MOA=ON` and takes the pinned `MoA` and `MoAExampleMods` from the server that this checkout came from. A source that cannot be read then stops the configure.
+It sets `RAGE_MOA=ON` and takes the pinned `MoA` from the server that this checkout came from. A source that cannot be read then stops the configure. The scripts come from `MoAExampleMods`, which every build takes.

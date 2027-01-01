@@ -293,7 +293,8 @@ static int draw_extract(const MoTechRendererApi *renderer, float target_w, float
     static MoTechExtractFrame frame;
     static SysExtractPaint paint;
     static uint8_t wordmark[4u * SYS_EXTRACT_WORDMARK_MAX_W * SYS_EXTRACT_WORDMARK_MAX_H];
-    static MoTechImage atlas, mark;
+    static uint8_t checked[4u * SYS_EXTRACT_CHECK_MAX * SYS_EXTRACT_CHECK_MAX];
+    static MoTechImage atlas, mark, check;
     int status = motech_extract_screen_frame(g_extract, target_w, target_h, &frame);
     if (status != MOTECH_OK)
         return status;
@@ -303,15 +304,18 @@ static int draw_extract(const MoTechRendererApi *renderer, float target_w, float
         sys_extract_wordmark_draw(wordmark, wide, high);
         mark = (MoTechImage){.width = wide, .height = high, .rgba = wordmark};
     }
+    sys_extract_check_size(&frame, &wide, &high);
+    if (check.width != wide || check.height != high) {
+        sys_extract_check_draw(checked, wide, high);
+        check = (MoTechImage){.width = wide, .height = high, .rgba = checked};
+    }
     atlas = (MoTechImage){.width = g_extract_font->width, .height = g_extract_font->height, .rgba = g_extract_font->rgba};
+    const MoTechImage *const images[SYS_EXTRACT_SKINS] = {
+        [SYS_EXTRACT_TEXT] = &atlas, [SYS_EXTRACT_WORDMARK] = &mark, [SYS_EXTRACT_CHECK] = &check};
     sys_extract_paint(&frame, g_extract_font, (uint32_t)target_w, (uint32_t)target_h, &paint);
     for (uint32_t i = 0; status == MOTECH_OK && i < paint.count; ++i) {
         const SysExtractQuad *q = &paint.quad[i];
-        const MoTechImage *image = nullptr;
-        if (q->skin == SYS_EXTRACT_TEXT)
-            image = &atlas;
-        else if (q->skin == SYS_EXTRACT_WORDMARK)
-            image = &mark;
+        const MoTechImage *image = images[q->skin];
         MoTechQuad quad = {.dst = {q->x, q->y, q->w, q->h}, .image = image, .color = extract_color(q->color)};
         if (image) {
             /* Sizes are the distance of the edges in pixels: a rounded part of 1 would pass the edge of the image. */

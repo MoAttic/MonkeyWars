@@ -14,6 +14,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "moa_example_mods.h"
 #include "packaging/native/inst_light.h"
 #include "packaging/native/inst_step.h"
 #include "qcommon/com_opaque.h"
@@ -409,12 +410,22 @@ static int move_to_rejected(const char *roms_dir, const char *filename, const ch
 }
 
 /* The ROM files already identified, in <user_dir>/cache/roms.seen, so that a launch does not read every retained ROM
- * again. One line per file: size, modification time, build version, game id, edition id ("-" for no supported ROM) and
- * path. A file that changed, or another build, is identified again. */
+ * again. One line per file: size, modification time, build version, game id, edition id (SEEN_NO_ROM for no supported
+ * ROM, SEEN_MOD_ROM for one that example mods are made from) and path. A file that changed, or another build, is identified
+ * again. */
 #define SEEN_FILE "cache/roms.seen"
+#define SEEN_NO_ROM "-"
+#define SEEN_MOD_ROM "+"
 
 enum { SEEN_LINE = INST_PATH + 256 };
-typedef enum { SEEN_NONE, SEEN_ROM, SEEN_OTHER } SeenKind;
+typedef enum { SEEN_NONE, SEEN_ROM, SEEN_MOD, SEEN_OTHER } SeenKind;
+
+/** What the edition of a record line says about its file. */
+static SeenKind seen_kind(const char *edition)
+{
+    if (strcmp(edition, SEEN_NO_ROM) == 0) return SEEN_OTHER;
+    return strcmp(edition, SEEN_MOD_ROM) == 0 ? SEEN_MOD : SEEN_ROM;
+}
 
 static bool seen_key(char *out, size_t cap, const char *path, const char *version)
 {
@@ -467,7 +478,7 @@ static SeenKind seen_find(const char *user_dir, const char *path, const InstPack
         if (!importer) continue;
         *matched = importer;
         snprintf(edition_id, edition_cap, "%s", edition);
-        found = strcmp(edition, "-") ? SEEN_ROM : SEEN_OTHER;
+        found = seen_kind(edition);
     }
     fclose(f);
     return found;
@@ -548,8 +559,15 @@ static bool candidate_path(char *out, size_t cap, const char *dir, const char *f
 /* What a file of the inbox asks for. */
 typedef enum { WORK_NONE, WORK_CPAK, WORK_ROM } PendingWork;
 
+/** Whether the example mods are made from a file (moa_example_mods.h), which then stays where it is. */
+static bool is_mod_rom(const char *path)
+{
+    MoaModsRom rom;
+    return moa_mods_identify(path, &rom) == MOA_MODS_OK;
+}
+
 /* A Controller Pak of the inbox asks to be imported, a file not seen before and a ROM whose pack is not kept to be
- * extracted. */
+ * extracted. The ROM of an example mod asks for nothing once it was seen. */
 static PendingWork pending_work(const char *user_dir, const char *filename, const char *path, bool own,
                                 const InstPackImporter *importers, size_t count)
 {
@@ -558,11 +576,13 @@ static PendingWork pending_work(const char *user_dir, const char *filename, cons
     char edition[64] = "";
     const SeenKind seen = seen_find(user_dir, path, importers, count, &matched, edition, sizeof edition);
     if (seen == SEEN_NONE) return WORK_ROM;
+    if (seen == SEEN_MOD) return WORK_NONE;
     if (seen == SEEN_OTHER) return own ? WORK_ROM : WORK_NONE;
     return matched->keeps_pack(user_dir, edition, matched->ctx) ? WORK_NONE : WORK_ROM;
 }
 
-/* Counts the files that ask for at least `least`, up to `most` of them. */
+/* Counts the files that ask for at least `least`, up to `most` of them. The ROM of an example mod in the inbox is no
+ * WORK_ROM. */
 static size_t count_pending(const char *user_dir, const char *extra_dir, const InstPackImporter *importers,
                             size_t importer_count, PendingWork least, size_t most)
 {
@@ -578,7 +598,9 @@ static size_t count_pending(const char *user_dir, const char *extra_dir, const I
         const char *dir = own ? roms_dir : extra_dir;
         char full[INST_PATH];
         if (!candidate_path(full, sizeof full, dir, list.items[i])) continue;
-        if (pending_work(user_dir, list.items[i], full, own, importers, importer_count) >= least) ++pending;
+        if (pending_work(user_dir, list.items[i], full, own, importers, importer_count) < least) continue;
+        if (least == WORK_ROM && own && is_mod_rom(full)) continue;
+        ++pending;
     }
     candidates_free(&list);
     return pending;
@@ -792,14 +814,18 @@ static int make_ready(Inbox *in, Candidate *file)
     return 0;
 }
 
-/** Sets a file aside that no importer knows. */
+/** Sets a file aside that no importer knows. The ROM of an example mod stays in the inbox, and every file of the read-only
+ * folder where it is. */
 static void refuse_rom(Inbox *in, const Candidate *file, const char *reason)
 {
-    if (file->own) {
+    if (file->own && is_mod_rom(file->path)) {
+        fprintf(stderr, "inbox: %s stays for the example mods\n", file->path);
+        seen_put(in->user_dir, file->path, &in->importers[0], SEEN_MOD_ROM);
+    } else if (file->own) {
         reject(in, file, "", reason);
     } else {
         fprintf(stderr, "inbox: ignored %s (%s)\n", file->path, reason);
-        seen_put(in->user_dir, file->path, &in->importers[0], "-");
+        seen_put(in->user_dir, file->path, &in->importers[0], SEEN_NO_ROM);
     }
     ++in->done;
 }
@@ -816,7 +842,8 @@ static int take_rom(Inbox *in, Candidate *file)
         ++in->done;
         return 0;
     }
-    if (seen == SEEN_OTHER && !file->own) {
+    const bool ignored = seen == SEEN_OTHER && !file->own;
+    if (seen == SEEN_MOD || ignored) {
         ++in->done;
         return 0;
     }

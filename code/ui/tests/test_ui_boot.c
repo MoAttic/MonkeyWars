@@ -315,7 +315,8 @@ static void check_hold(const UI_Assets *assets)
         text += image && image->rgba == font.rgba;
         wordmark += image && image->rgba != font.rgba;
     }
-    Test_Check(text > 0 && (rec.quads > MAX_QUADS || wordmark == 2), "lines in the font and the wordmark");
+    Test_Check(text > 0 && rec.quads <= MAX_QUADS && wordmark == 3,
+               "lines in the font, the wordmark in two parts and the check mark of the row");
     /* The renderer refuses a part that leaves its image, by a rounding too. */
     static const float sizes[][2] = {{640.0f, 480.0f},   {1024.0f, 768.0f},  {1280.0f, 720.0f}, {1280.0f, 800.0f},
                                      {1366.0f, 768.0f},  {1600.0f, 900.0f},  {1920.0f, 1080.0f}, {2340.0f, 1080.0f},

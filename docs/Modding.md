@@ -12,8 +12,9 @@ run.
 **OFF**, and nothing that the game has built in. A turn takes effect at once, with no restart, and no file on the disk
 changes. One mod is on at a time, any number of packs is. While a match plays the rows are greyed.
 
-**Refresh** builds the packs of new ROMs in `roms/`, takes the packs added to `packs/` and reads the mod files again, with
-no restart. A pack that was removed stays loaded until the game restarts.
+**Refresh** builds the game packs of new ROMs in `roms/`, takes the packs added to `packs/` and reads the mod files again, with
+no restart. A pack that was removed stays loaded until the game restarts. The ROM of an example mod is installed at the next
+start, see [the ROM folder](Launchers.md#the-rom-folder).
 
 ## Progress
 

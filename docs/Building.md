@@ -60,6 +60,9 @@ guard. Sanitizers, clang-tidy, arm64 and packages stay with the GitHub jobs.
 
 MoAttic/MoA is not public yet. A build without `RAGE_MOA=ON` never asks for it, see [ModPackScripts.md](ModPackScripts.md#build).
 
+Every build links the library of MoAttic/MoAExampleMods, pinned in `cmake/moa.cmake`. Its public copy has a history of its own,
+so the pin is two commits with the same files: one for a checkout from GitHub and one for a checkout from our own server.
+
 ## Build folders and the compiler cache
 
 Give each worktree its own build folder. Name a compiler cache in `CMAKE_{C,CXX}_COMPILER_LAUNCHER` to share objects.

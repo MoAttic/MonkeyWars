@@ -30,6 +30,17 @@ MonkeyWars keeps your cartridge copy in the `roms` folder of your user folder an
 new game data, it extracts it again from that copy by itself. A file there that is not a supported ROM or a Controller
 Pak moves to `roms/rejected/`.
 
+The same folder takes the cartridge and disc images of other games whose characters
+[MoAExampleMods](https://github.com/MoAttic/MoAExampleMods) makes into a pack. At startup MonkeyWars installs each one that
+is missing or out of date to `packs/<id>/<id>.rompack`, on the same screen as its own ROM, and leaves the image where it is.
+
+| Pack | Serial of the image |
+|---|---|
+| `turok1` | NUS-NTUP-EUR |
+| `turok2` | NUS-NT2X-EUR |
+| `turok3` | NUS-NTKP-EUR |
+| `gtasa` | SLUS-20946 |
+
 To use copies you keep in another folder, set `RAGE_EXTRA_ROM_DIR` to it. MonkeyWars looks there at startup, after the
 `roms` folder. It only reads that folder and never writes, moves or deletes anything in it. It ignores Controller Paks
 there.

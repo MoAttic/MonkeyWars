@@ -117,7 +117,7 @@ bool inst_inbox_has_pending(const char *user_dir, const char *extra_dir, const I
 
 /**
  * Counts the ROM files inst_inbox_process has work for, which is the most it extracts. Controller Paks do not count. Reads
- * no ROM, so a new file that is no ROM of a game counts too.
+ * no ROM of a game, so a new file that is none counts too. The ROM of an example mod in the inbox does not.
  * @param user_dir User root directory.
  * @param extra_dir Read-only extra ROM folder, or NULL.
  * @param importers Array of registered MoTech pack importers.

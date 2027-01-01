@@ -78,6 +78,7 @@
 #include "input/in_plugin.h"
 #include "input/in_runner.h"
 #include "input/in_script.h"
+#include "moa_example_mods.h"
 #include "motech/config.h"
 #include "motech/engine.h"
 #include "motech/fs.h"
@@ -323,12 +324,14 @@ typedef struct {
     uint64_t last_ns, cost_ns; /* when the last frame ended and what it took */
 } StartupBarProgress;
 
-/* The opening extraction screen of a start with files in its inbox (motech/extract_screen.h). Once open it is the one
- * screen of the start, to the end of the shader prewarm whatever the files were, and only its font changes. */
+/* The opening extraction screen of a start with files in its inbox or example mods to install (motech/extract_screen.h).
+ * Once open it is the one screen of the start, to the end of the shader prewarm whatever the files were, and only its font
+ * changes. */
 typedef struct {
     MoTechExtractScreen screen;
     bool open;
     bool installed; /* the run installed a pack, so the screen ends on its summary and the press */
+    float from, to; /* the part of the bar that the work of now fills */
     uint64_t began_ns, last_ns, cost_ns;
     MoTechExtractSummary summary;
 } StartupExtract;
@@ -391,27 +394,55 @@ static void extract_take_font(void) {
     extract_draw();
 }
 
-/* Opens the screen for a run over that many ROMs. The list keeps a place for each, at most one for every edition, and one
- * place for a run that has none. The first report of the run draws it, so its first picture has text. */
-static void extract_open(size_t roms) {
-    extract_start = (StartupExtract){.began_ns = Sys_Nanoseconds()};
+/* Lets the work that follows fill the bar from where it stands. A screen that was opened again has not shown its bar yet. */
+static void extract_span(float to) {
+    extract_start.from = fmaxf(extract_start.from, extract_start.screen.fraction);
+    extract_start.to = to;
+}
+
+/* Opens the screen for a run over that many ROMs of the game and of example mods. The list keeps a place for each, at most
+ * one for every edition of the game, and one place for a run that has none. The first report of the run draws it, so its
+ * first picture has text. A screen that shows the look for the ROMs already goes on: no row stands on it yet. */
+static void extract_open(size_t roms, size_t mods) {
+    const bool goes_on = extract_start.open;
+    const float filled = goes_on ? extract_start.screen.fraction : 0.0f;
+    extract_start = (StartupExtract){.began_ns = goes_on ? extract_start.began_ns : Sys_Nanoseconds()};
     const MoTechExtractSounds sounds = {.whoosh = extract_whoosh};
-    size_t slots = roms < inst_game.dump_count ? roms : inst_game.dump_count;
+    roms = roms < inst_game.dump_count ? roms : inst_game.dump_count;
+    size_t slots = roms + mods;
+    const float share = slots ? (float)roms / (float)slots : 1.0f; /* the mods fill the rest of the bar */
     slots = slots < MOTECH_EXTRACT_MAX_ROMS ? slots : MOTECH_EXTRACT_MAX_ROMS;
     if (motech_extract_screen_init(&extract_start.screen, slots ? slots : 1u, sounds) != MOTECH_OK) {
         (void)fprintf(stderr, "%s: the extraction screen did not start\n", inst_game.game);
         return;
     }
     extract_start.open = true;
+    extract_start.from = filled;
+    extract_start.to = filled + (SYS_EXTRACT_PREWARM_FROM - filled) * share;
     startup_font_default();
     Sys_VideoSetBootExtract(&extract_start.screen, extract_font());
 }
 
-/* Writes a step of the import (inst_step.h) under the bar of the screen. */
-static void extract_progress(float fraction, const char *text) {
+/* Writes a report under the bar of the screen. Its fraction is that of the work, which fills its part of the bar. False when
+ * the screen refused it. */
+static bool extract_report(MoTechExtractProgress report) {
     const MoTechExtractPhase phase = extract_start.screen.phase;
     if (phase != MOTECH_EXTRACT_FONTS && phase != MOTECH_EXTRACT_ROMS)
-        return;
+        return true;
+    const float part = extract_start.to - extract_start.from;
+    report.fraction = extract_start.from + part * sys_progress_clamp(report.fraction);
+    return motech_extract_screen_progress(&extract_start.screen, &report) == MOTECH_OK;
+}
+
+/* Draws the screen when a frame is due. A menu font that is held already goes on it once it shows the text of a report. */
+static void extract_frame(void) {
+    if (sys_boot_frame_due(Sys_Nanoseconds(), extract_start.last_ns, extract_start.cost_ns))
+        extract_draw();
+    extract_take_font();
+}
+
+/* Writes a step of the import (inst_step.h) under the bar of the screen. */
+static void extract_progress(float fraction, const char *text) {
     InstStep step;
     if (!inst_step_parse(text, &step)) {
         (void)fprintf(stderr, "%s: not a step of an extraction: %s\n", inst_game.game, text);
@@ -423,10 +454,19 @@ static void extract_progress(float fraction, const char *text) {
         .done = step.done,
         .total = step.total,
         .rate = step.rate,
-        .fraction = sys_progress_clamp(fraction) * SYS_EXTRACT_PREWARM_FROM,
+        .fraction = fraction,
     };
-    if (motech_extract_screen_progress(&extract_start.screen, &progress) != MOTECH_OK)
+    if (!extract_report(progress))
         (void)fprintf(stderr, "%s: the extraction screen refused: %s\n", inst_game.game, text);
+}
+
+/* Lists a ROM on the screen and draws its row. */
+static void extract_row(const char *serial) {
+    const int added = motech_extract_screen_add_rom(&extract_start.screen, serial);
+    if (added != MOTECH_OK)
+        (void)fprintf(stderr, "%s: the extraction screen lists no row for %s: %s\n", inst_game.game, serial,
+                      motech_status_name(added));
+    extract_draw();
 }
 
 /* Takes the menu font from the ROM itself before it is extracted, unless an installed pack gave it already. */
@@ -469,11 +509,7 @@ static int extract_rom(const void *media, const char *user, InstImportProgressFn
     const InstRom *rom = media;
     char serial[SYS_ROM_SERIAL_MAX];
     Sys_RomSerial(rom->dump, serial, sizeof serial);
-    const int added = motech_extract_screen_add_rom(&extract_start.screen, serial);
-    if (added != MOTECH_OK)
-        (void)fprintf(stderr, "%s: the extraction screen lists no row for %s: %s\n", inst_game.game, serial,
-                      motech_status_name(added));
-    extract_draw();
+    extract_row(serial);
     if (!extract_rom_font(rom, err, err_cap))
         return -1;
     extract_take_font();
@@ -528,19 +564,118 @@ static bool startup_bar_draw(StartupBarProgress *p, SysBootStage stage, float lo
     return drawn;
 }
 
-/* Shows a report on the extraction screen when one is open, else on the bar. A menu font that is held already goes on the
- * screen once it shows the text of a report. */
+/* Shows a report on the extraction screen when one is open, else on the bar. */
 static void startup_bar_progress(float frac, const char *stage, void *ctx) {
     StartupBarProgress *p = (StartupBarProgress *)ctx;
     if (extract_start.open) {
         extract_progress(frac, stage);
-        if (sys_boot_frame_due(Sys_Nanoseconds(), extract_start.last_ns, extract_start.cost_ns))
-            extract_draw();
-        extract_take_font();
+        extract_frame();
         return;
     }
     if (sys_boot_frame_due(Sys_Nanoseconds(), p->last_ns, p->cost_ns))
         (void)startup_bar_draw(p, SYS_BOOT_STAGE_VERIFY, frac, stage);
+}
+
+/* The ROMs in the ROM folders whose example mod is missing or out of date (moa_example_mods.h), from mods_find to
+ * mods_install. */
+static MoaModsScan mods_found;
+
+/* The mods name their work as the screen does. */
+static_assert((int)MOA_MODS_READING == (int)MOTECH_EXTRACT_READING);
+static_assert((int)MOA_MODS_UNPACKING == (int)MOTECH_EXTRACT_UNPACKING);
+static_assert((int)MOA_MODS_WRITING == (int)MOTECH_EXTRACT_WRITING);
+static_assert((int)MOA_MODS_CHECKING == (int)MOTECH_EXTRACT_CHECKING);
+static_assert((int)MOA_MODS_INDEXING == (int)MOTECH_EXTRACT_INDEXING);
+
+/* Names the folders of the mods. The ROM folder is written to the buffer. */
+static MoaModsFolders mods_folders(char roms[INST_PATH]) {
+    const char *extra = extra_rom_dir();
+    Com_Text(roms, INST_PATH, "%s/roms", user_dir);
+    return (MoaModsFolders){.roms = roms, .extra_roms = extra && extra[0] ? extra : nullptr, .user = user_dir};
+}
+
+/* Writes a report of the mods under the bar of the screen. */
+static void mods_report(const MoaModsProgress *at) {
+    char file[INST_STEP_FILE_CAP];
+    const bool named = at->file && at->activity != MOA_MODS_INDEXING;
+    if (named)
+        inst_step_file(file, at->file);
+    const MoTechExtractProgress report = {
+        .activity = (MoTechExtractActivity)at->activity,
+        .file = named ? file : nullptr,
+        .done = at->done,
+        .total = at->total,
+        .rate = at->rate,
+        .fraction = at->fraction,
+    };
+    if (!extract_report(report))
+        (void)fprintf(stderr, "%s: the extraction screen refused step %d of the mods at %s\n", inst_game.game,
+                      (int)at->activity, named ? file : "no file");
+}
+
+/* Shows the look for the ROMs on the extraction screen, once it takes longer than a player would notice. */
+static bool mods_find_progress(const MoaModsProgress *progress, void *ctx) {
+    const uint64_t *began = ctx;
+    if (!extract_start.open) {
+        if (Sys_Nanoseconds() - *began < SYS_EXTRACT_SCAN_QUIET_NS)
+            return true;
+        extract_open(0u, 0u);
+        extract_span(SYS_EXTRACT_SCAN_TO);
+    }
+    mods_report(progress);
+    extract_frame();
+    return true;
+}
+
+/* Finds the ROMs of the example mods. It reads no file again that it knows, and none at all with every mod up to date. */
+static void mods_find(void) {
+    char roms[INST_PATH];
+    const MoaModsFolders folders = mods_folders(roms);
+    uint64_t began = Sys_Nanoseconds();
+    mods_found = (MoaModsScan){0};
+    const MoaModsStatus status = moa_mods_scan(&folders, mods_find_progress, &began, &mods_found);
+    if (status == MOA_MODS_OK)
+        return;
+    (void)fprintf(stderr, "mods: no ROM is taken from %s (%d): %s\n", roms, (int)status, mods_found.message);
+    mods_found.count = 0;
+}
+
+/* Shows the install of a mod under a row of its own. */
+static bool mods_install_progress(const MoaModsProgress *progress, void *ctx) {
+    const MoaModsRom **row = ctx;
+    mods_report(progress);
+    if (progress->rom && progress->rom != *row) {
+        *row = progress->rom;
+        extract_row(progress->rom->serial);
+    }
+    extract_frame();
+    return true;
+}
+
+/* Installs the mods that mods_find found, before the packs mount. A mod that is refused says why and leaves the others, the
+ * game and its own older pack as they are. */
+static void mods_install(void) {
+    if (mods_found.count == 0)
+        return;
+    char roms[INST_PATH];
+    const MoaModsFolders folders = mods_folders(roms);
+    const MoaModsRom *row = nullptr;
+    extract_span(SYS_EXTRACT_PREWARM_FROM);
+    const MoaModsStatus status = moa_mods_install(&folders, &mods_found, mods_install_progress, (void *)&row);
+    for (size_t i = 0; i < mods_found.count; ++i) {
+        const MoaModsRom *rom = &mods_found.roms[i];
+        if (rom->state != MOA_MODS_INSTALLED) {
+            (void)fprintf(stderr, "mods: %s is not installed from %s: %s\n", rom->id, rom->path, rom->message);
+            continue;
+        }
+        (void)fprintf(stderr, "mods: installed %s from %s\n", rom->pack_path, rom->path);
+        extract_start.summary.assets += rom->assets;
+        extract_start.summary.bytes += rom->bytes;
+        extract_start.installed = true;
+    }
+    if (status != MOA_MODS_OK)
+        (void)fprintf(stderr, "mods: not every mod is installed (%d)\n", (int)status);
+    mods_found.count = 0;
 }
 
 typedef struct {
@@ -563,7 +698,8 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
     const InstPackImporter importer = startup_importer();
     InstInboxResult res = {0};
     StartupBarProgress bar = {.plan = sys_boot_plan()};
-    extract_open(inst_inbox_pending_roms(user_dir, nullptr, &importer, 1));
+    mods_find();
+    extract_open(inst_inbox_pending_roms(user_dir, nullptr, &importer, 1), mods_found.count);
     if (inst_inbox_process(user_dir, nullptr, &importer, 1, startup_bar_progress, &bar, &res) != 0) {
         extract_close();
         Com_Text(err, err_cap, "%s", res.error[0] ? res.error : "Extraction failed");
@@ -576,6 +712,7 @@ static bool first_run_import_cb(const char *rom_path, char *err, size_t err_cap,
         return false;
     }
     extract_start.installed = res.installed_count > 0;
+    mods_install();
     return true;
 }
 
@@ -606,7 +743,7 @@ static void startup_unpack_failed(StartupInboxCtx *s, const char *error) {
  */
 static bool startup_unpack(StartupInboxCtx *s, StartupBarProgress *bar, InstInboxResult *res, bool playable) {
     const InstPackImporter importer = startup_importer();
-    extract_open(inst_inbox_pending_roms(user_dir, extra_rom_dir(), &importer, 1));
+    extract_open(inst_inbox_pending_roms(user_dir, extra_rom_dir(), &importer, 1), mods_found.count);
     const bool failed =
         inst_inbox_process(user_dir, extra_rom_dir(), &importer, 1, startup_bar_progress, bar, res) != 0;
     if (failed)
@@ -628,6 +765,7 @@ static bool startup_unpack(StartupInboxCtx *s, StartupBarProgress *bar, InstInbo
  * @param assets The installed pack.
  */
 static void startup_open(StartupBarProgress *bar, const InstAssets *assets) {
+    extract_span(SYS_EXTRACT_PREWARM_FROM);
     /* The inbox lights the packs it installs. One of an older version of the game has no light yet, or light of other files. A
      * level without it shows its original light. */
     char unlit[512] = "";
@@ -699,19 +837,24 @@ static Sys_StartupResult startup_inbox_task(void *ctx) {
     const bool playable = st == INST_ASSETS_OK;
     if (playable)
         (void)startup_font_from_pack(assets.cart);
-    if (playable || pending)
+    if (playable || pending) {
         startup_font_default();
+        mods_find();
+    }
     if (pending) {
         if (!startup_unpack(s, &bar, &res, playable))
             return SYS_STARTUP_ENDED;
         st = inst_assets_check(&assets, &inst_game, user_dir, s->base);
-    } else if (playable) {
+    } else if (mods_found.count > 0) {
+        extract_open(0u, mods_found.count);
+    } else if (playable && !extract_start.open) {
         (void)startup_bar_draw(&bar, SYS_BOOT_STAGE_VERIFY, 0.0f, "Checking the installed game packs");
     }
     if (st != INST_ASSETS_OK) {
         extract_close();
         return startup_first_run(s, st, &assets, &res);
     }
+    mods_install();
     startup_open(&bar, &assets);
     return SYS_STARTUP_READY;
 }
@@ -1720,7 +1863,8 @@ static int pak_settings_save(void) {
     return motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
 }
 
-/** Builds the packs of the ROMs put into the roms folder since the launch, as the launch does, behind the loading bar. */
+/** Builds the game packs of the ROMs put into the roms folder since the launch, as the launch does, behind the loading bar.
+ * Example mods wait for the next launch. */
 static void import_pending_roms(void) {
     const InstPackImporter importer = inst_ragewars_importer(&inst_game);
     const char *extra = extra_rom_dir();

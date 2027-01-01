@@ -1,14 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The host of the MoA scripts of packs: the MoA plugin of MoTech and the play modules of this game (code/assets/pack_moa.h).
-# MoAttic/MoA is not public yet, so a build leaves the host out unless RAGE_MOA is ON. With ON, a source that cannot be read
-# stops the configure. Include it after cmake/fighter.cmake.
-option(RAGE_MOA "Build the host of the MoA scripts of packs, which needs the source of MoAttic/MoA" OFF)
-if(NOT RAGE_MOA)
-    message(STATUS "MoA scripts: left out, since MoAttic/MoA is not public yet. RAGE_MOA=ON builds them")
-    return()
-endif()
+# MoAExampleMods, the library that makes packs from the ROMs of other games (moa_example_mods.h), and the host of the MoA
+# scripts of packs: the MoA plugin of MoTech and the play modules of this game (code/assets/pack_moa.h). Include it after
+# cmake/fighter.cmake.
 
-# Both sources come from the server that this checkout came from, so who may read this one there needs no other address.
+# The sources come from the server that this checkout came from, so who may read this one there needs no other address.
 set(rage_moa_server "https://github.com/MoAttic")
 execute_process(COMMAND "${GIT_EXECUTABLE}" -C "${PROJECT_SOURCE_DIR}" remote
     OUTPUT_VARIABLE rage_remotes OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
@@ -20,17 +15,35 @@ if(rage_remotes)
 endif()
 set(ENV{GIT_TERMINAL_PROMPT} 0) # a refused clone fails and asks nothing
 
+# The public copy of MoAExampleMods has a history of its own, so the same files have another commit there. A new pin changes both.
+# A fork on GitHub, a clone of a local folder and a source archive take the public copy.
+if(rage_moa_server MATCHES "^(https?|ssh)://|^[^/]+@[^/]+:" AND NOT rage_moa_server MATCHES "github\\.com[:/]")
+    rage_dep(MoAExampleMods "${rage_moa_server}/MoAExampleMods.git" d1733800dde60c1f6f54d2a72ae2ea50b27555da
+        EXCLUDE_FROM_ALL)
+else()
+    rage_dep(MoAExampleMods https://github.com/MoAttic/MoAExampleMods.git de4b1d0bbade54a328eeaec31c75a0bcc14b0065
+        EXCLUDE_FROM_ALL)
+endif()
+# A pack holds characters alone.
+set(MODINSTALLER_ITEMS OFF CACHE BOOL "" FORCE)
+set(MODINSTALLER_MAPS OFF CACHE BOOL "" FORCE)
+set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
+set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
+FetchContent_MakeAvailable(MoAExampleMods)
+unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
+unset(CMAKE_COMPILE_WARNING_AS_ERROR)
+
+# MoAttic/MoA is not public yet, so a build leaves the host out unless RAGE_MOA is ON. With ON, a source that cannot be read
+# stops the configure.
+option(RAGE_MOA "Build the host of the MoA scripts of packs, which needs the source of MoAttic/MoA" OFF)
+if(NOT RAGE_MOA)
+    message(STATUS "MoA scripts: left out, since MoAttic/MoA is not public yet. RAGE_MOA=ON builds them")
+    return()
+endif()
+
 # Declared here first, with the pin of the plugin, so that the plugin takes the shared or offline source folder of rage_dep.
 rage_dep(MoA "${rage_moa_server}/MoA.git" 9cb306b30e62ffad909d11bbf9f25415b88969ae
     EXCLUDE_FROM_ALL SYSTEM)
-if(BUILD_TESTING)
-    # The scripts that the tests run. Nothing else of that repository is built.
-    rage_dep(MoAExampleMods "${rage_moa_server}/MoAExampleMods.git" 49ae1b9b61060f3b914d8eb4ce9cddb84fee0c2b
-        SOURCE_SUBDIR fetch-only)
-    set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
-    FetchContent_MakeAvailable(MoAExampleMods)
-    unset(CMAKE_DISABLE_PRECOMPILE_HEADERS)
-endif()
 set(CMAKE_COMPILE_WARNING_AS_ERROR OFF)
 add_subdirectory("${motech_SOURCE_DIR}/plugins/moa" "${CMAKE_BINARY_DIR}/_deps/motech_moa-build" EXCLUDE_FROM_ALL)
 unset(CMAKE_COMPILE_WARNING_AS_ERROR)

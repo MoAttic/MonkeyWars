@@ -3,6 +3,7 @@
  * live hot-swap, and the launch-time roms/ inbox scanner. */
 #include "assets/pack_pk3.h"
 #include "assets/pack_plugin.h"
+#include "moa_example_mods.h"
 #include "motech/pack.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_inbox.h"
@@ -478,6 +479,56 @@ static bool holds(const char *path, const char *want) {
     return fclose(f) == 0 && n == strlen(want) && memcmp(got, want, n) == 0;
 }
 
+/* A file that starts with MODROM is the ROM of an example mod. The library answers for every other file. */
+static int g_mod_questions;
+MoaModsStatus real_moa_mods_identify(const char *path, MoaModsRom *out) __asm__("__real_moa_mods_identify");
+MoaModsStatus stub_moa_mods_identify(const char *path, MoaModsRom *out) __asm__("__wrap_moa_mods_identify");
+MoaModsStatus stub_moa_mods_identify(const char *path, MoaModsRom *out) {
+    char head[6] = {0};
+    ++g_mod_questions;
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return MOA_MODS_FAILED;
+    const size_t n = fread(head, 1, sizeof head, f);
+    (void)fclose(f);
+    if (n < sizeof head || memcmp(head, "MODROM", sizeof head) != 0)
+        return real_moa_mods_identify(path, out);
+    *out = (MoaModsRom){.id = "turok1", .title = "Turok", .serial = "NUS-NTUP-EUR"};
+    return MOA_MODS_OK;
+}
+
+/* The ROM of an example mod stays in roms/, asks for no place among the ROMs of the game and is asked about once. */
+static void test_mod_rom_stays(const char *root) {
+    char user[1024], mod[1100], junk[1100], moved[1100], rejected[1100];
+    join_path(user, sizeof user, root, "mod_user");
+    expect(inst_user_prepare_game(user, "ragewars") == 0, "prepare the user root of a mod ROM");
+    join_path(mod, sizeof mod, user, "roms/turok.z64");
+    join_path(junk, sizeof junk, user, "roms/junk.z64");
+    join_path(moved, sizeof moved, user, "roms/rejected/turok.z64");
+    join_path(rejected, sizeof rejected, user, "roms/rejected/junk.z64");
+    expect(write_text(mod, "MODROM_OF_ANOTHER_GAME") == 0 && write_text(junk, "SOME_JUNK") == 0, "seed both files");
+
+    FakePluginCtx ctx = {0};
+    const InstPackImporter plugin = fake_importer(&ctx);
+    InstInboxResult res = {0};
+    expect(inst_inbox_has_pending(user, NULL, &plugin, 1), "a new file is pending");
+    expect(inst_inbox_pending_roms(user, NULL, &plugin, 1) == 1, "only the unknown file may be a ROM of the game");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "a run over a mod ROM");
+    expect(holds(mod, "MODROM_OF_ANOTHER_GAME") && access(moved, F_OK) != 0, "the mod ROM stays in roms/");
+    expect(access(junk, F_OK) != 0 && holds(rejected, "SOME_JUNK"), "a file that nobody knows is rejected as before");
+    expect(res.rejected_count == 1 && res.installed_count == 0 && ctx.loaded == 0, "one rejection and no pack");
+
+    const int asked = g_mod_questions, read = ctx.identified;
+    expect(!inst_inbox_has_pending(user, NULL, &plugin, 1), "the kept mod ROM leaves nothing pending");
+    expect(inst_inbox_pending_roms(user, NULL, &plugin, 1) == 0, "nor a place on the screen");
+    expect(inst_inbox_process(user, NULL, &plugin, 1, NULL, NULL, &res) == 0, "the next start");
+    expect(res.rejected_count == 0 && holds(mod, "MODROM_OF_ANOTHER_GAME"), "it stays at the next start too");
+    expect(g_mod_questions == asked && ctx.identified == read, "a seen mod ROM is not read again");
+    InstPackImporter next = plugin;
+    next.version = "2.0.0";
+    expect(inst_inbox_has_pending(user, NULL, &next, 1), "another build asks again");
+}
+
 /* A retained ROM is read once, skipped while its pack is kept and extracted again, unasked, once it is not. */
 static void test_retained_rom(const char *root) {
     char user[1024], rom[1100], pk3[1100];
@@ -747,6 +798,7 @@ int main(void) {
     test_many_editions(root);
     test_finish(root);
     test_extra_rom_dir(root);
+    test_mod_rom_stays(root);
     test_stage_keeps_other_rom(root);
     rm_tree(root);
     (void)printf("test_pk3_vfs_inbox: %d checks, %d failures\n", g_checks, g_failures);

@@ -667,7 +667,7 @@ static void check_pins(void) {
 static void check_sources(void) {
     static const char *const files[] = {"cmake/deps.cmake", "cmake/sdl3.cmake",
                                         "cmake/shaders.cmake", "cmake/install.cmake",
-                                        "CMakeLists.txt"};
+                                        "cmake/moa.cmake", "CMakeLists.txt"};
     static Set built, pinned;
     built.count = pinned.count = 0;
     regmatch_t found[GROUPS];

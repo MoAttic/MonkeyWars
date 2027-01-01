@@ -872,9 +872,9 @@ static void prewarm_quad(R_Vertex out[4], SysBarRect rect, uint32_t w, uint32_t 
 static const SysBootFont *boot_font;
 static const SysBootFont *boot_font_uploaded;
 static R_Texture boot_texture;
-/* The atlas and the wordmark of the extraction screen that the device holds. */
+/* The atlas, the wordmark and the check mark of the extraction screen that the device holds. */
 static const uint8_t *extract_uploaded_font;
-static uint32_t extract_uploaded_wide;
+static uint32_t extract_uploaded_wide, extract_uploaded_check;
 
 void Sys_VideoSetBootFont(const SysBootFont *font) {
     boot_font = font;
@@ -1040,35 +1040,45 @@ static bool boot_submit_scene(R_CommandList *commands, const SysBootScene *scene
     return ok;
 }
 
-/* The materials of the extraction screen: flat, the font's atlas and the wordmark, blended for the edges of the letters. */
+enum { EXTRACT_TEXTURES = SYS_EXTRACT_SKINS - 1 }; /* of every skin but the flat one */
+/* The materials of the extraction screen: flat, the font's atlas, the wordmark and the check mark, blended for the edges of
+ * the letters. */
 static const R_Material extract_materials[SYS_EXTRACT_SKINS] = {
     {.texture_index = R_TEXTURE_NONE, .alpha_mode = R_ALPHA_BLEND},
     {.texture_index = 0, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP, .filter = R_FILTER_LINEAR,
      .alpha_mode = R_ALPHA_BLEND},
     {.texture_index = 1, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP, .filter = R_FILTER_LINEAR,
      .alpha_mode = R_ALPHA_BLEND},
+    {.texture_index = 2, .wrap_u = R_WRAP_CLAMP, .wrap_v = R_WRAP_CLAMP, .filter = R_FILTER_LINEAR,
+     .alpha_mode = R_ALPHA_BLEND},
 };
 
-/** Puts the atlas of the screen's font and its wordmark on the device, once for each pair of them. */
-static bool extract_upload(const SysBootFont *font, const MoTechExtractFrame *frame, R_Texture textures[2]) {
+/** Puts the atlas of the screen's font, its wordmark and its check mark on the device, once for each set of them. */
+static bool extract_upload(const SysBootFont *font, const MoTechExtractFrame *frame, R_Texture textures[EXTRACT_TEXTURES]) {
     static uint8_t wordmark[4u * SYS_EXTRACT_WORDMARK_MAX_W * SYS_EXTRACT_WORDMARK_MAX_H];
-    uint32_t wide = 0, high = 0;
+    static uint8_t check[4u * SYS_EXTRACT_CHECK_MAX * SYS_EXTRACT_CHECK_MAX];
+    uint32_t wide = 0, high = 0, check_w = 0, check_h = 0;
     sys_extract_wordmark_size(frame, &wide, &high);
+    sys_extract_check_size(frame, &check_w, &check_h);
     textures[0] = (R_Texture){.width = font->width, .height = font->height, .rgba8 = font->rgba};
     textures[1] = (R_Texture){.width = wide, .height = high, .rgba8 = wordmark};
-    if (extract_uploaded_font == font->rgba && extract_uploaded_wide == wide)
+    textures[2] = (R_Texture){.width = check_w, .height = check_h, .rgba8 = check};
+    const bool marks_held = extract_uploaded_wide == wide && extract_uploaded_check == check_w;
+    if (extract_uploaded_font == font->rgba && marks_held)
         return true;
     sys_extract_wordmark_draw(wordmark, wide, high);
+    sys_extract_check_draw(check, check_w, check_h);
     static R_Vertex triangle[3];
     static const uint32_t triangle_indices[3] = {0, 1, 2};
     static const R_Batch batch = {.first_index = 0, .index_count = 3, .material_index = 1, .draw_state_index = 0};
     const R_Mesh resources = {.vertices = triangle, .vertex_count = 3, .indices = triangle_indices, .index_count = 3,
-                              .textures = textures, .texture_count = 2, .materials = extract_materials,
+                              .textures = textures, .texture_count = EXTRACT_TEXTURES, .materials = extract_materials,
                               .material_count = SYS_EXTRACT_SKINS, .batches = &batch, .batch_count = 1};
     if (!Sys_SetRenderResources(&resources))
         return false;
     extract_uploaded_font = font->rgba;
     extract_uploaded_wide = wide;
+    extract_uploaded_check = check_w;
     boot_font_uploaded = nullptr; /* the device holds the screen's textures now */
     return true;
 }
@@ -1080,7 +1090,7 @@ static bool extract_submit(R_CommandList *commands, uint32_t w, uint32_t h) {
     static R_Vertex vertices[SYS_EXTRACT_QUADS * 4];
     static uint32_t indices[SYS_EXTRACT_QUADS * 6];
     static R_Batch batches[SYS_EXTRACT_QUADS];
-    static R_Texture textures[2];
+    static R_Texture textures[EXTRACT_TEXTURES];
     static R_DrawState states[SYS_EXTRACT_SKINS];
     const SysBootFont *font = boot_extract_font;
     if (!font || motech_extract_screen_frame(boot_extract, (float)w, (float)h, &frame) != MOTECH_OK)
@@ -1116,7 +1126,7 @@ static bool extract_submit(R_CommandList *commands, uint32_t w, uint32_t h) {
     R_Pass pass;
     R_PassInit(&pass);
     pass.mesh = (R_Mesh){.vertices = vertices, .vertex_count = (size_t)4 * paint.count, .indices = indices,
-                         .index_count = (size_t)6 * paint.count, .textures = textures, .texture_count = 2,
+                         .index_count = (size_t)6 * paint.count, .textures = textures, .texture_count = EXTRACT_TEXTURES,
                          .materials = extract_materials, .material_count = SYS_EXTRACT_SKINS,
                          .batches = batches, .batch_count = batch_count};
     pass.has_mesh = true;

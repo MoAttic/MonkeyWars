@@ -490,7 +490,8 @@ MoaModsStatus stub_moa_mods_identify(const char *path, MoaModsRom *out) {
     if (!f)
         return MOA_MODS_FAILED;
     const size_t n = fread(head, 1, sizeof head, f);
-    (void)fclose(f);
+    if (fclose(f) != 0)
+        return MOA_MODS_FAILED;
     if (n < sizeof head || memcmp(head, "MODROM", sizeof head) != 0)
         return real_moa_mods_identify(path, out);
     *out = (MoaModsRom){.id = "turok1", .title = "Turok", .serial = "NUS-NTUP-EUR"};

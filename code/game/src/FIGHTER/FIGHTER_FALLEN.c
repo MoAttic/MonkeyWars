@@ -1258,7 +1258,9 @@ static void crash_fallen(size_t at) {
     fallen->velocity = velocity;
     fallen->loose = !FighterDoll_Held(fallen->doll);
     fallen->sore -= (float)g_tickSeconds;
-    if (!was_loose || !fallen->loose || fallen->sore > 0.0f || FighterDoll_Rests(fallen->doll))
+    const bool flew = was_loose && fallen->loose;
+    const bool ready = fallen->sore <= 0.0f;
+    if (!flew || !ready || FighterDoll_Rests(fallen->doll))
         return;
     MoTechVec3 middle;
     check(FighterDoll_Middle(fallen->doll, &middle), "the place");

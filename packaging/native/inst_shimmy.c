@@ -63,7 +63,7 @@ const size_t inst_shimmy_preserved_count =
  * data may, so that ending counts only under a roms folder. */
 static bool is_player_image(const char *rel_path, void *userdata) {
     (void)userdata;
-    static const char *const endings[] = {".z64", ".n64", ".v64", ".rom", ".iso", ".cue", ".chd", ".gdi", ".img"};
+    static const char *const endings[] = {".z64", INST_ROM_EXT_LE, ".v64",".rom", ".iso", ".cue", ".chd", ".gdi", ".img"};
     const char *dot = strrchr(rel_path, '.');
     if (!dot)
         return false;

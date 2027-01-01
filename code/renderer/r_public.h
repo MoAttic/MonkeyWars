@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "motech/scene.h"
 #include "motech/shadow.h"
 
 /* Mesh arrays remain caller-owned through Sys_Render. Resource image arrays
@@ -197,7 +198,29 @@ typedef struct R_Mesh {
     size_t batch_count;
     /* Model space unit normals, one per vertex, for a lit pass. NULL for a mesh that is not lit. */
     const float (*normals)[3];
+    /* Not 0 for a range of a mesh the device keeps (R_WorldMeshCreate). vertices, indices and normals are then NULL,
+     * vertex_count is that of the whole mesh, index_count is that of the range, which starts at first_index, and the
+     * batches count from the start of the range. Such a pass has the identity as its model and joins no other. */
+    uint32_t world_mesh;
+    uint32_t first_index;
 } R_Mesh;
+/* A run of vertices of a kept mesh. */
+typedef struct R_VertexRange {
+    uint32_t first, count;
+} R_VertexRange;
+/* A kept mesh as a device takes it. The arrays stand until R_WorldMeshDestroy and only the colours in the recoloured
+ * ranges change, each change raising colors. A device uploads the positions, uvs, indices and normals once and the
+ * colours of the recoloured ranges again when colors differs from what it holds. */
+typedef struct R_WorldData {
+    uint32_t id;
+    const R_Vertex *vertices;
+    const float (*normals)[3];
+    const uint32_t *indices;
+    size_t vertex_count, index_count;
+    uint64_t colors;
+    const R_VertexRange *recolored;
+    size_t recolored_count;
+} R_WorldData;
 typedef struct {
     float x;
     float y;
@@ -467,6 +490,22 @@ bool R_ValidatePass(const R_Pass *pass);
  * the texture table of the pass's mesh before, so no pass of a frame walks it but the first. */
 bool R_CheckPass(R_Pass *pass, bool table_known);
 bool R_ValidateMesh(const R_Mesh *mesh);
+/* The kept meshes. Create, recolour and destroy run while no device draws (R_SmpDrain). An id is never 0 and never
+ * used twice. Create and recolour answer a MoTechStatus. A mesh has finite values and a triangle list that stays
+ * inside its vertices. Recolour takes four floats a vertex. Destroy ignores an id that names nothing. */
+int R_WorldMeshCreate(const MoTechSceneVertex *vertices, size_t vertex_count, const uint32_t *indices, size_t index_count,
+                      uint32_t *out);
+int R_WorldMeshRecolor(uint32_t id, uint32_t first_vertex, const float *rgba, uint32_t count);
+void R_WorldMeshDestroy(uint32_t id);
+/* The mesh of an id, or NULL. */
+const R_WorldData *R_WorldMeshFind(uint32_t id);
+/* Copies a pass to out and, for a pass of a kept mesh, points out at the mesh's arrays, with indices at the start of
+ * its range and normals for a lit pass alone, so that what reads a mesh on the CPU reads it. False for a kept mesh that
+ * is gone or a range outside it. out may be the pass. */
+bool R_PassResolve(const R_Pass *pass, R_Pass *out);
+/* The same for a list: out is the list, with its passes resolved into scratch, which grows as needed and the caller
+ * frees, when one of them names a kept mesh. False when a kept mesh cannot be resolved or memory ran out. */
+bool R_ListResolve(const R_CommandList *list, R_CommandList *out, R_Pass **scratch, size_t *capacity);
 bool R_Validate(const R_CommandList *list);
 void R_ComputeStats(const R_CommandList *list, R_RenderStats *stats);
 #ifdef __cplusplus

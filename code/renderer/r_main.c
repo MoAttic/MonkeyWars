@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "motech/status.h"
 #include "r_draw.h"
 #include "r_public.h"
 #include <math.h>
@@ -105,9 +106,208 @@ static bool mesh_table_ok(const R_Mesh *mesh) {
 /* True for a number from 0 to 1. */
 static bool in_unit(float value) { return isfinite(value) && value >= 0.0f && value <= 1.0f; }
 
+/* The arrays of one kept mesh, which data points at. */
+typedef struct {
+    R_WorldData data;
+    R_Vertex *vertices;
+    float (*normals)[3];
+    uint32_t *indices;
+    R_VertexRange *recolored;
+    size_t recolored_capacity;
+} KeptMesh;
+
+/* Every kept mesh. Written only while no device draws (r_public.h). */
+static struct {
+    KeptMesh **meshes;
+    size_t count, capacity;
+    uint32_t last_id;
+} kept;
+
+static size_t kept_at(uint32_t id) {
+    size_t at = 0;
+    while (at < kept.count && kept.meshes[at]->data.id != id)
+        ++at;
+    return at;
+}
+
+const R_WorldData *R_WorldMeshFind(uint32_t id) {
+    const size_t at = kept_at(id);
+    return at < kept.count ? &kept.meshes[at]->data : NULL;
+}
+
+static void kept_free(KeptMesh *mesh) {
+    if (!mesh)
+        return;
+    free(mesh->vertices);
+    free(mesh->normals);
+    free(mesh->indices);
+    free(mesh->recolored);
+    free(mesh);
+}
+
+/* Copies the caller's vertices into the layout the devices draw. False for a value that is not finite. */
+static bool kept_fill(KeptMesh *mesh, const MoTechSceneVertex *vertices, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        const MoTechSceneVertex *from = &vertices[i];
+        R_Vertex *to = &mesh->vertices[i];
+        *to = (R_Vertex){.position = {from->position.x, from->position.y, from->position.z},
+                         .uv = {from->u, from->v}};
+        memcpy(to->color, from->color, sizeof to->color);
+        mesh->normals[i][0] = from->normal.x;
+        mesh->normals[i][1] = from->normal.y;
+        mesh->normals[i][2] = from->normal.z;
+        if (!finite_array(to->position, 3) || !finite_array(to->color, 4) || !finite_array(to->uv, 2) ||
+            !finite_array(mesh->normals[i], 3))
+            return false;
+    }
+    return true;
+}
+
+static bool kept_room(void) {
+    if (kept.count < kept.capacity)
+        return true;
+    const size_t next = kept.capacity ? kept.capacity * 2u : 8u;
+    KeptMesh **grown = realloc((void *)kept.meshes, next * sizeof *grown);
+    if (!grown)
+        return false;
+    kept.meshes = grown;
+    kept.capacity = next;
+    return true;
+}
+
+int R_WorldMeshCreate(const MoTechSceneVertex *vertices, size_t vertex_count, const uint32_t *indices, size_t index_count,
+                      uint32_t *out) {
+    if (!vertices || !indices || !out || !vertex_count || !index_count || index_count % 3)
+        return MOTECH_ERR_INVALID;
+    if ((uint64_t)vertex_count > UINT32_MAX || (uint64_t)index_count > UINT32_MAX || kept.last_id == UINT32_MAX)
+        return MOTECH_ERR_FULL;
+    for (size_t i = 0; i < index_count; ++i)
+        if (indices[i] >= vertex_count)
+            return MOTECH_ERR_INVALID;
+    KeptMesh *mesh = calloc(1, sizeof *mesh);
+    if (mesh) {
+        mesh->vertices = calloc(vertex_count, sizeof *mesh->vertices);
+        mesh->normals = calloc(vertex_count, sizeof *mesh->normals);
+        mesh->indices = calloc(index_count, sizeof *mesh->indices);
+    }
+    if (!mesh || !mesh->vertices || !mesh->normals || !mesh->indices || !kept_room()) {
+        kept_free(mesh);
+        return MOTECH_ERR_NOMEM;
+    }
+    if (!kept_fill(mesh, vertices, vertex_count)) {
+        kept_free(mesh);
+        return MOTECH_ERR_INVALID;
+    }
+    memcpy(mesh->indices, indices, index_count * sizeof *indices);
+    mesh->data = (R_WorldData){.id = ++kept.last_id,
+                               .vertices = mesh->vertices,
+                               .normals = (const float(*)[3])mesh->normals,
+                               .indices = mesh->indices,
+                               .vertex_count = vertex_count,
+                               .index_count = index_count};
+    kept.meshes[kept.count++] = mesh;
+    *out = mesh->data.id;
+    return MOTECH_OK;
+}
+
+/* Notes a range whose colours change, once. */
+static bool kept_note(KeptMesh *mesh, uint32_t first, uint32_t count) {
+    for (size_t i = 0; i < mesh->data.recolored_count; ++i)
+        if (mesh->recolored[i].first == first && mesh->recolored[i].count == count)
+            return true;
+    if (mesh->data.recolored_count == mesh->recolored_capacity) {
+        const size_t next = mesh->recolored_capacity ? mesh->recolored_capacity * 2u : 8u;
+        R_VertexRange *grown = realloc(mesh->recolored, next * sizeof *grown);
+        if (!grown)
+            return false;
+        mesh->recolored = grown;
+        mesh->recolored_capacity = next;
+        mesh->data.recolored = grown;
+    }
+    mesh->recolored[mesh->data.recolored_count++] = (R_VertexRange){first, count};
+    return true;
+}
+
+int R_WorldMeshRecolor(uint32_t id, uint32_t first_vertex, const float *rgba, uint32_t count) {
+    const size_t at = kept_at(id);
+    if (at == kept.count)
+        return MOTECH_ERR_NOT_FOUND;
+    KeptMesh *mesh = kept.meshes[at];
+    if (!rgba || !count || (uint64_t)first_vertex + count > mesh->data.vertex_count)
+        return MOTECH_ERR_INVALID;
+    if (!finite_array(rgba, (size_t)count * 4u))
+        return MOTECH_ERR_INVALID;
+    if (!kept_note(mesh, first_vertex, count))
+        return MOTECH_ERR_NOMEM;
+    for (size_t i = 0; i < count; ++i)
+        memcpy(mesh->vertices[first_vertex + i].color, rgba + i * 4u, sizeof mesh->vertices->color);
+    ++mesh->data.colors;
+    return MOTECH_OK;
+}
+
+void R_WorldMeshDestroy(uint32_t id) {
+    const size_t at = kept_at(id);
+    if (at == kept.count)
+        return;
+    kept_free(kept.meshes[at]);
+    kept.meshes[at] = kept.meshes[--kept.count];
+    if (!kept.count) {
+        free((void *)kept.meshes);
+        kept.meshes = NULL;
+        kept.capacity = 0;
+    }
+}
+
+/* True for a range inside a mesh that is kept, named without arrays of its own. */
+static bool kept_range_ok(const R_Mesh *mesh) {
+    if (mesh->vertices || mesh->indices || mesh->normals || mesh->first_index % 3)
+        return false;
+    const R_WorldData *data = R_WorldMeshFind(mesh->world_mesh);
+    return data && mesh->vertex_count == data->vertex_count &&
+           (uint64_t)mesh->first_index + mesh->index_count <= data->index_count;
+}
+
+bool R_PassResolve(const R_Pass *pass, R_Pass *out) {
+    *out = *pass;
+    if (!pass->has_mesh || !pass->mesh.world_mesh)
+        return true;
+    const R_WorldData *data = R_WorldMeshFind(pass->mesh.world_mesh);
+    if (!data || (uint64_t)pass->mesh.first_index + pass->mesh.index_count > data->index_count)
+        return false;
+    out->mesh.vertices = data->vertices;
+    out->mesh.indices = data->indices + pass->mesh.first_index;
+    out->mesh.normals = pass->lit ? data->normals : NULL;
+    return true;
+}
+
+bool R_ListResolve(const R_CommandList *list, R_CommandList *out, R_Pass **scratch, size_t *capacity) {
+    *out = *list;
+    size_t at = 0;
+    while (at < list->pass_count && !(list->passes[at].has_mesh && list->passes[at].mesh.world_mesh))
+        ++at;
+    if (at == list->pass_count)
+        return true;
+    if (*capacity < list->pass_count) {
+        R_Pass *grown = realloc(*scratch, list->pass_count * sizeof *grown);
+        if (!grown)
+            return false;
+        *scratch = grown;
+        *capacity = list->pass_count;
+    }
+    for (size_t p = 0; p < list->pass_count; ++p)
+        if (!R_PassResolve(&list->passes[p], &(*scratch)[p]))
+            return false;
+    out->passes = *scratch;
+    out->pass_capacity = list->pass_count;
+    return true;
+}
+
 /* The arrays of a mesh and how many entries they hold. */
 static bool mesh_arrays_ok(const R_Mesh *mesh) {
-    if (!mesh || !mesh->vertices || !mesh->indices)
+    if (!mesh)
+        return false;
+    const bool held = mesh->world_mesh ? kept_range_ok(mesh) : mesh->vertices && mesh->indices && !mesh->first_index;
+    if (!held)
         return false;
     if (!mesh->vertex_count || !mesh->index_count || mesh->index_count % 3)
         return false;
@@ -188,6 +388,8 @@ static bool mesh_shape_ok(const R_Mesh *mesh) {
 
 /* The values of the vertices and the indices of a mesh whose shape is right. */
 static bool mesh_values_ok(const R_Mesh *mesh) {
+    if (mesh->world_mesh)
+        return true; /* checked when the mesh was made and recoloured */
     for (size_t i = 0; i < mesh->vertex_count; ++i)
         if (!finite_array(mesh->vertices[i].position, 3) ||
             !finite_array(mesh->vertices[i].color, 4) || !finite_array(mesh->vertices[i].uv, 2))
@@ -493,20 +695,32 @@ static bool pass_rig_ok(const R_Pass *pass, const R_LightSet *set) {
 /* The light set of a lit pass and the normals it reads. */
 static bool pass_lit_ok(const R_Pass *pass, R_Checked known) {
     const R_LightSet *set = pass->lights;
-    if (!set || !pass->has_mesh || !pass->mesh.normals)
+    if (!set || !pass->has_mesh || (!pass->mesh.normals && !pass->mesh.world_mesh))
         return false;
     if (!finite_array(pass->model, 16) || !light_counts_ok(set) || !light_values_ok(set))
         return false;
     if (!pass_rig_ok(pass, set) || !own_shadow_ok(pass, set) || !outline_ok(pass, set))
         return false;
-    for (size_t i = 0; known == R_CHECKED_NONE && i < pass->mesh.vertex_count; ++i)
+    for (size_t i = 0; known == R_CHECKED_NONE && pass->mesh.normals && i < pass->mesh.vertex_count; ++i)
         if (!finite_array(pass->mesh.normals[i], 3))
             return false;
     return true;
 }
 
+/* A kept mesh stands where it is. */
+static bool kept_pass_ok(const R_Pass *pass) {
+    static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    for (size_t i = 0; i < 16; ++i)
+        if (pass->model[i] != identity[i])
+            return false;
+    return !pass->moves && kept_range_ok(&pass->mesh);
+}
+
 /* The mesh of a pass, and that each batch names a draw state the pass has. */
 static bool pass_mesh_ok(const R_Pass *pass, R_Checked known) {
+    /* A kept mesh can go while a pass still names it, so a checked mark does not cover it. */
+    if (pass->mesh.world_mesh && !kept_pass_ok(pass))
+        return false;
     if (known == R_CHECKED_ALL)
         return mesh_textures_ok(&pass->mesh);
     if (!mesh_shape_ok(&pass->mesh))
@@ -613,6 +827,8 @@ static bool light_equal(const R_LightState *a, const R_LightState *b) {
 /* True when two passes are of one kind, so nothing between them has to end the first one. */
 static bool same_kind(const R_Pass *last, const R_Pass *next) {
     if (last->moves || next->moves || next->clear_flags != R_CLEAR_NONE)
+        return false;
+    if (last->mesh.world_mesh || next->mesh.world_mesh)
         return false;
     if (last->overlay != next->overlay || last->ui != next->ui)
         return false;

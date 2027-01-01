@@ -26,6 +26,7 @@
 #include "motech/profiler.h"
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* The members of the material block that a body without lights reads: where each starts in it. All are one vec4. */
@@ -63,6 +64,19 @@ typedef struct DepthProgram {
     GLint to_clip, cut;
 } DepthProgram;
 
+/* A mesh the device keeps (R_WorldData): everything uploaded once, the colours in a buffer of their own, so a recolour
+ * sends colours alone. Its indices are cut once into 16 bit runs, each at the place of its 32 bit indices. */
+typedef struct KeptBuffers {
+    uint32_t id;
+    uint64_t colors; /* the revision the colour buffer holds */
+    GLuint vertices, colours, indices;
+    Sys_GpuIndexRun *runs;
+    size_t run_count;
+} KeptBuffers;
+
+/* The bytes of one vertex of a colour stream. */
+enum { COLOUR_BYTES = 4 * sizeof(float) };
+
 /* One draw call: where its indices start in the index buffer, in indices, and its run. */
 typedef struct Draw {
     size_t first;
@@ -85,6 +99,10 @@ static struct {
     Grown draws;    /* of Draw: of every batch in order */
     Grown shorts;   /* of uint16_t: the indices of every draw */
     size_t pointed; /* where the vertex attributes point, SIZE_MAX for nowhere */
+    Grown kept;     /* of KeptBuffers */
+    const KeptBuffers *source; /* whose buffers are bound, NULL for those of the frame */
+    R_Pass *resolved; /* the passes of a frame with their kept meshes resolved */
+    size_t resolved_capacity;
     /* full is what the capture and the present read. world holds the 3D picture of a frame with a world size, which the frame's
      * composite pass samples into full. */
     Target full, world;
@@ -406,9 +424,184 @@ static void point_at(size_t at) {
     if (gl.pointed == at)
         return;
     gl.pointed = at;
+    glBindBuffer(GL_ARRAY_BUFFER, gl.source ? gl.source->vertices : gl.vertices);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(at + offsetof(R_Vertex, position)));
-    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(at + offsetof(R_Vertex, color)));
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(at + offsetof(R_Vertex, uv)));
+    if (gl.source) {
+        /* The colour stream has its own stride, so the same vertex starts elsewhere in it. */
+        glBindBuffer(GL_ARRAY_BUFFER, gl.source->colours);
+        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, COLOUR_BYTES, (const void *)(at / sizeof(R_Vertex) * COLOUR_BYTES));
+        return;
+    }
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(at + offsetof(R_Vertex, color)));
+}
+
+/**
+ * Finds the buffers of a kept mesh.
+ *
+ * @param id The mesh, 0 for none.
+ * @return Them, or NULL.
+ */
+static KeptBuffers *kept_of(uint32_t id) {
+    KeptBuffers *kept = gl.kept.items;
+    for (size_t i = 0; i < gl.kept.count; ++i)
+        if (kept[i].id == id)
+            return &kept[i];
+    return NULL;
+}
+
+/**
+ * Binds the buffers a pass draws from: those of its kept mesh, or those of the frame.
+ *
+ * @param pass The pass.
+ */
+static void take_buffers(const R_Pass *pass) {
+    const KeptBuffers *source = kept_of(pass->mesh.world_mesh);
+    if (gl.source == source)
+        return;
+    gl.source = source;
+    gl.pointed = SIZE_MAX;
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, source ? source->indices : gl.indices);
+}
+
+/**
+ * Deletes the buffers of a kept mesh.
+ *
+ * @param kept The mesh.
+ */
+static void delete_kept(const KeptBuffers *kept) {
+    glDeleteBuffers(3, (const GLuint[3]){kept->vertices, kept->colours, kept->indices});
+    SDL_free(kept->runs);
+}
+
+/**
+ * Sends the colours of a run of vertices to the bound colour buffer.
+ *
+ * @param data The mesh.
+ * @param range The run.
+ * @return True when sent.
+ */
+static bool send_colours(const R_WorldData *data, R_VertexRange range) {
+    float *packed = SDL_malloc((size_t)range.count * COLOUR_BYTES);
+    if (!packed)
+        return Sys_VideoFail("allocate the colours of a static mesh");
+    for (size_t v = 0; v < range.count; ++v)
+        memcpy(packed + v * 4u, data->vertices[range.first + v].color, COLOUR_BYTES);
+    glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)range.first * COLOUR_BYTES, (GLsizeiptr)range.count * COLOUR_BYTES, packed);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, (uint64_t)range.count * COLOUR_BYTES);
+    SDL_free(packed);
+    return true;
+}
+
+/**
+ * Cuts the indices of a kept mesh into runs and writes their 16 bit indices.
+ *
+ * @param data The mesh.
+ * @param kept Receives the runs.
+ * @param shorts Room for one index for each of the mesh.
+ * @return True when cut.
+ */
+static bool cut_kept(const R_WorldData *data, KeptBuffers *kept, uint16_t *shorts) {
+    size_t capacity = 0;
+    for (size_t at = 0; at < data->index_count;) {
+        Sys_GpuIndexRun run;
+        if (!Sys_GpuFirstRun(data->indices + at, data->index_count - at, &run))
+            return Sys_VideoFail("a triangle whose corners lie more than 65535 vertices apart");
+        if (kept->run_count == capacity) {
+            capacity = capacity ? capacity * 2u : 16u;
+            Sys_GpuIndexRun *grown = SDL_realloc(kept->runs, capacity * sizeof *grown);
+            if (!grown)
+                return Sys_VideoFail("allocate the runs of a static mesh");
+            kept->runs = grown;
+        }
+        kept->runs[kept->run_count++] = run;
+        for (size_t i = 0; i < run.count; ++i, ++at)
+            shorts[at] = (uint16_t)(data->indices[at] - run.base);
+    }
+    return true;
+}
+
+/**
+ * Makes the buffers of a kept mesh and uploads it once.
+ *
+ * @param data The mesh.
+ * @return True when uploaded.
+ */
+static bool upload_kept(const R_WorldData *data) {
+    const uint64_t vertices = (uint64_t)data->vertex_count * sizeof(R_Vertex);
+    if (vertices > INT32_MAX || (uint64_t)data->index_count * sizeof(uint16_t) > INT32_MAX)
+        return Sys_VideoFail("a static mesh larger than a GL buffer");
+    KeptBuffers made = {.id = data->id, .colors = data->colors};
+    uint16_t *shorts = SDL_malloc(data->index_count * sizeof *shorts);
+    if (!shorts)
+        return Sys_VideoFail("allocate the indices of a static mesh");
+    KeptBuffers *slot = cut_kept(data, &made, shorts) ? grow(&gl.kept, 1, sizeof *slot) : NULL;
+    if (!slot) {
+        SDL_free(shorts);
+        SDL_free(made.runs);
+        return false;
+    }
+    GLuint names[3];
+    glGenBuffers(3, names);
+    made.vertices = names[0];
+    made.colours = names[1];
+    made.indices = names[2];
+    glBindBuffer(GL_ARRAY_BUFFER, made.vertices);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)vertices, data->vertices, GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, made.indices);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(data->index_count * sizeof *shorts), shorts, GL_STATIC_DRAW);
+    SDL_free(shorts);
+    glBindBuffer(GL_ARRAY_BUFFER, made.colours);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(data->vertex_count * COLOUR_BYTES), NULL, GL_DYNAMIC_DRAW);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, vertices + data->index_count * sizeof(uint16_t));
+    if (!send_colours(data, (R_VertexRange){0, (uint32_t)data->vertex_count})) {
+        delete_kept(&made);
+        --gl.kept.count;
+        return false;
+    }
+    *slot = made;
+    return true;
+}
+
+/**
+ * Brings the kept buffers to the meshes the passes name: deletes those of meshes that are gone, uploads new ones once
+ * and recoloured ranges when their colours changed.
+ *
+ * @param commands The frame.
+ * @return True when every kept mesh of the frame is on the device.
+ */
+static bool sync_kept(const R_CommandList *commands) {
+    KeptBuffers *all = gl.kept.items;
+    for (size_t i = 0; i < gl.kept.count;) {
+        if (R_WorldMeshFind(all[i].id)) {
+            ++i;
+            continue;
+        }
+        delete_kept(&all[i]);
+        all[i] = all[--gl.kept.count];
+    }
+    for (size_t p = 0; p < commands->pass_count; ++p) {
+        const R_Pass *pass = &commands->passes[p];
+        if (!pass->has_mesh || !pass->mesh.world_mesh)
+            continue;
+        const R_WorldData *data = R_WorldMeshFind(pass->mesh.world_mesh);
+        if (!data)
+            return Sys_VideoFail("a pass of a static mesh that is gone");
+        KeptBuffers *kept = kept_of(data->id);
+        if (!kept) {
+            if (!upload_kept(data))
+                return false;
+            continue;
+        }
+        if (kept->colors == data->colors)
+            continue;
+        glBindBuffer(GL_ARRAY_BUFFER, kept->colours);
+        for (size_t r = 0; r < data->recolored_count; ++r)
+            if (!send_colours(data, data->recolored[r]))
+                return false;
+        kept->colors = data->colors;
+    }
+    return true;
 }
 
 /**
@@ -440,6 +633,28 @@ static bool cut_batch(const R_Mesh *mesh, const R_Batch *batch) {
 }
 
 /**
+ * Writes the draws of a batch of a kept mesh: the parts of its runs that the batch covers.
+ *
+ * @param mesh The mesh of the pass.
+ * @param batch The batch.
+ * @return True when written.
+ */
+static bool draws_of_kept(const R_Mesh *mesh, const R_Batch *batch) {
+    const KeptBuffers *kept = kept_of(mesh->world_mesh);
+    const size_t from = (size_t)mesh->first_index + batch->first_index, end = from + batch->index_count;
+    for (size_t r = 0, start = 0; r < kept->run_count && start < end; start += kept->runs[r++].count) {
+        const size_t low = SDL_max(start, from), high = SDL_min(start + kept->runs[r].count, end);
+        if (low >= high)
+            continue;
+        Draw *draw = grow(&gl.draws, 1, sizeof *draw);
+        if (!draw)
+            return false;
+        *draw = (Draw){.first = low, .run = {high - low, kept->runs[r].base}};
+    }
+    return true;
+}
+
+/**
  * Uploads the vertices of every pass and the indices of every draw.
  *
  * @param commands The frame.
@@ -456,6 +671,13 @@ static bool upload_geometry(const R_CommandList *commands) {
         offsets[p] = total;
         if (!pass->has_mesh)
             continue;
+        if (pass->mesh.world_mesh) {
+            offsets[p] = 0; /* the vertices of its kept mesh start its buffer */
+            for (size_t i = 0; i < pass->mesh.batch_count; ++i)
+                if (!draws_of_kept(&pass->mesh, &pass->mesh.batches[i]))
+                    return false;
+            continue;
+        }
         total += pass->mesh.vertex_count * sizeof(R_Vertex);
         if (total > INT32_MAX)
             return Sys_VideoFail("mesh upload larger than a GL buffer");
@@ -468,12 +690,13 @@ static bool upload_geometry(const R_CommandList *commands) {
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)total, NULL, GL_STREAM_DRAW);
     for (size_t p = 0; p < commands->pass_count; ++p) {
         const R_Mesh *mesh = &commands->passes[p].mesh;
-        if (commands->passes[p].has_mesh)
+        if (commands->passes[p].has_mesh && !mesh->world_mesh)
             glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)offsets[p], (GLsizeiptr)(mesh->vertex_count * sizeof(R_Vertex)), mesh->vertices);
     }
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gl.indices);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(gl.shorts.count * sizeof(uint16_t)), gl.shorts.items, GL_STREAM_DRAW);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, total + gl.shorts.count * sizeof(uint16_t));
+    gl.source = NULL;
     gl.pointed = SIZE_MAX;
     return true;
 }
@@ -541,6 +764,7 @@ static void draw_pass_depth(const R_Pass *pass, size_t from, SysGlTextures *text
                             uint32_t *in_force) {
     float to_clip[16];
     Sys_GlSceneClip(to_clip, pass);
+    take_buffers(pass);
     glUniformMatrix4fv(gl.depth.to_clip, 1, GL_FALSE, to_clip);
     for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
         const R_Batch *batch = &pass->mesh.batches[i];
@@ -619,6 +843,7 @@ static bool draw_mesh(const R_Pass *pass, Target *into, const R_PassTarget *targ
         return Sys_VideoFail("the OpenGL ES 2.0 device draws no dynamic lights, r_levelDynamicLighting must be 0");
     Sys_GpuCameraUniforms(camera, pass, NULL);
     ++gl.pass;
+    take_buffers(pass);
     for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
         const R_Batch *batch = &pass->mesh.batches[i];
         const Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(pass, batch, picture);
@@ -655,14 +880,18 @@ static void discard_depth(void) { gl.discard(GL_FRAMEBUFFER, 1, &(const GLenum){
  * @param textures The texture set.
  * @return True when drawn.
  */
-static bool es2_draw(const R_CommandList *commands, const Sys_GpuPicture *picture, SysGlTextures *textures) {
+static bool es2_draw(const R_CommandList *list, const Sys_GpuPicture *picture, SysGlTextures *textures) {
+    R_CommandList resolved;
+    if (!R_ListResolve(list, &resolved, &gl.resolved, &gl.resolved_capacity))
+        return Sys_VideoFail("resolve the static meshes of the frame");
+    const R_CommandList *commands = &resolved;
     size_t composite_at = 0;
     if (!Sys_GlCompositeAt(commands, &composite_at))
         return false;
     const bool sized = gl.world.width == (int)commands->world_width && gl.world.height == (int)commands->world_height;
     if (commands->world_width && !sized && !make_target(&gl.world, commands->world_width, commands->world_height))
         return false;
-    if (!upload_geometry(commands))
+    if (!sync_kept(commands) || !upload_geometry(commands))
         return false;
     turn_composite(commands, composite_at);
     glActiveTexture(GL_TEXTURE0);
@@ -740,6 +969,7 @@ static bool es2_show(int window_width, int window_height) {
                Sys_ScaleLinear(same, sys_world_smooth), false);
     glBindBuffer(GL_ARRAY_BUFFER, gl.vertices);
     glBufferData(GL_ARRAY_BUFFER, sizeof corners, corners, GL_STREAM_DRAW);
+    gl.source = NULL;
     gl.pointed = SIZE_MAX;
     point_at(0);
     /* The letterbox is centered, so a turn only swaps the sides of the rectangle and its two margins. */
@@ -802,6 +1032,11 @@ static void es2_close(void) {
     Grown *const arrays[4] = {&gl.programs, &gl.offsets, &gl.draws, &gl.shorts};
     for (size_t i = 0; i < 4; ++i)
         SDL_free(arrays[i]->items);
+    const KeptBuffers *kept = gl.kept.items;
+    for (size_t i = 0; i < gl.kept.count; ++i)
+        delete_kept(&kept[i]);
+    SDL_free(gl.kept.items);
+    free(gl.resolved);
     SDL_free(gl.copy.rgb);
     gl = (typeof(gl)){0};
 }

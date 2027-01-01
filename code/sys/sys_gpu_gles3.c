@@ -26,6 +26,7 @@
 #include "triangle_frag.h"
 #include "triangle_vert.h"
 #include <GLES3/gl3.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* The texture unit of each image of triangle.frag. */
@@ -62,6 +63,17 @@ typedef struct GlTargets {
 typedef struct PassOffsets {
     uint32_t at[STREAM_COUNT];
 } PassOffsets;
+
+/* A mesh the device keeps (R_WorldData): everything uploaded once, the colours in a buffer of their own, so a recolour
+ * sends colours alone. */
+typedef struct KeptBuffers {
+    uint32_t id;
+    uint64_t colors; /* the revision the colour buffer holds */
+    GLuint vertices, colours, indices, normals;
+} KeptBuffers;
+
+/* The bytes of one vertex of a colour stream. */
+enum { COLOUR_BYTES = 4 * sizeof(float) };
 
 /* A texture of RGBA32F texels that grows by rows. */
 typedef struct DataTexture {
@@ -101,6 +113,10 @@ static struct {
     /* Kept across frames so a frame allocates nothing. */
     PassOffsets *offsets;
     size_t offset_capacity;
+    KeptBuffers *kept;
+    size_t kept_count, kept_capacity;
+    R_Pass *resolved; /* the passes of a frame with their kept meshes resolved */
+    size_t resolved_capacity;
     /* The copy of an armed capture: a pixel pack buffer filled inside the frame, read once its fence has signalled. */
     GLuint copy_buffer;
     GLsync copy_fence;
@@ -427,16 +443,37 @@ static void fill_block(GLuint block, const float *floats, size_t size) {
 }
 
 /**
- * Points the vertex attributes at the arrays of a pass.
+ * Finds the buffers of a kept mesh.
  *
- * @param offsets Where they start.
+ * @param id The mesh, 0 for none.
+ * @return Them, or NULL.
  */
-static void point_at(const PassOffsets *offsets) {
+static KeptBuffers *kept_of(uint32_t id) {
+    for (size_t i = 0; i < gl.kept_count; ++i)
+        if (gl.kept[i].id == id)
+            return &gl.kept[i];
+    return NULL;
+}
+
+/**
+ * Points the vertex attributes and the index buffer at the arrays of a pass.
+ *
+ * @param pass The pass.
+ * @param offsets Where they start in the buffers of the frame, or in those of its kept mesh.
+ */
+static void point_at(const R_Pass *pass, const PassOffsets *offsets) {
+    const KeptBuffers *kept = kept_of(pass->mesh.world_mesh);
     const size_t from = offsets->at[STREAM_VERTICES];
-    glBindBuffer(GL_ARRAY_BUFFER, gl.streams[STREAM_VERTICES]);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, kept ? kept->indices : gl.streams[STREAM_INDICES]);
+    glBindBuffer(GL_ARRAY_BUFFER, kept ? kept->vertices : gl.streams[STREAM_VERTICES]);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(from + offsetof(R_Vertex, position)));
-    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(from + offsetof(R_Vertex, color)));
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(from + offsetof(R_Vertex, uv)));
+    if (kept) {
+        glBindBuffer(GL_ARRAY_BUFFER, kept->colours);
+        glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, COLOUR_BYTES, (const void *)0);
+        return;
+    }
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, sizeof(R_Vertex), (const void *)(from + offsetof(R_Vertex, color)));
 }
 
 /**
@@ -461,11 +498,123 @@ static void draw_triangles(const PassOffsets *offsets, const R_Batch *batch) {
  */
 static uint64_t stream_bytes(const R_Pass *pass, int stream) {
     const bool unlit_normals = stream == STREAM_NORMALS && !pass->lit;
-    if (!pass->has_mesh || unlit_normals)
+    if (!pass->has_mesh || pass->mesh.world_mesh || unlit_normals)
         return 0;
     if (stream == STREAM_INDICES)
         return (uint64_t)pass->mesh.index_count * sizeof(uint32_t);
     return (uint64_t)pass->mesh.vertex_count * (stream == STREAM_VERTICES ? sizeof(R_Vertex) : 3u * sizeof(float));
+}
+
+/**
+ * Deletes the buffers of a kept mesh.
+ *
+ * @param kept The mesh.
+ */
+static void delete_kept(const KeptBuffers *kept) {
+    glDeleteBuffers(4, (const GLuint[4]){kept->vertices, kept->colours, kept->indices, kept->normals});
+}
+
+/**
+ * Sends the colours of a run of vertices to the bound colour buffer.
+ *
+ * @param data The mesh.
+ * @param range The run.
+ * @return True when sent.
+ */
+static bool send_colours(const R_WorldData *data, R_VertexRange range) {
+    float *packed = SDL_malloc((size_t)range.count * COLOUR_BYTES);
+    if (!packed)
+        return Sys_VideoFail("allocate the colours of a static mesh");
+    for (size_t v = 0; v < range.count; ++v)
+        memcpy(packed + v * 4u, data->vertices[range.first + v].color, COLOUR_BYTES);
+    glBufferSubData(GL_ARRAY_BUFFER, (GLintptr)range.first * COLOUR_BYTES, (GLsizeiptr)range.count * COLOUR_BYTES, packed);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, (uint64_t)range.count * COLOUR_BYTES);
+    SDL_free(packed);
+    return true;
+}
+
+/**
+ * Makes the buffers of a kept mesh and uploads it once. The vertex array of the device is bound.
+ *
+ * @param data The mesh.
+ * @return True when uploaded.
+ */
+static bool upload_kept(const R_WorldData *data) {
+    const uint64_t vertices = (uint64_t)data->vertex_count * sizeof(R_Vertex);
+    const uint64_t indices = (uint64_t)data->index_count * sizeof(uint32_t);
+    if (vertices > INT32_MAX || indices > INT32_MAX)
+        return Sys_VideoFail("a static mesh larger than a GL buffer");
+    if (gl.kept_count == gl.kept_capacity) {
+        const size_t next = gl.kept_capacity ? gl.kept_capacity * 2u : 8u;
+        KeptBuffers *grown = SDL_realloc(gl.kept, next * sizeof *grown);
+        if (!grown)
+            return Sys_VideoFail("allocate the static meshes");
+        gl.kept = grown;
+        gl.kept_capacity = next;
+    }
+    KeptBuffers made = {.id = data->id, .colors = data->colors};
+    GLuint names[4];
+    glGenBuffers(4, names);
+    made.vertices = names[0];
+    made.colours = names[1];
+    made.indices = names[2];
+    made.normals = names[3];
+    const size_t normals = data->vertex_count * sizeof *data->normals;
+    glBindBuffer(GL_ARRAY_BUFFER, made.vertices);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)vertices, data->vertices, GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, made.normals);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)normals, data->normals, GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, made.indices);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)indices, data->indices, GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, made.colours);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(data->vertex_count * COLOUR_BYTES), NULL, GL_DYNAMIC_DRAW);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_VERTEX_BYTES, vertices + normals + indices);
+    if (!send_colours(data, (R_VertexRange){0, (uint32_t)data->vertex_count})) {
+        delete_kept(&made);
+        return false;
+    }
+    gl.kept[gl.kept_count++] = made;
+    return true;
+}
+
+/**
+ * Brings the kept buffers to the meshes the passes name: deletes those of meshes that are gone, uploads new ones once
+ * and recoloured ranges when their colours changed.
+ *
+ * @param commands The frame.
+ * @return True when every kept mesh of the frame is on the device.
+ */
+static bool sync_kept(const R_CommandList *commands) {
+    for (size_t i = 0; i < gl.kept_count;) {
+        if (R_WorldMeshFind(gl.kept[i].id)) {
+            ++i;
+            continue;
+        }
+        delete_kept(&gl.kept[i]);
+        gl.kept[i] = gl.kept[--gl.kept_count];
+    }
+    for (size_t p = 0; p < commands->pass_count; ++p) {
+        const R_Pass *pass = &commands->passes[p];
+        if (!pass->has_mesh || !pass->mesh.world_mesh)
+            continue;
+        const R_WorldData *data = R_WorldMeshFind(pass->mesh.world_mesh);
+        if (!data)
+            return Sys_VideoFail("a pass of a static mesh that is gone");
+        KeptBuffers *kept = kept_of(data->id);
+        if (!kept) {
+            if (!upload_kept(data))
+                return false;
+            continue;
+        }
+        if (kept->colors == data->colors)
+            continue;
+        glBindBuffer(GL_ARRAY_BUFFER, kept->colours);
+        for (size_t r = 0; r < data->recolored_count; ++r)
+            if (!send_colours(data, data->recolored[r]))
+                return false;
+        kept->colors = data->colors;
+    }
+    return true;
 }
 
 /**
@@ -502,6 +651,12 @@ static bool upload_geometry(const R_CommandList *commands) {
             if (bytes)
                 glBufferSubData(kind, (GLintptr)gl.offsets[p].at[stream],(GLsizeiptr)bytes, from[stream]);
         }
+    }
+    /* A pass of a kept mesh stands in its buffers: its vertices at their start and its indices at its range. */
+    for (size_t p = 0; p < commands->pass_count; ++p) {
+        const R_Pass *pass = &commands->passes[p];
+        if (pass->has_mesh && pass->mesh.world_mesh)
+            gl.offsets[p] = (PassOffsets){{[STREAM_INDICES] = pass->mesh.first_index * (uint32_t)sizeof(uint32_t)}};
     }
     return true;
 }
@@ -566,7 +721,7 @@ static void draw_caster(const R_Pass *body, const PassOffsets *offsets, const Mo
     float to_clip[16];
     R_MatrixMultiply(to_clip, tile->world_to_clip, body->model);
     fill_block(BLOCK_TILE, to_clip, sizeof to_clip);
-    point_at(offsets);
+    point_at(body, offsets);
     for (size_t i = 0; i < body->mesh.batch_count; ++i)
         draw_batch_depth(body, &body->mesh.batches[i], offsets, textures, clock_passed);
 }
@@ -662,7 +817,7 @@ static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t 
         Sys_GlPlace(&plan, set->height);
         Sys_GlSceneClip(to_clip, body);
         fill_block(BLOCK_TILE, to_clip, sizeof to_clip);
-        point_at(&gl.offsets[p]);
+        point_at(body, &gl.offsets[p]);
         for (size_t i = 0; i < body->mesh.batch_count; ++i) {
             const R_DrawState state = Sys_GpuBatchState(body, &body->mesh.batches[i]);
             if (!Sys_GpuBatchSolid(&state))
@@ -849,9 +1004,10 @@ static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPi
 static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_GpuPicture *picture, GLuint scene_depth,
                       SysGlTextures *textures, Bound *bound) {
     const R_LightSet *set = pass->lit ? pass->lights : NULL;
-    point_at(offsets);
+    point_at(pass, offsets);
     if (set) {
-        glBindBuffer(GL_ARRAY_BUFFER, gl.streams[STREAM_NORMALS]);
+        const KeptBuffers *kept = kept_of(pass->mesh.world_mesh);
+        glBindBuffer(GL_ARRAY_BUFFER, kept ? kept->normals : gl.streams[STREAM_NORMALS]);
         glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, 0, (const void *)(size_t)offsets->at[STREAM_NORMALS]);
         glEnableVertexAttribArray(3);
     } else {
@@ -910,7 +1066,11 @@ static bool fit_world(const R_CommandList *commands) {
  * @param textures The texture set.
  * @return True when drawn.
  */
-static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *picture, SysGlTextures *textures) {
+static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, SysGlTextures *textures) {
+    R_CommandList resolved;
+    if (!R_ListResolve(list, &resolved, &gl.resolved, &gl.resolved_capacity))
+        return Sys_VideoFail("resolve the static meshes of the frame");
+    const R_CommandList *commands = &resolved;
     size_t composite_at = 0;
     const R_LightSet *set = NULL;
     if (!Sys_GlCompositeAt(commands, &composite_at))
@@ -920,7 +1080,7 @@ static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *pictur
     if (!fit_world(commands))
         return false;
     glBindVertexArray(gl.vao);
-    if (!upload_geometry(commands))
+    if (!sync_kept(commands) || !upload_geometry(commands))
         return false;
     turn_composite(commands, composite_at);
     if (!prepare_lights(commands, set, textures))
@@ -1064,6 +1224,10 @@ static void es3_close(void) {
     glDeleteTextures(3, (const GLuint[3]){gl.lights.name, gl.tiles.name, gl.shadow_atlas});
     glDeleteFramebuffers(1, &gl.shadow_fbo);
     SDL_free(gl.offsets);
+    for (size_t i = 0; i < gl.kept_count; ++i)
+        delete_kept(&gl.kept[i]);
+    SDL_free(gl.kept);
+    free(gl.resolved);
     gl = (typeof(gl)){0};
 }
 

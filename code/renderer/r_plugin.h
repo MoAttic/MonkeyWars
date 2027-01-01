@@ -82,12 +82,12 @@ int R_FrameClockSet(double passed);
  * that looks up or down too. The recorded world and the passes a replay keeps stay as they were built and nothing is rebuilt.
  * Orthographic passes, the HUD and the 2D draws do not move. Each frame holds its own offsets: a frame begun or replayed
  * starts with none, and the offsets are spent when the frame ends.
- * @param player Zero-based player viewport index, the one R_ViewSet was given.
+ * @param player Zero-based player viewport index, the one R_ViewSet was given. There is no limit to their number.
  * @param yaw Turn to the right in radians. The world moves left on screen.
  * @param pitch Turn up in radians. The world moves down on screen.
  * @return MOTECH_OK, MOTECH_ERR_INVALID outside a frame, for no player view or for a value that is not finite, or MOTECH_ERR_UNSUPPORTED for a
  * turn of 1.5 radians or more, which a fast flick reaches and which looks where the built frame drew nothing. A refused turn leaves the view with no
- * offset, so it shows as built.
+ * offset, so it shows as built, and MOTECH_ERR_NOMEM without memory for a new view.
  */
 int R_FrameLatch(int player, double yaw, double pitch);
 

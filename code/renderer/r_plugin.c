@@ -17,7 +17,6 @@
  */
 #include "renderer/r_plugin.h"
 
-#include "qcommon/com_seat.h"
 #include "renderer/r_composite.h"
 #include "renderer/r_draw.h"
 #include "renderer/r_host.h"
@@ -25,6 +24,7 @@
 #include "renderer/r_model.h"
 #include "renderer/r_present.h"
 #include "renderer/r_smp.h"
+#include "renderer/r_world.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "sys/sys_perf.h"
@@ -116,7 +116,8 @@ static struct {
     R_FramePacket packet;
     bool replayable; /* the last frame finished through end_frame, with or without native passes, for R_FrameReplay */
     bool msaa_suppressed; /* supersampling holds the platform at one sample */
-    Latch latches[COM_SEAT_MAX]; /* the late latch of each player view of the open frame, spent when the frame ends */
+    Latch *latches; /* the late latch of each player view of the open frame, spent when the frame ends */
+    size_t latch_count, latch_capacity; /* views up to the highest one latched */
     float phase; /* where the picture stands between the last two ticks */
     float slide; /* how far the picture moves the draws of a menu door across, in pixels */
     float clock_passed; /* game frames from the clock of the frame to the picture */
@@ -206,6 +207,37 @@ static bool platform_complete(const R_HostSys *sys) {
     return drawing && capturing && sizing;
 }
 
+/* The kept meshes change while the render thread is idle: it reads them as it draws. */
+static int world_create(void *self, const MoTechWorldMesh *mesh, uint32_t *out) {
+    (void)self;
+    if (!mesh)
+        return MOTECH_ERR_INVALID;
+    R_SmpDrain();
+    return R_WorldMeshCreate(mesh->vertices, mesh->vertex_count, mesh->indices, mesh->index_count, out);
+}
+
+static int world_recolor(void *self, uint32_t mesh, uint32_t first_vertex, const float *rgba, uint32_t count) {
+    (void)self;
+    R_SmpDrain();
+    return R_WorldMeshRecolor(mesh, first_vertex, rgba, count);
+}
+
+/* Drops the recorded passes of the mesh too, so no later picture of the frame or replay names it. */
+static void world_destroy(void *self, uint32_t mesh) {
+    (void)self;
+    R_SmpDrain();
+    size_t held = 0;
+    for (size_t i = 0; i < frame.pass_count; ++i)
+        if (!frame.passes[i].has_mesh || frame.passes[i].mesh.world_mesh != mesh)
+            frame.passes[held++] = frame.passes[i];
+    if (held != frame.pass_count) {
+        frame.pass_count = held;
+        frame.native_joined = false;
+        frame.replayable = false;
+    }
+    R_WorldMeshDestroy(mesh);
+}
+
 /**
  * Binds the platform the frames are drawn on. A render thread that does not start leaves drawing inline, and the plugin
  * reports it so.
@@ -220,6 +252,10 @@ static int bind_platform(const R_HostSys *sys, bool smp) {
     frame.raw_sys = sys;
     frame.sys = R_SmpSys(sys, smp);
     frame.smp = frame.sys != sys; /* r_smp.c hands the raw table back when no render thread runs */
+    const R_WorldGpu world = {.create_mesh = world_create, .recolor = world_recolor, .destroy_mesh = world_destroy};
+    const int status = R_WorldDeviceBind(&world);
+    if (status != MOTECH_OK)
+        return fail(status, "the static level refused the device");
     frame.bound = true;
     return MOTECH_OK;
 }
@@ -317,12 +353,16 @@ int R_PluginBind(const R_HostSys *sys, bool smp) {
  * Stops the render thread when r_smp is 1 and frees everything the plugin holds. A later frame binds again.
  */
 void R_PluginShutdown(void) {
+    /* Forgets the world through world_destroy, while the frame and the render thread still stand. */
+    if (frame.bound && R_WorldDeviceBind(nullptr) != MOTECH_OK)
+        (void)fail(MOTECH_ERR_CONTRACT, "the static level kept its device");
     drop_recording();
     R_HudFrameBegin();
     free((void *)frame.draws);
     free(frame.batch_vertices);
     free(frame.batch_indices);
     free(frame.passes);
+    free(frame.latches);
     R_BuildRelease(&frame.build);
     R_CompositeFree(&frame.composite);
     R_Free(&frame.commands);
@@ -682,7 +722,7 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     frame.clear = (MoTechColor){0, 0, 0, 0};
     frame.viewport = (MoTechViewport){0, 0, 0, 0};
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
-    memset(frame.latches, 0, sizeof frame.latches);
+    frame.latch_count = 0;
     frame.phase = 1.0f;
     frame.slide = 0.0f;
     frame.clock_passed = 0.0f;
@@ -720,8 +760,13 @@ int R_FrameClockSet(double passed) {
 int R_FrameLatch(int player, double yaw, double pitch) {
     if (need_frame() != MOTECH_OK)
         return MOTECH_ERR_INVALID;
-    if (player < 0 || player >= COM_SEAT_MAX)
+    if (player < 0)
         return fail(MOTECH_ERR_INVALID, "the late latch names no player view");
+    while (frame.latch_count <= (size_t)player) {
+        if (!grow((void **)&frame.latches, &frame.latch_capacity, frame.latch_count, sizeof *frame.latches))
+            return fail(MOTECH_ERR_NOMEM, "no memory for the late latch of a player view");
+        frame.latches[frame.latch_count++] = (Latch){0};
+    }
     frame.latches[player] = (Latch){0};
     if (!isfinite(yaw) || !isfinite(pitch))
         return fail(MOTECH_ERR_INVALID, "the late latch offset is not a finite turn");
@@ -863,7 +908,7 @@ static void pass_axes_store(const double shown[16], float m[16]) {
  */
 static bool pass_turned(const R_Pass *pass, double *yaw, double *pitch) {
     const double rest = 1.0 - (double)frame.phase;
-    const bool seated = pass->view > 0U && pass->view <= COM_SEAT_MAX;
+    const bool seated = pass->view > 0U && pass->view <= frame.latch_count;
     const Latch late = seated ? frame.latches[pass->view - 1U] : (Latch){0};
     *yaw = late.yaw - rest * (double)pass->turn[0];
     *pitch = late.pitch - rest * (double)pass->turn[1];
@@ -929,7 +974,7 @@ int R_FrameReplay(uint32_t width, uint32_t height) {
     frame.clear = (MoTechColor){0, 0, 0, 0};
     frame.viewport = (MoTechViewport){0, 0, 0, 0};
     frame.camera = (MoTechCamera){0.0f, 0.0f, 1.0f};
-    memset(frame.latches, 0, sizeof frame.latches);
+    frame.latch_count = 0;
     frame.phase = 1.0f;
     frame.slide = 0.0f;
     frame.clock_passed = 0.0f;
@@ -1150,7 +1195,7 @@ int R_FrameEnd(R_FramePacket *packet) {
         return fail(MOTECH_ERR_INVALID, "no packet to finish the frame into");
     int status = build_commands();
     frame.in_frame = false;
-    memset(frame.latches, 0, sizeof frame.latches);
+    frame.latch_count = 0;
     if (status == MOTECH_OK && !R_FramePacketCapture(packet, &frame.commands, R_TEXELS_BORROW))
         status = fail(MOTECH_ERR_NOMEM, "no memory to capture the frame packet");
     drop_recording();
@@ -1169,7 +1214,7 @@ int R_FrameDrop(void) {
     if (need_frame() != MOTECH_OK)
         return MOTECH_ERR_INVALID;
     frame.in_frame = false;
-    memset(frame.latches, 0, sizeof frame.latches);
+    frame.latch_count = 0;
     drop_recording();
     return MOTECH_OK;
 }
@@ -1760,7 +1805,7 @@ static int api_end_frame(void *self) {
         return MOTECH_ERR_INVALID;
     const int built = build_commands();
     frame.in_frame = false;
-    memset(frame.latches, 0, sizeof frame.latches);
+    frame.latch_count = 0;
     int status = built;
     uint32_t width = frame.width, height = frame.height;
     if (built == MOTECH_OK) {

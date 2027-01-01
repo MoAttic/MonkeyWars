@@ -460,6 +460,14 @@ static bool entry_valid(const Pack_Pk3 *pk3, const char *path)
     return valid;
 }
 
+/* Fails with a text, when the caller has room for one, and a reason. */
+static int fail_validation(char *err, size_t err_cap, const char *text, int reason)
+{
+    if (err && err_cap) snprintf(err, err_cap, "%s", text);
+    errno = reason;
+    return -1;
+}
+
 /* Validates a pack as inst_import_validate_pk3 does, until the caller stops it. */
 static int validate_pack(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx, const atomic_int *cancel,
                          InstImportCounts *counts, char *err, size_t err_cap)
@@ -493,18 +501,12 @@ static int validate_pack(const char *pk3_path, InstImportProgressFn progress, vo
         stopped = is_cancelled(cancel);
     }
     Pack_Pk3Close(pk3);
-    if (stopped) {
-        if (err && err_cap) snprintf(err, err_cap, "the import was stopped");
-        errno = ECANCELED;
-        return -1;
-    }
+    if (stopped) return fail_validation(err, err_cap, "the import was stopped", ECANCELED);
     if (counts) counts->problems += problems;
-    if (problems) {
-        if (err && err_cap) snprintf(err, err_cap, "%zu pack entries failed validation", problems);
-        errno = EBADMSG;
-        return -1;
-    }
-    return 0;
+    if (!problems) return 0;
+    char text[64];
+    snprintf(text, sizeof text, "%zu pack entries failed validation", problems);
+    return fail_validation(err, err_cap, text, EBADMSG);
 }
 
 int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx,

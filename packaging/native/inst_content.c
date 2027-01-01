@@ -16,6 +16,7 @@
 #include "motech/status.h"
 #include "packaging/native/inst_packs.h"
 #include "packaging/native/inst_step.h"
+#include "qcommon/com_format.h"
 
 enum {
     MODS = INST_PACKS_COUNT - 1, /* the packs of other games */
@@ -100,8 +101,8 @@ static void add_rage_wars(InstContent *content, const InstDump *dump)
                                     .title = names->title,
                                     .pack_title = inst_packs_entry(INST_PACK_RAGE_WARS)->title};
     if (!dump->supported || !digest_read(dump->sha256, &out->edition.parts[0].digest)) return;
-    (void)snprintf(names->title, sizeof names->title, "%s, %s", out->pack_title, dump->label);
-    (void)snprintf(names->folder, sizeof names->folder, "games/%s", inst_game_id(game));
+    Com_Text(names->title, sizeof names->title, "%s, %s", out->pack_title, dump->label);
+    Com_Text(names->folder, sizeof names->folder, "games/%s", inst_game_id(game));
     ++content->rage_count;
 }
 
@@ -119,8 +120,8 @@ static bool add_mod(InstContent *content, size_t at, const Mod *mod)
                                                 .part_count = 1},
                                     .title = names->title,
                                     .pack_title = entry->title};
-    (void)snprintf(names->title, sizeof names->title, "%s, %s", entry->title, mod->release_name);
-    (void)snprintf(names->folder, sizeof names->folder, "packs/%s", entry->id);
+    Com_Text(names->title, sizeof names->title, "%s, %s", entry->title, mod->release_name);
+    Com_Text(names->folder, sizeof names->folder, "packs/%s", entry->id);
     return digest_read(mod->sha256, &out->edition.parts[0].digest);
 }
 
@@ -324,7 +325,8 @@ static int run_rage_wars(Work *work)
                                              sizeof err);
     const int error = errno;
     inst_rom_free(&rom);
-    return rc == 0 ? MOTECH_OK : failure(work->rom, rc > 0 ? "stopped" : err, error);
+    if (rc == 0) return MOTECH_OK;
+    return failure(work->rom, rc > 0 ? "stopped" : err, error);
 }
 
 /** Has the library write a pack below the scratch folder, and moves it to the stage. */
@@ -347,7 +349,8 @@ static int make_mod(Work *work, const char *scratch)
         errno = 0;
         const bool made = moa_mods_install(&folders, scan, mod_progress, work) == MOA_MODS_OK;
         const int error = errno;
-        status = made ? fs->move(fs->self, rom->pack_path, to) : failure(work->rom, rom->message[0] ? rom->message : "stopped", error);
+        const char *why = rom->message[0] ? rom->message : "stopped";
+        status = made ? fs->move(fs->self, rom->pack_path, to) : failure(work->rom, why, error);
     }
     free(scan);
     return status;
@@ -541,14 +544,17 @@ static bool adopt(const InstContent *content, size_t at)
     const bool rage_wars = at < content->rage_count;
     MoTechInstallEdition edition = content->editions[at].edition;
     char leaf[LEAF_BYTES], path[INST_PATH];
-    const int named = snprintf(leaf, sizeof leaf, "%s%s", rage_wars ? edition.id : edition.pack, rage_wars ? ".pk3" : ".rompack");
+    const char *stem = rage_wars ? edition.id : edition.pack;
+    const char *ending = rage_wars ? ".pk3" : ".rompack";
+    const int named = snprintf(leaf, sizeof leaf, "%s%s", stem, ending);
     const int placed = snprintf(path, sizeof path, "%s/%s/%s", setup->user, edition.folder, leaf);
     if (named >= (int)sizeof leaf || placed >= (int)sizeof path) return false;
     if (store->fs->kind(store->fs->self, path) != MOTECH_FS_FILE) return false;
     if (rage_wars && !inst_assets_pack_kept(setup->game, setup->user, edition.id)) --edition.version;
     MoTechInstallState state = MOTECH_INSTALL_ABSENT;
     int status = motech_install_state(store, &edition, &state);
-    if (status == MOTECH_OK && (state == MOTECH_INSTALL_SAME || state == MOTECH_INSTALL_BROKEN)) return false;
+    const bool settled = state == MOTECH_INSTALL_SAME || state == MOTECH_INSTALL_BROKEN;
+    if (settled) return false;
     if (state == MOTECH_INSTALL_OUTDATED && !drop_record(store, &edition)) return false;
     const char *const files[] = {leaf};
     if (status == MOTECH_OK) status = motech_install_adopt(store, &edition, files, 1);

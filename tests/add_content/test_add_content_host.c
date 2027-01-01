@@ -105,7 +105,7 @@ static void expect_state(size_t index, MoTechRomState state, const char *what) {
 
 /** The bytes of a ROM come out in one order, at any place and length. */
 static void reads_every_byte_order(void) {
-    static const char *const kinds[] = {"good", "v64", "n64"};
+    static const char *const kinds[] = {"good", "v64", INST_ROM_NAME_LE};
     enum { MOST = 1 << 16 };
     static uint8_t whole[3][MOST];
     open_installer();

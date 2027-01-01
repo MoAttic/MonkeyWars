@@ -1097,8 +1097,9 @@ static int extract_beside(Extraction *x, const char *user, const InstProgress *p
         snprintf(x->err, x->capacity, "cannot format pack.json");
         return -1;
     }
-    x->manifest = (InstImportManifest){.text = index, .size = length, .beside_path = beside ? beside_pk3 : NULL,
-                                       .cancel = progress ? &progress->cancel : NULL};
+    x->manifest = (InstImportManifest){.text = index, .size = length, .beside_path = beside ? beside_pk3 : NULL};
+    if (progress)
+        x->manifest.cancel = &progress->cancel;
     const int rc = extract_partial(x, recipe);
     const int saved = errno;
     free(index);

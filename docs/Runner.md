@@ -76,6 +76,8 @@ match that reaches it prints it once. Unpinned, it counts from boot. Use it to c
 
 - The intro is skipped, every character, arena and cheat option is unlocked, and the presentation is unlocked with no
   cap and no vsync.
+- No Controller Pak, save or achievement of the player is read or written. A run keeps its own in memory, blank at its
+  start, so a script follows the same menus on every machine.
 - An offscreen run mixes its sound and music on SDL's silent `dummy` device, unless `SDL_AUDIODRIVER` names another. A
   run fails when it prints any warning or error: its stderr may hold the lines of the runner, of its stills and of the
   console alone. What a healthy run does, such as the match it drew, goes to `logs/` in the user folder.

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The create-match-2p scenario of the runner, played by its script player on the real menus with no cartridge. Each pad press
- * reaches the page on top as a press of that player, so a step the menus do not follow fails here with the words of the runner. */
+/* A menu scenario of the runner, played by its script player on the real menus with no cartridge. Each pad press reaches the
+ * page on top as a press of that player, so a step the menus do not follow fails here with the words of the runner. */
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -10,7 +10,11 @@
 #include "COMMON/WORLD.H"
 #include "FRONTEND/FRONTEND_DRAWMODELPREVIEW.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/PLAYER_STORE.H"
 #include "client/cl_runner_script.h"
+#include "input/in_pak_shelf.h"
+#include "input/in_players.h"
+#include "input/in_script.h"
 #include "motech/status.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
@@ -70,20 +74,27 @@ static void unlock_all(void)
         Test_Check(motech_cvar_set(motech_engine_cvars(Sys_Engine()), switches[i], "1") == MOTECH_OK, "the runner's unlocks");
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    Test_Check(argc == 2, "one scenario is named");
     static struct Model fighter = {.slots = {WEAPON_BASE, WEAPON_BASE + 5, WEAPON_BASE + 3, 0, WEAPON_BASE + 10, WEAPON_BASE + 1,
                                              WEAPON_BASE + 13, 0}};
-    const RunnerScenario *scenario = runner_scenario_find("create-match-2p");
-    Test_Check(scenario != nullptr, "the catalog has create-match-2p");
+    const RunnerScenario *scenario = runner_scenario_find(argv[1]);
+    Test_Check(scenario != nullptr, "the catalog has the scenario");
 
     static struct SceneModelIdTable no_models; /* every model a page looks up is missing, so none is drawn */
     g_world.modelIds = &no_models;
     Fuzz_GameFighter(&fighter);
     Fuzz_GameOpen();
     unlock_all();
+    const MoTechFs *store = motech_engine_fs(Sys_Engine());
+    Test_Check(IN_PakShelfOpen(motech_engine_cvars(Sys_Engine()), store, "saves") == MOTECH_OK, "the pak shelf opens");
+    PlayerStore_Open("saves", store);
     Test_Check(UI_ScreenOpen(RUNNER_OWNER_MAIN_MENU) == MOTECH_OK, "the Main Menu opens");
 
+    /* The runner scripts the pad of every seat, which the menus count as a connected controller. */
+    for (int pad = 0; pad < IN_PLAYERS; ++pad)
+        Test_Check(IN_ScriptPad(pad, 0, 0, 0) == MOTECH_OK, "the pad of a seat is scripted");
     static RunnerScript script;
     runner_script_begin(&script, scenario);
     uint16_t held[RUNNER_PADS] = {0};
@@ -108,7 +119,8 @@ int main(void)
     }
     if (script.status != RUNNER_PASSED)
         (void)fprintf(stderr, "%s\n", script.failure);
-    Test_Check(script.status == RUNNER_PASSED, "create-match-2p passes on the real menus");
+    Test_Check(script.status == RUNNER_PASSED, "the scenario passes on the real menus");
+    PlayerStore_Close();
     Fuzz_GameClose();
     return 0;
 }

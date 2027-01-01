@@ -3071,19 +3071,20 @@ static bool paks_open(void) {
         (void)IN_PakReload(0);
         boot_cpak_path[0] = '\0';
     }
+    const MoTechFs *players = IN_RunnerStore(motech_engine_fs(engine)); /* a scripted run has no saved player */
     char shelf[INST_PATH];
     int shelved = MOTECH_ERR_INVALID;
     if (snprintf(shelf, sizeof shelf, "%s/saves", user_dir) < (int)sizeof shelf)
-        shelved = IN_PakShelfOpen(motech_engine_cvars(engine), motech_engine_fs(engine), shelf);
+        shelved = IN_PakShelfOpen(motech_engine_cvars(engine), players, shelf);
     if (shelved != MOTECH_OK) /* the slots stay as they are and the pages show a pak that cannot be used */
         (void)fprintf(stderr, "input: the Controller Pak shelf is refused: %s\n", motech_status_name(shelved));
-    const int climbs = TrialsFlow_Boot(shelf, motech_engine_fs(engine));
+    const int climbs = TrialsFlow_Boot(shelf, players);
     if (climbs != MOTECH_OK)
         (void)fprintf(stderr, "trials: the maps of the packs are not read: %s\n", motech_status_name(climbs));
     char profiles[INST_PATH];
     int kept = MOTECH_ERR_INVALID;
     if (snprintf(profiles, sizeof profiles, "%s/achievements", user_dir) < (int)sizeof profiles)
-        kept = Awards_Boot(profiles, motech_engine_fs(engine));
+        kept = Awards_Boot(profiles, players);
     if (kept != MOTECH_OK) /* the game plays on, and the pages show the medals alone */
         (void)fprintf(stderr, "awards: the achievements are not read: %s\n", motech_status_name(kept));
     return climbs == MOTECH_OK;

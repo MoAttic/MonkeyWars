@@ -136,8 +136,9 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OWNER(RUNNER_OWNER_WARRIORS, "still who plays")
 #define ONE_MORE PRESS(P1, RUNNER_DR, "one more warrior"), IDLE(10)
 
-/* The Arena from the list of the Trials to one human and no bot, to Player Select and back, on to Character Select and back over every
- * page to the list. */
+/* The Arena from the list of the Trials to one human and no bot, to Player Select and back, on over New game or continue to
+ * Character Select and back over every page to the list. A saved player is asked there, and the page opens on CONTINUE, so
+ * NEW GAME is one row up. */
 #define TRIALS_TREE                                                                 \
     WHO_PLAYS("who plays The Arena"),                                              \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials"),                         \
@@ -145,7 +146,9 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SELECT, "Player Select for the human"),     \
     OPEN(RUNNER_B, RUNNER_OWNER_WARRIORS, "back to the human and the bots"),        \
     TO_BOTS, TO_WAY_ON,                                                           \
-    PICK_PLAYERS(P1, RUNNER_OWNER_CHARACTER_SELECT, "Character Select of the human"), \
+    PICK_PLAYERS(P1, RUNNER_OWNER_CHOICE, "New game or continue"),                 \
+    PRESS(P1, RUNNER_DU, "up to NEW GAME"),                                       \
+    OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "Character Select of the human"), \
     OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_SELECT, "back to Player Select"),           \
     OPEN(RUNNER_B, RUNNER_OWNER_WARRIORS, "back to the human and the bots"),        \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials")

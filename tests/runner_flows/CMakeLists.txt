@@ -37,15 +37,17 @@ foreach(flow match_1p_hopeless match_2p_hopeless match_3p_hopeless match_4p_hope
     add_test(NAME flow_${flow} COMMAND test_match_flows ${flow})
     set_tests_properties(flow_${flow} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()
-# The create-match-2p scenario, its script player pressing pads on the real menus of the headless game.
-add_executable(test_create_match_pads test_create_match_pads.c ../fuzz/headless_game.c)
-rw_warnings(test_create_match_pads)
-target_include_directories(test_create_match_pads PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}"
+# The menu scenarios of the runner, its script player pressing pads on the real menus of the headless game.
+add_executable(test_menu_scenarios test_menu_scenarios.c ../fuzz/headless_game.c)
+rw_warnings(test_menu_scenarios)
+target_include_directories(test_menu_scenarios PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}"
     "${PROJECT_SOURCE_DIR}/tests")
-target_compile_definitions(test_create_match_pads PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
-target_compile_options(test_create_match_pads PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG
+target_compile_definitions(test_menu_scenarios PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+target_compile_options(test_menu_scenarios PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG
     -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
-target_link_libraries(test_create_match_pads PRIVATE rw_engine)
-target_link_options(test_create_match_pads PRIVATE -Wl,--allow-multiple-definition)
-add_test(NAME flow_create_match_2p_pads COMMAND test_create_match_pads)
-set_tests_properties(flow_create_match_2p_pads PROPERTIES LABELS unit TIMEOUT 10)
+target_link_libraries(test_menu_scenarios PRIVATE rw_engine)
+target_link_options(test_menu_scenarios PRIVATE -Wl,--allow-multiple-definition)
+foreach(scenario create-match-2p menus)
+    add_test(NAME flow_pads_${scenario} COMMAND test_menu_scenarios ${scenario})
+    set_tests_properties(flow_pads_${scenario} PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()

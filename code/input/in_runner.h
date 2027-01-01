@@ -1,12 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module What an automatic run may do with gamepads: no real controller is opened and no seat vibrates, except the one
- * virtual pad a vibration test names.
+ * @module What an automatic run may do with what is the player's own. With gamepads: no real controller is opened and no seat
+ * vibrates, except the one virtual pad a vibration test names. With saved players: none are read and none are written.
  */
 #ifndef IN_RUNNER_H
 #define IN_RUNNER_H
 
 #include <stdint.h>
+
+#include "motech/fs.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -39,6 +41,14 @@ int IN_RunnerBegin(const char *vibration_pad);
  * @return True after IN_RunnerBegin succeeded.
  */
 bool IN_RunnerActive(void);
+
+/**
+ * Gives the file seam of the player's own data: the Controller Paks, the saves and the achievements. A script follows the
+ * same menus on every machine, so an automatic run has a store of its own in memory, blank when the process starts.
+ * @param disk The seam of the disk.
+ * @return The disk, or in an automatic run the store in memory, which lives as long as the process.
+ */
+const MoTechFs *IN_RunnerStore(const MoTechFs *disk);
 
 /**
  * Tells whether a device must stay closed. Call it before every gamepad open.

@@ -16,6 +16,7 @@
 #include "in_pad.h"
 #include "in_pak.h"
 #include "in_rig.h"
+#include "in_runner.h"
 #include "in_script.h"
 #include "in_sdl.h"
 #include "in_seat.h"
@@ -381,7 +382,7 @@ MoTechPluginInfo IN_Plugin(void)
     if (status >= 0)
         status = IN_TuneRegister(motech_engine_cvars(engine));
     if (status >= 0)
-        status = IN_PakInit(motech_engine_cvars(engine), motech_engine_fs(engine));
+        status = IN_PakInit(motech_engine_cvars(engine), IN_RunnerStore(motech_engine_fs(engine)));
     if (status >= 0)
         status = register_statements();
     for (int player = 0; status >= 0 && player < IN_PLAYERS; ++player)

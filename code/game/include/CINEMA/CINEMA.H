@@ -19,6 +19,13 @@ extern void Cinema_ResetViewport(void);
 extern void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft, int viewportTop);
 extern void Cinema_SuspendViewport(void); /* port: a full screen page covers the sequence viewport; holds nest */
 extern void Cinema_ResumeViewport(void);  /* port: the page is gone; the last hold restores the viewport */
+/**
+ * Carries the viewport of the sequence over to a reference screen of another size, so it keeps its share of the picture. The running
+ * camera moves with it.
+ * @param fromWidth Width of the reference screen before the change, above 0.
+ * @param fromHeight Height of that screen, above 0.
+ */
+extern void Cinema_ReferenceScreenChanged(int fromWidth, int fromHeight);
 extern void Cinema_ClearMessageCount(void);
 extern float Cinema_GetScaledSequenceValue(void);
 extern void Cinema_InitializeSequenceOnce(s32 unused);

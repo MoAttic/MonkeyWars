@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stdio.h>
 #include "COMMON/GROUP.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -310,6 +311,28 @@ void Cinema_SetViewport(int viewportWidth, int viewportHeight, int viewportLeft,
     }
     const int asked[4] = {viewportWidth, viewportHeight, viewportLeft, viewportTop};
     Cinema_ApplyViewport(asked);
+}
+
+/* Gives the whole units of a new screen side that cover the units a viewport has on the old one. */
+static void Cinema_CarrySide(int *start, int *length, int from, int to) {
+    const double first = floor((double)*start * to / from);
+    const double last = ceil(((double)*start + *length) * to / from);
+    *start = (int)first;
+    *length = (int)(last - first);
+}
+
+void Cinema_ReferenceScreenChanged(int fromWidth, int fromHeight) {
+    const Shared_MenuContext *record = ((Shared_MenuContext *)(g_cinemaSequenceState));
+    int viewport[4] = {record->loopBounds[1], record->loopBounds[2], record->loopBounds[3], record->loopBounds[4]};
+    int *const kept = s_viewportHolds != 0 ? s_viewportAsked : viewport;
+    Cinema_CarrySide(&kept[2], &kept[0], fromWidth, g_hudReferenceViewportWidth);
+    Cinema_CarrySide(&kept[3], &kept[1], fromHeight, g_hudReferenceViewportHeight);
+    if (s_viewportHolds != 0) {
+        viewport[0] = viewport[1] = 1;
+        viewport[2] = g_hudReferenceViewportWidth;
+        viewport[3] = g_hudReferenceViewportHeight;
+    }
+    Cinema_ApplyViewport(viewport);
 }
 
 void Cinema_AddMessage(const char *goal) {

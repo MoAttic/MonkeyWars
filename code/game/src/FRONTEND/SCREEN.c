@@ -5,6 +5,7 @@
 #include "COMMON/NODERECAT2A8.H"
 #include "TYPES.H"
 #include "stddef.h"
+#include "CINEMA/CINEMA.H"
 #include "FRONTEND/SCREEN.H"
 #include "acmd.h"
 #include "TYPES.H"
@@ -29,8 +30,10 @@ static inline void set_config(const RecGobjinstSampleBoneTranslation *config) {
     g_geometryTexturePerspectiveOverride = config->pad1;
 }
 
-/** Takes the size as the HUD reference and gives every linked view that size. */
+/** Takes the size as the HUD reference and gives every linked view that size. The viewport of a camera sequence keeps its share of it. */
 static inline void set_viewports(const FrontendVideoDimensions *size) {
+    const s32 fromWidth = g_hudReferenceViewportWidth;
+    const s32 fromHeight = g_hudReferenceViewportHeight;
     g_hudReferenceViewportWidth = size->width;
     g_hudReferenceViewportHeight = size->height;
     for (GameplayCamera *node = g_gameSession.players->active.head; node; node = (GameplayCamera *)node->next) {
@@ -39,6 +42,7 @@ static inline void set_viewports(const FrontendVideoDimensions *size) {
         node->viewWidth = (f32)g_hudReferenceViewportWidth;
         node->viewHeight = (f32)g_hudReferenceViewportHeight;
     }
+    Cinema_ReferenceScreenChanged(fromWidth, fromHeight);
 }
 
 /** Puts the screen mode the index names on screen, and picks the high resolution one when none is chosen yet. */

@@ -517,10 +517,6 @@ void Menu_DrawModels(void) {
     }
 }
 
-/** The target and the square the arena view was last placed on. */
-static uint32_t s_placed_w, s_placed_h;
-static int s_placed_square;
-
 /** Tells whether a page is the mission tree or the map of a run. */
 static bool map_page(int top) {
     return top == TRIALS_OWNER_CATALOG || top == TRIALS_OWNER_OPTIONS;
@@ -545,15 +541,12 @@ static void place_view(void) {
     uint32_t target_w = 0, target_h = 0;
 
     Hud_TargetSize(&target_w, &target_h);
-    s_placed_w = target_w;
-    s_placed_h = target_h;
-    s_placed_square = arena_square();
     if (target_w == 0 || target_h == 0) {
         return; /* a minimized window has no bay */
     }
     MwuiRect bay;
     const bool narrow = ConsoleFrame_Get()->narrow || s_view_trial;
-    const int status = UI_ArenaViewportRect(s_placed_square, narrow, (float)target_w, (float)target_h, &bay);
+    const int status = UI_ArenaViewportRect(arena_square(), narrow, (float)target_w, (float)target_h, &bay);
     if (status != MOTECH_OK) {
         G_Fatal("the arena view has no bay in a %ux%u target: %s", (unsigned)target_w, (unsigned)target_h, motech_status_name(status));
     }
@@ -562,8 +555,8 @@ static void place_view(void) {
     Cinema_SetViewport(units.width, units.height, units.left, units.top);
 }
 
-/** Follows a window that got another size and a page with the arena in another square: the arena view goes over its square, and in a new
- * window the map page spreads its arenas over the glass. */
+/** Puts an arena on show over its square on every step, for the window, the page and the reference screen can each change under it. In a
+ * window of another size the map page spreads its arenas over the glass. */
 static void follow_window(void) {
     static uint32_t last_w, last_h;
     uint32_t target_w = 0, target_h = 0;
@@ -573,9 +566,7 @@ static void follow_window(void) {
     const bool resized = last_w != 0 && other;
     last_w = target_w;
     last_h = target_h;
-    const bool shown = s_view_open || s_flight.camera != nullptr;
-    const bool moved = target_w != s_placed_w || target_h != s_placed_h || arena_square() != s_placed_square;
-    if (shown && moved) {
+    if (s_view_open || s_flight.camera != nullptr) {
         place_view();
     }
     if (resized && UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MAPS) {

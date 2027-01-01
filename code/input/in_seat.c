@@ -16,7 +16,7 @@ enum { FACES = 4 };
 typedef struct Seat {
     MoTechPromptFamily family;
     MoTechPromptFamily pad_family; /* the family of the pad the seat plays on, the keyboard family for none */
-    MoTechSeatLayout layout;
+    MoTechSeatLayout pad_layout;   /* the confirm layout of the pad while the player chose none */
     bool reported; /* the tuning failure of the seat was logged */
 } Seat;
 
@@ -74,11 +74,12 @@ int IN_SeatBind(int seat, SDL_Gamepad *pad)
         IN_Log(MOTECH_LOG_ERROR, "seat %d: the prompt family of the pad is not known", seat + 1);
         return status;
     }
+    const bool nintendo = family == MOTECH_PROMPT_NINTENDO;
     seats[seat] = (Seat){.family = family,
                          .pad_family = family,
-                         .layout = family == MOTECH_PROMPT_NINTENDO ? MOTECH_SEAT_EAST_CONFIRM : MOTECH_SEAT_SOUTH_CONFIRM};
+                         .pad_layout = nintendo ? MOTECH_SEAT_EAST_CONFIRM : MOTECH_SEAT_SOUTH_CONFIRM};
     IN_Log(MOTECH_LOG_INFO, "seat %d shows %s prompts and confirms on the %s button", seat + 1,
-           motech_prompt_family_name(family), seats[seat].layout == MOTECH_SEAT_EAST_CONFIRM ? "east" : "south");
+           motech_prompt_family_name(family), IN_SeatLayout(seat) == MOTECH_SEAT_EAST_CONFIRM ? "east" : "south");
     return MOTECH_OK;
 }
 
@@ -91,7 +92,7 @@ void IN_SeatUnbind(int seat)
     if (seat_ok(seat))
         seats[seat] = (Seat){.family = MOTECH_PROMPT_KEYBOARD,
                              .pad_family = MOTECH_PROMPT_KEYBOARD,
-                             .layout = MOTECH_SEAT_SOUTH_CONFIRM};
+                             .pad_layout = MOTECH_SEAT_SOUTH_CONFIRM};
 }
 
 /**
@@ -151,28 +152,19 @@ int IN_SeatFamilySet(int seat, MoTechPromptFamily family)
 }
 
 /**
- * Gives the confirm layout of a seat.
+ * Gives the confirm layout of a seat: its confirm button row, or the layout of its pad while no choice is made.
  * @param seat Zero based seat.
  * @return The layout of the seat, south for a seat out of range.
  */
 MoTechSeatLayout IN_SeatLayout(int seat)
 {
-    return seat_ok(seat) ? seats[seat].layout : MOTECH_SEAT_SOUTH_CONFIRM;
-}
-
-/**
- * Sets the confirm layout of a seat.
- * @param seat Zero based seat.
- * @param layout A MoTechSeatLayout value.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID.
- */
-int IN_SeatLayoutSet(int seat, MoTechSeatLayout layout)
-{
-    const bool known = layout == MOTECH_SEAT_SOUTH_CONFIRM || layout == MOTECH_SEAT_EAST_CONFIRM;
-    if (!seat_ok(seat) || !known)
-        return MOTECH_ERR_INVALID;
-    seats[seat].layout = layout;
-    return MOTECH_OK;
+    if (!seat_ok(seat))
+        return MOTECH_SEAT_SOUTH_CONFIRM;
+    switch (IN_TuneGet(seat, IN_TUNE_CONFIRM_BUTTON)) {
+    case IN_CONFIRM_SOUTH: return MOTECH_SEAT_SOUTH_CONFIRM;
+    case IN_CONFIRM_EAST: return MOTECH_SEAT_EAST_CONFIRM;
+    default: return seats[seat].pad_layout;
+    }
 }
 
 /**

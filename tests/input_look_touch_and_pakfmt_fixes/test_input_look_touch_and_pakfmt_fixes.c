@@ -132,7 +132,6 @@ static void tune_and_seats_refuse_bad_indexes(void) {
         TEST_CHECK(IN_SeatFamily(bad) == MOTECH_PROMPT_FAMILY_COUNT &&
                    IN_SeatPadFamily(bad) == MOTECH_PROMPT_FAMILY_COUNT);
         TEST_CHECK(IN_SeatFamilySet(bad, MOTECH_PROMPT_XBOX) == MOTECH_ERR_INVALID);
-        TEST_CHECK(IN_SeatLayoutSet(bad, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_ERR_INVALID);
         TEST_CHECK(IN_SeatLayout(bad) == MOTECH_SEAT_SOUTH_CONFIRM);
         TEST_CHECK(IN_SeatTuningRead(bad, &tuning) == MOTECH_ERR_INVALID);
         TEST_CHECK(IN_SeatMotor(bad, 1.0f, &motor) == MOTECH_ERR_INVALID && motor == 7);

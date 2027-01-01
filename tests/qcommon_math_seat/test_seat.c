@@ -33,7 +33,6 @@ static void test_seat_numbers(void) {
         IN_SeatInputPad(seat);
         Test_Check(IN_SeatBind(seat, nullptr) == MOTECH_ERR_INVALID &&
                        IN_SeatFamilySet(seat, MOTECH_PROMPT_XBOX) == MOTECH_ERR_INVALID &&
-                       IN_SeatLayoutSet(seat, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_ERR_INVALID &&
                        IN_SeatTuningRead(seat, &tuning) == MOTECH_ERR_INVALID &&
                        IN_SeatMotor(seat, 1.0f, &motor) == MOTECH_ERR_INVALID && motor == 77 &&
                        !IN_SeatTriggerDown(seat, 1.0f, true),
@@ -47,9 +46,11 @@ static void test_seat_numbers(void) {
 }
 
 static void test_seat_assignment(void) {
+    MoTechCvarRegistry *registry = motech_cvar_registry_create();
+    Test_Check(registry && IN_TuneRegister(registry) == MOTECH_OK, "the tuning rows register");
     for (int chosen = 0; chosen < PLAYERS; ++chosen) {
         Test_Check(IN_SeatFamilySet(chosen, MOTECH_PROMPT_XBOX) == MOTECH_OK &&
-                       IN_SeatLayoutSet(chosen, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK,
+                       motech_cvar_set(registry, IN_TuneName(chosen, IN_TUNE_CONFIRM_BUTTON), "2") == MOTECH_OK,
                    "each seat takes a family and a layout");
         for (int seat = 0; seat < PLAYERS; ++seat) {
             const bool mine = seat == chosen;
@@ -74,8 +75,11 @@ static void test_seat_assignment(void) {
         IN_SeatUnbind(chosen);
         IN_SeatInputPad(chosen);
         Test_Check(IN_SeatFamily(chosen) == MOTECH_PROMPT_KEYBOARD &&
+                       IN_SeatLayout(chosen) == MOTECH_SEAT_EAST_CONFIRM,
+                   "an unbound seat stays the keyboard and keeps its chosen layout");
+        Test_Check(motech_cvar_set(registry, IN_TuneName(chosen, IN_TUNE_CONFIRM_BUTTON), "0") == MOTECH_OK &&
                        IN_SeatLayout(chosen) == MOTECH_SEAT_SOUTH_CONFIRM,
-                   "an unbound seat stays the keyboard");
+                   "a seat with no choice and no pad has the south layout");
     }
     for (int index = 0; index < 4; ++index)
         Test_Check(IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM,
@@ -85,6 +89,7 @@ static void test_seat_assignment(void) {
                    IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, INT_MAX) == INT_MAX &&
                    IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, 4) == 4,
                "a key that is no face button keeps its number");
+    motech_cvar_registry_destroy(registry);
 }
 
 /* One second of a trigger pulled to the end and let go, sampled at a rate. Returns the travel at
@@ -356,8 +361,8 @@ static void test_controller_ports(void) {
 
 int main(void) {
     test_seat_numbers();
-    test_seat_assignment();
     test_tuned_seats();
+    test_seat_assignment();
     test_layouts();
     test_degenerate_windows();
     test_controller_ports();

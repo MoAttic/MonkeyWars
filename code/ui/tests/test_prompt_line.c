@@ -8,6 +8,7 @@
 #include "input/in_plugin.h"
 #include "input/in_sdl.h"
 #include "input/in_seat.h"
+#include "input/in_tune.h"
 #include "input/tests/in_test_support.h"
 #include "motech/engine.h"
 #include "ui/button_icons.h"
@@ -81,10 +82,12 @@ static void test_pad_families_and_layouts(void) {
     }
     check(strcmp(seen[0], seen[1]) != 0, "an Xbox pad and a PlayStation pad show different buttons");
     check(IN_SeatFamilySet(0, MOTECH_PROMPT_NINTENDO) == MOTECH_OK &&
-              IN_SeatLayoutSet(0, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK,
+              motech_cvar_set(motech_engine_cvars(InTest_Engine()),
+                              IN_TuneName(0, IN_TUNE_CONFIRM_BUTTON), "2") == MOTECH_OK,
           "Player 1 plays a Nintendo pad on the east layout");
     expect_line(CAP("switch_a"), MOTECH_OK, "a Nintendo pad on east confirms with A");
-    check(IN_SeatLayoutSet(0, MOTECH_SEAT_SOUTH_CONFIRM) == MOTECH_OK, "the seat moves to the south layout");
+    check(motech_cvar_set(motech_engine_cvars(InTest_Engine()),
+                          IN_TuneName(0, IN_TUNE_CONFIRM_BUTTON), "1") == MOTECH_OK, "the seat moves to the south layout");
     expect_line(CAP("switch_b"), MOTECH_OK, "the same pad on the south layout confirms with B");
     check(IN_SeatFamilySet(1, MOTECH_PROMPT_XBOX) == MOTECH_OK, "Player 2 plays another pad");
     expect_line(CAP("switch_b"), MOTECH_OK, "only Player 1 decides the line");

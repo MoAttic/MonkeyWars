@@ -52,8 +52,16 @@ typedef enum IN_Tune {
     IN_TUNE_STICK_LAYOUT,
     IN_TUNE_VIBRATION,
     IN_TUNE_VIBRATION_STRENGTH,
+    IN_TUNE_CONFIRM_BUTTON, /* an IN_ConfirmButton value */
     IN_TUNE_COUNT
 } IN_Tune;
+
+/** The values of the confirm button row. */
+typedef enum IN_ConfirmButton {
+    IN_CONFIRM_PAD,   /* no choice made: the pad of the seat decides, east for a Nintendo family pad, else south */
+    IN_CONFIRM_SOUTH,
+    IN_CONFIRM_EAST
+} IN_ConfirmButton;
 
 /**
  * Registers every tuning cvar on the registry, the table of every seat included. Runs after config.cfg was read: when the

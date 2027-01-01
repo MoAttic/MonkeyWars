@@ -23,7 +23,8 @@ extern "C" {
 
 /**
  * Binds an opened pad to a seat. The family comes from motech_prompt_detect over the SDL type, the ids and the label of
- * the east face button. A Nintendo family pad starts with the east confirm layout, every other pad with the south one.
+ * the east face button. While the confirm button row of the seat holds no choice, a Nintendo family pad has the east
+ * confirm layout and every other pad the south one. A choice of the row stays over every bind.
  * @param seat Zero based seat below IN_PLAYERS.
  * @param pad The open pad, read once for its type, ids and button label. The seat keeps no handle.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a seat out of range, a null pad or a pad type MoTech does not know.
@@ -31,7 +32,7 @@ extern "C" {
 int IN_SeatBind(int seat, struct SDL_Gamepad *pad);
 
 /**
- * Releases the pad of a seat. The seat reads as the keyboard family with the south confirm layout again.
+ * Releases the pad of a seat. The seat reads as the keyboard family again. The confirm button row of the seat stays.
  * @param seat Zero based seat below IN_PLAYERS. A seat out of range is ignored.
  */
 void IN_SeatUnbind(int seat);
@@ -74,19 +75,13 @@ void IN_SeatInputKeyboard(int seat);
 void IN_SeatInputPad(int seat);
 
 /**
- * Gives the confirm layout of a seat.
+ * Gives the confirm layout of a seat. The choice is the IN_TUNE_CONFIRM_BUTTON row of the seat,
+ * written like every other tuning row.
  * @param seat Zero based seat.
- * @return The layout of the seat. A seat out of range reads as the south layout.
+ * @return The chosen layout, else the layout of the bound pad, else the south layout. A seat out of range reads as the
+ * south layout.
  */
 MoTechSeatLayout IN_SeatLayout(int seat);
-
-/**
- * Sets the confirm layout of a seat.
- * @param seat Zero based seat.
- * @param layout A MoTechSeatLayout value.
- * @return MOTECH_OK, or MOTECH_ERR_INVALID with no change for a seat or a layout out of range.
- */
-int IN_SeatLayoutSet(int seat, MoTechSeatLayout layout);
 
 /**
  * Maps a pad key number to the key number the menu owner of a seat receives.

@@ -52,6 +52,7 @@ static const struct {
     [IN_TUNE_STICK_LAYOUT] = {"in_stickLayout", 0, 0, IN_RANGE_SWITCH_MAX},
     [IN_TUNE_VIBRATION] = {"in_vibration", 1, 0, IN_RANGE_SWITCH_MAX},
     [IN_TUNE_VIBRATION_STRENGTH] = {"in_vibrationStrength", 100, 0, IN_RANGE_PERCENT_MAX},
+    [IN_TUNE_CONFIRM_BUTTON] = {"in_confirmButton", IN_CONFIRM_PAD, IN_CONFIRM_PAD, IN_CONFIRM_EAST},
 };
 
 static char seat_names[IN_PLAYERS][IN_TUNE_COUNT][SEAT_NAME_BYTES];

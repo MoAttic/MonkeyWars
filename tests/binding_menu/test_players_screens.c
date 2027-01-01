@@ -486,7 +486,7 @@ static void players_offered(void)
     for (int row = 0; row < Players_DeviceRows(); ++row) {
         const int tune = Players_DeviceTune(row);
         TEST_CHECK(Players_DeviceAdjust(row, 1));
-        TEST_CHECK(tune == PLAYERS_TUNE_LAYOUT || IN_TuneIsSeatRow(tune));
+        TEST_CHECK(IN_TuneIsSeatRow(tune));
         const float level = def->level(def->state, PLAYERS_ID_ROW_FIRST + row);
         TEST_CHECK(level >= 0.0f && level <= 1.0f);
     }
@@ -538,7 +538,7 @@ static void controls_reset_together(void)
     TEST_CHECK(UI_BindingUnbind("w") && motech_config_binding(IN_Config(), "w") == nullptr);
     for (int seat = 0; seat < IN_PLAYERS; ++seat)
         TEST_CHECK(UI_BindingTuneSet(seat, IN_TUNE_MOVE_DEAD_ZONE, 1 + seat) &&
-                   IN_SeatLayoutSet(seat, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK);
+                   UI_BindingTuneSet(seat, IN_TUNE_CONFIRM_BUTTON, IN_CONFIRM_EAST));
     TEST_CHECK(UI_BindingTuneSet(0, IN_TUNE_MOUSE_INVERT, 1));
     TEST_CHECK(UI_ControlsReset() && motech_config_binding(IN_Config(), "w") != nullptr);
     for (int row = 0; row < IN_TUNE_COUNT; ++row)

@@ -8,6 +8,7 @@
 #include "input/in_life.h"
 #include "input/in_plugin.h"
 #include "input/in_seat.h"
+#include "input/in_tune.h"
 #include "input/tests/in_test_support.h"
 #include "motech/engine.h"
 #include "test_check.h"
@@ -299,8 +300,8 @@ static void pad_lines_fit(void)
     for (int family = MOTECH_PROMPT_KEYBOARD + 1; family < MOTECH_PROMPT_FAMILY_COUNT; ++family) {
         for (int layout = 0; layout < 2; ++layout) {
             Test_Check(IN_SeatFamilySet(0, (MoTechPromptFamily)family) == MOTECH_OK &&
-                           IN_SeatLayoutSet(0, layout ? MOTECH_SEAT_EAST_CONFIRM : MOTECH_SEAT_SOUTH_CONFIRM) ==
-                               MOTECH_OK,
+                           motech_cvar_set(motech_engine_cvars(InTest_Engine()),
+                                           IN_TuneName(0, IN_TUNE_CONFIRM_BUTTON), layout ? "2" : "1") == MOTECH_OK,
                        "Player 1 takes a pad");
             char line[PROMPT_LINE_BYTES];
             Test_Check(prompt_confirm_cap(line, sizeof line) == MOTECH_OK && strncmp(line, MWUI_CAP_MARK "cap/", 5) == 0,

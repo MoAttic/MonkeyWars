@@ -122,7 +122,7 @@ static const DeviceRow pad_rows[] = {
     {"TRIGGER THRESHOLD", IN_TUNE_TRIGGER_THRESHOLD, FORMAT_BAR, 5, {nullptr}},
     {"RUMBLE", IN_TUNE_VIBRATION, FORMAT_CHOICE, 1, SWITCH_WORDS},
     {"RUMBLE STRENGTH", IN_TUNE_VIBRATION_STRENGTH, FORMAT_BAR, 10, {nullptr}},
-    {"CONFIRM BUTTON", PLAYERS_TUNE_LAYOUT, FORMAT_CHOICE, 1, {"SOUTH", "EAST"}},
+    {"CONFIRM BUTTON", IN_TUNE_CONFIRM_BUTTON, FORMAT_CHOICE, 1, {"SOUTH", "EAST"}},
 };
 
 enum { KEYBOARD_ROWS = sizeof keyboard_rows / sizeof keyboard_rows[0], PAD_ROWS = sizeof pad_rows / sizeof pad_rows[0] };
@@ -305,7 +305,7 @@ static const DeviceRow *device_row(int row)
  */
 static int device_value(const DeviceRow *row, int *minimum, int *maximum)
 {
-    if (row->tune == PLAYERS_TUNE_LAYOUT) {
+    if (row->tune == IN_TUNE_CONFIRM_BUTTON) { /* the words are the layout in effect, a choice made or not */
         *minimum = 0;
         *maximum = 1;
         return IN_SeatLayout(Players_DeviceSeat()) == MOTECH_SEAT_EAST_CONFIRM ? 1 : 0;
@@ -323,9 +323,8 @@ static int device_value(const DeviceRow *row, int *minimum, int *maximum)
  */
 static bool device_set(int seat, const DeviceRow *row, int value)
 {
-    if (row->tune == PLAYERS_TUNE_LAYOUT)
-        return IN_SeatLayoutSet(seat, value ? MOTECH_SEAT_EAST_CONFIRM : MOTECH_SEAT_SOUTH_CONFIRM) == MOTECH_OK;
-    return UI_BindingTuneSet(seat, row->tune, value);
+    const int chosen = value ? IN_CONFIRM_EAST : IN_CONFIRM_SOUTH;
+    return UI_BindingTuneSet(seat, row->tune, row->tune == IN_TUNE_CONFIRM_BUTTON ? chosen : value);
 }
 
 /**
@@ -1061,7 +1060,7 @@ int Players_DeviceRows(void)
 /**
  * Names the tuning row a setting row of the device on show edits.
  * @param row Zero based row.
- * @return An IN_Tune value, PLAYERS_TUNE_LAYOUT for the confirm button, or -1 for a row out of range.
+ * @return An IN_Tune value, or -1 for a row out of range.
  */
 int Players_DeviceTune(int row)
 {

@@ -230,11 +230,6 @@ bool UI_ControlsReset(void)
             if (status < 0)
                 return refuse(name ? name : "tune", status);
         }
-    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
-        const int status = IN_SeatLayoutSet(seat, MOTECH_SEAT_SOUTH_CONFIRM);
-        if (status < 0)
-            return refuse("confirm button", status);
-    }
     return UI_BindingReset();
 }
 

@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Numerical tests of the gamepad processing: dead zones, curves, ratio, invert, trigger threshold, vibration. */
-#include <string.h>
 
 #include "input/in_padproc.h"
 #include "input/in_players.h"
 #include "input/in_seat.h"
+#include "input/in_tune.h"
 #include "test_check.h"
 
 static int near(float a, float b) { return fabsf(a - b) < 1e-4f; }
@@ -207,15 +207,12 @@ static void seat_layout_and_family(void)
     Test_Check(IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, 2) == 2 && IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, 3) == 3 &&
                    IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, 9) == 9 && IN_SeatMenuIndex(MOTECH_SEAT_EAST_CONFIRM, -1) == -1,
                "west, north and the other keys keep their number");
-    Test_Check(IN_SeatLayout(0) == MOTECH_SEAT_SOUTH_CONFIRM && IN_SeatLayoutSet(2, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK &&
+    MoTechCvarRegistry *registry = motech_cvar_registry_create();
+    Test_Check(registry && IN_TuneRegister(registry) == MOTECH_OK, "the tuning rows register");
+    Test_Check(IN_SeatLayout(0) == MOTECH_SEAT_SOUTH_CONFIRM &&
+                   motech_cvar_set(registry, IN_TuneName(2, IN_TUNE_CONFIRM_BUTTON), "2") == MOTECH_OK &&
                    IN_SeatLayout(2) == MOTECH_SEAT_EAST_CONFIRM && IN_SeatLayout(0) == MOTECH_SEAT_SOUTH_CONFIRM,
                "a layout belongs to one seat");
-    const unsigned char bad_raw[sizeof(MoTechSeatLayout)] = {5};
-    MoTechSeatLayout bad_layout;
-    memcpy(&bad_layout, bad_raw, sizeof bad_layout);
-    Test_Check(IN_SeatLayoutSet(IN_PLAYERS, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_ERR_INVALID &&
-                   IN_SeatLayoutSet(1, bad_layout) == MOTECH_ERR_INVALID,
-               "a seat or a layout out of range is refused");
     static const MoTechPromptFamily want[4] = {MOTECH_PROMPT_XBOX, MOTECH_PROMPT_PLAYSTATION, MOTECH_PROMPT_NINTENDO, MOTECH_PROMPT_CLASSIC};
     for (int seat = 0; seat < 4; ++seat)
         Test_Check(IN_SeatFamilySet(seat, want[seat]) == MOTECH_OK, "a seat takes a family");
@@ -224,7 +221,9 @@ static void seat_layout_and_family(void)
     Test_Check(IN_SeatFamily(IN_PLAYERS) == MOTECH_PROMPT_FAMILY_COUNT && IN_SeatFamilySet(0, MOTECH_PROMPT_FAMILY_COUNT) == MOTECH_ERR_INVALID,
                "a seat or a family out of range is refused");
     IN_SeatUnbind(2);
-    Test_Check(IN_SeatFamily(2) == MOTECH_PROMPT_KEYBOARD && IN_SeatLayout(2) == MOTECH_SEAT_SOUTH_CONFIRM, "an unbound seat is the keyboard");
+    Test_Check(IN_SeatFamily(2) == MOTECH_PROMPT_KEYBOARD && IN_SeatLayout(2) == MOTECH_SEAT_EAST_CONFIRM,
+               "an unbound seat is the keyboard and keeps its chosen layout");
+    motech_cvar_registry_destroy(registry);
 }
 
 /* Values past the axis ends clamp, and a request that is not a number never reaches a motor. */

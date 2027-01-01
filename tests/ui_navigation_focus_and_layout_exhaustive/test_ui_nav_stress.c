@@ -16,6 +16,7 @@
 #include "input/in_life.h"
 #include "input/in_plugin.h"
 #include "input/in_seat.h"
+#include "input/in_tune.h"
 #include "motech/console.h"
 #include "motech/engine.h"
 #include "test_check.h"
@@ -351,7 +352,7 @@ static void check_capacities(const char *words) {
 static void stress_prompts(void) {
     static const char *const binds[] = {"enter",  "space",  "f12", "mouse1",
                                         "mouse2", "mouse3", "a",   "tab"};
-    static const MoTechSeatLayout layouts[] = {MOTECH_SEAT_SOUTH_CONFIRM, MOTECH_SEAT_EAST_CONFIRM};
+    static const char *const layouts[] = {"1", "2"}; /* the south and the east value of the confirm button row */
     static char long_words[1024];
     repeat(long_words, sizeof long_words, "\xE2\x82\xAC\x80");
     for (size_t b = 0; b < sizeof binds / sizeof binds[0]; ++b) {
@@ -371,7 +372,8 @@ static void stress_prompts(void) {
         for (size_t layout = 0; layout < sizeof layouts / sizeof layouts[0]; ++layout) {
             if (family != MOTECH_PROMPT_KEYBOARD) {
                 Test_Check(IN_SeatFamilySet(0, (MoTechPromptFamily)family) == MOTECH_OK &&
-                               IN_SeatLayoutSet(0, layouts[layout]) == MOTECH_OK,
+                               motech_cvar_set(motech_engine_cvars(InTest_Engine()),
+                                               IN_TuneName(0, IN_TUNE_CONFIRM_BUTTON), layouts[layout]) == MOTECH_OK,
                            "Player 1 takes a pad");
             }
             char alone[PROMPT_LINE_BYTES], line[PROMPT_LINE_BYTES];

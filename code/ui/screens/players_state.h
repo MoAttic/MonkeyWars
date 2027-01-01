@@ -52,9 +52,6 @@ enum {
 /** The keys a bindings row shows: the primary and the secondary one. */
 enum { PLAYERS_SLOTS = 2 };
 
-/** What a device row edits when it is no tuning cvar: the confirm button layout of the seat. */
-enum { PLAYERS_TUNE_LAYOUT = -2 };
-
 /** The device whose settings a device page shows. */
 typedef enum PlayersDevice { PLAYERS_DEVICE_KEYBOARD, PLAYERS_DEVICE_PAD } PlayersDevice;
 
@@ -153,7 +150,7 @@ int Players_DeviceRows(void);
 /**
  * Names the tuning row a setting row of the device on show edits.
  * @param row Zero based row.
- * @return An IN_Tune value, PLAYERS_TUNE_LAYOUT for the confirm button, or -1 for a row out of range.
+ * @return An IN_Tune value, or -1 for a row out of range.
  */
 int Players_DeviceTune(int row);
 

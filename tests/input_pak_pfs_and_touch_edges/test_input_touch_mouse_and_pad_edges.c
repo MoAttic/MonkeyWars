@@ -413,7 +413,6 @@ static void seat_boundaries(void) {
         TEST_CHECK(IN_SeatFamily(bad[i]) == MOTECH_PROMPT_FAMILY_COUNT);
         TEST_CHECK(IN_SeatPadFamily(bad[i]) == MOTECH_PROMPT_FAMILY_COUNT);
         TEST_CHECK(IN_SeatFamilySet(bad[i], MOTECH_PROMPT_XBOX) == MOTECH_ERR_INVALID);
-        TEST_CHECK(IN_SeatLayoutSet(bad[i], MOTECH_SEAT_EAST_CONFIRM) == MOTECH_ERR_INVALID);
         TEST_CHECK(IN_SeatLayout(bad[i]) == MOTECH_SEAT_SOUTH_CONFIRM);
         TEST_CHECK(IN_SeatTuningRead(bad[i], &tuning) == MOTECH_ERR_INVALID);
         TEST_CHECK(IN_SeatMotor(bad[i], 1.0f, &motor) == MOTECH_ERR_INVALID && motor == 7);
@@ -423,12 +422,16 @@ static void seat_boundaries(void) {
                IN_SeatTuningRead(3, nullptr) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_SeatFamilySet(3, MOTECH_PROMPT_FAMILY_COUNT) == MOTECH_ERR_INVALID);
     TEST_CHECK(IN_SeatFamilySet(3, (MoTechPromptFamily)-1) == MOTECH_ERR_INVALID);
-    TEST_CHECK(IN_SeatLayoutSet(3, (MoTechSeatLayout)2) == MOTECH_ERR_INVALID);
 
     fake_type = SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO;
     TEST_CHECK(IN_SeatBind(3, pad) == MOTECH_OK && IN_SeatLayout(3) == MOTECH_SEAT_EAST_CONFIRM);
     TEST_CHECK(IN_SeatMenuIndex(IN_SeatLayout(3), 0) == 1 &&
                IN_SeatMenuIndex(IN_SeatLayout(3), 1) == 0);
+    MoTechCvarRegistry *registry = motech_engine_cvars(InTest_Engine());
+    TEST_CHECK(motech_cvar_set(registry, IN_TuneName(3, IN_TUNE_CONFIRM_BUTTON), "1") == MOTECH_OK);
+    IN_SeatUnbind(3);
+    TEST_CHECK(IN_SeatBind(3, pad) == MOTECH_OK && IN_SeatLayout(3) == MOTECH_SEAT_SOUTH_CONFIRM);
+    TEST_CHECK(motech_cvar_set(registry, IN_TuneName(3, IN_TUNE_CONFIRM_BUTTON), "0") == MOTECH_OK);
     fake_type = SDL_GAMEPAD_TYPE_PS5;
     TEST_CHECK(IN_SeatBind(3, pad) == MOTECH_OK && IN_SeatLayout(3) == MOTECH_SEAT_SOUTH_CONFIRM);
     TEST_CHECK(IN_SeatFamily(3) == MOTECH_PROMPT_PLAYSTATION);

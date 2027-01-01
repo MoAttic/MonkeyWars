@@ -278,7 +278,7 @@ static void apply_copies(void)
         TEST_CHECK(UI_BindingTuneSet(1, values[i][0], values[i][1]));
         TEST_CHECK(UI_BindingTuneGet(0, values[i][0]) != values[i][1]);
     }
-    TEST_CHECK(IN_SeatLayoutSet(1, MOTECH_SEAT_EAST_CONFIRM) == MOTECH_OK);
+    TEST_CHECK(UI_BindingTuneSet(1, IN_TUNE_CONFIRM_BUTTON, IN_CONFIRM_EAST));
     check(press_row(PLAYERS_ID_APPLY) == MOTECH_OK, "apply: the button takes the press");
     int missed = 0;
     int spilled = 0;

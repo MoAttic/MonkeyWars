@@ -7,9 +7,8 @@
  * is the same picture as the SDL_GPU device draws. Textures keep UV (0,0) at the first row. Frames render into an
  * offscreen target of the window size times the render scale (or a fixed size), optionally multisampled, resolved into a
  * plain target. The OpenGL device of MoTech shows that target in the window (sys_video_show.h). A capture reads the resolved
- * target, so it is the same on every screen. GLES
- * 3.0 has no storage buffers, so the lights and shadow tiles are RGBA32F data textures read with texelFetch, and the
- * normals of a lit pass are a vertex stream. Neither list has a fixed count.
+ * target, so it is the same on every screen. GLES 3.0 has no storage buffers, so the lights and shadow tiles are RGBA32F data
+ * textures read with texelFetch, and the normals of a lit pass are a vertex stream. Neither list has a fixed count.
  */
 #include "sys_gpu_gl.h"
 #include "renderer/r_draw.h"

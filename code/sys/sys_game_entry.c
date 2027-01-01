@@ -88,6 +88,7 @@
 #include "motech_ozz.h"
 #include "motech_retroachievements.h"
 #include "packaging/native/inst.h"
+#include "packaging/native/inst_content.h"
 #include "packaging/native/inst_import.h"
 #include "packaging/native/inst_inbox.h"
 #include "packaging/native/inst_packs.h"
@@ -104,6 +105,7 @@
 #include "renderer/r_plugin.h"
 #include "renderer/r_smoke.h"
 #include "renderer/r_smp.h"
+#include "sys_add_content.h"
 #include "sys_boot_font.h"
 #include "sys_commands.h"
 #include "sys_crash.h"
@@ -122,6 +124,7 @@
 #include "sys_profiler.h"
 #include "sys_public.h"
 #include "sys_support.h"
+#include "trials/trials_graph.h"
 #include "ui/binding_menu.h"
 #include "ui/menu_transition.h"
 #include "ui/mwui_theme.h"
@@ -132,6 +135,7 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/options_rows.h"
 #include "ui/screens/pack_screen.h"
+#include "ui/screens/pause_ids.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/players_state.h"
 #include "ui/screens/select_state.h"
@@ -1163,6 +1167,7 @@ static Sys_StartupResult startup_inbox_task(void *ctx) {
     mods_install();
     packs_tell(&startup_packs);
     startup_open(&bar, &assets);
+    (void)inst_content_adopt(&inst_game, user_dir); /* so that ADD CONTENT knows the packs this start found or made */
     return SYS_STARTUP_READY;
 }
 
@@ -1338,6 +1343,7 @@ static int resolve_user(SysOptions *options, const char *base, char *user, size_
 static bool prepare_assets(SysOptions *options, const char *user, const char *base, int *exit_code) {
     static InstAssets assets;
     static char auto_rom[INST_PATH];
+    (void)inst_content_recover(user); /* first, so that every look at the packs sees what an earlier run installed */
     InstAssetsStatus status = inst_assets_check(&assets, &inst_game, user, base);
     refuse_unreadable_data(status, &assets);
     /* An archive install has no setup to run: a ROM in the program folder is staged on first launch. */
@@ -1735,16 +1741,45 @@ static void drop_reads(void) {
 
 static int register_pack_cues(void);
 
-/** Takes a turn of the Content Packs tab or of the console: the next frame reloads the packs. */
+/** Has the next frame reload the packs, the sounds, the models and the page of the packs. */
+static void content_reload(void) {
+    SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
+}
+
+/** Takes a turn of the Content Packs tab or of the console. */
 static void packs_turned(void *user) {
     (void)user;
-    SysLive_MarkDirty(&live, SYS_LIVE_VFS_MODS);
+    content_reload();
 }
 
 /** Puts the switches of the packs back to what stands after a reload, and saves them when one went back. */
 static void keep_switches(void) {
     if (Pack_ShelfFollow() && motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE) != MOTECH_OK)
         (void)fprintf(stderr, "vfs: the switches of the packs are not saved\n");
+}
+
+/**
+ * Gives the sounds, the unlock switches, the pickups and the Trials the packs that are mounted now. A match holds on to its pickups
+ * and a run to its map, so those follow at the next reload without one.
+ *
+ * @return MOTECH_OK or the status of the first refusal, with its name on stderr.
+ */
+static int packs_follow(void) {
+    char why[320] = "";
+    int status = MOTECH_OK;
+    if (!Runner_MatchInPlay())
+        status = Pack_PickupsOpen(vfs, why, sizeof why);
+    if (status == MOTECH_OK)
+        status = register_pack_cues();
+    if (status == MOTECH_OK)
+        status = Pack_CheatsBind(motech_engine_cvars(engine));
+    if (status == MOTECH_OK && !TrialsFlow_Run()) {
+        Trials_AuthoredClose();
+        status = Trials_AuthoredOpen();
+    }
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "vfs: a part of the additive packs was not taken: %s\n", why[0] ? why : motech_status_name(status));
+    return status;
 }
 
 /**
@@ -1769,11 +1804,9 @@ static int hot_reload_vfs(const char *fs_game) {
     /* Refresh UI skins/font/rock/steel, audio cue table, model cache, and mods list immediately in place. */
     (void)UI_Reload(vfs);
     S_EventsReload();
-    status = register_pack_cues();
-    if (status != MOTECH_OK) {
-        (void)fprintf(stderr, "vfs: the cues of the additive packs were not taken: %s\n", motech_status_name(status));
+    status = packs_follow();
+    if (status != MOTECH_OK)
         return status;
-    }
     if (audio_open) {
         status = S_CacheFlush();
         if (status != MOTECH_OK) {
@@ -2182,6 +2215,77 @@ static void expansions_turn(void *ctx, size_t index, bool on) {
         (void)fprintf(stderr, "content packs: the choice is not kept: %s\n", motech_status_name(status));
 }
 
+/* ---- ADD CONTENT: the installer of ROMs over the menus ---- */
+
+/** Tells whether new packs have to wait. A match and a run hold what they loaded, and these pages alone show nothing of a pack. */
+static bool content_waits(void) {
+    const int top = UI_ScreenTop(UI_LAYER_MENU);
+    const bool menu = top == CONTENT_SCREEN_OWNER || top == PAUSE_EXIT_MULTIPLAYER_SETUP || console_at_menu();
+    return Runner_MatchInPlay() || TrialsFlow_Run() || !menu;
+}
+
+/** The folders where a player may keep ROMs, and the root of each disk. They live until the next look. */
+enum { FOLDERS_MOST = 4, DRIVES_MOST = 26, PLACES_MOST = FOLDERS_MOST + DRIVES_MOST };
+typedef struct ContentPlaces {
+    char paths[FOLDERS_MOST][INST_PATH], drives[DRIVES_MOST][4];
+    MoTechInstallerPlace places[PLACES_MOST];
+    size_t folders, count;
+} ContentPlaces;
+
+/** Adds a folder, its path with slashes alone and none at its end. One that is not there is left out. */
+static void places_add(ContentPlaces *to, const char *title, const char *folder) {
+    const MoTechFs *fs = motech_engine_fs(engine);
+    char *path = to->paths[to->folders];
+    Com_Text(path, INST_PATH, "%s", folder ? folder : "");
+    for (char *c = path; *c; ++c)
+        if (*c == '\\')
+            *c = '/';
+    for (size_t length = strlen(path); length > 1 && path[length - 1] == '/'; --length)
+        path[length - 1] = '\0';
+    if (!path[0] || fs->kind(fs->self, path) != MOTECH_FS_DIR)
+        return;
+    ++to->folders;
+    to->places[to->count++] = (MoTechInstallerPlace){.title = title, .path = path};
+}
+
+/** Adds the root of each disk. */
+static void places_add_disks(ContentPlaces *to) {
+#ifdef _WIN32
+    const MoTechFs *fs = motech_engine_fs(engine);
+    for (int i = 'C' - 'A'; i < DRIVES_MOST; ++i) {
+        Com_Text(to->drives[i], sizeof to->drives[i], "%c:/", 'A' + i);
+        if (fs->kind(fs->self, to->drives[i]) == MOTECH_FS_DIR)
+            to->places[to->count++] = (MoTechInstallerPlace){.title = to->drives[i], .path = to->drives[i]};
+    }
+#else
+    to->places[to->count++] = (MoTechInstallerPlace){.title = "Computer", .path = "/"};
+#endif
+}
+
+/** Opens the installer of ROMs over the page, also while a match is paused. */
+static bool expansions_add(void *ctx) {
+    (void)ctx;
+    static const SysAddContentHooks hooks = {.waits = content_waits, .hold_music = G_PauseMusicHold, .reload = content_reload};
+    static ContentPlaces at;
+    if (Sys_AddContentActive())
+        return false;
+    char roms[INST_PATH];
+    Com_Text(roms, sizeof roms, "%s/roms", user_dir);
+    at = (ContentPlaces){0};
+    places_add(&at, "ROM folder", roms);
+    places_add(&at, "Second ROM folder", extra_rom_dir());
+    places_add(&at, "Downloads", SDL_GetUserFolder(SDL_FOLDER_DOWNLOADS));
+    places_add(&at, "Home", SDL_GetUserFolder(SDL_FOLDER_HOME));
+    places_add_disks(&at);
+    const InstContentSetup setup = {
+        .game = &inst_game, .user = user_dir, .places = at.places, .place_count = at.count, .in_match = content_waits()};
+    startup_font_default();
+    const int status = Sys_AddContentOpen(&setup, &hooks, Sys_BootFontBuiltin());
+    if (status != MOTECH_OK)
+        (void)fprintf(stderr, "content: the installer did not open: %s\n", motech_status_name(status));
+    return status == MOTECH_OK;
+}
+
 static void menu_poll_inputs(void);
 
 /**
@@ -2230,7 +2334,8 @@ static void observer_tick(bool ran) {
  */
 static void game_tick(void *self, double fixed_dt) {
     tick_seconds = fixed_dt;
-    G_TickUnseen(tick_unseen());
+    const bool unseen = tick_unseen();
+    G_TickUnseen(unseen);
     S_Frame();
     RageRunner_Poll();
     if (UI_UnpackHoldActive()) {
@@ -2240,6 +2345,8 @@ static void game_tick(void *self, double fixed_dt) {
     }
     note_pause_reasons();
     menu_poll_inputs();
+    if (!unseen)
+        Sys_AddContentTick(); /* once a picture, however many ticks it has */
     game_inner->tick(self, fixed_dt);
     G_PauseWorldHidden(UI_ScreenHidesWorld()); /* after the tick, which opens and closes the pages */
     S_EventsUpdate(); /* the tick moved the cameras and the sounds */
@@ -2393,6 +2500,58 @@ static bool menu_poll_actions(uint32_t clicked) {
     return accepted;
 }
 
+/** What each menu action does in the installer of ROMs, below 0 for nothing. */
+static const int add_content_inputs[IN_MENU_COUNT] = {
+    [IN_MENU_UP] = MOTECH_INSET_UP,       [IN_MENU_DOWN] = MOTECH_INSET_DOWN,         [IN_MENU_LEFT] = MOTECH_INSET_LEFT,
+    [IN_MENU_RIGHT] = MOTECH_INSET_RIGHT, [IN_MENU_CONFIRM] = MOTECH_INSET_ACCEPT,    [IN_MENU_BACK] = MOTECH_INSET_BACK,
+    [IN_MENU_OPTIONS] = -1,               [IN_MENU_PREV_PAGE] = MOTECH_INSET_PAGE_UP, [IN_MENU_NEXT_PAGE] = MOTECH_INSET_PAGE_DOWN,
+};
+
+/**
+ * Hands the pointer events of the tick to the installer of ROMs.
+ *
+ * @return One bit for each menu action that a click of the tick is bound to as well.
+ */
+static uint32_t add_content_pointers(void) {
+    MoTechPointerEvent events[IN_POINTER_QUEUE];
+    const size_t count = IN_DrainPointerEvents(events, IN_POINTER_QUEUE);
+    uint32_t target_w = 0, target_h = 0, clicked = 0u;
+    int window_w = 0, window_h = 0;
+    SDL_Window *window = Sys_Window();
+    if (!window || !SDL_GetWindowSize(window, &window_w, &window_h) || !Sys_RenderTargetSize(&target_w, &target_h))
+        return 0u;
+    const MoTechPointerSurface surface = {(float)window_w, (float)window_h, (float)target_w, (float)target_h};
+    for (size_t i = 0; i < count; ++i) {
+        clicked |= sys_menu_clicked(events[i].kind);
+        Sys_AddContentPointer(&events[i], surface);
+        if (events[i].kind == MOTECH_POINTER_BACK)
+            Sys_AddContentInput(MOTECH_INSET_BACK);
+    }
+    return clicked;
+}
+
+/** Gives every input of the tick to the installer of ROMs, so neither the menus nor the game read it. An open console goes first. */
+static void add_content_poll(void) {
+    if (console_is_open()) {
+        menu_inputs_drop();
+        return;
+    }
+    const uint32_t clicked = add_content_pointers();
+    for (int seat = 0; seat < IN_MENU_SEATS; ++seat) {
+        const uint32_t edges = IN_ConsumeMenuEdges(seat);
+        for (int i = 0; i < IN_MENU_COUNT; ++i) {
+            const uint32_t bit = 1u << (unsigned)i;
+            const bool fired = sys_menu_fire(&menu_fired[seat][i], IN_MenuDown(seat, i), (edges & bit) != 0u);
+            const bool sent = seat == 0 && (clicked & bit) != 0u;
+            if (fired && !sent && add_content_inputs[i] >= 0)
+                Sys_AddContentInput((MoTechInsetInput)add_content_inputs[i]);
+        }
+    }
+    IN_ClearMenuInputs();
+    IN_PadClearPending();
+    (void)IN_ConsumeSpareStart();
+}
+
 /**
  * Drains menu actions, pointer events, and any-button presses recorded by IN_Plugin before MoTech config bindings
  * consume them, routing them to the active UI screen once per tick when the console is closed. Each input keeps the seat it
@@ -2402,6 +2561,10 @@ static void menu_poll_inputs(void) {
     /* The first tick a menu takes input after one that did not: the inputs latched while it was closed are dropped, and
      * every action held or pressed on that tick is latched until it is released. */
     static bool menu_was_taking_input;
+    if (Sys_AddContentActive()) {
+        add_content_poll();
+        return;
+    }
     const bool taking_input = UI_SceneActive() && !console_is_open();
     const bool opening = taking_input && !menu_was_taking_input;
     menu_was_taking_input = taking_input;
@@ -2515,6 +2678,7 @@ static int bind_assets(void) {
         .open = expansions_open,
         .open_rage_wars = expansions_open_rage_wars,
         .turn = expansions_turn,
+        .add = expansions_add,
         .ctx = nullptr,
     };
     Expansions_Bind(&exp_hooks);
@@ -2999,6 +3163,7 @@ static int engine_play(void) {
 static int engine_teardown(bool window, bool booted, int result) {
     Net_GameClose(); /* tells the other machines while the clock and the game still run */
     Observer_Close(); /* writes its unlocks while the disk and the memory of the game are there */
+    Sys_AddContentShutdown();
     TrialsFlow_Shutdown();
     Awards_Shutdown();
     if (!CL_CaptureClose())

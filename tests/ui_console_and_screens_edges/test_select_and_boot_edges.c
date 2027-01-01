@@ -31,7 +31,7 @@
 
 enum { CELL_W = 9, CELL_H = 16, RECORDS = 201, TEXT_MAX = 4096, ROWS_MAX = 64 };
 /** The rows of the Content Packs tab, as its actions name them. */
-enum { EXP_RAGE_WARS = 1, EXP_BACK, EXP_TAB };
+enum { EXP_RAGE_WARS = EXPANSIONS_ROW_RAGE_WARS, EXP_BACK = CONTENT_ROW_BACK, EXP_TAB = CONTENT_ROW_TAB };
 
 typedef struct Drawn {
     int quads;

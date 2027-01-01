@@ -65,7 +65,8 @@ void UI_BootExtractSet(const MoTechExtractScreen *screen, const struct SysBootFo
 void UI_Shutdown(void);
 
 /**
- * Draws the layers of one frame in their order: every scene, the session fade veil, the startup bar overlay, the console.
+ * Draws the layers of one frame in their order: every scene, the session fade veil, the inset panel, the startup bar
+ * overlay, the console.
  * @behavior The veil covers the title and every menu screen the scenes drew and lies under the bar and the console, as the
  *           cartridge's session fade covers the whole frame it built. console may be nullptr for a frame with no console.
  * @param assets The loaded assets the scenes and the console read.

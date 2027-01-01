@@ -99,7 +99,16 @@ typedef struct {
     size_t files; /* streamed or left out so far */
     size_t bytes; /* streamed so far */
     double began; /* when the first file was asked for, in seconds */
+    const atomic_int *cancel; /* not 0 stops the import, nullptr for never */
 } ImportSink;
+
+/* Tells whether the caller stopped the import, and leaves the reason in errno. */
+static bool is_cancelled(const atomic_int *cancel)
+{
+    if (!cancel || !atomic_load(cancel)) return false;
+    errno = ECANCELED;
+    return true;
+}
 
 /* The parts of the cartridge an import reads, as its steps count them. */
 enum { PARTS = 5 };
@@ -164,6 +173,7 @@ static bool held_beside(const Pack_Pk3 *beside, const char *rel, const uint8_t *
 /* Streams one file to the .pk3, or leaves it out where the pack beside it holds the same one. */
 static int sink_stream(ImportSink *sink, const char *rel, const uint8_t *bytes, size_t size)
 {
+    if (is_cancelled(sink->cancel)) return -1;
     const bool held = held_beside(sink->beside, rel, bytes, size);
     if (!held && inst_zip_writer_add(sink->zip, rel, bytes, size) != 0) return -1;
     if (sink->catalog && inst_catalog_file(sink->catalog, rel, bytes, size)) return -1;
@@ -450,8 +460,9 @@ static bool entry_valid(const Pack_Pk3 *pk3, const char *path)
     return valid;
 }
 
-int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx,
-                             InstImportCounts *counts, char *err, size_t err_cap)
+/* Validates a pack as inst_import_validate_pk3 does, until the caller stops it. */
+static int validate_pack(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx, const atomic_int *cancel,
+                         InstImportCounts *counts, char *err, size_t err_cap)
 {
     char reason[256] = "";
     Pack_Pk3 *pk3 = Pack_Pk3Open(pk3_path, reason, sizeof reason);
@@ -470,7 +481,8 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
     }
     size_t problems = 0;
     const size_t n = Pack_Pk3Count(pk3);
-    for (size_t i = 0; i < n; ++i) {
+    bool stopped = false;
+    for (size_t i = 0; i < n && !stopped; ++i) {
         const char *path = Pack_Pk3Name(pk3, i);
         if (progress) {
             inst_step_counted(step, INST_STEP_CHECKING, path, i + 1, n);
@@ -478,8 +490,14 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
         }
         if (!entry_valid(pk3, path))
             ++problems;
+        stopped = is_cancelled(cancel);
     }
     Pack_Pk3Close(pk3);
+    if (stopped) {
+        if (err && err_cap) snprintf(err, err_cap, "the import was stopped");
+        errno = ECANCELED;
+        return -1;
+    }
     if (counts) counts->problems += problems;
     if (problems) {
         if (err && err_cap) snprintf(err, err_cap, "%zu pack entries failed validation", problems);
@@ -487,6 +505,12 @@ int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress
         return -1;
     }
     return 0;
+}
+
+int inst_import_validate_pk3(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx,
+                             InstImportCounts *counts, char *err, size_t err_cap)
+{
+    return validate_pack(pk3_path, progress, progress_ctx, nullptr, counts, err, err_cap);
 }
 
 /* ---- Scratch folder ---- */
@@ -710,11 +734,11 @@ static int write_into(const ImportSource *source, const char *scratch, ImportSin
 }
 
 /* Reads the finished pack back, and deletes it when it does not pass. */
-static int read_back_pack(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx,
+static int read_back_pack(const char *pk3_path, InstImportProgressFn progress, void *progress_ctx, const atomic_int *cancel,
                           InstImportCounts *counts, char *err, size_t err_cap)
 {
     ReadBack read = {.outer = progress, .outer_ctx = progress_ctx};
-    if (inst_import_validate_pk3(pk3_path, read_back_progress, &read, counts, err, err_cap) != 0) {
+    if (validate_pack(pk3_path, read_back_progress, &read, cancel, counts, err, err_cap) != 0) {
         const int saved = errno;
         if (remove(pk3_path))
             fprintf(stderr, "import: cannot delete %s: %s\n", pk3_path, strerror(errno));
@@ -755,11 +779,11 @@ int inst_import_media_pk3(const InstRom *rom, const uint8_t *cart, const InstPac
         return -1;
     }
     ImportSink sink = {.stage_root = scratch, .stage_len = strlen(scratch), .progress = progress, .progress_ctx = progress_ctx,
-                       .began = seconds_now()};
+                       .began = seconds_now(), .cancel = manifest->cancel};
     const int written = write_into(&source, scratch, &sink, manifest, pk3_path, counts, err, err_cap);
     const int saved = errno;
     remove_scratch_tree(scratch);
     errno = saved;
     if (written) return -1;
-    return read_back_pack(pk3_path, progress, progress_ctx, counts, err, err_cap);
+    return read_back_pack(pk3_path, progress, progress_ctx, manifest->cancel, counts, err, err_cap);
 }

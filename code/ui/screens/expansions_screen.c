@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Content Packs tab: RAGE WARS, then one row for each installed pack or mod with its ON or OFF. A press on a row opens the
- * page of its pack, and left and right switch a pack or mod. */
+/* The Content Packs tab: RAGE WARS, one row for each installed pack or mod with its ON or OFF, then ADD CONTENT. A press on a row
+ * opens the page of its pack or the installer, and left and right switch a pack or mod. */
 #include "ui/screens/expansions_screen.h"
 
 #include <stdio.h>
@@ -10,9 +10,9 @@
 #include "qcommon/com_letters.h"
 #include "ui/ui_scene.h"
 
-/* The most rows of one column. A longer list takes more columns, so RAGE WARS and GO BACK stay on the screen. The columns
+/* The most rows of one column. A longer list takes more columns, so RAGE WARS, ADD CONTENT and GO BACK stay on the screen. The columns
  * share the characters of one line, since the frame refuses words drawn under a quarter of their width. */
-enum { EXP_COLUMN_ROWS = 8, EXP_LINE_CHARS = 48, EXP_NAME_CHARS_MIN = 4, EXP_CAPTION_BYTES = EXP_LINE_CHARS * (int)COM_UTF8_MOST + 3 };
+enum { EXP_COLUMN_ROWS = 7, EXP_LINE_CHARS = 48, EXP_NAME_CHARS_MIN = 4, EXP_CAPTION_BYTES = EXP_LINE_CHARS * (int)COM_UTF8_MOST + 3 };
 
 /* A row's caption as a literal text key: '=', the name in capitals and a colon. */
 typedef struct ExpansionsCaption {
@@ -84,7 +84,7 @@ int Expansions_Rows(MwuiNode *out, int *lines) {
     const size_t count = s_count = read_rows();
     const size_t columns = column_count(count);
     int nodes = 0;
-    *lines = 1;
+    *lines = 2;
     out[nodes++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXPANSIONS_ROW_RAGE_WARS, .text_key = "exp.rage_wars"};
     if (count) {
         MwuiNode list = {.kind = MWUI_VBOX, .children = s_rows, .child_count = (int)count};
@@ -95,6 +95,8 @@ int Expansions_Rows(MwuiNode *out, int *lines) {
         out[nodes++] = list;
         *lines += (int)((count + columns - 1) / columns);
     }
+    out[nodes++] = (MwuiNode){
+        .kind = MWUI_BUTTON, .id = EXPANSIONS_ROW_ADD, .text_key = "exp.add", .disabled = !s_hooks.add};
     return nodes;
 }
 
@@ -110,6 +112,8 @@ const char *Expansions_Words(const char *key) {
         return "ON";
     if (strcmp(key, "exp.off") == 0)
         return "OFF";
+    if (strcmp(key, "exp.add") == 0)
+        return "ADD CONTENT";
     return strcmp(key, "exp.rage_wars") == 0 ? "RAGE WARS" : nullptr;
 }
 
@@ -126,16 +130,20 @@ static bool turn_row(int id) {
     return true;
 }
 
-/** Opens the page of Rage Wars, or that of the pack or mod of a row. */
+/** Opens the page of Rage Wars, that of the pack or mod of a row, or the installer. */
 static bool open_page(int id) {
+    if (id == EXPANSIONS_ROW_ADD)
+        return s_hooks.add(s_hooks.ctx);
     if (id == EXPANSIONS_ROW_RAGE_WARS)
         return s_hooks.open_rage_wars && s_hooks.open_rage_wars(s_hooks.ctx);
     return s_hooks.open && s_hooks.open(s_hooks.ctx, (size_t)(id - EXPANSIONS_ROW_PACK));
 }
 
-/** Tells whether a press on a row opens a page now. Rage Wars always does, and a greyed pack and one that is gone do not. */
+/** Tells whether a press on a row opens something now. Rage Wars always does, and a greyed row and a pack that is gone do not. */
 static bool opens(int id) {
     ExpansionsEntry entry;
+    if (id == EXPANSIONS_ROW_ADD)
+        return s_hooks.add != nullptr;
     if (id == EXPANSIONS_ROW_RAGE_WARS)
         return true;
     return Expansions_Holds(id) && read_entry((size_t)(id - EXPANSIONS_ROW_PACK), &entry) && !entry.fixed;

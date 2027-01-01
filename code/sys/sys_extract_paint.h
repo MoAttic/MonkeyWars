@@ -6,6 +6,7 @@
 
 #include "motech/extract_screen.h"
 #include "motech/font.h"
+#include "motech/inset_screen.h"
 #include "motech/wordmark.h"
 #include "qcommon/com_format.h"
 #include "sys_boot_bar.h"
@@ -114,6 +115,26 @@ static inline void sys_extract_line(SysExtractPaint *out, const SysBootFont *fon
                                           1.0f, 1.0f, line->color, SYS_EXTRACT_CHECK});
 }
 
+/* The two parts of a wordmark. */
+static inline void sys_extract_wordmark(SysExtractPaint *out, const MoTechExtractQuad wordmark[MOTECH_EXTRACT_WORDMARK_PARTS]) {
+    for (int i = 0; i < MOTECH_EXTRACT_WORDMARK_PARTS; ++i) {
+        const MoTechExtractQuad *part = &wordmark[i];
+        sys_extract_add(out, (SysExtractQuad){part->dst.x, part->dst.y, part->dst.w, part->dst.h, part->u0, part->v0,
+                                              part->u1, part->v1, part->color, SYS_EXTRACT_WORDMARK});
+    }
+}
+
+/* The rectangles of the inset panel (motech/inset_screen.h), its lines set in the built in font. The one that dims the game comes
+ * first. */
+static inline void sys_inset_paint(const MoTechInsetFrame *frame, const SysBootFont *font, SysExtractPaint *out) {
+    out->count = 0;
+    for (size_t i = 0; i < frame->fill_count; ++i)
+        sys_extract_flat(out, frame->fills[i].rect, frame->fills[i].color);
+    for (size_t i = 0; font && i < frame->line_count; ++i)
+        sys_extract_line(out, font, &frame->lines[i], frame->panel.w);
+    sys_extract_wordmark(out, frame->wordmark);
+}
+
 /* The rectangles of a frame on a width by height target, its lines set in the font of the frame. The black comes first. */
 static inline void sys_extract_paint(const MoTechExtractFrame *frame, const SysBootFont *font, uint32_t width,
                                      uint32_t height, SysExtractPaint *out) {
@@ -123,16 +144,13 @@ static inline void sys_extract_paint(const MoTechExtractFrame *frame, const SysB
         sys_extract_line(out, font, &frame->lines[i], (float)width * SYS_EXTRACT_LINE_PART);
     sys_extract_flat(out, frame->track, frame->track_color);
     sys_extract_flat(out, frame->fill, frame->fill_color);
-    for (int i = 0; i < MOTECH_EXTRACT_WORDMARK_PARTS; ++i) {
-        const MoTechExtractQuad *part = &frame->wordmark[i];
-        sys_extract_add(out, (SysExtractQuad){part->dst.x, part->dst.y, part->dst.w, part->dst.h, part->u0, part->v0,
-                                              part->u1, part->v1, part->color, SYS_EXTRACT_WORDMARK});
-    }
+    sys_extract_wordmark(out, frame->wordmark);
 }
 
-/* The size the wordmark of a frame is drawn at, so its edges stay one pixel wide. */
-static inline void sys_extract_wordmark_size(const MoTechExtractFrame *frame, uint32_t *width, uint32_t *height) {
-    const float wide = frame->wordmark[0].dst.w + frame->wordmark[1].dst.w;
+/* The size a wordmark is drawn at, so its edges stay one pixel wide. */
+static inline void sys_extract_wordmark_size(const MoTechExtractQuad wordmark[MOTECH_EXTRACT_WORDMARK_PARTS], uint32_t *width,
+                                             uint32_t *height) {
+    const float wide = wordmark[0].dst.w + wordmark[1].dst.w;
     *width = (uint32_t)(fminf(fmaxf(ceilf(wide), 1.0f), (float)SYS_EXTRACT_WORDMARK_MAX_W));
     *height = (*width * MOTECH_WORDMARK_ATLAS_H + MOTECH_WORDMARK_ATLAS_W - 1u) / MOTECH_WORDMARK_ATLAS_W;
 }

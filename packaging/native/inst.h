@@ -235,6 +235,16 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
                             InstExtractProgressFn cb, void *cb_ctx, char *out_pk3_path, size_t out_pk3_cap,
                             char *err, size_t capacity);
 
+/* Writes the pack of a supported ROM as <stage>/<edition>.pk3 and installs nothing, for motech/pack_install.h. It stands beside an
+ * installed pack as one of inst_assets_extract_pk3 does. progress->cancel stops it at the next file. A failed or cancelled one leaves
+ * errno as it was set, ENOSPC for a full disk. 0 ok; -1 failed; 1 cancelled. */
+int inst_assets_extract_stage(const InstGame *game, const char *user, const InstRom *rom, InstProgress *progress,
+                              InstExtractProgressFn cb, void *cb_ctx, const char *stage, char *err, size_t capacity);
+
+/* The number of the recipe that makes the packs of an edition, which grows when the recipe writes other files. 1 for an edition
+ * with no recipe. */
+unsigned inst_assets_recipe_number(const char *edition_id);
+
 /* Draws the menu font of a supported ROM in memory (inst_images_build_font), before and without its extraction. 0 ok, the
  * caller frees *rgba; -1 failed, with errno set, also for a dump without a recipe (ENOENT). */
 int inst_assets_hud_font(const InstRom *rom, uint8_t **rgba, uint32_t *width, uint32_t *height, uint8_t widths[96]);

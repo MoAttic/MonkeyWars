@@ -190,9 +190,10 @@ static void selector_turns_the_tabs(void)
     for (int tab = 0; tab < 2; ++tab) {
         UI_ScreenReset();
         TEST_CHECK(UI_ScreenOpen(CONTENT_SCREEN_OWNER) == MOTECH_OK && shows("CONTENT PACKS") && shows("GO BACK"));
+        TEST_CHECK(shows("ADD CONTENT"));
         TEST_CHECK(shows("RAGE WARS") && !shows("REFRESH") && !shows("THE NETHERSCAPE:") && !shows("THE NETHERSCAPE"));
         if (tab)
-            TEST_CHECK(act(MWUI_ACT_ADJUST, CONTENT_ROW_TAB, -1) == MOTECH_OK && !shows("RAGE WARS"));
+            TEST_CHECK(act(MWUI_ACT_ADJUST, CONTENT_ROW_TAB, -1) == MOTECH_OK && !shows("RAGE WARS") && !shows("ADD CONTENT"));
         heights[tab] = page_height();
         TEST_CHECK(focus() == CONTENT_ROW_TAB && press(CONTENT_ROW_BACK) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1);
     }

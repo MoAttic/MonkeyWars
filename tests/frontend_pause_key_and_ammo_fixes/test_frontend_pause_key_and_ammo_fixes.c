@@ -87,9 +87,11 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds) {
     return MOTECH_OK;
 }
 
+static float s_music = 1.0f; /* the gain the mixer took last */
+
 int S_MusicGain(float gain, uint32_t milliseconds) {
-    (void)gain;
     (void)milliseconds;
+    s_music = gain;
     return MOTECH_OK;
 }
 
@@ -238,6 +240,31 @@ static void pause_waits_for_room_in_the_mixer(void) {
     Test_Check(!s_hold, "the sounds go on with the match");
 }
 
+/** The installer of ROMs silences the music of the menus and of a pause, whatever opens or ends behind it, and gives it back. */
+static void the_installer_holds_the_music(void) {
+    G_PauseStateReset();
+    Test_Check(s_music == 1.0f, "the menus play their music");
+    G_PauseMusicHold(true);
+    Test_Check(s_music == 0.0f, "the installer silences it");
+    G_PauseStateReset();
+    Test_Check(s_music == 0.0f, "a session that begins behind it is not heard");
+    G_PauseMusicHold(false);
+    Test_Check(s_music == 1.0f, "the close brings it back");
+    G_PauseReason(MOTECH_PAUSE_MENU, true);
+    G_PauseMusicOptions();
+    Test_Check(s_music == 1.0f, "the Options of a paused match play the menu music");
+    G_PauseMusicHold(true);
+    G_PauseReason(MOTECH_PAUSE_FOCUS_LOST, true);
+    Test_Check(s_music == 0.0f, "which the installer silences too");
+    G_PauseMusicHold(false);
+    Test_Check(s_music == 1.0f, "and gives back");
+    G_PauseMusicMatch();
+    G_PauseMusicHold(true);
+    G_PauseMusicHold(false);
+    Test_Check(s_music == 0.0f, "the pause bay stays silent after it");
+    G_PauseStateReset();
+}
+
 /** The player holds the game with the bay, the console or another window. A hold of the game's own rules is no pause of the player. */
 static void pause_stands_for_the_player_alone(void) {
     static const MoTechPauseReason reasons[] = {MOTECH_PAUSE_MENU, MOTECH_PAUSE_CONSOLE, MOTECH_PAUSE_FOCUS_LOST};
@@ -315,6 +342,7 @@ int main(void) {
     G_PauseStateReset();
     pause_waits_for_room_in_the_mixer();
     pause_stands_for_the_player_alone();
+    the_installer_holds_the_music();
     pause_refuses_what_it_does_not_own();
     pause_quits_from_any_mode();
     return 0;

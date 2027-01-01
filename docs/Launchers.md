@@ -30,6 +30,9 @@ MonkeyWars keeps your cartridge copy in the `roms` folder of your user folder an
 new game data, or a game pack lost a file, it extracts it again from that copy by itself. A file there that is not a supported
 ROM or a Controller Pak stays where it is and is passed over.
 
+A ROM from any other folder can be added while the game runs, see [ADD CONTENT](Modding.md#choosing-a-mod). It is not copied to
+`roms`, so keep it where the game can find it again or put it there. What was installed is recorded in `config/installs/`.
+
 ## When a pack lost a file
 
 Every start checks that each installed pack still holds its files. With all of them there the game starts without any ROM.

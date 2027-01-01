@@ -7,6 +7,7 @@ set(RAGE_MOTECH_CORE_LIBS
     motech_pack
     motech_character
     motech_ui
+    motech_installer
     motech_render
     motech_audio
     motech_input

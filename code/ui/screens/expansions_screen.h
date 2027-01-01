@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The Content Packs tab of Content Options (content_screen.h): Rage Wars, which is always on, then the installed packs and
- *         mods, each turned on and off with no restart. A press on any of them opens its page (pack_screen.h). The tab installs
- *         and deletes nothing.
+ *         mods, each turned on and off with no restart, and ADD CONTENT, which opens the installer of ROMs, also while a match is
+ *         paused. A press on a pack opens its page (pack_screen.h). The tab itself installs and deletes nothing.
  */
 #ifndef UI_SCREENS_EXPANSIONS_SCREEN_H
 #define UI_SCREENS_EXPANSIONS_SCREEN_H
@@ -19,8 +19,8 @@ extern "C" {
 
 /** The rows of the tab that take the cursor, and the most nodes it adds. The packs count on from EXPANSIONS_ROW_PACK, over the rows
  * of the page. */
-enum { EXPANSIONS_ROW_RAGE_WARS = 1, EXPANSIONS_ROW_END = 2, EXPANSIONS_ROW_PACK = 100 };
-enum { EXPANSIONS_NODES = 2 };
+enum { EXPANSIONS_ROW_RAGE_WARS = 1, EXPANSIONS_ROW_ADD, EXPANSIONS_ROW_END, EXPANSIONS_ROW_PACK = 100 };
+enum { EXPANSIONS_NODES = 3 };
 
 /** What the tab shows of a pack or mod. */
 typedef struct ExpansionsEntry {
@@ -39,6 +39,8 @@ typedef struct ExpansionsHooks {
     bool (*open_rage_wars)(void *ctx);
     /** Turns the pack or mod at index on or off, with no restart. */
     void (*turn)(void *ctx, size_t index, bool on);
+    /** Opens the installer of ROMs over the page. False when it did not open. The row is greyed without this hook. */
+    bool (*add)(void *ctx);
     void *ctx;
 } ExpansionsHooks;
 
@@ -46,7 +48,7 @@ typedef struct ExpansionsHooks {
 void Expansions_Bind(const ExpansionsHooks *hooks);
 
 /**
- * Builds the tab from the packs of the moment: RAGE WARS, then their list when there are any.
+ * Builds the tab from the packs of the moment: RAGE WARS, their list when there are any, then ADD CONTENT.
  * @param out Receives at most EXPANSIONS_NODES nodes.
  * @param lines Receives how many rows they stand high.
  * @return How many nodes there are.
@@ -68,7 +70,7 @@ bool Expansions_Holds(int id);
 const char *Expansions_Words(const char *key);
 
 /**
- * Takes a press or a turn of a row of the tab. A press on a row opens the page of its pack. A turn switches a pack or mod and leaves Rage Wars on.
+ * Takes a press or a turn of a row of the tab. A press on a row opens the page of its pack, or the installer. A turn switches a pack or mod and leaves Rage Wars on.
  * @param action The action.
  * @return True when a row took it, so the page is built again.
  */

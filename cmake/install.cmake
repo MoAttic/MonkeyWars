@@ -278,6 +278,7 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_inbox.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_packs.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_record.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_content.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_zip.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_code.c
@@ -317,7 +318,7 @@ function(install_library name facts)
     target_include_directories(${name} PUBLIC "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}")
     # The skin renderer and the theme table include their headers bare, as the skin_gen tool builds them.
     target_include_directories(${name} PRIVATE "${PROJECT_SOURCE_DIR}/code/ui" "${PROJECT_SOURCE_DIR}/code/assets/ui/gen")
-    target_link_libraries(${name} PUBLIC rage_sha256 rage_pk3 motech_pack motech_character moa_example_mods shimmy
+    target_link_libraries(${name} PUBLIC rage_sha256 rage_pk3 motech_pack motech_installer motech_character moa_example_mods shimmy
         Threads::Threads
         "$<IF:$<BOOL:$<TARGET_PROPERTY:RAGE_BUILD_VERSION>>,rage_build_version,rage_test_version>"
         "$<IF:$<BOOL:$<TARGET_PROPERTY:RAGE_LIGHT_FILES>>,rage_light_files,rage_light_none>")

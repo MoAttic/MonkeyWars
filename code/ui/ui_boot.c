@@ -19,6 +19,7 @@
 #include "ui_console.h"
 #include "ui_cursor.h"
 #include "ui_fade.h"
+#include "ui_inset.h"
 #include "ui_message.h"
 #include "ui_scene.h"
 #include "ui_screen.h"
@@ -133,6 +134,7 @@ void UI_BootExtractSet(const MoTechExtractScreen *screen, const SysBootFont *fon
 void UI_Shutdown(void)
 {
     UI_BootExtractSet(nullptr, nullptr);
+    UI_InsetSet(nullptr, nullptr, nullptr);
     UI_BootNoticeSet(false);
     g_overlay.active = false;
     g_overlay.stage[0] = '\0';
@@ -274,13 +276,6 @@ static int draw_progress_overlay(const UI_Assets *assets, const MoTechRendererAp
     return status;
 }
 
-/** The color of the screen as the renderer takes it. */
-static MoTechColor extract_color(MoTechExtractColor color)
-{
-    return (MoTechColor){(uint8_t)(color.r * 255.0f + 0.5f), (uint8_t)(color.g * 255.0f + 0.5f),
-                         (uint8_t)(color.b * 255.0f + 0.5f), (uint8_t)(color.a * 255.0f + 0.5f)};
-}
-
 /**
  * Draws the held extraction screen: the rectangles of sys_extract_paint.h.
  * @param renderer the renderer
@@ -295,11 +290,11 @@ static int draw_extract(const MoTechRendererApi *renderer, float target_w, float
     static uint8_t wordmark[4u * SYS_EXTRACT_WORDMARK_MAX_W * SYS_EXTRACT_WORDMARK_MAX_H];
     static uint8_t checked[4u * SYS_EXTRACT_CHECK_MAX * SYS_EXTRACT_CHECK_MAX];
     static MoTechImage atlas, mark, check;
-    int status = motech_extract_screen_frame(g_extract, target_w, target_h, &frame);
+    const int status = motech_extract_screen_frame(g_extract, target_w, target_h, &frame);
     if (status != MOTECH_OK)
         return status;
     uint32_t wide = 0, high = 0;
-    sys_extract_wordmark_size(&frame, &wide, &high);
+    sys_extract_wordmark_size(frame.wordmark, &wide, &high);
     if (mark.width != wide) {
         sys_extract_wordmark_draw(wordmark, wide, high);
         mark = (MoTechImage){.width = wide, .height = high, .rgba = wordmark};
@@ -313,18 +308,7 @@ static int draw_extract(const MoTechRendererApi *renderer, float target_w, float
     const MoTechImage *const images[SYS_EXTRACT_SKINS] = {
         [SYS_EXTRACT_TEXT] = &atlas, [SYS_EXTRACT_WORDMARK] = &mark, [SYS_EXTRACT_CHECK] = &check};
     sys_extract_paint(&frame, g_extract_font, (uint32_t)target_w, (uint32_t)target_h, &paint);
-    for (uint32_t i = 0; status == MOTECH_OK && i < paint.count; ++i) {
-        const SysExtractQuad *q = &paint.quad[i];
-        const MoTechImage *image = images[q->skin];
-        MoTechQuad quad = {.dst = {q->x, q->y, q->w, q->h}, .image = image, .color = extract_color(q->color)};
-        if (image) {
-            /* Sizes are the distance of the edges in pixels: a rounded part of 1 would pass the edge of the image. */
-            const float left = q->u0 * (float)image->width, top = q->v0 * (float)image->height;
-            quad.src = (MoTechRect){left, top, q->u1 * (float)image->width - left, q->v1 * (float)image->height - top};
-        }
-        status = renderer->draw_quad(renderer->self, &quad);
-    }
-    return status;
+    return UI_PaintEmit(renderer, &paint, images);
 }
 
 /** The bar over the menus: one line naming the work, and its live text under the bar. */
@@ -433,6 +417,8 @@ int UI_FrameEmit(const UI_Assets *assets, const MoTechRendererApi *renderer, con
         status = UI_FadeEmit(renderer, target_w, target_h);
     if (status == MOTECH_OK)
         status = UI_MessageEmit(assets, renderer, target_w, target_h);
+    if (status == MOTECH_OK)
+        status = UI_InsetEmit(renderer, target_w, target_h);
     if (status == MOTECH_OK && g_overlay.active)
         status = draw_work(assets, renderer, target_w, target_h);
     if (status == MOTECH_OK && console)

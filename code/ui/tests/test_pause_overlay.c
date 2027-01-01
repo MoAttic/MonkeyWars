@@ -584,7 +584,7 @@ static void check_main_cover(void)
 /** The packs the Content Packs tab lists, how often it opened Rage Wars and the last turn it asked for. */
 static struct {
     size_t count;
-    int visits, turns;
+    int visits, turns, adds;
     size_t turned;
     bool off;
     char name[200];
@@ -612,14 +612,22 @@ static bool expansions_rage_wars(void *ctx)
     return true;
 }
 
+static bool expansions_add(void *ctx)
+{
+    (void)ctx;
+    ++s_expansions.adds;
+    return true;
+}
+
 /**
- * The content packs page lists any number of long names with RAGE WARS and BACK still in the frame at every size. A pack turns
- * and RAGE WARS opens.
+ * The content packs page lists any number of long names with RAGE WARS, ADD CONTENT and BACK still in the frame at every size. A pack
+ * turns and RAGE WARS and ADD CONTENT open.
  */
 static void check_expansions(void)
 {
-    enum { RAGE_WARS = 1, BACK, ROWS };
-    const ExpansionsHooks hooks = {.entry = expansions_entry, .turn = expansions_turn, .open_rage_wars = expansions_rage_wars};
+    enum { RAGE_WARS = EXPANSIONS_ROW_RAGE_WARS, ADD = EXPANSIONS_ROW_ADD, BACK = CONTENT_ROW_BACK, ROWS = 4 };
+    const ExpansionsHooks hooks = {
+        .entry = expansions_entry, .turn = expansions_turn, .open_rage_wars = expansions_rage_wars, .add = expansions_add};
     /* The arrows beside a selector are pictures of the archive. */
     static uint8_t arrow_px[4 * 10 * 4];
     static const MoTechImage arrow = {4, 10, arrow_px};
@@ -632,7 +640,7 @@ static void check_expansions(void)
     Expansions_Bind(&hooks);
     memset(s_expansions.name, 'w', sizeof s_expansions.name - 1);
     memcpy(s_expansions.name, "\xc3\xa9\002", 3); /* a title may hold what the font does not */
-    static const size_t counts[] = {0, 3, 8, 9, 24};
+    static const size_t counts[] = {0, 3, 7, 8, 24};
     for (size_t i = 0; i < sizeof counts / sizeof counts[0]; ++i) {
         s_expansions.count = counts[i];
         check_rows_at_every_size(CONTENT_SCREEN_OWNER, ROWS + (int)counts[i]);
@@ -651,6 +659,8 @@ static void check_expansions(void)
     Test_Check(Content_Action(&turn) == MOTECH_OK && s_expansions.visits == 0 && s_expansions.turns == 1, "RAGE WARS does not turn");
     Test_Check(Content_Action(&visit) == MOTECH_OK && s_expansions.visits == 1, "and opens");
     Test_Check(Content_Action(&stranger) == MOTECH_OK && s_expansions.visits == 1, "a stranger row calls nothing");
+    const MwuiAction add = {.kind = MWUI_ACT_ACTIVATE, .id = ADD};
+    Test_Check(Content_Action(&add) == MOTECH_OK && s_expansions.adds == 1 && s_expansions.visits == 1, "ADD CONTENT opens the installer");
     Test_Check(Content_Action(&back) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) != CONTENT_SCREEN_OWNER,
                "BACK closes the page");
     Expansions_Bind(nullptr);

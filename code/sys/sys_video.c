@@ -1058,7 +1058,7 @@ static bool extract_upload(const SysBootFont *font, const MoTechExtractFrame *fr
     static uint8_t wordmark[4u * SYS_EXTRACT_WORDMARK_MAX_W * SYS_EXTRACT_WORDMARK_MAX_H];
     static uint8_t check[4u * SYS_EXTRACT_CHECK_MAX * SYS_EXTRACT_CHECK_MAX];
     uint32_t wide = 0, high = 0, check_w = 0, check_h = 0;
-    sys_extract_wordmark_size(frame, &wide, &high);
+    sys_extract_wordmark_size(frame->wordmark, &wide, &high);
     sys_extract_check_size(frame, &check_w, &check_h);
     textures[0] = (R_Texture){.width = font->width, .height = font->height, .rgba8 = font->rgba};
     textures[1] = (R_Texture){.width = wide, .height = high, .rgba8 = wordmark};

@@ -32,6 +32,7 @@ static bool s_world_hold;
 static bool s_world_hidden;
 static bool s_audio_held;
 static bool s_music_muted;
+static bool s_music_held; /* the installer of ROMs is open */
 static bool s_music_left; /* a confirmed quit: the bay still stands and no longer mutes the music */
 static PauseMusic s_music;
 static uint64_t s_rumble_cuts_seen;
@@ -99,7 +100,8 @@ static void pause_apply(void) {
         G_PauseMusicMatch();
     }
     s_music_left = s_music_left && g_gameSession.matchPaused;
-    const bool mute = g_gameSession.matchPaused && !s_music_left && s_music != PAUSE_MUSIC_OPTIONS;
+    const bool bay = g_gameSession.matchPaused && !s_music_left && s_music != PAUSE_MUSIC_OPTIONS;
+    const bool mute = s_music_held || bay;
     if (mute != s_music_muted) {
         pause_mute_music(mute, PAUSE_MUSIC_RAMP_MS);
     }
@@ -149,9 +151,14 @@ void G_PauseWorldHidden(bool hidden) {
     pause_apply();
 }
 
+void G_PauseMusicHold(bool held) {
+    s_music_held = held;
+    pause_apply();
+}
+
 void G_PauseMusicLeave(void) {
     s_music_left = true;
-    pause_mute_music(false, PAUSE_MUSIC_LEAVE_MS);
+    pause_mute_music(s_music_held, PAUSE_MUSIC_LEAVE_MS);
 }
 
 void G_PauseMusicOptions(void) {
@@ -160,7 +167,7 @@ void G_PauseMusicOptions(void) {
     }
     G_MusicOptions(true);
     s_music = PAUSE_MUSIC_OPTIONS;
-    pause_mute_music(false, PAUSE_MUSIC_LEAVE_MS);
+    pause_mute_music(s_music_held, PAUSE_MUSIC_LEAVE_MS);
 }
 
 void G_PauseMusicFade(void) {

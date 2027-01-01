@@ -99,7 +99,7 @@ static void frames_become_rectangles(void) {
     Test_Check(m->x > 640.0f && m->y + m->h < 180.0f, "the wordmark is at the top right");
 
     uint32_t wide = 0, high = 0;
-    sys_extract_wordmark_size(&frame, &wide, &high);
+    sys_extract_wordmark_size(frame.wordmark, &wide, &high);
     uint8_t *mark = calloc((size_t)wide * high, 4);
     Test_Check(mark && wide > 100 && high > 20, "the wordmark has a size");
     sys_extract_wordmark_draw(mark, wide, high);

@@ -440,6 +440,8 @@ static void tell(float fraction, const char *stage, void *ctx)
     snprintf(told[told_count++], NAME, "%s", stage);
 }
 
+static atomic_int stop; /* what the caller of the import set */
+
 static int import(const char *pk3, const char *beside, InstImportCounts *counts)
 {
     told_count = 0;
@@ -451,7 +453,7 @@ static int import(const char *pk3, const char *beside, InstImportCounts *counts)
     char err[512] = "";
     packed_count = cataloged_count = 0;
     finished = aborted = false;
-    const InstImportManifest manifest = {.text = "{}", .size = 2, .beside_path = beside};
+    const InstImportManifest manifest = {.text = "{}", .size = 2, .beside_path = beside, .cancel = &stop};
     return inst_import_media_pk3(&rom, image, slices, 3, &manifest, pk3, tell, told, counts, err, sizeof err);
 }
 
@@ -506,6 +508,18 @@ static void import_beside_packs_what_differs(const char *pk3, const char *scratc
     Test_Check(access(scratch, F_OK) != 0, "no scratch folder is left");
 }
 
+/** A caller that stops the import gets no pack, and learns that it was the stop. */
+static void a_stop_ends_the_import(const char *pk3, const char *scratch)
+{
+    InstImportCounts counts;
+    fail_at = FAIL_NONE;
+    atomic_store(&stop, 1);
+    Test_Check(import(pk3, nullptr, &counts) == -1 && errno == ECANCELED, "a stop is told as one");
+    Test_Check(!finished && aborted && packed_count == 0, "and no file is packed after it");
+    Test_Check(access(scratch, F_OK) != 0, "no scratch folder is left");
+    atomic_store(&stop, 0);
+}
+
 /** Every step that fails refuses the import, leaves no finished pack and removes the scratch folder. */
 static void failed_step_refuses_the_import(const char *pk3, const char *scratch)
 {
@@ -528,6 +542,7 @@ int main(int argc, char **argv)
     snprintf(scratch, sizeof scratch, "%s.dirs", pk3);
     import_packs_every_export(pk3, scratch);
     import_beside_packs_what_differs(pk3, scratch);
+    a_stop_ends_the_import(pk3, scratch);
     failed_step_refuses_the_import(pk3, scratch);
     puts("import_media: ok");
     return 0;

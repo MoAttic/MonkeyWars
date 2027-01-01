@@ -51,6 +51,12 @@ void G_PauseWorldHidden(bool hidden);
  */
 bool G_PauseStands(void);
 
+/**
+ * Silences the music of the menus or of the match while the installer of ROMs is open, and fades it back in where it is.
+ * @param held Whether it is silent. A song that starts meanwhile is not heard either.
+ */
+void G_PauseMusicHold(bool held);
+
 /** Gives the music back at once for a confirmed quit, while the pause bay still stands. */
 void G_PauseMusicLeave(void);
 

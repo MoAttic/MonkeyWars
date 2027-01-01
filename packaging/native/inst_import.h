@@ -51,6 +51,7 @@ typedef struct {
     const char *text;        /**< pack.json, nullptr to leave it out */
     size_t size;             /**< its length */
     const char *beside_path; /**< an installed whole pack, nullptr for a new whole one */
+    const atomic_int *cancel; /**< not 0 stops the import with ECANCELED at the next file, nullptr for never */
 } InstImportManifest;
 
 /**

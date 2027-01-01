@@ -13,6 +13,12 @@ each with **ON** or **OFF**. A press on a row opens a page with the number of ch
 mod replaces files and brings none. A turn to the side takes effect at once, with no restart, and no file on the disk
 changes. One mod is on at a time, any number of packs is. While a match plays the rows of the packs and mods are greyed.
 
+**ADD CONTENT** under the list adds ROMs from any folder, with no restart. Mark the files, and each one is named: new, already
+installed, another edition or revision, incomplete, damaged or not known. Every edition of Rage Wars adds to the one Rage Wars pack.
+Your ROM files are only read. The music is silent while the installer is open. It works from the pause of a match too
+(**Options -> Content Options**), and the new packs are loaded once the match or the run is over and a menu is up. A pack that was
+installed before and is installed again is read at the next start.
+
 A new ROM in `roms/` is installed at the next start, see [the ROM folder](Launchers.md#the-rom-folder). Packs added to `packs/` and
 changed mod files are read at the next start too, or as soon as any pack or mod is turned on or off. A pack that was removed
 stays loaded until the game restarts.

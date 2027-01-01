@@ -246,6 +246,12 @@ static const RageWarsPackRecipe *recipe_of_version(const char *version) {
     return NULL;
 }
 
+unsigned inst_assets_recipe_number(const char *edition_id) {
+    const RageWarsPackRecipe *recipe = ragewars_recipe(edition_id);
+    const char *dash = recipe ? strrchr(recipe->version, '-') : NULL;
+    return dash ? (unsigned)strtoul(dash + 1, NULL, 10) : 1u;
+}
+
 static bool map_weapon_fields(uint8_t *image, const uint8_t *source, size_t bytes,
                               size_t source_records) {
     enum {
@@ -1079,6 +1085,45 @@ static int finish_extraction(int rc, InstProgress *progress, size_t rom_size, co
     return rc;
 }
 
+/* Writes the partial pack beside the installed one that it goes with, if there is any. */
+static int extract_beside(Extraction *x, const char *user, const InstProgress *progress) {
+    char beside_pk3[INST_PATH];
+    const char *edition = x->rom->dump->id;
+    const RageWarsPackRecipe *recipe = ragewars_recipe(edition);
+    const RageWarsPackRecipe *beside = recipe ? pack_beside(x->game, user, edition, beside_pk3, sizeof beside_pk3) : NULL;
+    size_t length = 0;
+    char *index = new_pack_index(x->game, x->rom, beside, &length);
+    if (!index) {
+        snprintf(x->err, x->capacity, "cannot format pack.json");
+        return -1;
+    }
+    x->manifest = (InstImportManifest){.text = index, .size = length, .beside_path = beside ? beside_pk3 : NULL,
+                                       .cancel = progress ? &progress->cancel : NULL};
+    const int rc = extract_partial(x, recipe);
+    const int saved = errno;
+    free(index);
+    errno = saved;
+    return rc;
+}
+
+int inst_assets_extract_stage(const InstGame *game, const char *user, const InstRom *rom, InstProgress *progress,
+                              InstExtractProgressFn cb, void *cb_ctx, const char *stage, char *err, size_t capacity) {
+    if (!rom || rom->kind != INST_ROM_SUPPORTED || !rom->dump) {
+        snprintf(err, capacity, "only a supported dump can be extracted");
+        errno = EINVAL;
+        return -1;
+    }
+    char pk3[INST_PATH];
+    if (snprintf(pk3, sizeof pk3, "%s/%s.pk3", stage, rom->dump->id) >= (int)sizeof pk3) {
+        snprintf(err, capacity, "path too long");
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    Extraction x = {.game = game, .rom = rom, .pk3 = pk3, .cb = cb, .cb_ctx = cb_ctx, .err = err, .capacity = capacity};
+    const int rc = extract_beside(&x, user, progress);
+    return progress && atomic_load(&progress->cancel) ? 1 : rc;
+}
+
 int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRom *rom, InstProgress *progress,
                             InstExtractProgressFn cb, void *cb_ctx, char *out_pk3_path, size_t out_pk3_cap,
                             char *err, size_t capacity) {
@@ -1091,7 +1136,7 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
         snprintf(err, capacity, "cannot prepare %s/games/%s: %s", user, gid, strerror(errno));
         return -1;
     }
-    char games_dir[INST_PATH], tmp_pk3[INST_PATH], final_pk3[INST_PATH], beside_pk3[INST_PATH];
+    char games_dir[INST_PATH], tmp_pk3[INST_PATH], final_pk3[INST_PATH];
     if (!pack_paths(user, gid, edition, games_dir, tmp_pk3, final_pk3)) {
         snprintf(err, capacity, "path too long");
         return -1;
@@ -1105,18 +1150,8 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
     drop_partial(tmp_pk3);
     fail_point("bytes", 0);
 
-    const RageWarsPackRecipe *recipe = ragewars_recipe(edition);
-    const RageWarsPackRecipe *beside = recipe ? pack_beside(game, user, edition, beside_pk3, sizeof beside_pk3) : NULL;
-    size_t manifest_len = 0;
-    char *manifest_text = new_pack_index(game, rom, beside, &manifest_len);
-    if (!manifest_text) {
-        snprintf(err, capacity, "cannot format pack.json");
-        return -1;
-    }
-    const Extraction x = {.game = game, .rom = rom, .pk3 = tmp_pk3, .cb = cb, .cb_ctx = cb_ctx, .err = err, .capacity = capacity,
-                          .manifest = {manifest_text, manifest_len, beside ? beside_pk3 : NULL}};
-    int rc = extract_partial(&x, recipe);
-    free(manifest_text);
+    Extraction x = {.game = game, .rom = rom, .pk3 = tmp_pk3, .cb = cb, .cb_ctx = cb_ctx, .err = err, .capacity = capacity};
+    int rc = extract_beside(&x, user, progress);
     rc = finish_extraction(rc, progress, rom->size, tmp_pk3, final_pk3, games_dir, err, capacity);
     if (rc)
         return rc;

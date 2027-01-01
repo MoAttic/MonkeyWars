@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The Content Packs tab of Content Options rebuilds with the rows of the packs that were added. RAGE WARS comes first, opens
  * and never turns. The cursor stays on it though the list under it grows, and on a pack that is turned. It passes a greyed
- * pack. A focus of 0 or of a row the page does not have starts on the selector of the tabs. */
+ * pack. ADD CONTENT follows the packs, opens also while a match holds them, and never turns. A focus of 0 or of a row the page does
+ * not have starts on the selector of the tabs. */
 #include <stdio.h>
 #include <string.h>
 
@@ -16,12 +17,19 @@
 #include "ui/ui_screen.h"
 
 /* The row ids of the page. */
-enum { ROW_RAGE_WARS = EXPANSIONS_ROW_RAGE_WARS, ROW_BACK = 2, ROW_TAB = 3, ROW_PACK = EXPANSIONS_ROW_PACK };
+enum {
+    ROW_RAGE_WARS = EXPANSIONS_ROW_RAGE_WARS,
+    ROW_ADD = EXPANSIONS_ROW_ADD,
+    ROW_BACK = CONTENT_ROW_BACK,
+    ROW_TAB = CONTENT_ROW_TAB,
+    ROW_PACK = EXPANSIONS_ROW_PACK
+};
 
 /** The fake pack list, which every visit to Rage Wars grows by one. */
 static int g_packs;
 static int g_visits; /* to Rage Wars */
 static int g_opens;
+static int g_adds;
 static unsigned g_off;   /* one bit for each pack that is off */
 static bool g_fixed;     /* a match plays */
 static uint64_t g_serial;
@@ -79,6 +87,15 @@ static bool open_rage_wars(void *ctx) {
     return true;
 }
 
+static bool add(void *ctx) {
+    (void)ctx;
+    ++g_adds;
+    return true;
+}
+
+static const ExpansionsHooks k_hooks = {
+    .entry = entry, .open = open_pack, .open_rage_wars = open_rage_wars, .turn = turn, .add = add};
+
 static int focus(void) {
     return UI_SceneFocus(UI_LAYER_MENU);
 }
@@ -109,7 +126,9 @@ static void check_rage_wars_keeps_focus(void) {
     open_page(0);
     press(MWUI_IN_DOWN);
     press(MWUI_IN_DOWN);
-    Test_Check(focus() == ROW_BACK, "with no pack BACK follows it");
+    Test_Check(focus() == ROW_ADD, "with no pack ADD CONTENT follows it");
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == ROW_BACK, "and then BACK");
     Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_BACK,
                "a rebuild keeps BACK");
 }
@@ -136,7 +155,13 @@ static void check_pack_rows_turn(void) {
     Test_Check(g_off == 2u && g_opens == 2, "a pack that is off opens too");
     press(MWUI_IN_DOWN);
     press(MWUI_IN_DOWN);
-    Test_Check(focus() == ROW_BACK && g_visits == 0, "BACK follows the last pack");
+    Test_Check(focus() == ROW_ADD && g_visits == 0, "ADD CONTENT follows the last pack");
+    press(MWUI_IN_RIGHT);
+    Test_Check(g_adds == 0, "a turn does not open it");
+    press(MWUI_IN_ACCEPT);
+    Test_Check(g_adds == 1 && focus() == ROW_ADD, "a press does, and the cursor stays");
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == ROW_BACK, "BACK is last");
     g_off = 0;
 }
 
@@ -154,7 +179,10 @@ static void check_fixed_rows_take_no_focus(void) {
     press(MWUI_IN_ACCEPT);
     Test_Check(focus() == ROW_RAGE_WARS && g_visits == 1, "RAGE WARS is never greyed");
     press(MWUI_IN_DOWN);
-    Test_Check(focus() == ROW_BACK, "down passes every greyed pack");
+    Test_Check(focus() == ROW_ADD, "down passes every greyed pack");
+    g_adds = 0;
+    press(MWUI_IN_ACCEPT);
+    Test_Check(g_adds == 1, "a match that holds the packs leaves ADD CONTENT open");
     press(MWUI_IN_UP);
     Test_Check(focus() == ROW_RAGE_WARS, "and so does up");
     g_fixed = false;
@@ -164,7 +192,10 @@ static void check_no_hooks(void) {
     open_page(3);
     Expansions_Bind(nullptr);
     Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK, "a page with no hooks builds");
-    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .open = open_pack, .open_rage_wars = open_rage_wars, .turn = turn});
+    press(MWUI_IN_DOWN);
+    press(MWUI_IN_DOWN);
+    Test_Check(focus() == ROW_BACK, "and greys ADD CONTENT");
+    Expansions_Bind(&k_hooks);
 }
 
 static const char *no_words(void *user, const char *key) {
@@ -251,7 +282,7 @@ static void check_row_clicks(void) {
 }
 
 int main(void) {
-    Expansions_Bind(&(ExpansionsHooks){.entry = entry, .open = open_pack, .open_rage_wars = open_rage_wars, .turn = turn});
+    Expansions_Bind(&k_hooks);
     UI_ScreensContent();
 
     check_rage_wars_keeps_focus();

@@ -1058,6 +1058,7 @@ static int integrity_step(void *context) {
     pack_made(path, "us-rev1", PACK_US_REV1, nullptr, level, 1);
     Test_Check(inbox_task(path) == 0 && drawn.frames == 0 && drawn.bars > 0, "a whole pack boots with no ROM and no question");
     Test_Check(edge_exists(path, "config/packs/ragewars/us-rev1.files"), "the config records it");
+    Test_Check(edge_exists(path, "config/installs/ragewars.us-rev1.install"), "and ADD CONTENT knows it as installed");
 
     integrity_user(step, "had", path);
     pack_made(path, "us-rev1", PACK_US_REV1, nullptr, nullptr, 0);

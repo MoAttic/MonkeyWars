@@ -25,6 +25,7 @@
 #include "motech/cvar.h"
 #include "motech/engine.h"
 #include "motech/status.h"
+#include "qcommon/com_format.h"
 #include "qcommon/com_rng.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
@@ -106,7 +107,7 @@ static TrialsRun *climb(void) {
     }
     g_gameSettings.local = 1;
     g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
-    (void)snprintf(UI_SelectStateGet()->trial.campaign.graph, TRIALS_KEY_BYTES, "%s", TRIALS_ENDLESS_KEY);
+    Com_Text(UI_SelectStateGet()->trial.campaign.graph, TRIALS_KEY_BYTES, "%s", TRIALS_ENDLESS_KEY);
     Test_Check(TrialsFlow_Begin() == MOTECH_OK, "the climb starts");
     return TrialsFlow_Run();
 }

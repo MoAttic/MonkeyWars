@@ -53,6 +53,8 @@ static int s_name_count;
 enum { MAX_WINDOW_GLYPHS = 256 };
 static MwuiRect s_window_words[MAX_WINDOW_GLYPHS];
 static int s_window_count;
+/* The glyphs drawn on the glass under the grid, where no page has words but the foot of a map. */
+static int s_foot_glyphs;
 
 int Setup_Prepare(void) {
     return MOTECH_OK;
@@ -111,6 +113,7 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         s_mode_right = fmaxf(s_mode_right, quad->dst.x + quad->dst.w);
         s_mode_glyphs++;
     }
+    s_foot_glyphs += glyph && quad->dst.y >= 200.0f * cell && quad->dst.x > s_page_left + CONSOLE_END * cell;
     const bool strap = quad->dst.y > 97.0f * cell && quad->dst.y < 126.0f * cell;
     if (glyph && !strap && quad->dst.x < s_page_left + CONSOLE_END * cell && s_window_count < MAX_WINDOW_GLYPHS) {
         s_window_words[s_window_count++] = (MwuiRect){quad->dst.x, quad->dst.y, quad->dst.x + quad->dst.w, quad->dst.y + quad->dst.h};
@@ -391,6 +394,85 @@ static void click_row(int id) {
         Test_Check(UI_ScreenPointer(&event, 1920.0f, FRAME_H) == MOTECH_OK, "the pointer is taken");
     }
     Test_Check(UI_SceneFocus(UI_LAYER_MENU) == id, "a click takes the cursor to a row");
+}
+
+/** The letters of the lines of a window, from the top. */
+typedef struct Rows {
+    float y[16];
+    int letters[16];
+    int count;
+} Rows;
+
+/** Counts the letters of each line of a window. A letter drawn twice at one place counts once. */
+static Rows rows_of(bool lower) {
+    Rows rows = {0};
+    for (int i = 0; i < s_window_count; i++) {
+        const MwuiRect *at = &s_window_words[i];
+        if ((at->y0 > 0.5f * FRAME_H) != lower) {
+            continue;
+        }
+        bool again = false;
+        for (int k = 0; k < i; k++) {
+            again = again || (fabsf(s_window_words[k].x0 - at->x0) < 0.5f * CELL && fabsf(s_window_words[k].y0 - at->y0) < 0.5f * CELL);
+        }
+        if (again) {
+            continue;
+        }
+        int row = 0;
+        while (row < rows.count && fabsf(rows.y[row] - at->y0) > 2.0f * CELL) {
+            row++;
+        }
+        Test_Check(row < 16, "the test has room for the lines");
+        rows.y[row] = row == rows.count ? at->y0 : rows.y[row];
+        rows.count += row == rows.count;
+        rows.letters[row]++;
+    }
+    return rows;
+}
+
+/** Tells whether a window says lines of so many letters, and shows what it says when it does not. */
+static bool window_says(bool lower, const char *const *lines, int count) {
+    const Rows rows = rows_of(lower);
+    bool alike = rows.count == count;
+    for (int i = 0; alike && i < count; i++) {
+        alike = rows.letters[i] == letters(lines[i]);
+    }
+    for (int i = 0; !alike && i < rows.count; i++) {
+        (void)fprintf(stderr, "%s window: %d letters at row %.0f\n", lower ? "lower" : "upper", rows.letters[i], (double)rows.y[i]);
+    }
+    return alike;
+}
+
+/** Moves the pointer onto the middle of a row of a page 16:9. */
+static void point_at(int id) {
+    const MwuiRect box = row_box(id, 1920.0f);
+    const MoTechPointerEvent event = {.serial = ++s_serial, .kind = MOTECH_POINTER_MOVE,
+                                      .point = {0.5f * (box.x0 + box.x1), 0.5f * (box.y0 + box.y1)}};
+    s_action = (MwuiAction){0};
+    Test_Check(UI_ScreenPointer(&event, 1920.0f, FRAME_H) == MOTECH_OK, "the pointer is taken");
+}
+
+/** The pointer brings the cursor to an arena, whose name, mode and teams stand under its flight, with how to win over them and no name at the
+ * foot of the glass. */
+static void check_hover(const UI_Assets *assets) {
+    static const char *const goal[] = {"KILL YOUR", "RIVALS TO", "REACH THE", "FRAG LIMIT"};
+    static const char *const words[] = {"FALLOUT", "BLOOD LUST", "FREE FOR ALL"};
+    static const float widths[] = {1440.0f, 1920.0f};
+    enum { HOVERED = MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + 5 };
+
+    set_state(CARTRIDGE, 0);
+    draw_page(assets, MATCH_SCREEN_MAPS, 1920.0f);
+    point_at(HOVERED);
+    Test_Check(s_action.kind == MWUI_ACT_FOCUS && s_action.id == HOVERED && s_action.hovers && UI_SceneFocus(UI_LAYER_MENU) == HOVERED,
+               "the pointer brings the cursor to the arena it comes onto");
+    for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
+        set_state(CARTRIDGE, 1);
+        s_foot_glyphs = 0;
+        draw_page(assets, MATCH_SCREEN_MAPS, widths[i]);
+        Test_Check(window_says(true, words, 3), "under the flight stand the name, the mode and the teams");
+        Test_Check(window_says(false, goal, 4), "over them stands how to win");
+        Test_Check(s_foot_glyphs == 0, "the name stands nowhere else");
+    }
 }
 
 /** Checks that the four directions lead from the row under the cursor to every row of the open page. */
@@ -838,6 +920,7 @@ int main(void) {
     check_strap(assets);
     check_glide(assets);
     check_wheel(assets);
+    check_hover(assets);
     check_plan(assets);
     check_emblem(assets);
     check_bad_states();

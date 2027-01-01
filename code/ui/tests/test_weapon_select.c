@@ -6,6 +6,7 @@
  *        holes of the page.
  */
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "../archive_art.h"
@@ -251,6 +252,78 @@ static void check_slots(void) {
         }
     }
     Test_Check(UI_SelectEquipRow(SELECT_CORNERS - 1, UI_SELECT_EQUIP_ROWS - 1) < UI_SELECT_ID_EQUIP_DEFAULT, "the rows share no id with DEFAULT");
+}
+
+enum { PLATES = 6 };
+
+/** The plates of each corner, the heights of their pictures in the cartridge and the row the upper and the lower rack start at. */
+static const char *const k_plates[SELECT_CORNERS][PLATES] = {UI_ART_PLATES_LEFT_UPPER, UI_ART_PLATES_RIGHT_UPPER,
+                                                             UI_ART_PLATES_LEFT_LOWER, UI_ART_PLATES_RIGHT_LOWER};
+static const float k_plate_high[2][PLATES] = {{14, 13, 13, 14, 14, 14}, {14, 15, 12, 14, 14, 13}};
+static const float k_rack_top[2] = {13, 126};
+
+/**
+ * Samples synthetic plates as they are drawn on one pixel row of a rack. Each picture is as high as the one of the cartridge.
+ * @param corner The corner.
+ * @param y The middle of the pixel row.
+ * @param plate Receives the plate that shows.
+ * @param row Receives the row of its picture that shows.
+ * @return How many plates lie on the pixel row.
+ */
+static int sample_cover(int corner, float y, int *plate, float *row) {
+    int found = 0;
+    for (int i = 0; i < s_count; i++) {
+        const MwuiNode *node = s_boxes[i].node;
+        const MwuiRect at = s_boxes[i].rect;
+        for (int p = 0; p < PLATES; p++) {
+            if (node->kind != MWUI_IMAGE || strcmp(node->text_key, k_plates[corner][p]) != 0 || y < at.y0 || y >= at.y1) {
+                continue;
+            }
+            const float from = node->part.w > 0.0f ? node->part.y : 0.0f;
+            const float high = node->part.w > 0.0f ? node->part.h : k_plate_high[corner / 2][p];
+            *plate = p;
+            *row = from + (y - at.y0) / (at.y1 - at.y0) * high;
+            found++;
+        }
+    }
+    return found;
+}
+
+/**
+ * The covered rack of a free seat is the cartridge's column of plates: its top edge shows at the top alone, and every pixel row
+ * shows the row of that column that lies there. A plate drawn twice or stretched draws a line across the rack.
+ */
+static void check_covers(void) {
+    for (int i = 0; i < 2 * WINDOWS; i++) {
+        /* from 1920 by 1080, with every seat free and then with two players */
+        const float *window = k_windows[(i + 3) % WINDOWS];
+        const int players = i < WINDOWS ? 2 : 0;
+        seat_players(players, 0, 0);
+        solve(window);
+        const float cell = fminf(window[0] / 284.0f, window[1] / 222.0f), page = 0.5f * (window[1] - 222.0f * cell);
+        for (int corner = players; corner < SELECT_CORNERS; corner++) {
+            const float top = page + k_rack_top[corner / 2] * cell, foot = top + 82.0f * cell;
+            bool astray = false;
+            for (int y = (int)floorf(top + 0.5f); y < (int)floorf(foot + 0.5f); y++) {
+                int plate = 0;
+                float row = 0.0f;
+                Test_Check(sample_cover(corner, (float)y + 0.5f, &plate, &row) == 1, "one plate covers each pixel row of a free rack");
+                const bool edge_again = plate == 0 && row < 1.0f && (float)y > top + 1.5f * cell;
+                float column = row;
+                for (int p = 0; p < plate; p++) {
+                    column += k_plate_high[corner / 2][p];
+                }
+                const float want = ((float)y + 0.5f - top) / cell;
+                if (edge_again || !near(column, want, 1.0f / cell)) {
+                    (void)fprintf(stderr, "%gx%g corner %d pixel row %d: plate %d row %.2f, column row %.2f, want %.2f\n",
+                                  (double)window[0], (double)window[1], corner, y, plate, (double)row, (double)column, (double)want);
+                }
+                Test_Check(!edge_again, "the top edge of a rack shows at its top alone");
+                astray = astray || !near(column, want, 1.0f / cell);
+            }
+            Test_Check(!astray, "each plate stands at its own rows of the cartridge");
+        }
+    }
 }
 
 /** Every weapon is cut into its tile, whoever brings it. A badge of no weapon leaves the steel whole. */
@@ -584,6 +657,7 @@ int main(void) {
     Test_Check(s_page.owner == UI_SELECT_OWNER_EQUIPMENT && s_page.build && s_page.state == &s_state, "the page registers itself");
     check_layout();
     check_slots();
+    check_covers();
     check_icons();
     check_highlight();
     check_sockets();

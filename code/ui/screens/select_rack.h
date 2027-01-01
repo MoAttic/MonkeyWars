@@ -93,7 +93,7 @@ enum { RACK_PAGE_MOST = 1666, RACK_GLASS_LEFT = 90, RACK_GLASS_RIGHT = 195 };
 /** The rows that glass starts and ends at. */
 enum { RACK_GLASS_TOP = 8, RACK_GLASS_FOOT = 212 };
 
-/** The slots of a rack: the melee weapon, five guns and OK. The picture of the cartridge has six, so the slots share its height. */
+/** The slots of a rack: the melee weapon, five guns and OK. The cartridge covers a rack with six plates, so the slots share their height. */
 enum { RACK_ROWS = 7 };
 
 /** Where a seat stands. Seats that share a corner share all of it. */
@@ -154,7 +154,7 @@ BayView Rack_Inner(int seat, RackFit fit);
  * Finds the box of a rack slot.
  * @param seat The seat.
  * @param slot The slot, 0 on top.
- * @return The box of the plate that covers the slot.
+ * @return The box of the slot.
  */
 MwuiCells Rack_Slot(int seat, int slot);
 
@@ -177,7 +177,7 @@ MwuiCells Rack_Icon(int seat, int slot);
 void Rack_Put(Sheet *sheet, int seat, RackFit fit, MwuiNode node);
 
 /**
- * Covers a rack slot with its steel plate.
+ * Covers a rack slot with the rows of the cartridge's column of plates that lie in it, so no plate shows twice or stretched.
  * @param sheet The sheet.
  * @param seat The seat.
  * @param slot The slot, 0 on top.

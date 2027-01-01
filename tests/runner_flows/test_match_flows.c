@@ -225,16 +225,18 @@ static void cheats_all_open(void)
     Test_Check(s_cheats_matched == CHEAT_COUNT, "every cheat of the game opens");
 }
 
-/* Every level and both Quickmatch kinds seat the match asked for. */
+/* Every level and both Quickmatch kinds seat the match asked for. Past the four of the cartridge, bots fill a match of sixteen. */
 static void every_level(int humans)
 {
+    const int bots = (humans > 4 ? 16 : 4) - humans;
     game_up();
     int wrong = 0;
     for (int level = 0; level < LEVELS; ++level) {
         for (int kind = 1; kind <= 2; ++kind) {
-            const RunnerMatch match = quickmatch(humans, level, kind);
+            RunnerMatch match = quickmatch(humans, level, kind);
+            match.bots = bots;
             request(&match);
-            wrong += !seated_as(humans, 4 - humans, level, kind);
+            wrong += !seated_as(humans, bots, level, kind);
         }
     }
     Test_Check(wrong == 0, "every level and kind seats as asked");
@@ -264,6 +266,10 @@ static void levels_1p(void) { every_level(1); }
 static void levels_2p(void) { every_level(2); }
 static void levels_3p(void) { every_level(3); }
 static void levels_4p(void) { every_level(4); }
+static void levels_5p(void) { every_level(5); }
+static void levels_6p(void) { every_level(6); }
+static void levels_7p(void) { every_level(7); }
+static void levels_8p(void) { every_level(8); }
 
 /* ---- Character Select with several seats */
 
@@ -396,6 +402,52 @@ static void split_views(void)
     Test_Check(wrong == 0, "two columns fill every window without overlap");
 }
 
+static bool inside(const Com_ViewRect *view, float width, float height)
+{
+    return view->width >= 1.0f && view->height >= 1.0f && view->left >= 0.0f && view->top >= 0.0f &&
+           view->left + view->width <= width + 1.0f && view->top + view->height <= height + 1.0f;
+}
+
+static bool covers(const Com_ViewRect *a, const Com_ViewRect *b)
+{
+    const float across = fminf(a->left + a->width, b->left + b->width) - fmaxf(a->left, b->left);
+    const float down = fminf(a->top + a->height, b->top + b->height) - fmaxf(a->top, b->top);
+    return across > 1.0f && down > 1.0f;
+}
+
+/* Divides a window and counts the views that leave it, have no area or cover another one. */
+static int split_faults(float width, float height, int views, int layout)
+{
+    static const Com_SplitSeatSurface surfaces[COM_SEAT_MAX];
+    static const int ports[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
+    Com_SurfaceDivision division = {.width = width, .height = height, .ideal_cell_aspect = 4.0f / 3.0f, .count = views};
+    Com_SplitRoute route;
+    Com_SurfaceTarget at[sizeof ports / sizeof ports[0]];
+    Test_Check(Com_SplitApplyLayout(layout, views, &division) == COM_SPLIT_OK &&
+                   Com_SplitRouteViews(&route, division, surfaces, ports, views, width, height, 4.0f / 3.0f) == COM_SPLIT_OK,
+               "the window is divided");
+    int faults = 0;
+    for (int i = 0; i < views; ++i) {
+        Test_Check(Com_SplitTarget(&route, i, &at[i]) == COM_SPLIT_OK, "the view has a place");
+        faults += !inside(&at[i].rect, width, height);
+        for (int other = 0; other < i; ++other) faults += covers(&at[i].rect, &at[other].rect);
+    }
+    return faults;
+}
+
+/* One to sixteen views share every window in both layouts. */
+static void split_to_sixteen(void)
+{
+    static const float sizes[][2] = {{640, 480},   {1920, 1080}, {3840, 2160}, {5120, 1440},
+                                     {1000, 1000}, {800, 1280},  {1337, 777},  {419, 1999}};
+    int faults = 0;
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; ++i)
+        for (int views = 1; views <= 16; ++views)
+            for (int layout = 0; layout < COM_SPLIT_LAYOUT_COUNT; ++layout)
+                faults += split_faults(sizes[i][0], sizes[i][1], views, layout);
+    Test_Check(faults == 0, "every view has a part of the window of its own");
+}
+
 static const struct {
     const char *name;
     void (*run)(void);
@@ -404,6 +456,7 @@ static const struct {
     FLOW(match_1p_hopeless), FLOW(match_2p_hopeless), FLOW(match_3p_hopeless), FLOW(match_4p_hopeless),
     FLOW(match_4p_stronghold), FLOW(console_2p_hopeless), FLOW(console_3p_cathedral), FLOW(demo_3bot_stronghold),
     FLOW(match_random_cast), FLOW(match_every_count), FLOW(cheats_all_open), FLOW(levels_1p), FLOW(levels_2p), FLOW(levels_3p), FLOW(levels_4p),
+    FLOW(levels_5p), FLOW(levels_6p), FLOW(levels_7p), FLOW(levels_8p), FLOW(split_to_sixteen),
     FLOW(select_cursors), FLOW(select_take_back), FLOW(options_back), FLOW(options_links), FLOW(player_options_back),
     FLOW(split_views), FLOW(match_of_the_net_starts), FLOW(menus_reach_n64_reset),
 #undef FLOW

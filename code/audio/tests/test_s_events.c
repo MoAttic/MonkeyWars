@@ -281,6 +281,28 @@ static void check_seat_counts(void)
     errors = 0;
 }
 
+/** With one to sixteen listeners, a sound beside one of them is heard by that one, as loud as a lone listener hears it. */
+static void check_every_listener(void)
+{
+    enum { LISTENERS = 16 };
+    MoTechSpatialListener ears[LISTENERS];
+    for (int i = 0; i < LISTENERS; ++i) {
+        ears[i] = EARS;
+        ears[i].position.x = (float)i * S_EVENT_RANGE * 4.0f;
+    }
+    float alone_pan = 9.0f;
+    const float alone = placed(-100.0f, 0.0f, 1.0f, S_FALLOFF_STEEP, &alone_pan);
+    CHECK(alone > 0.0f);
+    for (size_t count = 1; count <= LISTENERS; ++count) {
+        for (size_t i = 0; i < LISTENERS; ++i) {
+            const float beside[3] = {ears[i].position.x - 100.0f, 0.0f, 0.0f};
+            float gain = -1.0f, pan = 9.0f;
+            CHECK(S_EventPlace(ears, count, beside, 1.0f, S_FALLOFF_STEEP, &gain, &pan) == MOTECH_OK);
+            CHECK(i < count ? near(gain, alone) && near(pan, alone_pan) : gain == 0.0f);
+        }
+    }
+}
+
 /**
  * Runs the event checks.
  *
@@ -292,6 +314,7 @@ int main(void)
     const float forward[3] = {0, 0, 1};
 
     check_placing();
+    check_every_listener();
 
     /* the pitch of a cue: its cents, a swing that stays inside its reach, and the cartridge's limits */
     MoTechRng rng;

@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Attract matches of every mode, without a window or a pack. The computer plays each seat,
- * as in the demo behind the title. The player pool, the start of the round, the step of the
+ * @module Attract matches of every mode with one to sixteen views, without a window or a pack. The
+ * computer plays each seat, as in the demo behind the title. The player pool, the start of the round, the step of the
  * players, the rules of the modes, the monkeys of Frag Tag, the platform that frees one and the
  * choice of each model are the game's own. The arena, the clips, the routes of the bots and the
  * renderer are stand ins.
  *
- * The seats of a match take the characters in turn, and the second match of a mode starts in the middle, so each mode
+ * The seats of a match take the characters in turn, and each match of a mode starts further on, so each mode
  * shows every character. The test stands beside the sanitizers: a definition whose character has no
  * entry in the model table ends it.
  */
@@ -70,7 +70,8 @@ extern MenuEntryDrawCallback Menu_DrawMenuModel;
  * whose table is short. */
 enum { SLOTS = 20, SPECIAL_SLOTS = 3, TAG_SLOT = SLOTS - 1, FIGHTER_CLASS = 11 };
 enum { BODY_MODEL = 1120, SPECIAL_MODEL = 1121, TAG_MODEL = 1123 };
-enum { SEATS = COM_SEAT_MAX, PEOPLE = 4, STARTS = 32, MATCHES = 2 };
+static const int k_views[] = {1, 2, 3, 4, 8, 16}; /* the views of each match of a mode */
+enum { SEATS = COM_SEAT_MAX, STARTS = 32, MATCHES = sizeof k_views / sizeof k_views[0] };
 enum {
     TAG_PLATFORM = 1614,
     FREED_WANTED = 3,
@@ -251,9 +252,9 @@ static MoTechEngine *boot(void) {
     return engine;
 }
 
-/** Starts an attract match: four seats of people, which the computer plays too, and bots on all
- * others. */
-static void start_match(int kind, int first_slot) {
+/** Starts an attract match: some seats of people, each with a view, which the computer plays too, and
+ * bots on all others. */
+static void start_match(int kind, int first_slot, int people) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     Com_RngReseed((uint64_t)(kind * SLOTS + first_slot) + 1u);
     g_gameSession.mode = MATCH_MODE;
@@ -267,14 +268,14 @@ static void start_match(int kind, int first_slot) {
     for (int seat = 0; seat < SEATS; ++seat) {
         Shared_PlayerSettingsRecord *record = &g_gameSettings.playerSettings[seat];
         record->enabled = 1;
-        record->locked = seat >= PEOPLE;
+        record->locked = seat >= people;
         record->slot = (u8)seat;
         record->character = (s8)((first_slot + seat) % SLOTS);
         record->variant = (u8)(seat % 3);
         record->rank = (u8)(seat % 2);
         record->yawSensitivity = record->sensitivity = 128;
     }
-    Pools_ResetActorPools(g_gameSession.players, PEOPLE);
+    Pools_ResetActorPools(g_gameSession.players, people);
     CPlayerPool *pool = g_gameSession.menu;
     G_GameModeStart(kind);
     Player_InitializePlayerPool(pool, SEATS, 0);
@@ -287,7 +288,7 @@ static void start_match(int kind, int first_slot) {
     }
     Player_RefreshActivePlayerSceneState(pool);
     Test_Check(pool->m_ActiveList.count == SEATS, "every seat is in play");
-    Test_Check(g_gameSession.players->active.count == PEOPLE, "each seat of a person has a view");
+    Test_Check(g_gameSession.players->active.count == people, "each seat of a person has a view");
 }
 
 /** Draws the players in every view, and checks what each wears. */
@@ -384,10 +385,11 @@ int main(void) {
     for (int match = 0; match < MATCHES; ++match) {
         for (int kind = 0; kind < MODES_KIND_FIRST; ++kind) {
             const MoTechGameModeDef *mode = Modes_Cartridge(kind);
-            const int first = match * (SLOTS / MATCHES);
-            (void)fprintf(stderr, "attract_soak: %s, %d seats from character %d\n", mode->id, (int)SEATS, first);
+            const int first = match * SLOTS / MATCHES;
+            (void)fprintf(stderr, "attract_soak: %s, %d seats, %d views, from character %d\n", mode->id, (int)SEATS,
+                          k_views[match], first);
             memset(s_shown, 0, sizeof s_shown);
-            start_match(kind, first);
+            start_match(kind, first, k_views[match]);
             play(kind);
             for (int slot = 0; slot < SLOTS; ++slot) {
                 shown[kind][slot] |= s_shown[slot];

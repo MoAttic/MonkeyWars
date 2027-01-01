@@ -49,7 +49,7 @@ static void build_scene(Scene *scene, float seed) {
                                     .tile_count = 1,
                                     .atlas_side = 64};
     const R_Mesh mesh = {scene->vertices, 3, scene->indices, 3, scene->textures, 1, scene->materials, 1,
-                         scene->batches, 1, (const float (*)[3])scene->normals};
+                         scene->batches, 1, (const float (*)[3])scene->normals, 0, 0};
     for (int p = 0; p < 2; ++p) {
         scene->passes[p].mesh = mesh;
         scene->passes[p].has_mesh = true;

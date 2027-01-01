@@ -52,7 +52,7 @@ static SharedPlayer players[2];
 static Shared_PlayerSettingsRecord records[2];
 static struct ActionState states[STATES];
 static WeaponRecord weapon;
-static uintptr_t weapon_states[8];
+static const ActorStateTable weapon_states;
 static _Alignas(16) u8 definition[512];
 static u32 stunned_at; /* the flags a state sets in the middle of its own step */
 static f32 stepped; /* the step the last state update took */
@@ -71,7 +71,7 @@ static void reset(void) {
     memset(&weapon, 0, sizeof weapon);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     for (int i = 0; i < STATES; ++i) states[i] = (struct ActionState){.update = run_state, .collisionInfo = &collision};
-    weapon.states = weapon_states;
+    weapon.states = &weapon_states;
     weapon.draw = Weaponai_DecaySpinAndActivateEffect;
     g_weaponInfoByType[WEAPON] = &weapon;
     for (int i = 0; i < 2; ++i) {

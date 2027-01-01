@@ -1540,8 +1540,7 @@ static void change_weapon_model(SharedPlayer *player) {
     const bool hd = holds_view_model(player) ? use_hd_weapon_models(seats) != 0 : use_hd_actor_weapon_models(1, seats) != 0;
     const s32 offset = hd ? 0 : 23;
     const WeaponRecord *const weapon = Weapon_Info(player, player->selectedWeapon);
-    const uintptr_t *const states = weapon->states;
-    Scene_ChangeInstanceModel(&g_world, &player->weapon, weapon->fields.model + offset, (s32)states[4]);
+    Scene_ChangeInstanceModel(&g_world, &player->weapon, weapon->fields.model + offset, 0);
 }
 
 static void expire_effect_flags(SharedPlayer *player) {

@@ -183,7 +183,7 @@ void *Turret_BuildPlaneRot(void *out, void *actor, Dest *rotation) {
 }
 void Turret_Construct(LevelActor *owner, Dest *record)
 {
-    ((record->table) = (g_turretDispatchTable));
+    record->table = &g_turretDispatchTable;
     ((record->enter) = (Turret_Advance));
     ((record->hit) = (Turret_DecreaseHealth));
     ((record->callback11C) = (Turret_CalcOrientMtx));
@@ -233,8 +233,8 @@ void Turret_Setup(LevelActor *actor, Dest *turret) {
 
 void Turret_Advance(struct LevelActor *levelActor, Dest *state) {
     char *actor = (char *)levelActor;
-    if (state->entry != 0 && ((StateEntry *)(state->entry))->update != 0) {
-        ((StateEntry *)(state->entry))->update((LevelActor *)(void *)actor, state);
+    if (state->entry != 0 && state->entry->update != 0) {
+        state->entry->update((LevelActor *)(void *)actor, state);
     }
     if (((LevelActor *)(void *)(actor))->type == 1036) {
         state->restPitch += g_frameElapsedTime;

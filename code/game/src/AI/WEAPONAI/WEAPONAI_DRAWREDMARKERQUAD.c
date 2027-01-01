@@ -143,7 +143,7 @@ void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *actorStorage, struct D
     s32 value;
     f32 zero;
     f32 timer;
-    StateEntry *callback_owner;
+    const StateEntry *callback_owner;
     ActorStateCallback *callback;
 
     actor = weapon->behavior.animation;
@@ -177,7 +177,7 @@ void Weaponai_UpdateCallbacksAndTimers(struct LevelActor *actorStorage, struct D
         Actor_RequestActorState(actorStorage, stateController, 1);
     }
 
-    callback_owner = ((StateEntry *)(fireState->entry));
+    callback_owner = fireState->entry;
     if (callback_owner != 0) {
         callback = callback_owner->update;
         if (callback != 0) {

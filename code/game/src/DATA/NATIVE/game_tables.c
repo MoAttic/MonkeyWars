@@ -1,29 +1,22 @@
 #include "TYPES.H"
 #include "DATA/GAME_TEXT.H"
+#include "COMMON/ACTOR_STATE_TABLE.H"
 #include "COMMON/CALLBACK_TYPES.H"
 
 extern ActorStateCallback Action_ActivateActorAndClearMotion;
-extern ActorStateCallback Action_ActivateBreakableState;
 extern ActorStateCallback Action_ClearBreakableState;
 extern ActorStateCallback Action_DeactivateBreakable;
 extern ActorStateCallback Action_ResolveBreakableHit;
 extern ActorStateCallback Action_SetBreakableState;
-extern ActorStateCallback Action_SetEnterHandler;
-extern ActorStateCallback Action_ToggleActorState;
 extern ActorStateCallback Action_UpdateBreakableHit;
 extern ActorStateCallback Action_UpdateBreakableProximity;
 extern ActorStateCallback Actionai_ClearMotionFlags;
-extern ActorStateCallback Actionai_InitBreakableMotion;
 extern ActorStateCallback Actionai_SetDrawHandler;
 extern ActorStateCallback DamageAI_ActivateActor;
 extern ActorStateCallback DamageAI_ClearCollisionFlagsOnHit;
-extern ActorStateCallback DamageAI_InitializeDispatch;
-extern ActorStateCallback DamageAI_RequestCurrentActorState;
 extern ActorStateCallback Device_ClearCollisionFlagsOnHit;
 extern ActorStateCallback Device_RespondToActivation;
 extern ActorStateCallback MovingAI_ChooseTriggerDelay;
-extern ActorStateCallback MovingAI_InitializeDeviceHealth;
-extern ActorStateCallback MovingAI_InitializeMotionDispatch;
 extern ActorStateCallback MovingAI_RequestInactiveOnEvent;
 extern ActorStateCallback MovingAI_UpdateTriggerDelay;
 extern ActorStateCallback PlayerMatrix_AdvanceClosing;
@@ -35,17 +28,11 @@ extern ActorStateCallback PlayerMatrix_DispatchOpenLinks;
 extern ActorStateCallback PlayerMatrix_UpdateClosingDelay;
 extern ActorStateCallback PlayerMatrix_UpdateOpeningDelay;
 extern ActorStateCallback SpawnAI_DispatchSpawnChoice;
-extern ActorStateCallback SpawnAI_InitializeActionDelay;
-extern ActorStateCallback SpawnAI_InitializeActorDispatch;
 extern ActorStateCallback Triggered_AdvancePathMotion;
-extern ActorStateCallback Triggered_InitializeMotionState;
-extern ActorStateCallback Triggered_ResetMotionState;
 extern ActorStateCallback Turret_Code_ACTIVATE;
 extern ActorStateCallback Turret_Code_DEATH;
 extern ActorStateCallback Turret_Code_FIRE;
 extern ActorStateCallback Turret_Code_IDLE;
-extern ActorStateCallback Turret_Construct;
-extern ActorStateCallback Turret_Setup;
 extern ActorStateCallback Turret_Setup_DEATH;
 extern ActorAnimationCallback Actionai_UpdateHealthFlag;
 extern ActorAnimationCallback Actionai_UpdateTriggerFlag;
@@ -55,37 +42,6 @@ extern ActorAnimationCallback DamageAI_GetDefinitionValue;
 extern ActorAnimationCallback MovingAI_GetDeviceHealth;
 extern ActorAnimationCallback Triggered_SelectMotionSound;
 extern ActorAnimationCallback Turret_Anim_ACTIVATE;
-extern ActorTriggerCallback Action_RequestActiveState;
-extern ActorTriggerCallback Action_RequestInactiveState;
-extern ActorTriggerCallback Action_RequestStateOff;
-extern ActorTriggerCallback Action_RequestStateOn;
-extern ActorTriggerCallback Device_RequestAndSetActiveState;
-extern ActorTriggerCallback Link_CaptureActorTransform;
-extern ActorTriggerCallback Link_ClearActorFlagMask;
-extern ActorTriggerCallback Link_ClearActorStateBit;
-extern ActorTriggerCallback Link_DeactivateActorState;
-extern ActorTriggerCallback Link_DispatchTriggerAudio;
-extern ActorTriggerCallback Link_PlayTriggerSoundCallback;
-extern ActorTriggerCallback Link_RequestOwnerTrack;
-extern ActorTriggerCallback Link_SetActorFlagMask;
-extern ActorTriggerCallback Link_SetActorStateBit;
-extern ActorTriggerCallback Link_SetTriggerTrackCallback;
-extern ActorTriggerCallback MovingAI_ClearActorStateActive;
-extern ActorTriggerCallback MovingAI_SetActorStateActive;
-extern ActorTriggerCallback PlayerMatrix_ActivateMotion;
-extern ActorTriggerCallback PlayerMatrix_ClearCollisionBit;
-extern ActorTriggerCallback PlayerMatrix_DeactivateMotion;
-extern ActorTriggerCallback PlayerMatrix_EnableCollisionFlags;
-extern ActorTriggerCallback PlayerMatrix_MarkCloseRequested;
-extern ActorTriggerCallback PlayerMatrix_MarkOpenAndResetTimer;
-extern ActorTriggerCallback PlayerMatrix_RequestClose;
-extern ActorTriggerCallback PlayerMatrix_RequestOpen;
-extern ActorTriggerCallback Triggered_ClearCollisionAndActivate;
-extern ActorTriggerCallback Triggered_DeactivateForSequence;
-extern ActorTriggerCallback Triggered_SetPairedDefinitionBytes;
-extern ActorTriggerCallback Triggered_StartTriggerAnimation;
-extern ActorTriggerCallback Turret_LinkEffect_Activate;
-extern ActorTriggerCallback Turret_LinkEffect_MakeVisible;
 extern LevelTriggerCallback Action_DisableTriggerActor;
 extern LevelTriggerCallback Action_EnableTriggerActor;
 extern LevelTriggerCallback Actionai_DisableTrigger;
@@ -187,89 +143,87 @@ f32 g_fastHealthRegenerationTuning[2] = {
 f32 g_movementHealthRegenerationTuning[2] = {
     0.0666666701f, 0.25f,
 };
-uintptr_t g_turretDispatchTable[64] = {
-    0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, 0x0, 0x0, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_TURRET],
-    (uintptr_t)Turret_Anim_ACTIVATE, 0x0, 0x5, 0x0, 0x1, 0x0,
-    (uintptr_t)Turret_Code_ACTIVATE, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_TURRET], (uintptr_t)Turret_Anim_ACTIVATE, 0x3f800000, 0x5, 0x0,
-    0x3e, 0x0, (uintptr_t)Turret_Code_IDLE, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_TURRET], 0x2f44, 0x3f800000,
-    0x5, 0x0, 0x3f, 0x0, (uintptr_t)Turret_Code_FIRE, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_TURRET],
-    0x2f4e, 0x3f800000, 0x5, 0x0, 0x40, (uintptr_t)Turret_Setup_DEATH,
-    (uintptr_t)Turret_Code_DEATH, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_TURRET], 0x2f58, 0x3f800000, 0x5, 0x0,
-    0xffffffff, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, (uintptr_t)Turret_Construct, (uintptr_t)Turret_Setup, 0x0, 0x0,
-    (uintptr_t)Turret_LinkEffect_Activate, 0x0, (uintptr_t)Turret_LinkEffect_MakeVisible, 0x0,
+static const StateEntry turretRows[] = {
+    {.id = 0, .collision = &g_collisionProfiles[COLLISION_PROFILE_TURRET],
+     .animation = STATE_ANIMATION_PICK_OF(Turret_Anim_ACTIVATE), .scale = 0.0f, .threshold = 5},
+    {.id = 1, .update = Turret_Code_ACTIVATE, .collision = &g_collisionProfiles[COLLISION_PROFILE_TURRET],
+     .animation = STATE_ANIMATION_PICK_OF(Turret_Anim_ACTIVATE), .scale = 1.0f, .threshold = 5},
+    {.id = 62, .update = Turret_Code_IDLE, .collision = &g_collisionProfiles[COLLISION_PROFILE_TURRET],
+     .animation = STATE_ANIMATION_KIND_OF(12100), .scale = 1.0f, .threshold = 5},
+    {.id = 63, .update = Turret_Code_FIRE, .collision = &g_collisionProfiles[COLLISION_PROFILE_TURRET],
+     .animation = STATE_ANIMATION_KIND_OF(12110), .scale = 1.0f, .threshold = 5},
+    {.id = 64, .enter = Turret_Setup_DEATH, .update = Turret_Code_DEATH,
+     .collision = &g_collisionProfiles[COLLISION_PROFILE_TURRET], .animation = STATE_ANIMATION_KIND_OF(12120),
+     .scale = 1.0f, .threshold = 5},
+    STATE_ENTRY_END,
 };
-uintptr_t g_actionMotionDispatchTable[67] = {
-    0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, (uintptr_t)Action_ClearBreakableState, 0x0, (uintptr_t)&g_defaultActorCollisionInfo,
-    (uintptr_t)Actionai_UpdateTriggerFlag, 0x3f800000, 0x0, 0x0, 0x1, (uintptr_t)Action_SetBreakableState,
-    (uintptr_t)Action_UpdateBreakableProximity, (uintptr_t)&g_defaultActorCollisionInfo, (uintptr_t)Actionai_UpdateHealthFlag, 0x3f800000, 0x0, 0x0,
-    0x2, (uintptr_t)Actionai_SetDrawHandler, (uintptr_t)Actionai_ClearMotionFlags, (uintptr_t)&g_defaultActorCollisionInfo, 0x0, 0x3f800000,
-    0x0, 0x0, 0xffffffff, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, 0x0, (uintptr_t)Actionai_InitBreakableMotion, (uintptr_t)Action_ActivateBreakableState,
-    0x0, 0x0, (uintptr_t)Action_RequestStateOn, (uintptr_t)Actionai_EnableTrigger, (uintptr_t)Action_RequestStateOff, (uintptr_t)Actionai_DisableTrigger,
-    (uintptr_t)Link_RequestOwnerTrack, (uintptr_t)Link_RequestGlobalTrack, (uintptr_t)Link_ClearActorFlagMask, 0x0, (uintptr_t)Link_PlayTriggerSoundCallback, (uintptr_t)Link_PlayTriggerSound,
-    (uintptr_t)Link_DispatchTriggerAudio, (uintptr_t)Link_SelectTriggerMusic, (uintptr_t)Link_SetTriggerTrackCallback, (uintptr_t)Link_SetTriggerTrack, (uintptr_t)Link_ClearActorStateBit, 0x0,
-    (uintptr_t)Link_SetActorStateBit, 0x0, (uintptr_t)Link_SetActorFlagMask, 0x0, 0x4, 0x4cccc,
-    0x2,
+const ActorStateTable g_turretDispatchTable = {.entries = turretRows};
+static const StateEntry actionMotionRows[] = {
+    {.id = 0, .enter = Action_ClearBreakableState, .collision = &g_defaultActorCollisionInfo,
+     .animation = STATE_ANIMATION_PICK_OF(Actionai_UpdateTriggerFlag), .scale = 1.0f},
+    {.id = 1, .enter = Action_SetBreakableState, .update = Action_UpdateBreakableProximity,
+     .collision = &g_defaultActorCollisionInfo, .animation = STATE_ANIMATION_PICK_OF(Actionai_UpdateHealthFlag),
+     .scale = 1.0f},
+    {.id = 2, .enter = Actionai_SetDrawHandler, .update = Actionai_ClearMotionFlags,
+     .collision = &g_defaultActorCollisionInfo, .scale = 1.0f},
+    STATE_ENTRY_END,
 };
-uintptr_t g_actionEnterDispatchTable[40] = {
-    0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, (uintptr_t)Action_ActivateActorAndClearMotion, (uintptr_t)Action_UpdateBreakableHit, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_FLY],
-    0x5212, 0x3f800000, 0x0, 0x0, 0x1, (uintptr_t)Action_DeactivateBreakable,
-    (uintptr_t)Action_ResolveBreakableHit, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_FLY], 0x521c, 0x3f800000, 0x0, 0x0,
-    0xffffffff, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, (uintptr_t)Action_SetEnterHandler, (uintptr_t)Action_ToggleActorState, 0x0, 0x0,
-    (uintptr_t)Action_RequestInactiveState, (uintptr_t)Action_EnableTriggerActor, (uintptr_t)Action_RequestActiveState, (uintptr_t)Action_DisableTriggerActor,
+const ActorStateTable g_actionMotionDispatchTable = {.entries = actionMotionRows};
+static const StateEntry actionEnterRows[] = {
+    {.id = 0, .enter = Action_ActivateActorAndClearMotion, .update = Action_UpdateBreakableHit,
+     .collision = &g_collisionProfiles[COLLISION_PROFILE_FLY], .animation = STATE_ANIMATION_KIND_OF(21010),
+     .scale = 1.0f},
+    {.id = 1, .enter = Action_DeactivateBreakable, .update = Action_ResolveBreakableHit,
+     .collision = &g_collisionProfiles[COLLISION_PROFILE_FLY], .animation = STATE_ANIMATION_KIND_OF(21020),
+     .scale = 1.0f},
+    STATE_ENTRY_END,
 };
-uintptr_t g_damageDispatchTable[60] = {
-    0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, 0x0, 0x0, (uintptr_t)&g_defaultActorCollisionInfo,
-    (uintptr_t)DamageAI_GetActivationSound, 0x3f800000, 0x0, 0x0, 0x1, (uintptr_t)DamageAI_ActivateActor,
-    (uintptr_t)DamageAI_ClearCollisionFlagsOnHit, (uintptr_t)&g_defaultActorCollisionInfo, (uintptr_t)DamageAI_GetActivationMode, 0x3f800000, 0x0, 0x0,
-    0x2, (uintptr_t)Device_RespondToActivation, (uintptr_t)Device_ClearCollisionFlagsOnHit, (uintptr_t)&g_defaultActorCollisionInfo, (uintptr_t)DamageAI_GetDefinitionValue, 0x3f800000,
-    0x0, 0x0, 0xffffffff, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, 0x0, (uintptr_t)DamageAI_InitializeDispatch, (uintptr_t)DamageAI_RequestCurrentActorState,
-    0x0, 0x0, (uintptr_t)Device_RequestAndSetActiveState, (uintptr_t)Device_EnableTriggerActor, (uintptr_t)Link_ClearActorStateBit, 0x0,
-    (uintptr_t)Link_SetActorStateBit, 0x0, (uintptr_t)Link_ClearActorFlagMask, 0x0, (uintptr_t)Link_SetActorFlagMask, 0x0,
-    (uintptr_t)Link_CaptureActorTransform, 0x0, (uintptr_t)Link_DeactivateActorState, 0x0, 0x420a3d70, 0x3fdd2f1c,
+const ActorStateTable g_actionEnterDispatchTable = {.entries = actionEnterRows};
+static const StateEntry damageRows[] = {
+    {.id = 0, .collision = &g_defaultActorCollisionInfo,
+     .animation = STATE_ANIMATION_PICK_OF(DamageAI_GetActivationSound), .scale = 1.0f},
+    {.id = 1, .enter = DamageAI_ActivateActor, .update = DamageAI_ClearCollisionFlagsOnHit,
+     .collision = &g_defaultActorCollisionInfo, .animation = STATE_ANIMATION_PICK_OF(DamageAI_GetActivationMode),
+     .scale = 1.0f},
+    {.id = 2, .enter = Device_RespondToActivation, .update = Device_ClearCollisionFlagsOnHit,
+     .collision = &g_defaultActorCollisionInfo, .animation = STATE_ANIMATION_PICK_OF(DamageAI_GetDefinitionValue),
+     .scale = 1.0f},
+    STATE_ENTRY_END,
 };
-uintptr_t g_spawnActorDispatchTable[41] = {
-    0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, (uintptr_t)MovingAI_ChooseTriggerDelay, (uintptr_t)MovingAI_UpdateTriggerDelay, 0x0,
-    0x52d0, 0x3f800000, 0x0, 0x400, 0x1, (uintptr_t)SpawnAI_DispatchSpawnChoice,
-    (uintptr_t)MovingAI_RequestInactiveOnEvent, 0x0, 0x52da, 0x3f800000, 0x0, 0x400,
-    0xffffffff, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, (uintptr_t)SpawnAI_InitializeActorDispatch, (uintptr_t)SpawnAI_InitializeActionDelay, 0x0, 0x0,
-    (uintptr_t)MovingAI_SetActorStateActive, (uintptr_t)MovingAI_EnableTriggerActor, (uintptr_t)MovingAI_ClearActorStateActive, (uintptr_t)MovingAI_DisableTriggerActor, 0x41d70a3e,
+const ActorStateTable g_damageDispatchTable = {.entries = damageRows};
+static const StateEntry spawnActorRows[] = {
+    {.id = 0, .enter = MovingAI_ChooseTriggerDelay, .update = MovingAI_UpdateTriggerDelay,
+     .animation = STATE_ANIMATION_KIND_OF(21200), .scale = 1.0f, .flags = 0x400U},
+    {.id = 1, .enter = SpawnAI_DispatchSpawnChoice, .update = MovingAI_RequestInactiveOnEvent,
+     .animation = STATE_ANIMATION_KIND_OF(21210), .scale = 1.0f, .flags = 0x400U},
+    STATE_ENTRY_END,
 };
-uintptr_t g_movingMotionDispatchTable[44] = {
-    0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, 0x0, 0x0, (uintptr_t)&g_defaultActorCollisionInfo,
-    (uintptr_t)MovingAI_GetDeviceHealth, 0x3f800000, 0x0, 0x0, 0xffffffff, 0x0,
-    0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    (uintptr_t)MovingAI_InitializeMotionDispatch, (uintptr_t)MovingAI_InitializeDeviceHealth, 0x0, 0x0, (uintptr_t)Triggered_StartTriggerAnimation, 0x0,
-    (uintptr_t)Triggered_ClearCollisionAndActivate, (uintptr_t)Triggered_EnableTriggeredActorState, (uintptr_t)Triggered_DeactivateForSequence, (uintptr_t)Triggered_DisableTriggeredActorState, (uintptr_t)Link_RequestOwnerTrack, (uintptr_t)Link_RequestGlobalTrack,
-    (uintptr_t)Link_PlayTriggerSoundCallback, (uintptr_t)Link_PlayTriggerSound, (uintptr_t)Link_DispatchTriggerAudio, (uintptr_t)Link_SelectTriggerMusic, (uintptr_t)Link_SetTriggerTrackCallback, (uintptr_t)Link_SetTriggerTrack,
-    (uintptr_t)Triggered_SetPairedDefinitionBytes, 0x0,
+const ActorStateTable g_spawnActorDispatchTable = {.entries = spawnActorRows};
+static const StateEntry movingMotionRows[] = {
+    {.id = 0, .collision = &g_defaultActorCollisionInfo, .animation = STATE_ANIMATION_PICK_OF(MovingAI_GetDeviceHealth),
+     .scale = 1.0f},
+    STATE_ENTRY_END,
 };
-uintptr_t g_triggeredMotionDispatchTable[84] = {
-    0x0, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, 0x0, (uintptr_t)PlayerMatrix_ClearUnsupportedOpenFlag, (uintptr_t)PlayerMatrix_UpdateOpeningDelay, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_TRIGGERED_MOTION],
-    (uintptr_t)Triggered_SelectMotionSound, 0x3f800000, 0x0, 0x400, 0x1, (uintptr_t)PlayerMatrix_DispatchOpenLinks,
-    (uintptr_t)PlayerMatrix_AdvanceOpening, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_TRIGGERED_MOTION], (uintptr_t)Triggered_SelectMotionSound, 0x3f800000, 0x0, 0x0,
-    0x2, (uintptr_t)PlayerMatrix_ClearUnsupportedCloseFlag, (uintptr_t)PlayerMatrix_UpdateClosingDelay, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_TRIGGERED_MOTION], (uintptr_t)Triggered_SelectMotionSound, 0x3f800000,
-    0x0, 0x400, 0x3, (uintptr_t)PlayerMatrix_DispatchCloseLinks, (uintptr_t)PlayerMatrix_AdvanceClosing, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_TRIGGERED_MOTION],
-    (uintptr_t)Triggered_SelectMotionSound, 0x3f800000, 0x0, 0x0, 0x4, 0x0,
-    (uintptr_t)Triggered_AdvancePathMotion, (uintptr_t)&g_collisionProfiles[COLLISION_PROFILE_TRIGGERED_MOTION], (uintptr_t)Triggered_SelectMotionSound, 0x3f800000, 0x0, 0x0,
-    0xffffffff, 0x0, 0x0, 0x0, 0x0, 0x0,
-    0x0, 0x0, (uintptr_t)Triggered_InitializeMotionState, (uintptr_t)Triggered_ResetMotionState, 0x0, 0x0,
-    (uintptr_t)PlayerMatrix_RequestOpen, 0x0, (uintptr_t)PlayerMatrix_RequestClose, 0x0, (uintptr_t)PlayerMatrix_DeactivateMotion, (uintptr_t)PlayerMatrix_DisableEventActor,
-    (uintptr_t)PlayerMatrix_ActivateMotion, (uintptr_t)PlayerMatrix_EnableEventActor, (uintptr_t)PlayerMatrix_EnableCollisionFlags, 0x0, (uintptr_t)PlayerMatrix_MarkOpenAndResetTimer, 0x0,
-    (uintptr_t)PlayerMatrix_MarkCloseRequested, 0x0, (uintptr_t)PlayerMatrix_ClearCollisionBit, 0x0, (uintptr_t)Link_CaptureActorTransform, 0x0,
-    (uintptr_t)Link_DeactivateActorState, 0x0, 0x3f9c61ab, 0x3f5f66f4, 0x3f060a93, 0x100,
+const ActorStateTable g_movingMotionDispatchTable = {.entries = movingMotionRows};
+static const StateEntry triggeredMotionRows[] = {
+    {.id = 0, .enter = PlayerMatrix_ClearUnsupportedOpenFlag, .update = PlayerMatrix_UpdateOpeningDelay,
+     .collision = &g_collisionProfiles[COLLISION_PROFILE_TRIGGERED_MOTION],
+     .animation = STATE_ANIMATION_PICK_OF(Triggered_SelectMotionSound), .scale = 1.0f, .flags = 0x400U},
+    {.id = 1, .enter = PlayerMatrix_DispatchOpenLinks, .update = PlayerMatrix_AdvanceOpening,
+     .collision = &g_collisionProfiles[COLLISION_PROFILE_TRIGGERED_MOTION],
+     .animation = STATE_ANIMATION_PICK_OF(Triggered_SelectMotionSound), .scale = 1.0f},
+    {.id = 2, .enter = PlayerMatrix_ClearUnsupportedCloseFlag, .update = PlayerMatrix_UpdateClosingDelay,
+     .collision = &g_collisionProfiles[COLLISION_PROFILE_TRIGGERED_MOTION],
+     .animation = STATE_ANIMATION_PICK_OF(Triggered_SelectMotionSound), .scale = 1.0f, .flags = 0x400U},
+    {.id = 3, .enter = PlayerMatrix_DispatchCloseLinks, .update = PlayerMatrix_AdvanceClosing,
+     .collision = &g_collisionProfiles[COLLISION_PROFILE_TRIGGERED_MOTION],
+     .animation = STATE_ANIMATION_PICK_OF(Triggered_SelectMotionSound), .scale = 1.0f},
+    {.id = 4, .update = Triggered_AdvancePathMotion,
+     .collision = &g_collisionProfiles[COLLISION_PROFILE_TRIGGERED_MOTION],
+     .animation = STATE_ANIMATION_PICK_OF(Triggered_SelectMotionSound), .scale = 1.0f},
+    STATE_ENTRY_END,
 };
+const ActorStateTable g_triggeredMotionDispatchTable = {.entries = triggeredMotionRows};
 struct { float motion[8]; short reserved, sound; } g_playerJumpMovementParameters[] = {
     {{10.2399998f, 30.7199993f, 13.4399996f, 10.2399998f, 35.8400002f, 13.4399996f, 0.0f, 0.0f}, 0, 0},
 };

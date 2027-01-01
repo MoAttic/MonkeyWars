@@ -471,7 +471,7 @@ static void arms_a_seat(void) {
     SharedPlayer *player = stand(500.0f);
     Test_Check(Weapon_InPlace(player, 1) == ZAPPER && Weapon_PlaceOf(player, ZAPPER) == 1, "the weapon stands at its key");
     const WeaponRecord *record = Weapon_Info(player, ZAPPER);
-    Test_Check(record->fields.model == 1224 && record->states == g_packWeaponStates && strcmp(*(const char *const *)record->name, "zapper") == 0,
+    Test_Check(record->fields.model == 1224 && record->states == &g_packWeaponStates && strcmp(*(const char *const *)record->name, "zapper") == 0,
                "its record hides behind the carrier and has its own name and states");
     Test_Check(record->operations->rounds(player, record, 2) == 24 && record->operations->armed(player, record, 1) &&
                    record->operations->armed(player, record, 2) && !record->operations->armed(player, record, 3),

@@ -61,17 +61,15 @@ static void explode(LevelActor *prop, struct Dest *behavior) {
     }
 }
 
-/* One table: the header row, the intact state, the destroyed state and the end row. */
-static union {
-    struct ActorStateTable table;
-    StateEntry rows[4];
-} s_states;
+/* The intact state, the destroyed state and the end row. */
+static StateEntry s_rows[3];
+static const ActorStateTable s_states = {.entries = s_rows};
 
 static void build_tables(void) {
-    memset(&s_states, 0, sizeof s_states);
-    s_states.rows[1] = (StateEntry){.id = 0};
-    s_states.rows[2] = (StateEntry){.id = 1, .enter = explode};
-    s_states.rows[3] = (StateEntry){.id = -1};
+    memset(s_rows, 0, sizeof s_rows);
+    s_rows[0] = (StateEntry){.id = 0};
+    s_rows[1] = (StateEntry){.id = 1, .enter = explode};
+    s_rows[2] = (StateEntry){.id = -1};
 
     memset(&s_definition, 0, sizeof s_definition);
     const s32 definitionKind = 5;

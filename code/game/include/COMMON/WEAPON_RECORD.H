@@ -67,7 +67,7 @@ typedef struct WeaponRecord {
     f32 angle;
     WeaponRecordBounds bounds; /* before the classes, so that their pointers need no padding */
     WeaponRecordClasses classes;
-    void *states; /* the animation table of the weapon */
+    const struct ActorStateTable *states; /* the states of the weapon */
     ActorPoseCallback *update; /* turns the bones of the weapon model */
     ActorStateCallback *draw; /* runs once a frame after the state of the weapon */
     const WeaponOperations *operations; /* NULL for a weapon of the cartridge */

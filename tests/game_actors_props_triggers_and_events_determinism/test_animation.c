@@ -77,20 +77,18 @@ s32 Gobjinst_RequestAnimationIndex(void *levelActor, s32 animationIndex, s32 all
 
 /* Idle, a fast state that stops the actor and ignores its time scale, and a state that keeps the
  * pace of the last. */
-static union {
-    struct ActorStateTable table;
-    StateEntry rows[STATES + 2];
-} s_states;
+static StateEntry s_rows[STATES + 1];
+static const ActorStateTable s_states = {.entries = s_rows};
 
 static void build_clip(void) {
-    memset(&s_states, 0, sizeof s_states);
-    s_states.rows[1] =
-        (StateEntry){.id = 0, .callback = (void *)(uintptr_t)5, .scale = 1.0f, .threshold = 2};
-    s_states.rows[2] = (StateEntry){
-        .id = 1, .callback = (void *)(uintptr_t)6, .scale = 2.0f, .threshold = 2, .flags = 0x14};
-    s_states.rows[3] =
-        (StateEntry){.id = 2, .callback = (void *)(uintptr_t)7, .scale = -1.0f, .threshold = 2};
-    s_states.rows[4] = (StateEntry){.id = -1};
+    memset(s_rows, 0, sizeof s_rows);
+    s_rows[0] =
+        (StateEntry){.id = 0, .animation = STATE_ANIMATION_KIND_OF(5), .scale = 1.0f, .threshold = 2};
+    s_rows[1] = (StateEntry){
+        .id = 1, .animation = STATE_ANIMATION_KIND_OF(6), .scale = 2.0f, .threshold = 2, .flags = 0x14};
+    s_rows[2] =
+        (StateEntry){.id = 2, .animation = STATE_ANIMATION_KIND_OF(7), .scale = -1.0f, .threshold = 2};
+    s_rows[3] = (StateEntry){.id = -1};
     memset(&s_keys, 0, sizeof s_keys);
     for (int i = 0; i < FRAMES; i++) {
         s_keys.keys[i] = (s16)(100 * i);

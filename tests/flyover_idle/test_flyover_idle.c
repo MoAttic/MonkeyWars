@@ -85,7 +85,7 @@ static SharedPlayer player;
 static Shared_PlayerSettingsRecord record;
 static AiController brain;
 static WeaponRecord weapon;
-static uintptr_t weapon_states[8];
+static const ActorStateTable weapon_states;
 static _Alignas(16) u8 definition[1024];
 static Wish wish;
 static bool grounded;
@@ -166,7 +166,7 @@ static void reset(bool bot) {
     g_world.frozen = 0;
     g_frameElapsedTime = GAME_AUTHORED_STEP;
     Game_AuthoredFrameNote(true);
-    weapon.states = weapon_states;
+    weapon.states = &weapon_states;
     g_weaponInfoByType[WEAPON] = &weapon;
     ((struct Model *)definition)->flags = 2;
     ((Resource_u1 *)definition)->value20 = 1.0f;
@@ -351,7 +351,7 @@ static void the_weapon_of_slot_0_is_still(void) {
     static WeaponRecord claws;
     option(false);
     reset(false);
-    claws.states = weapon_states;
+    claws.states = &weapon_states;
     g_weaponInfoByType[0] = &claws;
     player.selectedWeapon = player.requestedWeapon = 0;
     wish = FORWARD;

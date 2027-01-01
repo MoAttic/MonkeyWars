@@ -16,8 +16,6 @@
 
 #include <string.h>
 
-extern int Defs_IsAddressInStaticRanges(uintptr_t address);
-extern int Defs_IsAddressInCodeRanges(uintptr_t address);
 extern ActorStateCallback Weaponai_UpdateAlternateFire;
 extern s32 Weaponai_TryRequestFiringState(void *actor, void *attack);
 extern void Weaponai_ApplyWeaponSwitch(void *part, void *body);
@@ -104,11 +102,13 @@ static void test_switch(void)
 /** Checks the animations of one weapon state: none, one kind, or a list of kinds and weights with an end. */
 static int state_animations(const StateEntry *entry)
 {
-    const uintptr_t animation = (uintptr_t)entry->callback;
-    const s16 (*list)[2] = entry->callback;
+    const s16 (*list)[2] = entry->animation.from.choices;
     int choices = 0;
-    if (animation <= UINT16_MAX) return 0;
-    Test_Check(Defs_IsAddressInStaticRanges(animation) && !Defs_IsAddressInCodeRanges(animation), "a list is plain data");
+    if (entry->animation.source != STATE_ANIMATION_CHOICES) {
+        Test_Check(entry->animation.source == STATE_ANIMATION_KIND && entry->animation.from.kind >= FIRST_KIND
+                   && entry->animation.from.kind <= LAST_KIND, "a state without a list names one weapon animation");
+        return 0;
+    }
     while (choices < LIST_ROOM && list[choices][0] != -1) {
         Test_Check(list[choices][0] >= FIRST_KIND && list[choices][0] <= LAST_KIND, "a list names weapon animations");
         Test_Check(list[choices][1] == 10, "each choice of a list has its weight");
@@ -125,7 +125,7 @@ static void test_state_animations(void)
         const struct ActorStateTable *table = g_weaponInfoByType[weapon]->states;
         int states = 0;
         bool raises = false;
-        for (; table; table = table->head.next) {
+        for (; table; table = table->next) {
             for (const StateEntry *entry = table->entries; entry->id != -1; ++entry, ++states) {
                 lists += state_animations(entry);
                 raises = raises || entry->id == 0;

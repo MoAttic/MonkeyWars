@@ -23,8 +23,6 @@ extern void Defs_ToggleBit(u8 *bitArrayAddress, s32 index);
 extern int Defs_GetBitArrayByteCount(int bitCount);
 extern f32 Defs_CosineEase(f32 fraction);
 extern s32 Defs_FindSortedValue(void *entries, s32 entryCount, s32 value);
-extern int Defs_IsAddressInStaticRanges(uintptr_t address);
-extern int Defs_IsAddressInCodeRanges(uintptr_t address);
 extern s16 Lists_ChooseWeightedEntry(s16 *weightedEntries);
 extern s16 Lists_ChooseWeightedTableEntry(WeightedTable *weightedTable);
 extern s32 AnimPool_ReadSignedBits(BitReader *reader, s32 bitCount);
@@ -98,10 +96,6 @@ static void test_search_and_ease(void) {
     Test_Check(Defs_FindSortedValue(values, 3, 8) == 2, "a sorted value is found");
     Test_Check(Defs_FindSortedValue(values, -1, 8) == -1, "a negative count holds nothing");
     Test_Check(Defs_CosineEase(NAN) == 0.0f, "a fraction that is no number starts the ease");
-    static const s32 word = 3;
-    Test_Check(Defs_IsAddressInStaticRanges((uintptr_t)&word), "constant data is static");
-    Test_Check(Defs_IsAddressInCodeRanges((uintptr_t)&test_bits), "a function is code");
-    Test_Check(!Defs_IsAddressInCodeRanges((uintptr_t)&word), "constant data is no code");
 }
 
 static void test_weighted(void) {

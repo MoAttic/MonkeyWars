@@ -68,7 +68,7 @@ static SharedPlayer players[EFFECTS];
 static Shared_PlayerSettingsRecord records[EFFECTS];
 static struct ActionState states[STATES];
 static WeaponRecord weapon;
-static uintptr_t weapon_states[8];
+static const ActorStateTable weapon_states;
 static _Alignas(16) u8 definition[512];
 
 static void run_state(SharedPlayer *player, LevelActor *body, f32 frameStep) {
@@ -82,7 +82,7 @@ static void reset(void) {
     memset(&weapon, 0, sizeof weapon);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     for (int i = 0; i < STATES; ++i) states[i] = (struct ActionState){.update = run_state, .collisionInfo = &collision};
-    weapon.states = weapon_states;
+    weapon.states = &weapon_states;
     weapon.draw = Weaponai_DecaySpinAndActivateEffect;
     g_weaponInfoByType[WEAPON] = &weapon;
     for (int i = 0; i < EFFECTS; ++i) {

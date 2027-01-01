@@ -360,15 +360,8 @@ s32 InstHdr_HasEnabledMotionHooks(void *actor) {
     if (!((u32)((LevelActor *)actor)->flags & 0x2000U)) {
         return 0;
     }
-    actor = ((LevelActor *)actor)->behavior.entry;
-    if (actor == 0) {
-        goto ret1;
-    }
-    if ((u32)((StateEntry *)actor)->flags & 0x10000U) {
-        return 0;
-    }
-ret1:
-    return 1;
+    const StateEntry *entry = ((LevelActor *)actor)->behavior.entry;
+    return entry == 0 || !(entry->flags & 0x10000U);
 }
 
 /* Reports whether an actor's current state counts as active: states 1 and 5 always do, and state 11 does for a live mirrored actor whose controller flag at 0x80C is set or for which Cinema_IsSequenceInWindow agrees. */

@@ -25,7 +25,7 @@ static void count_step(LevelActor *stepped, struct Dest *state)
     ++steps;
 }
 
-static int step(void *table, s32 health)
+static int step(const ActorStateTable *table, s32 health)
 {
     static s32 definition = 1;
     static StateEntry entry;
@@ -44,7 +44,7 @@ static int step(void *table, s32 health)
 /** An actor that waits holds its animation still. The next actor and the world go on. */
 static void test_waiting_actor(void)
 {
-    static s32 table;
+    static const ActorStateTable table;
     g_frameElapsedTime = 0.5f;
     (void)step(&table, 100);
     actor.behavior.pending = 1;
@@ -106,7 +106,7 @@ static void test_input_reset(void)
 
 int main(void)
 {
-    static s32 table;
+    static const ActorStateTable table;
     Test_Check(step(&table, 0) == 1, "an actor with a table and no health runs");
     Test_Check(step(&table, 100) == 1, "an actor with a table and health runs");
     Test_Check(step(0, 100) == 0, "an actor with no table has nothing to run");

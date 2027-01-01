@@ -10,23 +10,20 @@
 
 #include "COMMON/GOBJINST_ANIMATION_KIND.H"
 #include "AI/NAV/ACTOR/ACTOR_UPDATEACTORSTATEANIMATION.H"
-extern int Defs_IsAddressInStaticRanges(uintptr_t);
-extern int Defs_IsAddressInCodeRanges(uintptr_t);
 extern s32 Gobjinst_ChooseAnimationVariant(void *, s32, s32);
 
 
-/* The animation kind an entry names: a number, a function that picks one or a list of choices. */
+/* The animation kind of an entry, from the source it names. */
 static s32 Actor_EntryAnimationKind(LevelActor *src, Dest *dst, const StateEntry *entry) {
-    const uintptr_t animation = (uintptr_t)entry->callback;
+    const StateAnimation *animation = &entry->animation;
 
-    if (animation <= UINT16_MAX || animation == UINTPTR_MAX) {
-        return (s16)animation;
-    }
-    if (Defs_IsAddressInCodeRanges(animation)) {
-        return ((ActorAnimationCallback *)entry->callback)(src, dst);
-    }
-    if (Defs_IsAddressInStaticRanges(animation)) {
-        return Gobjinst_ChooseAvailableAnimationKind(src, entry->callback, dst->state_result);
+    switch (animation->source) {
+    case STATE_ANIMATION_KIND:
+        return animation->from.kind;
+    case STATE_ANIMATION_CHOICES:
+        return Gobjinst_ChooseAvailableAnimationKind(src, animation->from.choices, dst->state_result);
+    case STATE_ANIMATION_PICK:
+        return animation->from.pick(src, dst);
     }
     __builtin_trap();
 }
@@ -38,7 +35,7 @@ static void Actor_EnterEntry(LevelActor *src, Dest *dst, const StateEntry *entry
     dst->old_entry_flags = dst->entry_flags;
     dst->entry_flags = entry->flags;
     src->currentTrack.blending = 0;
-    const s32 kind = entry->callback ? Actor_EntryAnimationKind(src, dst, entry) : 0;
+    const s32 kind = Actor_EntryAnimationKind(src, dst, entry);
     if (kind != 0) {
         if (kind != -1) {
             dst->state_result = (s8)Gobjinst_ChooseAnimationVariant(src, kind, dst->state_result);
@@ -77,7 +74,7 @@ static void Actor_WatchAnimationEnd(LevelActor *src, Dest *dst, const StateEntry
 
 /** Advances the state of an actor and returns the frame step at the pace of that state, for the animation to take. */
 f32 Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst, f32 frameStep) {
-    const StateEntry *entry = ((const StateEntry *)(dst->entry));
+    const StateEntry *entry = dst->entry;
 
     if (entry != 0) {
         if (dst->old_state != dst->state) {
@@ -112,9 +109,9 @@ f32 Actor_UpdateActorStateAnimation(LevelActor *src, Dest *dst, f32 frameStep) {
 extern void Barrel_StopActorLoopingSound(void *, void *);
 
 s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
-    struct ActorStateTable *node;
-    StateEntry *entry;
-    StateEntry *scan;
+    const ActorStateTable *node;
+    const StateEntry *entry;
+    const StateEntry *scan;
     u32 flags;
 
     if (g_world.mode == 2) {
@@ -132,7 +129,7 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
         return 1;
     }
 
-    node = ((struct ActorStateTable *)(((Dest *)stateController)->table));
+    node = ((Dest *)stateController)->table;
 #line 117
     entry = 0;
     ((Dest *)stateController)->state = (s8)action;
@@ -150,7 +147,7 @@ s32 Actor_RequestActorState(void *actor, void *stateController, s32 action) {
             }
         }
         if (node != 0) {
-            node = node->head.next;
+            node = node->next;
 #line 134
         }
     }

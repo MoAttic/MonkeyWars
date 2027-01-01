@@ -28,8 +28,8 @@ struct Dest {
     u8 state12, state13;
     s8 state14[4];
     f32 initialScale;
-    void *table;
-    void *entry;
+    const struct ActorStateTable *table;
+    const struct StateEntry *entry;
     s8 state;
     s8 old_state;
     s8 requestedState;

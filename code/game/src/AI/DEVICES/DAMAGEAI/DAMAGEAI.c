@@ -92,7 +92,7 @@ extern s32 Rumble_TestActorStateBit(void *, void *);
 
 /** Initialize the dest record's vtable-like fields from source's flag byte. */
 void DamageAI_InitializeDispatch(LevelActor *source, Dest *dest) {
-    dest->table = g_damageDispatchTable;
+    dest->table = &g_damageDispatchTable;
     dest->enter = DamageAI_InvokeOwnerCallback;
     dest->draw = Device_DrawSpawnedModel;
     dest->hit = DamageAI_ApplyHitEuropeanExtended;
@@ -112,7 +112,7 @@ void DamageAI_RequestCurrentActorState(LevelActor *actor, struct Dest *requestCo
 }
 
 void DamageAI_InvokeOwnerCallback(struct LevelActor *callbackContext, Dest *callbackOwner) {
-    StateEntry *obj = ((StateEntry *)(callbackOwner->entry));
+    const StateEntry *obj = callbackOwner->entry;
     if (obj != 0) {
         if (obj->update != 0) {
             obj->update(callbackContext, callbackOwner);

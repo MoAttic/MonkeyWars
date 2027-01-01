@@ -155,7 +155,7 @@ static struct {
 } s_models = {.count = SOAK_SPECIAL_SLOTS + 1,
               .entries = {SOAK_BODY_MODEL, SOAK_SPECIAL_MODEL, SOAK_SPECIAL_MODEL + 1, SOAK_TAG_MODEL}};
 static WeaponRecord s_weapon;
-static uintptr_t s_weapon_states[8];
+static const ActorStateTable s_weapon_states;
 
 /** Fills in a definition for each character, the models and one weapon. */
 static void open_world(void) {
@@ -177,7 +177,7 @@ static void open_world(void) {
     g_world.modelIds = &s_models;
     static char *names[] = {"WEAPON", "WEAPON", "WEAPON", "WEAPON", "WEAPON", "WEAPON"};
     s_weapon.name = (void *)names;
-    s_weapon.states = s_weapon_states;
+    s_weapon.states = &s_weapon_states;
     for (int i = 0; i < SOAK_WEAPONS; ++i) {
         g_weaponInfoByType[i] = &s_weapon;
     }

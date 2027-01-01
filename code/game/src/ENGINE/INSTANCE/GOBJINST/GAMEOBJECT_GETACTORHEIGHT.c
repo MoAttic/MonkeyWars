@@ -83,7 +83,7 @@ static s32 entry_allows(const LevelActor *actor) {
     if (actor->kind != 1 || ((u32)actor->flags & 0x2000U) == 0) {
         return 0;
     }
-    const StateEntry *entry = ((const StateEntry *)(actor->behavior.entry));
+    const StateEntry *entry = actor->behavior.entry;
     if (entry == 0) {
         return 0;
     }

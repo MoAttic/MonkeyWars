@@ -1,3 +1,4 @@
+#include "COMMON/ACTOR_STATE_TABLE.H"
 #include "COMMON/CALLBACK_TYPES.H"
 #include <stddef.h>
 #include <stdint.h>
@@ -49,8 +50,9 @@ int g_weaponHandMirrorZ = 0;
 /* 800CF28C: no cartridge instruction or data word addresses these three words. */
 float g_PlayeraiInitializeplayerhealthUnreadFloats[3] = {0.0f, 0.0f, -3.0f};
 
-/* 800CF298: Weapon_InitializeFireStateCallbacks and the weapon state entries take only its address. */
-char g_weaponFireStateCallbackTable[32] = {0};
+/* 800CF298: the table of a weapon actor until Weapon_Bind gives it the one of the weapon in hand. It has no state. */
+static const StateEntry noStates[] = {STATE_ENTRY_END};
+const ActorStateTable g_weaponFireStateCallbackTable = {.entries = noStates};
 
 /* 800CF230_2.CPP */
 /* ROM-grounded data: src/rw_weapon_state_entry_CFEB8_us_rev1.c */
@@ -201,7 +203,6 @@ unsigned int g_WeaponStateEndCFF98UsRev1[1] = {
 
 /* 800CF39C.CPP */
 /* ROM-grounded data: rodata/unresolved/800CF230_unclaimed_CFEC0_unclaimed_CFED8_unclaimed_CFEE0_unclaimed_CFEF8_unclaimed_CFF00_unclaimed_CFF18_unclaimed_CFF20_unclaimed_CFF38_unclaimed_CFF40_unclaimed_CFF58_unclaimed_CFF60_unclaimed_CFF78_unclaimed_CFF80_unclaimed_CFF98_unclaimed_CFF9C */
-extern char g_weaponFireStateCallbackTable[];
 void *g_PlayeraiInitializeplayerhealthEncodedWordsBlock7[15] = {
     NULL, NULL, NULL, NULL, NULL, NULL, NULL, (void *)(uintptr_t)0x800CF298u,
     NULL, NULL, NULL, NULL, NULL, NULL, NULL,

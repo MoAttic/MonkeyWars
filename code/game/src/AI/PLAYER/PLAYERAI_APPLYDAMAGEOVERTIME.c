@@ -97,8 +97,7 @@ void Playerai_UpdateHeldWeaponModel(SharedPlayer *actor) {
     modelOffset = use_hd_weapon_models(g_gameSession.players->active.count) ? 0 : 23;
 after:
     Scene_ChangeInstanceModel(&g_world, &((SharedPlayer *)actor)->weapon,
-        Weapon_Info(((SharedPlayer *)actor), ((SharedPlayer *)actor)->selectedWeapon)->fields.model + modelOffset,
-        (s32)((uintptr_t *)(Weapon_Info(((SharedPlayer *)actor), ((SharedPlayer *)actor)->selectedWeapon)->states))[4]);
+        Weapon_Info(((SharedPlayer *)actor), ((SharedPlayer *)actor)->selectedWeapon)->fields.model + modelOffset, 0);
 #line 114
 }
 

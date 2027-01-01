@@ -12,6 +12,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
+#include "COMMON/ACTOR_STATE_TABLE.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/PACK_ARMS.H"
 #include "PORT/RUNNER_MATCH.H"
@@ -22,8 +23,6 @@
 #include "audio/s_events.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
-
-extern uintptr_t g_packWeaponStates[];
 
 /* Model keys, above those of the characters, the menu and the parts of the dead. */
 static constexpr uint32_t ARMS_KEY = GEOMETRY_PACK_KEY + 0x400000u;
@@ -299,7 +298,7 @@ static void make_record(Arm *arm) {
         .flags = carrier->flags,
         .classes = {classes[0], classes[1], NULL, {classes[0], classes[1], NULL}},
         .bounds = carrier->bounds,
-        .states = g_packWeaponStates,
+        .states = &g_packWeaponStates,
         .operations = &arm->operations,
     };
     for (uint32_t m = 0; m < spec->mode_count; ++m)

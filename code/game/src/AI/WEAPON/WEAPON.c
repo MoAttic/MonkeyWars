@@ -275,7 +275,7 @@ extern void Weapon_ApplySwitchAndRequestIdle(void *actor, void *fireState);
 void Weapon_InitializeFireStateCallbacks(struct LevelActor *actor, struct Dest *fireState) {
     f32 k = g_weaponFireInitialValue;
 
-    ((((Dest *)fireState)->table) = (&g_weaponFireStateCallbackTable));
+    fireState->table = &g_weaponFireStateCallbackTable;
 #line 255
     ((((Dest *)fireState)->enter) = (&Weaponai_UpdateCallbacksAndTimers));
 #line 256

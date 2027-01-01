@@ -69,8 +69,8 @@ void PlayerMatrix_UpdateTriggeredMotion(struct LevelActor *levelActor, Dest *rid
         return;
     }
     mover->actor.flags = flagsWith(mover->actor.flags, 0x10000U);
-    if (rider->entry != 0 && ((StateEntry *)(rider->entry))->update != 0) {
-        ((StateEntry *)(rider->entry))->update((LevelActor *)mover, rider);
+    if (rider->entry != 0 && rider->entry->update != 0) {
+        rider->entry->update((LevelActor *)mover, rider);
     }
     rider->wavePhase += body->progressScale * g_frameElapsedTime;
     Triggered_UpdateTriggeredMotion(mover, rider);

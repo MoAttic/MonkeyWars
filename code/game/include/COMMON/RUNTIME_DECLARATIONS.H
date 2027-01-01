@@ -128,7 +128,6 @@ extern s32 g_creditsReturnToFrontend;
 
 extern void *g_matchResult5014TextDe;
 
-extern uintptr_t g_triggeredMotionDispatchTable[84];
 
 extern ScalarFloatView g_controllerEffectTimeRetreatScale;
 
@@ -319,7 +318,6 @@ extern f32 g_regionEdgeCrossDefaultUp;
 extern s32 g_playerSequenceWindowEnabled;
 
 
-extern uintptr_t g_damageDispatchTable[60];
 
 
 extern f32 g_playerDamageTimerConstants[2];
@@ -677,7 +675,6 @@ extern int g_profileRank19LocalizedTitles[];
 
 extern void *g_matchResult5052TextDe;
 
-extern uintptr_t g_actionMotionDispatchTable[67];
 
 extern void *g_frontendResourceScreenFlags;
 
@@ -758,7 +755,6 @@ extern s32 g_resourceSlotActivity[];
 extern s32 g_controllerAudioThreadId;
 
 
-extern uintptr_t g_spawnActorDispatchTable[41];
 
 
 extern float g_trackSmoothInterpolationConstants[2];
@@ -793,7 +789,6 @@ extern float g_regionUpQuaternionConstants[];
 
 extern void *g_matchResult5004TextDe;
 
-extern uintptr_t g_movingMotionDispatchTable[44];
 
 extern struct AiBehaviourTable g_playerDefaultBehaviorTable;
 
@@ -931,7 +926,6 @@ extern s32 g_menuSavedAudioSelection;
 
 #include "COMMON/MEMORY_STREAM_BUFFER.H"
 
-extern uintptr_t g_actionEnterDispatchTable[40];
 
 
 extern char g_actorAnimatedModelResourceTuning[];
@@ -997,7 +991,6 @@ extern CVector3 g_actorRadialDirections[8];
 
 extern u8 g_controllerPresenceBits[];
 
-extern char g_turretDispatchTable[];
 
 
 extern s32 g_ctfWaitingPlayerFlag;
@@ -1120,7 +1113,6 @@ extern Shared_ParticleLighting g_playerModelLighting[];
 
 extern float g_menuModelPreviewYawSpeedScale;
 
-extern char g_weaponFireStateCallbackTable[];
 
 
 extern f32 g_transitionAlphaScaleTable[];
@@ -1414,8 +1406,7 @@ typedef struct SlotDialog SlotDialog;
 struct Spawn;
 typedef struct Spawn Spawn;
 
-struct StateEntry;
-typedef struct StateEntry StateEntry;
+#include "COMMON/ACTOR_STATE_TABLE.H"
 
 
 struct StyleNextState;
@@ -1690,27 +1681,7 @@ struct SoundDescriptor {
 };
 struct Dest;
 struct LevelActor;
-struct StateEntry;
-
-struct StateEntry {
-    s32 id;
-    ActorStateCallback *enter;
-    ActorStateCallback *update;
-    struct CCollisionInfo2_t *collision; /* the response the actor moves with in this state */
-    void *callback; /* an animation kind, a list of them or an ActorAnimationCallback */
-    _Alignas(uintptr_t) f32 scale;
-    _Alignas(uintptr_t) s32 threshold;
-    _Alignas(uintptr_t) u32 flags;
-};
 struct Digits;
-struct ActorStateTable {
-    union {
-        struct ActorStateTable *next;
-        StateEntry row; /* the header occupies one row */
-    } head;
-    StateEntry entries[];
-};
-_Static_assert(sizeof(StateEntry) == 8 * sizeof(uintptr_t), "actor state record");
 /* The actor record a ribbon or linked effect follows: its packed matrices open the record at 0x60. */
 struct CROMParticleColor_t;
 struct CROMParticleColor_t {

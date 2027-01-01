@@ -111,20 +111,14 @@ s32 Gobjinst_RequestAnimationIndex(void *levelActor, s32 animationIndex, s32 all
 extern void Lists_ClearWeightedTable(WeightedTable *object);
 extern s32 Gobjinst_ChooseAnimationVariant(void *owner, s32 animationKind, s32 excludedEntry);
 
-s16 Gobjinst_ChooseAvailableAnimationKind(void *actor, s16 *callback, s32 excludedAnimation) {
+s16 Gobjinst_ChooseAvailableAnimationKind(void *actor, const s16 (*choices)[2], s32 excludedAnimation) {
     WeightedTable eligibleKinds;
-    u16 animationKind;
 
     Lists_ClearWeightedTable(&eligibleKinds);
-    animationKind = *(u16 *) callback;
-    if (*callback != -1) {
-        do {
-            if (Gobjinst_ChooseAnimationVariant(actor, (s32) (s16) animationKind, excludedAnimation) != -1) {
-                Lists_AppendWeightedEntry(&eligibleKinds, callback[0], callback[1]);
-            }
-            callback += 2;
-            animationKind = *(u16 *) callback;
-        } while (*callback != -1);
+    for (; (*choices)[0] != -1; choices++) {
+        if (Gobjinst_ChooseAnimationVariant(actor, (*choices)[0], excludedAnimation) != -1) {
+            Lists_AppendWeightedEntry(&eligibleKinds, (*choices)[0], (*choices)[1]);
+        }
     }
     return Lists_ChooseWeightedTableEntry(&eligibleKinds);
 }

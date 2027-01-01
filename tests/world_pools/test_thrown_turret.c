@@ -36,7 +36,7 @@ s32 g_screenImageResourcesEnabled = 1;
 s32 g_defaultCameraSurfaceType;
 float g_frameElapsedTime;
 const char s_animObjectIndexText[18], s_animObjectInfoText[17];
-char g_turretDispatchTable[1];
+const ActorStateTable g_turretDispatchTable;
 float k_turretInitialRange = 1.0f, k_turretStateTimeout = 675.0f;
 f32 k_turretInitialSpeeds[2] = {-1.5707965f, -1.5707965f};
 

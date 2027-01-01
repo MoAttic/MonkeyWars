@@ -185,7 +185,7 @@ extern void Gobjinst_DrawActorModelWithViewEffects(LevelActor *, void *, Lookup 
 
 void Actionai_CopyTrackBytes(LevelActor *owner, Dest *event) {
     const s8 *base = (const s8 *)&(((struct NavigationTrack *)(owner->definition)))->segment;
-    StateEntry *hook = ((StateEntry *)(event->entry));
+    const StateEntry *hook = event->entry;
 
     if (hook != 0 && hook->update != 0) {
         hook->update(owner, event);
@@ -200,7 +200,7 @@ void Actionai_CopyTrackBytes(LevelActor *owner, Dest *event) {
 }
 
 void Actionai_InitBreakableMotion(LevelActor *actor, Dest *motionState) {
-    ((motionState->table) = (g_actionMotionDispatchTable));
+    motionState->table = &g_actionMotionDispatchTable;
 #line 229
     ((motionState->enter) = (&Actionai_CopyTrackBytes));
 #line 230

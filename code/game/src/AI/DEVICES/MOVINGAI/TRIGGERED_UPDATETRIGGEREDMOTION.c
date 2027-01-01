@@ -305,8 +305,6 @@ f32 Barrel_GetSignedAngleToPoint(void *, CVector3);
 
  /* extern */
 
-extern uintptr_t g_triggeredMotionDispatchTable[84];
-
 extern void PlayerMatrix_UpdateTriggeredMotion(struct LevelActor *levelActor, struct Dest *behavior);
 
 extern void Device_BuildPlayerMatrix(struct LevelActor *levelActor, struct Dest *behavior);
@@ -587,7 +585,7 @@ void Triggered_InitializeMotionState(struct LevelActor *object, struct Dest *sta
     motionResource = ((ActorMotionResource *)(actor->actor.definition));
 #line 560
     k = k_triggeredInitialMotionScale;
-    ((motionState->table) = (g_triggeredMotionDispatchTable));
+    motionState->table = &g_triggeredMotionDispatchTable;
 #line 562
     ((motionState->enter) = (&PlayerMatrix_UpdateTriggeredMotion));
 #line 563

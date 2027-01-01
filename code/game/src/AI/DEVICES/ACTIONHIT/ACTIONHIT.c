@@ -103,7 +103,7 @@ void Action_ResolveBreakableHit(LevelActor *breakableHitContext, Dest *hitState)
 
 void Action_SetEnterHandler(struct LevelActor *unused0, Dest *dispatchState) {
     (void)unused0;
-    ((dispatchState->table) = (g_actionEnterDispatchTable));
+    dispatchState->table = &g_actionEnterDispatchTable;
 #line 140
     ((dispatchState->enter) = (&Action_InvokeOwnerCallback));
 #line 141
@@ -120,7 +120,7 @@ void Action_ToggleActorState(struct LevelActor *actor, struct Dest *requestConte
 }
 
 void Action_InvokeOwnerCallback(struct LevelActor *callbackContext, Dest *callbackOwner) {
-    StateEntry *obj = ((StateEntry *)(callbackOwner->entry));
+    const StateEntry *obj = callbackOwner->entry;
     if (obj != 0) {
         if (obj->update != 0) {
             obj->update(callbackContext, callbackOwner);

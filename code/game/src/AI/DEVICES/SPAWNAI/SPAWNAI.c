@@ -289,7 +289,7 @@ void SpawnAI_InitializeActorDispatch(struct LevelActor *levelActor, struct Dest 
     Dest *state = actorMotionState;
     BreakableDefinition *inner = ((BreakableDefinition *)(actor->definition));
 
-    ((state->table) = (g_spawnActorDispatchTable));
+    state->table = &g_spawnActorDispatchTable;
     ((state->enter) = (&SpawnAI_InvokeActiveActorCallback));
     if ((actor->type == 1604) ||
         ((u32)inner->flags & 8U) != 0U) {
@@ -330,12 +330,12 @@ void SpawnAI_InitializeActionDelay(LevelActor *actor, struct Dest *action) {
 }
 
 void SpawnAI_InvokeActiveActorCallback(struct LevelActor *actor, Dest *callbackRecord) {
-    StateEntry *holder;
+    const StateEntry *holder;
     s32 different;
 
     different = Rumble_TestActorStateBit(&g_world, actor) != 1;
     if (different == 0) {
-        holder = ((StateEntry *)(callbackRecord->entry));
+        holder = callbackRecord->entry;
         if ((holder != 0) && (holder->update != 0)) {
             holder->update(actor, callbackRecord);
         }

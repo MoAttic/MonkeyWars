@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Content Packs tab: RAGE WARS, one row for each installed pack or mod with its ON or OFF, then ADD CONTENT. A press on a row
+/* The Content Packs tab: TUROK RAGE WARS, always ON, one row for each installed pack or mod with its ON or OFF, then ADD CONTENT. A press on a row
  * opens the page of its pack or the installer, and left and right switch a pack or mod. */
 #include "ui/screens/expansions_screen.h"
 
@@ -7,14 +7,15 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "qcommon/com_game.h"
 #include "qcommon/com_letters.h"
 #include "ui/ui_scene.h"
 
-/* The most rows of one column. A longer list takes more columns, so RAGE WARS, ADD CONTENT and GO BACK stay on the screen. The columns
+/* The most rows of one column. A longer list takes more columns, so TUROK RAGE WARS, ADD CONTENT and GO BACK stay on the screen. The columns
  * share the characters of one line, since the frame refuses words drawn under a quarter of their width. */
-enum { EXP_COLUMN_ROWS = 7, EXP_LINE_CHARS = 48, EXP_NAME_CHARS_MIN = 4, EXP_CAPTION_BYTES = EXP_LINE_CHARS * (int)COM_UTF8_MOST + 3 };
+enum { EXP_COLUMN_ROWS = 7, EXP_LINE_CHARS = 48, EXP_NAME_CHARS_MIN = 4, EXP_CAPTION_BYTES = EXP_LINE_CHARS * (int)COM_UTF8_MOST + 2 };
 
-/* A row's caption as a literal text key: '=', the name in capitals and a colon. */
+/* A row's caption as a literal text key: '=' and the name in capitals with no colon. */
 typedef struct ExpansionsCaption {
     char key[EXP_CAPTION_BYTES];
 } ExpansionsCaption;
@@ -52,6 +53,14 @@ static bool read_entry(size_t index, ExpansionsEntry *out) {
     return s_hooks.entry && s_hooks.entry(s_hooks.ctx, index, out);
 }
 
+/* Writes the caption of a title. The colons go before the cut, so they take none of the letters of the row. */
+static void write_caption(char *key, const char *title, size_t chars) {
+    Com_Text(key, EXP_CAPTION_BYTES, "=%.*s", (int)Com_Utf8Fit(title, EXP_CAPTION_BYTES - 2), title);
+    Com_Utf8Uncolon(key + 1);
+    key[1 + Com_LettersFirst(key + 1, chars)] = '\0';
+    Com_Utf8Caption(key);
+}
+
 /* Reads the packs into the rows and gives their count. A name of too many letters for its row is cut. */
 static size_t read_rows(void) {
     ExpansionsEntry entry;
@@ -66,9 +75,8 @@ static size_t read_rows(void) {
         char *key = s_captions[i].key;
         if (!read_entry(i, &entry))
             return i;
-        const size_t shown = Com_Utf8Fit(entry.title, EXP_CAPTION_BYTES - 3), named = Com_LettersFirst(entry.title, chars);
-        Com_Text(key, EXP_CAPTION_BYTES, "=%.*s:", (int)(named < shown ? named : shown), entry.title);
-        Com_Utf8Caption(key);
+        const Com_Game *game = Com_GameFind(entry.id);
+        write_caption(key, game ? game->title : entry.title, chars);
         s_rows[i] = (MwuiNode){.kind = MWUI_CHOICE, .id = EXPANSIONS_ROW_PACK + (int)i, .text_key = key,
                                .value_key = entry.on ? "exp.on" : "exp.off", .disabled = entry.fixed, .leads = 1,
                                .say = MWUI_SAY_PRESS};
@@ -85,7 +93,8 @@ int Expansions_Rows(MwuiNode *out, int *lines) {
     const size_t columns = column_count(count);
     int nodes = 0;
     *lines = 2;
-    out[nodes++] = (MwuiNode){.kind = MWUI_BUTTON, .id = EXPANSIONS_ROW_RAGE_WARS, .text_key = "exp.rage_wars"};
+    out[nodes++] = (MwuiNode){.kind = MWUI_CHOICE, .id = EXPANSIONS_ROW_RAGE_WARS, .text_key = "exp.rage_wars",
+                              .value_key = "exp.on", .value_disabled = 1, .leads = 1, .say = MWUI_SAY_PRESS};
     if (count) {
         MwuiNode list = {.kind = MWUI_VBOX, .children = s_rows, .child_count = (int)count};
         if (columns > 1) {
@@ -114,7 +123,7 @@ const char *Expansions_Words(const char *key) {
         return "OFF";
     if (strcmp(key, "exp.add") == 0)
         return "ADD CONTENT";
-    return strcmp(key, "exp.rage_wars") == 0 ? "RAGE WARS" : nullptr;
+    return strcmp(key, "exp.rage_wars") == 0 ? "TUROK RAGE WARS" : nullptr;
 }
 
 /* Turns the pack of a row to the other state. A greyed row and one that is gone take nothing. */

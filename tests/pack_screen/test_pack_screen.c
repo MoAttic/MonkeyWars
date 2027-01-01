@@ -140,7 +140,7 @@ static void check_rage_wars(void) {
     Test_Check(people == PACK_RAGE_WARS_CHARACTERS && guns == PACK_RAGE_WARS_WEAPONS && places == PACK_RAGE_WARS_LEVELS,
                "the counts are those of the cartridge");
     UI_ScreenReset();
-    check_page("ragewars", (const char *const[]){"RAGE WARS", "STATUS: ON", "17 CHARACTERS", "22 WEAPONS", "36 LEVELS"});
+    check_page("ragewars", (const char *const[]){"TUROK RAGE WARS", "STATUS ON", "17 CHARACTERS", "22 WEAPONS", "36 LEVELS"});
 }
 
 /* A pack tells its own counts, on or off. What did not load and a boss body are not counted. */
@@ -149,22 +149,37 @@ static void check_additive(void) {
     make(5, 1, 0);
     s_people[0].boss = true;
     s_people[1].failed = true;
-    check_page("made", (const char *const[]){"MADE", "STATUS: ON", "3 CHARACTERS", "1 WEAPON", "0 LEVELS"});
+    check_page("made", (const char *const[]){"MADE", "STATUS ON", "3 CHARACTERS", "1 WEAPON", "0 LEVELS"});
     s_pack.off = true;
     for (int i = 0; i < MOST; ++i)
         s_people[i].hidden = s_guns[i].hidden = true;
-    check_page("made", (const char *const[]){"MADE", "STATUS: OFF", "3 CHARACTERS", "1 WEAPON", "0 LEVELS"});
+    check_page("made", (const char *const[]){"MADE", "STATUS OFF", "3 CHARACTERS", "1 WEAPON", "0 LEVELS"});
     make(0, 0, 0);
-    check_page("made", (const char *const[]){"MADE", "STATUS: ON", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
+    check_page("made", (const char *const[]){"MADE", "STATUS ON", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
+}
+
+/* No title keeps a colon, and no space is left doubled where one stood. */
+static void check_colons(void) {
+    UI_ScreenReset();
+    make(0, 0, 0);
+    s_pack.off = false;
+    Com_Text(s_pack.title, sizeof s_pack.title, "%s", "Turok: Dinosaur Hunter");
+    check_page("made", (const char *const[]){"TUROK DINOSAUR HUNTER", "STATUS ON", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
+    Com_Text(s_pack.title, sizeof s_pack.title, "%s", "One : Two::");
+    check_page("made", (const char *const[]){"ONE TWO", "STATUS ON", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
+    /* A pack that is a game shows the title of the table, whatever its file says. */
+    Com_Text(s_pack.id, sizeof s_pack.id, "%s", "turok1");
+    Com_Text(s_pack.title, sizeof s_pack.title, "%s", "Turok: Dinosaur Hunter");
+    check_page("turok1", (const char *const[]){"TUROK 1", "STATUS ON", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
 }
 
 /* A mod changes files and adds nothing. */
 static void check_mod(void) {
     UI_ScreenReset();
     s_mod = 0;
-    check_page("gold", (const char *const[]){"GOLD GUNS", "STATUS: OFF", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
+    check_page("gold", (const char *const[]){"GOLD GUNS", "STATUS OFF", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
     s_mod = 1;
-    check_page("gold", (const char *const[]){"GOLD GUNS", "STATUS: ON", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
+    check_page("gold", (const char *const[]){"GOLD GUNS", "STATUS ON", "0 CHARACTERS", "0 WEAPONS", "0 LEVELS"});
 }
 
 static void check_unknown(void) {
@@ -288,7 +303,7 @@ static void check_content_rows(void) {
     press(MWUI_IN_RIGHT);
     press(MWUI_IN_LEFT);
     Test_Check(s_turns == 0 && focus() == EXPANSIONS_ROW_RAGE_WARS, "and does not turn off");
-    visit("RAGE WARS");
+    visit("TUROK RAGE WARS");
     press(MWUI_IN_DOWN);
     Test_Check(focus() == EXPANSIONS_ROW_PACK && s_on, "the pack follows");
     visit("MADE");
@@ -303,6 +318,7 @@ int main(void) {
     UI_ScreensPack();
     check_rage_wars();
     check_additive();
+    check_colons();
     check_mod();
     check_unknown();
     check_layout();

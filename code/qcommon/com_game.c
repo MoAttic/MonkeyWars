@@ -10,10 +10,10 @@
 enum { GAMES = 4 };
 
 static const Com_Game k_games[GAMES] = {
-    {COM_GAME_RAGEWARS, "Turok: Rage Wars", COM_GAME_STORE_CONTROLLER_PAK},
-    {"turok1", "Turok: Dinosaur Hunter", COM_GAME_STORE_NATIVE},
-    {"turok2", "Turok 2: Seeds of Evil", COM_GAME_STORE_NATIVE},
-    {"turok3", "Turok 3: Shadow of Oblivion", COM_GAME_STORE_NATIVE},
+    {COM_GAME_RAGEWARS, "Turok Rage Wars", COM_GAME_STORE_CONTROLLER_PAK},
+    {"turok1", "Turok 1", COM_GAME_STORE_NATIVE},
+    {"turok2", "Turok 2", COM_GAME_STORE_NATIVE},
+    {"turok3", "Turok 3", COM_GAME_STORE_NATIVE},
 };
 
 /**

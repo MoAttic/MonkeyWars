@@ -11,6 +11,7 @@
 #include "assets/pack_parts.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_game.h"
 #include "qcommon/com_utf8.h"
 #include "qcommon/pack_mods.h"
 #include "ui/screens/action_pair.h"
@@ -70,7 +71,12 @@ static bool read_facts(const char *id, PackFacts *out) {
                            .count = {PACK_RAGE_WARS_CHARACTERS, PACK_RAGE_WARS_WEAPONS, PACK_RAGE_WARS_LEVELS}};
         return true;
     }
-    return read_additive(id, out) || read_mod(id, out);
+    if (!read_additive(id, out) && !read_mod(id, out))
+        return false;
+    const Com_Game *game = Com_GameFind(id);
+    if (game)
+        out->title = game->title;
+    return true;
 }
 
 /** Writes the lines of the page. A title too long for its line is cut behind a whole letter. */
@@ -78,8 +84,9 @@ static void write_lines(const PackFacts *facts) {
     static const char *const names[PACK_PART_COUNT] = {"CHARACTER", "WEAPON", "LEVEL"};
     Com_Text(s_words[LINE_TITLE], WORD_BYTES, "%c%.*s", MWUI_LITERAL_PREFIX, (int)Com_Utf8Fit(facts->title, WORD_BYTES - 2),
              facts->title);
+    Com_Utf8Uncolon(s_words[LINE_TITLE] + 1);
     Com_Utf8Caption(s_words[LINE_TITLE] + 1);
-    Com_Text(s_words[LINE_STATUS], WORD_BYTES, "%cSTATUS: %s", MWUI_LITERAL_PREFIX, facts->on ? "ON" : "OFF");
+    Com_Text(s_words[LINE_STATUS], WORD_BYTES, "%cSTATUS %s", MWUI_LITERAL_PREFIX, facts->on ? "ON" : "OFF");
     for (int part = 0; part < PACK_PART_COUNT; ++part)
         Com_Text(s_words[LINE_COUNTS + part], WORD_BYTES, "%c%zu %s%s", MWUI_LITERAL_PREFIX, facts->count[part], names[part],
                  facts->count[part] == 1 ? "" : "S");

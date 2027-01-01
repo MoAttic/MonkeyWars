@@ -412,7 +412,7 @@ static void check_pack_command(MoTechEngine *engine, const SysCommandHooks *hook
     motech_console_set_output(console, capture_all, nullptr);
     (void)motech_console_exec(console, "pack");
     motech_console_set_output(console, capture, nullptr);
-    Test_Check(!strcmp(pack_lines, "ragewars  Rage Wars  17 characters, 22 weapons, 36 levels|"
+    Test_Check(!strcmp(pack_lines, "ragewars  Turok Rage Wars  17 characters, 22 weapons, 36 levels|"
                                    "full  Full  1 characters, 1 weapons, 1 levels|"
                                    "dark  Dark  1 characters, 0 weapons, 0 levels  (off)|"
                                    "bare  Bare  0 characters, 0 weapons, 0 levels|"),

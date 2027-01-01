@@ -32,7 +32,7 @@ typedef enum Com_GameStore {
 /** One game. */
 typedef struct Com_Game {
     const char *id;    /* the id of its packs */
-    const char *title; /* the name of the game */
+    const char *title; /* the name the menus give the game, with no subtitle and no colon */
     Com_GameStore store;
 } Com_Game;
 

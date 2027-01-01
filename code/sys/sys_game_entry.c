@@ -2181,22 +2181,27 @@ static int pak_settings_save(void) {
     return motech_config_save(motech_engine_config(engine), SYS_CONFIG_FILE);
 }
 
+/** Gives the id of the pack or mod of a row of the tab. The mods follow the additive packs, as Pack_ShelfAt lists them, and the
+ * first choice of the mod list is the game with no mod. */
+static const char *expansions_id(size_t index) {
+    const Pack_Additive *pack = Pack_AdditiveAt(index);
+    return pack ? pack->id : Mods_Id((int)(index - Pack_AdditiveCount()) + 1);
+}
+
 /** Reads a row of the Content Packs tab. A match keeps its packs, so no row turns while one plays. */
 static bool expansions_entry(void *ctx, size_t index, ExpansionsEntry *out) {
     (void)ctx;
     Pack_ShelfEntry entry;
     if (!Pack_ShelfAt(index, &entry))
         return false;
-    *out = (ExpansionsEntry){.title = entry.title, .on = entry.on, .fixed = Runner_MatchInPlay() != 0};
+    *out = (ExpansionsEntry){.id = expansions_id(index), .title = entry.title, .on = entry.on, .fixed = Runner_MatchInPlay() != 0};
     return true;
 }
 
-/** Opens the page of the pack or mod of a row of the tab. The mods follow the additive packs, as Pack_ShelfAt lists them, and the
- * first choice of the mod list is the game with no mod. */
+/** Opens the page of the pack or mod of a row of the tab. */
 static bool expansions_open(void *ctx, size_t index) {
     (void)ctx;
-    const Pack_Additive *pack = Pack_AdditiveAt(index);
-    return PackScreen_Open(pack ? pack->id : Mods_Id((int)(index - Pack_AdditiveCount()) + 1)) == MOTECH_OK;
+    return PackScreen_Open(expansions_id(index)) == MOTECH_OK;
 }
 
 /** Opens the page of Rage Wars. */

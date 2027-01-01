@@ -13,12 +13,13 @@ int main(void)
 {
     static const char *const ids[] = {"ragewars", "turok1", "turok2", "turok3"};
     static const char *const others[] = {"", "fixture", "monkeywars", "turok4", "RageWars"};
+    static const char *const titles[] = {"Turok Rage Wars", "Turok 1", "Turok 2", "Turok 3"};
     int paks = 0;
 
     for (size_t i = 0; i < sizeof ids / sizeof ids[0]; ++i) {
         const Com_Game *game = Com_GameFind(ids[i]);
         Test_Check(game && strcmp(game->id, ids[i]) == 0, ids[i]);
-        Test_Check(game->title[0], "each game has a title");
+        Test_Check(strcmp(game->title, titles[i]) == 0, "each game has its menu title");
         Test_Check(Com_GameStoreOf(ids[i]) == game->store, "the store of an id is the one of its row");
         paks += game->store == COM_GAME_STORE_CONTROLLER_PAK;
     }

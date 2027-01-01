@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The Content Packs tab of Content Options (content_screen.h): Rage Wars, which is always on, then the installed packs and
+ * @module The Content Packs tab of Content Options (content_screen.h): Turok Rage Wars, locked ON, then the installed packs and
  *         mods, each turned on and off with no restart, and ADD CONTENT, which opens the installer of ROMs, also while a match is
  *         paused. A press on a pack opens its page (pack_screen.h). The tab itself installs and deletes nothing.
  */
@@ -24,6 +24,7 @@ enum { EXPANSIONS_NODES = 3 };
 
 /** What the tab shows of a pack or mod. */
 typedef struct ExpansionsEntry {
+    const char *id;    /* the id of the pack or mod. A game of the table shows its title there in place of the one below */
     const char *title;
     bool on;
     bool fixed; /* it cannot be turned now, so its row is greyed */
@@ -48,7 +49,7 @@ typedef struct ExpansionsHooks {
 void Expansions_Bind(const ExpansionsHooks *hooks);
 
 /**
- * Builds the tab from the packs of the moment: RAGE WARS, their list when there are any, then ADD CONTENT.
+ * Builds the tab from the packs of the moment: TUROK RAGE WARS, their list when there are any, then ADD CONTENT.
  * @param out Receives at most EXPANSIONS_NODES nodes.
  * @param lines Receives how many rows they stand high.
  * @return How many nodes there are.

@@ -3463,6 +3463,24 @@ static int even_share(const Paint *paint, const MwuiBox *boxes, int n, float *sh
 }
 
 /**
+ * Gives the colour and font of the value of a row: those of the label, or the disabled ones for a value greyed on a live row.
+ * @return the colour of the value
+ * @param paint the paint
+ * @param words the words of the row
+ * @param label the colour of the label
+ * @param style holds the font of the label, receives that of the value
+ */
+static MoTechColor value_color(const Paint *paint, const RowWords *words, MoTechColor label, UI_FontStyle *style)
+{
+    if (!words->node->value_disabled || words->node->disabled)
+        return label;
+    *style = UI_FONT_STYLE_NORMAL;
+    MoTechColor color = state_tint(paint, words->glass ? MWUI_COLOR_GLASS_TEXT_DISABLED : MWUI_COLOR_ROW_DISABLED);
+    color.a = blend_alpha(color.a, words->node);
+    return color;
+}
+
+/**
  * Draws the words of one row.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for a text key with no words
  * @param paint the paint
@@ -3485,10 +3503,12 @@ static int draw_row_words(const Paint *paint, const MoTechRendererApi *r, const 
     const MoTechColor color = words_color(paint, box, words.glass, &style);
     const RowLine label = {words.label, label_box(&words, scale), label_align(&words)};
     const RowLine value = {words.value, value_box(&words, scale), UI_TEXT_RIGHT};
+    UI_FontStyle value_style = style;
+    const MoTechColor greyed = value_color(paint, &words, color, &value_style);
     status = draw_line(paint, r, &words, &label, style, color, held);
     if (status == MOTECH_OK)
         status = words.meter ? draw_level_words(paint, r, box, words.value)
-                             : draw_line(paint, r, &words, &value, style, color, held);
+                             : draw_line(paint, r, &words, &value, value_style, greyed, held);
     return status;
 }
 

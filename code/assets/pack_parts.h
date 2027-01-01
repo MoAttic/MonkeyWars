@@ -26,7 +26,7 @@ typedef enum Pack_Part {
 
 /** Rage Wars among the content packs. It is the game itself, so it is no additive pack and is always on. */
 #define PACK_RAGE_WARS_ID COM_GAME_RAGEWARS
-#define PACK_RAGE_WARS_TITLE "Rage Wars"
+#define PACK_RAGE_WARS_TITLE "Turok Rage Wars"
 
 /** What the cartridge holds. Two of its character ids, 15 and 16, have no row in the roster. */
 enum {

@@ -191,9 +191,9 @@ static void selector_turns_the_tabs(void)
         UI_ScreenReset();
         TEST_CHECK(UI_ScreenOpen(CONTENT_SCREEN_OWNER) == MOTECH_OK && shows("CONTENT PACKS") && shows("GO BACK"));
         TEST_CHECK(shows("ADD CONTENT"));
-        TEST_CHECK(shows("RAGE WARS") && !shows("REFRESH") && !shows("THE NETHERSCAPE:") && !shows("THE NETHERSCAPE"));
+        TEST_CHECK(shows("TUROK RAGE WARS") && !shows("REFRESH") && !shows("THE NETHERSCAPE:") && !shows("THE NETHERSCAPE"));
         if (tab)
-            TEST_CHECK(act(MWUI_ACT_ADJUST, CONTENT_ROW_TAB, -1) == MOTECH_OK && !shows("RAGE WARS") && !shows("ADD CONTENT"));
+            TEST_CHECK(act(MWUI_ACT_ADJUST, CONTENT_ROW_TAB, -1) == MOTECH_OK && !shows("TUROK RAGE WARS") && !shows("ADD CONTENT"));
         heights[tab] = page_height();
         TEST_CHECK(focus() == CONTENT_ROW_TAB && press(CONTENT_ROW_BACK) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == -1);
     }
@@ -469,7 +469,7 @@ static void full_pak_fits(void)
     TEST_CHECK(press(CONTENT_ROW_PROFILE + PAK_PLAYERS - 1) == MOTECH_OK && shows("PWWWWWW") && shows("RENAME"));
     TEST_CHECK(press(CONTENT_ROW_BACK) == MOTECH_OK && focus() == CONTENT_ROW_PROFILE + PAK_PLAYERS - 1);
     s_packs = 24;
-    TEST_CHECK(turn(CONTENT_ROW_TAB, 1) == MOTECH_OK && shows("RAGE WARS") && full <= page_height());
+    TEST_CHECK(turn(CONTENT_ROW_TAB, 1) == MOTECH_OK && shows("TUROK RAGE WARS") && full <= page_height());
     s_packs = 1;
 }
 

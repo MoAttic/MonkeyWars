@@ -92,6 +92,21 @@ static inline size_t Com_Utf8Fit(const char *text, size_t most)
 }
 
 /**
+ * Takes every colon out of a text and leaves one space where two or more then meet.
+ * @param text The text, changed in place.
+ */
+static inline void Com_Utf8Uncolon(char *text)
+{
+    char *to = text;
+    for (const char *from = text; *from != '\0'; ++from) {
+        const bool doubled = *from == ' ' && to != text && to[-1] == ' ';
+        if (*from != ':' && !doubled)
+            *to++ = *from;
+    }
+    *to = '\0';
+}
+
+/**
  * Turns the text of somebody else into a caption: the small letters of ASCII into capitals and each control character into a
  * question mark, since one of them marks a keycap. Every other character stays as it is.
  * @param text The text, changed in place.

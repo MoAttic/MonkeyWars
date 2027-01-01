@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Content Packs tab of Content Options rebuilds with the rows of the packs that were added. RAGE WARS comes first, opens
- * and never turns. The cursor stays on it though the list under it grows, and on a pack that is turned. It passes a greyed
+/* The Content Packs tab of Content Options rebuilds with the rows of the packs that were added. TUROK RAGE WARS comes first, locked
+ * ON: it opens and never turns. No caption has a colon. The cursor stays on it though the list under it grows, and on a pack that is turned. It passes a greyed
  * pack. ADD CONTENT follows the packs, opens also while a match holds them, and never turns. A focus of 0 or of a row the page does
  * not have starts on the selector of the tabs. */
 #include <stdio.h>
@@ -61,9 +61,12 @@ void G_MenuClosed(int owner) {
     (void)owner;
 }
 
+static const char *g_title = "Pack";
+static const char *g_id = "custom";
+
 static bool entry(void *ctx, size_t index, ExpansionsEntry *out) {
     (void)ctx;
-    *out = (ExpansionsEntry){.title = "Pack", .on = (g_off >> index & 1u) == 0, .fixed = g_fixed};
+    *out = (ExpansionsEntry){.id = g_id, .title = g_title, .on = (g_off >> index & 1u) == 0, .fixed = g_fixed};
     return index < (size_t)g_packs;
 }
 
@@ -131,6 +134,55 @@ static void check_rage_wars_keeps_focus(void) {
     Test_Check(focus() == ROW_BACK, "and then BACK");
     Test_Check(UI_ScreenRefresh(CONTENT_SCREEN_OWNER) == MOTECH_OK && focus() == ROW_BACK,
                "a rebuild keeps BACK");
+}
+
+static const char *caption(const char *key) {
+    return key[0] == MWUI_LITERAL_PREFIX ? key + 1 : Expansions_Words(key);
+}
+
+/* Builds the tab alone over one pack of a title and gives the caption of its row. */
+static const char *pack_caption(const char *title) {
+    static MwuiNode out[3];
+    int lines = 0;
+    g_title = title;
+    g_packs = 1;
+    Test_Check(Expansions_Rows(out, &lines) == 3, "the tab has Rage Wars, the list and ADD CONTENT");
+    g_title = "Pack";
+    for (int i = 0; i < 3; ++i) {
+        const MwuiNode *node = out[i].child_count ? out[i].children : &out[i];
+        Test_Check(strchr(caption(node->text_key), ':') == nullptr, "no caption has a colon");
+    }
+    return caption(out[1].children[0].text_key);
+}
+
+static void check_captions(void) {
+    Test_Check(strcmp(pack_caption("Turok: Dinosaur Hunter"), "TUROK DINOSAUR HUNTER") == 0, "a colon of a title goes");
+    Test_Check(strcmp(pack_caption("One : Two::"), "ONE TWO") == 0, "and leaves no doubled space");
+    Test_Check(strcmp(pack_caption("Turok 2"), "TUROK 2") == 0, "a title with none stays");
+    static const char *const games[][3] = {{"turok1", "Turok: Dinosaur Hunter", "TUROK 1"},
+                                           {"turok2", "Turok 2: Seeds of Evil", "TUROK 2"},
+                                           {"turok3", "Turok 3: Shadow of Oblivion", "TUROK 3"}};
+    for (size_t i = 0; i < sizeof games / sizeof games[0]; ++i) {
+        g_id = games[i][0];
+        Test_Check(strcmp(pack_caption(games[i][1]), games[i][2]) == 0, "a game takes the title of its row of the table");
+    }
+    g_id = "custom";
+
+    MwuiNode out[3];
+    int lines = 0;
+    (void)Expansions_Rows(out, &lines);
+    Test_Check(out[0].id == ROW_RAGE_WARS && out[0].kind == MWUI_CHOICE && out[0].leads == 1 && !out[0].disabled,
+               "Rage Wars is a live choice that a press accepts");
+    Test_Check(strcmp(caption(out[0].text_key), "TUROK RAGE WARS") == 0 && strcmp(caption(out[0].value_key), "ON") == 0 &&
+                   out[0].value_disabled == 1,
+               "it reads ON, greyed");
+    g_visits = 0;
+    g_off = 0;
+    const MwuiAction turned = {.kind = MWUI_ACT_ADJUST, .id = ROW_RAGE_WARS, .delta = 1};
+    Test_Check(!Expansions_Act(&turned) && g_off == 0u && g_visits == 0, "a turn of it does nothing");
+    const MwuiAction pressed = {.kind = MWUI_ACT_ACTIVATE, .id = ROW_RAGE_WARS};
+    (void)Expansions_Act(&pressed);
+    Test_Check(g_visits == 1, "a press opens it");
 }
 
 static void check_pack_rows_turn(void) {
@@ -285,6 +337,7 @@ int main(void) {
     Expansions_Bind(&k_hooks);
     UI_ScreensContent();
 
+    check_captions();
     check_rage_wars_keeps_focus();
     check_pack_rows_turn();
     check_fixed_rows_take_no_focus();

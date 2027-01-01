@@ -4523,6 +4523,50 @@ static void check_level_in_bar(const UI_Assets *assets, const MoTechRendererApi 
     UI_SceneClearAll();
 }
 
+static const char *choice_words(void *user, const char *key)
+{
+    (void)user;
+    return strcmp(key, "val") == 0 ? "ON" : "WARS";
+}
+
+/**
+ * Checks that a greyed value of a live row is drawn in the disabled color, on glass and on a skinned panel, while its label keeps the
+ * color of the row, with the cursor on the row and off it.
+ * @param assets the assets
+ * @param api the renderer
+ * @param theme the theme
+ */
+static void check_value_disabled(const UI_Assets *assets, const MoTechRendererApi *api, const MwuiTheme *theme)
+{
+    enum { VALUE_GLYPHS = 2 };
+    static const MwuiNode rows[2][2] = {
+        {{.kind = MWUI_CHOICE, .id = 3, .text_key = "title", .value_key = "val"}, {.kind = MWUI_BUTTON, .id = 4, .text_key = "back"}},
+        {{.kind = MWUI_CHOICE, .id = 3, .text_key = "title", .value_key = "val", .value_disabled = 1},
+         {.kind = MWUI_BUTTON, .id = 4, .text_key = "back"}}};
+    static const MwuiNode roots[2][2] = {
+        {{.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, MWUI_CHILDREN(rows[0])},
+         {.kind = MWUI_PANEL, .min_w = MWUI_SUBPAGE_W, MWUI_CHILDREN(rows[1])}},
+        {{.kind = MWUI_PANEL, .min_w = 200, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(rows[0])},
+         {.kind = MWUI_PANEL, .min_w = 200, .skin = MWUI_SKIN_SIDEBAR, MWUI_CHILDREN(rows[1])}}};
+    static const MwuiColor disabled[2] = {MWUI_COLOR_GLASS_TEXT_DISABLED, MWUI_COLOR_ROW_DISABLED};
+    for (int k = 0; k < 8; ++k) {
+        const int skinned = k / 4, grey = k / 2 % 2, focus = k % 2 ? 3 : 4;
+        const UI_Scene scene = {.root = &roots[skinned][grey], .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                .design_h = theme->design_h, .focus_id = focus, .text = choice_words};
+        Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page with a choice sets");
+        reset(-1);
+        Test_Check(UI_SceneEmit(assets, api, 1920.0f, 1080.0f) == MOTECH_OK && rec.count <= MAX_DRAWS, "the page draws");
+        const uint32_t argb = theme->color[disabled[skinned]];
+        const uint8_t want[4] = {(uint8_t)(argb >> 16U), (uint8_t)(argb >> 8U), (uint8_t)argb, (uint8_t)(argb >> 24U)};
+        /* Glass words come from the ink font and the others from the menu font, so any textured draw in the color counts. */
+        int greyed = 0;
+        for (int i = 0; i < rec.count; ++i)
+            greyed += rec.log[i].pixels && memcmp(rec.log[i].color, want, sizeof want) == 0;
+        Test_Check(greyed == (grey ? VALUE_GLYPHS : 0), "only a greyed value takes the disabled color");
+    }
+    UI_SceneClearAll();
+}
+
 /**
  * Runs the scene checks through a recording renderer table.
  * @return MOTECH_OK or a negative MoTechStatus
@@ -4572,6 +4616,7 @@ int main(void)
     const MoTechRendererApi api = api_of();
     check_level_in_bar(assets, &api, theme);
     check_bar_look(assets, &api, theme);
+    check_value_disabled(assets, &api, theme);
     static const MwuiNode rows[] = {
         {.kind = MWUI_LABEL, .text_key = "title"},
         {.kind = MWUI_SLIDER, .id = 3, .text_key = "title", .value_key = "val"},

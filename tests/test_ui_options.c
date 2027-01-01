@@ -431,7 +431,7 @@ static void check_picture(MoTechCvarRegistry *cvars) {
         {"N64 SCREEN BLUR:", "r_renderScaleSmooth", 2, 2, {"0", "1"}, {"OFF", "ON"}},
         {"GRAPHICS API:", SYS_CVAR_RENDERER, 0, 4, {"auto", "vulkan", "opengl", "software"},
          {"SYSTEM DEFAULT", "VULKAN DEFAULT", "OPENGL", "SOFTWARE"}},
-        {"OLED CARE:", "r_oledCare", 0, 3, {"0", "1", "2"}, {"OFF", "GENTLE", "STRONG"}},
+        {"OLED CARE:", "r_oledCare", 1, 3, {"0", "1", "2"}, {"OFF", "GENTLE", "STRONG"}},
         {"ASPECT RATIO:", SYS_CVAR_ASPECT_RATIO, 0, 5, {"0", "1", "2", "3", "4"},
          {"NATIVE", "4:3 (N64)", "16:9", "16:10", "21:9"}},
     };

@@ -216,7 +216,6 @@ static const OptRow k_video_rows[] = {
     SEC_OUTPUT(0, OPT_ROW_SYNC, "VERTICAL SYNC:", SYS_CVAR_VSYNC),
     SEC_OUTPUT(0, OPT_ROW_MONITOR, "DISPLAY:", SYS_CVAR_DISPLAY),
     SEC_CHOICE_TEXT(0, "GRAPHICS API:", SYS_CVAR_RENDERER, k_renderer, k_renderer_values),
-    SEC_CHOICE(0, "OLED CARE:", "r_oledCare", k_oled_care),
     /* Tab 1: GRAPHICS */
     SEC_RANGE(1, ROM(ROM_TEXT_BRIGHTNESS), "r_brightness", 0, 100, 5, true),
     SEC_CHOICE(1, "DYNAMIC LIGHTING:", "r_levelDynamicLighting", k_lighting),
@@ -226,6 +225,7 @@ static const OptRow k_video_rows[] = {
     SEC_NEEDS(1, OPT_NEEDS_LIGHTING, "SHADOW DETAIL:", "r_shadowQuality", k_shadow, nullptr),
     SEC_CHOICE(1, "FOG:", "r_fog", k_fog),
     SEC_CHOICE(1, "PARTICLES:", "r_particles", k_particles),
+    SEC_CHOICE(1, "OLED CARE:", "r_oledCare", k_oled_care),
     /* Tab 2: DETAIL */
     SEC_CHOICE(2, "MODEL DETAIL:", "g_weaponModels", k_weapons),
     SEC_OUTPUT(2, OPT_ROW_ANTIALIAS, "ANTIALIASING:", "r_aaMethod"),

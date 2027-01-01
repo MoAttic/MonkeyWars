@@ -79,6 +79,17 @@ static int watched_replay(void *self, const MoTechGpuList *list) {
 }
 
 /**
+ * Ends a capture, whose status the show returns too.
+ *
+ * @param user Unused.
+ * @param status Unused.
+ */
+static void captured(void *user, int status) {
+    (void)user;
+    (void)status;
+}
+
+/**
  * Runs a show with a capture of the whole output.
  *
  * @param self The device.
@@ -91,7 +102,8 @@ static int watched_show(void *self, const MoTechGpuShow *show) {
     last_show = *show;
     const MoTechGpuReadback capture = {.rect = {0, 0, output_w, output_h},
                                        .pixels = shot,
-                                       .pixel_count = (size_t)output_w * (size_t)output_h};
+                                       .pixel_count = (size_t)output_w * (size_t)output_h,
+                                       .done = captured};
     MoTechGpuShow shown = *show;
     shown.capture = &capture;
     return motech_gpu_soft_api(soft)->show(self, &shown);

@@ -559,6 +559,12 @@ static struct {
 const MoTechGpuApi *real_presenter(const void *device) __asm__("__real_" SMP_TEST_PRESENTER);
 const MoTechGpuApi *wrap_presenter(const void *device) __asm__("__wrap_" SMP_TEST_PRESENTER);
 
+/** Ends a capture, whose status the show returns too. */
+static void captured(void *user, int status) {
+    (void)user;
+    (void)status;
+}
+
 static int watched_show(void *self, const MoTechGpuShow *show) {
     Test_Check(SDL_GetCurrentThreadID() == watch.window_thread, "every show runs on the thread of the window");
     ++watch.shows;
@@ -566,7 +572,8 @@ static int watched_show(void *self, const MoTechGpuShow *show) {
         return watch.show(self, show);
     const MoTechGpuReadback capture = {.rect = {0, 0, watch.width, watch.height},
                                        .pixels = watch.pixels,
-                                       .pixel_count = (size_t)watch.width * (size_t)watch.height};
+                                       .pixel_count = (size_t)watch.width * (size_t)watch.height,
+                                       .done = captured};
     MoTechGpuShow shown = *show;
     shown.capture = &capture;
     shown.linear = 0; /* one pixel of the picture for each of the output, so the test can name it */

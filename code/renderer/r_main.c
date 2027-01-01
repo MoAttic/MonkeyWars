@@ -458,9 +458,7 @@ static bool light_values_ok(const R_LightSet *set) {
         return false;
     if (!finite_array(set->rig_rim_direction, 3) || !finite_array(set->rig_fog_color, 3))
         return false;
-    if (!isfinite(set->rig_ceiling) || !isfinite(set->exposure) || !isfinite(set->bake_scale))
-        return false;
-    return isfinite(set->rig_fog_near) && isfinite(set->rig_fog_far);
+    return isfinite(set->rig_ceiling) && isfinite(set->exposure) && isfinite(set->bake_scale);
 }
 
 /* A preview that shades itself names a light row of its own, after the lights of the frame. */

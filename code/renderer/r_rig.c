@@ -99,14 +99,3 @@ void R_RigBalance(R_Rig *rig) {
         light->intensity *= 1.0f + (DIFFUSED - 1.0f) * overcast;
     }
 }
-
-bool R_RigFog(float *near_at, float *far_at) {
-    pthread_mutex_lock(&s_lock);
-    const bool present = s_present;
-    if (present) {
-        *near_at = s_rig.fog_near;
-        *far_at = s_rig.fog_far;
-    }
-    pthread_mutex_unlock(&s_lock);
-    return present;
-}

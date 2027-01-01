@@ -808,7 +808,7 @@ int main(int argc, char **argv) {
         const R_LightSet shaded = {.lights = &row, .light_count = 1, .world_light_count = 1, .tiles = plan.tiles,
                                    .tile_count = plan.tile_count, .atlas_side = shadow_rows[i].atlas, .rig_count = 1,
                                    .rig_sky = {0.2f, 0.2f, 0.2f}, .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f,
-                                   .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = shadow_rows[i].rig,
+                                   .rig_on = shadow_rows[i].rig,
                                    .shadow_quality = shadow_rows[i].tier};
         R_BuildSetLights(&build, &shaded);
         rig_marks.on = shadow_rows[i].rig;
@@ -859,7 +859,7 @@ int main(int argc, char **argv) {
             const R_LightSet pair = {.lights = rows, .light_count = 2, .world_light_count = 2, .tiles = plan.tiles,
                                      .tile_count = plan.tile_count, .atlas_side = 2048, .rig_count = 2,
                                      .rig_sky = {0.2f, 0.2f, 0.2f}, .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f,
-                                     .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true,
+                                     .rig_on = true,
                                      .shadow_quality = R_SHADOW_HIGH};
             R_BuildSetLights(&build, &pair);
             rig_marks.on = rig_marks.casts = true;
@@ -949,7 +949,7 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i < sizeof near_rows / sizeof near_rows[0]; ++i) {
         const R_LightSet room = {.lights = near_rows[i].close ? &flash : &lamp, .light_count = 1, .world_light_count = 1,
                                  .rig_count = near_rows[i].level ? 1 : 0, .camera = {-49.6f, 0.0f, 300.0f}, .rig_ceiling = 1.0f,
-                                 .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true};
+                                 .rig_on = true};
         R_BuildSetLights(&build, &room);
         rig_marks.on = true;
         rig_marks.self_lit = false;
@@ -981,7 +981,7 @@ int main(int argc, char **argv) {
         {{0.0f, 0.0f, 0.0f}, {-49.6f, 0.0f, 300.0f}, 0.4f, false, true, {34, 34, 34}, "it takes half of a light beside it"},
         {{0.0f, 0.0f, 0.0f}, {-49.6f, 0.0f, 300.0f}, 0.4f, true, false, {20, 20, 20}, "so it does under a light profile"}};
     for (size_t i = 0; i < sizeof pickup_rows / sizeof pickup_rows[0]; ++i) {
-        R_LightSet corner = {.rig_ceiling = 1.0f, .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true,
+        R_LightSet corner = {.rig_ceiling = 1.0f, .rig_on = true,
                              .linear = pickup_rows[i].linear, .exposure = 1.0f, .bake_scale = 1.0f};
         const float paint[4] = {pickup_rows[i].paint, pickup_rows[i].paint, pickup_rows[i].paint, 1.0f};
         make_quad(&skin, -0.9f, -0.5f, -0.1f, 0.5f, 0.0f, paint);
@@ -1055,8 +1055,7 @@ int main(int argc, char **argv) {
                                     .outer_cosine = -2.0f};
     const R_LightSet sunny = {.lights = &low_sun, .light_count = 1, .world_light_count = 1, .rig_count = 1,
                               .camera = {-49.6f, 0.0f, 300.0f}, .rig_sky = {0.2f, 0.2f, 0.2f},
-                              .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f, .rig_fog_near = 100000.0f,
-                              .rig_fog_far = 200000.0f, .rig_on = true};
+                              .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f, .rig_on = true};
     R_BuildSetLights(&build, &sunny);
     make_quad(&skin, -0.9f, -0.4f, -0.1f, 0.4f, 0.0f, grey);
     map_marks.relief = false;
@@ -1141,7 +1140,7 @@ int main(int argc, char **argv) {
     const R_LightSet weapon_rig = {.lights = &sun, .light_count = 1, .world_light_count = 1, .rig_count = 1,
                                    .camera = {-49.6f, 0.0f, 100.0f}, .rig_sky = {0.2f, 0.2f, 0.2f},
                                    .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f,
-                                   .rig_fog_near = 100000.0f, .rig_fog_far = 200000.0f, .rig_on = true};
+                                   .rig_on = true};
     R_BuildSetLights(&build, &weapon_rig);
     rig_marks.on = true;
     rig_marks.self_lit = false;
@@ -1178,8 +1177,7 @@ int main(int argc, char **argv) {
     make_quad(&dark_world, 0.1f, -0.5f, 0.9f, 0.5f, 0.0f, second_place);
     lit_draw.material = plain_draw.material = liquid;
     lit_draw.weapon_pass = false;
-    const R_LightSet baked_room = {.camera = {-49.6f, 0.0f, 300.0f}, .rig_ceiling = 1.0f, .rig_fog_near = 100000.0f,
-                                   .rig_fog_far = 200000.0f, .rig_on = true, .linear = true, .exposure = 1.0f,
+    const R_LightSet baked_room = {.camera = {-49.6f, 0.0f, 300.0f}, .rig_ceiling = 1.0f, .rig_on = true, .linear = true, .exposure = 1.0f,
                                    .bake_scale = 1.0f, .bake_light = bake_image, .bake_visibility = bake_image};
     R_BuildSetLights(&build, &baked_room);
     rig_marks.on = rig_marks.baked = true;

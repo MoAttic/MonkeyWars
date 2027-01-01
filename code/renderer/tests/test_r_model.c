@@ -3153,8 +3153,7 @@ static void test_level_rig(void) {
             Test_Check(near(lamp->inverse_range, 0.005f) && near(lamp->position[2], 3.0f) &&
                            near(lamp->outer_cosine, -2.0f),
                        "a point light is placed and is no spot");
-            Test_Check(near(world->lights->rig_sky[1], 0.25f) && near(world->lights->rig_fog_far, 90.0f),
-                       "the ambient and the fog travel with the pass");
+            Test_Check(near(world->lights->rig_sky[1], 0.25f), "the ambient travels with the pass");
         }
         R_FramePacketFree(&packet);
     }

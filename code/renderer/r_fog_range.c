@@ -4,7 +4,6 @@
 #include "renderer/r_fog_range.h"
 
 #include "renderer/r_public.h"
-#include "renderer/r_rig.h"
 
 #include <math.h>
 
@@ -53,9 +52,6 @@ float R_FogVisibleRange(float fog_start, float near_clip, float far_clip) {
     if (!fog.enabled)
         return INFINITY;
     const float share = fog.mode == R_FOG_ENHANCED ? ENHANCED_HIDDEN_SHARE : HIDDEN_SHARE;
-    const float cartridge = fminf(far_clip, depth_distance(range_end(fog_start, 1.0f, share), near_clip, far_clip));
-    float level_near = 0.0f, level_far = 0.0f;
-    const bool level = R_RigFog(&level_near, &level_far) && level_far > level_near;
-    return level ? fminf(cartridge, range_end(level_near, level_far, share)) : cartridge;
+    return fminf(far_clip, depth_distance(range_end(fog_start, 1.0f, share), near_clip, far_clip));
 }
 /* NOLINTEND(bugprone-easily-swappable-parameters) */

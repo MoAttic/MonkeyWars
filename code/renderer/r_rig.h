@@ -75,8 +75,6 @@ bool R_RigSnapshot(R_Rig *out);
 void R_RigBalance(R_Rig *rig);
 /* How overcast the sky of a rig is, 0 for a clear, coloured or black one to 1. */
 float R_RigOvercast(const R_Rig *rig);
-/* Copy the fog range of the level on screen. False when it has no rig. */
-bool R_RigFog(float *near_at, float *far_at);
 
 #ifdef __cplusplus
 }

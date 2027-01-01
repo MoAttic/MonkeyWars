@@ -99,13 +99,12 @@ In a level with a light profile, shots lift the light of the room on the weapon 
   `r_soft.h`.
 - The fog level (`r_fog`, Volumetric by default) reaches the renderer through `R_FogSetLevel` before the first
   frame of the game. Until then it is Off. Every pass takes its fog from `R_FogResolve`. Off draws no
-  fog, Original draws linear fog, and Volumetric draws exponential fog in view distance that thins with height. Volumetric is
-  half full where the level's linear fog is half full. `R_FogResolve` never changes the fog colour or mix.
+  fog, Original draws linear fog, and Enhanced draws the same span with softened edges. `R_FogResolve` never changes the
+  fog colour or mix. A level whose cartridge fog flag is clear draws no fog at any setting.
 - `R_FogVisibleRange` (`r_fog_range.h`) gives the distance at which the fog of the `r_fog` level hides a surface, never past
-  the far plane. The sight of the bots ends there (`code/game/include/AI/NAV/SIGHT.H`), so it never reads the lighting mode:
-  where Authentic and Dynamic draw other fog, the nearer end counts.
-- Both lighting modes follow `r_fog` (`Sys_GpuFogUniforms`). Under Authentic, Original is the cartridge's fog above. Under
-  the level rig of Dynamic, the colour and the Original range are those of the level's atmosphere, by view distance.
+  the far plane. The sight of the bots ends there (`code/game/include/AI/NAV/SIGHT.H`), and it never reads the lighting mode.
+- Both lighting modes follow `r_fog` (`Sys_GpuFogUniforms`) over one range, the cartridge's fog above. Under the level rig
+  of Dynamic, the colour is that of the level's atmosphere, dimmed to the light around the camera on a baked level.
 - FXAA (`r_aaMethod fxaa`) draws the world into its own target and smooths its edges in the composite pass, so the HUD and the
   menus stay sharp.
 - The MoTech GPU device shows the finished picture in the window (`code/sys/sys_video_show.h`). The game lends it the texture

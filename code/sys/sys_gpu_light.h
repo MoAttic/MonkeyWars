@@ -64,10 +64,9 @@ static inline float Sys_GpuCameraFog(const R_Pass *pass) {
 
 /**
  * Writes the distance fog of one pass into the material block: parameters.zw, then the colour and the mode in fog_color.
- * The r_fog level is in pass->fog already, so both lighting modes follow it. A pass under the level rig takes the fog of
- * the level: its colour, and its near and far view distances. A level without an atmosphere has none.
- * The modes are 0 none, 1 linear in depth, 2 vertex factor, 3 enhanced in view distance, 4 linear in view distance,
- * and 5 enhanced in depth.
+ * The r_fog level is in pass->fog already, so both lighting modes follow it, over the same range. A pass under the level
+ * rig takes the colour of the level's atmosphere.
+ * The modes are 0 none, 1 linear in depth, 2 vertex factor and 3 enhanced in depth.
  * @param out The block, SYS_MATERIAL_FLOATS floats.
  * @param pass The pass.
  * @param set Light set of the pass, or NULL when it is not lit.
@@ -75,21 +74,14 @@ static inline float Sys_GpuCameraFog(const R_Pass *pass) {
 static inline void Sys_GpuFogUniforms(float *out, const R_Pass *pass, const R_LightSet *set) {
     const bool rig = set && pass->rig;
     float mode = 0.0f;
-    float near_at = pass->fog.near_plane, far_at = pass->fog.far_plane;
-    const bool has_range = !rig || set->rig_fog_far > set->rig_fog_near;
-    if (pass->fog.enabled && has_range) {
-        if (pass->fog.mode == R_FOG_VERTEX_FACTOR) {
+    if (pass->fog.enabled) {
+        if (pass->fog.mode == R_FOG_VERTEX_FACTOR)
             mode = 2.0f;
-        } else if (rig) {
-            mode = pass->fog.mode == R_FOG_ENHANCED ? 3.0f : 4.0f;
-            near_at = set->rig_fog_near;
-            far_at = set->rig_fog_far;
-        } else {
-            mode = pass->fog.mode == R_FOG_ENHANCED ? 5.0f : 1.0f;
-        }
+        else
+            mode = pass->fog.mode == R_FOG_ENHANCED ? 3.0f : 1.0f;
     }
-    out[2] = near_at;
-    out[3] = far_at;
+    out[2] = pass->fog.near_plane;
+    out[3] = pass->fog.far_plane;
     memcpy(out + 4, rig ? set->rig_fog_color : pass->fog.color, 3 * sizeof *out);
     out[7] = mode;
 }

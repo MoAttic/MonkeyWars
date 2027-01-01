@@ -808,11 +808,9 @@ void main() {
         if (RW_STATE_FOG > 1.5 && RW_STATE_FOG < 2.5) {
             factor = clamp(vertex_fog, 0.0, 1.0);
         } else {
-            /* Mode 1: linear depth. Mode 3: enhanced distance. Mode 4: linear distance. Mode 5: enhanced depth. */
-            bool by_distance = RW_STATE_FOG > 2.5 && RW_STATE_FOG < 4.5;
-            bool enhanced = RW_STATE_FOG > 4.5 || (RW_STATE_FOG > 2.5 && RW_STATE_FOG < 3.5);
-            factor = enhanced ? fog_enhanced(vertex_clip, material.parameters.z, material.parameters.w, by_distance)
-                              : fog_linear(vertex_clip, material.parameters.z, material.parameters.w, by_distance);
+            /* Mode 1: linear depth. Mode 3: enhanced depth. */
+            factor = RW_STATE_FOG > 2.5 ? fog_enhanced(vertex_clip, material.parameters.z, material.parameters.w)
+                                        : fog_linear(vertex_clip, material.parameters.z, material.parameters.w);
         }
         if (RW_STATE_FOG_MIX > 1.5)
             shaded.a *= 1.0 - factor;

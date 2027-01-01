@@ -1730,8 +1730,6 @@ static size_t level_lights_fill(void) {
     /* The fog of the level stays that of its atmosphere. A level without one has none. */
     R_Rig rig;
     if (R_RigSnapshot(&rig)) {
-        set->rig_fog_near = rig.fog_near;
-        set->rig_fog_far = rig.fog_far;
         memcpy(set->rig_fog_color, rig.fog_color, sizeof set->rig_fog_color);
     }
     memcpy(frame_lights.fog, set->rig_fog_color, sizeof frame_lights.fog);
@@ -1755,8 +1753,6 @@ static size_t rig_lights_fill(bool bump) {
     set->rig_on = true;
     set->rig_ceiling = R_RIG_CEILING;
     set->rig_bump = bump;
-    set->rig_fog_near = rig.fog_near;
-    set->rig_fog_far = rig.fog_far;
     memcpy(set->rig_sky, rig.ambient, sizeof set->rig_sky);
     memcpy(set->rig_ground, rig.ambient, sizeof set->rig_ground);
     memcpy(set->rig_fog_color, rig.fog_color, sizeof set->rig_fog_color);

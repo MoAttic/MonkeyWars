@@ -17,8 +17,8 @@ typedef struct vec4 {
 #define max(a, b) fmaxf((float)(a), (float)(b))
 #define clamp(value, low, high) fminf(fmaxf((float)(value), (float)(low)), (float)(high))
 vec2 fog_clip(vec4 clip);
-float fog_linear(vec2 clip, float near_at, float far_at, bool by_distance);
-float fog_enhanced(vec2 clip, float near_at, float far_at, bool by_distance);
+float fog_linear(vec2 clip, float near_at, float far_at);
+float fog_enhanced(vec2 clip, float near_at, float far_at);
 #include "sys/shaders/fog_depth.glsl"
 
 static constexpr float NEAR_AT = 16.0f;
@@ -54,33 +54,30 @@ int main(void) {
     for (size_t b = 0; b < sizeof behind / sizeof *behind; ++b)
         for (size_t s = 0; s < sizeof seen / sizeof *seen; ++s) {
             const vec2 at = fragment(behind[b], FAR_AT, seen[s]);
-            const float along = fminf(fmaxf((seen[s] - 500.0f) / 2000.0f, 0.0f), 1.0f);
-            Test_Check(same(fog_linear(at, FOG_START, 1.0f, false), wanted(seen[s])),
+            Test_Check(same(fog_linear(at, FOG_START, 1.0f), wanted(seen[s])),
                        "the depth fog of a point is the same on every triangle that holds it");
-            Test_Check(same(fog_linear(at, 500.0f, 2500.0f, true), along),
-                       "the distance fog of a point is the same on every triangle that holds it");
         }
-    Test_Check(fog_linear(fragment(-6000.0f, FAR_AT, 60.0f), FOG_START, 1.0f, false) < 1e-3f,
+    Test_Check(fog_linear(fragment(-6000.0f, FAR_AT, 60.0f), FOG_START, 1.0f) < 1e-3f,
                "no fog underfoot");
-    Test_Check(fog_linear(fragment(-6000.0f, FAR_AT, 2999.0f), FOG_START, 1.0f, false) > 0.99f,
+    Test_Check(fog_linear(fragment(-6000.0f, FAR_AT, 2999.0f), FOG_START, 1.0f) > 0.99f,
                "full fog at the far plane");
 
     /* Range-matched enhanced haze: clear foreground at/before near, 0.5 at midpoint, full 1.0 at/past far, softened edges. */
-    Test_Check(fog_enhanced(fragment(-6000.0f, FAR_AT, 500.0f), 500.0f, 2500.0f, true) == 0.0f,
+    Test_Check(fog_enhanced(vec2(500.0f, 1.0f), 500.0f, 2500.0f) == 0.0f,
                "enhanced haze keeps a clear foreground at near");
-    Test_Check(same(fog_enhanced(fragment(-6000.0f, FAR_AT, 2500.0f), 500.0f, 2500.0f, true), 1.0f) &&
-                   fog_enhanced(vec2(1.0f, 2500.0f), 500.0f, 2500.0f, true) == 1.0f,
+    Test_Check(same(fog_enhanced(vec2(2500.0f, 1.0f), 500.0f, 2500.0f), 1.0f) &&
+                   fog_enhanced(vec2(5000.0f, 2.0f), 500.0f, 2500.0f) == 1.0f,
                "enhanced haze reaches full opacity at the authentic far bound");
-    Test_Check(same(fog_enhanced(fragment(-6000.0f, FAR_AT, 1500.0f), 500.0f, 2500.0f, true), 0.5f),
+    Test_Check(same(fog_enhanced(vec2(1500.0f, 1.0f), 500.0f, 2500.0f), 0.5f),
                "enhanced haze matches original at the midpoint");
-    Test_Check(fog_enhanced(fragment(-6000.0f, FAR_AT, 800.0f), 500.0f, 2500.0f, true) <
-                   fog_linear(fragment(-6000.0f, FAR_AT, 800.0f), 500.0f, 2500.0f, true),
+    Test_Check(fog_enhanced(vec2(800.0f, 1.0f), 500.0f, 2500.0f) <
+                   fog_linear(vec2(800.0f, 1.0f), 500.0f, 2500.0f),
                "enhanced haze eases in more gently past near");
-    Test_Check(fog_enhanced(fragment(-6000.0f, FAR_AT, 2200.0f), 500.0f, 2500.0f, true) >
-                   fog_linear(fragment(-6000.0f, FAR_AT, 2200.0f), 500.0f, 2500.0f, true),
+    Test_Check(fog_enhanced(vec2(2200.0f, 1.0f), 500.0f, 2500.0f) >
+                   fog_linear(vec2(2200.0f, 1.0f), 500.0f, 2500.0f),
                "enhanced haze rounds smoothly into full fog before far");
-    Test_Check(fog_enhanced(fragment(-6000.0f, FAR_AT, 60.0f), FOG_START, 1.0f, false) == 0.0f &&
-                   fog_enhanced(fragment(-6000.0f, FAR_AT, 2999.0f), FOG_START, 1.0f, false) > 0.99f,
+    Test_Check(fog_enhanced(fragment(-6000.0f, FAR_AT, 60.0f), FOG_START, 1.0f) == 0.0f &&
+                   fog_enhanced(fragment(-6000.0f, FAR_AT, 2999.0f), FOG_START, 1.0f) > 0.99f,
                "enhanced depth mode keeps the same foreground and far endpoints");
     puts("test_fog_depth: PASS");
     return EXIT_SUCCESS;

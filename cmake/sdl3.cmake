@@ -49,6 +49,13 @@ if(NOT rage_sdl3_source_version STREQUAL rage_sdl3_version)
     message(FATAL_ERROR "SDL3 sources are ${rage_sdl3_source_version} but RAGE_SDL3_TAG is ${RAGE_SDL3_TAG}")
 endif()
 
+# The D3D12 backend writes a draw's descriptor tables past the end of its heap (cmake/sdl3_d3d12.cmake). The desktop
+# builds link the static SDL. Android has no D3D12.
+if(NOT ANDROID)
+    include("${CMAKE_CURRENT_LIST_DIR}/sdl3_d3d12.cmake")
+    rage_patch_sdl3_d3d12(TARGET SDL3-static SOURCE_DIR "${sdl3_SOURCE_DIR}" BINARY_DIR "${CMAKE_BINARY_DIR}/rage-sdl3")
+endif()
+
 # Shimmy guards SDL's Wayland keyboard enter lookup in the build tree (here when Shimmy is already loaded,
 # otherwise in cmake/install.cmake right after Shimmy is fetched).
 if(COMMAND shimmy_patch_sdl3_wayland)

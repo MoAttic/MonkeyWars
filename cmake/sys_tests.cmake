@@ -26,6 +26,16 @@ endfunction()
 
 rage_engine_test(sys_test_hooks code/sys/tests/test_sys_hooks.c)
 rage_engine_test(sys_test_display code/sys/tests/test_sys_display.c)
+# The D3D12 descriptor functions of SDL3 as cmake/sdl3_d3d12.cmake patched them, over a faked device.
+if(NOT RAGE_ANDROID)
+    add_executable(sys_test_gpu_d3d12_heap code/sys/tests/test_sys_gpu_d3d12_heap.c)
+    target_include_directories(sys_test_gpu_d3d12_heap PRIVATE "${CMAKE_BINARY_DIR}/rage-sdl3"
+        "${PROJECT_SOURCE_DIR}/tests")
+    rw_warnings(sys_test_gpu_d3d12_heap)
+    add_test(NAME sys_test_gpu_d3d12_heap COMMAND sys_test_gpu_d3d12_heap)
+    set_tests_properties(sys_test_gpu_d3d12_heap PROPERTIES LABELS unit TIMEOUT 10)
+endif()
+
 # Both run over a faked SDL, so no video, audio or input driver starts.
 function(rage_wrap_calls target)
     foreach(symbol IN LISTS ARGN)

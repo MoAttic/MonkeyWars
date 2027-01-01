@@ -13,6 +13,7 @@
 #include <stdint.h>
 #include <string.h>
 
+extern float g_frameElapsedTime;
 extern void Nav_UpdateComputerPlayerStatus(AiController *brain);
 
 enum : uint32_t { BUTTONS = 0xFFFFFu, TAPS = 0xFu, FIRE = 0x2000u };

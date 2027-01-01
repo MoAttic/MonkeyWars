@@ -2,7 +2,7 @@
 #include "COMMON/WORLD.H"
 #include "COMMON/SCENE_FRAME_AND_EFFECT_UPDATES.H"
 #include "ENGINE/SCENE/SCENE_REGISTERACTORINSCENELISTS.H"
-extern void Scene_SampleVolumeLighting(void *, int, void *, void *);
+#include "ENGINE/SCENE/SCENE_SAMPLEVOLUMELIGHTING.H"
 #include "include_asm.h"
 #include "COMMON/TRIPLE.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -165,8 +165,8 @@ static inline s32 worldHasLightVolumes(Shared_World *world) {
 }
 
 /* Lights a place, as of a fighter and the weapon in its hand, by every lamp that lights the walls and props there. Cells overlap, and
-   each lists the lamps of its own walls alone, so one cell never answers for a place. A world without lamps, and one with them
-   off (g_vertexLightingMode), gives the light of the level. */
+   each lists the lamps of its own walls alone, so one cell never answers for a place. A place the lamps leave at the floor, a
+   world without lamps and one with them off (g_vertexLightingMode) take the light of the level. */
 void Scene_SampleWorldLighting(Shared_World *world, CVector3 *position, Shared_ParticleLighting *out) {
     void *volumes[LIGHT_HIT_LIMIT];
     s32 count;
@@ -176,7 +176,7 @@ void Scene_SampleWorldLighting(Shared_World *world, CVector3 *position, Shared_P
         Bounds place = {.minX = position->x - PLACE_REACH, .minY = position->y - PLACE_REACH, .minZ = position->z - PLACE_REACH,
                         .maxX = position->x + PLACE_REACH, .maxY = position->y + PLACE_REACH, .maxZ = position->z + PLACE_REACH};
         Lighting_QueryWorldLightVolumes(&place, volumes, &count);
-        Scene_SampleVolumeLighting((void *)volumes, count, position, out);
+        Scene_SamplePlaceLighting((SceneLightVolume **)volumes, count, position, &g_playerModelLighting[0], out);
     }
 }
 

@@ -170,16 +170,12 @@ static void store_lighting(Shared_ParticleLighting *lighting, const LightSums *s
     lighting->direction[2] = directionByte(sums->direction.z);
 }
 
-void Scene_SampleVolumeLighting(SceneLightVolume **volumes, s32 count, CVector3 *position, Shared_ParticleLighting *lighting) {
+/* Adds up what the volumes give a position. */
+static LightSums sum_volumes(SceneLightVolume **volumes, s32 count, CVector3 *position) {
     /* The first 128 floats are weights; the remaining 384 hold XYZ directions. */
     f32 samples[512];
     LightSums sums = {0};
-    const f32 brightness = (f32)(u32)g_gameSettings.lightingGamma * 0.003921568859368563f;
 
-    if ((u32)g_gameSettings.flags & 0x4000u) {
-        black_lighting(lighting);
-        return;
-    }
     for (s32 i = 0; i < count; i++) {
         sample_volume(volumes[i], position, &samples[i], samples + 128 + (ptrdiff_t)i * 3, &sums);
     }
@@ -198,7 +194,57 @@ void Scene_SampleVolumeLighting(SceneLightVolume **volumes, s32 count, CVector3 
     if (sums.ambient.z < 0.0f) {
         sums.diffuse.z += sums.ambient.z;
     }
+    return sums;
+}
+
+/* Whether no channel rises above the floor that lit_level holds it to. */
+static bool at_floor(const LightSums *sums) {
+    const f32 levels[6] = {sums->ambient.x, sums->ambient.y, sums->ambient.z, sums->diffuse.x, sums->diffuse.y, sums->diffuse.z};
+
+    for (s32 i = 0; i < 6; i++) {
+        if (!(levels[i] <= 5.0f)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Stores the light of the level, brightened as the light of lamps is. */
+static void store_level_lighting(Shared_ParticleLighting *lighting, const Shared_ParticleLighting *level, f32 brightness) {
+    const LightSums sums = {
+        .ambient = {level->ambient[0], level->ambient[1], level->ambient[2]},
+        .diffuse = {level->diffuse[0], level->diffuse[1], level->diffuse[2]},
+    };
     store_lighting(lighting, &sums, brightness);
+    for (s32 i = 0; i < 3; i++) {
+        lighting->direction[i] = level->direction[i];
+    }
+}
+
+/* Stores what the volumes give a position, or the light of the level when one is given and they leave it at the floor. */
+static void light_position(SceneLightVolume **volumes, s32 count, CVector3 *position, const Shared_ParticleLighting *level,
+                           Shared_ParticleLighting *lighting) {
+    const f32 brightness = (f32)(u32)g_gameSettings.lightingGamma * 0.003921568859368563f;
+
+    if ((u32)g_gameSettings.flags & 0x4000u) {
+        black_lighting(lighting);
+        return;
+    }
+    const LightSums sums = sum_volumes(volumes, count, position);
+    if (level != NULL && at_floor(&sums)) {
+        store_level_lighting(lighting, level, brightness);
+    } else {
+        store_lighting(lighting, &sums, brightness);
+    }
+}
+
+void Scene_SampleVolumeLighting(SceneLightVolume **volumes, s32 count, CVector3 *position, Shared_ParticleLighting *lighting) {
+    light_position(volumes, count, position, NULL, lighting);
+}
+
+void Scene_SamplePlaceLighting(SceneLightVolume **volumes, s32 count, CVector3 *position, const Shared_ParticleLighting *level,
+                               Shared_ParticleLighting *lighting) {
+    light_position(volumes, count, position, level, lighting);
 }
 
 #include "COMMON/ITEMRECAT20V1.H"

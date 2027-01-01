@@ -50,7 +50,10 @@ the symbol is still in the source as shipped.
   in its hand took those of the first cell in the list, ten at most, so the weapon
   could be black between lit walls.
 - `Scene_SampleWorldLighting` now asks `Lighting_QueryWorldLightVolumes`, as the
-  walls do. A place that no lamp reaches is as dark as before.
+  walls do.
+- A fighter and its weapon are lit from one place. Where the lamps leave that place at
+  the floor of every channel, as where none reaches it, they were black while the walls
+  kept their own shading. Such a place now takes the light of the level.
 
 ## Fixed command table
 

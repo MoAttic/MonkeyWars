@@ -430,11 +430,30 @@ static void world_light(void) {
     const Shared_ParticleLighting shared = light_at(edge, 2);
     CHECK(!black(&shared) && same_light(&shared, &cornered));
 
-    /* A place that no lamp reaches stays as dark as on the console, outside every cell too. */
-    const Shared_ParticleLighting dark = light_at((CVector3){0.0f, 20.0f, 0.0f}, 2);
-    CHECK(dark.ambient[0] == 5 && dark.diffuse[0] == 5);
+    /* The weapon in a hand is lit from one place. Where the lamps leave it at the floor of each channel, as outside every
+     * lamp or every cell, or inside the box of a lamp whose shape misses it, it takes the light of the level. */
+    const Shared_ParticleLighting room = {.ambient = {57, 58, 59}, .diffuse = {201, 202, 203}, .direction = {4, 5, 6}};
+    g_playerModelLighting[0] = room;
+    sector_build(&home, 0, 1, 100);
+    sector_build(&other, 1, 1, 500);
+    volume_move(&other, 0, away);
+    const Shared_ParticleLighting unreached = light_at((CVector3){0.0f, 20.0f, 0.0f}, 2);
+    CHECK(same_light(&unreached, &room));
     const Shared_ParticleLighting outside = light_at((CVector3){100.0f, 0.0f, 100.0f}, 2);
-    CHECK(outside.ambient[0] == 5 && outside.diffuse[0] == 5);
+    CHECK(same_light(&outside, &room));
+    home.list->volumes[0].shape = 2;
+    const Shared_ParticleLighting missed = light_at(behind, 1);
+    CHECK(same_light(&missed, &room));
+
+    /* The brightness option brightens it as it brightens the light of a lamp, and the blanking cheat still blanks it. */
+    g_gameSettings.lightingGamma = 255;
+    const Shared_ParticleLighting bright = light_at((CVector3){0.0f, 20.0f, 0.0f}, 1);
+    CHECK(bright.ambient[0] == 255 && bright.diffuse[0] == 255);
+    g_gameSettings.lightingGamma = 0;
+    g_gameSettings.flags = 0x4000;
+    const Shared_ParticleLighting blanked = light_at((CVector3){0.0f, 20.0f, 0.0f}, 1);
+    CHECK(blanked.ambient[0] == 0 && blanked.diffuse[0] == 0);
+    g_gameSettings.flags = 0;
 
     /* A world without lamps, and one with them off, takes the light of the level. */
     const Shared_ParticleLighting level = {.ambient = {77, 78, 79}, .diffuse = {87, 88, 89}, .direction = {1, 2, 3}};

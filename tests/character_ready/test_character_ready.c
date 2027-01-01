@@ -1696,7 +1696,16 @@ static void check_trials_continue(void) {
                    g_gameSettings.playerSettings[0].locked == 0 && g_gameSettings.playerSettings[0].character == 5 &&
                    g_gameSettings.playerSettings[1].enabled == 0 && s_blocks == 0,
                "the player sits alone, with the character of the profile");
-    static const u8 refused[] = {1, 12, 19, 200}; /* one still locked, a boss, and two that are no character */
+    /* A starter is open to a profile that never earned it. */
+    fresh_game();
+    g_gameSettings.controllerMode = 1;
+    g_localPlayerProfiles[0].player = 0;
+    g_localPlayerProfiles[0].slot = ROW_SECOND;
+    Test_Check(G_MenuContinueTrials() == MOTECH_OK &&
+                   UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_CATALOG &&
+                   g_gameSettings.playerSettings[0].character == ROW_SECOND,
+               "the Mantid Drone goes on with its trials");
+    static const u8 refused[] = {2, 12, 19, 200}; /* one still locked, a boss, and two that are no character */
     for (size_t i = 0; i < sizeof refused; i++) {
         fresh_game();
         g_gameSettings.controllerMode = 1;
@@ -2242,7 +2251,7 @@ static void check_category_skips(void) {
     s_cartridge = false;
     Test_Check(press_strap(0, 0) == SELECT_CATEGORY_RAGE_WARS && press_strap(0, 0) == SELECT_CATEGORY_MODS, "with a gun for everybody there is no MELEE ONLY");
     mod->boss = true;
-    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->category == SELECT_CATEGORY_ALL && stands_on(0, ROW_SECOND) && roster_shown() == UI_SELECT_ROSTER - 1,
+    Test_Check(shown(UI_SELECT_OWNER_CHARACTER)->category == SELECT_CATEGORY_ALL && stands_on(0, ROW_FIRST) && roster_shown() == UI_SELECT_ROSTER - 1,
                "MODS whose last fighter goes gives way to everybody");
     mod->boss = false;
     Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK, "the page closes");

@@ -106,7 +106,7 @@ void Gsky_AllocateMessageBuffer(void *messageBuffer, s32 count) {
 
     bytes = (s32)((size_t)count * sizeof(GameplayCamera));
     buffer->count = count;
-    allocation = (void **)Cache_AllocateResource(0, bytes, 35, (char *)g_messageBufferAllocationLabelStorage + 4);
+    allocation = (void **)Cache_AllocateResource(0, bytes, 35, (char *)&g_messageBufferAllocationLabelStorage[1]);
     if (allocation == nullptr || *allocation == nullptr) {
         G_Fatal("camera pool: no memory for %d cameras", (int)count);
     }

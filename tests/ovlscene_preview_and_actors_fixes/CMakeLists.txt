@@ -13,11 +13,11 @@ set(ovlscene_fixes_units
 set_source_files_properties(${ovlscene_fixes_units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-# Android fortifies its libc calls by the declared size of a buffer. glibc does the same here.
+# Android stops a copy past the declared size of its buffer. call_site_fortify.h gives these two units that check.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_property(SOURCE "${game}/OVLGAME/SCENE/OVLSCENE_FINDPLACEDOBJECTSBYKEY.c"
         "${game}/OVLGAME/SCENE/SCENE_BUILDPLACEDACTORS.c"
-        APPEND PROPERTY COMPILE_OPTIONS -O2 -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2)
+        APPEND PROPERTY COMPILE_OPTIONS "SHELL:-include ${CMAKE_CURRENT_SOURCE_DIR}/call_site_fortify.h")
 endif()
 add_executable(test_ovlscene_preview_and_actors_fixes test_ovlscene_preview_and_actors_fixes.c
     "${PROJECT_SOURCE_DIR}/code/qcommon/com_rng.c" ${ovlscene_fixes_units})

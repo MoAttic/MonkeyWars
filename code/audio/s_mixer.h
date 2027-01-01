@@ -240,6 +240,13 @@ bool S_MixerMusicRoom(S_Mixer *mixer);
 int S_MixerMusicStop(S_Mixer *mixer);
 
 /**
+ * Tells whether the song asked for last still waits or plays.
+ * @param mixer The mixer.
+ * @return False once it ended, was stopped or faded to silence, and for no mixer.
+ */
+bool S_MixerMusicLives(S_Mixer *mixer);
+
+/**
  * Frees the songs the audio side has let go. The producer calls it once a tick, so no song is freed inside a mix.
  * @param mixer The mixer.
  * @return MOTECH_OK, MOTECH_ERR_INVALID for no mixer, or the first failure of a song since the last call. A song that

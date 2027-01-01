@@ -204,7 +204,7 @@ first_pass_done:
         TrialsMatch_Frame();
     }
     if (Playerai_BeginRoundEnd((void *)g_gameSession.menu)) {
-        G_MusicPlay(MUSIC_TRACK_MENU);
+        G_MusicRoundEnd();
         openRoundResults();
     }
     if (count < total) {

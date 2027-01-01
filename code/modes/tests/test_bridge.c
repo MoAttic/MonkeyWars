@@ -87,6 +87,7 @@ int S_MusicTrack(uint32_t track, float gain, bool loop) {
     s_track_loops = loop;
     return MOTECH_OK;
 }
+int S_MusicEnd(void) { return MOTECH_OK; }
 uint32_t G_PackArenaTrack(int32_t level, uint32_t draw) {
     s_arena_draw = draw;
     return level == g_selectedLevelId ? s_arena_track : 0;
@@ -272,7 +273,7 @@ static void check_roles(void) {
 static void check_music(void) {
     s_draw = 6;
     start_match(TEAM_KIND);
-    Test_Check(s_track == MUSIC_TRACK_RESULTS_FIRST + 6 % MUSIC_TRACK_RESULTS_COUNT && s_track_loops,
+    Test_Check(s_track == MUSIC_TRACK_ARENA_FIRST + 6 % MUSIC_TRACK_ARENA_COUNT && s_track_loops,
                "an arena without music plays a track of the game");
     s_arena_track = 0x10003;
     start_match(TEAM_KIND);

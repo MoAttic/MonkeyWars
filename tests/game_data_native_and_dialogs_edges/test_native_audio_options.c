@@ -91,6 +91,10 @@ int S_MusicStop(void) {
     return MOTECH_OK;
 }
 
+bool S_MusicOver(void) {
+    return false;
+}
+
 int S_MusicEnd(void) {
     ++music_ends;
     return MOTECH_OK;
@@ -213,21 +217,22 @@ static void check_full_table(void) {
 static void check_music(void) {
     music_ends = 0;
     G_MusicPlay(0);
-    Test_Check(music_ends == 1 && G_MusicCurrent() == 0, "track zero ends the music");
+    Test_Check(music_ends == 1, "track zero ends the music");
     G_MusicPlay(UINT32_MAX);
-    Test_Check(music_track == UINT32_MAX && G_MusicCurrent() == UINT32_MAX,
-               "the current track round trips");
+    Test_Check(music_track == UINT32_MAX, "every track id reaches the mixer");
     music_status = MOTECH_ERR_CONTRACT;
     G_MusicPlay(3);
-    Test_Check(G_MusicCurrent() == 3, "a run with no audio device keeps the track");
     music_status = MOTECH_ERR_FULL;
     G_MusicPlay(5);
-    Test_Check(G_MusicCurrent() == 5, "a track that waits for room in the mixer does not end the game");
-    Test_Check(G_MusicArena(6) == MOTECH_OK && G_MusicCurrent() == 6,
-               "nor does the music of an arena, which counts as started");
+    Test_Check(music_track == 5, "no audio device and no room in the mixer do not end the game");
+    Test_Check(G_MusicArena(6) == MOTECH_OK, "nor do they refuse the music of an arena, which counts as started");
     music_status = MOTECH_ERR_NOT_FOUND;
-    Test_Check(G_MusicArena(7) == MOTECH_ERR_NOT_FOUND && G_MusicCurrent() == 6,
-               "a missing arena track leaves the music in force");
+    Test_Check(G_MusicArena(7) == MOTECH_ERR_NOT_FOUND, "a missing arena track is told to the match");
+    music_status = MOTECH_OK;
+    G_MusicOptions(true);
+    G_MusicOptions(false);
+    Test_Check(music_track == 6, "and leaves the music in force");
+    music_status = MOTECH_ERR_NOT_FOUND;
     fatal_expected = true;
     if (setjmp(fatal_jump) == 0) {
         G_MusicPlay(4);
@@ -235,8 +240,12 @@ static void check_music(void) {
     }
     fatal_expected = false;
     music_status = MOTECH_OK;
+    music_stops = 0;
+    music_track = 0;
     G_MusicCut();
-    Test_Check(music_stops == 1 && G_MusicCurrent() == 0, "a cut stops the music at once");
+    G_MusicOptions(true);
+    G_MusicOptions(false);
+    Test_Check(music_stops == 3 && music_ends == 2, "a cut stops the music at once and leaves nothing to come back");
 }
 
 static void check_effect_mix(void) {

@@ -10,7 +10,8 @@ set(frag_tag_units "${game}/AI/PLAYERAI/PLAYER_UPDATEFRAGTAGSELECTION.c"
     "${game}/AI/PLAYER/PLAYER_UPDATEPLAYEREFFECTLIGHTS.c" "${game}/OVLGAME/PLAYER/PLAYER_STARTPLAYERANIMATION.c")
 set(frag_tag_music_units ${frag_tag_units} "${game}/FRONTEND/STAGE/STAGE.c"
     "${game}/FRONTEND/TEAM_ASSIGN/TEAM_ASSIGN.c" "${game}/ENGINE/GAMEFLOW/AUTHORED_FRAME.c"
-    "${game}/DATA/NATIVE/audio.c"
+    "${game}/DATA/NATIVE/audio.c" "${game}/FRONTEND/PAUSE/PAUSE_STATE.c"
+    "${game}/ENGINE/SCENE/SCENE_DRAWTRANSPARENTOBJECTS.c" "${game}/ENGINE/GAMEFLOW/DRAWMODE4BACKDROP.c"
     "${game}/PICKUP/PICKUP_APPLYSPECIALPICKUP.c" "${PROJECT_SOURCE_DIR}/tests/pack_arms/no_arms.c"
     "${PROJECT_SOURCE_DIR}/tests/plain_match/plain_store.c")
 set_source_files_properties(${team_score_units} ${frag_tag_music_units} PROPERTIES
@@ -28,7 +29,7 @@ foreach(name team_score frag_tag frag_tag_music)
         target_link_options(${target} PRIVATE -fsanitize=address,undefined)
     endif()
     target_link_options(${target} PRIVATE -Wl,--gc-sections)
-    target_link_libraries(${target} PRIVATE motech_core motech_render rw_modes m)
+    target_link_libraries(${target} PRIVATE motech_core motech_pause motech_render rw_modes m)
     add_test(NAME match_rules_${name} COMMAND ${target})
     set_tests_properties(match_rules_${name} PROPERTIES LABELS unit TIMEOUT 10)
 endforeach()

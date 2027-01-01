@@ -67,8 +67,7 @@ QUIET(Frontend_UpdateScreenMode)
 QUIET(G_FrontendSetModeOne)
 QUIET(G_MusicCut)
 QUIET(G_MusicPlay)
-unsigned G_MusicCurrent(void);
-unsigned G_MusicCurrent(void) { return 0; }
+QUIET(G_MusicOptions)
 QUIET(G_SoundStopExcept)
 QUIET(Geometry_InitializeModelRenderState)
 QUIET(Heap_InitializeArena)

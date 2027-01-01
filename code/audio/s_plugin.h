@@ -170,9 +170,16 @@ int S_PackMusicPlay(const char *pack, const char *midi_path, float gain, bool lo
 
 /**
  * Stops the currently active MIDI music stream.
- * @return MOTECH_OK on success or a negative MoTechStatus error code.
+ * @return MOTECH_OK, MOTECH_ERR_CONTRACT while the plugin is closed, or MOTECH_ERR_FULL when the command ring has no room.
+ * The stop stays due then and S_EventsUpdate posts it, so no song is left playing.
  */
 int S_MusicStop(void);
+
+/**
+ * Tells whether the song asked for last still waits or plays.
+ * @return False once it ended, was stopped or faded to silence, and while the plugin is closed.
+ */
+bool S_MusicLives(void);
 
 /**
  * Hands the volume cvars to the audio side, frees the songs that are over and logs a song or a playback device that failed.

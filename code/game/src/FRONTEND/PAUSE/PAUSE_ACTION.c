@@ -30,6 +30,7 @@
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 #include "motech/status.h"
+#include "ui/menu_transition.h"
 #include "ui/screens/console_frame.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/ui_screen.h"
@@ -159,16 +160,24 @@ static int pause_arrive_outside(void) {
     return closed != MOTECH_OK ? closed : UI_ScreenOpen(exit_screen);
 }
 
+/** Puts the menu music in place of the song of a match that is left for good. */
+static void pause_leave_music(void) {
+    G_MusicCut();
+    G_MusicPlay(MUSIC_TRACK_MENU);
+}
+
 /**
  * Confirms the quit, the same for a Quickmatch as for every other match: the whoosh and its sweep, and the menu music in place
- * of the match's.
+ * of the match's. A sweep already running takes no quit, so the music stays with it.
  * @return The status of the sweep.
  */
 static int pause_confirm_quit(void) {
+    if (menu_sweep_stage(MENU_COVER_MATCH) != MENU_SWEEP_IDLE) {
+        return MOTECH_OK;
+    }
     const int swept = G_PauseSweep(MENU_SWEEP_MATCH, pause_arrive_outside);
     if (swept == MOTECH_OK) {
-        G_MusicCut();
-        G_MusicPlay(MUSIC_TRACK_MENU);
+        pause_leave_music();
         G_PauseMusicLeave();
     }
     return swept;
@@ -177,7 +186,8 @@ static int pause_confirm_quit(void) {
 /**
  * Goes on to the next match behind the black of the sweep. A Quickmatch seats a new shuffled match and a rotation goes on to
  * its next arena: either starts over the released level, with no screen mode or session mode of a quit. Otherwise the match is
- * released and the multiplayer setup opens. A refused shuffle leaves the match paused under its confirmation.
+ * released and the multiplayer setup opens with the menu music. The song of the skipped match ends while the bay still mutes it.
+ * A refused shuffle leaves the match paused under its confirmation.
  * @return The status of the screens it closed or opened.
  */
 static int pause_arrive_next(void) {
@@ -192,11 +202,13 @@ static int pause_arrive_next(void) {
         next = Rotation_Next();
     }
     if (!next) {
+        pause_leave_music();
         G_PauseReleaseMatch();
         const int closed = pause_close_all();
         return closed != MOTECH_OK ? closed : UI_ScreenOpen(PAUSE_EXIT_MULTIPLAYER_SETUP);
     }
     G_PauseHoldBlack();
+    G_MusicCut();
     pause_end();
     pause_release_level();
     const int closed = pause_close_all();

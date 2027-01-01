@@ -8,7 +8,6 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MENU_SEAM.H"
-#include "PORT/MUSIC_TRACKS.H"
 #include "PORT/PAUSE_STATE.H"
 #include "audio/s_events.h"
 #include "input/in_players.h"
@@ -35,7 +34,6 @@ static bool s_audio_held;
 static bool s_music_muted;
 static bool s_music_left; /* a confirmed quit: the bay still stands and no longer mutes the music */
 static PauseMusic s_music;
-static uint32_t s_match_track; /* the track the Options took the place of */
 static uint64_t s_rumble_cuts_seen;
 
 /**
@@ -76,20 +74,15 @@ static void pause_stop_motors(void) {
     }
 }
 
-/** Starts a track in place of the one in force, which stops at once. */
-static void pause_swap_track(uint32_t track) {
-    G_MusicCut();
-    G_MusicPlay(track);
-}
-
 void G_PauseMusicMatch(void) {
     if (s_music == PAUSE_MUSIC_MATCH) {
         return;
     }
     s_music = PAUSE_MUSIC_MATCH;
-    if (G_MusicCurrent() == MUSIC_TRACK_MENU) {
-        pause_swap_track(s_match_track);
+    if (g_gameSession.matchPaused) {
+        pause_mute_music(true, 0u); /* the fade of the menu music outlasts the sweep that comes here */
     }
+    G_MusicOptions(false);
 }
 
 /** Gives every part of the game what the pause now asks of it. */
@@ -123,7 +116,10 @@ void G_PauseStateReset(void) {
     s_world_hold = false;
     s_world_hidden = false;
     s_rumble_cuts_seen = 0u;
-    s_music = PAUSE_MUSIC_MATCH; /* a new session starts its own music */
+    if (s_music != PAUSE_MUSIC_MATCH) {
+        s_music = PAUSE_MUSIC_MATCH;
+        G_MusicCut(); /* a new session starts its own music */
+    }
     pause_apply();
 }
 
@@ -162,10 +158,7 @@ void G_PauseMusicOptions(void) {
     if (!g_gameSession.matchPaused || s_music == PAUSE_MUSIC_OPTIONS) {
         return;
     }
-    if (s_music == PAUSE_MUSIC_MATCH) {
-        s_match_track = G_MusicCurrent();
-        pause_swap_track(MUSIC_TRACK_MENU);
-    }
+    G_MusicOptions(true);
     s_music = PAUSE_MUSIC_OPTIONS;
     pause_mute_music(false, PAUSE_MUSIC_LEAVE_MS);
 }

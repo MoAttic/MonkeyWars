@@ -54,15 +54,15 @@ bool G_PauseStands(void);
 /** Gives the music back at once for a confirmed quit, while the pause bay still stands. */
 void G_PauseMusicLeave(void);
 
-/** Saves the track of the paused match and plays the menu music over the Options. A second call changes nothing. */
+/** Plays the menu music over the Options in place of the song of the paused match. A second call changes nothing. */
 void G_PauseMusicOptions(void);
 
 /** Fades the menu music out on the way from the Options to the pause bay. */
 void G_PauseMusicFade(void);
 
 /**
- * Puts the saved track of the match back, from its start, in place of the menu music. The bay keeps it muted. A pause that
- * ends does the same. A track the match itself started meanwhile stays.
+ * Puts the song of the match back, from its start, in place of the menu music. The bay mutes it before its first note. A
+ * pause that ends does the same and leaves it heard. A song the match itself asked for meanwhile is the one that comes back.
  */
 void G_PauseMusicMatch(void);
 

@@ -294,9 +294,7 @@ static void FragTag_CountDownFlip(s8 *world) {
         return;
     }
     rules->m_FragTagFlipTimer = 0;
-    if (g_pickupSavedMusicPlaybackEnabled != 0) {
-        G_MusicPlay((uint32_t)g_pickupSavedMusicPlaybackEnabled);
-    }
+    G_MusicRetaliationEnd();
     for (s32 index = 0; index < COM_SEAT_MAX; index++) {
         SharedPlayer *player = Playerai_GetPlayerByIndex(world, (u32)index);
         if (player != 0) {

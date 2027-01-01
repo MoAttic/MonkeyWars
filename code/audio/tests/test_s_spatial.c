@@ -117,6 +117,16 @@ int S_PackMusicPlay(const char *pack, const char *midi_path, float gain, bool lo
     return S_MusicPlay(midi_path, gain, loop, fade_ms);
 }
 
+bool S_MusicLives(void)
+{
+    return true;
+}
+
+int S_MusicStop(void)
+{
+    return MOTECH_OK;
+}
+
 int S_MusicFade(float gain, uint32_t milliseconds)
 {
     (void)gain;

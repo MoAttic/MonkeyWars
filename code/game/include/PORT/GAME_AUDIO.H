@@ -112,29 +112,45 @@ bool G_SoundVoicePlays(uint32_t voice, uint32_t cue);
 
 /**
  * Starts a music track once the one in force has faded out, or fades out to silence for track 0. The track in force plays
- * on. A song repeats when its own row says so or when it is the arena music of the match: the short stingers play once.
+ * on. A song repeats when its own row says so, which the importer reads from the loop marks of the song, so a short stinger
+ * plays once and then there is silence. While the Options of a paused match play, the track waits for them to close.
  * @param track Music track id, 0 for silence.
  */
 void G_MusicPlay(uint32_t track);
 
 /**
- * Stops the music at once, with no fade of its own, so the next track follows without it being heard again.
+ * Stops the music at once, with no fade of its own, so the next track follows without it being heard again. Nothing comes
+ * back after it: a running retaliation and the Options let go of the music.
  */
 void G_MusicCut(void);
 
 /**
  * Starts the arena music of a match, which repeats until the match ends. A track that does not start leaves the music in
- * force.
+ * force. Either way the retaliation of an earlier match gives nothing back.
  * @param track Music track id, never 0.
- * @return MOTECH_OK, also when the track waits for room in the mixer, or the status S_MusicTrack refused it with.
+ * @return MOTECH_OK, also when the track waits for room in the mixer or no audio device opened, or the status S_MusicTrack
+ * refused it with.
  */
 int G_MusicArena(uint32_t track);
 
+/** Plays the menu music over the results of a finished round. A retaliation that still runs gives nothing back. */
+void G_MusicRoundEnd(void);
+
 /**
- * Reads the track G_MusicPlay or G_MusicArena last started.
- * @return The track id, 0 for silence.
+ * Plays the music of a Frag Tag retaliation and keeps the song in force for its end. A second retaliation before that end
+ * keeps the song the first one saved. A silent match stays silent.
  */
-uint32_t G_MusicCurrent(void);
+void G_MusicRetaliation(void);
+
+/** Gives the song back that the running retaliation saved, with its loop. Without one it changes nothing. */
+void G_MusicRetaliationEnd(void);
+
+/**
+ * Puts the menu music in place of the song in force while the Options of a paused match stand, and that song back when they
+ * close. Each change is a cut. A song the match asks for meanwhile is the one that comes back.
+ * @param open True while the Options stand.
+ */
+void G_MusicOptions(bool open);
 
 /**
  * Sets how much of every sound effect echoes, as the depth of the player in a marked surface does. The music keeps its level.

@@ -6,6 +6,7 @@
 #include "audio/s_events.h"
 #include "audio/s_plugin.h"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/MUSIC_TRACKS.H"
 #include "motech/status.h"
 
 enum { VOICE_SLOTS = 128 };
@@ -18,8 +19,20 @@ typedef struct VoiceSlot {
 } VoiceSlot;
 
 static VoiceSlot s_slots[VOICE_SLOTS];
-static uint32_t s_music;
-static uint32_t s_arena_music; /* the track the match loops, 0 before the first match */
+
+/** One song the game asks for. */
+typedef struct Song {
+    uint32_t track; /* 0 for silence */
+    bool loops;     /* it repeats, whatever its own row says */
+} Song;
+
+/** The one record of what the music is and what it goes back to. */
+static struct {
+    Song asked;      /* what the title, a menu, the match or a trigger asked for last */
+    Song returns;    /* what the running retaliation gives back */
+    bool retaliates; /* a retaliation runs, and returns holds its song */
+    bool options;    /* the Options of a paused match play the menu music, and asked waits for them to close */
+} s_music;
 
 /**
  * Remembers one started voice, reusing a slot whose voice ended.
@@ -175,42 +188,107 @@ bool G_SoundVoicePlays(uint32_t voice, uint32_t cue) {
     return false;
 }
 
-void G_MusicPlay(uint32_t track) {
-    s_music = track;
-    if (track == 0) {
-        (void)S_MusicEnd();
-        return;
-    }
-    /* A run whose audio device did not open has no mixer and answers MOTECH_ERR_CONTRACT, and the open named why. A mixer
-     * with no room answers MOTECH_ERR_FULL, and the event layer starts the track once there is some. Any other refusal is
-     * a broken install: a track missing from the cue table or the pack, or a song that does not parse. */
-    const int status = S_MusicTrack(track, 1.0f, track == s_arena_music);
-    if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT && status != MOTECH_ERR_FULL) {
-        G_Fatal("music track %u did not start: %s", (unsigned)track, motech_status_name(status));
+/**
+ * Hands a song to the mixer.
+ * @param song The song, silence included.
+ * @return MOTECH_OK, also when it waits for room in the mixer or no audio device opened, which the open named. Any other
+ * status is a broken install: a track missing from the cue table or the pack, or a song that does not parse.
+ */
+static int song_start(Song song) {
+    const int status = song.track == 0 ? S_MusicEnd() : S_MusicTrack(song.track, 1.0f, song.loops);
+    return status == MOTECH_ERR_FULL || status == MOTECH_ERR_CONTRACT ? MOTECH_OK : status;
+}
+
+/** Hands a song to the mixer that the game cannot do without. */
+static void song_need(Song song) {
+    const int status = song_start(song);
+    if (status != MOTECH_OK) {
+        G_Fatal("music track %u did not start: %s", (unsigned)song.track, motech_status_name(status));
     }
 }
 
-void G_MusicCut(void) {
-    s_music = 0;
+/** Stops the mixer's song at once. A full ring and a run with no audio device are no failure. */
+static void song_cut(void) {
     const int status = S_MusicStop();
-    /* A full ring leaves the song to the fade of the next track. */
     if (status != MOTECH_OK && status != MOTECH_ERR_CONTRACT && status != MOTECH_ERR_FULL) {
         G_Fatal("the music did not stop: %s", motech_status_name(status));
     }
 }
 
+/** Makes a song the one in force. It waits while the Options play their own. */
+static void song_ask(Song song) {
+    s_music.asked = song;
+    if (!s_music.options) {
+        song_need(song);
+    }
+}
+
+/** Forgets a song that played to its end, as the cartridge does, so nothing brings it back. */
+static void song_settle(void) {
+    if (!s_music.options && S_MusicOver()) {
+        s_music.asked = (Song){};
+    }
+}
+
+void G_MusicPlay(uint32_t track) {
+    const bool same = track == s_music.asked.track;
+
+    song_ask((Song){.track = track, .loops = same && s_music.asked.loops});
+}
+
+void G_MusicCut(void) {
+    s_music.asked = (Song){};
+    s_music.retaliates = false;
+    s_music.options = false;
+    song_cut();
+}
+
 int G_MusicArena(uint32_t track) {
-    const int asked = S_MusicTrack(track, 1.0f, true);
-    const int status = asked == MOTECH_ERR_FULL ? MOTECH_OK : asked; /* it starts once the mixer has room */
-    if (status == MOTECH_OK || status == MOTECH_ERR_CONTRACT) {
-        s_music = track;
-        s_arena_music = track;
+    const Song arena = {.track = track, .loops = true};
+    const int status = song_start(arena);
+
+    s_music.retaliates = false;
+    if (status == MOTECH_OK) {
+        s_music.asked = arena;
+        s_music.options = false;
     }
     return status;
 }
 
-uint32_t G_MusicCurrent(void) {
-    return s_music;
+void G_MusicRoundEnd(void) {
+    s_music.retaliates = false;
+    G_MusicPlay(MUSIC_TRACK_MENU);
+}
+
+void G_MusicRetaliation(void) {
+    song_settle();
+    if (!s_music.retaliates) {
+        if (s_music.asked.track == 0) {
+            return;
+        }
+        s_music.returns = s_music.asked;
+        s_music.retaliates = true;
+    }
+    G_MusicPlay(MUSIC_TRACK_RETALIATION);
+}
+
+void G_MusicRetaliationEnd(void) {
+    if (s_music.retaliates) {
+        s_music.retaliates = false;
+        song_ask(s_music.returns);
+    }
+}
+
+void G_MusicOptions(bool open) {
+    if (open == s_music.options) {
+        return;
+    }
+    song_settle();
+    s_music.options = open;
+    if (s_music.asked.track != MUSIC_TRACK_MENU) {
+        song_cut();
+        song_need(open ? (Song){.track = MUSIC_TRACK_MENU} : s_music.asked);
+    }
 }
 
 void G_EffectMix(float level) {

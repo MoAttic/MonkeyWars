@@ -149,7 +149,6 @@ extern char s_playersText[];
 void Playerai_ClearPlayerResetFlags(char *);
 void Playerai_ResetAllPlayerHealth(void *);
 s32 Playerai_CountEligiblePlayers(char *);
-extern s32 g_pickupSavedMusicPlaybackEnabled;
 
 extern void Gobjinst_UpdateModelBounds(void *actorStorage, void *model);
 

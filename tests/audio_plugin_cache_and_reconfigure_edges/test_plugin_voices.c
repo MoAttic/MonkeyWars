@@ -251,10 +251,10 @@ static void check_track_starts_again(void) {
     open_plugin();
     CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK && audible(4));
     size_t reads = edge.reads;
-    CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK && edge.reads == reads);
+    CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK && edge.reads == reads && !S_MusicOver());
     for (int b = 0; b < 130; b++) /* three seconds, past the two of the song */
         mix(BLOCK);
-    CHECK(!audible(2));
+    CHECK(!audible(2) && S_MusicOver());
     CHECK(S_MusicTrack(2, 0.0f, false) == MOTECH_OK && edge.reads == reads && !audible(2));
     CHECK(S_MusicTrack(2, 1.0f, false) == MOTECH_OK && edge.reads == reads + 1 && audible(4));
 
@@ -271,10 +271,11 @@ static void check_track_starts_again(void) {
     CHECK(S_GameplayHold(true) == MOTECH_OK && audible(8));
     for (int b = 0; b < 130; b++)
         mix(BLOCK);
-    CHECK(S_MusicEnd() == MOTECH_OK && !audible(2));
+    CHECK(S_MusicEnd() == MOTECH_OK && !audible(2) && !S_MusicOver()); /* ended music is no song that is over */
     S_Frame();
     CHECK(edge.errors == 0);
     close_plugin();
+    CHECK(!S_MusicOver());
     S_Frame(); /* nothing to do while the plugin is closed */
 }
 
@@ -471,6 +472,16 @@ static void check_full_ring_loses_nothing(void) {
         mix(BLOCK);
         CHECK(audible(4) == (turn == 0));
     }
+
+    /* so does a cut, also when silence is asked for right after it */
+    CHECK(S_MusicTrack(2, 1.0f, true) == MOTECH_OK && audible(4));
+    while (S_VoiceGain(held, 0.0f) == MOTECH_OK) {
+    }
+    CHECK(S_MusicStop() == MOTECH_ERR_FULL && S_MusicEnd() == MOTECH_OK);
+    mix(BLOCK);
+    S_EventsUpdate();
+    mix(BLOCK);
+    CHECK(!audible(4));
 
     /* a ninth song in a row finds no room while nothing mixes, and it is the one that plays */
     for (uint32_t i = 0; i < MOTECH_MUSIC_DRAIN_SONGS; i++)

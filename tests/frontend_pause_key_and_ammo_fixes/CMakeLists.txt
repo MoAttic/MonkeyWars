@@ -8,6 +8,7 @@ set(target test_frontend_pause_key_and_ammo_fixes)
 add_executable(${target} test_frontend_pause_key_and_ammo_fixes.c "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
     "${game}/FRONTEND/PAUSE/PAUSE_ACTION.c"
     "${game}/FRONTEND/PAUSE/PAUSE_STATE.c"
+    "${PROJECT_SOURCE_DIR}/code/ui/menu_transition.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_frame.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_steel.c"
     "${PROJECT_SOURCE_DIR}/code/ui/screens/console_strap.c")

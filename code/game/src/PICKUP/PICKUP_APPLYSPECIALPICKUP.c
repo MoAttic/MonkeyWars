@@ -17,7 +17,6 @@
 #include "COMMON/OBJRECV5.H"
 #include "COMMON/ENTRYRECATE.H"
 #include "PORT/GAME_AUDIO.H"
-#include "PORT/MUSIC_TRACKS.H"
 #include "PORT/PLAYER_STORE.H"
 #include "COMMON/CHANNEL.H"
 #include "COMMON/PICKUP_VIEWS.H"
@@ -113,14 +112,7 @@ static s32 apply_retaliation(SharedPlayer *recipient) {
     G_MonkeyFree(options);
     options->assigned = 1;
     match->m_FragTagMode = 2;
-    const uint32_t music = G_MusicCurrent();
-    /* A second retaliation before the tag is back keeps the music the first one saved. */
-    if (music != MUSIC_TRACK_RETALIATION) {
-        g_pickupSavedMusicPlaybackEnabled = (s32)music;
-    }
-    if (music != 0) {
-        G_MusicPlay(MUSIC_TRACK_RETALIATION);
-    }
+    G_MusicRetaliation();
     return 1;
 }
 

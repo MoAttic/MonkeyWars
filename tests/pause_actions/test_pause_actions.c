@@ -177,20 +177,16 @@ void G_PauseHoldBlack(void) {
     note("black ");
 }
 
-static uint32_t s_track; /* the track in force */
-
 void G_MusicCut(void) {
-    s_track = 0;
     note("cut ");
 }
 
 void G_MusicPlay(uint32_t track) {
-    s_track = track;
     note("music%u ", (unsigned)track);
 }
 
-uint32_t G_MusicCurrent(void) {
-    return s_track;
+void G_MusicOptions(bool open) {
+    note("options%d ", (int)open);
 }
 
 /** Ends the sweep: what it leads to runs behind the black. */
@@ -523,8 +519,8 @@ static void quickmatch_skip(void) {
                "the skip is taken");
     Test_Check(strcmp(s_log, "whoosh3715/11 ") == 0 && G_MatchPaused(), "the skip whooshes, and the match stands until the screen is black");
     s_log[0] = '\0';
-    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "shuffle black hold0 gain1/1000 release close31 close32 close1 start ") == 0,
-               "shuffle, release, close and start run in that order, with no screen mode and no "
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "shuffle black cut hold0 gain1/1000 release close31 close32 close1 start ") == 0,
+               "shuffle, the end of the old song, release, close and start run in that order, with no screen mode and no "
                "setup screen");
     Test_Check(g_gameSession.mode == MATCH_MODE, "a skip never writes session mode 8");
     Test_Check(g_gameSession.simFrozen == 0, "the next match runs its clock");
@@ -545,15 +541,15 @@ static void cup_skip(void) {
     s_stage_answer = 1;
     Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
                "the skip is taken");
-    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage black hold0 gain1/1000 release close31 close32 close1 start ") == 0,
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage black cut hold0 gain1/1000 release close31 close32 close1 start ") == 0,
                "a cup skip starts a stage");
     Test_Check(g_gameSession.mode == MATCH_MODE, "a cup skip never writes session mode 8");
 
     paused_match(0, 0);
     Test_Check(act(PAUSE_SCREEN_SKIP, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK,
                "the skip is taken");
-    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage release screenmode0 hold0 gain1/1000 close31 close32 close1 open20 ") == 0,
-               "with no next stage the match is released and the setup screen opens");
+    Test_Check(arrive() == MOTECH_OK && strcmp(s_log, "whoosh3715/11 stage cut music52 release screenmode0 hold0 gain1/1000 close31 close32 close1 open20 ") == 0,
+               "with no next stage the match is released and the setup screen opens with the menu music");
     Test_Check(g_gameSession.mode == TORN_DOWN_MODE,
                "leaving for the setup screen tears the match down");
 }
@@ -585,6 +581,16 @@ static void quit(void) {
     Test_Check(act(PAUSE_SCREEN_QUIT, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_ERR_NOT_FOUND &&
                    strcmp(s_log, "whoosh3715/11 ") == 0 && G_MatchPaused(),
                "a refused whoosh leaves the match and its music alone");
+}
+
+/** A quit confirmed while another sweep of the match runs is not taken, so the music of the match stays. */
+static void a_sweep_under_way_takes_no_quit(void) {
+    paused_match(0, 0);
+    (void)menu_sweep_start(MENU_COVER_MATCH, MENU_SWEEP_PAUSE);
+    Test_Check(act(PAUSE_SCREEN_QUIT, MWUI_ACT_ACTIVATE, PAUSE_ROW_YES, 0) == MOTECH_OK && strstr(s_log, "music") == nullptr,
+               "the music does not turn for a quit that no sweep carries out");
+    Test_Check(s_log[0] == '\0' && G_MatchPaused(), "and the match stays paused and whole");
+    menu_sweep_reset(MENU_COVER_MATCH);
 }
 
 /** With no audio device open the pause bay still opens, and a quit still leaves for its exit screen. */
@@ -723,17 +729,16 @@ static void the_world_hold_is_no_pause(void) {
     Test_Check(shows(0, 0, 0), "and it lifts");
 }
 
-/** Clears the log and the music state, pauses a match that plays a track and opens its Options. */
-static void options_over(uint32_t track) {
+/** Pauses a match and opens its Options. Who plays what there is checked with the real music in match_rules. */
+static void options_over_a_match(void) {
     paused_match(0, 0);
-    s_track = track;
     G_PauseMusicOptions();
 }
 
-/** The Options play the menu music. Back on the bay the match's track stands muted, and Resume fades it in. */
+/** The Options play the menu music. Back on the bay the match's song stands muted, and Resume fades it in. */
 static void options_play_the_menu_music(void) {
-    options_over(9);
-    Test_Check(strcmp(s_log, "cut music52 gain1/50 ") == 0, "the menu music takes the place of the match's, at full gain");
+    options_over_a_match();
+    Test_Check(strcmp(s_log, "options1 gain1/50 ") == 0, "the menu music takes the place of the match's, at full gain");
     s_log[0] = '\0';
     G_PauseMusicOptions();
     G_PauseReason(MOTECH_PAUSE_MENU, true);
@@ -742,52 +747,44 @@ static void options_play_the_menu_music(void) {
     Test_Check(s_log[0] == '\0', "no tick, no second call and no lost focus changes it");
     G_PauseMusicFade();
     G_PauseMusicFade();
-    Test_Check(strcmp(s_log, "gain0/1000 ") == 0 && s_track == MUSIC_TRACK_MENU, "it fades once on the way back");
+    Test_Check(strcmp(s_log, "gain0/1000 ") == 0, "it fades once on the way back");
     s_log[0] = '\0';
     G_PauseMusicMatch();
     G_PauseMusicMatch();
-    Test_Check(strcmp(s_log, "cut music9 ") == 0, "the match's track returns once and stays muted");
+    Test_Check(strcmp(s_log, "gain0/0 options0 ") == 0, "the match's song returns once, already muted");
     s_log[0] = '\0';
     G_PauseMusicFade();
     Test_Check(s_log[0] == '\0', "the bay has no menu music to fade");
-    Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && strcmp(s_log, "hold0 gain1/1000 close1 ") == 0 &&
-                   s_track == 9,
-               "Resume fades the same track in");
+    Test_Check(act(PAUSE_SCREEN_ROOT, MWUI_ACT_BACK, 0, 0) == MOTECH_OK && strcmp(s_log, "hold0 gain1/1000 close1 ") == 0,
+               "Resume fades it in");
     G_PauseReason(MOTECH_PAUSE_MENU, true);
     s_log[0] = '\0';
     G_PauseMusicOptions();
-    Test_Check(strcmp(s_log, "cut music52 gain1/50 ") == 0, "a second visit does it all again");
+    Test_Check(strcmp(s_log, "options1 gain1/50 ") == 0, "a second visit does it all again");
 }
 
-/** A pause that ends over the Options or on the way back leaves the match with its own track, heard. */
-static void a_pause_that_ends_gives_the_track_back(void) {
-    options_over(9);
+/** A pause that ends over the Options or on the way back leaves the match with its own song, heard. */
+static void a_pause_that_ends_gives_the_song_back(void) {
+    options_over_a_match();
     s_log[0] = '\0';
     G_PauseReason(MOTECH_PAUSE_MENU, false);
-    Test_Check(strcmp(s_log, "hold0 cut music9 ") == 0, "the track returns at the full gain the Options had");
-    options_over(9);
+    Test_Check(strcmp(s_log, "hold0 options0 ") == 0, "the song returns at the full gain the Options had");
+    options_over_a_match();
     G_PauseMusicFade();
     s_log[0] = '\0';
     G_PauseReason(MOTECH_PAUSE_MENU, false);
-    Test_Check(strcmp(s_log, "hold0 cut music9 gain1/1000 ") == 0, "a fade under way turns round");
+    Test_Check(strcmp(s_log, "hold0 options0 gain1/1000 ") == 0, "a fade under way turns round");
 }
 
-/** What the Options may not break: a silent match, a track the match starts meanwhile, a new session and no pause at all. */
-static void the_track_of_the_match_wins(void) {
-    options_over(0);
-    G_PauseMusicFade();
-    G_PauseMusicMatch();
-    Test_Check(s_track == 0, "a match with no music gets its silence back");
-    options_over(9);
-    G_MusicPlay(MUSIC_TRACK_RETALIATION);
-    s_log[0] = '\0';
-    G_PauseReason(MOTECH_PAUSE_MENU, false);
-    Test_Check(strcmp(s_log, "hold0 ") == 0 && s_track == MUSIC_TRACK_RETALIATION, "a track the match started stays");
-    options_over(9);
+/** A new session and a match that runs leave nothing of the Options behind. */
+static void options_need_a_paused_match(void) {
+    options_over_a_match();
     s_log[0] = '\0';
     G_PauseStateReset();
-    Test_Check(strstr(s_log, "music") == nullptr, "a new session brings back no track of the one before");
+    Test_Check(strstr(s_log, "cut ") != nullptr && strstr(s_log, "options") == nullptr,
+               "a new session ends the menu music and brings back no song of the one before");
     s_log[0] = '\0';
+    G_PauseStateReset();
     G_PauseMusicOptions();
     Test_Check(s_log[0] == '\0', "with no match paused the Options leave the music alone");
 }
@@ -801,8 +798,8 @@ static void options_without_an_audio_device(void) {
 
 int main(void) {
     options_play_the_menu_music();
-    a_pause_that_ends_gives_the_track_back();
-    the_track_of_the_match_wins();
+    a_pause_that_ends_gives_the_song_back();
+    options_need_a_paused_match();
     options_without_an_audio_device();
     a_local_pause_freezes_the_match();
     a_networked_pause_does_not_freeze_the_world();
@@ -817,6 +814,7 @@ int main(void) {
     quickmatch_skip();
     cup_skip();
     quit();
+    a_sweep_under_way_takes_no_quit();
     quit_without_an_audio_device();
     return 0;
 }

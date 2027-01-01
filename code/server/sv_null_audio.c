@@ -225,6 +225,10 @@ int S_MusicStop(void) {
     return MOTECH_OK;
 }
 
+bool S_MusicOver(void) {
+    return false;
+}
+
 /**
  * Takes the ears of a player.
  *

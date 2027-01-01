@@ -49,7 +49,6 @@ enum {
 Shared_World g_world;
 struct Shared_Game g_gameSettings;
 struct Profile g_localPlayerProfiles[IN_PLAYERS];
-s32 g_pickupSavedMusicPlaybackEnabled;
 int g_fragTagModelId = IT_MODEL;
 int g_characterModelIds[CHARACTER_BODIES] = {BODY_MODEL};
 s32 g_playerSpecialModelIds[3] = {1121, 1122, IT_MODEL};
@@ -68,7 +67,7 @@ s32 Cinema_IsSequenceActive(void) { return 0; }
 int Cinema_IsSequenceInWindow(void) { return 0; }
 s32 Graphu64_NextRandom(void) { return s_draw; }
 bool G_FrontendActive(void) { return false; }
-void G_MusicPlay(uint32_t track) { (void)track; }
+void G_MusicRetaliationEnd(void) {}
 void Control_SetControllerMode(s32 mode) { (void)mode; }
 void Playerai_InitializePlayerHealth(void *player) { (void)player; }
 void Player_ResetPlayerWeapons(void *player) { (void)player; }

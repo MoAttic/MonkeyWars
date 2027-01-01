@@ -90,10 +90,10 @@ void Session_UpdateMode6(struct GameSession *session) {
     CheckTimedSessionTransition(session, 12.0f, BOOT_MODE_FIRST_LOGO, BOOT_MODE_FIRST_LOGO);
 }
 
-/** Thin wrapper calling SoundElement_SetMusicPlaybackEnabled with a fixed argument. */
+/** Fades the music out. The cartridge asks for song 16 here, which its bank does not hold, so the picture stands in silence. */
 void Session_SetMode7AudioState(struct GameSession *unusedGameSession) {
     (void)unusedGameSession;
-    G_MusicPlay(MUSIC_TRACK_TITLE);
+    G_MusicPlay(0);
 }
 
 void Session_HandleMode7Transition(struct GameSession *session) {

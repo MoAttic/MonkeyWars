@@ -175,7 +175,7 @@ static void apply_profiles(u8 mode) {
 static void start_arena_music(void) {
     const uint32_t draw = (uint32_t)Graphu64_NextRandom();
     const uint32_t own = G_PackArenaTrack(g_selectedLevelId, draw);
-    const int status_code = G_MusicArena(own != 0 ? own : draw % MUSIC_TRACK_RESULTS_COUNT + MUSIC_TRACK_RESULTS_FIRST);
+    const int status_code = G_MusicArena(own != 0 ? own : draw % MUSIC_TRACK_ARENA_COUNT + MUSIC_TRACK_ARENA_FIRST);
     if (status_code != MOTECH_OK) {
         (void)fprintf(stderr, "stage start: arena music refused, status %d\n", status_code);
     }

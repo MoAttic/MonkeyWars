@@ -149,9 +149,18 @@ int S_MusicTrack(uint32_t track, float gain, bool loop);
 int S_MusicEnd(void);
 
 /**
- * Tells the event layer that the song in force is no numbered track. S_MusicPlay and S_MusicStop call it.
+ * Tells whether the numbered track in force played to its end by itself. Silence, a track that waits for room, for the fade
+ * of another or for an audio device, and one that was ended or stopped are not over.
+ * @return True once the track in force is over.
  */
-void S_EventsTrackLost(void);
+bool S_MusicOver(void);
+
+/**
+ * Tells the event layer that the song in force is no numbered track. S_MusicPlay and S_MusicStop call it.
+ * @param stop_due True when the full command ring refused the stop of that song. S_EventsUpdate stops it then, unless a track
+ * is asked for first, whose start ends it.
+ */
+void S_EventsTrackLost(bool stop_due);
 
 /**
  * Sets how much of every sound effect goes to the effect bus, the echo of a room or of water. Music is not touched.

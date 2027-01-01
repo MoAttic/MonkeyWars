@@ -49,6 +49,7 @@ static Event s_events[EVENT_CAPACITY];
 static int s_event_count;
 static uint32_t s_random;
 static uint32_t s_music;
+static uint32_t s_music_returns; /* what the running retaliation gives back */
 static union {
     ActorHealthDefinition health;
     unsigned char storage[512];
@@ -180,6 +181,7 @@ void World_Boot(uint8_t fill, MatchMode mode, uint32_t seed) {
     s_event_count = 0;
     s_random = seed * 2654435761u + 1u;
     s_music = 7;
+    s_music_returns = 0;
     g_cinema_active = 0;
     g_behaviour_filter = 0;
     g_random_between = 1.0f;
@@ -357,12 +359,23 @@ uint32_t G_SoundAt(uint32_t cue, CVector3 position, intptr_t owner) {
     record_event(EVENT_SOUND, -1, cue);
     return 0;
 }
-void G_MusicPlay(uint32_t track) {
+static void play_music(uint32_t track) {
     s_music = track;
     record_event(EVENT_MUSIC, -1, track);
 }
-uint32_t G_MusicCurrent(void) {
-    return s_music;
+void G_MusicRetaliation(void) {
+    if (s_music_returns == 0) {
+        s_music_returns = s_music;
+    }
+    if (s_music != 0) {
+        play_music(MUSIC_TRACK_RETALIATION);
+    }
+}
+void G_MusicRetaliationEnd(void) {
+    if (s_music_returns != 0) {
+        play_music(s_music_returns);
+        s_music_returns = 0;
+    }
 }
 CCameraText *Camera_PostScreenMessage(struct ScreenMessageOwner *owner, GameplayCamera *view,
                                       u8 *text) {

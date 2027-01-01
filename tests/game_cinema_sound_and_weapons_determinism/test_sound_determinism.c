@@ -247,8 +247,9 @@ static void scenario(unsigned char poison) {
             play_step(step, poison, &last);
             G_EffectMix((float)(step - 5) / (float)rates[r]);
         }
-        G_MusicPlay(r % 2 == 0 ? 9 : 2);
-        digest_u32(G_MusicCurrent());
+        const uint32_t track = r % 2 == 0 ? 9 : 2;
+        G_MusicPlay(track);
+        digest_u32(track);
     }
     G_SoundStopAll();
     G_MusicPlay(0);

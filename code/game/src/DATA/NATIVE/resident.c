@@ -290,7 +290,6 @@ float g_weaponWheelInitialSlotScale = 0.25f;
 int g_baseAmmoCapacities[AMMO_CLASS_COUNT] = {
     50, 50, 5, 1, 3, 1, 1,
 };
-s32 g_pickupSavedMusicPlaybackEnabled = 0;
 /* The model of each character. Characters 17 to 19 are the three special players. The last is the Frag Tag monkey: a player
  * that loses the tag keeps that definition until the next step of the round, and is drawn in between. */
 int g_characterModelIds[CHARACTER_BODIES] = {

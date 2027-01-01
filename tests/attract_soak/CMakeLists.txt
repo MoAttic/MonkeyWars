@@ -16,7 +16,8 @@ target_compile_options(${target} PRIVATE -w -Werror=incompatible-pointer-types -
 target_link_libraries(${target} PRIVATE rw_engine motech_core)
 foreach(seam Portal_UpdateActorCurrentNode Nav_UpdateComputerPlayerStatus
         Scene_FindFloorPolygon Scene_FindPlacedObjectsByKey Scene_UpdateMovementTriggers Scene_SampleWorldLighting
-        G_LevelThingsKill G_SpawnCrowded G_EffectMix G_SoundAt G_SoundFlat G_SoundStop G_MusicPlay
+        G_LevelThingsKill G_SpawnCrowded G_EffectMix G_SoundAt G_SoundFlat G_SoundStop G_MusicRetaliation
+        G_MusicRetaliationEnd G_MusicRoundEnd
         Player_UpdatePlayerCamera Player_UpdatePlayerEffectLights Playerai_UpdateModelBlend
         TeamSelect_UpdateDraftPanel ItemMenu_UpdateToggleMenu ContPad_BuildControllerState ContPad_PlaceController
         Actor_RequestActorState Actor_ApplySupportingPlatformMotion Unicol_MoveActorWithCollision

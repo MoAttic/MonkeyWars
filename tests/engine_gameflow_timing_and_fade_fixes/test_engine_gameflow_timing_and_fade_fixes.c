@@ -176,13 +176,9 @@ int S_MusicGain(float gain, uint32_t milliseconds) {
 }
 void G_MusicCut(void);
 void G_MusicCut(void) {}
-void G_MusicPlay(uint32_t track);
-void G_MusicPlay(uint32_t track) {
-    (void)track;
-}
-uint32_t G_MusicCurrent(void);
-uint32_t G_MusicCurrent(void) {
-    return 0;
+void G_MusicOptions(bool open);
+void G_MusicOptions(bool open) {
+    (void)open;
 }
 int IN_Rumble(int player, float strength, uint32_t milliseconds);
 int IN_Rumble(int player, float strength, uint32_t milliseconds) {

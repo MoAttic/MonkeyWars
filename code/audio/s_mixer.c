@@ -1028,6 +1028,14 @@ int S_MixerMusicStop(S_Mixer *mixer)
     return rc;
 }
 
+bool S_MixerMusicLives(S_Mixer *mixer)
+{
+    if (!mixer)
+        return false;
+    free_ended_songs(mixer);
+    return mixer->latest != nullptr;
+}
+
 /**
  * Frees the songs the audio side has let go.
  *

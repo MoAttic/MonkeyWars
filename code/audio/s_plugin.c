@@ -637,7 +637,7 @@ static int play_song(const S_MidiBank *bank, const char *midi_path, float gain, 
     if (rc != MOTECH_OK)
         S_MidiFree(song);
     else
-        S_EventsTrackLost(); /* the song in force is no longer the numbered track the event layer started */
+        S_EventsTrackLost(false); /* the song in force is no longer the numbered track the event layer started */
     return rc;
 }
 
@@ -692,8 +692,19 @@ int S_PackMusicPlay(const char *pack, const char *midi_path, float gain, bool lo
  */
 int S_MusicStop(void)
 {
-    S_EventsTrackLost();
-    return state.mixer ? S_MixerMusicStop(state.mixer) : MOTECH_ERR_CONTRACT;
+    const int rc = state.mixer ? S_MixerMusicStop(state.mixer) : MOTECH_ERR_CONTRACT;
+    S_EventsTrackLost(rc == MOTECH_ERR_FULL);
+    return rc;
+}
+
+/**
+ * Tells whether the song asked for last still waits or plays.
+ *
+ * @return False once it ended, was stopped or faded to silence, and while the plugin is closed.
+ */
+bool S_MusicLives(void)
+{
+    return state.mixer && S_MixerMusicLives(state.mixer);
 }
 
 /**

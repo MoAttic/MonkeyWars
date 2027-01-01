@@ -43,7 +43,8 @@ typedef struct VoiceRecord {
 typedef enum DueKind : uint8_t {
     DUE_NOTHING = 0,
     DUE_TRACK,
-    DUE_END
+    DUE_END,
+    DUE_STOP
 } DueKind;
 
 /* The music change that found no room, which S_EventsUpdate asks for again. The latest one is the one that counts. */
@@ -847,10 +848,15 @@ int S_EventSet(uint32_t voice, const S_EventSource *source)
     return set;
 }
 
-void S_EventsTrackLost(void)
+void S_EventsTrackLost(bool stop_due)
 {
     events.have_track = false;
-    events.due = (DueMusic){0};
+    events.due = (DueMusic){.kind = stop_due ? DUE_STOP : DUE_NOTHING};
+}
+
+bool S_MusicOver(void)
+{
+    return events.have_track && events.due.kind == DUE_NOTHING && !S_MusicLives();
 }
 
 /**
@@ -860,6 +866,8 @@ void S_EventsTrackLost(void)
  */
 int S_MusicEnd(void)
 {
+    if (!events.have_track && events.due.kind == DUE_STOP)
+        return MOTECH_OK; /* the stop that is due ends the song */
     events.due = (DueMusic){0};
     if (!events.have_track)
         return MOTECH_OK;
@@ -953,19 +961,39 @@ int S_MusicTrack(uint32_t track, float gain, bool loop)
 }
 
 /**
+ * Makes the music change that is due.
+ *
+ * @param due The change.
+ * @return MOTECH_OK or a negative MoTechStatus.
+ */
+static int make_due(const DueMusic *due)
+{
+    switch (due->kind) {
+    case DUE_TRACK:
+        return S_MusicTrack(due->track, due->gain, due->loop);
+    case DUE_END:
+        return S_MusicEnd();
+    case DUE_STOP:
+        return S_MusicStop();
+    case DUE_NOTHING:
+        break;
+    }
+    return MOTECH_OK;
+}
+
+/**
  * Asks again for the music change that found no room. One that fails for another reason now is logged and given up.
  */
 static void retry_music(void)
 {
     const DueMusic due = events.due;
-    if (due.kind == DUE_NOTHING)
-        return;
-    const int rc = due.kind == DUE_END ? S_MusicEnd() : S_MusicTrack(due.track, due.gain, due.loop);
+    const int rc = make_due(&due);
     if (rc == MOTECH_OK || rc == MOTECH_ERR_FULL)
         return;
     events.due = (DueMusic){0};
+    const char *failed = due.kind == DUE_TRACK ? "start" : "end";
     char line[96];
-    if (Com_Format(line, sizeof line, "audio: track %u did not start: %s", (unsigned)due.track, motech_status_name(rc)))
+    if (Com_Format(line, sizeof line, "audio: track %u did not %s: %s", (unsigned)due.track, failed, motech_status_name(rc)))
         S_HostLog(events.host, MOTECH_LOG_ERROR, line);
 }
 

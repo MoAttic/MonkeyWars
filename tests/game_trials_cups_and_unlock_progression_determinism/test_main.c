@@ -11,7 +11,8 @@ int main(int argc, char **argv) {
     } groups[] = {{"progression", Test_Progression},
                   {"unlocks", Test_Unlocks},
                   {"persistence", Test_Persistence},
-                  {"determinism", Test_Determinism}};
+                  {"determinism", Test_Determinism},
+                  {"hidden_modes", Test_HiddenModes}};
     Fixture_Start();
     for (size_t i = 0; argc == 2 && i < sizeof groups / sizeof groups[0]; i++) {
         if (strcmp(argv[1], groups[i].name) == 0) {
@@ -19,6 +20,6 @@ int main(int argc, char **argv) {
             return 0;
         }
     }
-    (void)fputs("usage: progression, unlocks, persistence or determinism\n", stderr);
+    (void)fputs("usage: progression, unlocks, persistence, determinism or hidden_modes\n", stderr);
     return 1;
 }

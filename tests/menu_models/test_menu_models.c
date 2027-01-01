@@ -1092,6 +1092,7 @@ bool Preview_MenuModelSize(const MenuModelItem *item, f32 *size, f32 *middle) {
 static void check_framed(float side, bool centred) {
     static const float rows[SELECT_CORNERS] = {28.0f, 12.0f, -3.0f, -18.0f};
     static EquipmentScreen equipment;
+    EquipmentScreen *const open = g_equipmentAndResultsScreen; /* the page of the other checks */
     for (int seat = 0; seat < SELECT_CORNERS; seat++) {
         equipment = (EquipmentScreen){0};
         equipment.panels[seat] = (EquipmentPanel){.state = EQUIP_PANEL_CHOOSING, .mode = EQUIP_MODE_FIXED};
@@ -1107,7 +1108,7 @@ static void check_framed(float side, bool centred) {
             Test_Check(fabsf(middle - rows[seat]) < 1e-3f && s_item_position.z == -100.0f, "on the row of its seat");
         }
     }
-    g_equipmentAndResultsScreen = nullptr;
+    g_equipmentAndResultsScreen = open;
 }
 
 /**

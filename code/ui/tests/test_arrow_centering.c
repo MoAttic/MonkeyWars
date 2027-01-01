@@ -32,7 +32,8 @@ static float middle_of(MwuiRect rect) {
     return 0.5f * (rect.y0 + rect.y1);
 }
 
-/** The arrows of a graphic row, whose graphic is not in the middle of it. */
+/** The arrows of a graphic row, whose graphic is not in the middle of it. The layout puts every edge on a whole pixel, so a
+ * middle is right to one pixel. */
 static void check_graphic_row(float high, float window_w, float window_h) {
     static const MwuiStep step = {0};
     static MwuiNode nodes[GRAPHIC_ROW_NODES];
@@ -57,7 +58,7 @@ static void check_graphic_row(float high, float window_w, float window_h) {
         MwuiRect arrow;
         Test_Check(mwui_arrow_box(boxes, n, mwui_theme_shared(), scale, ROW, right != 0, &arrow),
                    "the row shows both arrows");
-        Test_Check(fabsf(middle_of(arrow) - middle_of(whole)) < 0.01f,
+        Test_Check(fabsf(middle_of(arrow) - middle_of(whole)) <= 1.0f,
                    "an arrow of a graphic row stands in the middle of its height");
     }
 }

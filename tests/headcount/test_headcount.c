@@ -629,7 +629,7 @@ static void check_places(void) {
 }
 
 /** The arrows of the humans and of the bots stand in the middle of the height of their rows, with one line of bots or two, in
- * windows of several sizes. */
+ * windows of several sizes. The layout puts every edge on a whole pixel, so twice a middle is right to two pixels. */
 static void check_centring(void) {
     static const struct {
         float w, h;
@@ -645,7 +645,7 @@ static void check_centring(void) {
                 const MwuiRect whole = row_of(k_turning[i])->rect, left = picture(UI_ART_ARROW_LEFT, i)->rect,
                                right = picture(UI_ART_ARROW_RIGHT, i)->rect;
                 const float middle = whole.y0 + whole.y1;
-                Test_Check(fabsf(left.y0 + left.y1 - middle) < 1.0f && fabsf(right.y0 + right.y1 - middle) < 1.0f,
+                Test_Check(fabsf(left.y0 + left.y1 - middle) <= 2.0f && fabsf(right.y0 + right.y1 - middle) <= 2.0f,
                            "an arrow stands in the middle of the height of its row");
             }
         }

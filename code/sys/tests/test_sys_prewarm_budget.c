@@ -82,6 +82,9 @@ int main(void) {
     check(sys_prewarm_may_extend(16384 * mib, 300 * mib, 300 * mib + first * 4 * mib), "a desktop machine");
     check(sys_prewarm_may_extend(0, 5, 500) && sys_prewarm_may_extend(100, 50, 40), "nothing known or nothing taken");
     check(!sys_prewarm_may_extend(100, 150, 160), "a limit below what the process held");
+    /* The common part of the match textures (Sys_MemoryHolds), 64 MiB. */
+    check(!sys_prewarm_may_extend(290 * mib, 140 * mib, 204 * mib), "a 256 MiB board leaves the common part to the draws");
+    check(sys_prewarm_may_extend(8192 * mib, 300 * mib, 364 * mib), "a phone registers it at the boot");
 
     const uint64_t huge = 20000ull * 10984ull * 8u;
     check(!sys_prewarm_may_continue(256 * mib, huge, huge + 4 * mib), "a target larger than the board stops at once");

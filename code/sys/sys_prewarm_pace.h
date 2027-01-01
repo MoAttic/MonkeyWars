@@ -7,12 +7,14 @@
 /* The pace of the pipeline prewarm's draw loop. Each frame of the loop shows the loading bar, and a software GPU takes
  * seconds to build the first draw of a state, so a frame for every state costs more than the states do. The loop makes
  * each frame carry as many states as take about one progress step of wall time (from how long the last frame took per
- * state), so a fast machine finishes in a few frames and a slow one still moves the bar. A loop that has run past its time
- * budget stops, and the states it did not draw are built when first used. */
+ * state), so a fast machine finishes in a few frames and a slow one still moves the bar. The time budget binds only the
+ * states past the first ones (SYS_PIPELINE_STATES_FIRST): a match draws with the first ones, and a small board that builds one
+ * of them during play has no memory left for the compiler and stands still for longer than the hang limit. A loop past its
+ * budget stops there, and the states it did not draw are built when first used. */
 
 /* Plain 64 bit constants: an enumerator is an int in C and four seconds of nanoseconds is more than an int holds. */
 #define SYS_PREWARM_STEP_NS 40000000ull    /* the wall time one frame of progress should take */
-#define SYS_PREWARM_BUDGET_NS 4000000000ull /* the wall time the draw loop may take in all */
+#define SYS_PREWARM_BUDGET_NS 4000000000ull /* the wall time after which the draw loop starts no more states of the rest */
 #define SYS_PREWARM_WINDOW_NS 2000000000ull /* the wall time a frame may wait for the window to give an image */
 
 /* How many states the next frame carries: as many as fit in `step_ns` at the pace of the last frame, which drew `count`

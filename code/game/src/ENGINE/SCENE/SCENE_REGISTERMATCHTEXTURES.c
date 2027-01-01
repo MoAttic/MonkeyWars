@@ -35,6 +35,7 @@
 #include "motech/status.h"
 #include "particle/MINE_LAMP.H"
 #include "renderer/r_draw.h"
+#include "sys/sys_public.h"
 
 enum {
     OBJECT_HEADER_BYTES = 24, /* what an object keeps before its sections */
@@ -51,6 +52,9 @@ enum {
     SPLIT_VIEWS = 2, /* the weapon detail of two views is the one of every split screen */
     CHARACTER_MODELS = sizeof g_characterModelIds / sizeof g_characterModelIds[0]
 };
+
+/** What the common part takes at most: its models, their images in the registry and the same images on the GPU. */
+#define COMMON_BYTES ((uint64_t)64 * 1024 * 1024)
 
 /** The fonts of the text styles a match writes in. */
 static const s32 matchFonts[] = {0, 1};
@@ -345,7 +349,7 @@ static void register_previews(Shared_World *world) {
 }
 
 void Scene_RegisterCommonTextures(Shared_World *world) {
-    if (!R_TexturesKept()) {
+    if (!R_TexturesKept() || !Sys_MemoryHolds(COMMON_BYTES)) {
         return;
     }
     register_previews(world);
@@ -365,6 +369,9 @@ void Scene_RegisterMatchTextures(Shared_World *world) {
     }
     register_level(world);
     register_sky(world);
+    if (!Sys_MemoryHolds(COMMON_BYTES)) {
+        return;
+    }
     register_common(world);
     register_weapons(world, g_gameSession.players->active.count);
 }

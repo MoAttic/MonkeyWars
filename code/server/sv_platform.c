@@ -81,3 +81,14 @@ void Sys_Warn(const char *message) {
  */
 void Sys_CrashProgress(void) {
 }
+
+/**
+ * Tells whether the host has room for what it could do without. A server keeps no picture, so it never asks for any.
+ *
+ * @param bytes The bytes.
+ * @return true
+ */
+bool Sys_MemoryHolds(uint64_t bytes) {
+    (void)bytes;
+    return true;
+}

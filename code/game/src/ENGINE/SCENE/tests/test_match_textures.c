@@ -115,6 +115,18 @@ static struct {
 } made[MADE];
 static size_t made_count, asked_count;
 
+static bool host_has_room = true;
+
+/**
+ * Tells whether the host of the test has room for the common part.
+ * @param bytes What the game says the part takes.
+ * @return What the test set.
+ */
+bool Sys_MemoryHolds(uint64_t bytes) {
+    Test_Check(bytes >= (uint64_t)32 * 1024 * 1024 && bytes <= (uint64_t)128 * 1024 * 1024, "the common part has a sane size");
+    return host_has_room;
+}
+
 /**
  * Tells whether the host of the test keeps textures.
  * @return What the test set.
@@ -978,6 +990,26 @@ static void test_image_uses(void) {
                "a font and the menus are none of them");
 }
 
+/** A board with no room for every fighter and weapon asks for nothing at the boot, and for the level and its sky with a match. */
+static void test_a_small_board_registers_the_level_alone(void) {
+    memset(models_loaded, 0, sizeof models_loaded);
+    const size_t glyphs = glyphs_registered[0];
+    const int skies = clouds;
+    host_has_room = false;
+    Scene_RegisterCommonTextures(&g_world);
+    Test_Check(!loaded_whole(OBJECT_FIGHTER) && !loaded_whole(OBJECT_WEAPONS) && !loaded_whole(OBJECT_BUST) &&
+                   glyphs_registered[0] == glyphs,
+               "its boot asks for no model and no glyph");
+    Scene_RegisterMatchTextures(&g_world);
+    host_has_room = true;
+    Test_Check(loaded_whole(OBJECT_ACTOR) && loaded_whole(OBJECT_PROP) && loaded_whole(OBJECT_ITEM) && clouds == skies + 1,
+               "a match asks for its level and its sky");
+    Test_Check(!loaded_whole(OBJECT_FIGHTER) && !loaded_whole(OBJECT_WEAPONS) && !loaded_whole(OBJECT_PICKUP) &&
+                   glyphs_registered[0] == glyphs,
+               "and leaves the rest to the draws that ask for it");
+    Test_Check(locks == 0, "every handle went back");
+}
+
 /**
  * Runs the tests.
  * @return EXIT_SUCCESS. A failed check stops the program.
@@ -991,6 +1023,7 @@ int main(void) {
     test_a_match_makes_no_texture();
     test_the_next_round_makes_none_again();
     test_low_weapons();
+    test_a_small_board_registers_the_level_alone();
     for (size_t i = 0; i < made_count; ++i)
         free(made[i].rgba);
     puts("match_textures: ok");

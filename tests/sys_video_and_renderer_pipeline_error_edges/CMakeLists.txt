@@ -6,7 +6,7 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     return()
 endif()
 
-set(wrapped malloc calloc realloc fopen fopen64 SDL_calloc SDL_CreateWindow SDL_DestroyWindow SDL_SyncWindow
+set(wrapped malloc calloc realloc malloc_trim fopen fopen64 SDL_calloc SDL_CreateWindow SDL_DestroyWindow SDL_SyncWindow
     SDL_SetWindowFullscreen SDL_SetWindowFullscreenMode SDL_GetWindowFullscreenMode SDL_GetWindowFlags
     SDL_SetWindowSize SDL_GetWindowSize SDL_GetWindowSizeInPixels SDL_SetWindowPosition
     SDL_GetClosestFullscreenDisplayMode SDL_GetDisplays SDL_GetPrimaryDisplay SDL_GetDisplayForWindow

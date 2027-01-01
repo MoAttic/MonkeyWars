@@ -13,8 +13,9 @@ static void check(int ok, const char *what) {
     }
 }
 
-static bool has_state(uint32_t combiner, bool test, bool write, uint32_t cull, uint32_t blend, bool lit) {
-    for (uint32_t i = 0; i < SYS_PIPELINE_STATES; ++i) {
+/* Whether one of the first `count` states is this one. */
+static bool among(uint32_t count, uint32_t combiner, bool test, bool write, uint32_t cull, uint32_t blend, bool lit) {
+    for (uint32_t i = 0; i < count; ++i) {
         SysPipelineState s;
         if (sys_pipeline_state(i, &s) && s.combiner == combiner && s.depth_test == test && s.depth_write == write &&
             s.cull == cull && s.blend == blend && s.lit == lit)
@@ -23,7 +24,34 @@ static bool has_state(uint32_t combiner, bool test, bool write, uint32_t cull, u
     return false;
 }
 
+static bool has_state(uint32_t combiner, bool test, bool write, uint32_t cull, uint32_t blend, bool lit) {
+    return among(SYS_PIPELINE_STATES, combiner, test, write, cull, blend, lit);
+}
+
+/* What the log of a match on a 256 MiB board named as made in play, each of which stopped it past the hang limit. */
+static void test_match_states(void) {
+    enum { FIRST = SYS_PIPELINE_STATES_FIRST };
+    check(among(FIRST, R_COMBINER_GUEST, true, true, R_CULL_BACK, R_BLEND_NONE, true),
+          "every start builds lit walls of a program");
+    check(among(FIRST, R_COMBINER_MODULATE, true, true, R_CULL_BACK, R_BLEND_NONE, true),
+          "every start builds the lit level");
+    check(among(FIRST, R_COMBINER_GUEST, false, false, R_CULL_NONE, R_BLEND_ALPHA, false),
+          "every start builds mixed pictures");
+    bool filtered = false, by_point = false;
+    for (uint32_t i = 0; i < FIRST; ++i) {
+        SysPipelineState s = {0};
+        check(sys_pipeline_state(i, &s), "a first state is in the table");
+        const bool flat = !s.depth_test && s.blend == R_BLEND_ALPHA;
+        const bool picture = flat && s.combiner == R_COMBINER_MODULATE;
+        filtered = filtered || (picture && s.filtered);
+        by_point = by_point || (picture && !s.filtered);
+        check(!s.depth_test || s.filtered, "the world asks for the filter of the player");
+    }
+    check(filtered && by_point, "every start builds pictures with the filter of the player and by point");
+}
+
 int main(void) {
+    test_match_states();
     _Static_assert(SYS_PIPELINE_CULL_MODES == R_CULL_BACK + 1, "every cull mode has a row");
     _Static_assert(SYS_PIPELINE_BLEND_MODES == R_BLEND_SCREEN + 1, "every blend mode has a row");
 
@@ -37,7 +65,7 @@ int main(void) {
             SysPipelineState b;
             check(sys_pipeline_state(j, &b) && (a.combiner != b.combiner || a.depth_test != b.depth_test ||
                                                 a.depth_write != b.depth_write || a.cull != b.cull || a.blend != b.blend ||
-                                                a.lit != b.lit),
+                                                a.lit != b.lit || a.filtered != b.filtered),
                   "no state is built twice");
         }
     }

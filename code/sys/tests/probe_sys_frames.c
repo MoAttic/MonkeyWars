@@ -102,6 +102,7 @@ static bool draw_states(const R_Mesh *mesh, Round *round) {
         state.depth_write = wanted.depth_write;
         state.cull_mode = wanted.cull;
         state.blend_mode = wanted.blend;
+        state.sampler.filter = wanted.filtered ? R_FILTER_LINEAR : R_FILTER_NEAREST;
         R_CommandList commands;
         R_Begin(&commands, black);
         R_Pass pass;

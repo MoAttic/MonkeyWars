@@ -14,7 +14,7 @@ static _Atomic uint64_t clock_ns = 1;
 static _Atomic long alloc_left = -1;
 static atomic_bool alloc_refused;
 static int poison = -1;
-static uint64_t rss_pages;
+static uint64_t rss_pages, rss_returnable;
 enum { LOG_BYTES = 32768, POISONED_STACK_BYTES = 65536 };
 static char log_text[LOG_BYTES];
 static size_t log_used;
@@ -31,6 +31,7 @@ void *real_realloc(void *memory, size_t size) REAL(realloc);
 void *wrap_malloc(size_t size) WRAP(malloc);
 void *wrap_calloc(size_t count, size_t size) WRAP(calloc);
 void *wrap_realloc(void *memory, size_t size) WRAP(realloc);
+int wrap_malloc_trim(size_t pad) WRAP(malloc_trim);
 void *real_sdl_calloc(size_t count, size_t size) REAL(SDL_calloc);
 void *wrap_sdl_calloc(size_t count, size_t size) WRAP(SDL_calloc);
 FILE *real_fopen(const char *path, const char *mode) REAL(fopen);
@@ -386,20 +387,36 @@ static void see_batch(const R_Pass *pass, const R_Batch *batch) {
     HASH(batch->first_index);
     HASH(batch->index_count);
     if (pass->scissor.enabled && pass->scissor.width == 1 && pass->scissor.height == 1 &&
-        harness_seen.state_count < HARNESS_STATE_LOG)
+        harness_seen.state_count < HARNESS_STATE_LOG) {
+        if (pass->lit) {
+            CHECK(pass->lights && pass->lights->shadow_quality < R_SHADOW_LEVELS);
+            ++harness_seen.tiers[pass->lights->shadow_quality];
+            harness_seen.soft_tiers += pass->lights->soft;
+        }
         harness_seen.states[harness_seen.state_count++] = (SysPipelineState){
             .depth_test = state.depth_test,
             .depth_write = state.depth_write,
             .cull = state.cull_mode,
             .blend = state.blend_mode,
             .lit = pass->lit,
+            .filtered = state.sampler.filter == R_FILTER_LINEAR,
         };
+    }
+}
+
+int wrap_malloc_trim(size_t pad) {
+    const uint64_t back = rss_returnable;
+    CHECK(pad == 0 && back <= rss_pages);
+    rss_pages -= back;
+    rss_returnable = 0;
+    return back != 0;
 }
 
 static bool device_draw(const R_CommandList *commands) {
     ++harness_seen.draws;
     atomic_fetch_add(&clock_ns, harness_fail.frame_ns);
     rss_pages += harness_fail.rss_growth_pages;
+    rss_returnable += harness_fail.rss_free_pages;
     if (harness_fail.rotate_at && --harness_fail.rotate_at == 0)
         harness_rotate();
     if (harness_fail.draw)
@@ -561,6 +578,7 @@ void harness_reset(void) {
     harness_seen.state_count = 0;
     harness_seen.fill_right = -2.0f;
     rss_pages = 1000;
+    rss_returnable = 0;
     harness_log_clear();
 }
 static int idle(void *context) {

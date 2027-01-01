@@ -30,6 +30,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 SDL_Window *sys_window;
 /* What the video path is inside right now, for the hang report: a frame that never completes names its stage. */
@@ -861,6 +864,11 @@ static uint64_t process_memory_limit_bytes(void) {
 #endif
 }
 
+bool Sys_MemoryHolds(uint64_t bytes) {
+    const uint64_t now = process_rss_bytes();
+    return sys_prewarm_may_extend(process_memory_limit_bytes(), now, now + bytes);
+}
+
 /**
  * Builds one flat rectangle of the bar, in pixels of a w by h target, as a quad whose top edge is colour `top` and foot
  * colour `foot`. Clip space is y up, so the pixel rows are flipped.
@@ -1197,6 +1205,7 @@ static bool prewarm_states(const R_Material *material, R_DrawState *states, bool
         states[i].depth_write = wanted.depth_write;
         states[i].cull_mode = wanted.cull;
         states[i].blend_mode = wanted.blend;
+        states[i].sampler.filter = wanted.filtered ? R_FILTER_LINEAR : R_FILTER_NEAREST;
         lit[i] = wanted.lit && draws_lights;
     }
     return true;
@@ -1256,8 +1265,20 @@ static void prewarm_log_memory_cut(const char *why, const PrewarmLoop *loop, uin
              (unsigned long long)(now >> 20u), (unsigned long long)(loop->memory_limit >> 20u));
 }
 
+/**
+ * Gives the memory that a shader compile took and freed back to the system. A software Vulkan compiles on threads of its own, whose
+ * heaps the C library of Linux keeps: 45 MiB after a first start, whose shader cache is empty, on a board that has 256. A start
+ * that finds its shaders in the cache compiles little and has little to give.
+ */
+static void return_compiler_memory(void) {
+#ifdef __GLIBC__
+    (void)malloc_trim(0);
+#endif
+}
+
 /** Cuts the states still to prepare when the memory they take leaves no room for more. */
 static void prewarm_bound_memory(PrewarmLoop *loop) {
+    return_compiler_memory();
     const bool more = !loop->out_of_time && loop->drawn < loop->prepared;
     const uint64_t now = process_rss_bytes();
     if (!loop->first && more && !sys_prewarm_may_continue(loop->memory_limit, loop->memory_start, now)) {
@@ -1284,11 +1305,18 @@ static uint32_t prewarm_next_count(PrewarmLoop *loop) {
     return count;
 }
 
+/* The light set of the lit states. It has no light in it. Its shadow tier picks the lit body. */
+static R_LightSet prewarm_lights = {.shadow_quality = R_SHADOW_HIGH};
+
+void Sys_VideoSetPrewarmLights(uint32_t shadow_quality, bool soft) {
+    prewarm_lights.shadow_quality = shadow_quality;
+    prewarm_lights.soft = soft;
+}
+
 /** Submits one draw state as a pass on one pixel. */
 static bool prewarm_state_pass(R_CommandList *commands, const R_Mesh *mesh, R_DrawState *state, bool lit) {
-    /* A lit state needs normals and a light set. The set has no light in it. Its shadow tier picks the lit body. */
+    /* A lit state needs normals and a light set. */
     static const float normals[6][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
-    static const R_LightSet no_lights = {.shadow_quality = R_SHADOW_HIGH};
     R_Pass pass;
     R_PassInit(&pass);
     pass.scissor = (R_Scissor){.x = 0, .y = 0, .width = 1, .height = 1, .enabled = true};
@@ -1298,7 +1326,7 @@ static bool prewarm_state_pass(R_CommandList *commands, const R_Mesh *mesh, R_Dr
     pass.draw_state_count = 1;
     if (lit) {
         pass.lit = true;
-        pass.lights = &no_lights;
+        pass.lights = &prewarm_lights;
         pass.mesh.normals = normals;
     }
     return R_SubmitPass(commands, &pass);
@@ -1357,7 +1385,7 @@ static bool prewarm_wait_for_image(PrewarmLoop *loop) {
     return true;
 }
 
-/** Counts a frame that was drawn and stops the states when their time is spent. */
+/** Counts a frame that was drawn and stops the states past the first ones when their time is spent. */
 static void prewarm_count_frame(PrewarmLoop *loop, uint32_t count, uint64_t frame_start_ns) {
     loop->wait_start_ns = 0;
     loop->took_ns = Sys_Nanoseconds() - frame_start_ns;
@@ -1368,7 +1396,8 @@ static void prewarm_count_frame(PrewarmLoop *loop, uint32_t count, uint64_t fram
     loop->in_frame = count;
     loop->first = false;
     loop->resized = false;
-    if (!loop->out_of_time && loop->drawn < loop->prepared &&
+    const bool may_stop = loop->drawn >= SYS_PIPELINE_STATES_FIRST && loop->drawn < loop->prepared;
+    if (!loop->out_of_time && may_stop &&
         sys_prewarm_out_of_time(Sys_Nanoseconds(), loop->start_ns, SYS_PREWARM_BUDGET_NS)) {
         loop->out_of_time = true;
         Com_Note("video: pipeline prewarm drew %u of %u states within its time", loop->drawn, loop->prepared);
@@ -1426,8 +1455,8 @@ static bool prewarm_frames(PrewarmAssets *assets, PrewarmLoop *loop) {
  * a state's shader when it first runs it (a software Vulkan, a GL driver) takes seconds on a slow core for each new
  * state and stalls a frame mid game. Each state is drawn as a triangle of each winding on one pixel, and the frame shows
  * the loading screen on black filled to the states drawn before it, so a slow start shows smooth progress. A last frame
- * shows the full bar. The states stop when the memory taken is half the room the process had, or when their time is
- * spent. The rest are made when first used.
+ * shows the full bar. The states stop when the memory taken is half the room the process had, and those past the first
+ * ones also when their time is spent. The rest are made when first used.
  *
  * @return True when the frames drew, or when the loop ended early on time or memory.
  */

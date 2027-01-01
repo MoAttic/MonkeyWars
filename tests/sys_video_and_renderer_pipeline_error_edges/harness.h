@@ -5,6 +5,7 @@
 #ifndef PIPELINE_HARNESS_H
 #define PIPELINE_HARNESS_H
 
+#include "renderer/r_lights.h"
 #include "renderer/r_public.h"
 #include "sys/sys_boot_bar.h"
 #include "sys/sys_gpu.h"
@@ -37,6 +38,7 @@ typedef struct {
     unsigned skip_frames; /* prewarm frames the device has no room for */
     uint64_t frame_ns;    /* what one draw takes on the fake clock */
     uint64_t available_kib, rss_growth_pages;
+    uint64_t rss_free_pages; /* of the growth of each frame, what goes back to the system when it is asked for */
     unsigned rotate_at; /* the window rotates as the draw of this count from now is made, counted from 1; 0 never */
 } HarnessFail;
 
@@ -50,6 +52,8 @@ typedef struct {
     uint64_t digest;
     unsigned state_count; /* prewarm states drawn, in order */
     SysPipelineState states[HARNESS_STATE_LOG];
+    unsigned tiers[R_SHADOW_LEVELS]; /* the lit states drawn under each shadow tier */
+    unsigned soft_tiers;             /* those of them with soft edges */
     float fill_right; /* the right edge of the bar's fill in the last frame that drew one, in clip
                          space */
     Sys_PresentMode mode;

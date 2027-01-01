@@ -19,8 +19,8 @@ enum {
     SYS_PIPELINE_CULL_MODES = 3,  /* none, front, back */
     SYS_PIPELINE_BLEND_MODES = 7, /* none, alpha, additive, premultiplied, multiply, modulate 2x, screen */
     SYS_PIPELINE_SAMPLERS = 18,   /* 3 wraps across by 3 wraps down by 2 filters */
-    SYS_PIPELINE_STATES_FIRST = 11, /* those every start builds, the rest only where they cost little memory */
-    SYS_PIPELINE_STATES = 16      /* the states the prewarm builds */
+    SYS_PIPELINE_STATES_FIRST = 14, /* those every start builds whatever time they take, the rest only where they cost little */
+    SYS_PIPELINE_STATES = 18      /* the states the prewarm builds */
 };
 
 /* The values are the renderer's enums (R_COMBINER_*, R_CULL_*, R_BLEND_*), and a test holds them equal. */
@@ -28,7 +28,8 @@ typedef struct {
     uint32_t combiner;
     bool depth_test;
     bool depth_write;
-    bool lit; /* the pass has lights */
+    bool lit;      /* the pass has lights */
+    bool filtered; /* its images ask for the filter of the player, which the three point filter draws in the plain body */
     uint32_t cull;
     uint32_t blend;
 } SysPipelineState;
@@ -37,23 +38,25 @@ typedef struct {
  * the states a game uses most. False past the end, with `out` untouched. */
 static inline bool sys_pipeline_state(uint32_t index, SysPipelineState *out) {
     static const SysPipelineState states[SYS_PIPELINE_STATES] = {
-        {5, true, true, true, 0, 0},    /* opaque world with lights, combiner program */
-        {5, true, false, true, 0, 1},   /* alpha blended world with lights, combiner program */
-        {0, true, true, true, 2, 0},    /* opaque level with lights, modulate, seen from the front alone */
-        {5, true, true, false, 0, 0},   /* opaque world, combiner program */
-        {5, true, false, false, 0, 1},  /* alpha blended world, combiner program */
-        {5, true, false, false, 0, 2},  /* additive effects, combiner program */
-        {0, true, true, false, 0, 0},   /* opaque world, modulate */
-        {0, true, false, false, 0, 1},  /* alpha blended world, modulate */
-        {0, false, false, false, 0, 1}, /* HUD images and fills */
-        {4, false, false, false, 0, 3}, /* HUD and menu glyphs */
-        {0, false, false, false, 0, 0}, /* the loading bar */
-        /* The rest: what the previews and a lit level add. A start cut short still has those of every menu above. */
-        {0, true, true, false, 2, 0},   /* opaque level, modulate, seen from the front alone */
-        {0, true, true, true, 0, 0},    /* fighters and things with lights, modulate */
-        {0, true, false, true, 2, 1},   /* their blended parts, seen from the front alone */
-        {5, true, true, true, 2, 0},    /* opaque level with lights, combiner program, seen from the front alone */
-        {5, true, false, true, 2, 1},   /* its blended parts */
+        {5, true, true, true, true, 0, 0},     /* opaque world with lights, combiner program */
+        {5, true, false, true, true, 0, 1},    /* alpha blended world with lights, combiner program */
+        {0, true, true, true, true, 2, 0},     /* opaque level with lights, modulate, seen from the front alone */
+        {5, true, true, true, true, 2, 0},     /* the same, combiner program */
+        {5, true, true, false, true, 0, 0},    /* opaque world, combiner program */
+        {5, true, false, false, true, 0, 1},   /* alpha blended world, combiner program */
+        {5, true, false, false, true, 0, 2},   /* additive effects, combiner program */
+        {0, true, true, false, true, 0, 0},    /* opaque world, modulate */
+        {0, true, false, false, true, 0, 1},   /* alpha blended world, modulate */
+        {0, false, false, false, false, 0, 1}, /* fills and the images that are drawn by point */
+        {0, false, false, false, true, 0, 1},  /* HUD images */
+        {5, false, false, false, true, 0, 1},  /* HUD images, combiner program */
+        {4, false, false, false, false, 0, 3}, /* HUD and menu glyphs */
+        {0, false, false, false, false, 0, 0}, /* the loading bar */
+        /* The rest: what the previews add. A start cut short still has those of every menu and match above. */
+        {0, true, true, false, true, 2, 0},    /* opaque level, modulate, seen from the front alone */
+        {0, true, true, true, true, 0, 0},     /* fighters and things with lights, modulate */
+        {0, true, false, true, true, 2, 1},    /* their blended parts, seen from the front alone */
+        {5, true, false, true, true, 2, 1},    /* the blended parts of a lit level, combiner program */
     };
     if (index >= SYS_PIPELINE_STATES)
         return false;
@@ -64,9 +67,10 @@ static inline bool sys_pipeline_state(uint32_t index, SysPipelineState *out) {
 /* What the prewarm state at `index` draws, for the live text of the loading screen. nullptr past the end. */
 static inline const char *sys_pipeline_state_name(uint32_t index) {
     static const char *const names[SYS_PIPELINE_STATES] = {
-        "lit world",   "lit blended world",   "lit level",     "world",        "blended world", "glowing effects",
-        "plain world", "plain blended world", "menu pictures", "menu letters", "loading bar",
-        "plain level", "lit fighters",        "lit blended parts", "lit walls", "lit glass",
+        "lit world",       "lit blended world", "lit level",           "lit walls",     "world",
+        "blended world",   "glowing effects",   "plain world",         "plain blended world", "menu pictures",
+        "match pictures",  "mixed pictures",    "menu letters",        "loading bar",   "plain level",
+        "lit fighters",    "lit blended parts", "lit glass",
     };
     return index < SYS_PIPELINE_STATES ? names[index] : nullptr;
 }

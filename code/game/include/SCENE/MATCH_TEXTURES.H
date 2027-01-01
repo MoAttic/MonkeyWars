@@ -12,6 +12,9 @@
  * Most of it is the same for every level: the fighters, weapons, pickups, effects and the HUD. The boot registers that part
  * behind the loading bar, so the load of a match is left with the textures of its level. The load still asks for all of it,
  * since a change of the mounted packs releases the models.
+ *
+ * That common part holds every fighter and weapon of the game, whoever plays. A board that has no room for it (Sys_MemoryHolds)
+ * registers the level alone, and each of the rest when a draw first asks for it.
  */
 #include <stdbool.h>
 #include <stdint.h>

@@ -3,6 +3,7 @@
  * or fails. */
 #include "harness.h"
 #include "sys/sys_extract_paint.h"
+#include "sys/sys_prewarm_pace.h"
 #include "sys/sys_progress_bar.h"
 #include <math.h>
 
@@ -16,6 +17,7 @@ static void states_in_table_order(unsigned count) {
         const SysPipelineState *seen = &harness_seen.states[i];
         CHECK(seen->depth_test == wanted.depth_test && seen->depth_write == wanted.depth_write);
         CHECK(seen->cull == wanted.cull && seen->blend == wanted.blend && seen->lit == wanted.lit);
+        CHECK(seen->filtered == wanted.filtered);
     }
 }
 
@@ -116,11 +118,13 @@ static void stops(void) {
     CHECK(harness_seen.state_count == 0 && harness_logged("gave no room for a frame"));
     CHECK(harness_seen.draws - draws < 500);
 
-    /* A slow device: the time budget ends the loop with a full bar. */
+    /* A slow device, past its time budget long before the first states are made: it makes all of those, leaves the rest and
+     * shows a full bar. */
     harness_reset();
     harness_fail.frame_ns = 900000000u;
     CHECK(again());
-    CHECK(harness_seen.state_count > 0 && harness_seen.state_count < SYS_PIPELINE_STATES);
+    CHECK(SYS_PIPELINE_STATES_FIRST * (uint64_t)900000000u > SYS_PREWARM_BUDGET_NS);
+    CHECK(harness_seen.state_count == SYS_PIPELINE_STATES_FIRST);
     CHECK(harness_logged("states within its time"));
     states_in_table_order(harness_seen.state_count);
     CHECK(fabsf(harness_seen.fill_right - fill_edge(1.0f)) < 1e-6f);
@@ -134,14 +138,25 @@ static void stops(void) {
     CHECK(harness_logged("bounded by memory"));
     states_in_table_order(harness_seen.state_count);
 
+    /* The same machine on a first start: most of the growth is what the compiler freed, and it goes back after each state, so the
+     * bound sees what the states keep and every first state is made. */
+    harness_reset();
+    harness_fail.available_kib = 1024;
+    harness_fail.rss_growth_pages = 70;
+    harness_fail.rss_free_pages = 63;
+    CHECK(again());
+    CHECK(harness_seen.state_count == SYS_PIPELINE_STATES_FIRST);
+    CHECK(!harness_logged("bounded by memory"));
+    states_in_table_order(harness_seen.state_count);
+
     /* A driver that keeps much for each state: the first states take more than a sixteenth of the room and less than
      * half, so the states of the previews are left for first use and the log names the memory it measured. */
     harness_reset();
     harness_fail.available_kib = 1024;
-    harness_fail.rss_growth_pages = 10; /* 40 KiB for each frame */
+    harness_fail.rss_growth_pages = 7; /* 28 KiB for each frame */
     CHECK(again());
     CHECK(harness_seen.state_count == SYS_PIPELINE_STATES_FIRST);
-    CHECK(harness_logged("leaves the states of the previews at 11 of 16 states"));
+    CHECK(harness_logged("leaves the states of the previews at 14 of 18 states"));
     CHECK(harness_logged("limit"));
     states_in_table_order(harness_seen.state_count);
 }
@@ -164,6 +179,26 @@ static void rotation(void) {
         states_in_table_order(SYS_PIPELINE_STATES);
     }
     Sys_VideoSetBootFont(NULL);
+}
+
+/* The lit states stand under the shadow tier of the player, so a match on another tier than High builds no body of its own. */
+static void player_tier(void) {
+    unsigned lit = 0;
+    for (uint32_t i = 0; i < SYS_PIPELINE_STATES; ++i) {
+        SysPipelineState state;
+        CHECK(sys_pipeline_state(i, &state));
+        lit += state.lit;
+    }
+    for (uint32_t tier = R_SHADOW_OFF; tier < R_SHADOW_LEVELS; ++tier) {
+        harness_reset();
+        memset(harness_seen.tiers, 0, sizeof harness_seen.tiers);
+        harness_seen.soft_tiers = 0;
+        Sys_VideoSetPrewarmLights(tier, tier == R_SHADOW_LOW);
+        CHECK(again());
+        CHECK(lit > 0 && harness_seen.tiers[tier] == lit);
+        CHECK(harness_seen.soft_tiers == (tier == R_SHADOW_LOW ? lit : 0));
+    }
+    Sys_VideoSetPrewarmLights(R_SHADOW_HIGH, false);
 }
 
 static void failures(void) {
@@ -242,6 +277,7 @@ int main(void) {
     extraction();
     stops();
     rotation();
+    player_tier();
     failures();
     init_survives_a_failed_prewarm();
     harness_end();

@@ -3337,6 +3337,27 @@ static MoTechEngineConfig play_config(void) {
 }
 
 /**
+ * Hands the texture filter, the lighting mode and the shadow tier of the player on before the window opens: the shader
+ * prewarm builds the bodies that these settings draw with.
+ *
+ * @return True when every setting is registered and r_textureFilter names a filter.
+ */
+static bool prewarm_settings(void) {
+    int mode = 0, shadow = 0, dynamic = 0;
+    char error[128] = "a graphics setting is not registered";
+    const MoTechCvarRegistry *cvars = motech_engine_cvars(engine);
+    const bool lights = Sys_CvarInt(cvars, "r_shadowQuality", &shadow) == MOTECH_OK &&
+                        Sys_CvarInt(cvars, "r_levelDynamicLighting", &dynamic) == MOTECH_OK;
+    if (lights && Sys_CvarInt(cvars, "r_textureFilter", &mode) == MOTECH_OK &&
+        live_texture_filter(nullptr, mode, error, sizeof error)) {
+        Sys_VideoSetPrewarmLights((uint32_t)shadow, dynamic != 0);
+        return true;
+    }
+    (void)fprintf(stderr, "video: %s\n", error);
+    return false;
+}
+
+/**
  * Creates the engine, boots it, runs the frame loop and tears everything down.
  *
  * @param options Parsed options.
@@ -3359,6 +3380,10 @@ static int run_engine(const SysOptions *options, const char *base) {
     result = refuse_unusable_mod(!Sys_CrashDetectHeadless(), user_dir);
     if (result)
         goto done;
+    if (!prewarm_settings()) {
+        result = EXIT_RUNTIME;
+        goto done;
+    }
     StartupInboxCtx inbox_ctx = {.options = options, .base = base, .exit_code = EXIT_RUNTIME};
     Sys_VideoSetStartupTask(startup_inbox_task, &inbox_ctx);
     window = Sys_FrameOpen(engine, Sys_VideoDriverOffscreen()) == MOTECH_OK;

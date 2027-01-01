@@ -8,7 +8,8 @@ set(showcase "${PROJECT_SOURCE_DIR}/code/game/src/ENGINE/GAMEFLOW/SHOWCASE.c")
 set_source_files_properties("${showcase}" PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_showcase_view test_showcase_view.c "${showcase}" "${PROJECT_SOURCE_DIR}/code/qcommon/com_showcase.c")
+add_executable(test_showcase_view test_showcase_view.c "${showcase}"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_note.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_showcase.c")
 set_target_properties(test_showcase_view PROPERTIES C_STANDARD 23 C_STANDARD_REQUIRED ON)
 target_include_directories(test_showcase_view PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_showcase_view PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)

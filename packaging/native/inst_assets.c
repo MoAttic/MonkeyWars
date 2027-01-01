@@ -1159,7 +1159,5 @@ int inst_assets_extract_pk3(const InstGame *game, const char *user, const InstRo
     inst_edition_renew(game, user, edition);
     if (out_pk3_path && out_pk3_cap)
         snprintf(out_pk3_path, out_pk3_cap, "%s", final_pk3);
-    if (cb)
-        cb(1.0f, "Pack installed.", cb_ctx);
     return 0;
 }

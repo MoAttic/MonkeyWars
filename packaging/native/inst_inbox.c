@@ -17,6 +17,7 @@
 #include "moa_example_mods.h"
 #include "packaging/native/inst_light.h"
 #include "packaging/native/inst_step.h"
+#include "qcommon/com_note.h"
 #include "qcommon/com_opaque.h"
 
 /** Whether a caller gave a text that is not empty. */
@@ -668,7 +669,7 @@ static void take_cpak(const Inbox *in, const Candidate *file)
     if (unlink(file->path) != 0)
         fprintf(stderr, "inbox: warning: could not remove consumed Controller Pak %s: %s\n", file->path, strerror(errno));
     else
-        fprintf(stderr, "inbox: imported Controller Pak %s -> %s\n", file->filename, saved_path);
+        Com_Note("inbox: imported Controller Pak %s -> %s", file->filename, saved_path);
     in->result->cpak_installed_count++;
     snprintf(in->result->last_cpak_path, sizeof in->result->last_cpak_path, "%s", saved_path);
 }
@@ -735,7 +736,7 @@ static int install(Inbox *in, const Candidate *file)
         return fail_run(result, "%s", err[0] ? err : "ROM extraction failed");
     }
     seen_put(in->user_dir, file->path, importer, file->edition);
-    fprintf(stderr, "inbox: installed %s from %s\n", pk3_path, file->filename);
+    Com_Note("inbox: installed %s from %s", pk3_path, file->filename);
     list_installed(result, file, pk3_path);
     ++in->done;
     show_progress(in, 0.0f, INST_STEP_CHECKING, basename_of(pk3_path));
@@ -781,7 +782,7 @@ static int make_ready(Inbox *in, Candidate *file)
 static void refuse_rom(Inbox *in, const Candidate *file, const char *reason)
 {
     if (file->own && is_mod_rom(file->path)) {
-        fprintf(stderr, "inbox: %s stays for the example mods\n", file->path);
+        Com_Note("inbox: %s stays for the example mods", file->path);
         seen_put(in->user_dir, file->path, &in->importers[0], SEEN_MOD_ROM);
     } else if (file->own) {
         reject(in, file, "", reason);

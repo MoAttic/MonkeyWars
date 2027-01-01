@@ -287,6 +287,7 @@ set(install_sources ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_rom.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_tiles.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_light_walls.c
     ${CMAKE_CURRENT_SOURCE_DIR}/code/qcommon/com_json.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/code/qcommon/com_note.c
     ${CMAKE_CURRENT_SOURCE_DIR}/packaging/native/inst_assets.c "${installer_m_c}")
 # The tracked light of the levels (code/assets/light), 7.5 MB. Only the game carries it, by the property RAGE_LIGHT_FILES. Every other
 # program links an empty list, and its import makes no light pack.

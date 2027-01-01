@@ -7,6 +7,7 @@
 
 #include "motech/console.h"
 #include "qcommon/com_matchspec.h"
+#include "qcommon/com_note.h"
 #include "qcommon/com_showcase.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_public.h"
@@ -133,7 +134,7 @@ static const char *pass_view(const Com_ViewAsk *ask) {
         camera->monochrome = 0;
         camera->effectArg = 0;
         ++s_viewCut;
-        (void)printf("showcase: view slot %d at frame %u\n", slot + 1, (unsigned)s_clock.frame);
+        Com_Note("showcase: view slot %d at frame %u", slot + 1, (unsigned)s_clock.frame);
         return nullptr;
     }
     return "that slot holds no bot to follow";
@@ -210,7 +211,7 @@ static void show_lighting(int lighting) {
         return;
     if (Sys_LightingSet(motech_engine_cvars(Sys_Engine()), lighting != 0) != MOTECH_OK)
         G_Fatal("the showcase could not set the dynamic light to %d", lighting);
-    (void)printf("showcase: lighting %d at frame %u\n", lighting, (unsigned)s_clock.frame);
+    Com_Note("showcase: lighting %d at frame %u", lighting, (unsigned)s_clock.frame);
 }
 
 /**
@@ -247,21 +248,16 @@ void G_ShowcaseFrame(void) {
         int64_t now = 0;
         if (!Sys_WallMilliseconds(&now))
             G_Fatal("the showcase could not read the time");
-        (void)printf("showcase: %s started at %lld.%03d\n",
-                     s_clock.scene == COM_SHOWCASE_INTRO ? "intro" : "play", (long long)(now / 1000), (int)(now % 1000));
+        Com_Note("showcase: %s started at %lld.%03d",
+                 s_clock.scene == COM_SHOWCASE_INTRO ? "intro" : "play", (long long)(now / 1000), (int)(now % 1000));
     }
     if (step.lighting >= 0)
         show_lighting(step.lighting);
     note_light();
-    const uint32_t cut = s_viewCut;
     take_view_asks(step.pass_view);
     if (s_viewports != 0 && s_clock.scene != COM_SHOWCASE_PLAY) {
         s_viewports = 0; /* the match it was asked for is gone */
         say_refused("viewports", "no match is in play");
-    }
-    if (step.started || s_viewCut != cut || step.lighting >= 0) {
-        if (fflush(stdout) != 0)
-            G_Fatal("the showcase could not write its log");
     }
 }
 

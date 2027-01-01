@@ -339,6 +339,16 @@ static void tee_run(int stream, int control, int log) {
 }
 
 /**
+ * Closes a descriptor that is open.
+ *
+ * @param fd Descriptor, or a negative number for none.
+ */
+static void close_open(int fd) {
+    if (fd >= 0)
+        close(fd);
+}
+
+/**
  * Ends the tee at exit: gives stderr back, asks the child to finish and reaps it.
  */
 static void finish_tee(void) {
@@ -351,7 +361,7 @@ static void finish_tee(void) {
     while (send(tee_control, "q", 1, MSG_NOSIGNAL) < 0 && errno == EINTR) {
     }
     close(tee_control);
-    close(note_log);
+    close_open(note_log);
     note_log = -1;
     while (waitpid(tee_child, nullptr, 0) < 0 && errno == EINTR) {
     }
@@ -372,16 +382,6 @@ static bool stderr_reopened(const char *path) {
         unbuffer_stderr();
     }
     return true;
-}
-
-/**
- * Closes a descriptor that is open.
- *
- * @param fd Descriptor, or a negative number for none.
- */
-static void close_open(int fd) {
-    if (fd >= 0)
-        close(fd);
 }
 
 /**
@@ -430,7 +430,7 @@ void Sys_TeeStderr(const char *path) {
         tee_child = pid;
         tee_owner = getpid();
         tee_control = control[0];
-        note_log = log;
+        note_log = fcntl(log, F_DUPFD_CLOEXEC, 3);
         if (dup2(stream[1], STDERR_FILENO) >= 0)
             unbuffer_stderr();
     } else {
@@ -438,7 +438,7 @@ void Sys_TeeStderr(const char *path) {
         close_open(original_stderr);
         close_open(control[0]);
     }
-    const int spent[] = {note_log == log ? -1 : log, stream[0], stream[1], control[1]};
+    const int spent[] = {log, stream[0], stream[1], control[1]};
     for (size_t i = 0; i < sizeof spent / sizeof *spent; ++i)
         close_open(spent[i]);
 }

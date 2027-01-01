@@ -18,6 +18,7 @@
 #include "motech/pack.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_light.h"
+#include "packaging/native/inst_step.h"
 #include "qcommon/com_sha256.h"
 
 enum { SKIPPED = 77, LEVELS = 36, FILE_LIMIT = 256 << 20 };
@@ -28,7 +29,9 @@ static const MoTechLightStyle k_plain = {{1, 1, 1}, {1, 1, 1}, {1, 1, 1}, {1, 1,
 static void tell(float fraction, const char *stage, void *ctx)
 {
     float *last = ctx;
-    Test_Check(stage && fraction >= *last && fraction <= 1.0f, "the progress of the import only grows");
+    InstStep step;
+    Test_Check(stage && inst_step_parse(stage, &step), "the extraction screen reads every step back");
+    Test_Check(fraction >= *last && fraction <= 1.0f, "the progress of the import only grows");
     *last = fraction;
 }
 

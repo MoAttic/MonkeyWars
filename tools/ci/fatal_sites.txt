@@ -119,7 +119,6 @@ code/game/src/ENGINE/GAMEFLOW/G_PLUGIN.c "render picture window refused: clock %
 code/game/src/ENGINE/GAMEFLOW/G_PLUGIN.c "the simulation cannot step by an engine tick of %.9f seconds"
 code/game/src/ENGINE/GAMEFLOW/SHOWCASE.c "the showcase could not read the time"
 code/game/src/ENGINE/GAMEFLOW/SHOWCASE.c "the showcase could not set the dynamic light to %d"
-code/game/src/ENGINE/GAMEFLOW/SHOWCASE.c "the showcase could not write its log"
 code/game/src/ENGINE/GAMEFLOW/SHOWCASE.c "the view refusal could not be written"
 code/game/src/ENGINE/GAMEFLOW/STARTROUND.c "the option cvars g_bloodColor and g_blood hold %d and %d, which name no blood"
 code/game/src/ENGINE/GAMEFLOW/UPDATEFADETRANSITION.c "the build version text cannot be written"

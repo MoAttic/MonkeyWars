@@ -4,11 +4,12 @@
 # It prints one line of name=value pairs for the chart, then each broken limit, and ends with 1 when a limit broke and with 2
 # when the run holds no frame or never closed. The first second of frames is the start of the game and does not count.
 #
-# A frame has 16.7 ms at 60 Hz. The time between two frames gets 3.3 ms more, since the display rounds it to its own beat.
+# The GPU has 16.7 ms for a frame at 60 Hz. The time between two frames is printed and not judged, since the timing of every
+# function slows the processor. frame_budget.awk judges it in the log of a release.
 # The draws and passes of a frame count the shadows too: 37 passes of the list and 67 batches in the Matchup flythrough, and
 # at most 64 shadow tiles.
 BEGIN {
-    gpu_most = 16.7; wall_most = 20; draws_most = 500; passes_most = 80
+    gpu_most = 16.7; draws_most = 500; passes_most = 80
     slot = 0.1 # the width of a step of the two histograms, in ms
 }
 # The number behind a key of a JSON line, or behind a name of a metric line.
@@ -60,7 +61,6 @@ END {
         broken = 1
     }
     limit("gpu_p95_ms", gpu95, gpu_most)
-    limit("wall_p95_ms", wall95, wall_most)
     limit("draws_max", draws_top, draws_most)
     limit("passes_max", passes_top, passes_most)
     limit("readbacks", readbacks, 0)

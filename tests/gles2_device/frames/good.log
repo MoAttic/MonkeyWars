@@ -1,0 +1,4 @@
+perf: t=1 pictures=5 fps=5.0 ms_avg=200.00 ms_p99=400.00 ms_max=400.00 passes=22.0 batches=70.0 vertices=4182 indices=5706 rss_mib=564.7 peak_mib=567.0 majflt=0
+showcase: play started at 1798841006.775
+perf: t=2 pictures=60 fps=60.0 ms_avg=16.60 ms_p99=17.55 ms_max=17.55 passes=22.0 batches=70.0 vertices=4182 indices=5706 rss_mib=564.7 peak_mib=567.0 majflt=0
+perf: t=3 pictures=60 fps=60.0 ms_avg=16.60 ms_p99=18.05 ms_max=18.05 passes=22.0 batches=70.0 vertices=4182 indices=5706 rss_mib=564.7 peak_mib=567.0 majflt=0

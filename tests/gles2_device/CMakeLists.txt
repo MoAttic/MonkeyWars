@@ -116,5 +116,18 @@ endforeach()
 set_tests_properties(android_profile_budget_good PROPERTIES FAIL_REGULAR_EXPRESSION "over budget|no verdict"
     PASS_REGULAR_EXPRESSION "frames=2 fps=60.1 wall_p95_ms=16.7 gpu_p95_ms=9.1 draws_max=131 passes_max=38 readbacks=0")
 set_tests_properties(android_profile_budget_slow PROPERTIES
-    PASS_REGULAR_EXPRESSION "over budget: gpu_p95_ms 32.1.*over budget: wall_p95_ms 33.4.*over budget: readbacks 1")
+    PASS_REGULAR_EXPRESSION "over budget: gpu_p95_ms 32.1.*over budget: readbacks 1" FAIL_REGULAR_EXPRESSION "over budget: wall")
 set_tests_properties(android_profile_budget_killed PROPERTIES PASS_REGULAR_EXPRESSION "no verdict")
+
+# The verdict of tools/android/frame_budget.awk on the log of a release: a fast match, a slow one and one that never started.
+foreach(run good slow menu)
+    add_test(NAME android_frame_budget_${run}
+        COMMAND "${RAGE_AWK}" -f "${PROJECT_SOURCE_DIR}/tools/android/frame_budget.awk"
+            "${CMAKE_CURRENT_SOURCE_DIR}/frames/${run}.log")
+    set_tests_properties(android_frame_budget_${run} PROPERTIES LABELS unit TIMEOUT 10)
+endforeach()
+set_tests_properties(android_frame_budget_good PROPERTIES FAIL_REGULAR_EXPRESSION "over budget|no verdict"
+    PASS_REGULAR_EXPRESSION "seconds=2 pictures=120 frame_mean_ms=16.6 frame_slow_ms=18.1")
+set_tests_properties(android_frame_budget_slow PROPERTIES
+    PASS_REGULAR_EXPRESSION "over budget: frame_mean_ms 36.0.*over budget: frame_slow_ms 38.1")
+set_tests_properties(android_frame_budget_menu PROPERTIES PASS_REGULAR_EXPRESSION "no verdict")

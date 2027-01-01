@@ -37,7 +37,7 @@ do_connect() {
 # profile: records the game for some seconds with the switch of MoTech's profiler, while it runs on. It starts the game when it is
 # not running, so a match is recorded alone by going into it first. The switch writes the totals once it is turned off, which
 # takes a while on a phone, and tells the log when they are there. Every function is timed, so the frames are slower than those
-# of a release: read where the time goes here, and the frame times from a release APK.
+# of a release: read where the time goes here, and judge the frame times of a release APK with frame_budget.awk.
 app=org.monkeywars.game
 runs=/storage/emulated/0/Android/data/$app/files/profile
 switch=debug.motech.profile

@@ -1,0 +1,2 @@
+perf: t=1 pictures=90 fps=90.0 ms_avg=11.00 ms_p99=12.00 ms_max=12.00 passes=22.0 batches=70.0 vertices=4182 indices=5706 rss_mib=564.7 peak_mib=567.0 majflt=0
+perf: t=2 pictures=90 fps=90.0 ms_avg=11.00 ms_p99=12.00 ms_max=12.00 passes=22.0 batches=70.0 vertices=4182 indices=5706 rss_mib=564.7 peak_mib=567.0 majflt=0

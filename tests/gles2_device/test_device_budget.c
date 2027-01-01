@@ -238,6 +238,7 @@ int main(void) {
     Test_Check(memcmp(solid, crowded, (size_t)WIDTH * HEIGHT * 3u) == 0, "lamps out of reach change no pixel");
     Sys_FreeCapture(solid);
     Sys_FreeCapture(crowded);
+    in_budget(); /* before the walls, whose frames are not in play */
     rows[1] = (MoTechLightRow){.inverse_range = 0.001f, .outer_cosine = -2.0f};
     R_LightSet baked = {.lights = rows + 1, .rig_ceiling = 0.9f, .rig_on = true, .linear = true, .exposure = 1.5f,
                         .bake_scale = 2.0f, .shadow_quality = R_SHADOW_HIGH};
@@ -249,7 +250,6 @@ int main(void) {
     Sys_FreeCapture(quiet);
     Sys_FreeCapture(lit);
     Test_Check(Sys_SetMsaa(4), "the device takes four samples");
-    in_budget();
     make_meter(4);
     dropped = 0;
     Sys_FreeCapture(draw_frame(&lights, R_ALPHA_COMPARE_NONE));

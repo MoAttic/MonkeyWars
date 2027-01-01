@@ -797,6 +797,7 @@ static void check_load(void) {
                            s_load.position.x == spot->x && s_load.position.y == spot->y && s_load.position.z == spot->z &&
                            s_load.angle == row->rotationY[player] && s_load.pitch == row->flags[player],
                        "it stands where the table puts it for the panel of its corner, whatever skin is chosen");
+            Test_Check(entry.model.swarm == (row->characterIndex == 18), "only Mantid Mites is measured as a swarm");
             entry.choice = (entry.choice + 1) % 3;
         }
     }

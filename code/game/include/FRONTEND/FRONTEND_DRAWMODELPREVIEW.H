@@ -33,6 +33,7 @@ typedef struct ModelPreview {
     f32 angleDegrees;
     s32 pitchDegrees;
     bool measured;       /* the shape below is the one of the model that is loaded */
+    bool swarm;          /* the model is a swarm, measured by everything it shows (PreviewShape_MeasureSwarm) */
     PreviewShape shape;  /* what the framing of its bay needs to know of the bust */
 } ModelPreview;
 /**

@@ -84,6 +84,19 @@ int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, Previ
 }
 
 /**
+ * Refuses to measure a swarm.
+ *
+ * @param bust Not read.
+ * @param out Not written.
+ * @return MOTECH_ERR_UNSUPPORTED.
+ */
+int PreviewShape_MeasureSwarm(const PreviewMesh *bust, PreviewShape *out) {
+    (void)bust;
+    (void)out;
+    return MOTECH_ERR_UNSUPPORTED;
+}
+
+/**
  * Opens an empty room for a model.
  *
  * @param x Not read.

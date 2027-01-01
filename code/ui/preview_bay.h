@@ -93,7 +93,7 @@ typedef struct PreviewStand {
 /**
  * Shows a fighter in a bay. A bust shows its whole silhouette where it is tall enough for that, and else its whole height, so only
  * a bust too short for the shape of the bay is cut at its sides. The same room is over every bust, and the cut edge it ends in
- * never shows. A pack character is shown in the part of its panel around the head.
+ * never shows. A swarm shows all of itself in every bay. A pack character is shown in the part of its panel around the head.
  * @param bay The open bay, which receives the frame and the fit.
  * @param subject The fighter.
  * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null pointer or a shape with no size.

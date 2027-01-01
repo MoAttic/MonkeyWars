@@ -37,6 +37,7 @@ typedef struct PreviewShape {
     float middle; /* the middle of the head across */
     float width;  /* the width of the head */
     float left, right; /* the sides of the bust down to its floor */
+    bool swarm;        /* many bodies with no one head: the box above is that of everything shown, and all of it stays in the bay */
 } PreviewShape;
 
 /**
@@ -50,6 +51,15 @@ typedef struct PreviewShape {
  *         a point that is not finite, or MOTECH_ERR_NOT_FOUND for a bust with nothing near the axis.
  */
 [[nodiscard]] int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, PreviewShape *out);
+
+/**
+ * Measures a swarm: the box of everything it shows, as it has no head of its own to frame by.
+ * @param bust The swarm.
+ * @param out Receives the shape. A refusal leaves it unchanged.
+ * @return MOTECH_OK, or MOTECH_ERR_INVALID for a null pointer, no triangle, an index or a bone out of range or
+ *         a point that is not finite, or MOTECH_ERR_NOT_FOUND for a swarm with no width or height.
+ */
+[[nodiscard]] int PreviewShape_MeasureSwarm(const PreviewMesh *bust, PreviewShape *out);
 
 /**
  * Tells whether a shape has a head with a width, over a chin and a floor.

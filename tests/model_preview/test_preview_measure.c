@@ -159,6 +159,24 @@ static void check_measured(ModelPreview *bust) {
     Test_Check(top_with(bust, TALLER) < plain - 0.01f && fabsf(top_with(bust, LOW) - plain) < 1e-6f, "a taller head has its top higher in the picture");
 }
 
+/** A swarm is measured by everything it shows, a part far off the line of the faces too. */
+static void check_swarm(ModelPreview *bust) {
+    const PreviewBay bay = {.panel = {0.5f * PREVIEW_PICTURE - 0.1f, 0.2f, 0.5f * PREVIEW_PICTURE + 0.1f, 0.8f}};
+    place(BODY, 0.0f, 0.1f, 0.4f);
+    place(HEAD, -0.2f, 0.0f, 0.05f);
+    for (uint32_t i = 0; i < 4; i++) {
+        s_vertices[HEAD * 4 + i].position[0] += 0.6f; /* one of the swarm, high up and far aside */
+    }
+    bust->swarm = true;
+    bust->measured = false;
+    Test_Check(Preview_Measure(bust, &bay) && bust->shape.swarm, "the swarm is measured");
+    const float left = (0.5f - 0.5f * 0.4f) * PREVIEW_PICTURE, right = (0.5f + 0.5f * 0.65f) * PREVIEW_PICTURE;
+    Test_Check(fabsf(bust->shape.left - left) < 1e-5f && fabsf(bust->shape.right - right) < 1e-5f &&
+                   fabsf(bust->shape.top - 0.45f) < 1e-5f && fabsf(bust->shape.floor - 0.6f) < 1e-5f,
+               "its box holds every part");
+    bust->swarm = false;
+}
+
 /** A bust is drawn by the drawer its actor has, in the images its actor stands in: it has one skin, and one of its images moves. */
 static void check_drawn(ModelPreview *bust) {
     enum { CYCLES = -1 };
@@ -179,6 +197,7 @@ int main(void) {
     bust.sub190.animationMatrices = (void *)bones;
     bust.sub190.behavior.draw = draw_whole;
     check_measured(&bust);
+    check_swarm(&bust);
     check_drawn(&bust);
     Test_Check(bust.sub190.behavior.draw == draw_whole, "the actor gets its own drawer back");
     return 0;

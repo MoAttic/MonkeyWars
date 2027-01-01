@@ -34,6 +34,7 @@ PreviewBay g_selectPreviewBay;
 #include "PORT/GAME_FAIL.H"
 #include "PORT/GAME_OPTIONS.H"
 #include "PORT/MENU_SEAM.H"
+#include "PORT/QUICKMATCH.H"
 #include "PORT/SCREEN_SWITCH.H"
 #include "PORT/TEAM_ASSIGN.H"
 #include "PORT/FIGHTER_BODY.H"
@@ -506,7 +507,11 @@ static int load_portrait(ModelPreview *model, const CharacterRosterRow *row, s32
     const CVector3 scale = {row->scale[corner], row->scale[corner], row->scale[corner]};
     const bool loaded = Preview_InitModelPreview(model, BUST_CLASS, row->characterIndex + BUST_CHARACTERS, BUST_MODEL, BUST_BREATHES, scale,
                                                  row->position[corner], row->rotationY[corner], row->flags[corner]) != NULL;
-    return loaded ? MOTECH_OK : MOTECH_ERR_NOT_FOUND;
+    if (!loaded) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    model->swarm = row->characterIndex == CHARACTER_MANTID_MITES;
+    return MOTECH_OK;
 }
 
 int Menu_LoadLoadoutPreview(ModelPreview *model, s32 character, s32 player) {

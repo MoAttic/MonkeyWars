@@ -24,6 +24,7 @@ static constexpr size_t MATRIX_BYTES = 64;
 static struct {
     float axis, panel;
     PreviewShape shape;
+    bool swarm;
     bool measured;
 } s_measure;
 
@@ -82,7 +83,8 @@ static void measure(struct LevelActor *actor, struct Dest *behavior, struct Acto
     }
     const PreviewMesh bust = {.points = points, .count = model->vertex_count, .indices = model->indices,
                               .index_count = model->index_count};
-    const int status = PreviewShape_Measure(&bust, s_measure.axis, s_measure.panel, &s_measure.shape);
+    const int status = s_measure.swarm ? PreviewShape_MeasureSwarm(&bust, &s_measure.shape)
+                                       : PreviewShape_Measure(&bust, s_measure.axis, s_measure.panel, &s_measure.shape);
     s_measure.measured = status == MOTECH_OK;
 }
 
@@ -92,6 +94,7 @@ bool Preview_Measure(ModelPreview *self, const PreviewBay *bay) {
     }
     s_measure.axis = 0.5f * (bay->panel.x0 + bay->panel.x1);
     s_measure.panel = bay->panel.x1 - bay->panel.x0;
+    s_measure.swarm = self->swarm;
     s_measure.measured = false;
     Preview_DrawThrough(self, measure);
     if (s_measure.measured) {

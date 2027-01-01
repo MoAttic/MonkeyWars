@@ -272,3 +272,22 @@ int PreviewShape_Measure(const PreviewMesh *bust, float axis, float panel, Previ
     *out = shape;
     return MOTECH_OK;
 }
+
+int PreviewShape_MeasureSwarm(const PreviewMesh *bust, PreviewShape *out) {
+    if (!bust || !out || !readable(bust))
+        return MOTECH_ERR_INVALID;
+    float x0 = INFINITY, x1 = -INFINITY, y0 = INFINITY, y1 = -INFINITY;
+    for (uint32_t i = 0; i < bust->index_count; ++i) {
+        const PreviewPoint *point = corner(bust, i);
+        x0 = fminf(x0, point->x);
+        x1 = fmaxf(x1, point->x);
+        y0 = fminf(y0, point->y);
+        y1 = fmaxf(y1, point->y);
+    }
+    const PreviewShape shape = {
+        .top = y0, .chin = y1, .floor = y1, .middle = 0.5f * (x0 + x1), .width = x1 - x0, .left = x0, .right = x1, .swarm = true};
+    if (!PreviewShape_HasSize(&shape))
+        return MOTECH_ERR_NOT_FOUND;
+    *out = shape;
+    return MOTECH_OK;
+}

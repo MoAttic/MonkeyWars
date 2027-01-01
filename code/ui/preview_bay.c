@@ -88,14 +88,20 @@ int PreviewBay_ShowFrame(PreviewBay *bay, PreviewFrame frame) {
 
 /**
  * Finds the part of the picture that frames a bust: the box of its whole silhouette. The box never reaches under the end of the bust,
- * so a bust too short to fill the bay that way shows its whole height, and the bay cuts its sides.
+ * so a bust too short to fill the bay that way shows its whole height, and the bay cuts its sides. A swarm is never cut: where the
+ * bay is too narrow for its height it stands smaller, under the same room, with the black of the bay below it.
  * @param bay The bay.
  * @param shape The bust.
  * @return The part.
  */
 static PreviewFrame frame_bust(const PreviewBay *bay, const PreviewShape *shape) {
     const float aspect = bay->box.w / bay->box.h, wide = shape->right - shape->left;
-    const float sides = fmaxf(wide / (1.0f - 2.0f * SIDE) / aspect, LEAST_HEADS * (shape->chin - shape->top));
+    const float for_sides = wide / (1.0f - 2.0f * SIDE) / aspect;
+    if (shape->swarm) {
+        const float tall = fmaxf(for_sides, (shape->floor - shape->top) / (1.0f - SKY));
+        return (PreviewFrame){.x = 0.5f * (shape->left + shape->right), .y = shape->top + (0.5f - SKY) * tall, .height = tall};
+    }
+    const float sides = fmaxf(for_sides, LEAST_HEADS * (shape->chin - shape->top));
     const float body = (1.0f - RIM) * (shape->floor - shape->top);
     const float height = fminf(sides, body / (1.0f - SKY)), across = height * aspect;
     /* how far to go from the head to the middle of the bust, as far as the whole head stays inside */

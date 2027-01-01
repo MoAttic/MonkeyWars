@@ -249,6 +249,40 @@ static void check_cast(void)
     }
 }
 
+/**
+ * Mantid Mites, the swarm of the cast, in the skinny bay and in the stacked ones: 9 percent of the bay is over it and none of it is
+ * cut at the sides.
+ */
+static void check_swarm(void)
+{
+    static const float aspects[] = {164.0f / 381.0f, CELLS, 640.0f / 372.0f, 1200.0f / 372.0f, 9.0f};
+    PreviewShape swarm = k_cast[CAST - 1];
+    swarm.swarm = true;
+    for (size_t i = 0; i < sizeof aspects / sizeof aspects[0]; ++i) {
+        PreviewFrame frame = {0};
+        Test_Check(place(&swarm, aspects[i], &frame) == MOTECH_OK, "the swarm is placed");
+        Test_Check(near(swarm.top - (frame.y - 0.5f * frame.height), SKY * frame.height), "the room over the swarm is 9 percent");
+        Test_Check(shown_of(&swarm, frame, aspects[i]) >= 1.0f - 1e-3f, "no side of the swarm is cut");
+        Test_Check(swarm.floor <= frame.y + 0.5f * frame.height + 1e-4f, "and it shows down to its end");
+    }
+}
+
+/** A swarm is measured by the box of all it shows, and a null pointer is refused. */
+static void check_swarm_measure(void)
+{
+    Boxes bust = {0};
+    add(&bust, TORSO, -0.25f, 0.10f, 0.30f, 0.40f);
+    add(&bust, HEAD, 0.25f, 0.10f, 0.10f, 0.20f);
+    const PreviewMesh mesh = mesh_of(&bust);
+    PreviewShape shape;
+    Test_Check(PreviewShape_MeasureSwarm(&mesh, &shape) == MOTECH_OK && shape.swarm, "the swarm is measured");
+    Test_Check(near(shape.left, AXIS - 0.30f) && near(shape.right, AXIS + 0.30f) && near(shape.top, 0.10f) && near(shape.floor, 0.40f),
+               "its box holds both bodies");
+    Test_Check(PreviewShape_MeasureSwarm(nullptr, &shape) == MOTECH_ERR_INVALID &&
+                   PreviewShape_MeasureSwarm(&mesh, nullptr) == MOTECH_ERR_INVALID,
+               "a null pointer is refused");
+}
+
 /** A bay that slides open moves the frame of no fighter with a jump. */
 static void check_slide(void)
 {
@@ -461,6 +495,8 @@ int main(void)
     check_short();
     check_flat();
     check_cast();
+    check_swarm();
+    check_swarm_measure();
     check_slide();
     check_weapon();
     check_legs();

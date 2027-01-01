@@ -3296,7 +3296,8 @@ static void surface_set(const R_ModelState *s, uint32_t material, bool textured,
     mix_set(s, textured, ds);
     if (s->solid)
         ds->prim_color[3] = 1.0f;
-    if (closed || (asks && ds->alpha_compare == R_ALPHA_COMPARE_THRESHOLD)) {
+    const bool fading = asks && ds->alpha_compare == R_ALPHA_COMPARE_THRESHOLD;
+    if (closed || fading) {
         ds->alpha_compare = R_ALPHA_COMPARE_THRESHOLD;
         ds->alpha_cutoff = 1.0f / 255.0f;
     }

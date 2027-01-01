@@ -121,10 +121,6 @@ static int s_steps;   /* how often a step before the last one was heard */
 static int s_step;    /* what the last of those was heard as */
 
 void UI_SceneRaise(int layer, int events) {
-    if (UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN) {
-        Test_Check(layer == UI_LAYER_MENU && events == MWUI_EVENT_MOVE_SOUND, "the bots that fold away raise a tick alone");
-        return;
-    }
     if (events == MWUI_EVENT_FIGHTER || events == MWUI_EVENT_SKILL || events == MWUI_EVENT_SKIN || events == MWUI_EVENT_TEAM) {
         s_steps++;
         s_step = events;
@@ -553,16 +549,12 @@ static void fresh_game(void) {
     s_unlocked[0] = s_unlocked[5] = s_unlocked[7] = true;
 }
 
-/** Turns the humans and accepts them, then turns the bots under them. */
+/** Turns the humans, then the bots under them. */
 static void choose_count(Headcount count) {
     const HeadcountChoice *choice = Headcount_Choice();
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN, "the screen asks who plays");
     for (int turn = 0; turn < UI_SELECT_PLAYERS && choice->count.humans != count.humans; turn++) {
         (void)act(MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, choice->count.humans < count.humans ? 1 : -1);
-    }
-    if (count.humans < choice->limits.max_total) {
-        Test_Check(act(MWUI_ACT_ACTIVATE, HEADCOUNT_ID_HUMANS, 0) == MOTECH_OK && choice->step == HEADCOUNT_STEP_BOTS,
-                   "the humans lead to the bots under them");
     }
     for (int turn = 0; turn < COM_SEAT_MAX && choice->count.bots != count.bots; turn++) {
         (void)act(MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, choice->count.bots < count.bots ? 1 : -1);
@@ -1243,7 +1235,7 @@ static void check_bots_alone(void) {
         }
         s_depth = 0; /* the match closed every page and opens the mode page again */
         (void)UI_ScreenOpen(MATCH_SCREEN_MODE);
-        static const int way[] = {HEADCOUNT_SCREEN, /* the bots, then the humans */ HEADCOUNT_SCREEN, MATCH_SCREEN_MULTIPLAYER,
+        static const int way[] = {HEADCOUNT_SCREEN, MATCH_SCREEN_MULTIPLAYER,
                                   TRIALS_NEXT_MAIN};
         for (size_t i = 0; i < sizeof way / sizeof way[0]; i++) {
             Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == way[i],
@@ -1427,7 +1419,7 @@ static void check_trials_back(void) {
             (void)UI_ScreenOpen(TRIALS_NEXT_MAIN);
         }
         (void)UI_ScreenOpen(UI_SELECT_OWNER_CHARACTER);
-        static const int way[] = {PLAYER_SELECT_OWNER, HEADCOUNT_SCREEN, /* the bot, then the human */ HEADCOUNT_SCREEN,
+        static const int way[] = {PLAYER_SELECT_OWNER, HEADCOUNT_SCREEN,
                                   TRIALS_OWNER_SUBMENU};
         for (size_t i = 0; i < sizeof way / sizeof way[0]; i++) {
             Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == way[i] && s_depth == 1 + under &&
@@ -1754,7 +1746,7 @@ static void check_way_back(void) {
     fresh_game();
     s_match.count = (Headcount){1, 1};
     (void)UI_ScreenOpen(MATCH_SCREEN_MODE);
-    static const int way[] = {PLAYER_SELECT_OWNER, HEADCOUNT_SCREEN, /* the bot, then the human */ HEADCOUNT_SCREEN,
+    static const int way[] = {PLAYER_SELECT_OWNER, HEADCOUNT_SCREEN,
                               MATCH_SCREEN_MULTIPLAYER, TRIALS_NEXT_MAIN};
     for (size_t i = 0; i < sizeof way / sizeof way[0]; i++) {
         Test_Check(act(MWUI_ACT_BACK, 0, 0) == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == way[i] && s_blocks == 0,

@@ -12,8 +12,7 @@
     {.max_humans = (most) < IN_PLAYERS ? (most) : IN_PLAYERS, .max_bots = (most), .min_total = 2, .max_total = (most), .start_bots = 1}
 
 /** One human against three bots, as the cartridge seats a match, until the game opens the screen for a mode. */
-static HeadcountChoice s_choice = {.limits = MATCH_LIMITS(HEADCOUNT_MOST_DEFAULT), .count = {.humans = 1, .bots = 3},
-                                   .step = HEADCOUNT_STEP_BOTS};
+static HeadcountChoice s_choice = {.limits = MATCH_LIMITS(HEADCOUNT_MOST_DEFAULT), .count = {.humans = 1, .bots = 3}};
 
 /**
  * The limits of Quickmatch and Create Match: two warriors at least, no more humans than pads, and a match of bots alone is one.
@@ -100,101 +99,54 @@ bool Headcount_Fits(const HeadcountLimits *limits, Headcount count) {
 }
 
 /**
- * Starts the screen over: one human and no bot yet.
+ * Starts the screen over: one human beside the bots the mode starts on.
  * @param choice The choice, its limits set.
  */
 void Headcount_Start(HeadcountChoice *choice) {
-    choice->count = (Headcount){.humans = 1};
-    choice->step = HEADCOUNT_STEP_HUMANS;
+    choice->count = Headcount_Keep(&choice->limits, (Headcount){.humans = 1, .bots = choice->limits.start_bots});
 }
 
 /**
- * Accepts the humans. The bots start at the start value of the mode, or at as many as the match needs.
- * @param choice The choice, on the step of the humans. Its step is that of the bots after this unless there is no place for one.
- * @return True when there is a bot to choose, false when the count stands as it is.
- */
-bool Headcount_AcceptHumans(HeadcountChoice *choice) {
-    const HeadcountLimits *limits = &choice->limits;
-    choice->count = Headcount_Keep(limits, (Headcount){.humans = choice->count.humans, .bots = limits->start_bots});
-    if (most_bots(limits, choice->count.humans) == 0) {
-        return false;
-    }
-    choice->step = HEADCOUNT_STEP_BOTS;
-    return true;
-}
-
-/**
- * Goes back to the humans. The bots go, because another number of humans changes how many fit.
+ * Gives the row that leads on from the screen.
  * @param choice The choice.
+ * @return HEADCOUNT_ID_ENTER for a screen that enters its match, HEADCOUNT_ID_CONTINUE for any other.
  */
-void Headcount_FoldBots(HeadcountChoice *choice) {
-    choice->count.bots = 0;
-    choice->step = HEADCOUNT_STEP_HUMANS;
+int Headcount_WayOn(const HeadcountChoice *choice) {
+    return choice->enters ? HEADCOUNT_ID_ENTER : HEADCOUNT_ID_CONTINUE;
 }
 
 /**
- * Goes back to the row that was chosen last and keeps the count: the bots, or the humans when they leave no place for one.
- * @param choice The choice, its count inside the limits.
- */
-void Headcount_Reopen(HeadcountChoice *choice) {
-    choice->step = most_bots(&choice->limits, choice->count.humans) > 0 ? HEADCOUNT_STEP_BOTS : HEADCOUNT_STEP_HUMANS;
-}
-
-/**
- * Tells whether the row of the bots is on show: on its own step, and on the ready step when there was a place for one.
- * @param choice The choice.
- * @return True when it is.
- */
-bool Headcount_ShowsBots(const HeadcountChoice *choice) {
-    const bool locked = choice->step == HEADCOUNT_STEP_READY && most_bots(&choice->limits, choice->count.humans) > 0;
-    return locked || choice->step == HEADCOUNT_STEP_BOTS;
-}
-
-/**
- * Gives the row in force, which the cursor starts on and a press confirms.
- * @param choice The choice.
- * @return HEADCOUNT_ID_HUMANS, HEADCOUNT_ID_BOTS or HEADCOUNT_ID_ENTER.
- */
-int Headcount_Row(const HeadcountChoice *choice) {
-    static const int rows[] = {
-        [HEADCOUNT_STEP_HUMANS] = HEADCOUNT_ID_HUMANS, [HEADCOUNT_STEP_BOTS] = HEADCOUNT_ID_BOTS, [HEADCOUNT_STEP_READY] = HEADCOUNT_ID_ENTER};
-    return rows[choice->step];
-}
-
-/**
- * Tells whether a turn of the row in force finds room.
- * @param choice The choice.
- * @param delta Below zero to take a warrior away, above zero to add one.
- * @return True when it does.
- */
-bool Headcount_Turns(const HeadcountChoice *choice, int delta) {
-    if (choice->step == HEADCOUNT_STEP_READY) {
-        return false;
-    }
-    const HeadcountLimits *limits = &choice->limits;
-    const int humans = choice->count.humans;
-    const bool bots = choice->step == HEADCOUNT_STEP_BOTS;
-    const int value = bots ? choice->count.bots : humans;
-    if (delta < 0) {
-        return value > (bots ? fewest_bots(limits, humans) : limits->min_humans);
-    }
-    return delta > 0 && value < (bots ? most_bots(limits, humans) : limits->max_humans);
-}
-
-/**
- * Applies a turn of the row in force, which takes one warrior away or adds one.
- * @param choice The choice, left alone by a turn that finds no room.
+ * Finds how many warriors an action adds to the row it names: one for a press, and one more or less for a turn by its way.
  * @param action The solved action.
- * @return True for a turn of that row, whether it found room or not. The ready step has none.
+ * @return The warriors, 0 for an action that turns nothing.
+ */
+static int added_by(const MwuiAction *action) {
+    if (action->kind == MWUI_ACT_ACTIVATE) {
+        return 1;
+    }
+    return action->kind == MWUI_ACT_ADJUST ? clamped(action->delta, -1, 1) : 0;
+}
+
+/**
+ * Applies a turn of the humans or of the bots, which takes one warrior away or adds one. A press on a row adds one. The bots make room
+ * for a human more and fill in for one less, as far as the limits ask, and a turn of the bots leaves the humans alone.
+ * @param choice The choice, its count inside the limits. A turn that finds no room leaves it alone.
+ * @param action The solved action.
+ * @return True for a turn of either row, whether it found room or not.
  */
 bool Headcount_Act(HeadcountChoice *choice, const MwuiAction *action) {
-    const bool turns = action->kind == MWUI_ACT_ADJUST && choice->step != HEADCOUNT_STEP_READY;
-    if (!turns || action->id != Headcount_Row(choice)) {
+    const int added = added_by(action);
+    Headcount next = choice->count;
+    if (added == 0) {
         return false;
     }
-    if (Headcount_Turns(choice, action->delta)) {
-        int *turned = choice->step == HEADCOUNT_STEP_BOTS ? &choice->count.bots : &choice->count.humans;
-        *turned += action->delta < 0 ? -1 : 1;
+    if (action->id == HEADCOUNT_ID_HUMANS) {
+        next.humans += added;
+    } else if (action->id == HEADCOUNT_ID_BOTS) {
+        next.bots += added;
+    } else {
+        return false;
     }
+    choice->count = Headcount_Keep(&choice->limits, next);
     return true;
 }

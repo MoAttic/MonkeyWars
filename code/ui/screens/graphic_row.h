@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The Graphic Row Selector: a row left and right turn, which shows a graphic between two arrows and a caption under it, all in
- * one box that takes the cursor and the highlight. A press on an arrow turns it. One on the graphic or the caption accepts a counter and
- * turns a selector on. The headcount counts warriors with it and the mode page picks a mode.
+ * one box that takes the cursor and the highlight. A press on an arrow turns it that way, and one on the graphic or the caption turns it
+ * on. The headcount counts warriors with it and the mode page picks a mode.
  */
 #ifndef UI_SCREENS_GRAPHIC_ROW_H
 #define UI_SCREENS_GRAPHIC_ROW_H
@@ -18,21 +18,16 @@ extern "C" {
 /** The pixels of the reference window between the foot of a graphic and the box of its caption. */
 #define GRAPHIC_ROW_GAP 11.0f
 
-/** What a turn of the row does. A counter adds and takes away, so an arrow with nothing more to do is dark and takes no press. A
- * selector picks one of a ring on the glass between the consoles, so both arrows always lead on and stay with the sides of a wide
- * window. */
-typedef enum GraphicRowMode { GRAPHIC_ROW_COUNTER, GRAPHIC_ROW_SELECT } GraphicRowMode;
-
 /** One row. */
 typedef struct GraphicRow {
-    GraphicRowMode mode;
     int id;
     const MwuiStep *step;   /* where the directions lead from the row */
     MwuiCells box;          /* what takes the cursor and the highlight */
     MwuiCells graphic;      /* what the arrows stand beside, which takes a press as the row does */
     float left, right;      /* the left edges of the two arrows */
     float arrow_w, arrow_h; /* the size of an arrow */
-    bool takes, adds;       /* a counter alone: whether the left and the right arrow have something to do */
+    bool spans;             /* the row is as wide as the glass between two consoles, so its arrows stay with the sides of a wide window.
+                               Any other row stands in the middle */
 } GraphicRow;
 
 /** The nodes GraphicRow_Build writes: the box, the two arrows and the bound of the graphic. */

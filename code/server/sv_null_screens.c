@@ -238,15 +238,6 @@ void UI_SceneRaise(int layer, int events) {
 }
 
 /**
- * Takes the static of a page that shows more of itself.
- *
- * @param layer Not read.
- */
-void UI_SceneCrackle(int layer) {
-    (void)layer;
-}
-
-/**
  * Takes whether a match shows behind the menus.
  *
  * @param live Not read.

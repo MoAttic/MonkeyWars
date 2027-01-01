@@ -2,8 +2,8 @@
 /**
  * @module The picture of the screen that asks who plays, over the state of headcount.h. It stands on the steel square, whose
  * doors slide in and land, with every word in one of the two menu fonts of the cartridge. Each warrior is a slot: yellow with the
- * leaping figure for a human, steel with the skull for a bot. Both rows grow from the middle, and a free place is not drawn. A row that
- * is chosen turns dim.
+ * leaping figure for a human, steel with the skull for a bot. Both rows grow from the middle, and a free place is not drawn. Both are
+ * lit and turn from the first frame.
  */
 #include "ui/screens/headcount.h"
 
@@ -21,8 +21,8 @@
 #include "ui/ui_screen.h"
 #include "ui/ui_text.h"
 
-/** The nodes beside the steel and the slots: the heading, the row in force, two counts, and the two ways off with their words. */
-enum { OTHER_NODES = 7 + GRAPHIC_ROW_NODES };
+/** The nodes beside the steel and the slots: the heading, the two rows with their counts, and the two ways off with their words. */
+enum { OTHER_NODES = 1 + 2 * (GRAPHIC_ROW_NODES + 1) + ACTION_PAIR_NODES };
 enum { PAGE_NODES = STEEL_SQUARE_NODES + STEEL_SLOT_NODES * COM_SEAT_MAX + OTHER_NODES, WORD_BYTES = 24 };
 
 /** The middles of the two arrows across, in pixels of the reference window. */
@@ -36,7 +36,7 @@ static constexpr float ROW_WIDE = 984.0f, SLOT_GAP = 15.0f;
  * line does not hold. A row of more than two full lines makes the slots of both slimmer. */
 enum { ROW_GROWS = 4, ROW_COLUMNS = 8, ROW_LINES = 2 };
 
-/** The rows of cells between the top of the row that turns and its slots. */
+/** The rows of cells between the top of a row and its slots. */
 static constexpr float ROW_CLEAR = 2.0f;
 
 /** How a row of warriors stands while it has at most so many: the rows of cells of a slot and the tops of its lines. Every top is an
@@ -61,8 +61,6 @@ typedef struct Page {
 } Page;
 
 static Page s_page;
-/** The step the page showed last. */
-static HeadcountStep s_step;
 
 static const MwuiWiden k_window = {.most = 0.0f};
 
@@ -115,7 +113,7 @@ static void add_small(int id, float y, const char *words, float letters) {
  * Appends the number of the warriors of one kind, as 1 HUMAN or 6 BOTS.
  * @param id The row it lights up with.
  * @param y The middle down in pixels of the reference window.
- * @param count The number.
+ * @param count The number of warriors.
  * @param kind HUMAN or BOT.
  */
 static void add_count(int id, float y, int count, const char *kind) {
@@ -195,138 +193,88 @@ static float count_y(const RowLook *look) {
 }
 
 /**
- * Appends the row left and right turn, with its arrows. An accept on it leads on, as a press of the pointer on its slots or its count
- * does, and a press on an arrow turns it. The box of the row goes from its slots to the foot of its count, so the pointer and the highlight take the slots, the arrows and the count as one.
- * @param choice The choice.
+ * Appends one row of the screen: its arrows, its warriors and their count. The box of the row goes from its slots to the foot of its
+ * count, so the pointer and the highlight take the slots, the arrows and the count as one.
  * @param id The row.
  * @param look How the row stands.
  * @param step The rows its directions lead to.
+ * @param slot Who is in it.
+ * @param count How many.
+ * @param kind HUMAN or BOT.
  */
-static void add_turned(const HeadcountChoice *choice, int id, const RowLook *look, const MwuiStep *step) {
+static void add_warriors(int id, const RowLook *look, const MwuiStep *step, const SteelSlot *slot, int count, const char *kind) {
     const float top = ((float)look->top[0] - ROW_CLEAR) * STEEL_GRID_PX;
     const float half_w = 0.75f * STEEL_TEXEL * (float)STEEL_ARROW_DEEP, half_h = 0.75f * STEEL_TEXEL * (float)STEEL_ARROW_LONG;
     const MwuiCells left = Steel_Px(ARROW_LEFT_X - half_w, 0.0f, ARROW_LEFT_X + half_w, 2.0f * half_h);
     const MwuiCells right = Steel_Px(ARROW_RIGHT_X - half_w, 0.0f, ARROW_RIGHT_X + half_w, 2.0f * half_h);
     MwuiNode node[GRAPHIC_ROW_NODES];
-    GraphicRow_Build(&(const GraphicRow){.mode = GRAPHIC_ROW_COUNTER, .id = id, .step = step,
+    GraphicRow_Build(&(const GraphicRow){.id = id, .step = step,
                                          .box = Steel_Px(STEEL_MIDDLE - STEEL_WIDE_HALF, top, STEEL_MIDDLE + STEEL_WIDE_HALF,
                                                          count_y(look) + STEEL_LINE * STEEL_WORDS_LETTERS),
                                          .graphic = graphic_of(look), .left = left.x, .right = right.x, .arrow_w = left.w,
-                                         .arrow_h = left.h, .takes = Headcount_Turns(choice, -1), .adds = Headcount_Turns(choice, 1)},
+                                         .arrow_h = left.h},
                      node);
     for (int i = 0; i < GRAPHIC_ROW_NODES; i++) {
         (void)add(node[i]);
     }
+    add_row(look, slot, count);
+    add_count(id, count_y(look), count, kind);
 }
 
 /**
- * Appends the humans, lit while they turn and dim once they are accepted, with their count.
- * @param choice The choice.
- */
-static void add_humans(const HeadcountChoice *choice) {
-    const bool turned = choice->step == HEADCOUNT_STEP_HUMANS;
-    add_row(&k_humans_look, turned ? &STEEL_SLOT_HUMAN : &STEEL_SLOT_HUMAN_DIM, choice->count.humans);
-    add_count(turned ? HEADCOUNT_ID_HUMANS : 0, count_y(&k_humans_look), choice->count.humans, "HUMAN");
-}
-
-/**
- * Appends the bots, lit while they turn and dim once they are accepted, with their count.
- * @param choice The choice.
- */
-static void add_bots(const HeadcountChoice *choice) {
-    const bool turned = choice->step == HEADCOUNT_STEP_BOTS;
-    const RowLook *look = bots_look(choice->count.bots);
-    add_row(look, turned ? &STEEL_SLOT_BOT : &STEEL_SLOT_BOT_DIM, choice->count.bots);
-    add_count(turned ? HEADCOUNT_ID_BOTS : 0, count_y(look), choice->count.bots, "BOT");
-}
-
-/**
- * Finds the way on the screen offers over GO BACK.
- * @param choice The choice.
- * @return HEADCOUNT_ID_CONTINUE, or for a screen that enters its match HEADCOUNT_ID_ENTER once it is ready and 0 before.
- */
-static int way_on(const HeadcountChoice *choice) {
-    if (!choice->enters) {
-        return HEADCOUNT_ID_CONTINUE;
-    }
-    return choice->step == HEADCOUNT_STEP_READY ? HEADCOUNT_ID_ENTER : 0;
-}
-
-/**
- * Appends GO BACK, under the way on when there is one. GO BACK stands at the same place either way.
- * @param on The way on, 0 for none.
+ * Appends the way on over GO BACK.
+ * @param on The way on.
  * @param on_step The rows the directions of the way on lead to.
  * @param back_step Those of GO BACK.
  */
 static void add_ways(int on, const MwuiStep *on_step, const MwuiStep *back_step) {
     MwuiNode ways[ACTION_PAIR_NODES];
+    const ActionWay leads = {on, on == HEADCOUNT_ID_ENTER ? "=ENTER MATCH" : "=CONTINUE", on_step};
     const ActionWay back = {HEADCOUNT_ID_BACK, "=GO BACK", back_step};
-    const float middle = 0.5f * (float)MWUI_PAGE_COLUMNS;
-    int count = ACTION_ALONE_NODES;
-    if (on != 0) {
-        const ActionWay leads = {on, on == HEADCOUNT_ID_ENTER ? "=ENTER MATCH" : "=CONTINUE", on_step};
-        ActionPair_Build(&leads, &back, middle, ways);
-        count = ACTION_PAIR_NODES;
-    } else {
-        ActionPair_Alone(&back, middle, ways);
-    }
-    for (int i = 0; i < count; i++) {
+    ActionPair_Build(&leads, &back, 0.5f * (float)MWUI_PAGE_COLUMNS, ways);
+    for (int i = 0; i < ACTION_PAIR_NODES; i++) {
         (void)add(ways[i]);
     }
 }
 
 /**
- * Tells whether the screen has a slot for every warrior of a choice and a step that fits its mode.
+ * Tells whether the screen has a slot for every warrior of a choice.
  * @param choice The choice.
  * @return True when it can be shown.
  */
 static bool can_show(const HeadcountChoice *choice) {
     const Headcount count = choice->count;
-    if (choice->step == HEADCOUNT_STEP_READY && !choice->enters) {
-        return false;
-    }
-    const bool whole = choice->step != HEADCOUNT_STEP_HUMANS;
-    const bool fits = whole ? Headcount_Fits(&choice->limits, count) : Headcount_Keep(&choice->limits, count).humans == count.humans;
-    return fits && count.humans <= COM_SEAT_LOCAL_MAX && count.humans + count.bots <= COM_SEAT_MAX;
+    return Headcount_Fits(&choice->limits, count) && count.humans <= COM_SEAT_LOCAL_MAX && count.humans + count.bots <= COM_SEAT_MAX;
 }
 
 /**
- * Builds the screen: WARRIORS, the humans, the bots once the humans are accepted, a count for each, the way on and GO BACK. Nothing
- * that stands moves when the bots or the way on appear.
+ * Builds the screen: WARRIORS, the humans and the bots with a count for each, the way on and GO BACK. Every part stands from the first
+ * frame, and up and down lead through the four rows.
  * @param state Unused.
- * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open and a new step start on the row that
- *        turns, and the ready step on ENTER MATCH.
+ * @param focus_id Holds the row under the cursor or 0, and receives the row to focus: an open starts on the humans.
  * @return The root, which stays until the next build, or nullptr for a count outside its limits or of more warriors than there are
- *         slots for, and for a ready step of a screen that leads on.
+ *         slots for.
  */
 static const MwuiNode *build(void *state, int *focus_id) {
-    static MwuiStep steps[3];
+    static MwuiStep humans_step, bots_step, on_step, back_step;
     const HeadcountChoice *choice = Headcount_Choice();
     (void)state;
     if (!can_show(choice)) {
         return nullptr;
     }
-    const bool ready = choice->step == HEADCOUNT_STEP_READY;
-    const int row = Headcount_Row(choice), on = way_on(choice);
-    steps[0] = (MwuiStep){.down = on != 0 ? on : HEADCOUNT_ID_BACK};
-    steps[1] = (MwuiStep){.up = ready ? 0 : row, .down = HEADCOUNT_ID_BACK};
-    steps[2] = (MwuiStep){.up = on != 0 ? on : row};
-    const bool on_way = on != 0 && *focus_id == on;
-    const bool on_button = on_way || *focus_id == HEADCOUNT_ID_BACK;
-    if (!on_button || choice->step != s_step) {
-        *focus_id = row;
+    const int on = Headcount_WayOn(choice);
+    humans_step = (MwuiStep){.down = HEADCOUNT_ID_BOTS};
+    bots_step = (MwuiStep){.up = HEADCOUNT_ID_HUMANS, .down = on};
+    on_step = (MwuiStep){.up = HEADCOUNT_ID_BOTS, .down = HEADCOUNT_ID_BACK};
+    back_step = (MwuiStep){.up = on};
+    if (*focus_id != HEADCOUNT_ID_BOTS && *focus_id != on && *focus_id != HEADCOUNT_ID_BACK) {
+        *focus_id = HEADCOUNT_ID_HUMANS;
     }
-    s_step = choice->step;
     s_page.count = SteelSquare_Build(s_page.node);
     add_small(0, STEEL_HEADING, "WARRIORS", STEEL_HEADING_LETTERS);
-    if (!ready) {
-        add_turned(choice, row, choice->step == HEADCOUNT_STEP_BOTS ? bots_look(choice->count.bots) : &k_humans_look, &steps[0]);
-    }
-    add_humans(choice);
-    if (Headcount_ShowsBots(choice)) {
-        add_bots(choice);
-    }
-    add_ways(on, &steps[1], &steps[2]);
+    add_warriors(HEADCOUNT_ID_HUMANS, &k_humans_look, &humans_step, &STEEL_SLOT_HUMAN, choice->count.humans, "HUMAN");
+    add_warriors(HEADCOUNT_ID_BOTS, bots_look(choice->count.bots), &bots_step, &STEEL_SLOT_BOT, choice->count.bots, "BOT");
+    add_ways(on, &on_step, &back_step);
     s_page.root = (MwuiNode){.kind = MWUI_PAGE, .square = &k_window, .chrome = PAGE_CHROME_WARRIORS, .children = s_page.node,
                              .child_count = s_page.count};
     return &s_page.root;

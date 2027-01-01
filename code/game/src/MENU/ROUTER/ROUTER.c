@@ -145,7 +145,6 @@ void G_MenuOpened(int owner) {
 void G_MenuFrameTick(double seconds, bool authored) {
     G_MenuTitleTick(seconds);
     G_PauseStartTick(seconds);
-    G_PlayerFlowTick(seconds);
     G_ResultsFrameTick(seconds);
     if (UI_ScreenTop(UI_LAYER_MENU) == OPT_PAGE_CREDITS) {
         Options_CreditsStep(seconds);

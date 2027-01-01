@@ -313,7 +313,6 @@ static void scenario(const DetInput *input, Det *det) {
     for (int human = 1; human < players; human++) {
         act(0, MWUI_ACT_ADJUST, HEADCOUNT_ID_HUMANS, 1);
     }
-    act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_HUMANS, 0);
     act(0, MWUI_ACT_ADJUST, HEADCOUNT_ID_BOTS, players < SELECT_CORNERS ? 1 : -1); /* four fighters in all */
     act(0, MWUI_ACT_ACTIVATE, HEADCOUNT_ID_CONTINUE, 0);
     Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PLAYER_SELECT_OWNER, "the humans and bots open Player Select");

@@ -125,14 +125,15 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_A, RUNNER_OWNER_GAME, "Cancel keeps the settings"),                \
     OPEN(RUNNER_B, RUNNER_OWNER_OPTIONS, "back to Options")
 
-/* The screen every match asks for its players on. It opens on one human. A press shows the bots under the humans on the same screen, or
- * leads on when the humans fill the match, and the next press leads on. Back folds the bots away before it leaves. Quickmatch stays on
- * the screen: its next press locks the bots and shows ENTER MATCH, and back opens them again. */
+/* The screen every match asks for its players on. It opens on one human, with the bots one row down, CONTINUE or ENTER MATCH under them
+ * and GO BACK at the foot. Right and a press each add a warrior to the row under the cursor, and back leaves the screen. */
 #define WHO_PLAYS(note) OPEN(RUNNER_A, RUNNER_OWNER_WARRIORS, note)
-#define SHOW_BOTS PRESS(P1, RUNNER_A, "the bots under the humans"), IDLE(40)
-#define FOLD_BOTS PRESS(P1, RUNNER_B, "the bots fold away"), IDLE(40), OWNER(RUNNER_OWNER_WARRIORS, "still who plays")
-#define LOCK_BOTS PRESS(P1, RUNNER_A, "the bots are locked over ENTER MATCH"), IDLE(40), OWNER(RUNNER_OWNER_WARRIORS, "ready to enter")
-#define OPEN_BOTS PRESS(P1, RUNNER_B, "the bots turn again"), IDLE(40), OWNER(RUNNER_OWNER_WARRIORS, "back to the bots")
+#define TO_BOTS PRESS(P1, RUNNER_DD, "down to the bots")
+#define TO_WAY_ON PRESS(P1, RUNNER_DD, "down to the way on")
+#define PRESS_BOTH_ROWS                                                             \
+    PRESS(P1, RUNNER_A, "a press adds a human"), IDLE(10),                         \
+    TO_BOTS, PRESS(P1, RUNNER_A, "a press adds a bot"), IDLE(10),                  \
+    OWNER(RUNNER_OWNER_WARRIORS, "still who plays")
 #define ONE_MORE PRESS(P1, RUNNER_DR, "one more warrior"), IDLE(10)
 
 /* The Arena from the list of the Trials to one human and no bot, to Player Select and back, on to Character Select and back over every
@@ -140,13 +141,13 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
 #define TRIALS_TREE                                                                 \
     WHO_PLAYS("who plays The Arena"),                                              \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials"),                         \
-    WHO_PLAYS("who plays it again"), SHOW_BOTS,                                    \
+    WHO_PLAYS("who plays it again"), TO_BOTS, TO_WAY_ON,                           \
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SELECT, "Player Select for the human"),     \
     OPEN(RUNNER_B, RUNNER_OWNER_WARRIORS, "back to the human and the bots"),        \
+    TO_BOTS, TO_WAY_ON,                                                           \
     PICK_PLAYERS(P1, RUNNER_OWNER_CHARACTER_SELECT, "Character Select of the human"), \
     OPEN(RUNNER_B, RUNNER_OWNER_PLAYER_SELECT, "back to Player Select"),           \
     OPEN(RUNNER_B, RUNNER_OWNER_WARRIORS, "back to the human and the bots"),        \
-    FOLD_BOTS,                                                                    \
     OPEN(RUNNER_B, RUNNER_OWNER_TRIALS, "back to Trials")
 
 /* Quickmatch from the main menu, which sweeps to black and starts with no notice before it. */
@@ -190,7 +191,7 @@ static const RunnerStep charselect_steps[] = {
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
     DOWN,
     WHO_PLAYS("four humans"),
-    ONE_MORE, ONE_MORE, ONE_MORE,
+    ONE_MORE, ONE_MORE, ONE_MORE, TO_BOTS, TO_WAY_ON,
     PICK_PLAYERS_AND_MAP(ALL, "4 player Character Select"),
     {RUNNER_STEP_MEASURE, ALL, RUNNER_DR, RUNNER_MEASURE_TAP, 600, "every cursor sweeps the roster"},
     OWNER(RUNNER_OWNER_CHARACTER_SELECT, "still on Character Select"),
@@ -212,7 +213,7 @@ static const RunnerStep charselect_steps[] = {
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),                       \
     DOWN,                                                                         \
     WHO_PLAYS("a human and three bots"),                                           \
-    SHOW_BOTS, ONE_MORE, ONE_MORE,                                                \
+    TO_BOTS, ONE_MORE, ONE_MORE, TO_WAY_ON,                                       \
     PICK_PLAYERS(P1, RUNNER_OWNER_MODE_SELECT, "Mode Select"),                     \
     TO_MAPS
 static const RunnerStep character_sweep_steps[] = {
@@ -244,7 +245,7 @@ static const RunnerStep create_match_2p_steps[] = {
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
     DOWN,
     WHO_PLAYS("two humans and two bots"),
-    ONE_MORE, SHOW_BOTS, ONE_MORE,
+    ONE_MORE, TO_BOTS, ONE_MORE, TO_WAY_ON,
     PICK_PLAYERS_AND_MAP(P1_P2, "2 player Character Select"),
     PRESS(P1, RUNNER_DL, "player 1 to the left"),
     /* The character one step down keeps its own weapons. The next one turns every slot. */
@@ -295,11 +296,11 @@ static const RunnerStep menu_steps[] = {
     DOWN,
     OPEN(RUNNER_A, RUNNER_OWNER_MULTIPLAYER, "Multiplayer"),
     WHO_PLAYS("who plays a Quickmatch"),
-    SHOW_BOTS, LOCK_BOTS, OPEN_BOTS, FOLD_BOTS,
+    PRESS_BOTH_ROWS,
     OPEN(RUNNER_B, RUNNER_OWNER_MULTIPLAYER, "back to Multiplayer"),
     DOWN,
     WHO_PLAYS("who plays a Create Match"),
-    SHOW_BOTS, FOLD_BOTS,
+    PRESS_BOTH_ROWS,
     OPEN(RUNNER_B, RUNNER_OWNER_MULTIPLAYER, "back to Multiplayer"),
     OPEN(RUNNER_B, RUNNER_OWNER_MAIN_MENU, "back to the Main Menu"),
     DOWN, DOWN,

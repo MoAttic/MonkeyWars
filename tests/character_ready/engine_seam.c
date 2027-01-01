@@ -95,16 +95,6 @@ int Sys_CvarInt(const void *registry, const char *name, int *value) {
     return MOTECH_OK;
 }
 
-void UI_SceneCrackle(int layer);
-
-/**
- * Starts the static of a page, which no menu draws here.
- * @param layer Ignored.
- */
-void UI_SceneCrackle(int layer) {
-    (void)layer;
-}
-
 int motech_engine_reset_rng(void *engine);
 
 /**

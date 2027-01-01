@@ -1,10 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The screens that choose the players of a match, one way for Quickmatch, Create Match and the Trials: the one that asks
- * for the humans and then for the bots under them (ui/screens/headcount.h), and Player Select right after it, which Quickmatch and a
- * match of bots alone leave out. The map page of Create Match follows, so character select knows whether the match plays in teams. Each
- * page takes the place of the one before and back opens that one again. Quickmatch confirms each row with the thud of a lock and a
- * short wait, then enters its match from the same screen.
+ * for the humans and the bots (ui/screens/headcount.h), and Player Select right after it, which Quickmatch and a match of bots alone
+ * leave out. The map page of Create Match follows, so character select knows whether the match plays in teams. Each page takes the
+ * place of the one before and back opens that one again. Quickmatch enters its match from the first screen.
  */
 #ifndef PORT_PLAYER_FLOW_H
 #define PORT_PLAYER_FLOW_H
@@ -22,15 +21,15 @@ extern "C" {
 typedef enum PlayerFlowMode { PLAYER_FLOW_QUICKMATCH, PLAYER_FLOW_MATCH, PLAYER_FLOW_TRIAL } PlayerFlowMode;
 
 /**
- * Opens the screen that asks who plays for a mode, on one human.
+ * Opens the screen that asks who plays for a mode, on one human and the bots the mode starts on.
  * @param mode The mode.
  * @return MOTECH_OK or the refusal of the count or the page.
  */
 int G_PlayerFlowOpen(PlayerFlowMode mode);
 
 /**
- * Opens that screen for the play mode of the game settings with the count chosen last on it, on the step that chose it. The page it
- * led to leads back this way once it has closed.
+ * Opens that screen for the play mode of the game settings with the count chosen last on it. The page it led to leads back this way
+ * once it has closed.
  * @return MOTECH_OK or the refusal of the count or the page.
  */
 int G_PlayerFlowReturn(void);
@@ -52,13 +51,6 @@ int G_PlayerFlowBeforeMaps(void);
  * @return MOTECH_OK or the refusal of the page.
  */
 int G_PlayerFlowBeforeFighters(void);
-
-/**
- * Steps the short wait between the thud of a row Quickmatch has confirmed and what follows it: the bots, or ENTER MATCH. The menu tick
- * calls it. A screen that is no longer on top drops what it had confirmed.
- * @param seconds Length of the tick.
- */
-void G_PlayerFlowTick(double seconds);
 
 /**
  * Handles the actions of the screen that asks who plays.

@@ -503,25 +503,6 @@ static void check_locks_thud(void) {
     UI_SceneClearAll();
 }
 
-/** The bots of a match light up under its humans with the static of a landing, while the steel stands. A row Quickmatch locks in has the
- * thud of a fighter that is locked in. */
-static void check_bots_crackle(void) {
-    UI_ScreenReset();
-    UI_SceneClearAll();
-    stand_quiet(HEADCOUNT_SCREEN);
-    listen();
-    UI_SceneCrackle(UI_LAYER_MENU);
-    const bool alone = heard(nullptr, 0);
-    /* The second dip may come within the tick of the first, and a tick sounds the static once. */
-    const bool all = s_static.count == MWUI_FLICKER_LAND_DIPS || s_static.count == MWUI_FLICKER_LAND_DIPS - 1;
-    Test_Check(alone && all && s_static.tick[0] == 0, "the burst crackles from the first tick on and nothing else sounds");
-    listen();
-    Test_Check(heard(nullptr, 0) && s_static.count == 0 && UI_SceneSettled(UI_LAYER_MENU), "and the steel is silent after it");
-    listen();
-    UI_SceneRaise(UI_LAYER_MENU, MWUI_EVENT_CHOICE);
-    Test_Check(HEARD(MENU_SOUND_LAND) && s_static.count == 0, "a lock thuds once, with no static");
-}
-
 /** The Options of a paused match in steel sound as every console: a slide, a thud and its static, and a slide away. */
 static void check_options_steel(void) {
     static const UI_ScreenDef subpage = {.owner = OWNER_SUBPAGE, .backdrop = UI_BACKDROP_ROCK, .layer = UI_LAYER_MENU,
@@ -812,7 +793,6 @@ int main(void) {
     check_frame_table();
     check_steel_lands();
     check_locks_thud();
-    check_bots_crackle();
     check_options_steel();
     check_glass_folds();
     check_rows_sound_apart();

@@ -905,18 +905,6 @@ void UI_SceneRaise(int layer, int events)
     pthread_mutex_unlock(&g_lock);
 }
 
-void UI_SceneCrackle(int layer)
-{
-    if (!layer_known(layer))
-        return;
-    pthread_mutex_lock(&g_lock);
-    if (g_layer[layer].have) {
-        mwui_flicker_land(&g_static[layer]);
-        raise_locked(&g_layer[layer], MWUI_EVENT_STATIC_SOUND);
-    }
-    pthread_mutex_unlock(&g_lock);
-}
-
 /**
  * Puts the next scene where the shown one stands. No frame moves. A scene of the same frame leaves it standing, so only a page
  * that departs with the whoosh sounds. A scene of another frame, a still panel, ends the shown one, which departs as it would by

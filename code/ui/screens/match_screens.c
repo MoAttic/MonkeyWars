@@ -296,9 +296,9 @@ static MwuiNode mode_choice(void) {
 
     steps[0] = (MwuiStep){.down = turns ? MATCH_ROW_SIDES : MATCH_ROW_CONTINUE};
     steps[1] = (MwuiStep){.up = MATCH_ROW_MODE, .down = MATCH_ROW_CONTINUE};
-    GraphicRow_Build(&(const GraphicRow){.mode = GRAPHIC_ROW_SELECT, .id = MATCH_ROW_MODE, .step = &steps[0], .box = k_mode_box,
-                                         .graphic = head, .left = MODE_ARROW_LEFT, .right = MODE_ARROW_RIGHT, .arrow_w = k_mode_arrow.w,
-                                         .arrow_h = k_mode_arrow.h},
+    GraphicRow_Build(&(const GraphicRow){.id = MATCH_ROW_MODE, .step = &steps[0], .box = k_mode_box, .graphic = head,
+                                         .left = MODE_ARROW_LEFT, .right = MODE_ARROW_RIGHT, .arrow_w = k_mode_arrow.w,
+                                         .arrow_h = k_mode_arrow.h, .spans = true},
                      &nodes[count]);
     count += GRAPHIC_ROW_NODES;
     if (match_state.mode.model < 0) {

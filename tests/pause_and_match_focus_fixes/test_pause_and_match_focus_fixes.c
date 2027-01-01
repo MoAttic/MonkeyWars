@@ -126,20 +126,16 @@ static void rules(void) {
                "a cheat that locked gives Back");
 }
 
-/** The pages that count the fighters keep the cursor on every row, Back included. */
+/** The page that counts the fighters keeps the cursor on every row, GO BACK and the way on of its mode included. */
 static void players(void) {
     HeadcountChoice *choice = Headcount_Choice();
-    *choice = (HeadcountChoice){.limits = Headcount_MatchLimits(COM_SEAT_MAX), .count = {1, 0}};
-    Test_Check(focus_after(HEADCOUNT_SCREEN, 0) == HEADCOUNT_ID_HUMANS &&
-                   focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_BOTS) == HEADCOUNT_ID_HUMANS,
-               "the humans come first");
-    Test_Check(focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "Back is kept");
-    Test_Check(Headcount_AcceptHumans(choice) && focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_CONTINUE) == HEADCOUNT_ID_BOTS,
-               "bots that appear take the cursor from CONTINUE");
-    keeps(HEADCOUNT_SCREEN, HEADCOUNT_ID_BOTS, HEADCOUNT_ID_CONTINUE, HEADCOUNT_ID_BOTS);
-    Test_Check(focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "Back is kept there too");
-    Headcount_FoldBots(choice);
-    Test_Check(focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_HUMANS, "and give it to the humans as they fold");
+    *choice = (HeadcountChoice){.limits = Headcount_MatchLimits(COM_SEAT_MAX), .count = {1, 1}};
+    keeps(HEADCOUNT_SCREEN, HEADCOUNT_ID_HUMANS, HEADCOUNT_ID_CONTINUE, HEADCOUNT_ID_HUMANS);
+    Test_Check(focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_BACK) == HEADCOUNT_ID_BACK, "GO BACK is kept");
+    choice->enters = true;
+    Test_Check(focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_ENTER) == HEADCOUNT_ID_ENTER &&
+                   focus_after(HEADCOUNT_SCREEN, HEADCOUNT_ID_CONTINUE) == HEADCOUNT_ID_HUMANS,
+               "ENTER MATCH is kept where it takes the place of CONTINUE");
 }
 
 int main(int argc, char **argv) {

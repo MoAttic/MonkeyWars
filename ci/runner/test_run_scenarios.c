@@ -66,9 +66,7 @@ static int play(const char *user, const char *scenario, const char *report, FILE
         (void)fputs("runner: scenario fail-me \"failed\"\n", errors);
         return 1;
     }
-    (void)fputs("runner: scenario starts\nrng: step 600 00\ncapture: wrote menu 3 a.ppm\n"
-                "console: runner: a\n",
-                errors);
+    (void)fputs("rng: step 600 00\ncapture: wrote menu 3 a.ppm\nconsole: > map hopeless\n", errors);
     if (strcmp(scenario, "long-line") == 0) { /* the later parts of one long line start as no line does */
         (void)fputs("runner: ", errors);
         for (int i = 0; i < 3 * LINE_ROOM; i++)

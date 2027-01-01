@@ -260,7 +260,7 @@ static const char *leaf_of(const char *path)
 static void note_rom(const Rom *rom, const char *status, const char *why)
 {
     char cartridge[64] = "", id[CART_BYTES + 1] = "";
-    for (size_t i = 0; rom->cartridge && i < CART_BYTES; ++i) id[i] = rom->cart[i] > ' ' && rom->cart[i] <= '~' ? rom->cart[i] : '-';
+    for (size_t i = 0; rom->cartridge && i < CART_BYTES; ++i) id[i] = rom->cart[i] > ' ' && rom->cart[i] <= '~' ? rom->cart[i] : (char)'-';
     if (rom->cartridge) Com_Text(cartridge, sizeof cartridge, " cartridge %s revision %u,", id, rom->revision);
     const bool told = why && why[0];
     const char *colon = told ? ": " : "";
@@ -281,7 +281,9 @@ static void note_identified(const Rom *rom)
     case MOA_MODS_DAMAGED: note_rom(rom, "damaged", rom->image.message); return;
     case MOA_MODS_UNKNOWN: note_rom(rom, "not an image of another game", nullptr); return;
     case MOA_MODS_BUSY: note_rom(rom, "not identified", "the library of the other games is busy"); return;
-    default: note_rom(rom, "identify failed", rom->image.message); return;
+    case MOA_MODS_INVALID:
+    case MOA_MODS_STOPPED:
+    case MOA_MODS_FAILED: note_rom(rom, "identify failed", rom->image.message); return;
     }
 }
 

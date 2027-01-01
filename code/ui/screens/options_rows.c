@@ -62,7 +62,7 @@ static const char *const k_game_tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS
 /* The first tab of the Cheats page. A tab for each mod follows it. */
 #define BASE_TAB "RAGE WARS"
 /* What goes with it for every seat: no field of view of its own. */
-static const OptPresetValue k_n64_seat_preset[] = {{"r_fov", "0"}, {nullptr, nullptr}};
+static const OptPresetValue k_seat_preset[] = {{"r_fov", "0"}, {nullptr, nullptr}};
 /* The settings of the original console over every options page. The audio rows and the pointer have no original of their own
  * and go back to their defaults. The binds and the input tuning are reset through the binding's own hook. */
 static const OptPresetValue k_n64_preset[] = {
@@ -257,7 +257,7 @@ static const OptRow k_game_rows[] = {
 };
 static const OptRow k_n64_reset_rows[] = {
     HEADING("ARE YOU SURE?"),
-    PRESET("YES, RESET TO N64", k_n64_preset, k_n64_seat_preset),
+    PRESET("YES, RESET TO N64", k_n64_preset, k_seat_preset),
     {.kind = OPT_ROW_BACK, .caption = {"CANCEL"}, .section = -1},
 };
 static const OptRow k_audio_rows[] = {

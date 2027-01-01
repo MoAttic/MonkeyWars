@@ -2804,13 +2804,16 @@ static int fit_box(const UI_Font *font, const char *line, bool fits, UI_TextBox 
     return MOTECH_OK;
 }
 
+/** How much of the alpha of its words a resting arrow of a tab selector has, out of 255. */
+enum { TAB_ARROW_REST = 150 };
+
 /**
  * Draws the cartridge's two arrows at the two edges of a tab selector, where mwui_tab_arrow puts them.
  * @return a MoTechStatus, MOTECH_ERR_NOT_FOUND for an arrow the assets do not hold
  * @param assets the assets
  * @param r the r
  * @param arrow the boxes of the left and the right arrow
- * @param alpha the alpha of the words
+ * @param alpha the alpha of the words, of which a resting arrow takes a part, so that the lit one stands out
  */
 static int draw_arrows(const UI_Assets *assets, const MoTechRendererApi *r, const MwuiRect arrow[2], uint8_t alpha)
 {
@@ -2820,7 +2823,7 @@ static int draw_arrows(const UI_Assets *assets, const MoTechRendererApi *r, cons
         if (!image)
             return MOTECH_ERR_NOT_FOUND;
         const int status = draw_part(r, image, (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f}, arrow[i],
-                                     (MoTechColor){255, 255, 255, alpha});
+                                     (MoTechColor){255, 255, 255, (uint8_t)(alpha * TAB_ARROW_REST / 255)});
         if (status != MOTECH_OK)
             return status;
     }
@@ -3671,7 +3674,7 @@ static bool doors_slide(const Frame *frame)
 }
 
 /**
- * Lights the arrow under the pointer: a soft light and the arrow over it at its full strength. A quiet selector has lights of its page,
+ * Lights the arrow under the pointer: the arrow again at its full strength, with nothing round it. A quiet selector has lights of its page,
  * and no arrow has one while doors slide, as it is not where it will stand.
  * @return a MoTechStatus
  * @param paint the paint
@@ -3693,9 +3696,6 @@ static int draw_lit_arrow(const Paint *paint, const MoTechRendererApi *r, const 
     const MoTechImage *image = UI_AssetsImage(paint->assets, arrow.key);
     if (!image)
         return MOTECH_ERR_NOT_FOUND;
-    const int status = draw_glow(paint->assets, r, glow_behind(arrow.at, paint->scale, 255));
-    if (status != MOTECH_OK)
-        return status;
     return draw_part(r, image, (MoTechRect){0.0f, 0.0f, 1.0f, 1.0f}, arrow.at, (MoTechColor){255, 255, 255, 255});
 }
 

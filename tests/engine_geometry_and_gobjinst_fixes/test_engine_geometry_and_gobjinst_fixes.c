@@ -172,12 +172,7 @@ static void build(const signed char parents[PARTS], unsigned char twist_step) {
 
 extern void Gobjinst_PoseForPicture(bool on);
 
-static bool s_authored = true; /* the step ends an authored frame */
-
-bool Game_AuthoredFrameDue(void);
-bool Game_AuthoredFrameDue(void) {
-    return s_authored;
-}
+double g_tickSeconds = 1.0 / 30.0; /* each step ends one count of a hit twist */
 
 /* A pose with attachments, ribbons and a hit twist, built by the step or for a picture alone. Gives the twist steps left. */
 static int build_lively(bool picture) {
@@ -330,9 +325,9 @@ int main(int argc, char **argv) {
     } else if (strcmp(name, "picture_pose") == 0) {
         Test_Check(build_lively(false) == 4 && s_effects == 1 && s_ribbons == 1, "a step counts the twist and sends effects");
         const int twists = s_twists;
-        s_authored = false;
+        g_tickSeconds = 1.0 / 120.0;
         Test_Check(build_lively(false) == 5 && s_twists == twists, "a step inside an authored frame shows the twist and does not count it");
-        s_authored = true;
+        g_tickSeconds = 1.0 / 30.0;
         Test_Check(build_lively(true) == 5 && s_twists == twists, "a picture shows the twist and does not count it");
         Test_Check(s_effects == 0 && s_ribbons == 0 && s_randoms == 0, "a picture sends nothing and draws no number");
     } else if (strcmp(name, "platform_casts") == 0) {

@@ -365,13 +365,13 @@ static void checkFrameTiming(void) {
     Test_Check(s_veil == 0, "a finished fade builds no veil");
     Test_Check(s_showcase_frames == 0, "a skipped frame steps no showcase");
     s_slot_ready = 1;
-    Game_AuthoredFrameNote(false);
+    s_step = GAME_AUTHORED_STEP / 2.0f;
     UpdateFrameTiming(s_session);
-    Test_Check(s_showcase_frames == 0, "a frame between two authored ones steps no showcase");
-    Game_AuthoredFrameNote(true);
+    Test_Check(s_showcase_frames == 0, "half a thirtieth of a second steps no showcase");
     UpdateFrameTiming(s_session);
+    s_step = GAME_AUTHORED_STEP;
     s_slot_ready = 0;
-    Test_Check(s_showcase_frames == 1, "an authored frame steps the showcase once");
+    Test_Check(s_showcase_frames == 1, "the second half steps the showcase once");
 }
 
 /* The walk stops on the terminator and leaves the credits when the last delay runs out. */

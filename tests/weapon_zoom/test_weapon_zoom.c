@@ -107,7 +107,7 @@ static _Alignas(16) u8 definition[1024];
 /** Raises a weapon with ammunition in the hands of a player who stands still before a view. */
 static void raise_weapon(int weapon, int hz) {
     view_world(1, (ViewSurface){320, 240}, Game_StepUnits(1.0 / hz));
-    Game_AuthoredFrameNote(true);
+    g_tickSeconds = 1.0 / hz;
     memset(&brain, 0, sizeof brain);
     memset(definition, 0, sizeof definition);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);

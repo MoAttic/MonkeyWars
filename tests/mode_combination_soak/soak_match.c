@@ -419,9 +419,7 @@ static uint64_t note_frame(uint64_t digest) {
 static void step(int hz) {
     const double seconds = 1.0 / hz;
     g_tickSeconds = seconds;
-    Game_AuthoredClockAdvance(seconds);
     g_frameElapsedTime = Game_StepUnits(seconds);
-    Game_AuthoredFrameNote(Game_AuthoredClockTake());
     Com_RngSharedAdvance();
     Player_UpdateWorldPlayers(pool());
 }

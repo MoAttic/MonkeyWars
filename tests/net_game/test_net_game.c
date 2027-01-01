@@ -187,8 +187,6 @@ static void load_match(void) {
 void Game_Tick(GameSession *session, double fixed_dt) {
     (void)session;
     g_tickSeconds = fixed_dt;
-    Game_AuthoredClockAdvance(fixed_dt);
-    Game_AuthoredFrameNote(Game_AuthoredClockTake());
     const float scale = Game_StepScale(Game_StepUnits(fixed_dt)); /* the walk is told in authored frames */
     if (s_pending) {
         load_match();

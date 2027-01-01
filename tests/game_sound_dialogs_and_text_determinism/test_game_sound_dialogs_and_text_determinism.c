@@ -415,7 +415,7 @@ static void run_cues(int hook) {
 static int drain(void) {
     int tick = 0;
     for (; camera()->objects.count && tick < TICK_LIMIT; tick++) {
-        Camera_StepMessages(owner(), camera(), Game_AuthoredFrameDue());
+        Camera_StepMessages(owner(), camera(), true);
         Camera_DrawMessages(camera());
         mix_queue();
     }
@@ -473,7 +473,7 @@ static void run_queue(int rate, int variant) {
     Test_Check(queued(0)->kind == 4 && queued(1)->kind == 1, "the newer message waits");
     int tick = 0;
     for (; queued(0) && queued(0)->kind != 3 && tick < TICK_LIMIT; tick++) {
-        Camera_StepMessages(o, view, Game_AuthoredFrameDue());
+        Camera_StepMessages(o, view, true);
         Camera_DrawMessages(view);
         mix_queue();
     }

@@ -159,14 +159,14 @@ static void bot_holds_charge(int steps) { /* steps in one authored frame */
     player.computerControlled = 1;
     player.record = &record;
     for (int step = 0; step < 30 * steps; ++step) {
-        Game_AuthoredFrameNote(step % steps == 0);
+        g_tickSeconds = GAME_AUTHORED_SECONDS / steps;
         feed((Input){0}); /* the neutral pad of a bot, before it thinks */
         Nav_UpdateComputerPlayerStatus(&brain);
         Test_Check(brain.fireRequested == 1 && ((uint32_t)player.inputFlags & FIRE) != 0u && player.liftInput == 1.0f,
             "a bot holds its charge on every step");
         brain.fireRequested = 0; /* the weapon takes the request */
     }
-    Test_Check(thinks == 30, "a bot thinks on the authored frames alone");
+    Test_Check(thinks == 30, "a bot thinks thirty times a second at every tick rate");
 }
 
 static void replay_gives_the_same_fields(void) {

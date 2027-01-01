@@ -167,14 +167,14 @@ static void check_blink(int hz) {
         next(hz);
         Player_UpdatePlayerEffectLights(&player);
         Test_Check(lights[0].m_bEnabled == lights[1].m_bEnabled, "both lights blink together");
-        Test_Check(Game_AuthoredFrameDue() || lights[0].m_bEnabled == before, "a light stands still between two frames");
+        Test_Check(Tick_Counts() || lights[0].m_bEnabled == before, "a light stands still between two frames");
         changes += lights[0].m_bEnabled != before;
     }
     Test_Check(changes == SECONDS * (int)GAME_AUTHORED_HZ && s_rolls == changes, "the lights blink as often at any tick rate");
 
     lights[0].m_bEnabled = lights[1].m_bEnabled = 0;
     player.powerupCountdown = 100.0f;
-    Game_AuthoredFrameNote(false);
+    g_tickSeconds = 0.0;
     Player_UpdatePlayerEffectLights(&player);
     Test_Check(lights[0].m_bEnabled == 1 && lights[1].m_bEnabled == 1, "a power taken anew lights them at once");
 }

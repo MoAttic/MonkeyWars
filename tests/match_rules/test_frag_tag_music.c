@@ -42,6 +42,7 @@
 #include "sys/sys_engine.h"
 #include "test_check.h"
 #include "ui/ui_screen.h"
+#include "tick_clock.h"
 
 extern void Stage_StartConfiguredMatch(void);
 
@@ -536,29 +537,33 @@ static void check_flyover_loops(void) {
     s_flying = 0;
 }
 
-/** The ticks of a match that build an authored frame, one bit each, after a menu of some ticks. */
-static uint64_t authored_ticks(int rate, int menu_ticks) {
+/** The start of a match starts the loop count over. */
+void Game_LoopRestart(void) {
+    Tick_Start();
+}
+
+/** The ticks of a match that the loop counts, one bit each, after a menu of some ticks. */
+static uint64_t counted_ticks(int rate, int menu_ticks) {
     uint64_t due = 0;
-    Game_AuthoredClockReset();
+    Tick_Start();
     for (int tick = 0; tick < menu_ticks; ++tick) {
-        Game_AuthoredClockAdvance(1.0 / rate);
-        (void)Game_AuthoredClockTake();
+        Tick_Next(rate);
     }
     start_match(0);
     for (int tick = 0; tick < 64; ++tick) {
-        Game_AuthoredClockAdvance(1.0 / rate);
-        due |= (uint64_t)Game_AuthoredClockTake() << (unsigned)tick;
+        Tick_Next(rate);
+        due |= (uint64_t)Tick_Counts() << (unsigned)tick;
     }
     return due;
 }
 
-/** Bots, effects and counters step on authored frames, so a match started one menu tick later must not shift them. */
+/** Bots, effects and counters step by the loop count, so a match started one menu tick later must not shift them. */
 static void check_start_tick(void) {
     static const int rates[] = {30, 50, 60, 75, 120, 144, 240};
     for (size_t i = 0; i < sizeof rates / sizeof *rates; ++i) {
-        const uint64_t first = authored_ticks(rates[i], 0);
+        const uint64_t first = counted_ticks(rates[i], 0);
         for (int menu_ticks = 1; menu_ticks <= 17; ++menu_ticks) {
-            Test_Check(authored_ticks(rates[i], menu_ticks) == first, "a match does not depend on the menu tick that starts it");
+            Test_Check(counted_ticks(rates[i], menu_ticks) == first, "a match does not depend on the menu tick that starts it");
         }
     }
 }

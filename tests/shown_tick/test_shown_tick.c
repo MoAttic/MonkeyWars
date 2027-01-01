@@ -39,7 +39,6 @@ static uint64_t s_every[FRAMES];
 static void start_match(int kind, int people) {
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     Com_RngReseed((uint64_t)kind + 1u);
-    Game_AuthoredClockReset();
     g_gameSession.mode = SOAK_MATCH_MODE;
     g_gameSettings.local = 1;
     g_gameSettings.counters.transitionActive = 1;
@@ -75,7 +74,7 @@ static void play(int kind, int people, int ticks) {
     start_match(kind, people);
     for (int tick = 0; tick < FRAMES; ++tick) {
         g_frameElapsedTime = GAME_AUTHORED_STEP;
-        Game_AuthoredFrameNote(true);
+        g_tickSeconds = GAME_AUTHORED_SECONDS;
         Com_RngSharedAdvance();
         Player_UpdateWorldPlayers(g_gameSession.menu);
         if ((tick + 1) % ticks == 0) {

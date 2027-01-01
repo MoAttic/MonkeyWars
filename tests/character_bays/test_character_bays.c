@@ -222,12 +222,7 @@ int UI_ScreenRefresh(int owner) {
     return MOTECH_OK;
 }
 
-/* Whether the built frame is one of the thirty a second of the cartridge. */
-static bool s_authored = true;
-
-bool Game_AuthoredFrameDue(void) {
-    return s_authored;
-}
+double g_tickSeconds = 1.0 / 30.0;
 
 bool Join_PlaysTier(s32 id, s32 tier) {
     (void)id;
@@ -678,11 +673,11 @@ static void check_random(void) {
 
     /* A build at 60 frames a second changes the fighter in every other one, as the cartridge does at 30. */
     int turned = 0;
+    g_tickSeconds = 1.0 / 60.0;
     for (int f = 0; f < 60; f++) {
-        s_authored = f % 2 == 0;
         turned += watch(&menu, 1, shown);
     }
-    s_authored = true;
+    g_tickSeconds = 1.0 / 30.0;
     Test_Check(turned == 30, "a faster build does not run through the fighters faster");
 
     s_resting = PACK_CHARACTER_FIRST;

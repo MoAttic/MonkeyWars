@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module Thirty authored frames a second at every tick rate, a mode switch that lasts as long at each, and menus and
+ * @module Thirty counts of the game loop a second at every tick rate, a mode switch that lasts as long at each, and menus and
  * fades that keep their time.
  */
 #include <math.h>
@@ -38,7 +38,7 @@ void Control_PollControllerPaks(void) {}
 void Frontend_UpdateScreenMode(void) {}
 /* The mode update. A frame it builds for a mode switch is a whole authored frame at any tick rate. */
 void UpdateGameMode(void *session) {
-    Test_Check(Game_FrameStep() == GAME_AUTHORED_STEP && Game_AuthoredFrameDue(), "a transition frame is an authored one");
+    Test_Check(Game_FrameStep() == GAME_AUTHORED_STEP, "a transition frame is a whole one");
 }
 /* The frame build of a tick, cut down to the call that ends it. */
 void UpdateFrameTiming(void *session) {
@@ -96,47 +96,43 @@ static double fakeClock(void *user) {
     return now;
 }
 
-/* Before any tick a frame is an authored one. Then thirty a second are at every tick rate, every tick builds one frame, and
- * the cartridge clock follows the ticks alone. */
+/* The loop counts on each thirtieth of a second of tick time at every tick rate, and every tick builds one frame. */
 static void checkCadence(int hz) {
     enum { SECONDS = 4 };
-    int due = 0;
-    Game_AuthoredClockReset();
-    Test_Check(Game_AuthoredFrameDue(), "due before the first tick");
+    Game_LoopRestart();
     g_gameFrameCounter = g_gameLoopFrameCount = 0;
     s_session->mode = 3;
     for (int tick = 1; tick <= SECONDS * hz; tick++) {
         Game_Tick(s_session, 1.0 / hz);
-        due += Game_AuthoredFrameDue();
+        Test_Check(g_gameLoopFrameCount == (u32)(tick / (hz / (int)GAME_AUTHORED_HZ)), "a count comes each thirtieth of a second");
     }
-    Test_Check(due == SECONDS * (int)GAME_AUTHORED_HZ, "thirty due frames a second");
     Test_Check(g_gameFrameCounter == (u32)(SECONDS * hz), "the ring counts a built frame for every tick");
-    Test_Check(g_gameLoopFrameCount == SECONDS * GAME_AUTHORED_HZ, "the cartridge clock counts authored frames");
+    Test_Check(g_gameLoopFrameCount == SECONDS * GAME_AUTHORED_HZ, "thirty counts a second");
 }
 
-/* A texture that moves by the clock its frame was built with and the authored frames since then moves evenly: at the end of a
+/* A texture that moves by the clock its frame was built with and the time since then moves evenly: at the end of a
  * tick it stands where the next tick begins, at every tick rate, also one that is no multiple of the authored rate. */
 static void checkTextureClock(void) {
     static const int rates[] = {30, 31, 50, 60, 75, 100, 120, 144, 240};
     for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
         const double tick = (double)GAME_AUTHORED_HZ / rates[i];
-        Game_AuthoredClockReset();
+        Game_LoopRestart();
         g_gameFrameCounter = g_gameLoopFrameCount = 0;
         s_session->mode = 3;
         for (int n = 1; n <= 2 * rates[i]; n++) {
+            /* The build counts once it is drawn, so it is drawn with the count before the tick. */
+            const double drawn = (double)g_gameLoopFrameCount;
             Game_Tick(s_session, 1.0 / rates[i]);
-            /* The build counts its authored frame once it is drawn. */
-            const double drawn = (double)g_gameLoopFrameCount - (Game_AuthoredFrameDue() ? 1.0 : 0.0);
             for (int step = 0; step <= 4; step++) {
-                const double alpha = step / 4.0, passed = Game_AuthoredPassed(alpha);
+                const double alpha = step / 4.0, passed = Game_LoopPassed(alpha);
                 Test_Check(passed >= 0.0 && passed <= 2.0, "at most two game frames pass over one built frame");
                 Test_Check(fabs(drawn + passed - (n - 1 + alpha) * tick) < 1e-6, "the texture clock never jumps");
             }
         }
-        Test_Check(Game_AuthoredPassed(NAN) == Game_AuthoredPassed(0.0) && Game_AuthoredPassed(9.0) == Game_AuthoredPassed(1.0),
+        Test_Check(Game_LoopPassed(NAN) == Game_LoopPassed(0.0) && Game_LoopPassed(9.0) == Game_LoopPassed(1.0),
                    "the alpha is held to its range");
     }
-    Game_AuthoredClockReset();
+    Game_LoopRestart();
 }
 
 /* A mode switch waits two authored frames of time, wherever in one it starts, and a frame of play between two switches
@@ -162,33 +158,19 @@ static void checkModeSwitch(int hz) {
     Game_Tick(s_session, 1.0 / hz);
 }
 
-/* Ten seconds of ticks owe 300 authored frames at every tick rate, evenly spaced, and uneven ticks owe the same. */
-static void checkRates(void) {
-    static const int rates[] = {30, 60, 120, 240};
-    for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
-        Game_AuthoredClockReset();
-        const int every = rates[i] / 30;
-        int due = 0;
-        for (int tick = 1; tick <= rates[i] * 10; tick++) {
-            Game_AuthoredClockAdvance(1.0 / rates[i]);
-            const bool taken = Game_AuthoredClockTake();
-            Test_Check(taken == (tick % every == 0), "a frame is due each thirtieth of a second");
-            due += taken;
-        }
-        Test_Check(due == 300, "thirty authored frames a second");
-    }
-    Game_AuthoredClockReset();
-    int due = 0;
+/* Uneven ticks count the same, and a long tick owes one count. */
+static void checkUnevenTicks(void) {
+    Game_LoopRestart();
+    s_session->mode = 3;
+    g_gameLoopFrameCount = 0;
     for (int pair = 0; pair < 300; pair++) {
-        Game_AuthoredClockAdvance(1.0 / 120.0);
-        due += Game_AuthoredClockTake();
-        Game_AuthoredClockAdvance(1.0 / 40.0);
-        due += Game_AuthoredClockTake();
+        Game_Tick(s_session, 1.0 / 120.0);
+        Game_Tick(s_session, 1.0 / 40.0);
     }
-    Test_Check(due == 300, "uneven ticks owe the same");
-    Game_AuthoredClockAdvance(1.0);
-    Test_Check(Game_AuthoredClockTake() && !Game_AuthoredClockTake(), "a long tick owes one frame");
-    Game_AuthoredClockReset();
+    Test_Check(g_gameLoopFrameCount == 300, "uneven ticks count the same");
+    Game_Tick(s_session, 1.0);
+    Test_Check(g_gameLoopFrameCount == 301, "a long tick counts once");
+    Game_LoopRestart();
 }
 
 static void checkHelpers(void) {
@@ -207,12 +189,11 @@ static void checkHelpers(void) {
 static void checkSelectionMessage(void) {
     s_session->phase = 0;
     g_selectionMessageStage = 5;
-    Game_AuthoredFrameNote(false);
+    g_frameElapsedTime = GAME_AUTHORED_STEP / 2.0f;
     BuildAndSubmitSessionFrame(s_session);
-    Test_Check(g_selectionMessageStage == 5, "a frame that is not due holds the message");
-    Game_AuthoredFrameNote(true);
+    Test_Check(g_selectionMessageStage == 5, "half a thirtieth of a second holds the message");
     BuildAndSubmitSessionFrame(s_session);
-    Test_Check(g_selectionMessageStage == 4, "a due frame counts it down");
+    Test_Check(g_selectionMessageStage == 4, "the second half counts it down");
     g_selectionMessageStage = 0;
     Test_Check(fabsf(rwFrameBuildSeconds - 2.0f) < 0.001f, "two milliseconds of build read as 2");
 }
@@ -257,11 +238,11 @@ int main(void) {
         checkCadence(rates[i]);
         checkModeSwitch(rates[i]);
     }
-    checkRates();
+    checkUnevenTicks();
     checkTextureClock();
     checkHelpers();
     checkSelectionMessage();
     checkFades();
-    puts("authored_frame: ok");
+    puts("loop_count: ok");
     return 0;
 }

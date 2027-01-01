@@ -266,7 +266,7 @@ uint64_t scene_messages(Run run) {
     /* The first draw retires on the display time of each line. */
     int frames = 0;
     while (camera.objects.count != 0 && frames < run.hz * 60) {
-        Camera_StepMessages(owner, &camera, Game_AuthoredFrameDue());
+        Camera_StepMessages(owner, &camera, true);
         Camera_DrawMessages(&camera);
         for (CCameraText *text = camera.objects.head; text; text = text->next) {
             digest_int(&hash, text->kind);

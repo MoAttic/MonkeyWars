@@ -42,7 +42,7 @@ static void step_menus(void *world, const MoTechFuzzStep *step) {
         (void)UI_ScreenOpen(PAGES[(size_t)(step->pointer_x * (float)(PAGE_COUNT - 1))]);
     }
     (void)UI_ScreenStep(step->seconds, play_nothing);
-    G_MenuFrameTick(step->seconds, false);
+    G_MenuFrameTick(step->seconds);
 }
 
 static const char *broken_menus(const void *world) {

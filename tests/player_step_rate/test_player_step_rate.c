@@ -109,14 +109,14 @@ static void reset(void) {
     players[FLASH].rightAxisValue = 1.0f;
 }
 
-/** Runs one authored frame in as many steps as the step length takes, and notes the due one first. */
+/** The steps that one authored frame takes at a step length. */
 static int steps_of(f32 step) {
     return (int)(GAME_AUTHORED_STEP / step);
 }
 
-static void start_step(f32 step, int index) {
+static void start_step(f32 step) {
     g_frameElapsedTime = step;
-    Game_AuthoredFrameNote(index == 0);
+    g_tickSeconds = (double)Game_StepSeconds(step);
 }
 
 static bool close_to(f32 a, f32 b) {
@@ -132,7 +132,7 @@ static void run_bodies(f32 step, RateSample seen[AUTHORED_FRAMES]) {
     reset();
     for (int frame = 0; frame < AUTHORED_FRAMES; ++frame) {
         for (int k = 0; k < steps_of(step); ++k) {
-            start_step(step, k);
+            start_step(step);
             for (int i = 0; i < EFFECTS; ++i) {
                 players[i].character = states; /* the update puts the table of the game back */
                 Player_UpdateBodyMovementAndActions(&players[i]);
@@ -176,7 +176,7 @@ static f32 run_spin(f32 step, f32 seen[AUTHORED_FRAMES]) {
         if (frame == AUTHORED_FRAMES / 2) held->behavior.fireMode = 1;
         for (int k = 0; k < steps_of(step); ++k) {
             const s32 shown = player->spinFrame;
-            start_step(step, k);
+            start_step(step);
             Weaponai_UpdateAnimatedFiringMode(held, &held->behavior);
             Test_Check(k == 0 || player->spinFrame == shown, "the barrel turns only on an authored frame");
             Test_Check(player->spinFrame >= 0 && player->spinFrame < 8, "the barrel frame stays in range");
@@ -208,7 +208,7 @@ static f32 run_ride(f32 step, f32 seen[AUTHORED_FRAMES]) {
     player->movementSpeed = 10.0f;
     for (int frame = 0; frame < AUTHORED_FRAMES; ++frame) {
         for (int k = 0; k < steps_of(step); ++k) {
-            start_step(step, k);
+            start_step(step);
             Playerai_UpdateMountedMovement(player, &player->actor, step);
         }
         seen[frame] = player->bump;
@@ -224,7 +224,7 @@ static f32 run_climb(f32 step, f32 seen[AUTHORED_FRAMES]) {
     player->character = states;
     for (int frame = 0; frame < AUTHORED_FRAMES; ++frame) {
         for (int k = 0; k < steps_of(step); ++k) {
-            start_step(step, k);
+            start_step(step);
             Player_UpdateSwimmingState(player, &player->actor, step);
         }
         seen[frame] = player->turnAccumulator;

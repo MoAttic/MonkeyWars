@@ -57,7 +57,7 @@ static int play_nothing(uint32_t cue)
 /* The menu steps of one tick of the game, in its order. */
 static void tick(void)
 {
-    G_MenuFrameTick(TICK, false); /* no picture is built, so no arena is drawn behind the map page */
+    G_MenuFrameTick(TICK);
     Test_Check(UI_ScreenStep(TICK, play_nothing) == MOTECH_OK, "the menus step");
     Test_Check(UI_SelectStep(TICK) == MOTECH_OK, "the fighter bays step");
     Test_Check(G_MenuReadyStep(TICK) == MOTECH_OK, "the page after character select opens");

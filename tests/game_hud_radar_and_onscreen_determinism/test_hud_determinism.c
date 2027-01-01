@@ -25,6 +25,7 @@
 #include "hud_record.h"
 #include "renderer/r_model.h"
 #include "split_combos.h"
+#include "tick_clock.h"
 
 extern s32 g_hudReferenceViewportWidth, g_hudReferenceViewportHeight, g_screenImageResourcesEnabled;
 extern float g_frameElapsedTime;
@@ -602,14 +603,13 @@ static int icon_turn(int slot, int builds) {
     for (int frame = 1; frame <= 4 * HUD_RESOURCE_ENTRIES; ++frame) {
         for (int build = 0; build < builds; ++build) {
             const s32 before = *shown;
-            Game_AuthoredFrameNote(build == 0);
+            Tick_Pass(GAME_AUTHORED_SECONDS / builds);
             Hud_FrameOpen();
             Player_DrawHeadsUpDisplay(player, &s_cameras[0]);
             direct_close();
-            Test_Check(build == 0 || *shown == before, "an icon turns only on an authored frame");
+            Test_Check(build == builds - 1 || *shown == before, "an icon turns only on an authored frame");
         }
         if (player->hudMovers[slot].state == 1) {
-            Game_AuthoredFrameNote(true);
             return frame;
         }
     }
@@ -643,10 +643,9 @@ static void icon_fade(const Icon *turning, int builds) {
     direct_close();
     mover_hold(player, turning->slot, -82.0f, 16.0f, 3); /* 3 waits, and the icon turns */
     player->scoreFrame = player->countFrame = player->squadFrame = 0;
-    Game_AuthoredClockReset();
+    Tick_Start();
     for (int k = 0; k < end * builds; ++k) {
-        Game_AuthoredClockAdvance(GAME_AUTHORED_SECONDS / builds);
-        Game_AuthoredFrameNote(Game_AuthoredClockTake());
+        Tick_Pass(GAME_AUTHORED_SECONDS / builds);
         Hud_RecordClear();
         Hud_FrameOpen();
         Player_DrawHeadsUpDisplay(player, &s_cameras[0]);
@@ -662,7 +661,7 @@ static void icon_fade(const Icon *turning, int builds) {
         R_MaterialPlay(&material, &icon->play);
         for (int part = 0; part <= 2; ++part) {
             const double alpha = part / 2.0;
-            const R_MaterialImages shown = R_MaterialShown(&material, (float)Game_AuthoredPassed(alpha));
+            const R_MaterialImages shown = R_MaterialShown(&material, (float)Tick_Passed(alpha));
             const double place = (k + alpha) / builds;
             const double turned = (double)shown.texture + (double)shown.share;
             const double off = fmod(turned - place + end, HUD_RESOURCE_ENTRIES);
@@ -672,7 +671,7 @@ static void icon_fade(const Icon *turning, int builds) {
         }
     }
     Test_Check(player->hudMovers[turning->slot].state == 1, "the icon comes to rest");
-    Game_AuthoredClockReset();
+    Tick_Start();
 }
 
 static void check_counters(void) {

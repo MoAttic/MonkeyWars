@@ -101,7 +101,6 @@ static void play(Run *run, int period) {
     List_AppendIntrusive(&camera->objects, &message);
 
     memset(&mover, 0, sizeof mover);
-    Game_AuthoredFrameNote(false);
     (void)OnScreen_StartMoverScript(&mover, script);
 
     memset(&menu, 0, sizeof menu);
@@ -115,14 +114,15 @@ static void play(Run *run, int period) {
     SharedPlayer input = {0};
     for (int start = 0, frame = 0; start < RUN_TIME; start += period, frame++) {
         const int end = start + period;
-        Game_AuthoredFrameNote((frame + 1) % (ONE_STEP / period) == 0);
+        const bool counts = (frame + 1) % (ONE_STEP / period) == 0;
+        g_tickSeconds = GAME_AUTHORED_SECONDS * period / ONE_STEP;
         g_frameElapsedTime = step;
 
         OnScreen_UpdateMoverScript(&mover);
         const uint64_t at_x = (uint64_t)(int64_t)(mover.x * 256.0f), at_y = (uint64_t)(int64_t)(mover.y * 256.0f);
         note(run, MOVER, end, (int64_t)(((uint64_t)mover.state << 48u) ^ (at_x << 24u) ^ at_y));
 
-        Camera_StepMessages(&message_owner, camera, Game_AuthoredFrameDue());
+        Camera_StepMessages(&message_owner, camera, counts);
         Camera_DrawMessages(camera);
         note(run, MESSAGE, end, (int64_t)message.kind * 1000 + message.m_nAlpha);
 
@@ -176,16 +176,16 @@ static void test_press_between_authored_frames(void) {
     SharedPlayer input = {0};
     input.inputFlags = 0x20;
 
-    Game_AuthoredFrameNote(false);
+    g_tickSeconds = 0.0;
     ItemMenu_UpdateToggleMenu((ToggleMenu *)&menu, &input);
     EXPECT(menu.active == 1 && menu.m_ModePos == 0, "the press opens the menu: %d %d", menu.active, menu.m_ModePos);
 
-    Game_AuthoredFrameNote(true);
+    g_tickSeconds = GAME_AUTHORED_SECONDS;
     for (int i = 0; i < 5; i++)
         ItemMenu_UpdateToggleMenu((ToggleMenu *)&menu, &input);
     EXPECT(menu.active == 2, "the menu stands open: %d", menu.active);
 
-    Game_AuthoredFrameNote(false);
+    g_tickSeconds = 0.0;
     const s32 before = menu.m_LastItemPos;
     input.actionFlags = 0x100;
     ItemMenu_UpdateToggleMenu((ToggleMenu *)&menu, &input);
@@ -204,14 +204,14 @@ static void overlay_times(int ticks, int *opens, int *returns) {
     PlayerOverlay_Open(&camera, PLAYER_OVERLAY_KILLED, &dead);
     s_returned = *opens = *returns = 0;
     for (int tick = 0; tick < 100 * ticks && s_returned == 0; tick++) {
-        Game_AuthoredFrameNote(tick % ticks == ticks - 1);
+        g_tickSeconds = GAME_AUTHORED_SECONDS / ticks;
+        g_frameElapsedTime = Game_StepUnits(g_tickSeconds);
         PlayerOverlay_Update(&camera);
         *opens += camera.overlay.phase < PLAYER_OVERLAY_STANDS && tick % ticks == ticks - 1;
         *returns = tick / ticks + 1;
     }
     EXPECT(s_returned == 1 && camera.overlay.phase == PLAYER_OVERLAY_ENDS, "the overlay is in phase %d and %d players returned",
            (int)camera.overlay.phase, s_returned);
-    Game_AuthoredFrameNote(true);
 }
 
 static void test_overlay(void) {

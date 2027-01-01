@@ -175,12 +175,12 @@ static void test_glints_follow_authored_frames(void) {
     for (int steps = 1; steps <= 8; steps *= 2) {
         s_modelsAsked = 0;
         for (int step = 1; step <= 30 * steps; step++) {
-            Game_AuthoredFrameNote(step % steps == 0);
+            g_tickSeconds = GAME_AUTHORED_SECONDS / steps;
+            g_frameElapsedTime = Game_StepUnits(g_tickSeconds);
             Scene_StepGlints(&g_world);
         }
         Test_Check(s_modelsAsked == 30, "a model is looked at once an authored frame");
     }
-    Game_AuthoredFrameNote(true);
 }
 
 /* Stand in for what an attachment sends, and count it. */
@@ -206,14 +206,14 @@ static void test_attachments_follow_authored_frames(void) {
     for (int steps = 1; steps <= 8; steps *= 2) {
         s_effectsSent = s_contactsSent = 0;
         for (int step = 1; step <= 30 * steps; step++) {
-            Game_AuthoredFrameNote(step % steps == 0);
+            g_tickSeconds = GAME_AUTHORED_SECONDS / steps;
+            g_frameElapsedTime = Game_StepUnits(g_tickSeconds);
             bone.m[3][0] = 65536.0f * (float)step;
             Ghot_DispatchAttachmentEffects(sent, 3, &bone, &actor, &nodes);
             Test_Check(actor.behavior.muzzle.x == (float)step, "the muzzle stands where the step has it");
         }
         Test_Check(s_effectsSent == 30 && s_contactsSent == 30, "an attachment sends once an authored frame");
     }
-    Game_AuthoredFrameNote(true);
 }
 
 /* One step of the view after a command, for a player of any kind. */

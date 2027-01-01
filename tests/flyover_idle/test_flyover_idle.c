@@ -165,7 +165,7 @@ static void reset(bool bot) {
     g_gameSession.mode = MATCH_MODE;
     g_world.frozen = 0;
     g_frameElapsedTime = GAME_AUTHORED_STEP;
-    Game_AuthoredFrameNote(true);
+    g_tickSeconds = GAME_AUTHORED_SECONDS;
     weapon.states = &weapon_states;
     g_weaponInfoByType[WEAPON] = &weapon;
     ((struct Model *)definition)->flags = 2;

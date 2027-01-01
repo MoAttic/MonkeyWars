@@ -168,11 +168,6 @@ bool UI_SelectSeatOnShow(int seat) {
     return true;
 }
 
-/** Every built frame here is one of the cartridge. */
-bool Game_AuthoredFrameDue(void) {
-    return true;
-}
-
 /** No case here seats a bot of a match, so no level is asked for. */
 bool Join_PlaysTier(s32 id, s32 tier) {
     (void)id;

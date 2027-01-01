@@ -98,7 +98,7 @@ static GameplayCamera *open_over(int seat, PlayerOverlayKind kind, bool bot) {
 
 /** Steps an overlay until it stands. */
 static void let_stand(GameplayCamera *camera) {
-    Game_AuthoredFrameNote(true);
+    g_tickSeconds = GAME_AUTHORED_SECONDS;
     f32 before = 0.0f;
     for (int frame = 0; frame < OPEN_FRAMES; ++frame) {
         Test_Check(camera->overlay.phase < PLAYER_OVERLAY_STANDS, "an overlay takes four authored frames to come in");

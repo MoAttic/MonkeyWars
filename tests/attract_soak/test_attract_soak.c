@@ -153,7 +153,7 @@ static void play(int kind) {
          ++frame) {
         Test_Check(frame < 10 * FRAMES, "the monkeys reach their platform");
         g_frameElapsedTime = GAME_AUTHORED_STEP;
-        Game_AuthoredFrameNote(true);
+        g_tickSeconds = GAME_AUTHORED_SECONDS;
         Com_RngSharedAdvance();
         Player_UpdateWorldPlayers(g_gameSession.menu);
         held = g_gameSettings.counters.m_FragTagMode == 7 ? held + 1 : 0;

@@ -29,6 +29,7 @@
 #include "renderer/r_plugin.h"
 #include "test_check.h"
 #include "test_combiner.h"
+#include "tick_clock.h"
 
 extern void Graphu64_ConvertMatrixToFixed(void *, void *);
 extern void Weapon_DrawWeaponLookupModel(struct LevelActor *, struct Dest *, struct ActorRenderSettings *);
@@ -184,8 +185,7 @@ static int shown(const R_Pass *pass) { return shown_in(pass, 0); }
 static void tick(double seconds)
 {
     ++g_gameFrameCounter;
-    Game_AuthoredClockAdvance(seconds);
-    Game_AuthoredFrameNote(Game_AuthoredClockTake());
+    Tick_Pass(seconds);
 }
 
 /** What a picture shows of a pass of one batch: a frame, the one it fades into and the share of that one. */
@@ -197,7 +197,7 @@ typedef struct Fade {
 /** Gives what the picture at a fraction of the tick shows of a pass. */
 static Fade fade_at(const R_Pass *pass, double alpha)
 {
-    const R_MaterialImages images = R_MaterialShown(batch_material(pass, 0), (float)Game_AuthoredPassed(alpha));
+    const R_MaterialImages images = R_MaterialShown(batch_material(pass, 0), (float)Tick_Passed(alpha));
     return (Fade){pass->mesh.textures[images.texture].rgba8[0], pass->mesh.textures[images.next_texture].rgba8[0],
                   images.share};
 }
@@ -280,10 +280,10 @@ static void check_blade_fade(void)
             for (int on = 0; on < 2; ++on) {
                 s32 spin = 0;
                 R_ModelTextureInterpSet(on != 0);
-                Game_AuthoredClockReset();
+                Tick_Start();
                 for (int k = 0; k < 40; ++k) {
                     tick(1.0 / rates[r]);
-                    if (Game_AuthoredFrameDue())
+                    if (Tick_Counts())
                         spin = (spin + step) % WEAPON_BLADE_IMAGES;
                     blades_step = step;
                     blades_build = g_gameFrameCounter;
@@ -453,7 +453,7 @@ static void check_sprite_fade(void)
                 for (int on = 0; on < 2; ++on) {
                     const double moved = speeds[v] / rates[r];
                     R_ModelTextureInterpSet(on != 0);
-                    Game_AuthoredClockReset();
+                    Tick_Start();
                     sprite_playback = (s8)playback;
                     sprite_moved = (f32)moved;
                     for (int k = 0; k < 12; ++k) {
@@ -506,7 +506,7 @@ static void check_blank_end(void)
     g_gameSettings.flags = 0;
 
     R_ModelTextureInterpSet(true);
-    Game_AuthoredClockReset();
+    Tick_Start();
     tick(1.0 / 60.0);
     sprite_build = g_gameFrameCounter;
     sprite_moved = 0.5f;

@@ -243,7 +243,7 @@ static void check_ribbon_frame(int hz) {
         const s32 first = Fx_SelectAnimationFrame(&ribbon, &record.definition, &count);
         const s32 second = Fx_SelectAnimationFrame(&ribbon, &record.definition, &count);
         Test_Check(first == second, "every draw of a tick shows the same frame");
-        Test_Check(Game_AuthoredFrameDue() || first == shown, "a ribbon holds its frame between two authored frames");
+        Test_Check(Tick_Counts() || first == shown, "a ribbon holds its frame between two authored frames");
         changes += first != shown;
         shown = first;
     }

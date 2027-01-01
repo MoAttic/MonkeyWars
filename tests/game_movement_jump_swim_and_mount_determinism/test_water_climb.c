@@ -157,6 +157,24 @@ static void climbSounds(void) {
     }
 }
 
+/* The stride sound table ends after the fifteenth character. A later one climbs without reading past it. */
+static void climbSoundsPastTheTable(void) {
+    for (s32 character = 15; character < 19; character++) {
+        Rig *rig = climber();
+        g_gameSettings.local = 1;
+        rig->player.slot = character;
+        rig->soundCount = 0;
+        rig->in.lift = 1.0f;
+        Rig_Run(rig, 60, 8.0f);
+        Test_Check(rig->soundCount > 0, "a later character still strides");
+        for (int i = 0; i < rig->soundCount && i < RIG_SOUNDS; i++) {
+            Test_Check(rig->sounds[i] == (uint32_t)STRIDE_SOUND_NONE, "with no sound of the table");
+        }
+    }
+    Test_Check(strideSound(14) == 1 && strideSound(10) == STRIDE_SOUND_NONE, "the last and the silent entry");
+    Test_Check(strideSound(-1) == STRIDE_SOUND_NONE && strideSound(15) == STRIDE_SOUND_NONE, "nothing outside");
+}
+
 static void floatPose(int hz) {
     Rig *rig = Rig_Fresh(0);
     rig->floorY = -100000.0f;
@@ -181,6 +199,7 @@ int main(void) {
         floatPose(rates[i]);
     }
     climbSounds();
+    climbSoundsPastTheTable();
     puts("locomotion_water_climb: ok");
     return 0;
 }

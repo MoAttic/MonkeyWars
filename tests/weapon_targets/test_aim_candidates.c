@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The lock on weapons and the assisted aim pick their target from the actors the world registered this frame: a prop never
  * locks, an actor behind the shooter is out of the cone, and the one in front is found whatever its place in the list. */
+#include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -114,6 +115,33 @@ static void test_lock(int weapon, const char *name)
     }
 }
 
+/* A chicken is a bare actor that wears a player's body. The words a player record would hold its view in are not its
+ * own, so no shield is read from them. A player with the same view is shielded. */
+static void test_chicken_is_no_player(int weapon)
+{
+    static union {
+        SharedPlayer record;
+        LevelActor actor;
+    } chicken;
+    static GameplayCamera shielded;
+    SharedPlayer *target;
+    CVector3 position;
+
+    build_scene(weapon);
+    memset(&chicken, 0, sizeof chicken);
+    shielded.messageList.list.count = 1;
+    place(&chicken.record, &character, ahead, 100);
+    chicken.record.actor.behavior.attachmentPosition = ahead;
+    chicken.record.view = &shielded;
+    register_actor(&chicken.record);
+    Playerai_ComputeAimRotation(&shooter, &target, &position);
+    Test_Check(target == &chicken.record, "a chicken locks whatever lies past it");
+
+    chicken.record.actor.flags = 0x100000;
+    Playerai_ComputeAimRotation(&shooter, &target, &position);
+    Test_Check(target == nullptr, "a shielded player does not lock");
+}
+
 static void test_assisted_aim(void)
 {
     const CVector3 origin = {0.0f, 0.0f, 0.0f};
@@ -137,6 +165,8 @@ int main(void)
 {
     test_lock(RAZOR_WIND, "Razor Wind locks the registered actor ahead");
     test_lock(CEREBRAL_BORE, "Cerebral Bore locks the registered actor ahead");
+    test_chicken_is_no_player(RAZOR_WIND);
+    test_chicken_is_no_player(CEREBRAL_BORE);
     test_assisted_aim();
     puts("aim_candidates: ok");
     return 0;

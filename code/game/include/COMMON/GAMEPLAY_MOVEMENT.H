@@ -70,8 +70,14 @@ extern s16 g_strideSoundHalfwords_us[];
 #else
 extern s16 g_strideSoundHalfwords_us_rev1[];
 #endif
-/* An entry is a word of the cartridge whose low half is the sound, so the sounds are the even halfwords. */
+/* An entry is a word of the cartridge whose low half is the sound, so the sounds are the even halfwords. The table has
+ * an entry for each of the first fifteen characters. The cartridge reads unrelated data for a later one, which here has
+ * no sound, the value the table itself holds for a silent entry. */
+enum { STRIDE_SOUND_ENTRIES = 15, STRIDE_SOUND_NONE = -1 };
 static inline s32 strideSound(s32 index) {
+    if ((u32)index >= STRIDE_SOUND_ENTRIES) {
+        return STRIDE_SOUND_NONE;
+    }
 #if defined(VERSION_DE)
     return g_strideSoundHalfwords_de[(size_t)index * 2];
 #elif defined(VERSION_EU)

@@ -20,14 +20,14 @@
 #include "AI/PLAYER/PLAYERAI_COMPUTEAIMROTATION.H"
 
 s32 Cbarrel_TestTargetEyeObstruction(void *, void *, void *);
-/* Whether the target's view reports an active shield. */
-static inline s32 Weapons_TargetShielded(LevelActor *target) {
-    GameplayCamera *view = ((GameplayCamera *)(((SharedPlayer *)target)->view));
-#line 22
-    if (view == NULL) {
+/* Whether the target is a player whose view reports an active shield. A definition of a player's body does not make a
+ * player: a chicken wears one and is a bare actor with no view behind it. */
+static inline s32 Weapons_TargetShielded(const LevelActor *target) {
+    if (target->kind != 1 || !((u32)target->flags & 0x300000u)) {
         return 0;
     }
-    return view->messageList.list.count != 0;
+    const GameplayCamera *view = ((const SharedPlayer *)target)->view;
+    return view != NULL && view->messageList.list.count != 0;
 }
 /* Whether a unit that is a player can be locked by weapon eighteen. */
 static s32 can_lock_marked_player(SharedPlayer *attacker, LevelActor *target) {

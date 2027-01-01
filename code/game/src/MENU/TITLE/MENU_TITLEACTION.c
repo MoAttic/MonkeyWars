@@ -8,7 +8,6 @@
 #include "PORT/BOOT_SEQUENCE.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/MENU_SOUND.H"
-#include "PORT/PLAYER_FLOW.H"
 #include "TRIALS/TRIALS_FLOW.H"
 #include "TRIALS/TRIALS_MATCH.H"
 
@@ -210,31 +209,40 @@ static int title_leave_new_game(int (*open)(void)) {
     return MOTECH_OK;
 }
 
+/** Opens the main menu in the place of the new game page. */
+static int title_open_main(void) {
+    return UI_ScreenOpen(TITLE_OWNER_MAIN);
+}
+
+/** Tells whether the chosen Trial keeps a run on a map. The new game page shows only once there is one. */
+static bool title_keeps_run(void) {
+    return g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
+}
+
 /**
- * Answers an action on the new game page. CONTINUE goes to the map with the character the loaded player played last, NEW GAME
- * starts the trials over from character select: a player who has finished any is asked first. For a Trials run CONTINUE goes on
- * with it and NEW GAME starts another, which TrialsFlow_NewRun opens. GO BACK leaves for Player Select.
+ * Answers an action on the new game page. CONTINUE goes to the map with the characters the loaded players played last, NEW GAME
+ * starts the trials over from character select: players who have finished any are asked first. For a Trials run CONTINUE goes on
+ * with it and NEW RUN starts another in its place, which is asked first too. GO BACK leaves for the main menu.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen change.
  */
 static int title_new_game(const MwuiAction *action) {
     if (action->kind == MWUI_ACT_BACK) {
-        return title_leave_new_game(G_PlayerFlowProfiles);
+        return title_leave_new_game(title_open_main);
     }
     if (action->kind != MWUI_ACT_ACTIVATE) {
         return MOTECH_OK;
     }
-    const bool run = g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH;
     switch (action->id) {
     case TITLE_ID_NEW_GAME:
-        if (!run && Frontend_HasPlayedLevels()) {
+        if (title_keeps_run() || Frontend_HasPlayedLevels()) {
             return UI_ScreenOpen(TITLE_OWNER_PAIR);
         }
-        return title_leave_new_game(run ? TrialsFlow_NewRun : G_MenuOpenCharacterSelect);
+        return title_leave_new_game(G_MenuOpenCharacterSelect);
     case TITLE_ID_NEW_CONTINUE:
-        return title_leave_new_game(run ? TrialsFlow_Resume : G_MenuContinueTrials);
+        return title_leave_new_game(title_keeps_run() ? TrialsFlow_Resume : G_MenuContinueTrials);
     case TITLE_ID_NEW_BACK:
-        return title_leave_new_game(G_PlayerFlowProfiles);
+        return title_leave_new_game(title_open_main);
     default:
         return MOTECH_ERR_INVALID;
     }
@@ -242,7 +250,8 @@ static int title_new_game(const MwuiAction *action) {
 
 /**
  * Answers an action on the paired choices: Reset clears the played levels and opens the character select in place of the new
- * game page under it, Keep goes back to that page.
+ * game page under it, or starts a new run there. The kept run stays until the new one begins past character select. Keep goes back
+ * to that page.
  * @param action The solved action.
  * @return MOTECH_OK or the status of the screen change.
  */
@@ -255,9 +264,12 @@ static int title_pair(const MwuiAction *action) {
     }
     switch (action->id) {
     case TITLE_ID_PAIR_RESET: {
-        Frontend_ResetPlayedLevels();
+        const bool run = title_keeps_run();
+        if (!run) {
+            Frontend_ResetPlayedLevels();
+        }
         const int closed = UI_ScreenClose(TITLE_OWNER_PAIR);
-        return closed != MOTECH_OK ? closed : title_leave_new_game(G_MenuOpenCharacterSelect);
+        return closed != MOTECH_OK ? closed : title_leave_new_game(run ? TrialsFlow_NewRun : G_MenuOpenCharacterSelect);
     }
     case TITLE_ID_PAIR_KEEP:
         return UI_ScreenClose(TITLE_OWNER_PAIR);

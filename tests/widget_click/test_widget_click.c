@@ -86,7 +86,9 @@ void G_ResultsSnapshot(ResultsView *view)
     view->goal = RESULTS_GOAL_DEATHMATCH;
     view->seat[0].portrait = RESULTS_PORTRAIT_FIRST;
     view->seat[0].team = RESULTS_TEAM_NONE;
-    view->can_save = 1;
+    view->rows = 2;
+    view->row[0] = RESULTS_ROW_CONTINUE;
+    view->row[1] = RESULTS_ROW_QUIT;
     Test_Text(view->seat[0].name, sizeof view->seat[0].name, "PLAYER 1");
     Test_Text(view->level, sizeof view->level, "LEVEL");
 }

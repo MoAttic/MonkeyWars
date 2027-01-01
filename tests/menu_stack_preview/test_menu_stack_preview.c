@@ -14,6 +14,7 @@
 
 #include "ui/screens/cover_screens.h"
 #include "../test_menu_steps.h"
+#include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
@@ -67,6 +68,12 @@ static float scene_scale(const MwuiNode *root, float width, float height) {
     const MwuiTheme *theme = mwui_theme_shared();
     return root->kind == MWUI_PAGE ? 3.0f * fminf(width / 4.0f, height / 3.0f) / theme->design_h
                                    : fminf(width / theme->design_w, height / theme->design_h);
+}
+
+/* The Trial chosen from the list. */
+UI_SelectState *UI_SelectStateGet(void) {
+    static UI_SelectState state;
+    return &state;
 }
 
 static void test_registration(void) {
@@ -191,6 +198,28 @@ static void test_cartridge_words(void) {
     puts("ok: title words are cartridge strings");
 }
 
+/* The start page keeps its two ways to play together and GO BACK apart, and both pages speak of a run where the Trial keeps one. */
+static void test_start_page(void) {
+    static const struct {
+        const char *graph, *fresh, *on, *question;
+    } trials[] = {{"", "NEW GAME", "CONTINUE", "RESET THE PLAYED LEVELS?"}, {"netherscape", "NEW RUN", "CONTINUE RUN", "REPLACE THE KEPT RUN?"}};
+    const UI_ScreenDef *start = find(TITLE_OWNER_NEW_GAME), *pair = find(TITLE_OWNER_PAIR);
+    for (size_t i = 0; i < sizeof trials / sizeof trials[0]; ++i) {
+        int focus = 0;
+        (void)snprintf(UI_SelectStateGet()->trial.campaign.graph, sizeof UI_SelectStateGet()->trial.campaign.graph, "%s", trials[i].graph);
+        const MwuiNode *panel = &start->build(start->state, &focus)->children[1];
+        const MwuiNode *row = panel->children;
+        assert(panel->child_count == 4 && focus == TITLE_ID_NEW_CONTINUE);
+        assert(row[0].id == TITLE_ID_NEW_GAME && row[1].id == TITLE_ID_NEW_CONTINUE && row[2].kind == MWUI_SPACER && row[3].id == TITLE_ID_NEW_BACK);
+        assert(strcmp(start->text(start->state, row[0].text_key), trials[i].fresh) == 0);
+        assert(strcmp(start->text(start->state, row[1].text_key), trials[i].on) == 0);
+        const MwuiNode *ask = &pair->build(pair->state, &focus)->children[1];
+        assert(focus == TITLE_ID_PAIR_KEEP && strcmp(pair->text(pair->state, ask->children[0].text_key), trials[i].question) == 0);
+    }
+    UI_SelectStateGet()->trial.campaign.graph[0] = '\0';
+    puts("ok: the start page parts GO BACK and names a run");
+}
+
 /* The press prompt breathes without a jump, whatever rate the pictures come at and wherever they stand in a tick. */
 static void test_prompt_rates(void) {
     static const int rates[] = {37, 984};
@@ -225,6 +254,7 @@ int main(void) {
     test_prompt_rates();
     test_registration();
     test_cartridge_words();
+    test_start_page();
     test_descriptors();
     test_trees();
     test_whoosh_cover();

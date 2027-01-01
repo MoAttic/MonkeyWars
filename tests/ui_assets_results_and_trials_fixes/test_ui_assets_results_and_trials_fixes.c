@@ -114,7 +114,8 @@ static void check_register_order(void) {
 }
 
 static void fill_view(int seats) {
-    s_view = (ResultsView){.goal = RESULTS_GOAL_DEATHMATCH, .seats = seats, .can_save = 1};
+    s_view = (ResultsView){.goal = RESULTS_GOAL_DEATHMATCH, .seats = seats,
+                           .rows = 2, .row = {RESULTS_ROW_CONTINUE, RESULTS_ROW_QUIT}};
     Test_Text(s_view.level, sizeof s_view.level, "level");
     for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
         ResultsSeat *seat = &s_view.seat[i];
@@ -137,11 +138,14 @@ static void check_focus_kept(void) {
     fill_view(1);
     int focus = 0;
     Test_Check(s_preview.build(nullptr, &focus) != nullptr, "the preview builds");
-    Test_Check(focus == RESULTS_ROW_SAVE, "the trial results open on SAVE for a player of a card");
-    focus = RESULTS_ROW_CONTINUE;
+    Test_Check(focus == RESULTS_ROW_CONTINUE, "the trial results open on CONTINUE for a player of a card");
+    s_view.notice = RESULTS_NOTICE_FAILED;
+    focus = 0;
+    Test_Check(s_preview.build(nullptr, &focus) != nullptr && focus == RESULTS_ROW_CONTINUE, "and so do those of a lost one");
+    s_view.notice = RESULTS_NOTICE_NONE;
+    focus = RESULTS_ROW_QUIT;
     Test_Check(s_preview.build(nullptr, &focus) != nullptr, "the preview rebuilds");
-    Test_Check(focus == RESULTS_ROW_CONTINUE,
-               "a rebuild of the trial results keeps the cursor on CONTINUE");
+    Test_Check(focus == RESULTS_ROW_QUIT, "a rebuild of the trial results keeps the cursor on QUIT");
 
     focus = RESULTS_ROW_QUIT;
     Test_Check(s_results.build(nullptr, &focus) != nullptr, "the results rebuild");

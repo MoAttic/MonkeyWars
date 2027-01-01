@@ -18,6 +18,7 @@ int main(int argc, char **argv) {
         {"result_actions", Case_ResultActions},
         {"trial_presentation", Case_TrialPresentation},
         {"trial_map", Case_TrialMap},
+        {"match_saves", Case_MatchSaves},
         {"sweep", Case_Sweep},
         {"poisoned_matrix", Case_PoisonedMatrix},
         {"round_isolation", Case_RoundIsolation},

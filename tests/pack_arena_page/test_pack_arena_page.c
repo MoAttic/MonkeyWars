@@ -23,6 +23,7 @@ extern int Setup_TurnMode(int delta);
 extern int Setup_TurnSides(void);
 extern int Setup_Confirm(void);
 extern void Setup_Release(void);
+extern int Setup_Return(int type, int level);
 extern const Pack_Arena *Setup_PackArena(int index);
 
 Shared_World g_world;
@@ -188,7 +189,8 @@ static void check_rotation(void) {
                "the Gauntlet starts");
     for (int place = 0; place < s_match.arenas; place++) {
         Test_Check(s_kind == MODES_KIND_BLOOD_LUST && s_level == Arenas_Level(MODES_KIND_BLOOD_LUST, place), "in the order of the map");
-        Test_Check(Rotation_Next() == (place + 1 < s_match.arenas), "and ends after the last arena");
+        Test_Check(Rotation_Leads() == (place + 1 < s_match.arenas) && Rotation_Next() == (place + 1 < s_match.arenas),
+                   "and ends after the last arena");
     }
     Test_Check(!Rotation_Next(), "for good");
     bool seen[80] = {false};
@@ -198,14 +200,34 @@ static void check_rotation(void) {
         const s32 before = s_level;
         different += !seen[s_level];
         seen[s_level] = true;
-        Test_Check(Rotation_Next() && s_level != before && s_kind == MODES_KIND_BLOOD_LUST, "another arena follows each match");
+        Test_Check(Rotation_Leads() && Rotation_Next() && s_level != before && s_kind == MODES_KIND_BLOOD_LUST, "another arena follows each match");
     }
     Test_Check(different == s_match.arenas, "and each of them comes");
     Rotation_End();
-    Test_Check(!Rotation_Runs() && !Rotation_Next(), "a rotation that was ended starts no match");
+    Test_Check(!Rotation_Runs() && !Rotation_Leads() && !Rotation_Next(), "a rotation that was ended starts no match");
     Test_Check(Arenas_Level(MODES_KIND_FRAG_TAG, -1) == -1 && Arenas_Level(MODES_KIND_FRAG_TAG, INT32_MAX) == -1 &&
                    Arenas_Pack(MODES_KIND_FRAG_TAG, -1) == nullptr,
                "no arena stands outside the list");
+}
+
+/** ARENAS after a match finds the mode, its teams and the arena again, though the start of the match forgot the choice. */
+static void check_return(void) {
+    static const int types[] = {MODES_KIND_BLOOD_LUST, MODES_KIND_TEAM_BLOOD_LUST, MODES_KIND_FRAG_TAG, MODES_KIND_CAPTURE_THE_FLAG};
+    for (size_t i = 0; i < sizeof types / sizeof types[0]; i++) {
+        const int level = Arenas_Level(types[i], 1);
+        Setup_Release();
+        Test_Check(Setup_Return(types[i], level) == MOTECH_OK && Setup_Prepare() == MOTECH_OK && s_match.mode.type == types[i] &&
+                       s_match.entry == MATCH_ENTRY_ARENA + 1 && s_match.arenas == Arenas_Count(types[i]),
+                   "the page stands on the match that was played");
+        Test_Check(Setup_Choose(MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA) == MOTECH_OK && Setup_Confirm() == MOTECH_OK && s_kind == types[i] &&
+                       s_level == Arenas_Level(types[i], 0),
+                   "and another arena starts in its mode");
+    }
+    Test_Check(Setup_Return(MODES_KIND_BLOOD_LUST, -1) == MOTECH_OK && s_match.entry == MATCH_ENTRY_RANDOM, "a level it lacks stands on the question mark");
+    Test_Check(Setup_Return(INT32_MAX, 0) == MOTECH_ERR_NOT_FOUND, "a type no mode has is refused");
+    Setup_Release();
+    s_match.teams_wanted = false;
+    Test_Check(Setup_Prepare() == MOTECH_OK, "a new visit starts over");
 }
 
 /** The map of a mode has the pack arenas with the places it needs, and no square for any other one. */
@@ -246,6 +268,7 @@ int main(void) {
     check_modes();
     check_rows();
     check_rotation();
+    check_return();
     check_omitted();
 
     Setup_Release();

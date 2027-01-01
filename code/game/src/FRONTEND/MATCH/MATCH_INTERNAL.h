@@ -36,6 +36,14 @@ int Setup_Confirm(void);
 void Setup_Release(void);
 
 /**
+ * Takes the choice up again after a match, for the map page that follows its results.
+ * @param type The match type that was played.
+ * @param level The level it was played on, where the cursor of the page stands. A mode without it has the question mark.
+ * @return MOTECH_OK, or MOTECH_ERR_NOT_FOUND for a type no mode of the mode page has or a level with no name.
+ */
+int Setup_Return(int type, int level);
+
+/**
  * Turns the mode to the next one, around both ends. The arena stays where the next mode plays on it too.
  * @param delta Below zero turns back, any other value turns forward.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a level with no name, or the refusal of the refresh of the mode page.

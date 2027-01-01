@@ -48,6 +48,7 @@
 #include "motech/status.h"
 #include "test_check.h"
 #include "ui/screens/console_frame.h"
+#include "ui/screens/match_ids.h"
 #include "ui/screens/pause_ids.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/title_state.h"
@@ -446,6 +447,10 @@ bool Rotation_Runs(void) {
 
 bool Rotation_Next(void) {
     return s_stage_left;
+}
+
+bool Rotation_Leads(void) {
+    return s_cup && s_stage_left;
 }
 
 void Stage_StartConfiguredMatch(void);
@@ -1191,12 +1196,12 @@ static void full_loop(void) {
         Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAGE_RESULTS, "Start cannot pause the results");
         const MwuiAction back = {.kind = MWUI_ACT_BACK};
         const MwuiAction quit = {.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_QUIT};
-        const MwuiAction again = {.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_CONTINUE};
+        const MwuiAction again = {.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_ARENAS};
         const MwuiAction *leave = round == 0 ? &back : round == 1 ? &quit : &again;
         Test_Check(G_MenuResultsAction(PAGE_RESULTS, leave) == MOTECH_OK, "leave the results");
-        Test_Check(UI_ScreenTop(UI_LAYER_MENU) == PAUSE_EXIT_MULTIPLAYER_SETUP &&
+        Test_Check(UI_ScreenTop(UI_LAYER_MENU) == (round < 2 ? PAUSE_EXIT_MAIN_MENU : (int)MATCH_SCREEN_MAPS) &&
                        g_gameSession.mode == MODE_TITLE && !G_MatchPaused(),
-                   "the results leave for the setup screen over a torn down match");
+                   "the results leave for the main menu or the map page over a torn down match");
         steps(10);
         back_to_title_and_main();
         Test_Check(s_depth[UI_LAYER_MENU] == 1 && g_gameSession.simFrozen == 0 &&

@@ -11,10 +11,13 @@
 #include "PORT/MENU_SOUND.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "PORT/FIGHTER_SEAT.H"
+#include "PORT/MATCH_ROLES.H"
 #include "PORT/MENU_SEAM.H"
 #include "PORT/PLAYER_STORE.H"
 #include "PORT/TRIAL_PARTNER.H"
+#include "../MATCH/MATCH_INTERNAL.h"
 #include "RESULTS_ACTION.h"
+#include "TRIALS/TRIALS_MATCH.H"
 
 #include "ACHIEVE/ACHIEVE_OPENRESULTSFRONTEND.H"
 #include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
@@ -51,8 +54,11 @@ extern int g_resultAchievementBadgeImages[];
 extern struct ResultsHeadingCharacter g_resultCharacterHeadings[];
 extern s32 g_selectedLevelId;
 
-/** Screen id the match exit resolves from, and the trial page. */
-enum { RESULTS_SCREEN_SETUP = 20, RESULTS_SCREEN_TRIALS = 15 };
+/** The map of the Trials of two players. */
+enum { RESULTS_SCREEN_TRIALS = 15 };
+
+/** The play modes of a match and of a Trial of two players, whose results open on screen 17. */
+enum { RESULTS_MODE_MATCH = 0, RESULTS_MODE_TWO_PLAYERS = 2 };
 
 /** The rank of a player without a team. */
 enum { RESULTS_RANK_NONE = 0xFF };
@@ -301,11 +307,40 @@ static bool results_seat(int slot, ResultsSeat *seat) {
 }
 
 /**
- * Copies what both results pages show beside their players: how the save of the players went and the level name.
+ * Lists the buttons of the finished match from left to right. Each leads to a place of its own, save those of a Trial of two players,
+ * which both open their map as on the cartridge. A Gauntlet past its last arena has no next match, and a run of The Netherscape is
+ * kept after every room, so its map alone follows.
+ * @param row Receives the RESULTS_ROW_ ids.
+ * @return How many there are, 1 to RESULTS_MAX_ROWS.
+ */
+static int results_rows(int row[RESULTS_MAX_ROWS]) {
+    int rows = 0;
+    if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
+        row[rows++] = RESULTS_ROW_CONTINUE;
+        return rows;
+    }
+    if (g_gameSettings.controllerMode != RESULTS_MODE_MATCH) {
+        row[rows++] = RESULTS_ROW_CONTINUE;
+    } else if (Menu_IsQuickmatchMatch()) {
+        row[rows++] = RESULTS_ROW_NEXT;
+    } else {
+        if (!Rotation_Runs()) {
+            row[rows++] = RESULTS_ROW_REMATCH;
+        } else if (Rotation_Leads()) {
+            row[rows++] = RESULTS_ROW_NEXT;
+        }
+        row[rows++] = RESULTS_ROW_ARENAS;
+    }
+    row[rows++] = RESULTS_ROW_QUIT;
+    return rows;
+}
+
+/**
+ * Copies what both results pages show beside their players: the buttons, how the save of the players went and the level name.
  * @param view Receives them.
  */
 static void results_lines(ResultsView *view) {
-    view->can_save = Achieve_CanSavePlayers();
+    view->rows = results_rows(view->row);
     Com_Text(view->save, sizeof view->save, "%s", Achieve_SaveText());
     /* The buffer Scene_LoadLevelResources filled with Scene_CopyLevelName when the level loaded. */
     memcpy(view->level, g_world.resources.levelNameBuffer, RESULTS_LEVEL_BYTES);
@@ -313,7 +348,8 @@ static void results_lines(ResultsView *view) {
 }
 
 /**
- * Copies the finished match: every player, humans and bots, best first, the level name and how the save of the players went.
+ * Copies the finished match: every player, humans and bots, best first, the buttons, the level name and how the save of the players
+ * went. A lost Trial of two players says so.
  * A player the table cannot show leaves no seat, and the page refuses a view without seats.
  * @param view Receives the snapshot.
  */
@@ -324,8 +360,10 @@ void G_ResultsSnapshot(ResultsView *view) {
 
     memset(view, 0, sizeof *view);
     view->goal = results_goal();
-    view->quick = Menu_IsQuickmatchMatch();
     results_lines(view);
+    if (g_gameSettings.controllerMode == RESULTS_MODE_TWO_PLAYERS && Achieve_TrialOutcome()->failed) {
+        view->notice = RESULTS_NOTICE_FAILED;
+    }
 
     for (int i = 0; i < seats; i++) {
         if (!results_seat(slots[i], &view->seat[i])) {
@@ -408,7 +446,7 @@ int G_ResultsWinner(void) {
  * Records the finished match in the profiles of its humans, as ScenarioSetup_OpenResultsScreen does: the kills and deaths of
  * every match, then for a match that is no trial the win of the first row and the medals. A bot in the first row takes no win.
  * The table shows the medals of this match until the next one is recorded. A match that does not count for the record of a
- * player counts in the save file of that player instead.
+ * player counts in the save file of that player instead. A Quickmatch is written nowhere.
  */
 void G_ResultsRecordMatch(void) {
     int slots[RESULTS_MAX_SEATS];
@@ -431,30 +469,65 @@ void G_ResultsRecordMatch(void) {
         Match_UpdateMatchCounters(slots[0], g_selectedLevelId);
     }
     Frontend_AwardResultAchievements(s_new_medals);
-    PlayerStore_CountMatch(slots[0]);
+    if (!Menu_IsQuickmatchMatch()) {
+        PlayerStore_CountMatch(slots[0]);
+    }
 }
 
-/**
- * Goes on from the results behind the black of the sweep: a trial returns to the trial page and a match opens the next
- * quickmatch, the next cup stage or the arena page.
- * @return MOTECH_OK.
- */
-static int results_arrive_next(void) {
+/** Goes on to the map of the Trials of two players behind the black of the sweep. */
+static int arrive_trials(void) {
     G_PauseReleaseMatch();
-    if (g_gameSettings.controllerMode != 0) {
-        Frontend_OpenControllerModeResults();
-    } else {
-        Frontend_ContinueCupOrOpenResults();
-    }
+    Frontend_OpenControllerModeResults();
+    return MOTECH_OK;
+}
+
+/** Starts the same match again behind the black of the sweep. */
+static int arrive_rematch(void) {
+    G_PauseReleaseMatch();
+    Frontend_ReplayMatch();
+    return MOTECH_OK;
+}
+
+/** Starts the next arena of the rotation or the next Quickmatch behind the black of the sweep. */
+static int arrive_match(void) {
+    G_PauseReleaseMatch();
+    Frontend_StartNextMatch();
+    return MOTECH_OK;
+}
+
+/** Opens the map page of Create Match behind the black of the sweep. A rotation ends there. */
+static int arrive_arenas(void) {
+    G_RolesEnd();
+    Rotation_End();
+    G_PauseReleaseMatch();
+    G_ScreenSwitch(MATCH_SCREEN_MAPS);
     return MOTECH_OK;
 }
 
 /**
- * Continues from the results: the whoosh and its sweep, and what follows opens behind the black.
- * @return The status of the sweep.
+ * Goes on to the map page with the mode and the arena that were played.
+ * @return The refusal of the setup, which leaves the results as they stand, or the status of the sweep.
  */
-static int results_continue(void) {
-    return G_PauseSweep(MENU_SWEEP_MATCH, results_arrive_next);
+static int results_arenas(void) {
+    const int ready = Setup_Return(g_currentResultMode.kind, g_selectedLevelId);
+    return ready != MOTECH_OK ? ready : G_PauseSweep(MENU_SWEEP_MATCH, arrive_arenas);
+}
+
+/**
+ * Leaves the match results at once: a match for the main menu, where a rotation and a Quickmatch end, and a Trial of two players for
+ * its map.
+ * @return MOTECH_OK.
+ */
+static int results_quit(void) {
+    const bool match = g_gameSettings.controllerMode == RESULTS_MODE_MATCH;
+    G_RolesEnd();
+    Rotation_End();
+    G_PauseReleaseMatch();
+    if (match && Menu_IsQuickmatchMatch()) {
+        (void)Menu_ResolveMatchExitScreen(PAUSE_EXIT_MULTIPLAYER_SETUP); /* forgets that Quickmatch started the match */
+    }
+    G_ScreenSwitch(match ? PAUSE_EXIT_MAIN_MENU : RESULTS_SCREEN_TRIALS);
+    return MOTECH_OK;
 }
 
 /**
@@ -462,55 +535,10 @@ static int results_continue(void) {
  * @return MOTECH_OK.
  */
 static int preview_quit(void) {
+    G_RolesEnd();
     G_PauseReleaseMatch();
     G_ScreenSwitch(PAUSE_EXIT_MAIN_MENU);
     return MOTECH_OK;
-}
-
-/**
- * Leaves the results for the exit screen of the match mode, and a rotation with arenas left ends there.
- * @return MOTECH_OK.
- */
-static int results_exit(void) {
-    Rotation_End();
-    G_PauseReleaseMatch();
-    if (g_gameSettings.controllerMode == 0) {
-        G_ScreenSwitch(Menu_ResolveMatchExitScreen(RESULTS_SCREEN_SETUP));
-    } else {
-        G_ScreenSwitch(RESULTS_SCREEN_TRIALS);
-    }
-    return MOTECH_OK;
-}
-
-/**
- * Writes the players that came from a card back to it. The page then says how the save went, with the sound of a turned row or
- * of a refusal.
- * @param owner The results page to refresh.
- * @return MOTECH_OK, also for a refused card, which the page names, or the refusal of the refresh.
- */
-static int results_save(int owner) {
-    const int saved = Achieve_SavePlayers();
-    const int shown = UI_ScreenRefresh(owner);
-    UI_SceneRaise(UI_LAYER_MENU, saved == MOTECH_OK ? MWUI_EVENT_TURN : MWUI_EVENT_REFUSE);
-    return shown;
-}
-
-/**
- * Handles one activated row of the results page.
- * @param id Row id from results_screens.h.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for an id the page does not hold.
- */
-static int results_activate(int id) {
-    switch (id) {
-    case RESULTS_ROW_CONTINUE:
-        return results_continue();
-    case RESULTS_ROW_SAVE:
-        return results_save(RESULTS_OWNER_RESULTS);
-    case RESULTS_ROW_QUIT:
-        return results_exit();
-    default:
-        return MOTECH_ERR_NOT_FOUND;
-    }
 }
 
 /**
@@ -524,21 +552,46 @@ static int preview_leave(void) {
 }
 
 /**
- * Handles one activated row of the trial results.
+ * Handles one pressed button of a results page.
+ * @param owner Screen owner id, 17 or 18.
  * @param id Row id from results_screens.h.
- * @return MOTECH_OK or MOTECH_ERR_NOT_FOUND for an id the page does not hold.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a button the page does not show, or the refusal of what it leads to.
  */
-static int preview_activate(int id) {
+static int results_press(int owner, int id) {
+    const bool match = owner == RESULTS_OWNER_RESULTS;
+    int row[RESULTS_MAX_ROWS];
+    bool shown = false;
+    for (int i = results_rows(row) - 1; i >= 0; i--) {
+        shown = shown || row[i] == id;
+    }
+    if (!shown) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
     switch (id) {
     case RESULTS_ROW_CONTINUE:
-        return preview_leave();
-    case RESULTS_ROW_SAVE:
-        return results_save(RESULTS_OWNER_PREVIEW);
+        return match ? G_PauseSweep(MENU_SWEEP_MATCH, arrive_trials) : preview_leave();
+    case RESULTS_ROW_REMATCH:
+        return G_PauseSweep(MENU_SWEEP_MATCH, arrive_rematch);
+    case RESULTS_ROW_NEXT:
+        return G_PauseSweep(MENU_SWEEP_MATCH, arrive_match);
+    case RESULTS_ROW_ARENAS:
+        return results_arenas();
     case RESULTS_ROW_QUIT:
-        return preview_quit();
+        return match ? results_quit() : preview_quit();
     default:
         return MOTECH_ERR_NOT_FOUND;
     }
+}
+
+/**
+ * Presses the last button of a results page for the back button: QUIT, or CONTINUE where a run of The Netherscape has it alone.
+ * @param owner Screen owner id, 17 or 18.
+ * @return The answer of the button.
+ */
+static int results_back(int owner) {
+    int row[RESULTS_MAX_ROWS];
+    const int rows = results_rows(row);
+    return results_press(owner, row[rows - 1]);
 }
 
 /**
@@ -560,9 +613,9 @@ int G_MenuResultsAction(int owner, const MwuiAction *action) {
     case MWUI_ACT_ADJUST:
         return MOTECH_OK;
     case MWUI_ACT_BACK:
-        return owner == RESULTS_OWNER_RESULTS ? results_exit() : preview_leave();
+        return results_back(owner);
     case MWUI_ACT_ACTIVATE:
-        return owner == RESULTS_OWNER_RESULTS ? results_activate(action->id) : preview_activate(action->id);
+        return results_press(owner, action->id);
     case MWUI_ACT_LEVEL: /* neither page holds a slider or a grid that scrolls */
     case MWUI_ACT_PAGE:
         break;

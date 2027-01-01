@@ -3,6 +3,7 @@
 #include "COMMON/SHARED_OPTIONSSCREEN.H"
 #include "COMMON/PLAYER_CALLS.H"
 #include "PORT/ACHIEVEMENTS.H"
+#include "PORT/GAME_FAIL.H"
 #include "PORT/ARENA_ROTATION.H"
 #include "PORT/MATCH_ROLES.H"
 #include "PORT/MATCH_SCORE.H"
@@ -38,12 +39,8 @@
 #include "ui/screens/results_screens.h"
 
 extern int Menu_IsQuickmatchMatch(void);
-extern int Menu_ResolveMatchExitScreen(int screen);
 extern void Frontend_StartNextQuickmatch(void);
 
-/* Ends the roles of the match, then calls G_ScreenSwitch with 0x14
-   unless the rotation has an arena for the next match, in which case it calls
-   Stage_StartConfiguredMatch. */
 
 
 
@@ -74,28 +71,36 @@ extern void Scene_LoadLevelResources(void *, s32, s32);
 
 
 /**
- * Records the finished match, then a won two player trial, and sweeps to the match results screen. The match
- * comes first because the trial writes each profile to its store.
+ * Records the finished match, then a two player trial, saves the players and sweeps to the match results screen. The match comes
+ * first because the trial writes each profile to its store. A Quickmatch saves nothing. The screen names a refused save.
  */
 void Frontend_InitMatchResultsMenu(void) {
     G_ResultsRecordMatch();
     (void)Achieve_RecordTrialResult();
+    if (g_gameSettings.controllerMode == 0 && !Menu_IsQuickmatchMatch()) {
+        (void)Achieve_SavePlayers();
+    }
     Awards_MatchEnd();
     G_ResultsOpen(RESULTS_OWNER_RESULTS);
 }
 
-void Frontend_ContinueCupOrOpenResults(void) {
+void Frontend_ReplayMatch(void) {
     G_RolesEnd();
+    G_PauseHoldBlack(); /* the veil takes the black of the sweep over before the results close under it */
+    Stage_StartConfiguredMatch();
+}
+
+void Frontend_StartNextMatch(void) {
     if (Menu_IsQuickmatchMatch()) {
+        G_RolesEnd();
         Frontend_StartNextQuickmatch();
         return;
     }
     if (!Rotation_Next()) {
-        G_ScreenSwitch(Menu_ResolveMatchExitScreen(MATCH_SCREEN_MODE));
-    } else {
-        G_PauseHoldBlack(); /* the veil takes the black of the sweep over before the results close under it */
-        Stage_StartConfiguredMatch();
+        /* invariant: the results show NEXT MATCH only while the rotation has an arena */
+        G_Fatal("the results led on to a match the rotation does not have");
     }
+    Frontend_ReplayMatch();
 }
 
 void Frontend_OpenControllerModeResults(void) {

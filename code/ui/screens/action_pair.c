@@ -30,9 +30,3 @@ void ActionPair_Build(const ActionWay *on, const ActionWay *back, float middle, 
 void ActionPair_Alone(const ActionWay *back, float middle, MwuiNode out[ACTION_ALONE_NODES]) {
     build_way(back, middle, STEEL_GO_BACK, &out[ACTION_ALONE_ROW], &out[ACTION_ALONE_WORDS]);
 }
-
-void ActionPair_Stack(const ActionWay *on, const ActionWay *back, MwuiNode out[ACTION_STACK_NODES]) {
-    out[ACTION_STACK_SPACE] = (MwuiNode){.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP};
-    out[ACTION_STACK_ON] = (MwuiNode){.kind = MWUI_BUTTON, .id = on->id, .text_key = on->text_key, .step = on->step};
-    out[ACTION_STACK_BACK] = (MwuiNode){.kind = MWUI_BUTTON, .id = back->id, .text_key = back->text_key, .step = back->step};
-}

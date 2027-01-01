@@ -75,7 +75,9 @@ void G_ResultsSnapshot(ResultsView *view) {
     memset(view, 0, sizeof *view);
     view->seats = g_players;
     view->goal = RESULTS_GOAL_DEATHMATCH;
-    view->can_save = 1;
+    view->rows = 2;
+    view->row[0] = RESULTS_ROW_CONTINUE;
+    view->row[1] = RESULTS_ROW_QUIT;
     for (int i = 0; i < g_players; ++i) {
         view->seat[i].portrait = RESULTS_PORTRAIT_FIRST;
         view->seat[i].team = RESULTS_TEAM_NONE;

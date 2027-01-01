@@ -2724,13 +2724,13 @@ int prompt_turn(int right, char *out, size_t capacity)
 }
 
 static int g_results_seats = 2; /* the players of the finished match */
-static int g_results_card = 1;  /* whether one of them came from a Controller Pak */
 
 /** A finished match whose values have one, two and three digits, with medals and a saved player. */
 void G_ResultsSnapshot(ResultsView *view)
 {
     *view = (ResultsView){.goal = RESULTS_GOAL_DEATHMATCH, .seats = g_results_seats, .level = "Grim Retreat",
-                          .save = "PLAYER SAVED", .can_save = g_results_card};
+                          .save = "PLAYER SAVED",
+                          .rows = 3, .row = {RESULTS_ROW_REMATCH, RESULTS_ROW_ARENAS, RESULTS_ROW_QUIT}};
     for (int i = 0; i < g_results_seats; ++i) {
         view->seat[i] = (ResultsSeat){.name = "PLAYER1", .title = "NOVICE", .portrait = RESULTS_PORTRAIT_FIRST + i,
                                       .team = RESULTS_TEAM_NONE, .frags = i ? 10 + i : 1, .deaths = i, .hit_percent = i ? i : 100,
@@ -2745,14 +2745,23 @@ void G_ResultsTrialSnapshot(ResultsView *view)
     view->seats = 1;
 }
 
-/** The page of the match results: square cells, as wide as the window. */
-static const MwuiWiden g_results_page = {.most = 0.0f};
+/** The words of the buttons on the match results, the first of which has the focus. */
+static const char g_results_first[] = "REMATCH", g_results_others[] = "ARENASQUIT";
+
+/**
+ * Tells whether a draw is a letter of a button of the results: between the save line and the end of the glass. The banks of the test
+ * font share one sheet, so the place tells.
+ */
+static bool results_button(const Draw *d, const uint8_t *white, float h)
+{
+    const float y = (d->dst.y + d->dst.h * 0.5f) * (float)MWUI_PAGE_ROWS / h;
+    return d->pixels == white && y > 189.0f && y < 208.0f;
+}
 
 /**
  * Draws both results pages in 4:3 windows and in wide ones and checks their bounds against the side of a cell, which is one
- * of the page's rows of the height in all of them. The glass runs from edge to edge between the same rows, the gold lines
- * stand one cell wide at their columns about the middle, the actions keep to the grid in the middle and the level name ends
- * at the right corner of the glass.
+ * of the page's rows of the height in all of them. The glass runs from edge to edge between the same rows. The gold lines stand
+ * between equal columns past the fighter, the buttons keep clear of both sides and the level name ends with the table.
  * @param assets the assets
  * @param api the renderer
  */
@@ -2761,16 +2770,13 @@ static void check_results_bounds(const UI_Assets *assets, const MoTechRendererAp
     static const float sizes[][2] = {{640, 480},   {1024, 768},  {1280, 800}, {3344, 2074},
                                      {1920, 1080}, {2560, 1080}, {3440, 1440}};
     static const int owners[] = {RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW};
-    static const float columns[] = {137.0f, 176.0f, 210.0f, 242.0f};
     static const uint8_t gold[3] = {0xEE, 0x9C, 0x00};
-    enum { SIZES = sizeof sizes / sizeof sizes[0], OWNERS = sizeof owners / sizeof owners[0],
-           LINES = sizeof columns / sizeof columns[0] };
+    enum { SIZES = sizeof sizes / sizeof sizes[0], OWNERS = sizeof owners / sizeof owners[0], LINES = 4 };
     const UI_Font *font = UI_AssetsFont(assets);
     const uint8_t *rock = UI_AssetsRock(assets)->rgba, *white = font->banks[UI_FONT_STYLE_THIN_WHITE]->rgba;
-    const uint8_t *lit = font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba;
     for (int c = 0; c < (int)SIZES * (int)OWNERS; ++c) {
         const float w = sizes[c % SIZES][0], h = sizes[c % SIZES][1], cell = h / (float)MWUI_PAGE_ROWS;
-        const float grid_x = (w - (float)MWUI_PAGE_COLUMNS * cell) * 0.5f, grid_w = (float)MWUI_PAGE_COLUMNS * cell;
+        const float side = 0.04f * w, rest = w - 2.0f * side, column = 0.62f * rest / 5.0f, wide = w / (float)MWUI_PAGE_COLUMNS;
         UI_ScreenReset();
         UI_SceneClearAll();
         Test_Check(UI_ScreenOpen(owners[c / SIZES]) == MOTECH_OK, "the results open");
@@ -2791,25 +2797,25 @@ static void check_results_bounds(const UI_Assets *assets, const MoTechRendererAp
         for (int i = 0; i < rec.count; ++i) {
             const Draw *d = &rec.log[i];
             const float right = d->dst.x + d->dst.w;
-            if (d->pixels == lit) {
+            if (results_button(d, white, h)) {
                 ++actions;
-                Test_Check(d->dst.x >= grid_x && right <= grid_x + grid_w, "the actions keep to the middle of the glass");
+                Test_Check(d->dst.x >= side && right <= w - side, "the buttons keep clear of both sides");
             }
             if (d->pixels == white && d->dst.y > glass.y + glass.h)
                 level = fmaxf(level, right);
             if (d->pixels != nullptr || memcmp(d->color, gold, sizeof gold) != 0)
                 continue;
             int at = 0;
-            while (at < LINES && !near(d->dst.x, grid_x + columns[at] * cell, 1.0f))
+            while (at < LINES && !near(d->dst.x + 0.5f * d->dst.w, side + 0.38f * rest + (float)(at + 1) * column, 1.0f))
                 ++at;
-            Test_Check(at < LINES && near(d->dst.w, cell, 1.0f), "a gold line is one square cell wide at its column");
+            Test_Check(at < LINES && near(d->dst.w, wide, 1.0f), "a gold line is one cell wide between two equal columns");
             if (at < LINES)
                 ++lines[at];
         }
         for (int i = 0; i < LINES; ++i)
             Test_Check(lines[i] > 0, "every gold line draws");
-        Test_Check(actions == (int)strlen("SAVECONTINUEQUIT"), "every action draws");
-        Test_Check(level <= w - 5.0f * cell && level >= w - 9.0f * cell, "the level name ends at the right corner of the glass");
+        Test_Check(actions == (int)(strlen(g_results_first) + strlen(g_results_others)), "every button draws");
+        Test_Check(level <= w - side + 1.0f && level >= w - side - 4.0f * cell, "the level name ends with the table");
     }
     UI_ScreenReset();
     UI_SceneClearAll();
@@ -2817,8 +2823,8 @@ static void check_results_bounds(const UI_Assets *assets, const MoTechRendererAp
 
 /**
  * Draws the match results and checks the frame of the page: black over the whole window, the rock in the plain glass alone,
- * no glow of a console, the gold lines on no heading, the actions inside the foot of the glass and the level name under it.
- * Nobody can be saved: SAVE stands at the light of QUIT and CONTINUE has the focus.
+ * no glow of a console, the gold lines on no heading, the buttons inside the foot of the glass and the level name under it.
+ * The first button has the focus, and the others stand at the light of an idle row.
  * @param theme the theme
  * @param assets the assets
  * @param api the renderer
@@ -2828,25 +2834,21 @@ static void check_results_frame(const MwuiTheme *theme, const UI_Assets *assets,
     static const uint8_t gold[3] = {0xEE, 0x9C, 0x00}, black[4] = {0, 0, 0, 255};
     const UI_Font *font = UI_AssetsFont(assets);
     const uint8_t *rock = UI_AssetsRock(assets)->rgba, *white = font->banks[UI_FONT_STYLE_THIN_WHITE]->rgba;
-    const uint8_t *lit = font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba;
     const MoTechImage *glow[] = {UI_AssetsImage(assets, UI_ART_GLASS_LEFT), UI_AssetsImage(assets, UI_ART_GLASS_RIGHT)};
-    g_results_card = 0;
     UI_ScreenReset();
     UI_SceneClearAll();
     Test_Check(UI_ScreenOpen(RESULTS_OWNER_RESULTS) == MOTECH_OK, "the match results open");
     for (int tick = 0; tick < 2 * STEPS_IN; ++tick) {
         UI_SceneStep(MENU_STEP, nullptr);
         reset(-1);
-        Test_Check(UI_SceneEmit(assets, api, 1280.0f, 720.0f) == MOTECH_OK && drawn(rock) == 1 && drawn(lit) > 0,
+        Test_Check(UI_SceneEmit(assets, api, 1280.0f, 720.0f) == MOTECH_OK && drawn(rock) == 1 && drawn(white) > 0,
                    "the glass and its words unfold together from the first tick");
     }
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; ++s) {
         const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
-        const MwuiRect glass = mwui_square_box((MwuiRect){0, 0, w, h}, &g_results_page,
-                                               (MwuiCells){0, 13, MWUI_PAGE_COLUMNS, 195}, MWUI_HOLD_SPAN);
+        const MwuiRect glass = mwui_page_box((MwuiRect){0, 0, w, h}, (MwuiCells){0, 13, MWUI_PAGE_COLUMNS, 195});
         /* The banks of the test font share one sheet, so a heading is told by its place: it starts above the table. */
-        const float table = mwui_square_box((MwuiRect){0, 0, w, h}, &g_results_page, (MwuiCells){0, 36, 1, 1},
-                                            MWUI_HOLD_CENTRE).y0;
+        const float table = mwui_page_box((MwuiRect){0, 0, w, h}, (MwuiCells){0, 36, 1, 1}).y0;
         reset(-1);
         Test_Check(UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "the match results draw");
         Test_Check(rec.log[0].pixels == nullptr && memcmp(rec.log[0].color, black, 4) == 0 &&
@@ -2863,7 +2865,7 @@ static void check_results_frame(const MwuiTheme *theme, const UI_Assets *assets,
                 Test_Check(near(d->dst.x, glass.x0, 1.0f) && near(d->dst.y, glass.y0, 1.0f) &&
                                near(d->dst.x + d->dst.w, glass.x1, 1.0f) && near(d->dst.y + d->dst.h, glass.y1, 1.0f),
                            "the rock shows in the glass alone");
-            if (d->pixels == lit) {
+            if (results_button(d, white, h)) {
                 ++actions;
                 const bool chosen = chosen_shade(d, theme->color[MWUI_COLOR_ROW_FOCUS]);
                 focused += chosen;
@@ -2886,10 +2888,9 @@ static void check_results_frame(const MwuiTheme *theme, const UI_Assets *assets,
                            "no gold line runs under a letter of a heading");
         }
         Test_Check(level > 0 && headings > 0 && lines > 0, "the page draws all of its parts");
-        Test_Check(focused == (int)strlen("CONTINUE") && actions == (int)strlen("SAVECONTINUEQUIT"),
-                   "CONTINUE has the focus and SAVE and QUIT stand at one light");
+        Test_Check(focused == (int)strlen(g_results_first) && actions - focused == (int)strlen(g_results_others),
+                   "the first button has the focus and the others stand at one light");
     }
-    g_results_card = 1;
     UI_ScreenReset();
     UI_SceneClearAll();
 }
@@ -2921,13 +2922,13 @@ static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets,
             Test_Check(rec.count <= MAX_DRAWS, "the recorder holds the match results");
             for (int i = 0; i < rec.count; ++i) {
                 const Draw *d = &rec.log[i];
-                lit += d->pixels == font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba &&
-                       chosen_shade(d, theme->color[MWUI_COLOR_ROW_FOCUS]);
-                idle += d->pixels == font->banks[UI_FONT_STYLE_HIGHLIGHT]->rgba && d->color[3] == 100;
+                if (results_button(d, font->banks[UI_FONT_STYLE_THIN_WHITE]->rgba, h)) {
+                    lit += chosen_shade(d, theme->color[MWUI_COLOR_ROW_FOCUS]);
+                    idle += d->color[3] == 100;
+                }
                 /* The save line reads the small font at the same alpha and stands under the table. */
                 if (d->pixels != font->banks[0]->rgba || d->color[3] != RESULTS_ALPHA_VALUE ||
-                    d->dst.y >= mwui_square_box((MwuiRect){0, 0, w, h}, &g_results_page, (MwuiCells){0, 181, 1, 1},
-                                                MWUI_HOLD_CENTRE).y0)
+                    d->dst.y >= mwui_page_box((MwuiRect){0, 0, w, h}, (MwuiCells){0, 181, 1, 1}).y0)
                     continue;
                 ++values;
                 low = fminf(low, d->dst.h);
@@ -2937,7 +2938,7 @@ static void check_results_words(const MwuiTheme *theme, const UI_Assets *assets,
             Test_Check(high - low <= 1.01f, "every name and value draws at one height");
             Test_Check(high <= (float)font->cell_h * line / (float)font->metrics.line_height + 1.01f,
                        "no digit is taller than the one font scale");
-            Test_Check(lit == (int)strlen("SAVE") && idle == (int)strlen("CONTINUEQUIT"),
+            Test_Check(lit == (int)strlen(g_results_first) && idle == (int)strlen(g_results_others),
                        "the focused action is lit and the two beside it are idle");
         }
     }

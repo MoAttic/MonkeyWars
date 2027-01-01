@@ -232,8 +232,8 @@ static void cartridge_goes_to_the_card(void)
 {
     begin(nullptr);
     G_ResultsRecordMatch();
-    Test_Check(s_card_writes == 0 && s_file_writes == 0, "a match waits for SAVE");
-    Test_Check(Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK && s_card_writes == 1, "SAVE writes the card");
+    Test_Check(s_card_writes == 0 && s_file_writes == 0, "the record alone writes nothing");
+    Test_Check(Achieve_SavePlayers() == MOTECH_OK && s_card_writes == 1, "the save writes the card");
     Test_Check(s_card.wins == FRAGS && s_card.deaths == WINS_BEFORE + DEATHS && s_card.kills == 1, "with the counts of the match");
     Test_Check(s_file_writes == 0, "and no save file");
     for (int mode = 1; mode <= 4; mode++) {
@@ -277,9 +277,9 @@ static void the_rest_goes_to_the_file(void)
                        file_has("\"wins\": 1"),
                    rows[i].what);
         Test_Check(same_bytes(&g_localPlayerProfiles[0], &before, sizeof before), "the record in memory stays as it was");
-        Test_Check(Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK && s_card_writes == 0 && s_file_writes == 2 &&
+        Test_Check(Achieve_SavePlayers() == MOTECH_OK && s_card_writes == 0 && s_file_writes == 2 &&
                        strcmp(Achieve_SaveText(), "PLAYER SAVED") == 0,
-                   "SAVE writes the file and never the card");
+                   "the save writes the file and never the card");
         /* The next match of the cartridge carries nothing of this one to the card. */
         match(0, ARENA, MODES_KIND_BLOOD_LUST);
         Test_Check(Achieve_SavePlayers() == MOTECH_OK && s_card_writes == 1 && memcmp(&s_card.wins, &card.wins, sizeof card.wins) == 0 &&
@@ -316,7 +316,7 @@ static void only_the_player_decides(void)
     g_localPlayerProfiles[0].player = -1;
     match(0, PACK_LEVEL_FIRST, MODES_KIND_BLOOD_LUST);
     G_ResultsRecordMatch();
-    Test_Check(!Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK && s_file_writes == 0 && s_card_writes == 0,
+    Test_Check(Achieve_SavePlayers() == MOTECH_OK && s_file_writes == 0 && s_card_writes == 0,
                "a guest writes neither store");
     Test_Check(PlayerStore_Write(0) == MOTECH_ERR_NOT_FOUND && PlayerStore_Write(-1) == MOTECH_ERR_NOT_FOUND &&
                    PlayerStore_Write(4) == MOTECH_ERR_NOT_FOUND && PlayerStore_Save(-1) == nullptr && !PlayerStore_KeepsRecord(4),
@@ -364,7 +364,7 @@ static void a_mod_keeps_its_own(void)
     for (size_t i = 0; i < sizeof others / sizeof others[0]; i++) {
         s_mod = others[i];
         PlayerStore_GameChanged();
-        Test_Check(!PlayerStore_Has(0) && !Achieve_CanSavePlayers(), "a switch of the mod takes the player out");
+        Test_Check(!PlayerStore_Has(0), "a switch of the mod takes the player out");
         Test_Check(PlayerStore_Load(0, SLOT, PLACE) == MOTECH_OK && g_localPlayerProfiles[0].levelFlags[0][0] == 0,
                    "the record of one mod stays with it");
         PlayerStore_GameChanged();

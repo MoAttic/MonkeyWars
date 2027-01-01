@@ -27,7 +27,8 @@ const TrialOutcome *Achieve_TrialOutcome(void);
 
 /**
  * Records a trial the humans won: the finished trial, the reward of its preset, the boss badge and the unlocks that follow,
- * then saves every player that came from a card. A lost trial and a match that is no trial change nothing.
+ * then saves every player that came from a card. A lost trial of two players saves them too, for their frags and deaths. Any other
+ * lost trial and a match that is no trial change nothing.
  * @return MOTECH_OK, or the first refusal of a card, which Achieve_SaveText then names.
  */
 int Achieve_RecordTrialResult(void);
@@ -38,12 +39,6 @@ int Achieve_RecordTrialResult(void);
  * @param words Its words, which stay, or nullptr for those of the number.
  */
 void Achieve_GiveReward(int reward, const char *words);
-
-/**
- * Tells whether a human of the match came from a Controller Pak, so its progress has a store.
- * @return true when one did.
- */
-bool Achieve_CanSavePlayers(void);
 
 /**
  * Writes the progress of each human that came from a Controller Pak to its store: back to the pak after a match of Turok: Rage

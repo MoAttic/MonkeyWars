@@ -36,7 +36,7 @@ extern s32 Player_HasProfileUnlockFlag(u8 *profile, s32 index);
 extern char *Match_UpdateRankText(s32 index);
 extern void Frontend_AwardMatchAchievements(s32 player, s32 *awarded);
 extern void Frontend_AwardResultAchievements(s32 awarded[][2]);
-extern void Frontend_ContinueCupOrOpenResults(void);
+extern void Frontend_StartNextMatch(void);
 extern void Achieve_ApplyProfileWeaponUnlocks(SharedPlayer *player);
 extern void Menu_OpenCharacters(bool open[]);
 extern s32 Menu_CountCostumes(s32 player, s32 key);

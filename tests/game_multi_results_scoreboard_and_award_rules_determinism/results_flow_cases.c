@@ -19,7 +19,7 @@ extern s32 Defs_TestBit(void *bitArray, s32 index);
 extern void Defs_SetBitValue(u8 *bitArray, s32 index, s32 value);
 
 enum {
-    SETUP_SCREEN = 20,
+    MAPS_SCREEN = 20048,
     TRIALS_SCREEN = 15,
     CATALOG_SCREEN = 10,
     MAIN_SCREEN = 3,
@@ -41,33 +41,42 @@ static void on_results(int mode) {
     g_log.top = RESULTS_OWNER_RESULTS;
 }
 
-/** CONTINUE goes on, QUIT and back leave at once with no question, and what neither page holds
+/** Every button goes to its own place, QUIT and back leave at once with no question, and what neither page holds
  * changes nothing. */
 void Case_ResultActions(void) {
-    for (int mode = 0; mode <= 4; mode++) {
-        on_results(mode);
-        Test_Check(act(RESULTS_OWNER_RESULTS, MWUI_ACT_ACTIVATE, RESULTS_ROW_CONTINUE) == MOTECH_OK,
-                   "CONTINUE");
+    static const int modes[] = {0, TWO_PLAYER_TRIAL};
+    for (size_t m = 0; m < 2; m++) {
+        const bool match = modes[m] == 0;
+        on_results(modes[m]);
+        Test_Check(act(RESULTS_OWNER_RESULTS, MWUI_ACT_ACTIVATE, match ? RESULTS_ROW_NEXT : RESULTS_ROW_CONTINUE) == MOTECH_OK,
+                   "the first button");
         Test_Check(g_log.releases == 1 && g_log.sweeps == 1 && g_log.cup == 99,
-                   "the match ends once behind one sweep and the cup stays");
-        Test_Check(mode == 0 ? g_log.continues == 1 && g_log.top == RESULTS_OWNER_RESULTS
-                             : g_log.continues == 0 && g_log.top == TRIALS_SCREEN,
+                   "the match ends once behind one sweep and the rotation stays");
+        Test_Check(match ? g_log.continues == 1 && g_log.top == RESULTS_OWNER_RESULTS
+                         : g_log.continues == 0 && g_log.top == TRIALS_SCREEN,
                    "a match goes to the next one and a trial to the trial page");
 
         static const MwuiActionKind leaving[] = {MWUI_ACT_ACTIVATE, MWUI_ACT_BACK};
         for (size_t i = 0; i < 2; i++) {
-            on_results(mode);
+            on_results(modes[m]);
             Test_Check(act(RESULTS_OWNER_RESULTS, leaving[i], RESULTS_ROW_QUIT) == MOTECH_OK,
                        "QUIT and back");
             Test_Check(g_log.releases == 1 && g_log.sweeps == 0 && g_log.continues == 0 &&
                            g_log.cup == NO_CUP,
-                       "the match and the cup end at once");
-            Test_Check(
-                g_log.top == (mode == 0 ? SETUP_SCREEN : TRIALS_SCREEN) &&
-                    g_log.exit_from == (mode == 0 ? SETUP_SCREEN : 0),
-                "a match leaves for the exit screen of its setup and a trial for the trial page");
+                       "the match and the rotation end at once");
+            Test_Check(g_log.top == (match ? MAIN_SCREEN : TRIALS_SCREEN),
+                       "a match leaves for the main menu and a trial for the trial page");
         }
     }
+    on_results(0);
+    Test_Check(act(RESULTS_OWNER_RESULTS, MWUI_ACT_ACTIVATE, RESULTS_ROW_ARENAS) == MOTECH_OK && g_log.top == MAPS_SCREEN &&
+                   g_log.releases == 1 && g_log.sweeps == 1 && g_log.cup == NO_CUP,
+               "ARENAS ends the rotation on the map page");
+    on_results(0);
+    g_log.cup = NO_CUP;
+    Test_Check(act(RESULTS_OWNER_RESULTS, MWUI_ACT_ACTIVATE, RESULTS_ROW_REMATCH) == MOTECH_OK && g_log.rematches == 1 &&
+                   g_log.releases == 1 && g_log.sweeps == 1,
+               "REMATCH plays one match again");
 
     on_results(0);
     static const MwuiActionKind quiet[] = {MWUI_ACT_NONE, MWUI_ACT_FOCUS, MWUI_ACT_ADJUST};
@@ -117,10 +126,19 @@ void Case_TrialPresentation(void) {
         for (int tick = 0; tick <= SWEEP_STEPS(MENU_SWEEP_MATCH); tick++) {
             G_ResultsFrameTick(MENU_STEP);
         }
-        Test_Check(g_log.top == RESULTS_OWNER_PREVIEW && g_log.saves == won,
-                   "only a won trial writes the card");
-        Test_Check(preview_save_lines() == won, "the save line shows after a save alone");
+        Test_Check(g_log.top == RESULTS_OWNER_PREVIEW && g_log.saves == 1,
+                   "two players are saved after a win and after a loss");
+        Test_Check(preview_save_lines() == 1, "and the page says so");
+        ResultsView view;
+        G_ResultsSnapshot(&view);
+        Test_Check(view.notice == (won ? RESULTS_NOTICE_NONE : RESULTS_NOTICE_FAILED), "a loss says MISSION FAILED");
     }
+    Fixture_Match(RESULTS_GOAL_DEATHMATCH, 0x5A);
+    g_gameSettings.controllerMode = 1;
+    Fixture_Human(0, "ANA", 9);
+    g_localPlayerProfiles[0].player = 0;
+    Achieve_OpenResultsFrontend();
+    Test_Check(g_log.saves == 0 && preview_save_lines() == 0, "a lost trial of one player has nothing to save");
 
     static const struct {
         int won, level, mode, next, picks;
@@ -130,7 +148,7 @@ void Case_TrialPresentation(void) {
         {1, LAST_LEVEL, 1, NO_SCREEN, 1},
         {1, LAST_LEVEL, 2, MAIN_SCREEN, 0},
     };
-    static const int rows[] = {RESULTS_ROW_CONTINUE, 0};
+    static const int rows[] = {RESULTS_ROW_CONTINUE, 0}; /* the button, then back */
     for (size_t i = 0; i < sizeof after / sizeof after[0]; i++) {
         for (size_t r = 0; r < 2; r++) {
             Fixture_Match(RESULTS_GOAL_DEATHMATCH, 0xA5);
@@ -142,9 +160,9 @@ void Case_TrialPresentation(void) {
             const MwuiActionKind kind = rows[r] ? MWUI_ACT_ACTIVATE : MWUI_ACT_BACK;
             Test_Check(act(RESULTS_OWNER_PREVIEW, kind, rows[r]) == MOTECH_OK,
                        "each way leaves screen 18");
-            Test_Check(g_log.releases == 1 && g_log.top == after[i].next &&
-                           g_log.character_pick == after[i].picks,
-                       "the ladder and the mode pick what follows");
+            Test_Check(g_log.releases == 1 && g_log.top == (rows[r] ? after[i].next : MAIN_SCREEN) &&
+                           g_log.character_pick == (rows[r] ? after[i].picks : 0),
+                       "the ladder and the mode pick what follows, and back leads to the main menu");
             Test_Check(!G_CaptureRuns() && !G_FragTagRuns(),
                        "no role carries over");
         }
@@ -217,6 +235,22 @@ void Case_TrialMap(void) {
                "a weapon icon comes from its table, else the first of the second");
 }
 
+/** A match saves its players by itself as it ends, and a Quickmatch saves nobody. */
+void Case_MatchSaves(void) {
+    for (int quick = 0; quick < 2; quick++) {
+        Fixture_Match(RESULTS_GOAL_DEATHMATCH, 0x5A);
+        g_log.quick = quick;
+        Fixture_Human(0, "ANA", 9);
+        g_localPlayerProfiles[0].player = 0;
+        Frontend_InitMatchResultsMenu();
+        Test_Check(g_log.saves == !quick, "the card is written once, or never for a Quickmatch");
+        ResultsView view;
+        G_ResultsSnapshot(&view);
+        Test_Check(strcmp(view.save, quick ? "" : "PLAYER SAVED") == 0 && view.notice == RESULTS_NOTICE_NONE,
+                   "and the page says how it went");
+    }
+}
+
 /** The sweep lasts its 26 pictures, takes the focus while it runs and opens the page once. */
 void Case_Sweep(void) {
     const UI_ScreenDef *def = Fixture_Screen(RESULTS_OWNER_RESULTS);
@@ -241,7 +275,7 @@ void Case_Sweep(void) {
                    g_log.top == RESULTS_OWNER_RESULTS,
                "a finished sweep refreshes nothing");
     int focus = 0;
-    Test_Check(def->build(def->state, &focus) != nullptr && focus == RESULTS_ROW_CONTINUE,
+    Test_Check(def->build(def->state, &focus) != nullptr && focus == RESULTS_ROW_NEXT,
                "then the page takes the focus");
 
     /* A bot of no known difficulty leaves the page nothing to show. */

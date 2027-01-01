@@ -22,7 +22,7 @@ target_link_options(test_game_multi_results PRIVATE -Wl,--allow-multiple-definit
 set(game_multi_results_cases
     solo_order objective_order team_order
     medal_boundaries medal_refusals win_record
-    result_actions trial_presentation trial_map sweep
+    result_actions trial_presentation trial_map match_saves sweep
     poisoned_matrix round_isolation)
 foreach(test_case IN LISTS game_multi_results_cases)
     add_test(NAME "game_multi_results_${test_case}" COMMAND test_game_multi_results "${test_case}")

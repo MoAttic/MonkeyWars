@@ -102,6 +102,11 @@ bool Rotation_Runs(void) {
     return s_rotation.kind != ROTATION_NONE;
 }
 
+bool Rotation_Leads(void) {
+    const int count = Rotation_Runs() ? Arenas_Count(s_rotation.type) : 0;
+    return count > 0 && (s_rotation.kind != ROTATION_GAUNTLET || s_rotation.next < count);
+}
+
 /**
  * Draws an arena that is not the one of the match before.
  * @param count How many there are, above 0.
@@ -116,13 +121,11 @@ static int draw_place(int count) {
 }
 
 bool Rotation_Next(void) {
-    const int count = Rotation_Runs() ? Arenas_Count(s_rotation.type) : 0;
-    const bool gauntlet = s_rotation.kind == ROTATION_GAUNTLET;
-    const bool over = gauntlet && s_rotation.next >= count;
-    if (count == 0 || over) {
+    if (!Rotation_Leads()) {
         return false;
     }
-    const int place = gauntlet ? s_rotation.next++ : draw_place(count);
+    const bool gauntlet = s_rotation.kind == ROTATION_GAUNTLET;
+    const int place = gauntlet ? s_rotation.next++ : draw_place(Arenas_Count(s_rotation.type));
     s_rotation.level = Arenas_Level(s_rotation.type, place);
     Random_SetSelectedStage(s_rotation.type, s_rotation.level);
     return true;

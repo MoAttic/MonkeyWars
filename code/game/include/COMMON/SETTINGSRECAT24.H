@@ -19,7 +19,10 @@ struct StateFrontendUpdatePlayerCountScreen {
 struct IntPair;
 
 
-extern void Frontend_ContinueCupOrOpenResults(void);
+/** Starts the finished match again: the same arena, mode, fighters and rules. */
+extern void Frontend_ReplayMatch(void);
+/** Starts the next Quickmatch after one, else the next arena of the rotation, which must have one. */
+extern void Frontend_StartNextMatch(void);
 
 struct ResourceBank;
 typedef struct ResourceBank ResourceBank;

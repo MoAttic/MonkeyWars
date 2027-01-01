@@ -7,9 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "ui/screens/action_pair.h"
 #include "ui/screens/cover_screens.h"
 #include "ui/screens/rom_text.h"
+#include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
@@ -37,6 +37,10 @@ static const struct {
     {"new_game", ROM_TEXT_NEW_GAME, nullptr},
     /* Port literal for the reset prompt: the cartridge has no RESET THE PLAYED LEVELS? string. */
     {"reset_question", 0, "RESET THE PLAYED LEVELS?"},
+    /* Port literals for a Trial whose map keeps a run, which the cartridge does not have. */
+    {"new_run", 0, "NEW RUN"},
+    {"continue_run", 0, "CONTINUE RUN"},
+    {"replace_question", 0, "REPLACE THE KEPT RUN?"},
     {"reset", ROM_TEXT_YES, nullptr},
     {"keep", ROM_TEXT_NO, nullptr},
     {"back", ROM_TEXT_GO_BACK, nullptr},
@@ -186,15 +190,26 @@ static const MwuiNode *menu_layout(void *state, int *focus_id) {
 }
 
 /**
- * Builds the page a loaded player of the trials starts from: NEW GAME and, apart from it, CONTINUE and GO BACK.
+ * Tells whether the Trial chosen from the list keeps a run on a map, as The Netherscape does.
+ * @return True for such a Trial, false for the Trials of the cartridge.
+ */
+static bool keeps_run(void) {
+    return UI_SelectStateGet()->trial.campaign.graph[0] != '\0';
+}
+
+/**
+ * Builds the page the loaded players of a Trial start from: the two ways to play and, apart from them, GO BACK.
  * @param state Unused.
  * @param focus_id Receives CONTINUE, the row the page opens on.
  * @return The root of the tree.
  */
 static const MwuiNode *new_game_choice(void *state, int *focus_id) {
-    static MwuiNode rows[1 + ACTION_STACK_NODES] = {{.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_GAME, .text_key = "new_game"}};
-    ActionPair_Stack(&(const ActionWay){TITLE_ID_NEW_CONTINUE, "continue", nullptr}, &(const ActionWay){TITLE_ID_NEW_BACK, "back", nullptr},
-                     &rows[1]);
+    static MwuiNode rows[] = {
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_GAME},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_CONTINUE},
+        {.kind = MWUI_SPACER, .min_h = MWUI_ACTIONS_GAP},
+        {.kind = MWUI_BUTTON, .id = TITLE_ID_NEW_BACK, .text_key = "back"},
+    };
     static const MwuiNode column[] = {
         TITLE_SPACER,
         {.kind = MWUI_PANEL, MWUI_CHILDREN(rows)},
@@ -202,19 +217,21 @@ static const MwuiNode *new_game_choice(void *state, int *focus_id) {
     };
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(column)};
     (void)state;
+    rows[0].text_key = keeps_run() ? "new_run" : "new_game";
+    rows[1].text_key = keeps_run() ? "continue_run" : "continue";
     *focus_id = TITLE_ID_NEW_CONTINUE;
     return &root;
 }
 
 /**
- * Builds the paired choices tree: reset the played levels, or keep them.
+ * Builds the paired choices tree: give up the played levels or the kept run, or keep them.
  * @param state Unused.
  * @param focus_id Receives the Keep row, the safe answer.
  * @return The root of the tree.
  */
 static const MwuiNode *confirm_box(void *state, int *focus_id) {
-    static const MwuiNode rows[] = {
-        {.kind = MWUI_LABEL, .text_key = "reset_question"},
+    static MwuiNode rows[] = {
+        {.kind = MWUI_LABEL},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_PAIR_RESET, .text_key = "reset"},
         {.kind = MWUI_BUTTON, .id = TITLE_ID_PAIR_KEEP, .text_key = "keep"},
     };
@@ -225,6 +242,7 @@ static const MwuiNode *confirm_box(void *state, int *focus_id) {
     };
     static const MwuiNode root = {.kind = MWUI_VBOX, MWUI_CHILDREN(column)};
     (void)state;
+    rows[0].text_key = keeps_run() ? "replace_question" : "reset_question";
     *focus_id = TITLE_ID_PAIR_KEEP;
     return &root;
 }

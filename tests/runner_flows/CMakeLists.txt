@@ -15,7 +15,7 @@ target_link_libraries(test_runner_flows PRIVATE rw_engine)
 # The test stands in for the seams it observes.
 target_link_options(test_runner_flows PRIVATE -Wl,--allow-multiple-definition)
 foreach(flow create_match_one_bot create_match_options_back create_match_arena_back create_match_notice_back
-        create_match_continue match_time_up match_results_stats match_results_win match_results_quit pause_options_opens
+        create_match_rematch match_time_up match_results_stats match_results_win match_results_quit pause_options_opens
         pause_resume pause_confirm_no pause_video_mode trial_win_catalog trial_final_win trial_preview_holds
         trial_preview_leave boss_bastille boss_mantid boss_fight boss_talset arena_select demo_4bot_seats demo_4bot_level
         demo_4bot_cast)

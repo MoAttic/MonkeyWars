@@ -74,8 +74,6 @@ int G_MenuOpenCharacterSelect(void) {
     ++selections;
     return selection_status == MOTECH_OK ? UI_ScreenOpen(7) : selection_status;
 }
-/* Opens Player Select again. */
-int G_PlayerFlowProfiles(void) { return UI_ScreenOpen(19); }
 /* Seats the character of the profile and opens the trial map. */
 int G_MenuContinueTrials(void) {
     ++continues;
@@ -332,9 +330,28 @@ static void test_new_game(void) {
     for (size_t i = 0; i < sizeof outs / sizeof outs[0]; ++i) {
         reset_world();
         assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &outs[i]) == MOTECH_OK);
-        assert(selections == 0 && closed_count == 1 && opened_count == 1 && opened[0] == 19);
+        assert(selections == 0 && closed_count == 1 && opened_count == 1 && opened[0] == TITLE_OWNER_MAIN);
     }
     puts("ok: new game or continue");
+}
+
+/* A new run asks before it takes the place of the kept one. YES leaves the finished trials of the cartridge alone. */
+static void test_new_run(void) {
+    enum { PLAY_MODE_RUN = 5 };
+    const MwuiAction fresh = press(TITLE_ID_NEW_GAME), yes = press(TITLE_ID_PAIR_RESET), no = press(TITLE_ID_PAIR_KEEP);
+    reset_world();
+    g_gameSettings.controllerMode = PLAY_MODE_RUN;
+    assert(G_MenuTitleAction(TITLE_OWNER_NEW_GAME, &fresh) == MOTECH_OK);
+    assert(closed_count == 0 && opened_count == 1 && opened[0] == TITLE_OWNER_PAIR);
+    reset_world();
+    assert(G_MenuTitleAction(TITLE_OWNER_PAIR, &no) == MOTECH_OK);
+    assert(closed_count == 1 && closed[0] == TITLE_OWNER_PAIR && opened_count == 0);
+    reset_world();
+    /* no_run.c refuses the new run, so the page comes back and the refusal proves who was asked. */
+    assert(G_MenuTitleAction(TITLE_OWNER_PAIR, &yes) == MOTECH_ERR_NOT_FOUND);
+    assert(resets == 0 && selections == 0 && opened_count == 1 && opened[0] == TITLE_OWNER_NEW_GAME);
+    g_gameSettings.controllerMode = 0;
+    puts("ok: a new run asks first");
 }
 
 /* The legal Continue runs the mode 20 fade toward the title and opens the backdrop when the mode lands. */
@@ -563,6 +580,7 @@ int main(void) {
     test_main_rows();
     test_choice_screens();
     test_new_game();
+    test_new_run();
     test_boot_and_refusals();
     return 0;
 }

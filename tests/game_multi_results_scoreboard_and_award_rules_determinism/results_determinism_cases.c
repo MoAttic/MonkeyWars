@@ -35,8 +35,10 @@ static void mix_view(const ResultsView *view) {
     mix_int(view->seats);
     mix_text(view->level);
     mix_text(view->save);
-    mix_int(view->can_save);
-    mix_int(view->quick);
+    mix_int(view->rows);
+    for (int i = 0; i < view->rows; i++) {
+        mix_int(view->row[i]);
+    }
     for (int i = 0; i < RESULTS_MAX_SEATS; i++) {
         const ResultsSeat *seat = &view->seat[i];
         mix_text(seat->name);

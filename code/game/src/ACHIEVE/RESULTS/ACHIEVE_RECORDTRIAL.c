@@ -171,15 +171,6 @@ static bool seat_has_store(int seat) {
     return seat_is_human(seat) && PlayerStore_Has(seat);
 }
 
-bool Achieve_CanSavePlayers(void) {
-    for (int seat = 0; seat < IN_PLAYERS; seat++) {
-        if (seat_has_store(seat)) {
-            return true;
-        }
-    }
-    return false;
-}
-
 int Achieve_SavePlayers(void) {
     int refused = MOTECH_OK;
 
@@ -198,18 +189,19 @@ int Achieve_SavePlayers(void) {
 }
 
 /**
- * Records a trial the humans won and saves every player that came from a card.
+ * Records a trial the humans won and saves every player that came from a card. A lost one leaves something to save to two players
+ * alone: the frags and deaths of the match, which the caller counted.
  * @return MOTECH_OK, or the first refusal of a card or of a trial with no preset.
  */
 int Achieve_RecordTrialResult(void) {
     s_save_text = "";
     s_outcome = (TrialOutcome){.serial = s_outcome.serial + 1, .player = first_seat(), .reward = -1, .badge = -1,
                                .unlocked = -1};
+    const int mode = g_gameSettings.controllerMode;
     if (g_gameSettings.counters.humanWon != 1) {
         s_outcome.failed = 1;
-        return MOTECH_OK;
+        return mode == TRIAL_TWO_PLAYER ? Achieve_SavePlayers() : MOTECH_OK;
     }
-    const int mode = g_gameSettings.controllerMode;
     const bool alone = mode == TRIAL_ONE_PLAYER || mode == TRIAL_CAMPAIGN;
     if (alone && !PlayerStore_KeepsRecord(first_seat())) {
         return MOTECH_OK; /* the match belongs to no trial of the cartridge */

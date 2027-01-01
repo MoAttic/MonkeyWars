@@ -43,7 +43,7 @@ extern void Player_InitializeProfiles(void);
 extern void Achieve_SelectPostResultScreen(void);
 extern void Frontend_InitMatchResultsMenu(void);
 extern s32 Frontend_GetMatchEndReason(void);
-extern void Frontend_ContinueCupOrOpenResults(void);
+extern void Frontend_ReplayMatch(void);
 extern int MatchOptions_Open(void);
 extern int G_MenuMatchAction(int owner, const MwuiAction *action);
 
@@ -151,7 +151,7 @@ static MwuiAction activate(int id)
 
 static const MwuiAction back = {.kind = MWUI_ACT_BACK};
 
-/* ---- Create Match: one bot dealt for one player, each page's back leads to the one before it, results go to the mode page */
+/* ---- Create Match: one bot dealt for one player, each page's back leads to the one before it, and a rematch starts at once */
 
 int Join_CountUsedSlots(void) { return s_dealt_slots; }
 int Join_CountOpenPlayerSlots(void) { return COM_SEAT_MAX - 1; } /* one person at the console */
@@ -210,13 +210,12 @@ static void create_match_notice_back(void)
                "back on the start notice returns to Match Options and starts nothing");
 }
 
-static void create_match_continue(void)
+static void create_match_rematch(void)
 {
     reset();
-    Rotation_End();
-    Frontend_ContinueCupOrOpenResults();
-    Test_Check(UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODE && !s_starts,
-               "Continue after a match set up by hand returns to the mode page");
+    g_selectedLevelId = 21;
+    Frontend_ReplayMatch();
+    Test_Check(s_depth == 0 && s_starts == 1 && g_selectedLevelId == 21, "a rematch starts on the same arena with no page between");
 }
 
 /* ---- the time limit ends the match, the results record it for Player Stats once, Quit goes to the Main Menu */
@@ -498,7 +497,7 @@ static const struct {
 } flows[] = {
 #define FLOW(name) {#name, name}
     FLOW(create_match_one_bot), FLOW(create_match_options_back), FLOW(create_match_arena_back),
-    FLOW(create_match_notice_back), FLOW(create_match_continue), FLOW(match_time_up), FLOW(match_results_stats),
+    FLOW(create_match_notice_back), FLOW(create_match_rematch), FLOW(match_time_up), FLOW(match_results_stats),
     FLOW(match_results_win), FLOW(match_results_quit), FLOW(pause_options_opens), FLOW(pause_resume),
     FLOW(pause_confirm_no), FLOW(pause_video_mode), FLOW(trial_win_catalog), FLOW(trial_final_win),
     FLOW(trial_preview_holds), FLOW(trial_preview_leave), FLOW(boss_bastille), FLOW(boss_mantid), FLOW(boss_fight),

@@ -212,6 +212,43 @@ void Setup_Release(void) {
     Match_StateGet()->mode_count = 0;
 }
 
+/**
+ * Finds the mode of a match type among those of the mode page.
+ * @param match The state, which counts the modes and says whether teams are wanted.
+ * @param type The match type.
+ * @return Its place, or -1 for none.
+ */
+static int place_of(const MatchState *match, int type) {
+    MatchMode mode;
+    for (int place = 0; place < match->mode_count; place++) {
+        if (mode_at(place, match->teams_wanted, &mode) && mode.type == type) {
+            return place;
+        }
+    }
+    return -1;
+}
+
+int Setup_Return(int type, int level) {
+    MatchState *match = Match_StateGet();
+    const bool teams = match->teams_wanted; /* as the match was set up, for a mode that plays both ways */
+    Setup_Release();
+    const int started = start_setup(match);
+    if (started != MOTECH_OK) {
+        return started;
+    }
+    match->teams_wanted = teams;
+    int place = place_of(match, type);
+    if (place < 0) {
+        match->teams_wanted = !teams;
+        place = place_of(match, type);
+    }
+    if (place < 0) {
+        return MOTECH_ERR_NOT_FOUND;
+    }
+    const int taken = take_mode(match, place);
+    return taken != MOTECH_OK ? taken : show_entry(match, entry_of(match, level));
+}
+
 int Setup_TurnMode(int delta) {
     MatchState *match = Match_StateGet();
     if (match->mode_count <= 0) {

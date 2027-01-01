@@ -2,7 +2,7 @@
 /*
  * The results slice as UI_Scene trees: the score table of screen 17 for one to eight players at every size of the test
  * matrix, its portraits, words, columns, their gold lines and one line height, team badges for every goal and new medals, the
- * level name under the panel, the row of SAVE, CONTINUE and QUIT, the
+ * level name under the panel, the row of buttons, the
  * opening sweep, the arena page that follows, and the proof that no countdown symbol remains in the slice sources.
  */
 #include <errno.h>
@@ -37,6 +37,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "PORT/RESULTS_AWARDS.H"
 #include "game/src/FRONTEND/RESULTS/RESULTS_ACTION.h"
 #endif
@@ -148,7 +149,11 @@ const char *Achieve_SaveText(void) {
     return "";
 }
 
-bool Achieve_CanSavePlayers(void) {
+bool Rotation_Runs(void) {
+    return false;
+}
+
+bool Rotation_Leads(void) {
     return false;
 }
 
@@ -313,7 +318,10 @@ static void keys_resolve(const UI_ScreenDef *def, const MwuiNode *node) {
  * @param seats One to eight.
  */
 static void seat(int seats) {
+    static const int match[RESULTS_MAX_ROWS] = {RESULTS_ROW_REMATCH, RESULTS_ROW_ARENAS, RESULTS_ROW_QUIT};
     memset(&s_view, 0, sizeof s_view);
+    s_view.rows = RESULTS_MAX_ROWS;
+    memcpy(s_view.row, match, sizeof match);
     s_view.seats = seats;
     Com_Text(s_view.level, sizeof s_view.level, "Lost Valley");
     s_view.goal = RESULTS_GOAL_DEATHMATCH;
@@ -408,7 +416,7 @@ static void seats_matrix(void) {
             const int count = solve(&test_matrix_sizes[s], root, boxes);
             Test_Check(root->kind == MWUI_PAGE && root->child_count == seats + 5,
                        "the glass, the headings, one row per player, the lines, the level and the actions");
-            Test_Check(focus == RESULTS_ROW_CONTINUE, "the focus starts on CONTINUE");
+            Test_Check(focus == RESULTS_ROW_REMATCH, "the focus starts on the first button");
             keys_resolve(def, root);
             Test_Check(strcmp(def->text(def->state, "results.level"), "LOST VALLEY") == 0, "the level name is upper cased");
             Test_Check(count_kind(root, MWUI_BUTTON, nullptr) == 3, "three actions");
@@ -731,60 +739,101 @@ static void split_combos_centred(void) {
     }
 }
 
-/** The foot of the panel: SAVE, CONTINUE and QUIT in three equal slots, the same after every match and at every size. */
+/** The foot of the panel: the buttons of the snapshot in its order, in white letters and equal slots, none of them greyed. */
 static void action_row(void) {
-    static const int full[] = {RESULTS_ROW_SAVE, RESULTS_ROW_CONTINUE, RESULTS_ROW_QUIT};
-    static const char *const words[] = {"SAVE", "CONTINUE", "QUIT"};
+    static const struct {
+        int rows, row[RESULTS_MAX_ROWS];
+        const char *words[RESULTS_MAX_ROWS];
+    } feet[] = {
+        {3, {RESULTS_ROW_REMATCH, RESULTS_ROW_ARENAS, RESULTS_ROW_QUIT}, {"REMATCH", "ARENAS", "QUIT"}},
+        {3, {RESULTS_ROW_NEXT, RESULTS_ROW_ARENAS, RESULTS_ROW_QUIT}, {"NEXT MATCH", "ARENAS", "QUIT"}},
+        {2, {RESULTS_ROW_CONTINUE, RESULTS_ROW_QUIT}, {"CONTINUE", "QUIT"}},
+        {1, {RESULTS_ROW_CONTINUE}, {"CONTINUE"}},
+    };
+    static const int owners[] = {RESULTS_OWNER_RESULTS, RESULTS_OWNER_PREVIEW};
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
-    for (int seats = 1; seats <= RESULTS_TABLE_MOST; seats++) {
-        for (int quick = 0; quick < 2; quick++) {
-            for (int card = 0; card < 2; card++) {
-                int focus = 0;
-                seat(seats);
-                s_view.quick = quick;
-                s_view.can_save = card;
-                const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
-                const MwuiNode *row = &root->children[root->child_count - 1];
-                Test_Check(row->kind == MWUI_HBOX && row->child_count == 3 && count_kind(root, MWUI_BUTTON, nullptr) == 3,
-                           "the three actions stand on one row");
-                for (int i = 0; i < row->child_count; i++) {
-                    const MwuiNode *action = &row->children[i];
-                    Test_Check(action->id == full[i] && strcmp(words_of(action), words[i]) == 0,
-                               "the actions have the words and the order of the cartridge");
-                    Test_Check(!!action->disabled == (action->id == RESULTS_ROW_SAVE && (quick || !card)),
-                               "SAVE is greyed after a Quickmatch and with no player of a card");
-                }
-                Test_Check(focus == (card && !quick ? RESULTS_ROW_SAVE : RESULTS_ROW_CONTINUE),
-                           "the cursor starts on SAVE when it works, else on CONTINUE");
-                for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
-                    const int count = solve(&test_matrix_sizes[s], root, boxes);
-                    const MwuiRect *panel = box_of(boxes, count, &root->children[GLASS].children[0]);
-                    const MwuiRect *last = nullptr;
-                    int found = 0;
-                    for (int i = 0; i < count; i++) {
-                        if (boxes[i].node->kind != MWUI_BUTTON) {
-                            continue;
-                        }
-                        const MwuiRect *at = &boxes[i].rect;
-                        Test_Check(at->x1 > at->x0 && at->y1 > at->y0 && at->x0 >= panel->x0 - 0.05f &&
-                                       at->x1 <= panel->x1 + 0.05f && at->y1 <= panel->y1 + 0.05f,
-                                   "every action has room inside the panel");
-                        Test_Check(!last || (at->x0 >= last->x1 - 0.05f && fabsf(at->y0 - last->y0) < 0.05f &&
-                                             fabsf((at->x1 - at->x0) - (last->x1 - last->x0)) < 0.05f),
-                                   "the actions stand side by side in equal slots");
-                        last = at;
-                        found++;
-                    }
-                    Test_Check(found == 3, "every action solves");
-                }
+    for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+        float width = 0.0f;
+        for (size_t f = 0; f < 2 * (sizeof feet / sizeof feet[0]); f++) {
+            const size_t at = f / 2;
+            int focus = 0;
+            seat(1);
+            s_view.rows = feet[at].rows;
+            memcpy(s_view.row, feet[at].row, sizeof s_view.row);
+            const MwuiNode *root = build(owners[f % 2], &focus);
+            const MwuiNode *row = &root->children[root->child_count - 1];
+            Test_Check(row->kind == MWUI_HBOX && row->child_count == feet[at].rows &&
+                           count_kind(root, MWUI_BUTTON, nullptr) == feet[at].rows && focus == feet[at].row[0],
+                       "the buttons stand on one row and the cursor starts on the first");
+            const int count = solve(&test_matrix_sizes[s], root, boxes);
+            const MwuiRect *panel = box_of(boxes, count, &root->children[GLASS].children[0]);
+            for (int i = 0; i < row->child_count; i++) {
+                const MwuiNode *action = &row->children[i];
+                const MwuiRect *box = box_of(boxes, count, action);
+                Test_Check(action->id == feet[at].row[i] && strcmp(words_of(action), feet[at].words[i]) == 0, "each has its words");
+                Test_Check(!action->disabled && action->thin && action->bank == UI_FONT_STYLE_THIN_WHITE && action->bar == MWUI_BAR_CURSOR,
+                           "in white letters, lit under the cursor and never greyed");
+                Test_Check(box->x0 >= panel->x0 && box->x1 <= panel->x1 && box->y1 <= panel->y1 && box->y1 > box->y0, "inside the panel");
+                width = width > 0.0f ? width : box->x1 - box->x0;
+                Test_Check(fabsf(box->x1 - box->x0 - width) <= 0.05f * width + 2.0f, "a button is as wide on every page");
             }
         }
     }
     int kept = RESULTS_ROW_QUIT;
     seat(2);
-    s_view.can_save = 1;
     (void)build(RESULTS_OWNER_RESULTS, &kept);
     Test_Check(kept == RESULTS_ROW_QUIT, "a refresh leaves the cursor on its action");
+}
+
+/** A lost Trial of two players says so under its table, which makes room for the line with every seat taken. */
+static void lost_pair(void) {
+    const UI_ScreenDef *def = def_of(RESULTS_OWNER_RESULTS);
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    for (int seats = 1; seats <= RESULTS_TABLE_MOST; seats++) {
+        int focus = 0;
+        seat(seats);
+        const int bare = build(RESULTS_OWNER_RESULTS, &focus)->child_count;
+        s_view.notice = RESULTS_NOTICE_FAILED;
+        const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+        const MwuiNode *line = &root->children[ROWS + seats];
+        Test_Check(root->child_count == bare + 1 && line->text_key != nullptr && strcmp(line->text_key, "results.notice") == 0 &&
+                       strcmp(def->text(def->state, line->text_key), "MISSION FAILED") == 0,
+                   "the page says MISSION FAILED");
+        for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
+            const int count = solve(&test_matrix_sizes[s], root, boxes);
+            const float top = box_of(boxes, count, line)->y0;
+            for (int c = 0; c < CELLS; c++) {
+                Test_Check(box_of(boxes, count, &root->children[ROWS + seats - 1].children[c])->y1 <= top, "no row runs into the line");
+            }
+        }
+    }
+}
+
+/** The table takes shares of the width in a window of any shape: 4 percent free at each side, 38 percent of the rest for the fighter,
+ * and the numbers and the medals in equal columns. */
+static void width_shares(void) {
+    static const float windows[][2] = {{1920, 1080}, {1440, 1080}, {3440, 1440}, {1280, 1024}, {1080, 1920}};
+    MwuiBox boxes[UI_SCENE_MAX_BOXES];
+    for (size_t k = 0; k < sizeof windows / sizeof windows[0]; k++) {
+        const float w = windows[k][0], h = windows[k][1], near = 2.0f + 0.01f * w;
+        int focus = 0;
+        seat(8);
+        const MwuiNode *root = build(RESULTS_OWNER_RESULTS, &focus);
+        const int count = mwui_layout(root, mwui_theme_shared(), (MwuiRect){0.0f, 0.0f, w, h}, h / 240.0f, boxes, UI_SCENE_MAX_BOXES);
+        Test_Check(count > 0, "the page solves");
+        const MwuiNode *cells = root->children[ROWS].children;
+        const float side = 0.04f * w, rest = w - 2.0f * side, column = 0.62f * rest / 5.0f;
+        Test_Check(fabsf(box_of(boxes, count, &cells[PORTRAIT])->x0 - side) <= 1.0f, "4 percent is free at the left");
+        Test_Check(fabsf(box_of(boxes, count, &cells[NAME])->x1 - (side + 0.38f * rest)) <= 1.0f, "the fighter takes 38 percent of the rest");
+        Test_Check(w - box_of(boxes, count, &cells[MEDALS])->x1 <= side + near, "the last column ends at the free space of the right");
+        for (int c = FRAGS; c <= MEDALS; c++) {
+            const MwuiRect *box = box_of(boxes, count, &cells[c]);
+            const float middle = side + 0.38f * rest + ((float)(c - FRAGS) + 0.5f) * column;
+            Test_Check(fabsf(0.5f * (box->x0 + box->x1) - middle) <= 1.0f, "the columns are equal");
+            Test_Check(c == MEDALS || (cells[c].align == MWUI_ALIGN_CENTRE && root->children[HEADINGS].children[c - FRAGS].align == MWUI_ALIGN_CENTRE),
+                       "a heading and its numbers stand in the middle");
+        }
+    }
 }
 
 /** The trial results say how the trial ended and what it gave, in the cartridge's words. */
@@ -869,7 +918,7 @@ static void demo_match(int bots) {
 
 /**
  * The demo's match has no human seat. The real record counts no win for it and the real snapshot shows its bots in full
- * rows: each under its difficulty, no save line, SAVE greyed and the cursor on CONTINUE, at every size.
+ * rows: each under its difficulty, no save line and the cursor on REMATCH, at every size.
  */
 static void bots_only(void) {
     MwuiBox boxes[UI_SCENE_MAX_BOXES];
@@ -889,9 +938,8 @@ static void bots_only(void) {
             const int count = solve(&test_matrix_sizes[s], root, boxes);
             keys_resolve(def, root);
             Test_Check(root->child_count == bots + 5, "one row per bot and no save line");
-            const MwuiNode *save = find(root, RESULTS_ROW_SAVE);
-            Test_Check(save != nullptr && save->disabled && focus == RESULTS_ROW_CONTINUE,
-                       "SAVE is greyed and the cursor starts on CONTINUE");
+            Test_Check(focus == RESULTS_ROW_REMATCH && find(root, RESULTS_ROW_ARENAS) != nullptr && find(root, RESULTS_ROW_QUIT) != nullptr,
+                       "the buttons of a match, and the cursor starts on REMATCH");
             for (int i = 0; i < bots; i++) {
                 const MwuiNode *cells = root->children[ROWS + i].children;
                 char name[RESULTS_NAME_CAPACITY];
@@ -1021,7 +1069,7 @@ static void sweep(void) {
     Test_Check(root->child_count == 1 && root->children[0].kind == MWUI_FILL && root->children[0].sweep == MENU_COVER_RESULTS + 1 && focus == 0,
                "it is one node, and nothing focuses under it");
     const MwuiNode *page = build(RESULTS_OWNER_RESULTS, &focus);
-    Test_Check(find(page, RESULTS_ROW_CONTINUE) != nullptr, "the page holds its rows");
+    Test_Check(find(page, RESULTS_ROW_REMATCH) != nullptr, "the page holds its rows");
 }
 
 /** Strings that do not end refuse the pages, no key or focus answers nothing, and extreme numbers show whole. */
@@ -1088,6 +1136,15 @@ static void refusals(void) {
     seat(2);
     s_view.goal = RESULTS_GOAL_COUNT;
     Test_Check(def->build(def->state, &focus) == nullptr, "an unknown goal refuses the page");
+    static const int counts[] = {-1, 0, RESULTS_MAX_ROWS + 1};
+    for (size_t i = 0; i < sizeof counts / sizeof counts[0]; i++) {
+        seat(2);
+        s_view.rows = counts[i];
+        Test_Check(def->build(def->state, &focus) == nullptr, "a page with no button or too many refuses");
+    }
+    seat(2);
+    s_view.row[1] = 1702;
+    Test_Check(def->build(def->state, &focus) == nullptr, "an unknown button refuses the page");
     seat(0);
     Test_Check(def->build(def->state, &focus) == nullptr, "a page with no seat refuses");
     seat(1);
@@ -1200,7 +1257,7 @@ int main(int argc, char **argv) {
         {"sweep", sweep},               {"refusals", refusals},         {"no_countdown", no_countdown},
         {"split_combos", split_combos_centred}, {"medals", medals},     {"uniform_height", uniform_height},
         {"column_lines", column_lines}, {"level_name", level_name},   {"plain_glass", plain_glass},
-        {"trial_lines", trial_lines},
+        {"trial_lines", trial_lines}, {"lost_pair", lost_pair}, {"width_shares", width_shares},
 #ifdef RESULTS_GAME_SNAPSHOT
         {"bots_only", bots_only},
         {"trial_snapshot", trial_snapshot},

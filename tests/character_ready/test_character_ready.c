@@ -357,9 +357,6 @@ int G_MenuOpenPlayerSelect(int players) {
     s_picking = players;
     return UI_ScreenOpen(PLAYER_SELECT_OWNER);
 }
-bool Achieve_CanSavePlayers(void) {
-    return false;
-}
 int Achieve_SavePlayers(void) {
     return MOTECH_OK;
 }
@@ -1670,6 +1667,7 @@ static void check_trials_selection(void) {
 /** CONTINUE of a loaded player seats the character it played last and opens the map with no character page between. */
 static void check_trials_continue(void) {
     fresh_game();
+    g_gameSettings.controllerMode = 1;
     g_gameSettings.playerSettings[1].enabled = 1; /* the second player of a match before */
     g_localPlayerProfiles[0].player = 0; /* a player of the first pak */
     g_localPlayerProfiles[0].slot = 5;
@@ -1682,11 +1680,47 @@ static void check_trials_continue(void) {
     static const u8 refused[] = {1, 12, 19, 200}; /* one still locked, a boss, and two that are no character */
     for (size_t i = 0; i < sizeof refused; i++) {
         fresh_game();
+        g_gameSettings.controllerMode = 1;
         s_unlocked[12] = true;
         g_localPlayerProfiles[0].player = 0;
         g_localPlayerProfiles[0].slot = refused[i];
         Test_Check(G_MenuContinueTrials() == MOTECH_ERR_INVALID && s_depth == 0, "a character that plays no trial opens nothing");
     }
+}
+
+/** CONTINUE of two players seats both as they played last, with the racks the loadout page starts from, and opens the map for two. A
+ * guest or a bot beside the first player gets a character that is open. */
+static void check_pair_continue(void) {
+    enum { SAVED, GUEST, BOT, PARTNERS };
+    for (int partner = SAVED; partner < PARTNERS; partner++) {
+        fresh_game();
+        g_gameSettings.controllerMode = 2;
+        g_gameSettings.playerSettings[2].enabled = 1; /* a player of a match before */
+        s_select.trial.count = (Headcount){partner == BOT ? 1 : 2, partner == BOT};
+        g_localPlayerProfiles[0].player = 0;
+        g_localPlayerProfiles[0].slot = 5;
+        if (partner == SAVED) {
+            g_localPlayerProfiles[1].player = 0;
+            g_localPlayerProfiles[1].slot = 7;
+        }
+        Test_Check(G_MenuContinueTrials() == MOTECH_OK && s_depth == 1 && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_OWNER_OPTIONS,
+                   "CONTINUE opens the map for two");
+        const Shared_PlayerSettingsRecord *first = &g_gameSettings.playerSettings[0], *second = &g_gameSettings.playerSettings[1];
+        Test_Check(g_gameSettings.controllerMode == 2 && first->enabled == 1 && first->locked == 0 && first->character == 5 &&
+                       second->enabled == 1 && second->locked == (partner == BOT) && (second->partner != 0) == (partner == BOT) &&
+                       g_gameSettings.playerSettings[2].enabled == 0,
+                   "both sit, and nobody else");
+        Test_Check(partner == SAVED ? second->character == 7 : second->character >= 0, "the partner has its character or an open one");
+        Test_Check(g_equipmentAndResultsScreen == nullptr && s_blocks == 0, "no page is built for it");
+        for (int player = 0; player < 2; player++) {
+            int weapons = 0;
+            for (int weapon = 0; weapon < 22; weapon++) {
+                weapons += g_gameSettings.playerSettings[player].weapons[weapon];
+            }
+            Test_Check(weapons > 1, "each carries a rack");
+        }
+    }
+    s_select.trial = (UI_SelectTrial){0};
 }
 
 /** CONTINUE on screen 9, pressed through its own handler, opens the map and never the character page. */
@@ -1701,6 +1735,14 @@ static void check_new_game_continue(void) {
                "CONTINUE on screen 9 routes to the map");
     Test_Check(g_gameSettings.playerSettings[0].character == 5 && s_blocks == 0,
                "with the character of the profile and no character page built");
+    (void)UI_ScreenClose(TRIALS_OWNER_CATALOG);
+    static const MwuiActionKind leaves[] = {MWUI_ACT_ACTIVATE, MWUI_ACT_BACK};
+    for (size_t i = 0; i < sizeof leaves / sizeof leaves[0]; i++) {
+        (void)UI_ScreenOpen(TITLE_OWNER_NEW_GAME);
+        Test_Check(act(leaves[i], TITLE_ID_NEW_BACK, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TRIALS_NEXT_MAIN,
+                   "GO BACK on screen 9 leads to the main menu");
+        (void)UI_ScreenClose(TRIALS_NEXT_MAIN);
+    }
 }
 
 /** Back on the first loadout returns to the character page, and a world without the character refuses the confirm. The arena
@@ -2451,6 +2493,7 @@ int main(void) {
     check_netherscape();
     check_trial_rosters();
     check_trials_continue();
+    check_pair_continue();
     check_new_game_continue();
     check_way_back();
     check_roster_in_every_seat();

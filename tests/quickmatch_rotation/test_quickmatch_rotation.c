@@ -155,6 +155,33 @@ static void count_match(int expected) {
 }
 
 /* The next match after the results and the shuffle of the pause menu, turn about. */
+/** NEW GAME asks about and clears the finished trials of the play mode in force, for each loaded player it has. */
+static void check_finished_trials(void) {
+    extern int Frontend_HasPlayedLevels(void);
+    extern void Frontend_ResetPlayedLevels(void);
+    Profile before[2];
+    memcpy(before, g_localPlayerProfiles, sizeof before);
+    const u8 mode = g_gameSettings.controllerMode;
+    for (int players = 1; players <= 2; players++) {
+        for (int i = 0; i < 2; i++) {
+            g_localPlayerProfiles[i].player = 0;
+            memset(g_localPlayerProfiles[i].levelFlags, 0, sizeof g_localPlayerProfiles[i].levelFlags);
+            g_localPlayerProfiles[i].levelFlags[2 - players][0] = 1; /* in the other mode */
+        }
+        g_gameSettings.controllerMode = (u8)players;
+        Test_Check(Frontend_HasPlayedLevels() == 0, "the other mode has nothing to lose");
+        g_localPlayerProfiles[players - 1].levelFlags[players - 1][4] = 8;
+        Test_Check(Frontend_HasPlayedLevels() == 1, "a finished trial of either player is asked about");
+        Frontend_ResetPlayedLevels();
+        Test_Check(Frontend_HasPlayedLevels() == 0 && g_localPlayerProfiles[0].levelFlags[2 - players][0] == 1, "and cleared in its mode alone");
+    }
+    g_localPlayerProfiles[1].player = -1;
+    g_localPlayerProfiles[1].levelFlags[1][0] = 1;
+    Test_Check(Frontend_HasPlayedLevels() == 0, "a guest keeps no trial");
+    g_gameSettings.controllerMode = mode;
+    memcpy(g_localPlayerProfiles, before, sizeof before);
+}
+
 static void check_rotation(void) {
     static uint32_t loadouts[MATCHES];
     int before_level = -1;
@@ -359,6 +386,7 @@ int main(void) {
     }
     Com_RngReseed(1999);
     check_rotation();
+    check_finished_trials();
     check_bots_alone();
     check_demos();
     return 0;

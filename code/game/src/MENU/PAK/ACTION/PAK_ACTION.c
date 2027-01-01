@@ -20,8 +20,8 @@
 #include "ui/screens/title_state.h"
 #include "ui/ui_screen.h"
 
-/** The play modes of a match and of a one player trial. */
-static constexpr int PAK_MODE_MATCH = 0, PAK_MODE_ONE_PLAYER_TRIAL = 1;
+/** The play mode of a match. */
+static constexpr int PAK_MODE_MATCH = 0;
 
 /** The profiles of the game, one for each local player. */
 static constexpr int PAK_PROFILE_SEATS = sizeof g_localPlayerProfiles / sizeof g_localPlayerProfiles[0];
@@ -35,8 +35,9 @@ int G_MenuOpenPlayerSelect(int players) {
 }
 
 /**
- * Opens the page that follows Player Select. A match goes on to its mode page. A Trials run opens what TrialsFlow_Enter does. A saved
- * player of a one player trial is asked whether to start a new game or play the trials on. Anyone else goes to character select.
+ * Opens the page that follows Player Select. A match goes on to its mode page. A Trials run opens what TrialsFlow_Enter does. One or
+ * two players of a trial whose first one is saved, which holds the map, are asked whether to start a new game or play the trials on.
+ * Anyone else goes to character select.
  * @param saved True when the first player is on a pak.
  * @return The status of the page.
  */
@@ -47,8 +48,7 @@ static int open_next(bool saved) {
     if (g_gameSettings.controllerMode == PLAY_MODE_TRIALS_GRAPH) {
         return TrialsFlow_Enter();
     }
-    const bool asks = saved && g_gameSettings.controllerMode == PAK_MODE_ONE_PLAYER_TRIAL;
-    return asks ? UI_ScreenOpen(TITLE_OWNER_NEW_GAME) : G_MenuOpenCharacterSelect();
+    return saved ? UI_ScreenOpen(TITLE_OWNER_NEW_GAME) : G_MenuOpenCharacterSelect();
 }
 
 /**

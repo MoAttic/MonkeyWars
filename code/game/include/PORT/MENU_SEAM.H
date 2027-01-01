@@ -115,8 +115,10 @@ int G_EquipReadyStep(double seconds);
 int G_MenuOpenMatchOptions(void);
 
 /**
- * Plays the one player trials of the first profile on: seats the character it played last and opens the trial map.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a profile whose character plays no trial, or the refusal of the page.
+ * Plays the trials of the play mode in force on, for one player or two: seats the characters the loaded players played last and opens
+ * the map. A guest or a bot beside the first player gets the character its panel of character select opens on, and two players carry
+ * the racks the loadout page starts from.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a profile whose character plays no trial, or the refusal of a rack or the page.
  */
 int G_MenuContinueTrials(void);
 

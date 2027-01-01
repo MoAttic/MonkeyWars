@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "TYPES.H"
+#include "ACHIEVE/ACHIEVE_RECORDTRIAL.H"
 #include "COMMON/EFFECTRENDER.H"
 #include "COMMON/LEVEL_GOAL.H"
 #include "COMMON/MENU_OPTIONS_AND_RESULTS.H"
@@ -14,6 +15,7 @@
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "PORT/ARENA_ROTATION.H"
 #include "assets/pack_cast.h"
 #include "qcommon/com_format.h"
 #include "test_check.h"
@@ -58,14 +60,23 @@ char *Match_UpdateRankText(s32 index) {
 }
 
 static const char *s_saved = "";
-static bool s_can_save;
+static TrialOutcome s_outcome;
+static bool s_rotates, s_leads;
 
 const char *Achieve_SaveText(void) {
     return s_saved;
 }
 
-bool Achieve_CanSavePlayers(void) {
-    return s_can_save;
+const TrialOutcome *Achieve_TrialOutcome(void) {
+    return &s_outcome;
+}
+
+bool Rotation_Runs(void) {
+    return s_rotates;
+}
+
+bool Rotation_Leads(void) {
+    return s_rotates && s_leads;
 }
 
 /**
@@ -150,15 +161,10 @@ static void quickmatch(void) {
     bot(6, "Raptor", EASY, 7);
     bot(5, "Bastille", MEDIUM, 9);
     G_ResultsSnapshot(&view);
-    Test_Check(view.quick == 0, "a match set up by hand is no Quickmatch");
-    s_quickmatch = 1;
-    G_ResultsSnapshot(&view);
-    s_quickmatch = 0;
-    Test_Check(view.quick == 1, "a match of Quickmatch says so");
 
     order(&view, (const char *const[]){"MANTID", "BASTILLE", "PLAYER 1", "RAPTOR", nullptr});
     Test_Check(strcmp(view.level, "Bomb Shelter") == 0 && view.goal == RESULTS_GOAL_DEATHMATCH, "the level and the goal");
-    Test_Check(!view.can_save && view.save[0] == '\0', "nobody came from a card and nothing was saved");
+    Test_Check(view.save[0] == '\0', "nobody came from a card and nothing was saved");
     Test_Check(strcmp(view.seat[0].title, "HARD") == 0 && strcmp(view.seat[1].title, "MEDIUM") == 0 &&
                    strcmp(view.seat[2].title, "NOVICE") == 0 && strcmp(view.seat[3].title, "EASY") == 0,
                "a bot shows its difficulty and a human its rank");
@@ -256,15 +262,14 @@ static void shared_score(void) {
     order(&view, (const char *const[]){"ANA", "SYRA", nullptr});
 }
 
-/** The page names a save and offers one. A bot of no known difficulty leaves no seat, and a slot past the profiles holds a bot. */
+/** The page names a save. A bot of no known difficulty leaves no seat, and a slot past the profiles holds a bot. */
 static void save_and_refusals(void) {
     ResultsView view;
     match(RESULTS_GOAL_DEATHMATCH);
     human(0, "ANA", 5);
     s_saved = "PLAYER SAVED";
-    s_can_save = true;
     G_ResultsSnapshot(&view);
-    Test_Check(view.can_save == 1 && strcmp(view.save, "PLAYER SAVED") == 0, "the page offers a save and says how one went");
+    Test_Check(strcmp(view.save, "PLAYER SAVED") == 0, "the page says how the save went");
     bot(7, "Syra", HARD + 1, 1);
     G_ResultsSnapshot(&view);
     Test_Check(view.seats == 0, "a difficulty past HARD is refused");
@@ -351,8 +356,49 @@ static void new_modes(void) {
     order(&view, (const char *const[]){"BEN", "ANA", "CAL", nullptr});
 }
 
+/** Every mode has the buttons of its own places, and none of them saves. */
+static void buttons(void) {
+    enum { MATCH = 0, ONE = 1, TWO = 2, TIMED = 3, FEST = 4, RUN = 5 };
+    static const struct {
+        int mode, quick;
+        bool rotates, leads;
+        int rows, row[RESULTS_MAX_ROWS];
+    } cases[] = {
+        {MATCH, 0, false, false, 3, {RESULTS_ROW_REMATCH, RESULTS_ROW_ARENAS, RESULTS_ROW_QUIT}},
+        {MATCH, 0, true, true, 3, {RESULTS_ROW_NEXT, RESULTS_ROW_ARENAS, RESULTS_ROW_QUIT}},
+        {MATCH, 0, true, false, 2, {RESULTS_ROW_ARENAS, RESULTS_ROW_QUIT}},
+        {MATCH, 1, false, false, 2, {RESULTS_ROW_NEXT, RESULTS_ROW_QUIT}},
+        {ONE, 0, false, false, 2, {RESULTS_ROW_CONTINUE, RESULTS_ROW_QUIT}},
+        {TWO, 0, false, false, 2, {RESULTS_ROW_CONTINUE, RESULTS_ROW_QUIT}},
+        {TIMED, 0, false, false, 2, {RESULTS_ROW_CONTINUE, RESULTS_ROW_QUIT}},
+        {FEST, 0, false, false, 2, {RESULTS_ROW_CONTINUE, RESULTS_ROW_QUIT}},
+        {RUN, 0, false, false, 1, {RESULTS_ROW_CONTINUE}},
+    };
+    ResultsView view;
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        match(RESULTS_GOAL_DEATHMATCH);
+        human(0, "ANA", 5);
+        g_gameSettings.controllerMode = (u8)cases[i].mode;
+        s_quickmatch = cases[i].quick;
+        s_rotates = cases[i].rotates;
+        s_leads = cases[i].leads;
+        s_outcome.failed = 1;
+        G_ResultsSnapshot(&view);
+        Test_Check(view.rows == cases[i].rows && memcmp(view.row, cases[i].row, (size_t)view.rows * sizeof view.row[0]) == 0,
+                   "the buttons of the mode from left to right");
+        Test_Check(view.notice == (cases[i].mode == TWO ? RESULTS_NOTICE_FAILED : RESULTS_NOTICE_NONE),
+                   "a lost Trial of two players alone says so on this page");
+        s_outcome.failed = 0;
+        G_ResultsSnapshot(&view);
+        Test_Check(view.notice == RESULTS_NOTICE_NONE, "a won one does not");
+    }
+    s_quickmatch = 0;
+    s_rotates = s_leads = false;
+}
+
 int main(void) {
     new_modes();
+    buttons();
     pack_bot();
     champion();
     full_table();

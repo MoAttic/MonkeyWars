@@ -380,7 +380,8 @@ static void trials(void) {
 }
 
 static void full_results(int seats, ResultsGoal goal) {
-    g_results = (ResultsView){.seats = seats, .goal = goal, .can_save = 1};
+    g_results = (ResultsView){.seats = seats, .goal = goal,
+                              .rows = 3, .row = {RESULTS_ROW_REMATCH, RESULTS_ROW_ARENAS, RESULTS_ROW_QUIT}};
     for (int i = 0; i < seats; ++i) {
         ResultsSeat *seat = &g_results.seat[i];
         *seat = (ResultsSeat){.portrait = RESULTS_PORTRAIT_LAST,
@@ -402,12 +403,7 @@ static void results(void) {
                        "a full table has its three actions");
         }
     walk(RESULTS_OWNER_RESULTS, true);
-    g_results.quick = 1;
-    Test_Check(UI_SceneFocus(open_alone(RESULTS_OWNER_RESULTS)) == RESULTS_ROW_CONTINUE,
-               "a quick match saves nothing");
-
-    Test_Check(UI_SceneFocus(open_alone(RESULTS_OWNER_RESULTS)) == RESULTS_ROW_CONTINUE,
-               "the table follows the sweep");
+    Test_Check(UI_SceneFocus(open_alone(RESULTS_OWNER_RESULTS)) == RESULTS_ROW_REMATCH, "the table opens on its first button");
 
     for (int broken = 0; broken < 14; ++broken) {
         full_results(2, RESULTS_GOAL_FLAGS);

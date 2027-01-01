@@ -458,7 +458,6 @@ static void save_refusals(void) {
     static const int humans[] = {0, 1, 2, PROFILES};
     for (size_t i = 0; i < COUNT_OF(humans); i++) {
         card_players(humans[i]);
-        Test_Check(Achieve_CanSavePlayers() == (humans[i] > 0), "a card player can be saved");
         Test_Check(Achieve_SavePlayers() == MOTECH_OK && s_saves == humans[i],
                    "every card player is saved once");
     }
@@ -479,7 +478,7 @@ static void save_refusals(void) {
     g_localPlayerProfiles[1].player = -1;
     g_localPlayerProfiles[2].fresh = 1;
     g_gameSettings.playerSettings[3].locked = 1;
-    Test_Check(!Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK && s_saves == 0,
+    Test_Check(Achieve_SavePlayers() == MOTECH_OK && s_saves == 0,
                "no card, a fresh profile or a bot saves nothing");
 }
 

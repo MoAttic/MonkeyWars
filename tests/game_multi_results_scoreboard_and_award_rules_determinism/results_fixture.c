@@ -87,9 +87,30 @@ void UI_SceneRaise(int layer, int events) {
     (void)events;
 }
 
-void Frontend_ContinueCupOrOpenResults(void);
-void Frontend_ContinueCupOrOpenResults(void) {
+void Frontend_StartNextMatch(void);
+void Frontend_StartNextMatch(void) {
     g_log.continues++;
+}
+
+void Frontend_ReplayMatch(void);
+void Frontend_ReplayMatch(void) {
+    g_log.rematches++;
+}
+
+int Setup_Return(int type, int level);
+int Setup_Return(int type, int level) {
+    Test_Check(type == g_currentResultMode.kind && level == g_selectedLevelId, "the setup takes up the match that was played");
+    return MOTECH_OK;
+}
+
+bool Rotation_Runs(void);
+bool Rotation_Runs(void) {
+    return g_log.cup == 99;
+}
+
+bool Rotation_Leads(void);
+bool Rotation_Leads(void) {
+    return Rotation_Runs();
 }
 
 void Rotation_End(void);

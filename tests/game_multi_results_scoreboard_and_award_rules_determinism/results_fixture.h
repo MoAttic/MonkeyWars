@@ -31,7 +31,8 @@ typedef struct FixtureLog {
     int releases;       /* matches released */
     int sweeps;         /* sweeps out of the match results */
     int continues;      /* next matches asked for */
-    int cup;            /* the cup category set last, 99 while none was */
+    int rematches;      /* matches played again */
+    int cup;            /* 99 while a rotation runs, -1 once it ended */
     int exit_from;      /* the screen the match exit resolved from */
     int character_pick; /* character selects opened */
     int refreshes;      /* refreshes of the sweep */
@@ -96,6 +97,7 @@ void Case_WinRecord(void);
 void Case_ResultActions(void);
 void Case_TrialPresentation(void);
 void Case_TrialMap(void);
+void Case_MatchSaves(void);
 void Case_Sweep(void);
 void Case_PoisonedMatrix(void);
 void Case_RoundIsolation(void);

@@ -27,9 +27,6 @@ enum { ACTION_ON_ROW, ACTION_ON_WORDS, ACTION_BACK_ROW, ACTION_BACK_WORDS, ACTIO
 /** The nodes of the way back alone: its row and its words. */
 enum { ACTION_ALONE_ROW, ACTION_ALONE_WORDS, ACTION_ALONE_NODES };
 
-/** The nodes of the pair in a menu of stacked rows: the clear space, then a row for each way. */
-enum { ACTION_STACK_SPACE, ACTION_STACK_ON, ACTION_STACK_BACK, ACTION_STACK_NODES };
-
 /**
  * Builds the pair at the foot of a page of the menu grid.
  * @param on The way that leads on.
@@ -46,14 +43,6 @@ void ActionPair_Build(const ActionWay *on, const ActionWay *back, float middle, 
  * @param out Receives the nodes, by the places above.
  */
 void ActionPair_Alone(const ActionWay *back, float middle, MwuiNode out[ACTION_ALONE_NODES]);
-
-/**
- * Builds the pair as the last rows of a menu of stacked rows.
- * @param on The way that leads on.
- * @param back The way back.
- * @param out Receives the nodes, by the places above.
- */
-void ActionPair_Stack(const ActionWay *on, const ActionWay *back, MwuiNode out[ACTION_STACK_NODES]);
 
 #ifdef __cplusplus
 }

@@ -88,13 +88,10 @@ int UI_ScreenRefresh(int owner)
     return MOTECH_OK;
 }
 
-/** What SAVE sounded last. */
-static int s_raised;
-
 void UI_SceneRaise(int layer, int events)
 {
     (void)layer;
-    s_raised = events;
+    (void)events;
 }
 
 /** The sweep out of the match results ends at once. No trial of this test is left that way. */
@@ -173,14 +170,14 @@ int main(void)
     Test_Check(Achieve_TrialOutcome()->failed && Achieve_TrialOutcome()->reward == -1, "and its results say it failed");
     won(0, 6);
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && s_saves == 0, "a match that is no trial saves nothing by itself");
-    Test_Check(Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK && s_saves == 1 && s_save_slot == 2 &&
-                   s_save_profile == 1 && strcmp(Achieve_SaveText(), "PLAYER SAVED") == 0,
-               "SAVE after a match writes the player back to its card");
+    Test_Check(Achieve_SavePlayers() == MOTECH_OK && s_saves == 1 && s_save_slot == 2 && s_save_profile == 1 &&
+                   strcmp(Achieve_SaveText(), "PLAYER SAVED") == 0,
+               "the save after a match writes the player back to its card");
     g_localPlayerProfiles[0].fresh = 1;
-    Test_Check(!Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK && s_saves == 1, "a player made for the visit has no card");
+    Test_Check(Achieve_SavePlayers() == MOTECH_OK && s_saves == 1, "a player made for the visit has no card");
     g_localPlayerProfiles[0].fresh = 0;
     g_gameSettings.playerSettings[0].locked = 1;
-    Test_Check(!Achieve_CanSavePlayers(), "a bot has no card");
+    Test_Check(Achieve_SavePlayers() == MOTECH_OK && s_saves == 1, "a bot has no card");
     won(1, 6);
     g_localPlayerProfiles[0].fresh = 1;
     Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && bit(player->levelFlags[0], 6) && s_saves == 0,
@@ -208,33 +205,50 @@ int main(void)
                    "both humans finish the two player trial and its boss, the bot and the empty seat do not");
     Test_Check(s_saves == 1 && bit(s_saved.levelFlags[1], 9), "only the player of a card is saved");
 
-    /* The results open on the recorded trial. Continue and back both end the match and open the map. */
-    static const MwuiAction leave[] = {{.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_CONTINUE},
-                                       {.kind = MWUI_ACT_BACK}};
+    won(2, 9);
+    g_gameSettings.counters.humanWon = 0;
+    Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && Achieve_TrialOutcome()->failed && s_saves == 1 &&
+                   !bit(player->levelFlags[1], 9) && strcmp(Achieve_SaveText(), "PLAYER SAVED") == 0,
+               "a lost trial of two players finishes nothing and saves their numbers");
+    for (int mode = 3; mode <= 4; mode++) {
+        won(mode, 6);
+        (void)Achieve_RecordTrialResult();
+        const int kept = s_saves;
+        won(mode, 6);
+        g_gameSettings.counters.humanWon = 0;
+        Test_Check(Achieve_RecordTrialResult() == MOTECH_OK && s_saves == 0, "a lost Time Trial or Frag Fest saves nothing");
+        Test_Check(mode == 3 || kept == 1, "and a won Frag Fest saves by itself");
+    }
+
+    /* The results open on the recorded trial. CONTINUE opens the map, QUIT and back the main menu, and each ends the match. */
+    static const struct {
+        MwuiAction action;
+        int next;
+    } leave[] = {{{.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_CONTINUE}, MAP},
+                 {{.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_QUIT}, MAIN_MENU},
+                 {{.kind = MWUI_ACT_BACK}, MAIN_MENU}};
     for (size_t i = 0; i < sizeof leave / sizeof leave[0]; ++i) {
         won(1, 6);
         s_top = -1;
         s_releases = 0;
         open_results();
         Test_Check(s_top == RESULTS_OWNER_PREVIEW && s_saves == 1 && s_releases == 0, "the results open on a saved trial");
-        Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &leave[i]) == MOTECH_OK && s_closed == RESULTS_OWNER_PREVIEW &&
-                       s_top == MAP && s_releases == 1,
-                   "leaving the results ends the match and opens the trial map");
+        Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &leave[i].action) == MOTECH_OK && s_closed == RESULTS_OWNER_PREVIEW &&
+                       s_top == leave[i].next && s_releases == 1 && s_saves == 1,
+                   "leaving the results ends the match and opens the place of the button");
     }
     won(1, 35);
     open_results();
-    Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &leave[0]) == MOTECH_OK && s_top == CHARACTER_SELECT && s_selects == 1,
+    Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &leave[0].action) == MOTECH_OK && s_top == CHARACTER_SELECT && s_selects == 1,
                "the last trial leads to character select");
-    static const MwuiAction save = {.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_SAVE};
-    static const MwuiAction quit = {.kind = MWUI_ACT_ACTIVATE, .id = RESULTS_ROW_QUIT};
-    won(1, 6);
-    s_releases = 0;
-    open_results();
-    Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &save) == MOTECH_OK && s_saves == 2 && s_releases == 0 &&
-                   s_top == RESULTS_OWNER_PREVIEW,
-               "SAVE writes the player again and stays on the results");
-    Test_Check(s_raised == MWUI_EVENT_TURN, "and is heard");
-    Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &quit) == MOTECH_OK && s_releases == 1 && s_top == MAIN_MENU,
-               "QUIT ends the match and opens the main menu");
+    static const int strangers[] = {RESULTS_ROW_REMATCH, RESULTS_ROW_NEXT, RESULTS_ROW_ARENAS};
+    for (size_t i = 0; i < sizeof strangers / sizeof strangers[0]; i++) {
+        won(1, 6);
+        s_releases = 0;
+        open_results();
+        const MwuiAction action = {.kind = MWUI_ACT_ACTIVATE, .id = strangers[i]};
+        Test_Check(G_MenuResultsAction(RESULTS_OWNER_PREVIEW, &action) == MOTECH_ERR_NOT_FOUND && s_releases == 0,
+                   "a trial has no button of a match");
+    }
     return 0;
 }

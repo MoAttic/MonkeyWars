@@ -163,8 +163,17 @@ static void continue_skips_and_new_game_shows(void) {
 
     fresh(TRIALS_ENDLESS_KEY, PLAY_MODE_TRIALS_GRAPH);
     Test_Check(TrialsFlow_Enter() == MOTECH_OK && top() == TITLE_OWNER_NEW_GAME, "the kept climb asks again");
-    Test_Check(choose(TITLE_OWNER_NEW_GAME, TITLE_ID_NEW_GAME) == MOTECH_OK && top() == TRIALS_OWNER_INTRO && s_selects == 0,
-               "New Game over a kept climb shows the intro");
+    Test_Check(choose(TITLE_OWNER_NEW_GAME, TITLE_ID_NEW_GAME) == MOTECH_OK && top() == TITLE_OWNER_PAIR && s_selects == 0,
+               "New Run over a kept climb asks first");
+    Test_Check(choose(TITLE_OWNER_PAIR, TITLE_ID_PAIR_KEEP) == MOTECH_OK && top() == TITLE_OWNER_NEW_GAME, "No goes back to the page");
+    Test_Check(choose(TITLE_OWNER_NEW_GAME, TITLE_ID_NEW_GAME) == MOTECH_OK &&
+                   choose(TITLE_OWNER_PAIR, TITLE_ID_PAIR_RESET) == MOTECH_OK && top() == TRIALS_OWNER_INTRO && s_selects == 0,
+               "Yes shows the intro");
+    Test_Check(TrialsFlow_HasRun(&UI_SelectStateGet()->trial.campaign), "and the kept climb stays until the new one begins");
+
+    fresh(TRIALS_ENDLESS_KEY, PLAY_MODE_TRIALS_GRAPH);
+    Test_Check(TrialsFlow_Enter() == MOTECH_OK && choose(TITLE_OWNER_NEW_GAME, TITLE_ID_NEW_BACK) == MOTECH_OK && top() == TITLE_OWNER_MAIN,
+               "Go Back leads to the main menu");
 }
 
 static void trials_never_show_it(void) {

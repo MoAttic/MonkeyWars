@@ -17,12 +17,17 @@ extern "C" {
 /** Owner id in ui/screens.h of the trial results screen. */
 #define RESULTS_OWNER_PREVIEW 18
 
-/** Focusable row ids of both results screens, the ids G_MenuResultsAction receives. */
+/** Focusable row ids of both results screens, the ids G_MenuResultsAction receives. Each names the place it leads to. */
 enum {
-    RESULTS_ROW_CONTINUE = 1701,
-    RESULTS_ROW_SAVE = 1702,
-    RESULTS_ROW_QUIT = 1703
+    RESULTS_ROW_CONTINUE = 1701, /* the map of the Trials */
+    RESULTS_ROW_QUIT = 1703,     /* the main menu, or after a Trial of two players their map */
+    RESULTS_ROW_REMATCH = 1704,  /* the same match again */
+    RESULTS_ROW_NEXT = 1705,     /* the next arena of a rotation or the next Quickmatch */
+    RESULTS_ROW_ARENAS = 1706    /* the map page of Create Match */
 };
+
+/** The most rows a results screen shows. */
+enum { RESULTS_MAX_ROWS = 3 };
 
 /** Room of the words of a trial reward. */
 enum { RESULTS_REWARD_CAPACITY = 64 };
@@ -91,10 +96,10 @@ typedef struct ResultsView {
     ResultsSeat seat[RESULTS_MAX_SEATS];    /* best first */
     char level[RESULTS_LEVEL_CAPACITY];     /* the level name as the pack holds it */
     char save[RESULTS_SAVE_CAPACITY];       /* how the save of the players went, empty for no player of a card */
-    int can_save;                           /* 1 when a player came from a card, which SAVE writes back to */
-    int quick;                              /* 1 for a Quickmatch match, whose SAVE stays greyed */
+    int rows;                               /* 1 to RESULTS_MAX_ROWS */
+    int row[RESULTS_MAX_ROWS];              /* the RESULTS_ROW_ ids from left to right. The page starts on the first */
     int trial_flags;                        /* screen 18: 1 when the last column counts flags and not tags */
-    ResultsNotice notice;                   /* screen 18: the line in the middle of the page */
+    ResultsNotice notice;                   /* how the trial ended. Screen 17 shows a lost one under its table */
     char unlocked[RESULTS_NAME_CAPACITY];   /* screen 18: the unlocked character, for RESULTS_NOTICE_UNLOCKED */
     int repeated;                           /* screen 18: 1 when the reward of the trial was taken before */
     char reward[RESULTS_REWARD_CAPACITY];   /* screen 18: the words of a new reward, empty for none */

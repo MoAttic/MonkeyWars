@@ -132,7 +132,6 @@ ZERO(G_PauseMatchAction)
 ZERO(G_PauseRulesAction)
 ZERO(G_PauseStartAction)
 ZERO(G_PauseStartBlack)
-ZERO(G_PlayerFlowProfiles)
 ZERO(G_TeamsClear)
 ZERO(Menu_CountLiveNodes)
 ZERO(Player_HasProfileUnlockFlag)
@@ -140,6 +139,7 @@ ZERO(Playerai_ZeroLimitWins)
 ZERO(ScenarioSetup_ResolveArenaFromSelection)
 ZERO(Scene_FindActorDefinition)
 ZERO(Setup_PackArena)
+ZERO(Setup_Return)
 
 /* Every arena list holds its heading and one arena. */
 int ScenarioSetup_GetCategoryEntryCount(void);

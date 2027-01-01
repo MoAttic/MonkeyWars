@@ -180,7 +180,10 @@ static void record_pages(Det *det, int fill) {
     det_poison_stack(fill);
     G_ResultsSnapshot(&view);
     det_int(det, view.goal);
-    det_int(det, view.can_save);
+    det_int(det, view.rows);
+    for (int i = 0; i < view.rows; i++) {
+        det_int(det, view.row[i]);
+    }
     det_int(det, view.seats);
     det_text(det, view.save);
     for (int i = 0; i < view.seats; i++) {

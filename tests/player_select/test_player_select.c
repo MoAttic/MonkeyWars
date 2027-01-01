@@ -35,6 +35,7 @@
 #include "ui/screens/match_ids.h"
 #include "ui/screens/pak_card.h"
 #include "ui/screens/player_select.h"
+#include "ui/screens/select_state.h"
 #include "ui/screens/steel_square.h"
 #include "ui/screens/title_state.h"
 #include "ui/screens/trials_screens.h"
@@ -371,6 +372,13 @@ int G_MenuOpenCharacterSelect(void)
     return selection_status;
 }
 
+/** No page of fighters opens here. The start page shares its state with them. */
+void G_SelectSnapshot(int owner, UI_SelectState *state)
+{
+    (void)owner;
+    (void)state;
+}
+
 /** Opens the page in a play mode. */
 static void open_page(int mode, int players)
 {
@@ -525,7 +533,7 @@ static void guest_beside_a_working_pak(void)
     TEST_CHECK(file && size == IN_CPAK_BYTES && !memcmp(file, card, sizeof card));
 }
 
-/** A saved player of a one player trial is asked for a new game. A page that refuses brings the players back. */
+/** One or two players whose first one is saved are asked for a new game. A page that refuses brings the players back. */
 static void trial_asks_for_a_new_game(void)
 {
     plug(0, "one.mpk", card);
@@ -533,6 +541,15 @@ static void trial_asks_for_a_new_game(void)
     TEST_CHECK(press(0, 0) == MOTECH_ERR_NOT_FOUND && is_up() && row_of(0) == 0); /* the page is not registered yet */
     UI_ScreensTitle();
     TEST_CHECK(press(0, 0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_NEW_GAME && selections == 0);
+
+    share("shared.mpk", card);
+    open_page(2, 2);
+    TEST_CHECK(press(0, 0) == MOTECH_OK && press(1, 1) == MOTECH_OK && press(0, PLAYER_ROW_CONTINUE) == MOTECH_OK);
+    TEST_CHECK(UI_ScreenTop(UI_LAYER_MENU) == TITLE_OWNER_NEW_GAME && selections == 0);
+    open_page(2, 2);
+    TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && press(1, 0) == MOTECH_OK && press(0, PLAYER_ROW_CONTINUE) == MOTECH_OK);
+    TEST_CHECK(selections == 1); /* the first player holds the map, and a guest has none to go on with */
+    plug(0, "one.mpk", card);
 
     open_page(1, 1);
     TEST_CHECK(back(0) == MOTECH_OK && UI_ScreenTop(UI_LAYER_MENU) == HEADCOUNT_SCREEN && selections == 0);

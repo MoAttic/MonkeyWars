@@ -30,7 +30,20 @@ On a map of the Trials the stage under the pointer or the cursor shows at the bo
 One press on a stage opens its matchup, with your side on the left and the rivals on the right. The match waits for ENTER MATCH, and
 back leads to the map.
 A Quickmatch has no such screen: ENTER MATCH under its players starts it. Inside a Gauntlet or a run of random arenas, and after a
-Quickmatch, the next match follows the results at once.
+Quickmatch, NEXT MATCH on the results starts the next match at once.
+
+One player or two who pick a saved player first choose between NEW GAME, CONTINUE and GO BACK, which leads to the main menu. A Trial
+with a kept run says NEW RUN and CONTINUE RUN, and a new run asks before it takes the place of the kept one.
+
+| Results after | Buttons |
+|---|---|
+| Create Match | REMATCH plays the same match again, ARENAS opens the map page, QUIT opens the main menu |
+| The Gauntlet and random arenas | NEXT MATCH, ARENAS and QUIT. After the last arena of a Gauntlet, ARENAS and QUIT |
+| Quickmatch | NEXT MATCH and QUIT |
+| The Trials of the cartridge | CONTINUE opens the map and QUIT the main menu. For two players both open their map, as on the cartridge |
+| The Netherscape | CONTINUE opens the map of the run |
+
+The back button presses the last of them.
 
 An id with no row is a mod or a pack, and its progress goes to the save file. The Netherscape belongs to MonkeyWars and uses the save
 file too.
@@ -42,7 +55,8 @@ file too.
 ## Where progress goes
 
 A player comes from a Controller Pak, which holds the name and the *Turok: Rage Wars* record. Player Select reads and makes
-players there. `code/game/src/PLAYERSTORE/PLAYER_STORE.c` alone decides where the progress of that player goes afterwards.
+players there. `code/game/src/PLAYERSTORE/PLAYER_STORE.c` alone decides where the progress of that player goes afterwards. The game
+saves by itself as a match ends. A Quickmatch saves nothing, and neither does a lost Trial of one player.
 
 | What was played | Store |
 |---|---|

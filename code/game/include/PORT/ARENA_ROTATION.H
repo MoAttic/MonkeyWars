@@ -58,6 +58,9 @@ void Rotation_End(void);
 /** Tells whether a rotation runs. */
 bool Rotation_Runs(void);
 
+/** Tells whether the rotation has an arena for another match: always while random ones are drawn, and up to the last of a Gauntlet. */
+bool Rotation_Leads(void);
+
 /**
  * Sets the next match to the next arena of the rotation.
  * @return True for an arena, false without a rotation and after the last arena of a Gauntlet.

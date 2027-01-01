@@ -180,11 +180,10 @@ static void check_cups(void) {
             Test_Check(g_selectedLevelId >= 0 && g_selectedLevelId < TRIALS && !seen[g_selectedLevelId], "a Gauntlet never repeats an arena");
             seen[g_selectedLevelId] = true;
             Fixture_ClearScreens();
-            Frontend_ContinueCupOrOpenResults();
+            Test_Check(Rotation_Leads() == (stage < arenas), "the results offer a next match up to the last arena");
             if (stage < arenas) {
+                Frontend_StartNextMatch();
                 Test_Check(Fixture_MatchStarts() == 1, "the next arena starts");
-            } else {
-                Test_Check(Fixture_MatchStarts() == 0 && Fixture_TopScreen() >= 0, "the finished Gauntlet leaves for the setup");
             }
         }
         for (int arena = 0; arena < TRIALS; arena++) {

@@ -625,22 +625,35 @@ int Frontend_StartAttractDemo(void) {
     return 1;
 }
 
-/* Tells whether the first profile has finished a one player trial, which a new game would clear. */
-int Frontend_HasPlayedLevels(void) {
-    const unsigned char *played = ProfileStorage() + 0x7e;
-    int i;
+/* The finished trials of a loaded player in the play mode in force, one player or two, or nullptr for a player it does not have. */
+static u8 *finished_trials(int player) {
+    enum { ONE_PLAYER = 1, TWO_PLAYERS = 2 };
+    const int mode = g_gameSettings.controllerMode == TWO_PLAYERS ? TWO_PLAYERS : ONE_PLAYER;
+    const bool plays = player < mode && g_localPlayerProfiles[player].player >= 0;
+    return plays ? g_localPlayerProfiles[player].levelFlags[mode - 1] : nullptr;
+}
 
-    for (i = 0; i < 5; i++) {
-        if (played[i] != 0) {
-            return 1;
+/* Tells whether a loaded player has finished a trial of the play mode in force, which a new game would clear. */
+int Frontend_HasPlayedLevels(void) {
+    for (int player = 0; player < IN_PLAYERS; player++) {
+        const u8 *finished = finished_trials(player);
+        for (size_t i = 0; finished != nullptr && i < sizeof g_localPlayerProfiles[0].levelFlags[0]; i++) {
+            if (finished[i] != 0) {
+                return 1;
+            }
         }
     }
     return 0;
 }
 
-/* Clears the five played level flags of the first profile, as the Reset row of the paired choices does. */
+/* Clears the finished trials of the play mode in force for every loaded player, as the Reset row of the paired choices does. */
 void Frontend_ResetPlayedLevels(void) {
-    memset((char *)(ProfileStorage() + 0x7e), 0, 5);
+    for (int player = 0; player < IN_PLAYERS; player++) {
+        u8 *finished = finished_trials(player);
+        if (finished != nullptr) {
+            memset(finished, 0, sizeof g_localPlayerProfiles[0].levelFlags[0]);
+        }
+    }
 }
 
 void Frontend_PrepareCustomGame(void) {

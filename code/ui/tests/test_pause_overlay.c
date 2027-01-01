@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "../screens/cover_screens.h"
+#include "../screens/select_state.h"
 #include "../../../tests/test_menu_steps.h"
 #include "../../../tests/split_combos.h"
 #include "../../../tests/test_check.h"
@@ -209,6 +210,13 @@ static int r_slice(void *self, const MoTech9Slice *s)
         r->backing = s->dst;
     }
     return MOTECH_OK;
+}
+
+/** No page of fighters opens here. The start page shares its state with them. */
+void G_SelectSnapshot(int owner, UI_SelectState *state)
+{
+    (void)owner;
+    (void)state;
 }
 
 /**

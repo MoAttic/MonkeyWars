@@ -144,7 +144,7 @@ static void check_trial_record(void) {
     }
     Test_Check(same_bytes(before, g_localPlayerProfiles, sizeof before),
                "no refused trial changes a profile");
-    Test_Check(!Achieve_CanSavePlayers() && Achieve_SavePlayers() == MOTECH_OK,
+    Test_Check(Achieve_SavePlayers() == MOTECH_OK,
                "nobody came from a card");
     Test_Check(Achieve_SaveText()[0] == '\0', "and nothing is said about a save");
 }

@@ -48,6 +48,7 @@ PreviewBay g_selectPreviewBay;
 
 extern s32 Selection_DestroyCharacterSelectionMenu(void);
 extern void Random_NameSeat(Shared_PlayerSettingsRecord *player);
+extern void Player_InitializeProfileSlot(s32 slot);
 
 #include "COMMON/PROFILE_FIELDS.H"
 #define g_profileCharacterUnlockCounts ((u8 (*)[0x190])(ProfileStorage() + 0x57))
@@ -604,6 +605,8 @@ static void character_unlock_bits(u8 bits[4]) {
 enum { SELECT_STATE_CHOOSING = 1, SELECT_STATE_CONFIRMED = 3 };
 /** Page a one player trial opens after the character, the trial catalog. */
 static constexpr int SELECT_NEXT_TRIAL_CATALOG = 10;
+/** The map of the trials of two players. */
+static constexpr int SELECT_NEXT_PAIR_CATALOG = 15;
 
 /** True when the fighter has a seat in the open selection and that seat is in the state. */
 static bool seat_in_state(const SelectionScreenState *menu, s32 player, s32 state) {
@@ -1084,25 +1087,91 @@ int G_MenuReadyStep(double seconds) {
     return leave_ready(menu);
 }
 
-int G_MenuContinueTrials(void) {
-    const s32 character = g_profileCharacterSelections[0];
+/**
+ * Finds the fighter a guest or a bot of the trials goes on with: the one character select puts it on, or the next one on the roster
+ * that is open.
+ * @param player The player.
+ * @return The number, or -1 when none is open.
+ */
+static s32 first_open_fighter(s32 player) {
+    const s32 number = Menu_FirstFighter(player);
+    if (offered(number)) {
+        return number;
+    }
+    for (int step = 1; step < UI_SELECT_ROSTER; step++) {
+        const s32 next = Fighter_OfCell((Fighter_RosterRow(number) + step) % UI_SELECT_ROSTER);
+        if (offered(next)) {
+            return next;
+        }
+    }
+    return -1;
+}
 
-    g_gameSettings.controllerMode = SELECT_MODE_ONE_PLAYER_TRIAL;
-    if (!Fighter_OnRoster(character) || !offered(character)) {
-        (void)fprintf(stderr, "trials: the loaded player has character %d, which plays no trial\n", (int)character);
-        return MOTECH_ERR_INVALID;
+/**
+ * Finds the fighter a player of the trials goes on with: the one a loaded player played last, and an open one for anybody else.
+ * @param player The player.
+ * @return The number, or -1 for a player with no character that plays a trial.
+ */
+static s32 kept_fighter(s32 player) {
+    const bool loaded = !Menu_SeatIsBot(player) && g_localPlayerProfiles[player].player >= 0;
+    if (!loaded) {
+        return first_open_fighter(player);
+    }
+    const s32 character = g_profileCharacterSelections[(size_t)player * 400];
+    return Fighter_OnRoster(character) && offered(character) ? character : -1;
+}
+
+/**
+ * Seats a player of the trials as character select does.
+ * @param player The player.
+ * @param number The fighter.
+ */
+static void seat_kept(s32 player, s32 number) {
+    Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[player];
+    seat->partner = Menu_SeatIsBot(player) ? PARTNER_CHOSEN : PARTNER_NONE;
+    seat->locked = seat->partner != PARTNER_NONE;
+    seat->watched = 0;
+    seat->enabled = 1;
+    seat->slot = (u8)player;
+    seat->variant = 0;
+    Fighter_Seat(seat, (int)number);
+    if (seat->partner) {
+        Random_NameSeat(seat); /* no profile names a bot */
+    }
+    if (g_localPlayerProfiles[player].player < 0) {
+        Player_InitializeProfileSlot(player);
+    }
+}
+
+int G_MenuContinueTrials(void) {
+    const bool pair = g_gameSettings.controllerMode == SELECT_MODE_TWO_PLAYER_TRIAL;
+    const s32 players = pair ? SELECT_MODE_TWO_PLAYER_TRIAL : SELECT_MODE_ONE_PLAYER_TRIAL;
+    s32 fighters[SELECT_MODE_TWO_PLAYER_TRIAL];
+
+    for (s32 i = 0; i < players; i++) {
+        fighters[i] = kept_fighter(i);
+        if (fighters[i] < 0) {
+            (void)fprintf(stderr, "trials: player %d has a character that plays no trial\n", (int)i + 1);
+            return MOTECH_ERR_INVALID;
+        }
     }
     for (size_t i = 0; i < sizeof g_gameSettings.playerSettings / sizeof g_gameSettings.playerSettings[0]; i++) {
         g_gameSettings.playerSettings[i].enabled = 0;
     }
-    Shared_PlayerSettingsRecord *seat = &g_gameSettings.playerSettings[0];
-    seat->locked = 0;
-    seat->watched = 0;
-    seat->enabled = 1;
-    seat->slot = 0;
-    seat->variant = 0;
-    Fighter_Seat(seat, (int)character);
-    return UI_ScreenOpen(SELECT_NEXT_TRIAL_CATALOG);
+    for (s32 i = 0; i < players; i++) {
+        seat_kept(i, fighters[i]);
+    }
+    if (!pair) {
+        return UI_ScreenOpen(SELECT_NEXT_TRIAL_CATALOG);
+    }
+    /* Two players carry the racks the loadout page starts from. */
+    const int racked = Equip_BeginSelection();
+    if (racked != MOTECH_OK) {
+        return racked;
+    }
+    Equip_ApplySelectedPlayerLoadouts();
+    Equip_EndSelection();
+    return UI_ScreenOpen(SELECT_NEXT_PAIR_CATALOG);
 }
 
 /** Tells which steps a fighter has past the choice of its character. */

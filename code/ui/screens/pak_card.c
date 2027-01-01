@@ -486,9 +486,12 @@ int Pak_PlayerSave(int player, int place, const uint8_t record[IN_PAKFMT_PROFILE
     /* The player keeps the number of the card it came from, its name and its identity. A place that differs in one of these holds
      * another player. */
     uint8_t *held = packet + (size_t)(place % PAK_NOTE_PLAYERS) * PROFILE_BYTES;
-    if (memcmp(record + PROFILE_CARD_NUMBER, packet + PACKET_CARD_NUMBER, CARD_NUMBER_BYTES) != 0 ||
-        memcmp(record, held, COM_PAKNAME_BYTES) != 0 || memcmp(record + PAK_IDENTITY_HIGH, held + PAK_IDENTITY_HIGH, 2) != 0 ||
-        memcmp(record + PAK_IDENTITY_LOW, held + PAK_IDENTITY_LOW, 2) != 0)
+    const bool same_card = memcmp(record + PROFILE_CARD_NUMBER, packet + PACKET_CARD_NUMBER, CARD_NUMBER_BYTES) == 0;
+    const bool same_name = memcmp(record, held, COM_PAKNAME_BYTES) == 0;
+    const bool same_high = memcmp(record + PAK_IDENTITY_HIGH, held + PAK_IDENTITY_HIGH, 2) == 0;
+    const bool same_low = memcmp(record + PAK_IDENTITY_LOW, held + PAK_IDENTITY_LOW, 2) == 0;
+    const bool same_identity = same_high && same_low;
+    if (!same_card || !same_name || !same_identity)
         return MOTECH_ERR_CONTRACT;
     memcpy(held, record, PROFILE_BYTES);
     const int status = Pak_PlayersWrite(image, note, packet);

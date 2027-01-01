@@ -46,7 +46,7 @@ static void new_pak(void)
 
 static int create(const char *text)
 {
-    MoTechUtf8 name = {0};
+    MoTechUtf8 name = {};
     int place = -1;
     Test_Check(motech_utf8_view(text, strlen(text), &name) == MOTECH_OK &&
                    Pak_PlayerCreate(PAK_SHARED_SLOT, name, &place) == MOTECH_OK,
@@ -129,8 +129,9 @@ static void a_new_profile_starts_empty(void)
         const uint8_t *bytes = (const uint8_t *)&alpha;
         char path[64];
         size_t size = 0;
-        (void)snprintf(path, sizeof path, "%s.%02x%02x%02x%02x.save.json", PAK_FILE, bytes[GAP_TIMES], bytes[GAP_TIMES + 1],
-                       bytes[GAP_END], bytes[GAP_END + 1]);
+        const int length = snprintf(path, sizeof path, "%s.%02x%02x%02x%02x.save.json", PAK_FILE, bytes[GAP_TIMES],
+                                    bytes[GAP_TIMES + 1], bytes[GAP_END], bytes[GAP_END + 1]);
+        Test_Check(length > 0 && (size_t)length < sizeof path, "the path fits");
         Test_Check(InTest_File(path, &size) != nullptr && size > 0, "the deleted profile's file is kept");
     }
 }
@@ -152,7 +153,7 @@ static void a_renamed_profile_keeps_its_records(void)
         Test_Check(PlayerStore_Write(0) == MOTECH_OK, "the mod keeps its record");
     }
     play_mod(nullptr);
-    MoTechUtf8 name = {0};
+    MoTechUtf8 name = {};
     Test_Check(motech_utf8_view("GAMMA", 5, &name) == MOTECH_OK && Pak_PlayerRename(PAK_SHARED_SLOT, place, name) == MOTECH_OK,
                "ALPHA is renamed");
     uint8_t renamed[IN_PAKFMT_PROFILE_BYTES];

@@ -1270,7 +1270,23 @@ static void check_strap(void) {
     Join_ResetJoinRequestEntries();
 }
 
-/** A Gauntlet plays every arena of the mode in force once and in the order of the page, and RANDOM never the same twice in a row. */
+/** A press on the mode or on its teams turns it by one and stays on the page: CONTINUE alone leads on. */
+static void check_mode_presses(void) {
+    open_modes((Headcount){1, 3});
+    const int depth = s_depth, type = s_match.mode.type;
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_SIDES, 0) == MOTECH_OK && s_match.mode.sides && s_depth == depth &&
+                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODE,
+               "a press on free for all turns it to teams");
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_SIDES, 0) == MOTECH_OK && !s_match.mode.sides && s_match.mode.type == type,
+               "and a second one back");
+    Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_MODE, 0) == MOTECH_OK && s_match.mode.type != type && s_depth == depth &&
+                   UI_ScreenTop(UI_LAYER_MENU) == MATCH_SCREEN_MODE,
+               "a press on the mode turns it to the next one");
+    to_maps();
+    Join_ResetJoinRequestEntries();
+}
+
+/** A Gauntlet plays every arena of the mode in force once and in the order of the page, and RANDOM never the same twice in a row.*/
 static void check_rotations(void) {
     const int type = s_match.mode.type, arenas = s_match.arenas;
     Test_Check(act(MWUI_ACT_ACTIVATE, MATCH_ROW_ENTRY + MATCH_ENTRY_GAUNTLET, 0) == MOTECH_OK && g_currentResultMode.kind == type, "GAUNTLET leads on");
@@ -2423,6 +2439,7 @@ int main(void) {
     check_team_blood_lust();
     check_bots_alone();
     check_strap();
+    check_mode_presses();
     check_every_arena();
     check_pack_modes();
     check_trials_selection();

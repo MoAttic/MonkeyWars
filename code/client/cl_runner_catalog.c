@@ -64,10 +64,12 @@ const RunnerDemo *runner_demo(size_t index) { return index < runner_demo_count()
     OPEN(RUNNER_A, RUNNER_OWNER_PLAYER_SELECT, "Player Select"),                                  \
     {RUNNER_STEP_ADVANCE, mask, RUNNER_A, next, WAIT, note}, IDLE(30)
 /* Create Match goes on from Player Select to the mode page, which opens on Blood Lust, and to the map page, which opens on the
- * question mark. A press on either leads on. */
+ * question mark. A press on the mode turns it, so two rows down, past its teams, CONTINUE leads on. A press on the map page leads on. */
+#define TO_MAPS                                                                                   \
+    DOWN, DOWN, OPEN(RUNNER_A, RUNNER_OWNER_MAP_SELECT, "Map Select")
 #define PICK_PLAYERS_AND_MAP(mask, note)                                                          \
     PICK_PLAYERS(mask, RUNNER_OWNER_MODE_SELECT, "Mode Select"),                                  \
-    OPEN(RUNNER_A, RUNNER_OWNER_MAP_SELECT, "Map Select"),                                        \
+    TO_MAPS,                                                                                      \
     OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, note)
 #define OWNER(owner, note) {RUNNER_STEP_OWNER, P1, 0, owner, WAIT, note}
 #define MATCH_ON(note) {RUNNER_STEP_MATCH, P1, 0, 1, LOAD, note}
@@ -212,7 +214,7 @@ static const RunnerStep charselect_steps[] = {
     WHO_PLAYS("a human and three bots"),                                           \
     SHOW_BOTS, ONE_MORE, ONE_MORE,                                                \
     PICK_PLAYERS(P1, RUNNER_OWNER_MODE_SELECT, "Mode Select"),                     \
-    OPEN(RUNNER_A, RUNNER_OWNER_MAP_SELECT, "Map Select")
+    TO_MAPS
 static const RunnerStep character_sweep_steps[] = {
     TO_MAP_SELECT,
     OPEN(RUNNER_A, RUNNER_OWNER_CHARACTER_SELECT, "Character Select"),

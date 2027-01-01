@@ -20,8 +20,8 @@ typedef struct ActionWay {
     const MwuiStep *step; /* where its directions lead, nullptr for the nearest row */
 } ActionWay;
 
-/** The nodes of the pair on a page of the menu grid: a row and its words for each way. The chosen row has a yellow bar with round ends, and
- * its words turn white on it. */
+/** The nodes of the pair on a page of the menu grid: a row and its words for each way. The chosen row has the highlight of every row of a
+ * menu, and its gold words pulse over it. */
 enum { ACTION_ON_ROW, ACTION_ON_WORDS, ACTION_BACK_ROW, ACTION_BACK_WORDS, ACTION_PAIR_NODES };
 
 /** The nodes of the way back alone: its row and its words. */

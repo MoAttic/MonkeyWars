@@ -45,8 +45,7 @@ static MwuiNode arrow_of(const GraphicRow *row, bool back) {
 }
 
 void GraphicRow_Build(const GraphicRow *row, MwuiNode out[GRAPHIC_ROW_NODES]) {
-    out[0] = (MwuiNode){.kind = MWUI_CHOICE, .id = row->id, .bare = 1, .bar = MWUI_BAR_CURSOR, .say = MWUI_SAY_PRESS,
-                        .picks = 1, .step = row->step, .cells = row->box};
+    out[0] = (MwuiNode){.kind = MWUI_CHOICE, .id = row->id, .bare = 1, .bar = MWUI_BAR_CURSOR, .step = row->step, .cells = row->box};
     out[1] = arrow_of(row, true);
     out[2] = arrow_of(row, false);
     out[3] = (MwuiNode){.kind = MWUI_VIEWPORT, .graphic_of = row->id, .cells = row->graphic};
@@ -54,6 +53,9 @@ void GraphicRow_Build(const GraphicRow *row, MwuiNode out[GRAPHIC_ROW_NODES]) {
         out[0].pane = 1;
         out[0].hold = MWUI_HOLD_SPAN;
         out[3].hold = MWUI_HOLD_CENTRE;
+    } else { /* a counter is accepted by a press on it, which turns nothing */
+        out[0].say = MWUI_SAY_PRESS;
+        out[0].picks = 1;
     }
 }
 

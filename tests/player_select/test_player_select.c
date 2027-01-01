@@ -479,7 +479,7 @@ static void one_player_has_the_list(void)
 {
     plug(2, "one.mpk", card);
     open_page(2, 1, 2);
-    TEST_CHECK(is_up() && shows("ONE") == 1 && shows("ALPHA") == 1 && shows("BETA") == 1);
+    TEST_CHECK(is_up() && shows("SELECT PLAYER") == 1 && shows("ONE") == 0 && shows("ALPHA") == 1 && shows("BETA") == 1);
     TEST_CHECK(shows("CREATE PLAYER") == 1 && shows("GO BACK") == 1 && shows("GUEST") == 1 && shows("PLAYER 1") == 0);
     TEST_CHECK(slots() == 0 && shows("CONTINUE") == 1 && !PlayerSelect_Can(0, PLAYER_ROW_CONTINUE));
     TEST_CHECK(row_of(0) == 0 && step(0, MWUI_DIR_DOWN) == 1 && step(0, MWUI_DIR_DOWN) == PLAYER_ROW_CREATE);
@@ -514,7 +514,7 @@ static void guest_beside_a_working_pak(void)
     TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && on_maps() && g_localPlayerProfiles[0].player == -1);
 
     open_page(0, 2, 0);
-    TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && is_up() && shows("P2 - SHARED") == 1 && shows("GUEST") == 2);
+    TEST_CHECK(press(0, PLAYER_ROW_GUEST) == MOTECH_OK && is_up() && shows("PLAYER 2") == 1 && shows("GUEST") == 2);
     TEST_CHECK(PlayerSelect_Can(1, 0) && PlayerSelect_Can(1, PLAYER_ROW_GUEST)); /* a guest takes no place from anyone */
     TEST_CHECK(press(1, PLAYER_ROW_GUEST) == MOTECH_OK && is_up() && press(0, PLAYER_ROW_CONTINUE) == MOTECH_OK && on_maps());
     TEST_CHECK(g_localPlayerProfiles[0].player == -1 && g_localPlayerProfiles[1].player == -1);
@@ -546,7 +546,7 @@ static void players_take_turns(void)
 {
     share("shared.mpk", card);
     open_page(0, 4, 0);
-    TEST_CHECK(shows("P1 - SHARED") == 1 && shows("P2 - SHARED") == 0 && shows("PLAYER 1") == 0 && shows("ALPHA") == 1 && slots() == 4);
+    TEST_CHECK(shows("PLAYER 1") == 1 && shows("PLAYER 2") == 0 && shows("SHARED") == 0 && shows("ALPHA") == 1 && slots() == 4);
     TEST_CHECK(slots_like(&STEEL_SLOT_HUMAN) == 0 && slots_like(&STEEL_SLOT_HUMAN_DIM) == 1 && slots_like(&STEEL_SLOT_HUMAN_DARK) == 3);
 
     /* The others have no cursor, and nothing they send changes the page. */
@@ -557,7 +557,7 @@ static void players_take_turns(void)
 
     /* Player 1 takes ALPHA. Player 2 sees it greyed, and the cursor starts on the next name. */
     TEST_CHECK(step(0, MWUI_DIR_DOWN) == 1 && step(0, MWUI_DIR_UP) == 0 && press(0, 0) == MOTECH_OK && is_up());
-    TEST_CHECK(PlayerSelect_Active() == 1 && shows("P2 - SHARED") == 1 && shows("P1 - SHARED") == 0 && shows("ALPHA") == 2);
+    TEST_CHECK(PlayerSelect_Active() == 1 && shows("PLAYER 2") == 1 && shows("PLAYER 1") == 0 && shows("ALPHA") == 2);
     TEST_CHECK(slots_like(&STEEL_SLOT_HUMAN) == 1 && slots_like(&STEEL_SLOT_HUMAN_DIM) == 1 && slots_like(&STEEL_SLOT_HUMAN_DARK) == 2);
     TEST_CHECK(row_of(1) == 1 && step(1, MWUI_DIR_UP) == 1 && !PlayerSelect_Can(1, 0) && press(1, 0) == MOTECH_ERR_NOT_FOUND);
     TEST_CHECK(PlayerSelect_Focus(0) == 0 && press(1, 1) == MOTECH_OK && PlayerSelect_Active() == 2 && row_of(2) == PLAYER_ROW_CREATE);
@@ -570,7 +570,7 @@ static void players_take_turns(void)
     TEST_CHECK(g_localPlayerProfiles[0].owner == 1 && g_localPlayerProfiles[1].owner == 0);
 
     /* Two players make new ones. Both go to the shared pak, each to a place of its own. */
-    TEST_CHECK(press(2, PLAYER_ROW_CREATE) == MOTECH_OK && shows("- DONE") == 1 && shows("P3 - NEW PLAYER ON SHARED") == 1 && slots() == 4);
+    TEST_CHECK(press(2, PLAYER_ROW_CREATE) == MOTECH_OK && shows("- DONE") == 1 && shows("NEW PLAYER") == 1 && slots() == 4);
     TEST_CHECK(shows("SAVED: ALPHA BETA") == 1); /* the name page lists who the pak holds */
     TEST_CHECK(back(2) == MOTECH_OK && PlayerSelect_Active() == 2 && PlayerSelect_State()->panel[2].phase == PLAYER_PICKING);
     TEST_CHECK(press(2, PLAYER_ROW_CREATE) == MOTECH_OK && press(2, PLAYER_ROW_LETTER) == MOTECH_OK && PlayerSelect_Active() == 3);
@@ -579,7 +579,7 @@ static void players_take_turns(void)
     TEST_CHECK(g_localPlayerProfiles[2].owner == 2 && g_localPlayerProfiles[3].owner == 3 && g_localPlayerProfiles[3].player == 3);
 
     /* Everyone is ready, so every player has the cursor, and nobody who does not play. */
-    TEST_CHECK(slots_like(&STEEL_SLOT_HUMAN) == 4 && shows("ALPHA") == 1 && shows("BETA") == 1 && shows("SHARED") == 4 && shows("PLAYER 4") == 0);
+    TEST_CHECK(slots_like(&STEEL_SLOT_HUMAN) == 4 && shows("ALPHA") == 1 && shows("BETA") == 1 && shows("SHARED") == 0 && shows("PLAYER 4") == 0);
     for (int seat = 0; seat < 4; ++seat)
         TEST_CHECK(row_of(seat) == PLAYER_ROW_CONTINUE && step(seat, MWUI_DIR_DOWN) == PLAYER_ROW_BACK && step(seat, MWUI_DIR_UP) == PLAYER_ROW_CONTINUE);
     TEST_CHECK(PlayerSelect_Focus(4) == 0);
@@ -660,8 +660,8 @@ static void every_count_takes_turns(void)
         open_page(0, players, 0);
         for (int player = 0; player < players; ++player) {
             char heading[16];
-            Com_Text(heading, sizeof heading, "P%d - SHARED", player + 1);
-            TEST_CHECK(is_up() && PlayerSelect_Active() == player && shows(players == 1 ? "SHARED" : heading) == 1);
+            Com_Text(heading, sizeof heading, "PLAYER %d", player + 1);
+            TEST_CHECK(is_up() && PlayerSelect_Active() == player && shows(players == 1 ? "SELECT PLAYER" : heading) == 1);
             TEST_CHECK(slots() == (players == 1 ? 0 : players) && slots_like(&STEEL_SLOT_HUMAN) == player);
             for (int seat = 0; seat < PLAYER_SELECT_MOST; ++seat)
                 TEST_CHECK((PlayerSelect_Focus(seat) != 0) == (players == 1 || seat == player));
@@ -847,7 +847,7 @@ static void create_types_a_name(void)
     IN_CpakFormat(blank);
     plug(0, "walk.bin", blank);
     open_page(0, 1, 0);
-    TEST_CHECK(row_of(0) == PLAYER_ROW_CREATE && press(0, PLAYER_ROW_CREATE) == MOTECH_OK && shows("NEW PLAYER ON WALK") == 1);
+    TEST_CHECK(row_of(0) == PLAYER_ROW_CREATE && press(0, PLAYER_ROW_CREATE) == MOTECH_OK && shows("NEW PLAYER") == 1);
     TEST_CHECK(shows("- LETTERS") == 1 && shows("- NEXT SLOT") == 1 && shows("- DONE") == 1 && row_of(0) == PLAYER_ROW_LETTER);
     /* Each turn of a letter moves the cursor to the twin of the row, so it is heard. */
     TEST_CHECK(step(0, MWUI_DIR_UP) == PLAYER_ROW_LETTER_ODD && !strcmp(panel->name, "B"));
@@ -927,9 +927,11 @@ static void check_plain(const MwuiBox *box)
     if (node->kind == MWUI_IMAGE || !node->text_key)
         return;
     TEST_CHECK(node->bare && node->fits && node->letters > 0.0f && !node->bold && !node->plain);
-    /* The words of CONTINUE and GO BACK are white on the bar with round ends while the cursor is on them. */
-    const bool way = strcmp(node->text_key, "=CONTINUE") == 0 || strcmp(node->text_key, "=GO BACK") == 0;
-    TEST_CHECK((way && node->bank == UI_FONT_STYLE_THIN_WHITE) || node->bank == (node->thin ? UI_FONT_STYLE_THIN_GOLD : UI_FONT_STYLE_NORMAL));
+    TEST_CHECK(node->bank == (node->thin ? UI_FONT_STYLE_THIN_GOLD : UI_FONT_STYLE_NORMAL));
+    /* The words of CONTINUE and GO BACK carry the id of their row, so they pulse with the bar under the cursor. */
+    const bool on = strcmp(node->text_key, "=CONTINUE") == 0, off = strcmp(node->text_key, "=GO BACK") == 0;
+    if (on || off)
+        TEST_CHECK(node->id == PlayerSelect_Id(PlayerSelect_Active(), on ? PLAYER_ROW_CONTINUE : PLAYER_ROW_BACK));
     TEST_CHECK(!strstr(node->text_key, "SEAT") && !strstr(node->text_key, ".PAK") && !strstr(node->text_key, ".MPK"));
 }
 
@@ -945,6 +947,7 @@ static void check_bar(int count)
     int bars = 0;
     for (int i = 1; i < count; ++i) {
         const MwuiNode *node = boxes[i].node;
+        TEST_CHECK(!node->round); /* every bar is the flat one of the theme */
         if (node->bar == MWUI_BAR_NONE)
             continue;
         TEST_CHECK(node->bar == MWUI_BAR_STANDS && node->id == PlayerSelect_Focus(PlayerSelect_Active()));

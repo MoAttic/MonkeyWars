@@ -2413,8 +2413,8 @@ static void check_mode_arrows(const UI_Assets *assets) {
     set_match();
 }
 
-/** CONTINUE has a bar with round ends and white words under the cursor, GO BACK the same in its turn, and the strap warms up. None of them has the
- * flat bar of a row in a menu. */
+/** CONTINUE has the flat bar of a row in a menu and gold words under the cursor, GO BACK the same in its turn, and the strap warms up. Neither
+ * has a bar with round ends. */
 static void check_actions(const UI_Assets *assets) {
     enum { BAR_LIT = 3 }; /* its place among the keys of the panel */
     static const struct {
@@ -2433,9 +2433,9 @@ static void check_actions(const UI_Assets *assets) {
         s_words_in = (MwuiRect){row.x0 * 1920.0f, row.y0 * 1080.0f, row.x1 * 1920.0f, row.y1 * 1080.0f};
         s_flat = 0;
         show_at(assets, 1920.0f, 1080.0f);
-        Test_Check(s_flat == 0, "no flat bar lies over steel or behind gold words");
-        Test_Check(s_drawn.panel[BAR_LIT] == steps[i].bars && s_drawn.warm == steps[i].warm, "a bar with round ends, or the warm steel of the strap");
-        Test_Check(s_drawn.letters > 0 && (steps[i].bars == 0 || s_drawn.white == s_drawn.letters), "with white words on the bar");
+        Test_Check((s_flat > 0) == (steps[i].bars != 0) && s_drawn.warm == steps[i].warm, "the flat bar of the theme, or the warm steel of the strap");
+        Test_Check(s_drawn.panel[BAR_LIT] == 0, "and no bar with round ends");
+        Test_Check(s_drawn.letters > 0 && (steps[i].bars == 0 || s_drawn.white == 0), "with gold words on the bar, which pulse and never turn white");
     }
     s_words_in = (MwuiRect){0};
     set_match();
@@ -2927,16 +2927,15 @@ static void arrows_of(const UI_Assets *assets, MwuiRect *left, MwuiRect *right) 
     *right = s_drawn.span[picture_of(UI_ART_ARROW_RIGHT)];
 }
 
-/** Presses a row on its left arrow, on its value and on its right arrow: back, on and on. A row that picks is accepted on its value. */
-static void check_presses(int id, MwuiRect left, MwuiRect right, bool picks) {
+/** Presses a row on its left arrow, on its value and on its right arrow: back, on and on. */
+static void check_presses(int id, MwuiRect left, MwuiRect right) {
     const float y = (left.y0 + left.y1) * 0.5f / 1080.0f;
     const float at[] = {left.x0 - 8.0f, (left.x0 + left.x1) * 0.5f, left.x1 + 8.0f, (left.x0 + right.x1) * 0.5f, (right.x0 + right.x1) * 0.5f};
     for (size_t i = 0; i < sizeof at / sizeof at[0]; i++) {
         const MwuiAction action = press_at(at[i] / 1920.0f, y);
         (void)point_with(MOTECH_POINTER_RELEASE, at[i] / 1920.0f, y);
-        const bool accepts = picks && i == 3;
-        Test_Check(action.kind == (accepts ? MWUI_ACT_ACTIVATE : MWUI_ACT_ADJUST) && action.id == id, "a press on a selector reaches it");
-        Test_Check(accepts || action.delta == (i < 3 ? -1 : 1),
+        Test_Check(action.kind == MWUI_ACT_ADJUST && action.id == id, "a press on a selector turns it");
+        Test_Check(action.delta == (i < 3 ? -1 : 1),
                    "on and near the left arrow a press turns back, on the value and the right arrow it turns on");
     }
 }
@@ -2952,7 +2951,7 @@ static void check_page_arrows(const UI_Assets *assets) {
         open_page(MATCH_SCREEN_MODE);
         arrows_of(assets, &left[i], &right[i]);
         Test_Check(same_box(left[i], left[0], 0.01f) && same_box(right[i], right[0], 0.01f), "no title moves the arrows");
-        check_presses(MATCH_ROW_MODE, left[i], right[i], true);
+        check_presses(MATCH_ROW_MODE, left[i], right[i]);
     }
     set_match();
 }
@@ -2999,7 +2998,7 @@ static void check_arrows_and_closing(const UI_Assets *assets) {
         Test_Check(UI_ScreenRefresh(TAB_SCREEN) == MOTECH_OK, "the name changes");
         arrows_of(assets, &now_left, &now_right);
         Test_Check(same_box(now_left, left, 0.01f) && same_box(now_right, right, 0.01f), "and the arrows stand still");
-        check_presses(1, now_left, now_right, false);
+        check_presses(1, now_left, now_right);
     }
     k_tab_rows[0].text_key = "=CONTROLLER 1";
     open_page(PAUSE_PANEL_SCREEN);

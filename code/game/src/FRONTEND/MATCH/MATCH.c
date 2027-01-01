@@ -85,8 +85,8 @@ static int leave_mode(void) {
 }
 
 /**
- * Handles one action of the mode page. Left and right turn the mode and its teams. The strap opens the options over the page, and a
- * press anywhere else leads on, as on the page of the warriors before it.
+ * Handles one action of the mode page. Left, right and a press turn the mode and its teams. CONTINUE leads on, and the strap opens the
+ * options over the page.
  * @param action Solved menu action.
  * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for a press on a row the page does not have, or another negative MoTechStatus code.
  */
@@ -102,7 +102,9 @@ static int match_mode(const MwuiAction *action) {
     }
     switch (action->id) {
     case MATCH_ROW_MODE:
+        return Setup_TurnMode(1);
     case MATCH_ROW_SIDES:
+        return Setup_TurnSides();
     case MATCH_ROW_CONTINUE:
         return lead_on(MATCH_SCREEN_MODE, open_maps);
     case MATCH_ROW_STRAP:

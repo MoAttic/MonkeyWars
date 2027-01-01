@@ -14,7 +14,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "input/in_pak_shelf.h"
 #include "motech/status.h"
 #include "qcommon/com_letters.h"
 #include "qcommon/com_seat.h"
@@ -77,8 +76,6 @@ static constexpr float UNDER_ROOM = 984.0f, UNDER_PITCH = 180.0f;
 enum { READY_WIDE_MOST = 4 };
 static const SlotLook k_ready_wide = {249.75f, 15.0f, 96, 24, 620.0f, LIST_LETTERS};
 static const SlotLook k_ready_narrow = {124.875f, 15.0f, 96, 24, 620.0f, LIST_LETTERS};
-/** The middle of the pak names over them. */
-#define NUMBERS_Y 436.0f
 
 /** The nodes of the page. */
 typedef struct PageNodes {
@@ -199,7 +196,6 @@ static MwuiStep *add_row(MwuiKind kind, int row, MwuiCells cells)
     (void)add((MwuiNode){.kind = kind, .id = PlayerSelect_Id(player, row), .bare = 1, .cells = cells, .step = step,
                          .turns_back = turns_back,
                          .bar = PlayerSelect_Focus(player) == PlayerSelect_Id(player, row) ? MWUI_BAR_STANDS : MWUI_BAR_NONE,
-                         .round = row == PLAYER_ROW_CONTINUE || row == PLAYER_ROW_BACK,
                          .disabled = !PlayerSelect_Can(player, row)});
     return step;
 }
@@ -241,12 +237,8 @@ static Light row_light(int row)
 static MwuiStep *add_action(int row, const MwuiNode *button, MwuiNode words)
 {
     const Light light = row_light(row);
-    words.id = 0; /* the page lights its words itself */
     words.disabled = light >= LIGHT_IDLE;
     words.undimmed = light == LIGHT_IDLE;
-    if (light == LIGHT_CURSOR) {
-        words.bank = UI_FONT_STYLE_THIN_WHITE; /* as on every other bar with round ends */
-    }
     (void)add(words);
     return add_row(MWUI_BUTTON, row, button->cells);
 }
@@ -261,7 +253,9 @@ static void add_actions(MwuiStep *above, int above_row)
     const int player = PlayerSelect_Active();
     const bool ready = PlayerSelect_AllReady();
     MwuiNode ways[ACTION_PAIR_NODES];
-    ActionPair_Build(&(const ActionWay){.text_key = "=CONTINUE"}, &(const ActionWay){.text_key = "=GO BACK"}, 0.5f * (float)MWUI_PAGE_COLUMNS, ways);
+    ActionPair_Build(&(const ActionWay){.id = PlayerSelect_Id(player, PLAYER_ROW_CONTINUE), .text_key = "=CONTINUE"},
+                     &(const ActionWay){.id = PlayerSelect_Id(player, PLAYER_ROW_BACK), .text_key = "=GO BACK"},
+                     0.5f * (float)MWUI_PAGE_COLUMNS, ways);
     MwuiStep *on = add_action(PLAYER_ROW_CONTINUE, &ways[ACTION_ON_ROW], ways[ACTION_ON_WORDS]);
     MwuiStep *foot = add_action(PLAYER_ROW_BACK, &ways[ACTION_BACK_ROW], ways[ACTION_BACK_WORDS]);
     if (ready) {
@@ -464,20 +458,6 @@ static void add_slots(const SlotLook *look)
 }
 
 /**
- * Names the Controller Pak a player reads.
- * @param panel The player.
- * @param out Receives the words.
- */
-static void pak_of(const PlayerSelectPanel *panel, char out[PAK_SHOWN_TEXT])
-{
-    const char *path = IN_PakShelfPath(panel->slot);
-    if (path[0] == '\0')
-        Com_Text(out, PAK_SHOWN_TEXT, "%s", "NO CONTROLLER PAK");
-    else
-        Pak_ShownName(path, out);
-}
-
-/**
  * Appends the saved players of a pak on one line, as many as fit whole. Dots stand for the rest.
  * @param panel The player.
  */
@@ -504,21 +484,20 @@ static void add_saved(const PlayerSelectPanel *panel)
         add_line(NOTICE_Y, 1.0f, FACE_SMALL, LIGHT_IDLE, line);
 }
 
-/** Builds the page of a player's turn: whose pak it is, the boxed icon over the square, and the list or the name over the slots of everyone. */
+/** Builds the page of a player's turn: whose turn it is, the boxed icon over the square, and the list or the name over the slots of everyone. */
 static void page_turn(void)
 {
     const PlayerSelectState *state = PlayerSelect_State();
     const PlayerSelectPanel *who = &state->panel[state->turn];
     const bool naming = who->phase == PLAYER_NAMING, alone = state->players == 1;
     const char *notice = notice_of(who);
-    char pak[PAK_SHOWN_TEXT];
     char heading[WORD_BYTES];
-    pak_of(who, pak);
-    const char *own = naming ? "NEW PLAYER ON " : "";
-    if (alone)
-        Com_Text(heading, sizeof heading, "%s%s", own, pak);
+    if (naming)
+        Com_Text(heading, sizeof heading, "%s", "NEW PLAYER");
+    else if (alone)
+        Com_Text(heading, sizeof heading, "%s", "SELECT PLAYER");
     else
-        Com_Text(heading, sizeof heading, "P%d - %s%s", state->turn + 1, own, pak);
+        Com_Text(heading, sizeof heading, "PLAYER %d", state->turn + 1);
     add_icon(naming ? UI_ART_PAK_CREATE : UI_ART_PAK_LOAD, STEEL_MIDDLE, 92.0f, BOXED_WIDE, BOXED_HIGH)->alpha = ALPHA_EMBLEM;
     add_line(STEEL_HEADING, STEEL_HEADING_LETTERS, FACE_SMALL, LIGHT_HEAD, heading);
     if (notice)
@@ -535,18 +514,13 @@ static void page_turn(void)
     add_slots(&under);
 }
 
-/** Builds the page once everyone is ready: the slots with their paks and names in the middle, over the two actions. */
+/** Builds the page once everyone is ready: the slots with their names in the middle, over the two actions. */
 static void page_ready(void)
 {
     const PlayerSelectState *state = PlayerSelect_State();
     const SlotLook *look = state->players > READY_WIDE_MOST ? &k_ready_narrow : &k_ready_wide;
     add_icon(UI_ART_PAK_LOAD, STEEL_MIDDLE, 92.0f, BOXED_WIDE, BOXED_HIGH)->alpha = ALPHA_EMBLEM;
     add_line(STEEL_HEADING, STEEL_HEADING_LETTERS, FACE_SMALL, LIGHT_HEAD, "PLAYERS");
-    for (int player = 0; player < state->players; ++player) {
-        char pak[PAK_SHOWN_TEXT];
-        pak_of(&state->panel[player], pak);
-        (void)add_words(slot_middle(look, player), NUMBERS_Y, 0.5f * (look->pitch - look->gap), 1.0f, FACE_SMALL, LIGHT_HEAD, pak);
-    }
     add_slots(look);
     add_actions(nullptr, PLAYER_ROW_NONE);
 }

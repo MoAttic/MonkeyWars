@@ -283,7 +283,7 @@ static MwuiNode mode_choice(void) {
                                          .cells = GraphicRow_Caption(head, 97.0f, 173.0f, 18.0f)}, MWUI_HOLD_CENTRE);
     if (turns) {
         nodes[count++] = on_glass((MwuiNode){.kind = MWUI_CHOICE, .id = MATCH_ROW_SIDES, .bare = 1, .bar = MWUI_BAR_CURSOR,
-                                             .say = MWUI_SAY_PRESS, .picks = 1, .step = &steps[1], .cells = k_sides_box},
+                                             .step = &steps[1], .cells = k_sides_box},
                                   MWUI_HOLD_CENTRE);
         build_arrows(MATCH_ROW_SIDES, k_sides_box, k_sides_arrow, k_middle, &nodes[count]);
         count += 2;

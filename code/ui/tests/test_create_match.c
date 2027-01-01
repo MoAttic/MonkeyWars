@@ -629,7 +629,7 @@ static float racks_in(float w, float h) {
  */
 static void check_bay_crop(void) {
     static const MwuiCells panels[SELECT_CORNERS] = {{18, 15, 34, 79}, {232, 15, 35, 79}, {18, 128, 34, 79}, {232, 128, 35, 79}};
-    static const MwuiCells racks[SELECT_CORNERS] = {{52, 13, 33, 83}, {199, 13, 33, 83}, {52, 126, 33, 81}, {199, 126, 33, 81}};
+    static const MwuiCells racks[SELECT_CORNERS] = {{52, 13, 33, 82}, {199, 13, 33, 82},{52, 126, 33, 81}, {199, 126, 33, 81}};
     for (size_t s = 0; s < TEST_MATRIX_SIZE_COUNT; s++) {
         const float w = (float)test_matrix_sizes[s].width, h = (float)test_matrix_sizes[s].height;
         for (int i = 0; i < SELECT_CORNERS; i++) {
@@ -663,6 +663,30 @@ static void check_bay_crop(void) {
                        fabsf((picture.x1 - picture.x0) * 3.0f - (picture.y1 - picture.y0) * 4.0f) <= 4.0f &&
                        fabsf(picture.x0 + picture.x1 - w) <= 1.1f && fabsf(picture.y0 + picture.y1 - h) <= 1.1f,
                    "the picture of the items is 4:3 in the middle of the window");
+    }
+}
+
+/**
+ * The plates of the items page cover every rack down to its foot. A row of a rack picture under the last plate shows as a dark
+ * line along the bottom of the covered rack.
+ * @param assets The assets.
+ */
+static void check_bag_racks(const UI_Assets *assets) {
+    static const char *const racks[SELECT_CORNERS] = {UI_ART_RACK_LEFT_UPPER, UI_ART_RACK_RIGHT_UPPER, UI_ART_RACK_LEFT_LOWER,
+                                                         UI_ART_RACK_RIGHT_LOWER};
+    static const char *const plates[SELECT_CORNERS][6] = {UI_ART_PLATES_LEFT_UPPER, UI_ART_PLATES_RIGHT_UPPER,
+                                                          UI_ART_PLATES_LEFT_LOWER, UI_ART_PLATES_RIGHT_LOWER};
+    static const float windows[][2] = {{640.0f, 480.0f}, {1440.0f, 1080.0f}, {1920.0f, 1080.0f}};
+    s_game = (UI_SelectState){0};
+    open_page(UI_SELECT_OWNER_BAG);
+    for (size_t i = 0; i < sizeof windows / sizeof windows[0]; i++) {
+        memset(&s_drawn, 0, sizeof s_drawn);
+        Test_Check(UI_SceneEmit(assets, &k_api, windows[i][0], windows[i][1]) == MOTECH_OK, "the items page draws");
+        for (int corner = 0; corner < SELECT_CORNERS; corner++) {
+            Test_Check(shows(racks[corner]) && shows(plates[corner][5]), "a rack and its last plate are drawn");
+            Test_Check(s_drawn.span[picture_of(racks[corner])].y1 <= s_drawn.span[picture_of(plates[corner][5])].y1 + 0.5f,
+                       "no row of a rack shows under its plates");
+        }
     }
 }
 
@@ -3045,6 +3069,7 @@ int main(int argc, char **argv) {
     check_characters(assets);
     check_paired_bays();
     check_bay_crop();
+    check_bag_racks(assets);
     check_wide_bays(assets);
     check_player_badges(assets);
     check_widescreen(assets);

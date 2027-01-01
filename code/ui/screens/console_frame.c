@@ -122,7 +122,7 @@ int ConsoleFrame_Rack(MwuiNode *out, int count, const int *badge, int badges) {
     static const char *const plates[RACK_SLOTS] = UI_ART_PLATES_LEFT_UPPER;
     static const float edge[RACK_SLOTS + 1] = {13, 27, 40, 53, 67, 81, 95};
 
-    out[count++] = rack_picture(UI_ART_RACK_LEFT_UPPER, (MwuiCells){52, 13, 33, 83});
+    out[count++] = rack_picture(UI_ART_RACK_LEFT_UPPER, (MwuiCells){52, edge[0], 33, edge[RACK_SLOTS] - edge[0]});
     for (int slot = 0; slot < RACK_SLOTS; slot++) {
         const bool item = slot < badges && slot < CONSOLE_FRAME_BADGES;
         const char *key = item ? record_key(badge[slot]) : nullptr;

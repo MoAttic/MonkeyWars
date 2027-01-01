@@ -86,15 +86,16 @@ static const MwuiCells k_dots[SELECT_CORNERS] = {{26, 47, 21, 12}, {241, 47, 21,
 /** The plates the archive has for a rack. */
 enum { RACK_PLATES = 6 };
 /** The rack of each corner: its picture, its box, the plates that cover it and the rows they start and end at. The plates make one column,
- * each as high as its picture, and the slots share the rows of that column. */
+ * each as high as its picture, and the slots share the rows of that column. An upper box ends with its plates, a row short of its
+ * picture: that row would show under a covered rack as a dark line. */
 static const struct {
     const char *art;
     MwuiCells cells;
     const char *plate[RACK_PLATES];
     float edge[RACK_PLATES + 1];
 } k_racks[SELECT_CORNERS] = {
-    {UI_ART_RACK_LEFT_UPPER, {52, 13, 33, 83}, UI_ART_PLATES_LEFT_UPPER, {13, 27, 40, 53, 67, 81, 95}},
-    {UI_ART_RACK_RIGHT_UPPER, {199, 13, 33, 83}, UI_ART_PLATES_RIGHT_UPPER, {13, 27, 40, 53, 67, 81, 95}},
+    {UI_ART_RACK_LEFT_UPPER, {52, 13, 33, 82}, UI_ART_PLATES_LEFT_UPPER, {13, 27, 40, 53, 67, 81, 95}},
+    {UI_ART_RACK_RIGHT_UPPER, {199, 13, 33, 82},UI_ART_PLATES_RIGHT_UPPER, {13, 27, 40, 53, 67, 81, 95}},
     {UI_ART_RACK_LEFT_LOWER, {52, 126, 33, 81}, UI_ART_PLATES_LEFT_LOWER, {126, 140, 155, 167, 181, 195, 208}},
     {UI_ART_RACK_RIGHT_LOWER, {199, 126, 33, 81}, UI_ART_PLATES_RIGHT_LOWER, {126, 140, 155, 167, 181, 195, 208}},
 };

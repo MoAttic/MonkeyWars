@@ -8,7 +8,8 @@
  * is plain with the combiner program, and 7 (lit program) is lit with it. 5 (fxaa) draws only the composite with its edges smoothed. The host picks the smallest
  * body that holds what a draw asks for, so a body never runs a branch the draw cannot take. 6 (flat) is plain for a modulate
  * with no alpha compare, three point filter, fade or soft edge: those parts of the state are constants in it, so a software
- * device steps none of their branches.
+ * device steps none of their branches. 8 (wall) is a baked wall that no light reaches: its texture or its combiner program, its
+ * bake and the tone curve. lit gives the same colour there, and reads a normal and a list of lights that change nothing.
  * RW_KEEPS_ALL 1 builds a body for the draws without an alpha compare, with no discard in it. A tiled GPU can then skip a
  * pixel that a nearer surface hides. The glyph, the edge smoothing and the flat body never drop a pixel.
  * MOTECH_SHADOW_TAPS is how many texels a shadow edge reads: 1, 4 or 9. */
@@ -26,8 +27,8 @@
 #define RW_HAS_GLYPH (RW_VARIANT == 2)
 #define RW_HAS_FXAA (RW_VARIANT == 5)
 #define RW_HAS_SURFACE (RW_VARIANT != 2 && RW_VARIANT != 5)
-#define RW_HAS_LIGHTS (RW_VARIANT == 3 || RW_VARIANT == 7)
-#define RW_HAS_PROGRAM (RW_VARIANT == 4 || RW_VARIANT == 7)
+#define RW_HAS_LIGHTS (RW_VARIANT == 3 || RW_VARIANT == 7 || RW_VARIANT == 8)
+#define RW_HAS_PROGRAM (RW_VARIANT == 4 || RW_VARIANT == 7 || RW_VARIANT == 8)
 /* The parts of the draw state that the body branches on. They are read from the material block, but for a device that makes a
  * program for each state (RW_STATE_FIXED), whose own lines give them as constants. */
 #if !RW_STATE_FIXED
@@ -671,6 +672,14 @@ vec3 lit_surface(int path, vec4 tex, vec3 shaded) {
         color += rim;
     return to_screen(motech_light_bend(color * exposure + beside, surface_ceiling()));
 }
+/* What lit_surface gives a baked wall that no light reaches. */
+vec3 quiet_wall(vec4 tex, vec3 shaded) {
+    vec3 stored = textureLod(bake_light, vertex_color.rg, 0.0).rgb;
+    vec3 around = stored * stored * material.level.z;
+    vec3 albedo = material.combiner.x < 0.5 ? tex.rgb : shaded;
+    albedo = to_linear(mix(albedo, material.tint.rgb, material.tint.a));
+    return to_screen(motech_light_bend(albedo * around * material.level.y, material.rig_ground.w));
+}
 #endif
 #if RW_HAS_PROGRAM
 /* The legacy combiner: per cycle and channel (A - B) * C + D over the selected inputs, clamped. The selectors are the
@@ -785,8 +794,10 @@ void main() {
         }
     }
 #endif
+#if RW_VARIANT == 8
+    shaded.rgb = quiet_wall(tex, shaded.rgb);
+#elif RW_HAS_LIGHTS
     bool rig = false;
-#if RW_HAS_LIGHTS
     rig = abs(material.rig_fog.w) > 0.5;
     bool self_lit = material.rig_fog.w > 1.5;
     if (self_lit ? material.own_diffuse.w > 0.5 : rig || material.light_info.x > 0.5)

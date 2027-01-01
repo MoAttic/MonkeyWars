@@ -22,6 +22,8 @@ typedef enum SysGles3Program {
     SYS_GLES3_LIT_SOLID,
     SYS_GLES3_LIT_COMBINER,
     SYS_GLES3_LIT_COMBINER_SOLID,
+    SYS_GLES3_WALL,
+    SYS_GLES3_WALL_SOLID,
     SYS_GLES3_FLAT,
     SYS_GLES3_PROGRAMS
 } SysGles3Program;
@@ -47,12 +49,14 @@ static inline const char *Sys_Gles3Head(SysGles3Program program) {
         [SYS_GLES3_LIT_SOLID] = SYS_GLES3_VERSION "#define RW_VARIANT 3\n#define RW_KEEPS_ALL 1\n",
         [SYS_GLES3_LIT_COMBINER] = SYS_GLES3_VERSION "#define RW_VARIANT 7\n",
         [SYS_GLES3_LIT_COMBINER_SOLID] = SYS_GLES3_VERSION "#define RW_VARIANT 7\n#define RW_KEEPS_ALL 1\n",
+        [SYS_GLES3_WALL] = SYS_GLES3_VERSION "#define RW_VARIANT 8\n",
+        [SYS_GLES3_WALL_SOLID] = SYS_GLES3_VERSION "#define RW_VARIANT 8\n#define RW_KEEPS_ALL 1\n",
         [SYS_GLES3_FLAT] = SYS_GLES3_VERSION "#define RW_VARIANT 6\n"};
     return heads[program];
 }
 
 /**
- * Picks the program of a draw.
+ * Picks the program of a draw. A wall that no light reaches has one of its own.
  * @param plan Plan of the batch.
  * @param lights The lights of the pass, or NULL when it is not lit.
  * @return The program.
@@ -69,7 +73,10 @@ static inline SysGles3Program Sys_Gles3ProgramOf(const Sys_GpuBatchPlan *plan, c
         [SYS_BODY_LIT_MEDIUM] = {SYS_GLES3_LIT, SYS_GLES3_LIT_SOLID},
         [SYS_BODY_LIT_HIGH] = {SYS_GLES3_LIT, SYS_GLES3_LIT_SOLID},
         [SYS_BODY_FLAT] = {SYS_GLES3_FLAT, SYS_GLES3_FLAT}};
-    return programs[Sys_GpuBodyOf(plan, lights)][Sys_GpuKeepsAll(plan) ? 1 : 0];
+    const bool solid = Sys_GpuKeepsAll(plan);
+    if (plan->quiet)
+        return solid ? SYS_GLES3_WALL_SOLID : SYS_GLES3_WALL;
+    return programs[Sys_GpuBodyOf(plan, lights)][solid ? 1 : 0];
 }
 
 #endif

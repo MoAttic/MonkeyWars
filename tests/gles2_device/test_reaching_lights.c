@@ -3,8 +3,10 @@
  * @module The lights that a lit batch names for its fragment stage (Sys_GpuReachingLights). A light left out must give no pixel
  * of the batch anything, and a level full of lamps must leave a batch only the few around it. It needs no GPU.
  */
-#include "sys/sys_gpu_light.h"
+#include "sys/sys_gpu_reach.h"
 #include "test_check.h"
+
+#include "motech/status.h"
 
 enum { LAMPS = 60, SUNS = 1, ROOM = 40, LEVEL = SUNS + LAMPS, SHOTS = 2, LIGHTS = LEVEL + SHOTS, ROUNDS = 400 };
 
@@ -98,6 +100,9 @@ static void rules(void) {
     Test_Check(!listed(reach(), 5), "a lamp that a wall holds off a body stays out");
     around.share[5] = 1.0f;
     pass.baked = true;
+    static const MoTechShadowTile everywhere = {.world_to_clip = {[0] = 1e-4f, [5] = 1e-4f, [10] = 1e-4f, [14] = 0.5f, [15] = 1},
+                                                .strength = 1};
+    set.tiles = &everywhere;
     rows[room].tile_count = 1.0f;
     const uint32_t wall = reach();
     Test_Check(listed(wall, room) && !listed(wall, room + 1), "a wall reads a lamp of its bake only under a shadow");
@@ -117,6 +122,69 @@ static void rules(void) {
     set.linear = true;
 }
 
+/** A spot that points away from the batch, or whose cone passes beside it, is black there. */
+static void cones(void) {
+    uint64_t left_out = 0;
+    for (int round = 0; round < ROUNDS * 10; ++round) {
+        make_batch();
+        const float way[3] = {pick(-1, 1), pick(-1, 1), pick(-1, 1)};
+        const float length = sqrtf(way[0] * way[0] + way[1] * way[1] + way[2] * way[2]);
+        MoTechLightRow spot = {.inverse_range = 0.0001f, .outer_cosine = pick(0.1f, 0.95f)};
+        for (size_t axis = 0; axis < 3; ++axis) {
+            spot.direction[axis] = way[axis] / length;
+            spot.position[axis] = corners[0].position[axis] + pick(-600, 600);
+        }
+        const Sys_GpuBox box = Sys_GpuBatchBox(&pass, &batch);
+        if (Sys_GpuInCone(&spot, &box))
+            continue;
+        ++left_out;
+        for (int place = 0; place < 20; ++place) {
+            float along = 0, square = 0;
+            for (size_t axis = 0; axis < 3; ++axis) {
+                const float off = pick(box.low[axis], box.high[axis]) - spot.position[axis];
+                along += off * spot.direction[axis];
+                square += off * off;
+            }
+            Test_Check(along <= spot.outer_cosine * sqrtf(square), "a spot left out is black on the batch");
+        }
+    }
+    (void)printf("%llu of %d batches lie beside the cone\n", (unsigned long long)left_out, ROUNDS * 10);
+    Test_Check(left_out > ROUNDS, "a cone leaves batches out");
+}
+
+/** A tile left out shades no place of the batch, by MoTech's own reading of the tile. */
+static void tiles(void) {
+    const MoTechLight lamp = {.type = MOTECH_LIGHT_POINT, .position = {0, 200, 0}, .range = 800, .color = {1, 1, 1},
+                              .intensity = 1000, .source_radius = 5};
+    const MoTechShadowCaster body = {.center = {60, 80, 10}, .radius = 40, .id = 1};
+    const MoTechVec3 eye = {0, 100, 300};
+    const MoTechShadowRequest request = {.lights = &lamp, .casters = &body, .eyes = &eye, .light_count = 1, .caster_count = 1,
+                                         .eye_count = 1,
+                                         .budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256,
+                                                    .tile_count = 1, .tiles_per_caster = 1, .throw_length = 300}};
+    MoTechShadowPlan plan = {0};
+    Test_Check(motech_shadow_plan(&request, &plan) == MOTECH_OK && plan.tile_count == 1, "the lamp has a tile");
+    uint64_t left_out = 0;
+    for (int round = 0; round < ROUNDS * 10; ++round) {
+        Sys_GpuBox box;
+        for (size_t axis = 0; axis < 3; ++axis) {
+            box.low[axis] = pick(-400, 400);
+            box.high[axis] = box.low[axis] + pick(0, 150);
+        }
+        if (Sys_GpuTileMeets(&plan.tiles[0], &box))
+            continue;
+        ++left_out;
+        for (int place = 0; place < 20; ++place) {
+            const MoTechVec3 at = {pick(box.low[0], box.high[0]), pick(box.low[1], box.high[1]), pick(box.low[2], box.high[2])};
+            const MoTechVec3 side = motech_vec3_normalize((MoTechVec3){pick(-1, 1), pick(-1, 1), pick(0.1f, 1)});
+            MoTechVec3 read;
+            Test_Check(!motech_shadow_project(&plan.tiles[0], at, side, &read), "a tile left out shades nothing of the batch");
+        }
+    }
+    (void)printf("%llu of %d boxes lie off the tile\n", (unsigned long long)left_out, ROUNDS * 10);
+    Test_Check(left_out > ROUNDS * 5, "a tile leaves most boxes out");
+}
+
 int main(void) {
     R_PassInit(&pass);
     pass.mesh = (R_Mesh){.vertices = corners, .vertex_count = 3, .indices = order, .index_count = 3};
@@ -130,6 +198,8 @@ int main(void) {
     pass.model[12] = 30.0f;
     make_level();
     nothing_is_lost();
+    cones();
+    tiles();
     rules();
     return EXIT_SUCCESS;
 }

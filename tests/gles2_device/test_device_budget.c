@@ -163,6 +163,21 @@ static unsigned char *draw_frame(const R_LightSet *lights, uint32_t compare) {
     return rgb;
 }
 
+/** A baked wall alone, outside of play. Its picture is freed with Sys_FreeCapture. */
+static unsigned char *draw_wall(const R_LightSet *set) {
+    static const float black[4] = {0, 0, 0, 1};
+    R_CommandList list = {0};
+    R_Pass pass = quad_pass(FLOOR, set, R_ALPHA_COMPARE_NONE);
+    pass.baked = true;
+    R_Begin(&list, black);
+    unsigned char *rgb = nullptr;
+    uint32_t width = 0, height = 0;
+    Test_Check(R_SubmitPass(&list, &pass) && Sys_Render(&list) && Sys_Present(), "the wall is drawn");
+    Test_Check(Sys_CaptureFrameToMemory(&rgb, &width, &height), "the wall reads back");
+    R_Free(&list);
+    return rgb;
+}
+
 int main(void) {
     const Sys_Config config = {.application_id = "rage-device-budget-test", .window_title = "device budget",
                                .width = WIDTH, .height = HEIGHT, .offscreen = true};
@@ -223,6 +238,16 @@ int main(void) {
     Test_Check(memcmp(solid, crowded, (size_t)WIDTH * HEIGHT * 3u) == 0, "lamps out of reach change no pixel");
     Sys_FreeCapture(solid);
     Sys_FreeCapture(crowded);
+    rows[1] = (MoTechLightRow){.inverse_range = 0.001f, .outer_cosine = -2.0f};
+    R_LightSet baked = {.lights = rows + 1, .rig_ceiling = 0.9f, .rig_on = true, .linear = true, .exposure = 1.5f,
+                        .bake_scale = 2.0f, .shadow_quality = R_SHADOW_HIGH};
+    unsigned char *quiet = draw_wall(&baked);
+    baked.light_count = baked.world_light_count = 1;
+    unsigned char *lit = draw_wall(&baked);
+    Test_Check(memcmp(quiet, lit, (size_t)WIDTH * HEIGHT * 3u) == 0, "the wall program draws what the lit one does");
+    Test_Check(quiet[middle * 3u + WIDTH * 3u / 2u] > 40, "the wall is lit by its bake");
+    Sys_FreeCapture(quiet);
+    Sys_FreeCapture(lit);
     Test_Check(Sys_SetMsaa(4), "the device takes four samples");
     in_budget();
     make_meter(4);

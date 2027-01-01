@@ -15,7 +15,8 @@ static const char *const names[SYS_GLES3_PROGRAMS] = {
     [SYS_GLES3_COMBINER] = "combiner", [SYS_GLES3_COMBINER_SOLID] = "combiner_solid",
     [SYS_GLES3_GLYPH] = "glyph",       [SYS_GLES3_FXAA] = "fxaa",         [SYS_GLES3_LIT] = "lit",
     [SYS_GLES3_LIT_SOLID] = "lit_solid", [SYS_GLES3_LIT_COMBINER] = "lit_combiner",
-    [SYS_GLES3_LIT_COMBINER_SOLID] = "lit_combiner_solid", [SYS_GLES3_FLAT] = "flat"};
+    [SYS_GLES3_LIT_COMBINER_SOLID] = "lit_combiner_solid", [SYS_GLES3_WALL] = "wall",
+    [SYS_GLES3_WALL_SOLID] = "wall_solid", [SYS_GLES3_FLAT] = "flat"};
 
 /** The program of a draw with a combiner, an alpha compare and lights of a shadow tier, or none. */
 static SysGles3Program program_of(uint32_t combiner, uint32_t compare, const R_LightSet *lights) {
@@ -43,6 +44,11 @@ static void rules(void) {
     }
     Sys_GpuBatchPlan soft = {.state = {.combiner_mode = R_COMBINER_MODULATE, .soft = 1.0f}};
     Test_Check(Sys_Gles3ProgramOf(&soft, nullptr) == SYS_GLES3_PLAIN_SOLID, "smoke reads the scene depth in the plain program");
+    const R_LightSet level = {.linear = true};
+    Sys_GpuBatchPlan wall = {.state = {.combiner_mode = R_COMBINER_GUEST}, .quiet = true};
+    Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_WALL_SOLID, "a wall that no light reaches");
+    wall.state.alpha_compare = drops;
+    Test_Check(Sys_Gles3ProgramOf(&wall, &level) == SYS_GLES3_WALL, "a grate that no light reaches drops pixels");
     for (int program = 0; program < SYS_GLES3_PROGRAMS; ++program)
         Test_Check(strncmp(Sys_Gles3Head((SysGles3Program)program), SYS_GLES3_VERSION, strlen(SYS_GLES3_VERSION)) == 0,
                    "the version line stands first");

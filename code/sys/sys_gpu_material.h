@@ -12,6 +12,7 @@
 
 #include "sys_gpu_depth.h"
 #include "sys_gpu_light.h"
+#include "sys_gpu_reach.h"
 #include "sys_video_policy.h"
 
 /* The floats of the camera block of triangle.vert. */
@@ -34,6 +35,9 @@ typedef struct Sys_GpuBatchPlan {
     uint32_t sampler_filter; /* of the plan's pipeline: R_FILTER_NEAREST or R_FILTER_LINEAR */
     uint32_t shown_filter;   /* of the image that is bound, which the composite may turn */
     float three_point;
+    bool quiet;                          /* a wall that shows its bake alone (Sys_GpuQuietWall) */
+    uint32_t reaching_count;             /* the lights that can change it, none for a batch that is not lit */
+    float reaching[SYS_REACHING_LIGHTS]; /* their numbers */
 } Sys_GpuBatchPlan;
 
 /**
@@ -54,6 +58,10 @@ static inline Sys_GpuBatchPlan Sys_GpuPlanBatch(const R_Pass *pass, const R_Batc
                                                 : Sys_EffectiveTextureFilter(picture->texture_filter, pass->texture_filter);
     plan.sampler_filter = Sys_SampleFilter(plan.state.sampler.filter, pass_filter, &plan.three_point);
     plan.shown_filter = Sys_DrawFilter(pass->composite && !edge_smoothing, plan.sampler_filter, picture->world_smooth);
+    const R_LightSet *set = pass->lit ? pass->lights : NULL;
+    if (set)
+        plan.reaching_count = Sys_GpuReachingLights(plan.reaching, set, pass, batch);
+    plan.quiet = Sys_GpuQuietWall(set, pass, material, plan.reaching_count);
     return plan;
 }
 
@@ -120,8 +128,8 @@ static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const
     if (!set)
         return;
     Sys_GpuRigUniforms(out, set, pass);
-    const uint32_t reaching = Sys_GpuReachingLights(out + SYS_MATERIAL_REACHING, set, pass, batch);
-    out[SYS_MATERIAL_RIG + 11] = (float)reaching;
+    out[SYS_MATERIAL_RIG + 11] = (float)plan->reaching_count;
+    memcpy(out + SYS_MATERIAL_REACHING, plan->reaching, plan->reaching_count * sizeof *plan->reaching);
     Sys_GpuOwnLightUniforms(out, pass, &pass->mesh.materials[batch->material_index]);
     Sys_GpuBehindUniforms(out, pass->lights, pass);
 }

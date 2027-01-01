@@ -67,7 +67,7 @@ file(MAKE_DIRECTORY "${joined}")
 add_test(NAME gles3_texts COMMAND test_gles3_program texts "${CMAKE_CURRENT_BINARY_DIR}/gles3-texts" "${joined}")
 set_tests_properties(gles3_texts PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_SETUP gles3_texts)
 foreach(shader triangle_vert shadow_vert shadow_frag plain plain_solid combiner combiner_solid glyph fxaa lit lit_solid
-        lit_combiner lit_combiner_solid flat)
+        lit_combiner lit_combiner_solid wall wall_solid flat)
     set(stage frag)
     if(shader MATCHES "_vert$")
         set(stage vert)
@@ -76,7 +76,7 @@ foreach(shader triangle_vert shadow_vert shadow_frag plain plain_solid combiner 
     set_tests_properties(gles3_text_${shader} PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_REQUIRED gles3_texts)
 endforeach()
 # A phone skips hidden pixels only behind a program that cannot drop one, so these hold no discard once their lines are chosen.
-foreach(shader plain_solid combiner_solid lit_solid lit_combiner_solid flat glyph fxaa)
+foreach(shader plain_solid combiner_solid lit_solid lit_combiner_solid wall_solid flat glyph fxaa)
     add_test(NAME gles3_keeps_${shader} COMMAND "${GLSLANG_VALIDATOR}" -E -S frag "${joined}/${shader}.glsl")
     set_tests_properties(gles3_keeps_${shader} PROPERTIES LABELS unit TIMEOUT 10 FIXTURES_REQUIRED gles3_texts
         PASS_REGULAR_EXPRESSION "void main" FAIL_REGULAR_EXPRESSION "discard")

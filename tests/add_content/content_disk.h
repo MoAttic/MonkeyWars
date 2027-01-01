@@ -40,14 +40,19 @@ static inline bool there(const char *rel) {
     return fs->kind(fs->self, under(rel)) != MOTECH_FS_MISSING;
 }
 
+/** Hashes a file piece by piece, since a disc is larger than the memory. */
 static inline MoTechDigest digest_of(const char *path) {
-    const MoTechFs *fs = motech_fs_host();
-    void *data = nullptr;
-    size_t size = 0;
+    static uint8_t piece[1 << 20];
+    MoTechDigestStream stream;
     MoTechDigest digest = {0};
-    Test_Check(fs->read(fs->self, path, DISK_READ_MOST, &data, &size) == MOTECH_OK, path);
-    motech_pack_sha256(data, size, &digest);
-    free(data);
+    FILE *file = fopen(path, "rb");
+    Test_Check(file != nullptr, path);
+    motech_pack_digest_start(&stream);
+    for (size_t held; (held = fread(piece, 1, sizeof piece, file)) > 0;)
+        motech_pack_digest_add(&stream, piece, held);
+    Test_Check(!ferror(file), path);
+    Test_Close(file);
+    motech_pack_digest_end(&stream, &digest);
     return digest;
 }
 

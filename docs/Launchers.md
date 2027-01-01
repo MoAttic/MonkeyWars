@@ -55,7 +55,7 @@ is missing or out of date to `packs/<id>/<id>.rompack`, on the same screen as it
 | `turok3` | Turok 3: Shadow of Oblivion of the USA and Europe |
 | `gtasa` | Grand Theft Auto: San Andreas of the USA, v1.03 and v3.00 |
 
-One image of a game is enough, and a second region or revision of it adds nothing. A cartridge may be a `.z64`, `.v64` or `.n64`, a
+One image of a game is enough, and a second region or revision of it adds nothing. A cartridge may be a dump in any byte order, a
 disc a `.iso`, `.chd`, `.bin` or `.cue`, and either may lie in a `.zip`. Demos and betas are refused with the reason.
 
 To use copies you keep in another folder, set `RAGE_EXTRA_ROM_DIR` to it. MonkeyWars looks there at startup, after the

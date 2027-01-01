@@ -373,7 +373,7 @@ static void another_game_is_known_in_every_form(void) {
 
 /** The list shows the discs of a player, which the endings of the config name. */
 static void the_list_shows_every_form(void) {
-    static const char *const wanted[] = {".z64", ".v64", ".n64", ".iso", ".chd", ".bin", ".cue", ".zip"};
+    static const char *const wanted[] = {".z64", ".v64", INST_ROM_EXT_LE, ".iso", ".chd", ".bin", ".cue", ".zip"};
     open_installer();
     const MoTechInstallerConfig *config = inst_content_config(s_content);
     for (size_t i = 0; i < sizeof wanted / sizeof wanted[0]; ++i) {

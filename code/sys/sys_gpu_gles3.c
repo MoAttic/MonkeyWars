@@ -336,66 +336,6 @@ static bool make_mesh_program(SysGles3Program program) {
     return true;
 }
 
-#if MOTECH_PROFILE
-/* The GPU time of a picture, which only a profile build asks for. The MoTech device times its own show. */
-enum { TIMER_SLOTS = 4, TIME_ELAPSED = 0x88BF, GPU_DISJOINT = 0x8FBB };
-typedef void(GL_APIENTRY *ReadTime)(GLuint query, GLenum what, GLuint64 *ns);
-static struct {
-    ReadTime read; /* NULL on a driver without the timer */
-    GLuint queries[TIMER_SLOTS];
-    bool waits[TIMER_SLOTS];
-    unsigned slot;
-} timer;
-
-/** Finds the timer of the driver. */
-static void timer_open(void) {
-    timer = (typeof(timer)){0};
-    if (!SDL_GL_ExtensionSupported("GL_EXT_disjoint_timer_query"))
-        return;
-    timer.read = (ReadTime)SDL_GL_GetProcAddress("glGetQueryObjectui64vEXT");
-    if (timer.read)
-        glGenQueries(TIMER_SLOTS, timer.queries);
-}
-
-/** Deletes the queries of the timer. */
-static void timer_close(void) { glDeleteQueries(TIMER_SLOTS, timer.queries); }
-
-/** Hands on every time that the driver has ready and starts the time of this picture. It never waits for the GPU. */
-static void timer_begin(void) {
-    if (!timer.read)
-        return;
-    GLint disjoint = 0;
-    glGetIntegerv(GPU_DISJOINT, &disjoint);
-    for (unsigned i = 0; i < TIMER_SLOTS; ++i) {
-        GLuint ready = 0;
-        if (timer.waits[i])
-            glGetQueryObjectuiv(timer.queries[i], GL_QUERY_RESULT_AVAILABLE, &ready);
-        if (!ready)
-            continue;
-        GLuint64 ns = 0;
-        timer.read(timer.queries[i], GL_QUERY_RESULT, &ns);
-        timer.waits[i] = false;
-        if (!disjoint)
-            MOTECH_PROFILE_GPU_TIME(ns);
-    }
-    glBeginQuery(TIME_ELAPSED, timer.queries[timer.slot]);
-}
-
-/** Ends the time of this picture. */
-static void timer_end(void) {
-    if (!timer.read)
-        return;
-    glEndQuery(TIME_ELAPSED);
-    timer.waits[timer.slot] = true;
-    timer.slot = (timer.slot + 1) % TIMER_SLOTS;
-}
-#else
-static void timer_open(void) {}
-static void timer_close(void) {}
-static void timer_begin(void) {}
-static void timer_end(void) {}
-#endif
-
 /**
  * Makes the programs, the buffers and the samplers.
  *
@@ -421,7 +361,6 @@ static bool es3_open(void) {
         return false;
     glUseProgram(gl.shadow_program);
     glUniform1i(glGetUniformLocation(gl.shadow_program, "color_texture"), UNIT_COLOR);
-    timer_open();
     glGenFramebuffers(1, &gl.shadow_fbo);
     glGenVertexArrays(1, &gl.vao);
     glGenBuffers(STREAM_COUNT, gl.streams);
@@ -952,14 +891,14 @@ static bool fit_world(const R_CommandList *commands) {
 }
 
 /**
- * Draws the passes of a frame.
+ * Draws a frame into the target.
  *
  * @param commands The frame, with at least one pass.
  * @param picture The picture.
  * @param textures The texture set.
  * @return True when drawn.
  */
-static bool draw_passes(const R_CommandList *commands, const Sys_GpuPicture *picture, SysGlTextures *textures) {
+static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *picture, SysGlTextures *textures) {
     size_t composite_at = 0;
     const R_LightSet *set = NULL;
     if (!Sys_GlCompositeAt(commands, &composite_at))
@@ -1001,22 +940,9 @@ static bool draw_passes(const R_CommandList *commands, const Sys_GpuPicture *pic
 }
 
 /**
- * Draws a frame into the target. A profile build times it on the GPU.
- *
- * @param commands The frame, with at least one pass.
- * @param picture The picture.
- * @param textures The texture set.
- * @return True when drawn.
- */
-static bool es3_draw(const R_CommandList *commands, const Sys_GpuPicture *picture, SysGlTextures *textures) {
-    timer_begin();
-    const bool drawn = draw_passes(commands, picture, textures);
-    timer_end();
-    return drawn;
-}
-
-/**
- * Shows the target in the window through the MoTech device, which clears the window, draws and swaps. The device is called with
+ * Shows the target in the window through the MoTech device, which clears the window, draws and swaps. A profile build takes the
+ * GPU time of the picture from that device: a tiled GPU does the work of the whole frame behind its timer, and a second timer
+ * around the draw counted every frame twice. The device is called with
  * culling off and no sampler on the units it reads. It changes the program, the vertex array, the images and the tests, and a
  * draw of this version sets every one of those again.
  *
@@ -1121,7 +1047,6 @@ static void es3_close(void) {
     glDeleteVertexArrays(1, &gl.vao);
     for (size_t program = 0; program < SYS_GLES3_PROGRAMS; ++program)
         glDeleteProgram(gl.programs[program]);
-    timer_close();
     glDeleteProgram(gl.shadow_program);
     glDeleteTextures(3, (const GLuint[3]){gl.lights.name, gl.tiles.name, gl.shadow_atlas});
     glDeleteFramebuffers(1, &gl.shadow_fbo);

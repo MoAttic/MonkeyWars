@@ -34,8 +34,8 @@ do_connect() {
   mkdir -p "$root"; echo "$1" > "$serial_file"
 }
 
-# profile: starts the game, lets it run, ends it the way a player swipes it away so that it writes its totals, pulls the run
-# and judges it. The line of name=value pairs is the point of the chart.
+# profile: starts the game, lets it run, ends it so that it writes its totals, pulls the run and judges it. Android gives a
+# closing game a second, less than a few slow frames take, so the game goes to the back first and has nothing left to draw. The line of name=value pairs is the point of the chart.
 app=org.monkeywars.game
 runs=/sdcard/Android/data/$app/files/profile
 do_profile() {
@@ -47,6 +47,8 @@ do_profile() {
   sleep "$1"
   task=$(adb_run shell am stack list | tr -d '\r' | sed -n "s|.*taskId=\([0-9]*\): $app/.*|\1|p" | head -n 1)
   [ -n "$task" ] || die "profile: $app is not running any more, see its crash report" 3
+  adb_run shell input keyevent KEYCODE_HOME
+  sleep 2
   adb_run shell am stack remove "$task"
   sleep 3
   adb_run pull "$runs/." "$OUT/profile"

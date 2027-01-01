@@ -154,7 +154,7 @@ static void cones(void) {
 
 /** A tile left out shades no place of the batch, by MoTech's own reading of the tile. */
 static void tiles(void) {
-    const MoTechLight lamp = {.type = MOTECH_LIGHT_POINT, .position = {0, 200, 0}, .range = 800, .color = {1, 1, 1},
+    const MoTechLight lamp = {.type = MOTECH_LIGHT_POINT, .position = {0, 200, 0}, .attenuation = {.quadratic = 1, .range = 800}, .color = {1, 1, 1},
                               .intensity = 1000, .source_radius = 5};
     const MoTechShadowCaster body = {.center = {60, 80, 10}, .radius = 40, .id = 1};
     const MoTechVec3 eye = {0, 100, 300};

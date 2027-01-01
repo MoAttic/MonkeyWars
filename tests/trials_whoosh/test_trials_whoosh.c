@@ -733,10 +733,11 @@ static void run_map(void) {
     g_ticked = 0;
     check(TrialMap_Step(MENU_STEP) == MOTECH_OK && g_ticked == 0, "a map that stands draws nothing anew");
 
-    /* Up with no room that way peeks and down goes to the steel bar. The camera stays between the ground and the fog. */
+    /* Up with no room that way peeks, and right and down go to the list in the drawer. The camera stays between the ground and the fog. */
     const MwuiNode *row = room_row(pages, 0);
-    check(row && row->step->up == TRIALS_ID_PEEK_UP && row->step->down == TRIALS_ID_LOADOUT && row->step->left == 0,
-          "a step up past the last open room peeks, and one down leaves the map for its buttons");
+    check(row && row->step->up == TRIALS_ID_PEEK_UP && row->step->down == TRIALS_ID_INVENTORY && row->step->right == TRIALS_ID_INVENTORY &&
+              row->step->left == 0,
+          "a step up past the last open room peeks, and one down or right leaves the map for the list");
     TrialMap_Peek(-1);
     check(TrialMap_Step(MENU_STEP) == MOTECH_OK && g_ticked == 0, "nothing lies under the ground");
 
@@ -864,7 +865,7 @@ static void tree_options(void) {
         ConsoleFrame_Set(nullptr);
         g_gameSettings.controllerMode = (u8)modes[i];
         check(act(10, MWUI_ACT_ACTIVATE, TRIALS_ID_OPTIONS, 0) == MOTECH_OK && frame->up && frame->narrow &&
-                  frame->fighters == (modes[i] == 2 ? 2 : 1) && UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK,
+                  frame->wide == (modes[i] == PLAY_MODE_TRIALS_GRAPH) && frame->fighters == (modes[i] == 2 ? 2 : 1) && UI_ScreenClose(TRIALS_NEXT_OPTIONS) == MOTECH_OK,
               "and so do those over the other maps, for two and for a run of one");
     }
     g_gameSettings.controllerMode = 1;

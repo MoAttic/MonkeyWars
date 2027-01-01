@@ -3,6 +3,7 @@
  * jump. Awards fill the last row beside the medals and stand in columns of their own after them. They come from behind the right
  * steel and go back there, and every badge turns once with them. */
 #include <math.h>
+#include <string.h>
 
 #include "test_check.h"
 #include "ui/screens/award_slots.h"
@@ -133,7 +134,7 @@ static int draw_one(void *user, int item, MwuiCells at, MwuiNode *out) {
 
 /** The nodes: one button for each badge in view, each once, and the four ways off a badge with no area. */
 static void nodes(void) {
-    static const BadgeGridLook look = {.y = 20, .pitch_x = 30, .pitch_y = 20, .side = 19, .glow = 3, .rows = 9};
+    static const BadgeGridLook look = {.y = 20, .pitch_x = 30, .pitch_y = 20, .side = 19, .glow = 24, .rows = 9};
     static const BadgeGridIds ids = {.first = 1000, .left = 6, .right = 7, .up = 8, .down = 9};
     static BadgeGrid grid;
     AwardSlots_FillAll(&grid, 16);
@@ -147,7 +148,15 @@ static void nodes(void) {
     for (int i = 0; i < page.child_count; i++) {
         const MwuiNode *node = &page.children[i];
         lines += node->gold;
-        lights += node->glow > 0.0f && node->lights == MWUI_LIGHTS_ALWAYS && node->cells.w == look.side && page.children[i + 1].cells.x == node->cells.x;
+        const bool round = node->kind == MWUI_IMAGE && node->text_key != nullptr && strcmp(node->text_key, "shade/glow/round") == 0;
+        const MwuiCells light = node->cells;
+        if (round) {
+            const MwuiCells badge = page.children[i + 1].cells;
+            Test_Check(light.w == look.glow && light.h == look.glow && node->cut == 1 && node->lights == MWUI_LIGHTS_ALWAYS, "the light has the side the page gives it");
+            Test_Check(light.x + 0.5f * light.w == badge.x + 0.5f * badge.w && light.y + 0.5f * light.h == badge.y + 0.5f * badge.h, "and one middle with its badge");
+        }
+        lights += round;
+        Test_Check(!(node->glow > 0.0f), "no light is a box with corners");
         drawn += node->kind == MWUI_FILL && !(node->glow > 0.0f);
         Test_Check(node->kind != MWUI_FILL || node->cut == 1, "a grid that scrolls is cut at the edges of the page");
         if (node->kind == MWUI_BUTTON && node->id >= 1000) {
@@ -163,7 +172,7 @@ static void nodes(void) {
         badges += seen[i];
     }
     Test_Check(badges == 6 * 9 && ways == 4, "six columns are in view while the grid slides");
-    Test_Check(lights == 1 && lines == 0, "the badge under the cursor has a soft light behind it and no line round it");
+    Test_Check(lights == 1 && lines == 0, "the badge under the cursor has a round light behind it and no line round it");
     Test_Check(drawn > badges && drawn <= badges + 2 * 9, "the next column on each side is drawn and has no buttons");
     Test_Check(page.child_count < BADGE_GRID_NODES, "the nodes have room");
 

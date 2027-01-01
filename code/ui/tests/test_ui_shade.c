@@ -172,6 +172,27 @@ static void check_glow(void) {
     free(made);
 }
 
+/** The round glow is whole up to the edge of what lies over it, clears from there to its own edge and is the same all round: two texels as far
+ * from the middle are as light, so it has no side and no corner. */
+static void check_round_glow(void) {
+    uint8_t *made = nullptr;
+    uint32_t w = 0, h = 0;
+    Test_Check(UI_ShadeCompose(UI_SHADE_GLOW_ROUND, &made, &w, &h) == MOTECH_OK && w == (uint32_t)UI_SHADE_ROUND_SIDE && h == w, "the round glow is a square picture");
+    const float half = 0.5f * (float)w;
+    for (uint32_t i = 0; i < w * h; i++) {
+        const uint8_t *texel = made + 4 * (size_t)i;
+        const float way = hypotf((float)(i % w) + 0.5f - half, (float)(i / w) + 0.5f - half) / half;
+        Test_Check(texel[0] == 255 && texel[1] == 176 && texel[2] == 48, "every texel is the yellow of a lit arrow");
+        Test_Check(way < 1.0f || texel[3] == 0, "its corners are clear");
+        Test_Check(way > UI_SHADE_ROUND_WHOLE || (texel[3] > 150 && texel[3] < 165), "it is whole under the picture");
+        for (uint32_t other = i; other < w * h; other += 97) {
+            const float next = hypotf((float)(other % w) + 0.5f - half, (float)(other / w) + 0.5f - half) / half;
+            Test_Check(way <= next ? texel[3] >= made[4 * (size_t)other + 3] : texel[3] <= made[4 * (size_t)other + 3], "and goes by the way from the middle alone");
+        }
+    }
+    free(made);
+}
+
 /**
  * Runs the checks of the shades.
  * @return 0 when every check passed.
@@ -183,5 +204,6 @@ int main(void) {
     check_narrow_tab();
     check_portrait_tile();
     check_glow();
+    check_round_glow();
     return 0;
 }

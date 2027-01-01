@@ -383,6 +383,7 @@ int TrialsFlow_Level(void) {
     return g_trialCatalogue.selection;
 }
 static bool s_lower_bay; /* the camera shows in a box of the lower half of the picture, beside its right side */
+static bool s_upper_bay; /* or in one of the upper half */
 
 void Cinema_SetLoopMode(int loopMode) {
     s_loop = loopMode;
@@ -401,6 +402,7 @@ void Cinema_SetViewport(int width, int height, int left, int top) {
     s_view_left = left;
     s_lower_bay = width > 0 && height > 0 && left >= 0 && left + width < g_hudReferenceViewportWidth &&
                   top > g_hudReferenceViewportHeight / 2 && top + height <= g_hudReferenceViewportHeight;
+    s_upper_bay = width > 0 && height > 0 && left >= 0 && left + width < g_hudReferenceViewportWidth && top >= 0 && top + height < g_hudReferenceViewportHeight / 2;
 }
 
 void Cinema_ResetViewport(void) {
@@ -900,9 +902,12 @@ static void check_map_views(void) {
             s_top = pages[p];
             s_upper = s_lower = (BayFighter){};
             Test_Check(arenas_in(p == 0 ? 30 : 1) == (p == 0), "a map asks for its arena once and its pages keep it");
+            const bool run = maps[m].mode == PLAY_MODE_TRIALS_GRAPH;
             Test_Check(UI_SelectStateGet()->narrow_bays, "the bays are narrow on every page of a map");
+            Test_Check(UI_SelectStateGet()->wide_bays == run, "and the fighters of The Netherscape fill their windows on all of them");
             Test_Check(s_upper.model != nullptr && (s_lower.model != nullptr) == pair, "the lower bay has a fighter for two alone");
-            Test_Check(s_lower_bay && cells_wide(66.0f) && in_drawer() == drawer, "the arena is in the drawer over a map, or it fills the lower bay");
+            Test_Check((run && drawer ? s_upper_bay : s_lower_bay) && cells_wide(66.0f) && in_drawer() == drawer,
+                       "the arena is in the drawer over a map, at its top in The Netherscape, or it fills the lower bay");
         }
     }
     memset(g_gameSettings.playerSettings, 0, 2 * sizeof g_gameSettings.playerSettings[0]);
@@ -920,7 +925,7 @@ static void check_career(void) {
     s_upper = s_lower = (BayFighter){};
     s_top = HONORS_OWNER_CAREER;
     Test_Check(arenas_in(30) == 0 && s_resets == 1, "the page opens a scene for the camera and asks for no arena");
-    Test_Check(s_upper.model != nullptr && s_lower.model == nullptr && s_upper.pack == 0 && !UI_SelectStateGet()->narrow_bays,
+    Test_Check(s_upper.model != nullptr && s_lower.model == nullptr && s_upper.pack == 0 && !UI_SelectStateGet()->narrow_bays && !UI_SelectStateGet()->wide_bays,
                "one fighter stands in it");
     s_career_fighter = PACK_CHARACTER_FIRST;
     Test_Check(arenas_in(2) == 0 && s_upper.model != nullptr && s_upper.pack == PACK_CHARACTER_FIRST && s_resets == 1,

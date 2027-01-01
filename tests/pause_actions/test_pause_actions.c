@@ -627,11 +627,11 @@ static void the_trial_notice_holds_the_loadout(void) {
     g_gameSettings.playerSettings[0].enabled = 1;
     s_second_player = 0;
     G_PauseSnapshot(&view);
-    Test_Check(view.fighters == 2 && view.narrow && view.loadout[0].badges == 1 && view.loadout[1].badges == 1,
+    Test_Check(view.fighters == 2 && view.narrow && !view.wide && view.loadout[0].badges == 1 && view.loadout[1].badges == 1,
                "a two player trial has a rack for each fighter, in narrow bays");
     g_gameSettings.controllerMode = PLAY_MODE_TRIALS_GRAPH;
     G_PauseSnapshot(&view);
-    Test_Check(view.fighters == 1 && view.narrow, "a run for one has the narrow bays of its map");
+    Test_Check(view.fighters == 1 && view.narrow && view.wide, "a run for one has the wide fighter of its map in a console that keeps its width");
     s_notice_kind = PAUSE_NOTICE_ARENA;
     G_PauseSnapshot(&view);
     Test_Check(!view.narrow, "a match set up by hand has none");

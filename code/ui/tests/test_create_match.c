@@ -88,6 +88,8 @@ static struct {
     MoTechViewport viewport; /* what the renderer clips to, empty for the whole target */
     MwuiRect words;          /* the box around every letter whose middle lies in s_words_in */
     int letters;             /* how many they are */
+    int white;               /* how many of them are drawn white and whole */
+    int warm;                /* the quads of the warm steel of a strap */
     int banked;              /* how many of them come from another bank than the first */
 } s_drawn;
 static MwuiRect s_words_in;
@@ -106,6 +108,9 @@ static const uint8_t *s_square; /* the pixels of an empty square of character se
 static const uint8_t *s_panel[PANEL_PICTURES]; /* the pixels of the pictures of the glass panel */
 static uint8_t s_pictures[RECORDS][PICTURE * PICTURE * 4];
 static uint8_t s_icons[PORTRAITS][PICTURE * PICTURE * 4];
+static uint8_t s_warm[PICTURE * PICTURE * 4]; /* the pixels of the warm steel of both straps */
+static int s_flat;                            /* the flat bars and lights of a row in the last draw */
+static const uint8_t *s_flat_px[2];           /* the pixels of their two skins */
 static uint8_t s_font[(UI_FONT_COLUMNS * GLYPH_CELL) * (UI_FONT_ROWS * GLYPH_CELL) * 4];
 static const UI_Font *s_menu_font; /* the font of the assets, over copies of s_font */
 static UI_SelectState s_game;
@@ -207,6 +212,7 @@ static void keep_letter(const MoTechQuad *quad) {
         cover(&s_drawn.words, quad);
         s_drawn.letters++;
         s_drawn.banked += quad->image != s_menu_font->banks[0];
+        s_drawn.white += quad->color.r == 255 && quad->color.g == 255 && quad->color.b == 255 && quad->color.a == 255;
     }
 }
 
@@ -267,6 +273,8 @@ static int r_quad(void *self, const MoTechQuad *quad) {
         return MOTECH_OK;
     }
     s_drawn.glyphs += glyph;
+    s_drawn.warm += quad->image->rgba == s_warm;
+    s_flat += quad->image->rgba == s_flat_px[0] || quad->image->rgba == s_flat_px[1];
     if (glyph)
         keep_letter(quad);
     if (quad->image->rgba == s_rock)
@@ -305,7 +313,10 @@ static int r_quad(void *self, const MoTechQuad *quad) {
     return MOTECH_OK;
 }
 static int r_slice(void *self, const MoTech9Slice *slice) {
-    (void)self, (void)slice;
+    (void)self;
+    for (int i = 0; i < PANEL_PICTURES; i++)
+        s_drawn.panel[i] += slice->image->rgba == s_panel[i];
+    s_flat += slice->image->rgba == s_flat_px[0] || slice->image->rgba == s_flat_px[1];
     return MOTECH_OK;
 }
 static int r_mesh(void *self, const MoTechMesh *mesh) {
@@ -378,6 +389,12 @@ static UI_Assets *fixture_assets(void) {
     Test_Check(UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_LEFT, &pictures[PLAIN_LEFT]) == MOTECH_OK &&
                    UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_RIGHT, &pictures[PLAIN_LEFT + 1]) == MOTECH_OK,
                "and the consoles with no strap");
+    static MoTechImage warm;
+    warm = (MoTechImage){PICTURE, PICTURE, s_warm};
+    Test_Check(UI_AssetsAddImage(assets, "warm/0003", &warm) == MOTECH_OK && UI_AssetsAddImage(assets, "warm/0002", &warm) == MOTECH_OK,
+               "and the warm steel of their straps");
+    s_flat_px[0] = UI_AssetsSkin(assets, MWUI_SKIN_FOCUS_BAR)->rgba;
+    s_flat_px[1] = UI_AssetsSkin(assets, MWUI_SKIN_BUTTON_FOCUS)->rgba;
     /* The inks of the select pages are the shapes of pictures, so each counts as the picture it is cut from. */
     static const int inks[] = {47, 95, 96, 97, 98, 99, 178};
     for (size_t i = 0; i < sizeof inks / sizeof inks[0]; i++) {
@@ -2396,6 +2413,34 @@ static void check_mode_arrows(const UI_Assets *assets) {
     set_match();
 }
 
+/** CONTINUE has a bar with round ends and white words under the cursor, GO BACK the same in its turn, and the strap warms up. None of them has the
+ * flat bar of a row in a menu. */
+static void check_actions(const UI_Assets *assets) {
+    enum { BAR_LIT = 3 }; /* its place among the keys of the panel */
+    static const struct {
+        MwuiInput way;
+        int row, bars, warm;
+    } steps[] = {{MWUI_IN_DOWN, MATCH_ROW_CONTINUE, 1, 0}, {MWUI_IN_DOWN, MATCH_ROW_BACK, 1, 0}, {MWUI_IN_UP, MATCH_ROW_CONTINUE, 1, 0},
+                 {MWUI_IN_LEFT, MATCH_ROW_STRAP, 0, 1}};
+    set_match();
+    Match_StateGet()->mode.fixed = true;
+    open_page(MATCH_SCREEN_MODE);
+    for (size_t i = 0; i < sizeof steps / sizeof steps[0]; i++) {
+        UI_SceneRow row;
+        Test_Check(UI_ScreenInput(steps[i].way, 0, 0.0f, 0.0f) == MOTECH_OK && UI_SceneFocus(UI_LAYER_MENU) == steps[i].row, "the way off the page");
+        show_at(assets, 1920.0f, 1080.0f);
+        Test_Check(row_of(steps[i].row, &row), "the row is listed");
+        s_words_in = (MwuiRect){row.x0 * 1920.0f, row.y0 * 1080.0f, row.x1 * 1920.0f, row.y1 * 1080.0f};
+        s_flat = 0;
+        show_at(assets, 1920.0f, 1080.0f);
+        Test_Check(s_flat == 0, "no flat bar lies over steel or behind gold words");
+        Test_Check(s_drawn.panel[BAR_LIT] == steps[i].bars && s_drawn.warm == steps[i].warm, "a bar with round ends, or the warm steel of the strap");
+        Test_Check(s_drawn.letters > 0 && (steps[i].bars == 0 || s_drawn.white == s_drawn.letters), "with white words on the bar");
+    }
+    s_words_in = (MwuiRect){0};
+    set_match();
+}
+
 /** Checks that the options page has these rows in their order, each one the cursor takes, and no other setting. */
 static void check_option_rows(const int *rows, int count) {
     static const int all[] = {MATCH_ROW_MODE, MATCH_ROW_LIMIT + MATCH_LIMIT_FRAG, MATCH_ROW_LIMIT + MATCH_LIMIT_TIME,
@@ -3020,6 +3065,7 @@ int main(int argc, char **argv) {
     check_widescreen(assets);
     check_arenas(assets);
     check_mode_arrows(assets);
+    check_actions(assets);
     check_mode_options(assets);
     check_options(assets);
     check_steel(assets);

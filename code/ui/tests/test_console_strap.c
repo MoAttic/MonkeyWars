@@ -68,9 +68,13 @@ static void check_on(void) {
         MwuiBox boxes[8];
         const int count = mwui_layout(&root, mwui_theme_shared(), (MwuiRect){0, 0, window[0], window[1]}, 1.0f, boxes, 8);
         MwuiRect words, cap;
-        Test_Check(count == 5 && box_of_key(boxes, count, "=ABCDEFGHIJKL", &words) && box_of_key(boxes, count, PAGE_STRAP_CAP_KEY, &cap), "the strap solves");
+        Test_Check(count == 6 && box_of_key(boxes, count, "=ABCDEFGHIJKL", &words) && box_of_key(boxes, count, PAGE_STRAP_CAP_KEY, &cap), "the strap solves");
         Test_Check(side == CONSOLE_SIDE_LEFT ? words.x1 <= cap.x0 : words.x0 >= cap.x1, "the words have a room of their own beside the socket");
         Test_Check(page.node[0].fits == 1 && page.node[2].id == 9 && page.node[2].seat == 2 && page.node[2].strap == 1, "they shrink to it, and the press answers");
+        const MwuiNode *warm = &page.node[3];
+        Test_Check(page.node[2].bar == MWUI_BAR_PAGE && warm->id == 9 && warm->lights == MWUI_LIGHTS_CHOSEN && warm->kind == MWUI_IMAGE &&
+                       strcmp(warm->text_key, side == CONSOLE_SIDE_LEFT ? UI_ART_CONSOLE_WARM_LEFT : UI_ART_CONSOLE_WARM_RIGHT) == 0,
+                   "its own steel warms up while it is chosen, with no bar over it");
     }
 }
 
@@ -138,6 +142,39 @@ static void check_plain(void) {
     Test_Check(memcmp(small, kept, sizeof small) == 0, "a picture of another size stays as it is");
 }
 
+/** Only the steel of the strap warms up: the plate, the gold line over it and the shadow under it stay clear. It gets warmer toward the socket,
+ * keeps the grain of the steel, and the two consoles are mirrors of each other. */
+static void check_heat(void) {
+    static uint8_t plates[CONSOLE_SIDES][4 * TEXELS];
+    for (int side = 0; side < CONSOLE_SIDES; side++) {
+        for (int i = 0; i < TEXELS; i++) {
+            const int x = side == 1 ? WIDE - 1 - i % WIDE : i % WIDE, grey = STEEL / 2 + (x + i / WIDE) % 3;
+            const uint8_t steel[4] = {(uint8_t)grey, (uint8_t)grey, (uint8_t)grey, 255};
+            memcpy(plates[side] + 4 * (size_t)i, steel, sizeof steel);
+        }
+        ConsoleStrap_Heat(plates[side], WIDE, HIGH, (ConsoleSide)side);
+    }
+    for (int i = 0; i < TEXELS; i++) {
+        const int x = i % WIDE, y = i / WIDE;
+        const uint8_t *left = plates[0] + 4 * (size_t)i, *right = plates[1] + 4 * (size_t)(y * WIDE + WIDE - 1 - x);
+        const bool strap = y >= TOP && y < FOOT && x >= FIRST && x < SOCKET_END;
+        Test_Check(memcmp(left, right, 4) == 0, "the right console is the mirror of the left one");
+        Test_Check(strap || left[3] == 0, "nothing but the strap warms up");
+        Test_Check(left[0] > left[1] && left[1] > left[2], "and its steel turns to amber");
+    }
+    static const int along[] = {14, 24, 34, 44, 54};
+    for (size_t i = 1; i < sizeof along / sizeof along[0]; i++) {
+        const uint8_t *row = plates[0] + 4 * (size_t)(109 * WIDE);
+        Test_Check(row[4 * along[i] + 3] > row[4 * along[i - 1] + 3], "warmer toward the socket");
+    }
+    const uint8_t *socket = plates[0] + 4 * (size_t)(104 * WIDE + 67), *corner = plates[0] + 4 * (size_t)(103 * WIDE + 61);
+    Test_Check(socket[3] > 185 && socket[3] < 196 && corner[3] == 0, "where it is round and whole");
+    uint8_t small[4 * 4] = {1, 2, 3, 4, 5, 6, 7, 8};
+    const uint8_t kept[4 * 4] = {1, 2, 3, 4, 5, 6, 7, 8};
+    ConsoleStrap_Heat(small, 2, 2, CONSOLE_SIDE_LEFT);
+    Test_Check(memcmp(small, kept, sizeof small) == 0, "a picture of another size stays as it is");
+}
+
 /** A picture that shows in some columns alone is cut to them, and one outside of them has no width. */
 static void check_seen(void) {
     static const MwuiNode children[] = {
@@ -173,6 +210,7 @@ int main(void) {
     check_refusals();
     check_press();
     check_plain();
+    check_heat();
     check_seen();
     return 0;
 }

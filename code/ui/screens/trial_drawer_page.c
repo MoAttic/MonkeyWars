@@ -252,7 +252,7 @@ static void build_list(int room, MwuiNode out[LIST_ROWS]) {
         steps[i] = (MwuiStep){.left = room, .up = i > 0 ? k_list[i - 1].id : room, .down = i + 1 < LIST_ROWS ? k_list[i + 1].id : 0};
         out[i] = (MwuiNode){.kind = MWUI_BUTTON, .id = k_list[i].id, .text_key = words_show() ? k_list[i].words : nullptr, .bare = 1, .thin = 1,
                             .bar = MWUI_BAR_CURSOR, .round = 1, .bank = UI_FONT_STYLE_THIN_GOLD, .align = MWUI_ALIGN_CENTRE,
-                            .letters = LIST_LARGE, .press = MWUI_PRESS_KEEPS, .step = &steps[i], .disabled = !TrialDrawer_IsOut(),
+                            .letters = LIST_LARGE, .say = MWUI_SAY_STRAP, .press = MWUI_PRESS_KEEPS, .step = &steps[i], .disabled = !TrialDrawer_IsOut(),
                             .undimmed = 1, .cells = at};
     }
 }

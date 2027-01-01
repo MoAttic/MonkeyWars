@@ -31,7 +31,8 @@ static const struct {
 } k_squares[] = {{MATCH_VIEW_ARENA, 18, 128, 66, 79, false, false},
                  {TRIALS_ID_VIEW_LOWER, 18, 128, 66, 79, true, false},
                  {PAUSE_VIEW_NOTICE_ARENA, 18, 128, 66, 79, true, false},
-                 {TRIALS_ID_VIEW_DRAWER, 200, 128, 66, 79, false, true}};
+                 {TRIALS_ID_VIEW_DRAWER, 200, 128, 66, 79, false, true},
+                 {TRIALS_ID_VIEW_PREVIEW, 200, 15, 66, 44, false, true}};
 enum { SQUARES = sizeof k_squares / sizeof k_squares[0] };
 
 /** Tells whether two boxes are the same to a part of a pixel. */
@@ -159,7 +160,7 @@ static void check_bay_edges(void) {
         MwuiNode racks[2 * CONSOLE_RACK_NODES], pages[CONSOLE_FRAME_PAGES + 1];
         const int badge[CONSOLE_FRAME_BADGES] = {0};
         const int count = ConsoleFrame_Rack(racks, ConsoleFrame_Rack(racks, 0, false, badge, 0), true, badge, 0);
-        ConsoleFrame_Console(pages);
+        ConsoleFrame_Console(CONSOLE_CLOSE_BAR, pages);
         pages[CONSOLE_FRAME_PAGES] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = racks, .child_count = count};
         const MwuiNode root = {.kind = MWUI_PAGE, .square = PageConsoleWiden(narrow), MWUI_CHILDREN(pages)};
         MwuiBox boxes[2 * BOXES];
@@ -175,11 +176,67 @@ static void check_bay_edges(void) {
     }
 }
 
+/** Fighters with no rack fill the openings of the steel to the pixel in every shape of window, each with the number of its player in the
+ * upper inner corner and nothing else over it. */
+static void check_wide_fighters(void) {
+    static SteelPictures pictures;
+    static const MwuiCells bays[] = {CONSOLE_BAY_WIDE, CONSOLE_BAY_WIDE_SECOND};
+    static const char *const numbers[] = {"=1", "=2"};
+    steel_edge_load(&pictures);
+    for (int i = 0; i < WINDOWS * 2; i++) {
+        const float w = k_windows[i % WINDOWS][0], h = k_windows[i % WINDOWS][1];
+        MwuiNode fighters[2 * CONSOLE_FIGHTER_NODES], pages[CONSOLE_FRAME_PAGES + 1];
+        const int first = ConsoleFrame_Fighter(fighters, 0, &(ConsoleFighter){.id = TRIALS_ID_VIEW_UPPER, .wide = true});
+        const int count = ConsoleFrame_Fighter(fighters, first, &(ConsoleFighter){.id = TRIALS_ID_VIEW_LOWER, .lower = true, .wide = true});
+        ConsoleFrame_Console(i < WINDOWS ? CONSOLE_CLOSE_BAR : CONSOLE_CLOSE_DRAWER, pages);
+        pages[CONSOLE_FRAME_PAGES] = (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_LEFT, .children = fighters, .child_count = count};
+        const MwuiNode root = {.kind = MWUI_PAGE, .square = PageConsoleWiden(true), MWUI_CHILDREN(pages)};
+        MwuiBox boxes[2 * BOXES];
+        const int solved = mwui_layout(&root, mwui_theme_shared(), (MwuiRect){0.0f, 0.0f, w, h}, 1.0f, boxes, 2 * BOXES);
+        Test_Check(solved > 0 && count == 2 * first, "the console solves with two fighters");
+        for (int lower = 0; lower < 2; lower++) {
+            const MwuiNode *view = &fighters[lower * first];
+            BayView hole = BayView_Console(bays[lower], true, false);
+            MwuiRect open;
+            Test_Check(view->kind == MWUI_VIEWPORT && view->window == 1 && view->cells.w == 66.0f && view->grow.w == 0.0f, "a fighter has the whole window");
+            hole.cells.h -= (float)lower; /* the last row of the lower bay lies under the steel */
+            Test_Check(BayView_Box(&hole, w, h, &open) == MOTECH_OK, "a bay has its box");
+            steel_edge_check(&pictures, boxes, solved, open, fminf(w / 284.0f, h / 222.0f));
+            for (int n = 1; n < first; n++) {
+                const MwuiCells at = view[n].cells;
+                Test_Check(view[n].kind != MWUI_IMAGE && at.x >= 74.0f && at.x + at.w <= 84.0f && at.y >= bays[lower].y && at.y + at.h <= bays[lower].y + 10.0f,
+                           "only its number stands over it, in the upper inner corner");
+            }
+            Test_Check(strcmp(view[first - 1].text_key, numbers[lower]) == 0, "which is that of its player");
+        }
+    }
+}
+
+/** The glass of a page with a drawer ends as far under its edge as under the bar of any other page. */
+static void check_closes(void) {
+    MwuiNode pages[CONSOLE_CLOSES][CONSOLE_FRAME_PAGES];
+    float ends[CONSOLE_CLOSES], edges[CONSOLE_CLOSES];
+    for (int close = 0; close < CONSOLE_CLOSES; close++) {
+        ConsoleFrame_Console((ConsoleClose)close, pages[close]);
+        const MwuiNode *glass = &pages[close][0], *steel = &pages[close][1];
+        ends[close] = glass->children[0].cells.x + glass->children[0].cells.w;
+        edges[close] = (float)MWUI_PAGE_COLUMNS;
+        for (int i = 0; i < steel->child_count; i++) {
+            const MwuiNode *piece = &steel->children[i];
+            edges[close] = piece->hold == MWUI_HOLD_RIGHT ? fminf(edges[close], piece->cells.x) : edges[close];
+        }
+    }
+    Test_Check(edges[CONSOLE_CLOSE_BAR] == 264.0f && edges[CONSOLE_CLOSE_DRAWER] == 255.0f, "the edge of a drawer is wider than the bar");
+    Test_Check(ends[CONSOLE_CLOSE_BAR] - edges[CONSOLE_CLOSE_BAR] == ends[CONSOLE_CLOSE_DRAWER] - edges[CONSOLE_CLOSE_DRAWER], "and the glass ends as far under it");
+}
+
 /**
  * Runs the checks.
  * @return 0 when every check passed
  */
 int main(void) {
+    check_wide_fighters();
+    check_closes();
     check_squares();
     check_page_parity();
     check_resize();

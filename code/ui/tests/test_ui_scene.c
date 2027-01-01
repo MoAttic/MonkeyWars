@@ -36,6 +36,7 @@
 #include "../mwui_flicker.h"
 #include "../../sys/sys_progress_bar.h"
 #include "../ui_screen.h"
+#include "../glass_shade.h"
 #include "../ui_text.h"
 
 enum { FONT_CELL_W = 4, FONT_CELL_H = 8, ROCK_W = 284, ROCK_H = 183, INSET_W = 67, INSET_H = 73, MAX_DRAWS = 8192 };
@@ -2511,6 +2512,57 @@ static Light light_of(const MwuiTheme *theme, const UI_Assets *assets, const MoT
 }
 
 /**
+ * Checks a row whose highlight is a bar with round ends: one bar over its box while the pointer or a pad is on it, with ends of one shape in a
+ * short and in a wide box, white words that stand still on it, and gold ones and no bar without it.
+ * @param theme the theme
+ * @param assets the assets
+ * @param api the renderer
+ * @param skin_px the pixels of every skin
+ */
+static void check_round_bar(const MwuiTheme *theme, const UI_Assets *assets, const MoTechRendererApi *api, uint8_t *const *skin_px)
+{
+    enum { ROUND = 441, OTHER };
+    const MoTechImage *bar = UI_AssetsImage(assets, GLASS_SHADE_BAR_LIT);
+    Test_Check(bar != nullptr, "the assets hold the bar");
+    static const float widths[] = {60.0f, 180.0f};
+    for (size_t i = 0; i < sizeof widths / sizeof widths[0]; ++i) {
+        const MwuiNode rows[] = {
+            {.kind = MWUI_BUTTON, .id = ROUND, .bare = 1, .bar = MWUI_BAR_CURSOR, .round = 1, .cells = {40, 20, widths[i], 12}},
+            {.kind = MWUI_LABEL, .id = ROUND, .text_key = "=GO", .bare = 1, .thin = 1, .round = 1, .bank = UI_FONT_STYLE_THIN_GOLD,
+             .cells = {40, 20, widths[i], 12}},
+            {.kind = MWUI_BUTTON, .id = OTHER, .bare = 1, .cells = {40, 60, 60, 12}},
+        };
+        const MwuiNode root = {.kind = MWUI_PAGE, MWUI_CHILDREN(rows)};
+        for (int on = 0; on < 2; ++on) {
+            const UI_Scene scene = {.root = &root, .theme = theme, .type = &UI_SCREEN_MENU, .design_w = theme->design_w,
+                                    .design_h = theme->design_h, .focus_id = on ? ROUND : OTHER, .text = words};
+            UI_SceneClearAll();
+            Test_Check(open_scene(UI_LAYER_MENU, &scene), "a page with a round bar sets");
+            draw_again(assets, api);
+            UI_SceneRow row;
+            Test_Check(row_of(UI_LAYER_MENU, ROUND, &row), "its row is listed");
+            int bars = 0, white = 0, letters = 0;
+            for (int d = 0; d < rec.count && d < MAX_DRAWS; ++d) {
+                const Draw *draw = &rec.log[d];
+                const float y = draw->dst.y + 0.5f * draw->dst.h;
+                if (draw->pixels == bar->rgba) {
+                    const float end = (float)GLASS_SHADE_BAR_END * draw->dst.h / (float)bar->height;
+                    Test_Check(draw->slice && near(draw->border.left, end, 0.1f) && near(draw->border.right, end, 0.1f), "its ends keep their shape");
+                    Test_Check(near(draw->dst.x, row.x0 * 640.0f, 0.1f) && near(draw->dst.w, (row.x1 - row.x0) * 640.0f, 0.1f), "it fills the row");
+                    ++bars;
+                } else if (draw->pixels != nullptr && y > row.y0 * 480.0f && y < row.y1 * 480.0f) {
+                    ++letters;
+                    white += draw->color[0] == 255 && draw->color[1] == 255 && draw->color[2] == 255 && draw->color[3] == 255;
+                }
+            }
+            Test_Check(bars == on && drawn(skin_px[MWUI_SKIN_FOCUS_BAR]) == 0 && drawn(skin_px[MWUI_SKIN_BUTTON_FOCUS]) == 0, "the chosen row has the one bar");
+            Test_Check(letters == 2 && white == (on ? letters : 0), "and its words are white on it and dim without it");
+        }
+    }
+    UI_SceneClearAll();
+}
+
+/**
  * Checks that a tall row has the highlight of an option row, stretched down with it: the same parts of the same pictures, each over
  * the same share of the height, and the same fade at its sides. A row lower than an option row keeps the fade of four texels.
  * @param theme the theme
@@ -2580,7 +2632,7 @@ static int s_trial_focus = 4;    /* the stage under the cursor */
 /** The notice before a match, which in a trial has the fighters of its mission tree. */
 void G_PauseSnapshot(PauseView *view)
 {
-    *view = (PauseView){.notice = s_notice, .place = "PROVING GROUNDS", .fighters = s_trial_fighters, .narrow = true,
+    *view = (PauseView){.notice = s_notice, .place = "PROVING GROUNDS", .fighters = s_trial_fighters, .narrow = true, .wide = s_trial_run,
                         .loadout = {{.badge = {205, 206}, .badges = 2}, {.badge = {207}, .badges = 1}}};
 }
 int G_TrialsCatalog(TrialsCatalog *catalog)
@@ -3112,10 +3164,17 @@ static void rest_drawer(float w, float h)
 /** Reads the windows of the page on the 3D: the upper fighter, the lower one and the arena, with no area for one it has not. */
 static void read_views(float w, float h, MwuiRect views[DRAWER_VIEWS])
 {
-    static const int ids[DRAWER_VIEWS] = {TRIALS_ID_VIEW_UPPER, TRIALS_ID_VIEW_LOWER, TRIALS_ID_VIEW_DRAWER};
+    const int ids[DRAWER_VIEWS] = {TRIALS_ID_VIEW_UPPER, TRIALS_ID_VIEW_LOWER, s_trial_run ? TRIALS_ID_VIEW_PREVIEW : TRIALS_ID_VIEW_DRAWER};
     UI_SceneRow row;
     for (int v = 0; v < DRAWER_VIEWS; ++v)
         views[v] = row_of(UI_LAYER_MENU, ids[v], &row) ? (MwuiRect){row.x0 * w, row.y0 * h, row.x1 * w, row.y1 * h} : (MwuiRect){0};
+}
+
+/** Tells whether a draw is the number of a fighter of a run, which stands over the window in its upper inner corner. */
+static bool is_number(MoTechRect at, MwuiRect view)
+{
+    const float side = 10.0f / 66.0f * (view.x1 - view.x0) + 1.5f;
+    return s_trial_run && at.x >= view.x1 - side && at.x + at.w <= view.x1 + 1.0f && at.y >= view.y0 - 1.0f && at.y + at.h <= view.y0 + side;
 }
 
 /** Counts the pictures of the last frame that lie over a window on the 3D. The steel is cut around its own openings. */
@@ -3127,7 +3186,7 @@ static int drawn_over(const MwuiRect views[DRAWER_VIEWS], const uint8_t *left, c
         if (rec.log[i].viewport.width != 0 || rec.log[i].pixels == left || rec.log[i].pixels == right)
             continue; /* a part of the backdrop, which the windows are cut out of, or the steel */
         for (int v = 0; v < DRAWER_VIEWS; ++v)
-            over += at.x + at.w > views[v].x0 + 1.0f && at.x < views[v].x1 - 1.0f && at.y + at.h > views[v].y0 + 1.0f && at.y < views[v].y1 - 1.0f;
+            over += !is_number(at, views[v]) && at.x + at.w > views[v].x0 + 1.0f && at.x < views[v].x1 - 1.0f && at.y + at.h > views[v].y0 + 1.0f && at.y < views[v].y1 - 1.0f;
     }
     return over;
 }
@@ -3170,7 +3229,9 @@ static void check_drawer_picture(const UI_Assets *assets, const MoTechRendererAp
                "the map keeps its size");
     Test_Check(after.x1 * w <= drawer.x0 - 5.0f * cell + 1.5f && after.x0 * w >= console.x1 - 1.0f, "and the stage is clear of both consoles");
     Test_Check(drawn_over(views, left, right) == 0, "nothing lies over a fighter or the arena, though the map glides under both consoles");
-    Test_Check(UI_SceneHitAt(0.5f * (drawer.x0 + drawer.x1) / w, 0.5f) == TRIALS_ID_DRAWER, "the pointer takes the drawer");
+    const MwuiRect flight = views[DRAWER_VIEWS - 1];
+    Test_Check(UI_SceneHitAt(0.5f * (drawer.x0 + drawer.x1) / w, 0.5f) == (s_trial_run ? 0 : TRIALS_ID_DRAWER), "the plate of a run is steel, and the tree takes all of it");
+    Test_Check(UI_SceneHitAt(0.5f * (flight.x0 + flight.x1) / w, 0.5f * (flight.y0 + flight.y1) / h) == TRIALS_ID_DRAWER, "the pointer takes the stage in the drawer");
     Test_Check(TrialDrawer_Glide() == 0.0f || UI_SceneHitAt(0.5f * (views[0].x0 + views[0].x1) / w, 0.5f * (views[0].y0 + views[0].y1) / h) == 0,
                "and no stage under the left console");
 }
@@ -4345,6 +4406,9 @@ int main(void)
     Test_Check(UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_LEFT, &picture) == MOTECH_OK &&
                    UI_AssetsAddImage(assets, UI_ART_CONSOLE_PLAIN_RIGHT, &picture) == MOTECH_OK,
                "and the consoles with no strap");
+    Test_Check(UI_AssetsAddImage(assets, UI_ART_CONSOLE_WARM_LEFT, &picture) == MOTECH_OK &&
+                   UI_AssetsAddImage(assets, UI_ART_CONSOLE_WARM_RIGHT, &picture) == MOTECH_OK,
+               "and the warm steel of their straps");
     static uint8_t dark_px[sizeof image_px], award_px[sizeof image_px];
     const MoTechImage dark = {8, 4, dark_px}, award = {8, 4, award_px};
     Test_Check(UI_AssetsAddImage(assets, "award/0/locked", &dark) == MOTECH_OK &&
@@ -4632,6 +4696,7 @@ int main(void)
 
     check_hover_lights(theme, assets, &api);
     check_glow_node(theme, assets, &api);
+    check_round_bar(theme, assets, &api, skin_px);
     check_model_bound(theme);
     keycap_page(assets, &api);
 

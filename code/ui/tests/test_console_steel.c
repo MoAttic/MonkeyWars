@@ -83,6 +83,24 @@ static void check_still_page(void) {
     }
 }
 
+/** The edge of a drawer that is away is the inner rail of the right console joined to its outer trim, with no texel drawn wider and no strap.
+ * It ends where the console of the drawer ends, so none of it is seen beside the drawer. */
+static void check_rest(void) {
+    MwuiNode rest[CONSOLE_REST_NODES], drawer[CONSOLE_STEEL_NODES];
+    const int count = ConsoleSteel_Build(CONSOLE_SIDE_RIGHT, 200.0f, 0.0f, drawer);
+    float end = 0.0f;
+    ConsoleSteel_Rest(rest);
+    for (int i = 0; i < count; i++) {
+        end = fmaxf(end, drawer[i].cells.x + drawer[i].cells.w);
+    }
+    for (int i = 0; i < CONSOLE_REST_NODES; i++) {
+        Test_Check(strcmp(rest[i].text_key, UI_ART_CONSOLE_PLAIN_RIGHT) == 0 && rest[i].hold == MWUI_HOLD_RIGHT, "it is the steel with no strap, held to the right");
+        Test_Check(rest[i].part.w == rest[i].cells.w && rest[i].part.h == rest[i].cells.h && rest[i].cells.y == 2.0f && rest[i].cells.h == 217.0f, "a texel to a cell, from top to foot");
+    }
+    Test_Check(rest[0].part.x == 0.0f && rest[1].part.x + rest[1].part.w == 100.0f, "the inner rail and the outer trim");
+    Test_Check(rest[0].cells.x + rest[0].cells.w == rest[1].cells.x && rest[1].cells.x + rest[1].cells.w == end && end == 282.0f, "join and end with the drawer");
+}
+
 /** The seal turns the texels along the edges of an opening into the steel beside them and leaves every other one alone. */
 static void check_seal(void) {
     static uint8_t before[4 * STEEL_EDGE_WIDE * STEEL_EDGE_HIGH], after[sizeof before];
@@ -135,6 +153,7 @@ int main(void) {
     check_bay_end();
     check_still_page();
     check_seal();
+    check_rest();
     check_edges();
     return 0;
 }

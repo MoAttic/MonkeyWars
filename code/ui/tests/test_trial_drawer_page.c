@@ -16,6 +16,7 @@
 #include "ui/screens/bay_view.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/trial_drawer.h"
+#include "ui/screens/trial_drawer_page.h"
 #include "ui/ui_screen.h"
 
 /** The four maps. */
@@ -158,14 +159,14 @@ typedef struct Said {
     int count;
 } Said;
 
-/** Reads the lines of the drawer: every literal label in its upper window. */
+/** Reads the lines of the drawer: every literal label in its upper window but the dots of an arena that loads. */
 static Said said_of(const Page *page) {
     Said said = {0};
     const MwuiRect window = cells_at(page, (MwuiCells)SIDE_WINDOW_RIGHT_UPPER_CELLS, MWUI_HOLD_RIGHT);
     for (int i = 0; i < page->count; i++) {
         const MwuiNode *node = page->boxes[i].node;
         const bool literal = node->kind == MWUI_LABEL && node->text_key != nullptr && node->text_key[0] == MWUI_LITERAL_PREFIX;
-        if (literal && page->boxes[i].rect.x0 >= window.x0 && page->boxes[i].rect.y1 <= window.y1) {
+        if (literal && !node->waits && page->boxes[i].rect.x0 >= window.x0 && page->boxes[i].rect.y1 <= window.y1) {
             Test_Check(said.count < LINES_MOST, "the test has room for the lines");
             said.line[said.count++] = &page->boxes[i];
         }
@@ -210,28 +211,31 @@ static void check_way(const Page *page, bool wider) {
 
 /** Out, the drawer is the mirror of the left console, over all the rest, with the arena where the game draws it. */
 static void check_out(const Page *page, const struct Map *map) {
-    int left[2], right[2], bar[2], map_first = page->count, map_last = 0;
+    int left[2], right[2], edge[2], map_first = page->count, map_last = 0;
     places_of(page, UI_ART_CONSOLE_LEFT, &left[0], &left[1]);
     places_of(page, UI_ART_CONSOLE_RIGHT, &right[0], &right[1]);
-    places_of(page, UI_ART_CONSOLE_BAR, &bar[0], &bar[1]);
+    places_of(page, UI_ART_CONSOLE_PLAIN_RIGHT, &edge[0], &edge[1]);
     for (int i = 0; i < page->count; i++) {
         if (page->boxes[i].node->kind == MWUI_MARK) {
             map_first = i < map_first ? i : map_first;
             map_last = i;
         }
     }
-    Test_Check(map_first > 0 && map_last < left[0] && left[1] < bar[0] && bar[1] < right[0], "from back to front: map, left console, bar, drawer");
+    Test_Check(map_first > 0 && map_last < left[0] && left[1] < edge[0] && edge[0] < right[0] && edge[1] > right[1],
+               "from back to front: map, left console, edge, drawer with its plain plate");
     Test_Check(same(around(page, UI_ART_CONSOLE_RIGHT), cells_at(page, (MwuiCells){TRIAL_DRAWER_LEFT, 2, 100, 217}, MWUI_HOLD_RIGHT)), "the steel stands in its place");
 
     MwuiRect game;
-    const MwuiBox *arena = box_of(page, MWUI_VIEWPORT, TRIALS_ID_VIEW_DRAWER);
+    const int view = map->run ? TRIALS_ID_VIEW_PREVIEW : TRIALS_ID_VIEW_DRAWER;
+    const MwuiBox *arena = box_of(page, MWUI_VIEWPORT, view);
     Test_Check(arenas_of(page) == 1 && arena != nullptr && arena->node->floats, "the arena shows once, in the drawer");
-    Test_Check(UI_ArenaViewportRect(TRIALS_ID_VIEW_DRAWER, true, page->w, page->h, &game) == MOTECH_OK && same(arena->rect, game), "on the pixels the game draws it on");
+    Test_Check(UI_ArenaViewportRect(view, true, page->w, page->h, &game) == MOTECH_OK && same(arena->rect, game), "on the pixels the game draws it on");
 
     static const char *const tree[] = {"PROVING", "GROUNDS", "ACQUIRE", "5 CREATURE", "TAGS"};
-    static const char *const run[] = {"PROVING", "GROUNDS", "BLOODLUST", "ACQUIRE", "5 CREATURE", "TAGS"};
+    static const char *const run[] = {"PROVING GROUNDS", "BLOODLUST", "ACQUIRE", "5 CREATURE TAGS"};
     const Said said = said_of(page);
-    Test_Check(map->run ? says(&said, run, 6, 2) : says(&said, tree, 5, 2), "it says the name in white, and the mode of a room and the goal in gold");
+    Test_Check(map->run ? says(&said, run, 4, 1) : says(&said, tree, 5, 2), "it says the name in white, and the mode of a room and the goal in gold");
+    Test_Check(!map->run || said.line[0]->rect.y0 >= arena->rect.y1 - 1.0f, "on a run all of it stands under the flight");
     const MwuiRect room = cells_at(page, SideWindow_Room(SIDE_WINDOW_RIGHT_UPPER), MWUI_HOLD_RIGHT);
     for (int i = 0; i < said.count; i++) {
         Test_Check(within(said.line[i]->rect, room), "every line keeps its glass to the steel");
@@ -256,23 +260,36 @@ static void check_reach(const Page *page, bool out) {
             continue;
         }
         const int hit = mwui_hit(page->boxes, page->count, at, down);
-        Test_Check(at < drawer.x0 || hit == TRIALS_ID_DRAWER, "a tap on the drawer is one on the drawer");
+        const bool runs = s_catalog.map != nullptr, takes = hit == TRIALS_ID_DRAWER || (runs && (hit == 0 || TrialDrawerPage_Lists(hit)));
+        Test_Check(at < drawer.x0 || takes, "a tap on the drawer is one on the drawer");
         Test_Check(at > console.x1 || hit != row->node->id, "and no stage under the left console takes one");
     }
 }
 
-/** The three buttons of a run stand between the left console and the drawer in every window, as wide as before where they fit. */
-static void check_buttons(const Page *page) {
-    static const int ids[] = {TRIALS_ID_LOADOUT, TRIALS_ID_ITEMS, TRIALS_ID_OPTIONS};
-    float edge = around(page, UI_ART_CONSOLE_LEFT).x1;
-    const float drawer = cells_at(page, (MwuiCells){TRIAL_DRAWER_LEFT, 0, 1, 1}, MWUI_HOLD_RIGHT).x0;
+/** Finds what a tap on the middle of some cells of the drawer lands on. */
+static int tap_at(const Page *page, MwuiCells cells) {
+    const MwuiRect at = cells_at(page, cells, MWUI_HOLD_RIGHT);
+    return mwui_hit(page->boxes, page->count, 0.5f * (at.x0 + at.x1), 0.5f * (at.y0 + at.y1));
+}
+
+/** The list of a run stands in the lower window in every window, and a tap takes the row it is on. One on the stage above goes to the stage,
+ * and one on the steel or between two rows does nothing. */
+static void check_list(const Page *page) {
+    static const int ids[] = {TRIALS_ID_INVENTORY, TRIALS_ID_LOADOUT, TRIALS_ID_OPTIONS};
+    const MwuiRect window = cells_at(page, (MwuiCells)SIDE_WINDOW_RIGHT_LOWER_CELLS, MWUI_HOLD_RIGHT);
+    float above = window.y0;
     for (size_t i = 0; i < sizeof ids / sizeof ids[0]; i++) {
-        const MwuiBox *button = box_of(page, MWUI_BUTTON, ids[i]);
-        Test_Check(button != nullptr && button->rect.x0 >= edge && button->rect.x1 < drawer, "a button stands beside the drawer");
-        const float wide = (button->rect.x1 - button->rect.x0) / page->cell;
-        Test_Check(wide > 23.0f && wide < 38.5f && (page->w / page->h < 1.7f || wide > 37.5f), "and keeps its width where there is room");
-        edge = button->rect.x1;
+        const MwuiBox *row = box_of(page, MWUI_BUTTON, ids[i]);
+        Test_Check(row != nullptr && row->focusable && TrialDrawerPage_Lists(ids[i]), "the list has its three rows");
+        Test_Check(within(row->rect, window) && row->rect.y0 > above, "one under the other in the lower window");
+        Test_Check(row->node->round && row->node->bar == MWUI_BAR_CURSOR && row->node->press == MWUI_PRESS_KEEPS, "with the round bar, and a press leaves the cursor");
+        Test_Check(row->node->say == MWUI_SAY_STRAP, "and sounds as the strap");
+        Test_Check(mwui_hit(page->boxes, page->count, 0.5f * (row->rect.x0 + row->rect.x1), 0.5f * (row->rect.y0 + row->rect.y1)) == ids[i], "a tap takes it");
+        above = row->rect.y1;
     }
+    Test_Check(!TrialDrawerPage_Lists(TRIALS_ID_DRAWER) && !TrialDrawerPage_Lists(0), "and nothing else is in it");
+    Test_Check(tap_at(page, (MwuiCells){200, 15, 66, 79}) == TRIALS_ID_DRAWER, "a tap on the stage is one on the stage");
+    Test_Check(tap_at(page, (MwuiCells){200, 100, 66, 20}) == 0 && tap_at(page, (MwuiCells){202, 156, 62, 3}) == 0, "and one on the steel or between two rows is none");
 }
 
 /** The heading ends short of the drawer, since words lie over every picture. */
@@ -347,7 +364,7 @@ int main(void) {
         check_reach(&page, true);
         check_heading(&page);
         if (map->run) {
-            check_buttons(&page);
+            check_list(&page);
         }
         TrialDrawer_Hide();
         lay_out(&page, map, window);

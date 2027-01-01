@@ -157,7 +157,7 @@ function(rage_define_slices sdl_target)
     rage_slice_library(rw_ui GLOB code/ui/*.c code/ui/screens/*.c LINK ${sdl_target})
     rage_slice_library(rw_input
         GLOB code/input/*.c code/client/*.c code/sys/sys_input.c
-        LINK rage_note ${sdl_target} rw_ui)
+        LINK rage_note ${sdl_target} shimmy_runtime rw_ui)
     # The update check's socket calls need the POSIX declarations under strict C23.
     set_source_files_properties("${PROJECT_SOURCE_DIR}/code/client/cl_update_http.c"
         PROPERTIES COMPILE_DEFINITIONS _POSIX_C_SOURCE=200809L)

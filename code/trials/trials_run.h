@@ -7,8 +7,8 @@
  *   MAP --Enter--> MATCH --Finish(won)---> MAP, or DONE after a finish room
  *                        --Finish(lost)--> MAP with one life less, or OVER with none
  *
- * A won weapon joins the arsenal of the run, and each player carries six of what is there. A won item waits in the bag until it is
- * brought along to a match. A call that the phase does not allow answers MOTECH_ERR_CONTRACT and changes nothing.
+ * A won weapon joins the arsenal of the run, and each player carries six of what is there. An item that is won, or found in the arena of
+ * an endless map, waits in the bag until it is brought along to a match. A call that the phase does not allow answers MOTECH_ERR_CONTRACT and changes nothing.
  */
 #ifndef TRIALS_RUN_H
 #define TRIALS_RUN_H
@@ -25,6 +25,8 @@ enum {
     TRIALS_WEAPONS = 16,     /* weapon ids 0 to 15, 0 is the Warhammer */
     TRIALS_LIFELINES_MOST = 2,
     TRIALS_ITEMS_MOST = 9, /* of one kind */
+    TRIALS_BAG_PLACES = 4, /* of an endless run, which its players share. An item of any kind takes one */
+    TRIALS_DROP_SHARE = 4, /* one of so many drops of an endless run is an item to carry */
     TRIALS_LIVES_MOST = 5,
     TRIALS_NO_WEAPON = -1
 };
@@ -39,6 +41,7 @@ typedef enum TrialsPhase {
 
 /** What the bag holds. The first three are the lifelines, of which a run carries TRIALS_LIFELINES_MOST together. */
 typedef enum TrialsItem {
+    TRIALS_NO_ITEM = -1,
     TRIALS_ITEM_ALLY,   /* a fighter on the side of the players for one match */
     TRIALS_ITEM_SUPPLY, /* full ammunition and a shield for one match */
     TRIALS_ITEM_REROLL, /* new arenas, bots and rewards for the open rooms, at once */
@@ -71,7 +74,7 @@ typedef struct TrialsSpoils {
     TrialsReward reward; /* TRIALS_REWARD_NONE for a lost match */
     int8_t weapon;       /* with TRIALS_REWARD_WEAPON */
     TrialsItem item;     /* with TRIALS_REWARD_LIFELINE: a lifeline, or a health item for a full bag */
-    TrialsItem ammunition; /* the ammunition every won room gives */
+    TrialsItem ammunition; /* the ammunition a won room gives, TRIALS_NO_ITEM for a full bag */
 } TrialsSpoils;
 
 typedef struct TrialsRun {
@@ -157,7 +160,8 @@ uint64_t TrialsRun_MatchSeed(const TrialsRun *run);
 /**
  * MATCH: takes the result and uses up what was brought.
  * A win scores, opens the rooms of its links and gives the reward of the room and one pack of ammunition. A reward the players
- * have no use for, such as a third lifeline, turns into health. When a won room opens a room of the next page, the page turns and
+ * have no use for, such as a third lifeline, turns into health. An item that finds no place in the bag is lost, and the
+ * ammunition takes its place after the reward. When a won room opens a room of the next page, the page turns and
  * the rooms left behind close. A loss takes one life. The room stays open, so the players try it again or take another one.
  */
 int TrialsRun_Finish(TrialsRun *run, const TrialsResult *result);
@@ -205,6 +209,26 @@ int TrialsRun_TakeBack(TrialsRun *run, TrialsItem item);
  * alone, and for one with no seat left.
  */
 int TrialsRun_Brings(const TrialsRun *run, TrialsItem item);
+
+/**
+ * Counts the free places of the TRIALS_BAG_PLACES in the bag of an endless run. During a match, what it uses has left its place.
+ * @return The places, below 0 for a bag that holds too much.
+ */
+int TrialsRun_Places(const TrialsRun *run);
+
+/** MATCH: tells whether the players of an endless run can pick an item up: a place is free, and a lifeline is not the third one. */
+bool TrialsRun_CanPick(const TrialsRun *run, TrialsItem item);
+
+/** MATCH: puts an item found in the arena into the bag. @return MOTECH_OK, or MOTECH_ERR_CONTRACT when TrialsRun_CanPick is false. */
+int TrialsRun_Pick(TrialsRun *run, TrialsItem item);
+
+/**
+ * MATCH: draws whether a drop of the arena is an item to carry. One of TRIALS_DROP_SHARE is, of any kind that can be picked up now.
+ * @param run The run.
+ * @param number How many drops of this match were drawn before, so each one has a draw of its own.
+ * @return The item, or TRIALS_NO_ITEM for a plain drop, as every one is outside an endless run.
+ */
+TrialsItem TrialsRun_DrawDrop(const TrialsRun *run, uint32_t number);
 
 /**
  * The points of a won room: match 100, bonus 150, challenge 300, mini-boss 400, story boss 500, gate boss 1000, times the

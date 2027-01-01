@@ -125,6 +125,22 @@ static TrialsRun climb(void) {
     return run;
 }
 
+/** A climb whose bag holds more than its four places does not come back. */
+static void a_bag_over_four_is_refused(void) {
+    s_size = 0;
+    PlayerSave *save = open_save();
+    TrialsRun run = climb(), back;
+    memset(run.bag, 0, sizeof run.bag);
+    run.bag[TRIALS_ITEM_BULLETS] = TRIALS_BAG_PLACES;
+    Test_Check(PlayerSave_PutRun(save, &run) == MOTECH_OK && PlayerSave_GetRun(save, Trials_Endless(), &back) == MOTECH_OK,
+               "four items come back");
+    run.bag[TRIALS_ITEM_ENERGY] = 1;
+    Test_Check(PlayerSave_PutRun(save, &run) == MOTECH_OK &&
+                   PlayerSave_GetRun(save, Trials_Endless(), &back) == MOTECH_ERR_FORMAT,
+               "five do not");
+    PlayerSave_Close(save);
+}
+
 /** A run comes back member by member, on every step of a climb. */
 static void runs_come_back(void) {
     s_size = 0;
@@ -396,6 +412,7 @@ static void mods_keep_a_record(void) {
  */
 int main(void) {
     runs_come_back();
+    a_bag_over_four_is_refused();
     bad_runs_are_refused();
     files_are_kept();
     scores_rank();

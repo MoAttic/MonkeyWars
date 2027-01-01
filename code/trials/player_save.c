@@ -697,6 +697,9 @@ int PlayerSave_GetRun(const PlayerSave *save, const TrialsProvider *provider, Tr
     if (!good || !read_lists(value, run)) {
         return MOTECH_ERR_FORMAT;
     }
+    if (provider->endless && TrialsRun_Places(run) < 0) {
+        return MOTECH_ERR_FORMAT;
+    }
     run->lives = (int)lives;
     run->wins = (int)wins;
     run->floor = (int)floor;

@@ -167,6 +167,82 @@ static void takes_back(void) {
     keeps_brought(&run, TRIALS_ITEM_REROLL);
 }
 
+/**
+ * Checks that picking an item up is refused and changes nothing.
+ * @param run The run.
+ * @param item The item.
+ */
+static void leaves_lying(TrialsRun *run, TrialsItem item) {
+    TrialsRun before;
+    memcpy(&before, run, sizeof before);
+    Test_Check(!TrialsRun_CanPick(run, item) && TrialsRun_Pick(run, item) == MOTECH_ERR_CONTRACT &&
+                   memcmp(&before, run, sizeof before) == 0,
+               "an item that is not picked up changes nothing");
+}
+
+/** An item of the arena goes into one of four places during a match alone. What the match uses has left its place. */
+static void picks_up(void) {
+    TrialsRun run = climb(2);
+    memset(run.bag, 0, sizeof run.bag);
+    leaves_lying(&run, TRIALS_ITEM_BULLETS);
+    run.bag[TRIALS_ITEM_BULLETS] = TRIALS_BAG_PLACES;
+    Test_Check(TrialsRun_Use(&run, TRIALS_ITEM_BULLETS) == MOTECH_OK && TrialsRun_Places(&run) == 0,
+               "on the map an item can be taken back, so it keeps its place");
+    Test_Check(TrialsRun_Enter(&run) == MOTECH_OK && TrialsRun_Places(&run) == 1, "the match frees the place of what it uses");
+    leaves_lying(&run, TRIALS_NO_ITEM);
+    leaves_lying(&run, TRIALS_ITEMS);
+    Test_Check(TrialsRun_Pick(&run, TRIALS_ITEM_ALLY) == MOTECH_OK && TrialsRun_Places(&run) == 0, "an item takes it");
+    leaves_lying(&run, TRIALS_ITEM_ENERGY);
+    Test_Check(TrialsRun_DrawDrop(&run, 0) == TRIALS_NO_ITEM, "a full bag meets no item");
+    Test_Check(TrialsRun_Finish(&run, &k_lost) == MOTECH_OK && run.bag[TRIALS_ITEM_ALLY] == 1 &&
+                   run.bag[TRIALS_ITEM_BULLETS] == TRIALS_BAG_PLACES - 1,
+               "a loss keeps what was found");
+
+    run = climb(1);
+    memset(run.bag, 0, sizeof run.bag);
+    run.bag[TRIALS_ITEM_SUPPLY] = TRIALS_LIFELINES_MOST;
+    Test_Check(TrialsRun_Enter(&run) == MOTECH_OK && TrialsRun_CanPick(&run, TRIALS_ITEM_ULTRA_HEALTH), "health has a place");
+    leaves_lying(&run, TRIALS_ITEM_ALLY);
+}
+
+/** One of four drops of a climb is an item, the same ones in the same match. A map with an end has none. */
+static void draws_drops(void) {
+    enum { DROPS = 800, FEWEST = 150, MOST = 250 };
+    TrialsProvider map = *Trials_Endless();
+    map.endless = false;
+    TrialsRun run = climb(1), other;
+    memset(run.bag, 0, sizeof run.bag);
+    Test_Check(TrialsRun_DrawDrop(&run, 0) == TRIALS_NO_ITEM, "a map has no drops");
+    Test_Check(TrialsRun_Enter(&run) == MOTECH_OK, "the room is entered");
+    Test_Check(TrialsRun_Start(&other, &map, 42, k_kits, 1) == MOTECH_OK && TrialsRun_Enter(&other) == MOTECH_OK, "a map with an end");
+    int items = 0;
+    unsigned seen = 0;
+    for (uint32_t number = 0; number < DROPS; number++) {
+        const TrialsItem item = TrialsRun_DrawDrop(&run, number);
+        Test_Check(TrialsRun_DrawDrop(&run, number) == item, "a drop is drawn the same again");
+        Test_Check(TrialsRun_DrawDrop(&other, number) == TRIALS_NO_ITEM, "a map with an end keeps its drops");
+        items += item != TRIALS_NO_ITEM;
+        seen |= item != TRIALS_NO_ITEM ? 1U << (unsigned)item : 0U;
+    }
+    Test_Check(items >= FEWEST && items <= MOST, "about one of four");
+    Test_Check(seen == (1U << (unsigned)TRIALS_ITEMS) - 1U, "of every kind");
+}
+
+/** A won room gives nothing that the bag has no place for, and says so. The reward goes in before the ammunition. */
+static void a_full_bag_loses_a_reward(void) {
+    for (int places = 0; places < 2; places++) {
+        TrialsRun run = climb(1);
+        memset(run.bag, 0, sizeof run.bag);
+        run.bag[TRIALS_ITEM_ULTRA_HEALTH] = (uint8_t)(TRIALS_BAG_PLACES - places);
+        for (int i = 0; i < run.page.rooms; i++) {
+            run.page.room[i].reward = TRIALS_REWARD_LIFELINE;
+        }
+        play(&run, &k_won);
+        Test_Check(held(&run) == TRIALS_BAG_PLACES && run.spoils.ammunition == TRIALS_NO_ITEM, "four items at most");
+        Test_Check(run.spoils.reward == (places == 0 ? TRIALS_REWARD_NONE : TRIALS_REWARD_LIFELINE), "the page names what went in");
+    }
+}
+
 /** Every climb stands on its start node, the one room that is open. A win there opens its one to three branches and nothing else. */
 static void starts_at_one_node(void) {
     enum { SEEDS = 200 };
@@ -333,6 +409,7 @@ static void climbs(void) {
         Test_Check((run.page.number == page + 1) == gate, "the boss of the sixth floor turns the page, and nothing else");
         Test_Check(run.bag[TRIALS_ITEM_ALLY] + run.bag[TRIALS_ITEM_SUPPLY] + run.bag[TRIALS_ITEM_REROLL] <= TRIALS_LIFELINES_MOST,
                    "two lifelines at most");
+        Test_Check(held(&run) <= TRIALS_BAG_PLACES, "and four items");
         Test_Check(TrialsRun_Choices(&run) != 0 && run.lives <= TRIALS_LIVES_MOST, "a room is always open");
     }
     Test_Check(run.floor >= 2 * FLOOR_SEVEN && run.page.number == 2, "the climb reaches the third page");
@@ -398,6 +475,9 @@ int main(void) {
     keeps_the_own_start();
     starts_with_an_item();
     takes_back();
+    picks_up();
+    draws_drops();
+    a_full_bag_loses_a_reward();
     wins();
     draws_the_same_weapon();
     fog_lifts();

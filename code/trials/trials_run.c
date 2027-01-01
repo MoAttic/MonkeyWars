@@ -386,27 +386,94 @@ int TrialsRun_Arm(TrialsRun *run, int seat, const int8_t weapon[TRIALS_WEAPON_SL
 /* ---- the bag ----------------------------------------------------------------------------------------------------- */
 
 /**
- * Counts the lifelines in the bag.
+ * Counts the items of the first kinds that hold a place in the bag. What the match in play uses has left it.
  * @param run The run.
- * @return How many there are.
+ * @param kinds How many kinds to count.
+ * @return The items.
  */
-static int lifelines(const TrialsRun *run) {
+static int kept(const TrialsRun *run, int kinds) {
     int count = 0;
-    for (int i = 0; i < TRIALS_LIFELINES; i++) {
-        count += run->bag[i];
+    for (int item = 0; item < kinds; item++) {
+        const int used = run->phase == TRIALS_PHASE_MATCH ? TrialsRun_Brings(run, (TrialsItem)item) : 0;
+        count += run->bag[item] - used;
     }
     return count;
 }
 
 /**
- * Puts an item in the bag. One more than the bag holds of a kind is lost.
+ * Counts the free places of the TRIALS_BAG_PLACES in the bag of an endless run. During a match, what it uses has left its
+ * place.
+ * @param run The run.
+ * @return The places, below 0 for a bag that holds too much.
+ */
+int TrialsRun_Places(const TrialsRun *run) {
+    return TRIALS_BAG_PLACES - kept(run, TRIALS_ITEMS);
+}
+
+/**
+ * Puts an item in the bag. One more than the bag holds is lost.
  * @param run The run.
  * @param item The item.
+ * @return False for a lost one.
  */
-static void pack_item(TrialsRun *run, TrialsItem item) {
-    if (run->bag[item] < TRIALS_ITEMS_MOST) {
-        run->bag[item]++;
+static bool pack_item(TrialsRun *run, TrialsItem item) {
+    const bool full = run->provider->endless && TrialsRun_Places(run) <= 0;
+    if (full || run->bag[item] >= TRIALS_ITEMS_MOST) {
+        return false;
     }
+    run->bag[item]++;
+    return true;
+}
+
+/**
+ * MATCH: tells whether the players of an endless run can pick an item up: a place is free, and a lifeline is not the third
+ * one.
+ * @param run The run.
+ * @param item The item.
+ * @return True when it is so.
+ */
+bool TrialsRun_CanPick(const TrialsRun *run, TrialsItem item) {
+    if (run->phase != TRIALS_PHASE_MATCH || !run->provider->endless) {
+        return false;
+    }
+    if (item < 0 || item >= TRIALS_ITEMS || TrialsRun_Places(run) <= 0) {
+        return false;
+    }
+    return item >= TRIALS_LIFELINES || kept(run, TRIALS_LIFELINES) < TRIALS_LIFELINES_MOST;
+}
+
+/**
+ * MATCH: puts an item found in the arena into the bag.
+ * @param run The run.
+ * @param item The item.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when TrialsRun_CanPick is false.
+ */
+int TrialsRun_Pick(TrialsRun *run, TrialsItem item) {
+    return TrialsRun_CanPick(run, item) && pack_item(run, item) ? MOTECH_OK : MOTECH_ERR_CONTRACT;
+}
+
+/**
+ * MATCH: draws whether a drop of the arena is an item to carry. One of TRIALS_DROP_SHARE is, of any kind that can be picked
+ * up now.
+ * @param run The run.
+ * @param number How many drops of this match were drawn before, so each one has a draw of its own.
+ * @return The item, or TRIALS_NO_ITEM for a plain drop, as every one is outside an endless run.
+ */
+TrialsItem TrialsRun_DrawDrop(const TrialsRun *run, uint32_t number) {
+    TrialsItem pool[TRIALS_ITEMS];
+    int count = 0;
+    MoTechRng rng;
+
+    for (int item = 0; item < TRIALS_ITEMS; item++) {
+        if (TrialsRun_CanPick(run, (TrialsItem)item)) {
+            pool[count++] = (TrialsItem)item;
+        }
+    }
+    if (count == 0) {
+        return TRIALS_NO_ITEM;
+    }
+    motech_rng_seed(&rng, TrialsRun_MatchSeed(run), motech_rng_key("monkeywars.trials.drop.1") + number);
+    return draw(&rng, TRIALS_DROP_SHARE) == 0 ? pool[draw(&rng, count)] : TRIALS_NO_ITEM;
 }
 
 /**
@@ -560,7 +627,7 @@ static bool give_weapon(TrialsRun *run) {
 }
 
 /**
- * Gives a lifeline, or health when the run carries as many as it can.
+ * Gives a lifeline, or health when the run carries as many as it can. A full bag takes neither.
  * @param run The run.
  */
 static void give_lifeline(TrialsRun *run) {
@@ -568,23 +635,21 @@ static void give_lifeline(TrialsRun *run) {
     /* A map that does not reroll gives no reroll. */
     const int kinds = run->provider->rerolls ? TRIALS_LIFELINES : TRIALS_ITEM_REROLL;
     TrialsItem item = (TrialsItem)(draw(&rng, kinds));
-    if (lifelines(run) >= TRIALS_LIFELINES_MOST) {
+    if (kept(run, TRIALS_LIFELINES) >= TRIALS_LIFELINES_MOST) {
         item = TRIALS_ITEM_ULTRA_HEALTH;
     }
-    pack_item(run, item);
-    run->spoils.reward = TRIALS_REWARD_LIFELINE;
-    run->spoils.item = item;
+    if (pack_item(run, item)) {
+        run->spoils.reward = TRIALS_REWARD_LIFELINE;
+        run->spoils.item = item;
+    }
 }
 
 /**
- * Gives the reward of a won room and its ammunition.
+ * Gives the reward a room names.
  * @param run The run.
- * @param reward The reward the room names.
+ * @param reward The reward.
  */
-static void give_reward(TrialsRun *run, TrialsReward reward) {
-    MoTechRng rng = reward_stream(run, "monkeywars.trials.ammunition.1");
-    run->spoils = (TrialsSpoils){.weapon = TRIALS_NO_WEAPON, .ammunition = (TrialsItem)(TRIALS_ITEM_BULLETS + draw(&rng, 3))};
-    pack_item(run, run->spoils.ammunition);
+static void give_named(TrialsRun *run, TrialsReward reward) {
     switch (reward) {
     case TRIALS_REWARD_WEAPON:
         if (!give_weapon(run)) {
@@ -604,6 +669,21 @@ static void give_reward(TrialsRun *run, TrialsReward reward) {
         break;
     case TRIALS_REWARD_NONE:
         break;
+    }
+}
+
+/**
+ * Gives the reward of a won room, and its ammunition when the bag still has a place for it.
+ * @param run The run.
+ * @param reward The reward the room names.
+ */
+static void give_reward(TrialsRun *run, TrialsReward reward) {
+    MoTechRng rng = reward_stream(run, "monkeywars.trials.ammunition.1");
+    const TrialsItem ammunition = (TrialsItem)(TRIALS_ITEM_BULLETS + draw(&rng, 3));
+    run->spoils = (TrialsSpoils){.weapon = TRIALS_NO_WEAPON, .ammunition = TRIALS_NO_ITEM};
+    give_named(run, reward);
+    if (pack_item(run, ammunition)) {
+        run->spoils.ammunition = ammunition;
     }
 }
 
@@ -639,8 +719,8 @@ static int open_rooms(TrialsRun *run, const TrialsRoom *room) {
 
 /**
  * MATCH: takes the result and uses up what was brought. A win scores, opens the rooms of its links and gives the reward of the
- * room and one pack of ammunition. A reward the players have no use for, such as a third lifeline, turns into health. When a
- * won room opens a room of the next page, the page turns and the rooms left behind close. A loss takes one life. The room
+ * room and one pack of ammunition. A reward the players have no use for, such as a third lifeline, turns into health. An item
+ * that finds no place in the bag is lost, and the ammunition takes its place after the reward. When a won room opens a room of the next page, the page turns and the rooms left behind close. A loss takes one life. The room
  * stays open, so the players try it again or take another one.
  * @param run The run.
  * @param result How the match ended.

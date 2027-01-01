@@ -557,8 +557,8 @@ static const char *read_head(const Com_Json *document, const char *stem, Graph *
         return "the title has 1 to 24 letters";
     }
     for (size_t i = 0; i < length; i++) {
-        if (title[i] < ' ' || title[i] > '~') {
-            return "the title has a letter the font has not";
+        if ((unsigned char)title[i] < ' ' || title[i] == 0x7F) {
+            return "the title has a control character";
         }
     }
     Com_Text(graph->title, sizeof graph->title, "%s", title);

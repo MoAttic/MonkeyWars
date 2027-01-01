@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "mwui_theme.h"
+#include "qcommon/com_letters.h"
 #include "ui_text.h"
 
 /** The share of the target height the drawer takes. */
@@ -155,25 +156,44 @@ static char shown_as(const UI_Font *font, char c)
 }
 
 /**
- * Counts the characters from the start of a text that fit a width.
+ * Copies the next letter of a text as the console draws it. A letter of several bytes stays as it is for the font to read.
  * @param font the font
- * @param text the text, whose characters are all in the atlas. It is cut for each measure and whole again afterwards
+ * @param text the text, which may be broken
+ * @param size its bytes
+ * @param at the place to read, moved behind the letter
+ * @param out receives as many bytes as the letter has in the text
+ */
+static void letter_copy(const UI_Font *font, const char *text, size_t size, size_t *at, char *out)
+{
+    const size_t start = *at;
+    (void)Com_LetterNext(text, size, at);
+    memcpy(out, text + start, *at - start);
+    if (*at - start == 1)
+        out[0] = shown_as(font, out[0]);
+}
+
+/**
+ * Counts the letters from the start of a text that fit a width.
+ * @param font the font
+ * @param text the text. It is cut for each measure and whole again afterwards
+ * @param ends where each of its letters ends
+ * @param most how many it has
  * @param width the width in target pixels
  * @param row_h the row height
  * @return the count, 0 when not even the first one fits
  */
-static size_t characters_fitting(const UI_Font *font, char *text, float width, float row_h)
+static size_t letters_fitting(const UI_Font *font, char *text, const size_t *ends, size_t most, float width, float row_h)
 {
-    size_t fits = 0, most = strlen(text);
+    size_t fits = 0;
     while (fits < most) {
-        const size_t half = fits + (most - fits + 1) / 2;
-        const char kept = text[half];
-        text[half] = '\0';
+        const size_t half = fits + (most - fits + 1) / 2, end = ends[half - 1];
+        const char kept = text[end];
+        text[end] = '\0';
         if (UI_TextMeasure(font, text, row_h) <= width)
             fits = half;
         else
             most = half - 1;
-        text[half] = kept;
+        text[end] = kept;
     }
     return fits;
 }
@@ -182,23 +202,35 @@ static size_t characters_fitting(const UI_Font *font, char *text, float width, f
  * Takes one row from the start of a log line. A row ends at a line feed, or else behind the last word that fits. A word
  * longer than the row is cut.
  * @param drawer the layout
- * @param rest what is left of the line, moved behind the row, by at least one byte while there is any
- * @param out receives the row as it is drawn, each character as shown_as gives it
+ * @param rest what is left of the line, moved behind the row, by at least one letter while there is any
+ * @param out receives the row as it is drawn
  */
 static void row_take(const Drawer *drawer, const char **rest, char out[UI_TEXT_CLIP_MAX])
 {
     const char *text = *rest;
-    size_t length = 0;
-    for (; length + 1 < UI_TEXT_CLIP_MAX && text[length] && text[length] != '\n'; ++length)
-        out[length] = shown_as(drawer->font, text[length]);
-    out[length] = '\0';
-    size_t fits = characters_fitting(drawer->font, out, drawer->right - drawer->left - CONSOLE_WRAP_SLACK, drawer->row_h);
-    if (fits == length) {
+    const size_t size = strcspn(text, "\n");
+    size_t ends[UI_TEXT_CLIP_MAX] = {0}, count = 0, length = 0;
+    for (size_t behind = 0; length < size; length = behind) {
+        (void)Com_LetterNext(text, size, &behind);
+        if (behind >= UI_TEXT_CLIP_MAX)
+            break;
+        size_t at = length;
+        letter_copy(drawer->font, text, size, &at, out + length);
+        ends[count++] = behind;
+    }
+    if (count == 0 && size > 0) { /* a letter of more joined codes than a row has bytes is one question mark */
+        (void)Com_LetterNext(text, size, &length);
+        out[0] = '?';
+        ends[count++] = 1;
+    }
+    out[count > 0 ? ends[count - 1] : 0] = '\0';
+    const size_t whole =
+        letters_fitting(drawer->font, out, ends, count, drawer->right - drawer->left - CONSOLE_WRAP_SLACK, drawer->row_h);
+    if (whole == count || count == 1) {
         *rest = text + length + (text[length] == '\n' ? 1 : 0);
         return;
     }
-    if (fits == 0)
-        fits = 1; /* a glyph wider than the drawer still has to go somewhere */
+    size_t fits = ends[whole > 0 ? whole - 1 : 0]; /* a glyph wider than the drawer still has to go somewhere */
     size_t next = fits;
     if (out[fits] == ' ') {
         ++next; /* the blank at the break is not drawn on either row */
@@ -407,8 +439,8 @@ static int draw_prompt(const Drawer *drawer, const MoTechRendererApi *renderer, 
     const char *line = motech_console_input_line(console);
     const size_t length = strlen(line);
     memcpy(shown, MOTECH_CONSOLE_PROMPT, lead);
-    for (size_t i = 0; i < length; ++i)
-        shown[lead + i] = shown_as(drawer->font, line[i]);
+    for (size_t at = 0; at < length;)
+        letter_copy(drawer->font, line, length, &at, shown + lead + at);
     shown[lead + length] = '\0';
 
     const float caret_w = CONSOLE_CARET_SHARE * drawer->row_h;
@@ -421,9 +453,11 @@ static int draw_prompt(const Drawer *drawer, const MoTechRendererApi *renderer, 
         shown[caret] = at;
         if (caret == lead || before + caret_w <= box.x1 - box.x0)
             break;
-        /* The first character behind the prompt goes out of sight. */
-        memmove(shown + lead, shown + lead + 1, strlen(shown + lead));
-        --caret;
+        /* The first letter behind the prompt goes out of sight. */
+        size_t letter = 0;
+        (void)Com_LetterNext(shown + lead, caret - lead, &letter);
+        memmove(shown + lead, shown + lead + letter, strlen(shown + lead + letter) + 1);
+        caret -= letter;
     }
     const uint32_t *colors = mwui_theme_shared()->color;
     const int status = UI_TextEmitClipped(drawer->font, renderer, shown, box, UI_TEXT_LEFT,

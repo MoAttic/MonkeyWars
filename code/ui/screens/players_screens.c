@@ -6,7 +6,6 @@
  * scene and the placement from the solved boxes. The words and values of the rows are read live through the text callback,
  * so a bind or a setting edited by the game side shows on the next emit without a rebuild.
  */
-#include <ctype.h>
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,11 +28,13 @@
 #include "ui/steel_caps.h"
 #include "ui/ui_scene.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_letters.h"
 
 enum {
     TEXT_SLOTS = 16,
     TEXT_BYTES = 64,
-    NAME_CHARS = 24, /* the longest device name a row shows */
+    NAME_LETTERS = 24, /* the longest device name a row shows */
+    NUMBER_BYTES = 12, /* a space, any int and the end mark behind a name */
     KEYS_READ = 8,
     BIND_CELLS = 1 + PLAYERS_SLOTS, /* the caption and the keys of a bindings row */
     BIND_NODES = IN_BINDING_PAGE_ROWS + 7,
@@ -357,11 +358,10 @@ static void pad_name(int seat, char text[TEXT_BYTES])
     const char *name = IN_SdlPadName(seat);
     if (!name || !*name)
         name = "GAMEPAD";
-    size_t length = 0;
-    for (; name[length] && length < NAME_CHARS; ++length) {
-        const unsigned char c = (unsigned char)name[length];
-        text[length] = c >= 32 && c < 127 ? (char)toupper(c) : '-';
-    }
+    const size_t room = Com_Utf8Fit(name, TEXT_BYTES - 1), letters = Com_LettersFirst(name, NAME_LETTERS);
+    size_t length = letters < room ? letters : room;
+    Com_Text(text, TEXT_BYTES, "%.*s", (int)length, name);
+    Com_Utf8Caption(text);
     if (name[length] && name[length] != ' ') {
         size_t word = length;
         while (word > 0 && text[word - 1] != ' ')
@@ -404,9 +404,9 @@ static const char *pad_words(void)
         number += has_pad(seat) && !strcmp(name, other);
     }
     if (number > 1)
-        Com_Text(pad_title, sizeof pad_title, "%.*s %d", (int)NAME_CHARS, name, number);
+        Com_Text(pad_title, sizeof pad_title, "%.*s %d", (int)Com_Utf8Fit(name, TEXT_BYTES - NUMBER_BYTES), name, number);
     else
-        Com_Text(pad_title, sizeof pad_title, "%.*s", (int)NAME_CHARS, name);
+        Com_Text(pad_title, sizeof pad_title, "%s", name);
     return pad_title;
 }
 

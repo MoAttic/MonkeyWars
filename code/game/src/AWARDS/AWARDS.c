@@ -31,6 +31,7 @@
 #include "motech/render.h"
 #include "motech/status.h"
 #include "qcommon/com_format.h"
+#include "qcommon/com_utf8.h"
 #include "ui/screens/honors_screens.h"
 #include "ui/screens/results_screens.h"
 #include "ui/screens/trials_screens.h"
@@ -119,17 +120,14 @@ bool Awards_RageWarsPlatinum(const uint8_t record[RECORD_BYTES]) {
 /* ---- the data files ------------------------------------------------------------------------------------------------- */
 
 /**
- * Copies words in capitals the menu font has.
+ * Copies words as a caption of the menus.
  * @param out Receives them.
  * @param capacity Its bytes.
  * @param words The words.
  */
 static void capitals(char *out, size_t capacity, const char *words) {
     Com_Text(out, capacity, "%s", words);
-    for (char *at = out; *at != '\0'; at++) {
-        const unsigned char byte = (unsigned char)*at;
-        *at = byte >= ' ' && byte <= '~' ? (char)toupper(byte) : '?';
-    }
+    Com_Utf8Caption(out);
 }
 
 /** Frees every data file. */

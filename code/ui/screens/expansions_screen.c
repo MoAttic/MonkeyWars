@@ -3,17 +3,16 @@
  * opens the showcase of its pack and left and right switch it. */
 #include "ui/screens/expansions_screen.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "qcommon/com_format.h"
+#include "qcommon/com_letters.h"
 #include "ui/ui_scene.h"
 
 /* The most rows of one column. A longer list takes more columns, so REFRESH and GO BACK stay on the screen. The columns
  * share the characters of one line, since the frame refuses words drawn under a quarter of their width. */
-enum { EXP_COLUMN_ROWS = 8, EXP_LINE_CHARS = 48, EXP_NAME_CHARS_MIN = 4, EXP_CAPTION_BYTES = EXP_LINE_CHARS + 3 };
+enum { EXP_COLUMN_ROWS = 8, EXP_LINE_CHARS = 48, EXP_NAME_CHARS_MIN = 4, EXP_CAPTION_BYTES = EXP_LINE_CHARS * (int)COM_UTF8_MOST + 3 };
 
 /* A row's caption as a literal text key: '=', the name in capitals and a colon. */
 typedef struct ExpansionsCaption {
@@ -53,8 +52,7 @@ static bool read_entry(size_t index, ExpansionsEntry *out) {
     return s_hooks.entry && s_hooks.entry(s_hooks.ctx, index, out);
 }
 
-/* Reads the packs into the rows and gives their count. A name too long for its row is cut, and a character that the
- * font does not hold reads as '?'. */
+/* Reads the packs into the rows and gives their count. A name of too many letters for its row is cut. */
 static size_t read_rows(void) {
     ExpansionsEntry entry;
     size_t count = 0;
@@ -68,12 +66,9 @@ static size_t read_rows(void) {
         char *key = s_captions[i].key;
         if (!read_entry(i, &entry))
             return i;
-        if (!Com_Format(key, EXP_CAPTION_BYTES, "=%.*s:", (int)chars, entry.title))
-            key[EXP_CAPTION_BYTES - 1] = '\0';
-        for (char *at = key; *at; ++at) {
-            const unsigned char c = (unsigned char)*at;
-            *at = (char)(c >= ' ' && c <= '~' ? toupper(c) : '?');
-        }
+        const size_t shown = Com_Utf8Fit(entry.title, EXP_CAPTION_BYTES - 3), named = Com_LettersFirst(entry.title, chars);
+        Com_Text(key, EXP_CAPTION_BYTES, "=%.*s:", (int)(named < shown ? named : shown), entry.title);
+        Com_Utf8Caption(key);
         s_rows[i] = (MwuiNode){.kind = MWUI_CHOICE, .id = EXPANSIONS_ROW_PACK + (int)i, .text_key = key,
                                .value_key = entry.on ? "exp.on" : "exp.off", .disabled = entry.fixed, .leads = 1,
                                .say = MWUI_SAY_PRESS};

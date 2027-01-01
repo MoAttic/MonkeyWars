@@ -18,9 +18,12 @@
  * top of its cell. The packs hold plain grids, and the assets add the gutters as they load one. The metrics file holds the
  * archive record: 96 signed glyph widths, 96 signed baseline offsets, then the letter spacing, the line height, the
  * vertical offset and the bank count. A line is measured by the archive rule, the sum of its glyph widths plus the letter
- * spacing times one less than its length, with no pair kerning. A character outside 32 to 127 is an error, never a blank
- * cell. The lettering has one case: the archive inks only some lowercase slots, so a lowercase letter measures and draws as
- * its capital.
+ * spacing times one less than its glyphs, with no pair kerning.
+ *
+ * A line is UTF-8 and always draws: qcommon/com_letters.h gives what the font has for each of its letters, in the end a question
+ * mark. The font has the characters of ASCII. The lettering has one case, so a small letter measures and draws as its capital. A
+ * font of the cartridges eu-x and de has the accented capitals in the cells of the small letters, which it shows by an À that
+ * rises above its A.
  */
 
 /** The columns of the atlas grid. */
@@ -106,19 +109,11 @@ int UI_FontMetricsDecode(const uint8_t *bytes, size_t size, UI_FontMetrics *out)
 int UI_FontInit(UI_Font *font, const MoTechImage *const banks[], const UI_FontMetrics *metrics);
 
 /**
- * Whether a character is in the atlas.
- * @behavior Returns true for the ASCII characters the atlas has a cell for.
- * @invariant A line holds only such characters, or it is neither measured nor drawn.
- */
-bool UI_TextDrawable(char c);
-
-/**
  * The width of a line.
- * @behavior Sums the signed glyph widths of the line plus the letter spacing times one less than the character count,
+ * @behavior Sums the signed glyph widths of the line plus the letter spacing times one less than the glyph count,
  *           scaled from archive pixels to a line whose glyph box is glyph_h target pixels tall: the scale is glyph_h over
  *           the line height.
- * @invariant Returns a negative value for a missing font, a glyph height that is not above zero, or a character outside
- *            the atlas. An empty line is 0.
+ * @invariant Returns a negative value for a missing font and a glyph height that is not above zero. An empty line is 0.
  */
 float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h);
 
@@ -127,8 +122,8 @@ float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h);
  * @behavior The box height is the glyph box, lineHeight tall at the scale, so the scale is the box height over the line
  *           height. The line is centred in the box by the archive rule, top = mid - verticalOffset * scale - lineHeight *
  *           0.5 * scale, and each glyph draws at top + its baseline offset * scale. Left and top are whole target pixels.
- * @invariant Returns MOTECH_ERR_INVALID for an empty box, an empty line or a font with no cells, MOTECH_ERR_FORMAT for a
- *            character outside the atlas and MOTECH_ERR_FULL for a line wider than the box. A line is never squeezed.
+ * @invariant Returns MOTECH_ERR_INVALID for an empty box, an empty line or a font with no cells and MOTECH_ERR_FULL for a line
+ *            wider than the box. A line is never squeezed.
  */
 int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_TextAlign align, float *left, float *scale,
                   float *glyph_h, float *top);
@@ -143,22 +138,22 @@ int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const ch
 
 /**
  * Draws a line from a style bank.
- * @behavior Emits one draw_quad per inked character through the renderer table, tinted by the one color, each glyph at
+ * @behavior Emits one draw_quad per inked glyph through the renderer table, tinted by the one color, each glyph at
  *           its baseline offset and each edge at a whole target pixel. The style is the number of the bank.
- * @invariant Returns MOTECH_ERR_FORMAT for a character outside the atlas, MOTECH_ERR_FULL for a line that does not fit its
- *            box and MOTECH_ERR_INVALID for a style whose bank the font does not hold. Nothing is drawn then.
+ * @invariant Returns MOTECH_ERR_FULL for a line that does not fit its box and MOTECH_ERR_INVALID for a style whose bank the font
+ *            does not hold. Nothing is drawn then.
  */
 int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
                      UI_TextAlign align, UI_FontStyle style, MoTechColor color);
 
-/** The most characters UI_TextEmitClipped draws of a line. */
+/** One more than the letters UI_TextEmitClipped draws of a line. */
 constexpr size_t UI_TEXT_CLIP_MAX = 256;
 
 /**
  * Draws a line cut to fit its box, for a log or a status caption whose words the game does not control.
- * @behavior Shows a character outside the atlas as a question mark, then drops characters from the end of the line, or from
- *           its start when keep_tail is set, until the line fits the box, and draws what is left with UI_TextEmit. A line
- *           of more than UI_TEXT_CLIP_MAX characters keeps its first or, with keep_tail, its last UI_TEXT_CLIP_MAX - 1.
+ * @behavior Drops whole letters from the end of the line, or from its start when keep_tail is set, until the line fits the box,
+ *           and draws what is left from the normal bank. A line of UI_TEXT_CLIP_MAX letters or more keeps its first or, with
+ *           keep_tail, its last UI_TEXT_CLIP_MAX - 1.
  * @invariant Returns MOTECH_ERR_INVALID for a missing font, renderer or line or an unusable box. A line of which nothing
  *            fits draws nothing and is MOTECH_OK. A menu row never calls this: it fails with MOTECH_ERR_FULL instead.
  */

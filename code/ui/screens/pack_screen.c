@@ -4,7 +4,6 @@
  */
 #include "ui/screens/pack_screen.h"
 
-#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,7 +12,7 @@
 #include "assets/pack_cast.h"
 #include "assets/pack_unlock.h"
 #include "motech/status.h"
-#include "qcommon/com_format.h"
+#include "qcommon/com_utf8.h"
 #include "ui/portrait_key.h"
 #include "ui/screens/console_page.h"
 #include "ui/screens/rom_text.h"
@@ -162,13 +161,10 @@ static MwuiStep step_of(const Shape *shape, int part, int nth) {
     return step;
 }
 
-/** Writes words as a literal key in capitals. A character the font does not hold reads as '?'. */
+/** Writes words as a literal key, cut behind a whole letter. */
 static void literal(char out[WORDS], const char *words) {
-    Com_Text(out, WORDS, "%c%.*s", MWUI_LITERAL_PREFIX, WORDS - 2, words);
-    for (char *at = out + 1; *at; ++at) {
-        const unsigned char c = (unsigned char)*at;
-        *at = (char)(c >= ' ' && c <= '~' ? toupper(c) : '?');
-    }
+    Com_Text(out, WORDS, "%c%.*s", MWUI_LITERAL_PREFIX, (int)Com_Utf8Fit(words, WORDS - 2), words);
+    Com_Utf8Caption(out + 1);
 }
 
 bool PackScreen_PlanStands(uint32_t level, bool stands) {

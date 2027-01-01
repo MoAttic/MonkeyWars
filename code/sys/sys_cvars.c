@@ -12,6 +12,7 @@
 #include "motech/audio_options.h"
 #include "motech/session.h"
 #include "motech/status.h"
+#include "motech/utf8.h"
 #include "net/net_match.h"
 #include "qcommon/com_opaque.h"
 #include "qcommon/com_seat.h"
@@ -275,7 +276,7 @@ static bool hardware_name(const char *text) {
 }
 
 /**
- * Tests a player name: one to SYS_NET_NAME_MAX bytes of printable text without a double quote, which would end the
+ * Tests a player name: one to SYS_NET_NAME_MAX bytes of printable UTF-8 text without a double quote, which would end the
  * value on its config.cfg line.
  *
  * @param text Value text.
@@ -286,7 +287,7 @@ static bool player_name(const char *text) {
     for (; text[length]; ++length)
         if ((unsigned char)text[length] < ' ' || text[length] == 127 || text[length] == '"')
             return false;
-    return length > 0 && length <= SYS_NET_NAME_MAX;
+    return length > 0 && length <= SYS_NET_NAME_MAX && motech_utf8_valid(text, length);
 }
 
 /** Tells whether a byte is a lowercase letter of ASCII, whatever the locale. */

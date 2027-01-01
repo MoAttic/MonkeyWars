@@ -8,49 +8,66 @@
 #include <math.h>
 #include <string.h>
 
+#include "qcommon/com_letters.h"
+
+/** A line, or the part of one that is drawn. */
+typedef struct Line {
+    const char *bytes;
+    size_t size;
+} Line;
+
 /**
- * Says whether a character is in the atlas.
- * @param c the character
- * @return true when the atlas holds it
+ * Says whether a font has the accented capitals of the cartridges eu-x and de in the cells of the small letters: its À then starts
+ * above its A. The American font has no accent there.
+ * @param font the font
+ * @return true when it has them
  */
-bool UI_TextDrawable(char c)
+static bool has_accents(const UI_Font *font)
 {
-    const unsigned char code = (unsigned char)c;
-    return code >= UI_FONT_FIRST && code < UI_FONT_FIRST + UI_FONT_COUNT;
+    static constexpr unsigned PLAIN = 'A' - UI_FONT_FIRST, GRAVE = 'f' - UI_FONT_FIRST;
+    return font->metrics.widths[GRAVE] > 0 && font->metrics.baselines[GRAVE] < font->metrics.baselines[PLAIN];
 }
 
 /**
- * The glyph a character draws. The archive lettering has one case: only some lowercase slots hold ink, at widths of their
- * own, so both cases of a letter are the capital's glyph.
- * @param c a character of the atlas
- * @return the glyph index
+ * Finds the cell of a letter.
+ * @param font the font
+ * @param letter the letter
+ * @return the cell, or UI_FONT_COUNT for a letter the font has no picture for
  */
-static unsigned glyph_of(unsigned char c)
+static unsigned cell_of(const UI_Font *font, uint32_t letter)
 {
-    return (c >= 'a' && c <= 'z' ? (unsigned)(c - 'a' + 'A') : (unsigned)c) - UI_FONT_FIRST;
+    if (letter >= 'a' && letter <= 'z')
+        return letter - 'a' + 'A' - UI_FONT_FIRST;
+    if (letter < UI_FONT_FIRST + UI_FONT_COUNT)
+        return letter < UI_FONT_FIRST ? UI_FONT_COUNT : letter - UI_FONT_FIRST;
+    const unsigned slot = letter == COM_U_GRAVE ? COM_SLOT_U_GRAVE : Com_SlotOf(letter);
+    if (slot == 0 || !has_accents(font) || font->metrics.widths[slot - UI_FONT_FIRST] <= 0)
+        return UI_FONT_COUNT;
+    return slot - UI_FONT_FIRST;
+}
+
+/** Tells com_letters.h which letters a UI_Font has a cell for. */
+static bool has_cell(const void *font, uint32_t letter)
+{
+    return cell_of(font, letter) != UI_FONT_COUNT;
 }
 
 /**
  * Sums a line in archive pixels by the archive rule: the signed glyph widths plus the letter spacing once between each
- * pair of characters, no pair kerning. A negative spacing can sum below zero: that width is zero.
+ * pair of glyphs, no pair kerning. A negative spacing can sum below zero: that width is zero.
  * @param font the font
  * @param line the line
- * @param width receives the width, never negative; nothing is written on failure
- * @return false for a character outside the atlas
+ * @return the width, never negative
  */
-static bool archive_width(const UI_Font *font, const char *line, float *width)
+static float archive_width(const UI_Font *font, Line line)
 {
-    int64_t total = 0;
-    size_t count = 0;
-    for (; line[count]; count++) {
-        if (!UI_TextDrawable(line[count]))
-            return false;
-        total += font->metrics.widths[glyph_of((unsigned char)line[count])];
-    }
+    int64_t total = 0, count = 0;
+    Com_Letters letters = Com_LettersOf(line.bytes, line.size, has_cell, font);
+    for (uint32_t letter = 0; Com_LettersTake(&letters, &letter); count++)
+        total += font->metrics.widths[cell_of(font, letter)];
     if (count > 1)
-        total += (int64_t)font->metrics.letter_spacing * (int64_t)(count - 1);
-    *width = total > 0 ? (float)total : 0.0f;
-    return true;
+        total += (int64_t)font->metrics.letter_spacing * (count - 1);
+    return total > 0 ? (float)total : 0.0f;
 }
 
 /**
@@ -166,10 +183,7 @@ float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h)
     const bool sized = glyph_h > 0.0f && isfinite(glyph_h);
     if (!bound || !line || !sized)
         return -1.0f;
-    float width = 0.0f;
-    if (!archive_width(font, line, &width))
-        return -1.0f;
-    return width * glyph_h / (float)font->metrics.line_height;
+    return archive_width(font, (Line){line, strlen(line)}) * glyph_h / (float)font->metrics.line_height;
 }
 
 /**
@@ -226,18 +240,15 @@ static bool box_usable(UI_TextBox box, float box_w, float box_h)
  * @param top the top
  * @return MOTECH_OK or a negative MoTechStatus
  */
-int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_TextAlign align, float *left, float *scale,
-                  float *glyph_h, float *top)
+static int line_layout(const UI_Font *font, Line line, UI_TextBox box, UI_TextAlign align, float *left, float *scale,
+                       float *glyph_h, float *top)
 {
-    const bool readable = font_laid(font) && line && line[0] != '\0';
-    if (!readable || !layout_wanted(left, scale, glyph_h, top) || (unsigned)align > (unsigned)UI_TEXT_RIGHT)
+    if (!font_laid(font) || line.size == 0 || (unsigned)align > (unsigned)UI_TEXT_RIGHT)
         return MOTECH_ERR_INVALID;
     const float box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
     if (!box_usable(box, box_w, box_h))
         return MOTECH_ERR_INVALID;
-    float archive = 0.0f;
-    if (!archive_width(font, line, &archive))
-        return MOTECH_ERR_FORMAT;
+    const float archive = archive_width(font, line);
     const float lh = (float)font->metrics.line_height;
     const float s = box_h / lh;
     const float used = archive * s;
@@ -257,6 +268,26 @@ int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_Text
 }
 
 /**
+ * Lays out a whole line.
+ * @param font the font
+ * @param line the line
+ * @param box the box
+ * @param align the align
+ * @param left the left
+ * @param scale the scale
+ * @param glyph_h the glyph box height
+ * @param top the top
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+int UI_TextLayout(const UI_Font *font, const char *line, UI_TextBox box, UI_TextAlign align, float *left, float *scale,
+                  float *glyph_h, float *top)
+{
+    if (!line || !layout_wanted(left, scale, glyph_h, top))
+        return MOTECH_ERR_INVALID;
+    return line_layout(font, (Line){line, strlen(line)}, box, align, left, scale, glyph_h, top);
+}
+
+/**
  * Picks the bank a style draws from. A style is the number of its bank.
  * @param font the font
  * @param style the style
@@ -269,7 +300,7 @@ static int bank_of(const UI_Font *font, UI_FontStyle style)
 }
 
 /**
- * Emits the glyphs of a line from a style bank through the renderer table, one draw_quad per inked character. A quad shows
+ * Emits the glyphs of a line from a style bank through the renderer table, one draw_quad per inked glyph. A quad shows
  * its whole cell, whose gutter keeps the filter off the next one.
  * @param font the font
  * @param renderer the renderer
@@ -280,26 +311,22 @@ static int bank_of(const UI_Font *font, UI_FontStyle style)
  * @param color the one tint
  * @return MOTECH_OK or a negative MoTechStatus
  */
-int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
-                     UI_TextAlign align, UI_FontStyle style, MoTechColor color)
+static int line_emit(const UI_Font *font, const MoTechRendererApi *renderer, Line line, UI_TextBox box, UI_TextAlign align,
+                     UI_FontStyle style, MoTechColor color)
 {
-    const bool drawing = renderer && renderer->draw_quad;
-    if (!font || !drawing || !line)
-        return MOTECH_ERR_INVALID;
-    if (line[0] == '\0')
-        return MOTECH_OK;
     const int bank = bank_of(font, style);
     if (bank < 0)
         return MOTECH_ERR_INVALID;
     float left, scale, gh, top;
-    const int laid = UI_TextLayout(font, line, box, align, &left, &scale, &gh, &top);
+    const int laid = line_layout(font, line, box, align, &left, &scale, &gh, &top);
     if (laid != MOTECH_OK)
         return laid;
     float pen = 0.0f;
-    for (size_t i = 0; line[i]; i++) {
-        const unsigned index = glyph_of((unsigned char)line[i]);
+    Com_Letters letters = Com_LettersOf(line.bytes, line.size, has_cell, font);
+    for (uint32_t letter = 0; Com_LettersTake(&letters, &letter);) {
+        const unsigned index = cell_of(font, letter);
         const float ink = (float)font->metrics.widths[index];
-        if (line[i] != ' ' && ink > 0.0f) {
+        if (letter != ' ' && ink > 0.0f) {
             const unsigned column = index % UI_FONT_COLUMNS, row = index / UI_FONT_COLUMNS;
             const float src_x = (float)(column * (font->cell_w + 2u * UI_FONT_GUTTER) + UI_FONT_GUTTER);
             const float src_y = (float)(row * (font->cell_h + 2u * UI_FONT_GUTTER) + UI_FONT_GUTTER);
@@ -324,7 +351,27 @@ int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, con
 }
 
 /**
- * Emits one draw_quad per inked character from the normal bank, tinted by the color.
+ * Draws a whole line from a style bank. An empty line draws nothing.
+ * @param font the font
+ * @param renderer the renderer
+ * @param line the line
+ * @param box the box
+ * @param align the align
+ * @param style the style bank
+ * @param color the one tint
+ * @return MOTECH_OK or a negative MoTechStatus
+ */
+int UI_TextEmitStyle(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
+                     UI_TextAlign align, UI_FontStyle style, MoTechColor color)
+{
+    const bool drawing = renderer && renderer->draw_quad;
+    if (!font || !drawing || !line)
+        return MOTECH_ERR_INVALID;
+    return line[0] == '\0' ? MOTECH_OK : line_emit(font, renderer, (Line){line, strlen(line)}, box, align, style, color);
+}
+
+/**
+ * Emits one draw_quad per inked glyph from the normal bank, tinted by the color.
  * @param font the font
  * @param renderer the renderer
  * @param line the line
@@ -353,36 +400,32 @@ int UI_TextEmit(const UI_Font *font, const MoTechRendererApi *renderer, const ch
 int UI_TextEmitClipped(const UI_Font *font, const MoTechRendererApi *renderer, const char *line, UI_TextBox box,
                        UI_TextAlign align, MoTechColor color, bool keep_tail)
 {
-    const bool given = font && renderer && line;
+    const bool given = font && renderer && renderer->draw_quad && line;
     const bool boxed = box.x1 > box.x0 && box.y1 > box.y0;
     if (!given || !boxed)
         return MOTECH_ERR_INVALID;
-    char buffer[UI_TEXT_CLIP_MAX];
-    size_t length = strlen(line);
-    size_t first = 0;
-    if (length >= sizeof buffer) {
-        first = keep_tail ? length - (sizeof buffer - 1) : 0;
-        length = sizeof buffer - 1;
+    /* Where each letter starts, of the last ones when the line has more. */
+    constexpr size_t MOST = UI_TEXT_CLIP_MAX - 1;
+    size_t starts[MOST] = {0}, count = 0, end = 0;
+    const size_t size = strlen(line);
+    while (end < size && (keep_tail || count < MOST)) {
+        starts[count++ % MOST] = end;
+        (void)Com_LetterNext(line, size, &end);
     }
-    for (size_t i = 0; i < length; i++)
-        buffer[i] = UI_TextDrawable(line[first + i]) ? line[first + i] : '?';
-    buffer[length] = '\0';
-    char *start = buffer;
-    int status = MOTECH_OK;
-    while (length > 0) {
+    size_t first = count > MOST ? count - MOST : 0;
+    while (first < count) {
+        const size_t start = starts[first % MOST];
+        const Line shown = {line + start, end - start};
         float left, scale, glyph_h, top;
-        status = UI_TextLayout(font, start, box, align, &left, &scale, &glyph_h, &top);
+        const int status = line_layout(font, shown, box, align, &left, &scale, &glyph_h, &top);
+        if (status == MOTECH_OK)
+            return line_emit(font, renderer, shown, box, align, UI_FONT_STYLE_NORMAL, color);
         if (status != MOTECH_ERR_FULL)
-            break;
+            return status;
         if (keep_tail)
-            start++;
+            ++first;
         else
-            buffer[length - 1] = '\0';
-        length--;
+            end = starts[--count % MOST];
     }
-    if (length == 0)
-        return MOTECH_OK;
-    if (status != MOTECH_OK)
-        return status;
-    return UI_TextEmit(font, renderer, start, box, align, color);
+    return MOTECH_OK;
 }

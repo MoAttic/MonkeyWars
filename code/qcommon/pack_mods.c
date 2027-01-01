@@ -14,6 +14,7 @@
 #include "com_json.h"
 #include "motech/fs.h"
 #include "motech/pack.h"
+#include "motech/utf8.h"
 
 /** The longest path of a mod folder or its mod.json. */
 enum { PATH_BYTES = 4096, MOD_JSON_LIMIT = 65536 };
@@ -66,23 +67,37 @@ static int add_choice(char *id, char *name)
 }
 
 /**
- * Tells whether text is printable ASCII.
- * @param text The bytes.
+ * Takes the name of a mod.json as a name of one line.
+ * @param text The bytes, nullptr for none.
  * @param length Their count.
- * @return true for a nonempty run of printable characters.
+ * @param name Receives the name.
+ * @return true for UTF-8 text that is not empty and has no control character.
  */
-static bool printable(const char *text, size_t length)
+static bool name_take(const char *text, size_t length, MoTechUtf8 *name)
 {
-    if (!length) return false;
+    if (!text || length == 0) return false;
     for (size_t i = 0; i < length; ++i)
-        if ((unsigned char)text[i] < 32 || (unsigned char)text[i] >= 127) return false;
-    return true;
+        if ((unsigned char)text[i] < ' ' || text[i] == 0x7F) return false;
+    return motech_utf8_view(text, length, name) == MOTECH_OK;
+}
+
+/**
+ * Copies a name to the heap.
+ * @param name The name.
+ * @return The copy, nullptr when memory is gone.
+ */
+static char *copy_name(MoTechUtf8 name)
+{
+    char *copy = malloc(name.utf8_size + 1);
+    if (copy && motech_utf8_copy(name, copy, name.utf8_size + 1) == MOTECH_OK) return copy;
+    free(copy);
+    return nullptr;
 }
 
 /**
  * Finds the display name of a mod folder from its mod.json.
  * A folder without mod.json is named by its id. A mod.json that is not a version 1.1 object, or whose name is
- * not printable text, is an error.
+ * empty, has a control character or is no UTF-8, is an error. Any other letter stays as it is.
  * @param user The user directory.
  * @param id The mod folder name.
  * @param name Receives the display name on success, a heap string.
@@ -109,12 +124,13 @@ static int display_name(const char *user, const char *id, char **name)
     const char *title = Com_JsonGetString(Com_JsonMember(info, "name"), &name_length);
     int status = MOTECH_OK;
     const bool unversioned = !Com_JsonIsObject(info) || !version || version_length != 3;
-    const bool unreadable = !title || !printable(title, name_length);
-    const bool misnamed = Com_JsonContains(info, "name") && unreadable;
+    const bool named = Com_JsonContains(info, "name");
+    MoTechUtf8 shown = {};
+    const bool misnamed = named && !name_take(title, name_length, &shown);
     if (unversioned || memcmp(version, "1.1", 3) != 0 || misnamed)
         status = MOTECH_ERR_FORMAT;
     else {
-        *name = copy_text(title ? title : id);
+        *name = named ? copy_name(shown) : copy_text(id);
         if (!*name) status = MOTECH_ERR_NOMEM;
     }
     Com_JsonFree(info);
@@ -170,7 +186,7 @@ static int collect(void *user, const char *entry)
     char *name = nullptr;
     const int status = display_name(listing->user, entry, &name);
     if (status == MOTECH_ERR_FORMAT) {
-        (void)fprintf(stderr, "mods: %s has no valid mod.json (version 1.1, printable name) and is left out\n", entry);
+        (void)fprintf(stderr, "mods: %s has no valid mod.json (version 1.1, a name of one line) and is left out\n", entry);
         return 0;
     }
     if (status != MOTECH_OK) return status;

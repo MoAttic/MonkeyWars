@@ -1122,7 +1122,8 @@ static f32 camera_tour_aspect(const GameplayCamera *camera) {
  * cinematic owns its lens for the whole sequence, and so does a camera that was set up away from the eyes of the player with a
  * lens of its own. */
 static bool camera_custom_fovy(const GameplayCamera *camera, const SharedPlayer *owner, f32 *fovy) {
-    if (owner == 0 || (camera->bobSuppressed == 1 && camera->zoomBlend != 0.0f)) {
+    const bool own_lens = camera->bobSuppressed == 1 && camera->zoomBlend != 0.0f;
+    if (owner == 0 || own_lens) {
         return false;
     }
     if (G_FrontendActive() && g_gameSession.simFrozen == 0 && g_gameSession.matchPaused == 0) {

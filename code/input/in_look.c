@@ -169,7 +169,9 @@ void IN_LookFrameBuilt(void)
 void IN_LookViewTurned(int player, IN_LookRoom room)
 {
     if ((unsigned)player >= IN_PLAYERS) return;
-    if (!(room.down >= 0.0) || !(room.up >= 0.0) || !(room.share > 0.0) || !(room.share <= 1.0)) {
+    const bool has_room = room.down >= 0.0 && room.up >= 0.0;
+    const bool has_share = room.share > 0.0 && room.share <= 1.0;
+    if (!has_room || !has_share) {
         (void)fprintf(stderr, "in_look: room %g down and %g up at a share of %g of player %d refused\n", room.down, room.up,
                       room.share, player);
         return;

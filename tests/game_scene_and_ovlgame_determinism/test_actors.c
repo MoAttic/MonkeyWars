@@ -300,7 +300,8 @@ static void object_definitions(Run *run) {
 }
 
 /* Every size on the four places of one key, so most fighters of a crowded match find all of them taken. The seats that
- * nobody plays come first and take no place from the others. */
+ * nobody plays come first and take no place from the others. The level sizes share the crowd sizes out between them, and
+ * each of them holds the fullest crowd. */
 static void crowded_start(Run *run) {
     s_crowd = true;
     WalkGrid_Lay((CVector3){0});
@@ -308,6 +309,9 @@ static void crowded_start(Run *run) {
     /* The floor of the grid has room for this many. */
     enum { CROWD = 33 };
     for (int fighters = PLAYERS + 1; fighters <= CROWD; fighters++) {
+        if ((fighters - PLAYERS - 1) % LEVEL_SIZES != run->variant.size && fighters != CROWD) {
+            continue;
+        }
         memset(s_stood, 0, sizeof s_stood);
         const int idle = COM_SEAT_MAX - fighters;
         placed_actors(run, COM_SEAT_MAX, idle);
@@ -329,5 +333,9 @@ void Actor_Scenario(Run *run) {
     placed_actors(run, PLAYERS, 0);
     crowded_start(run);
     particle_effects(run);
+}
+
+void Definitions_Scenario(Run *run) {
+    g_stubRun = run;
     object_definitions(run);
 }

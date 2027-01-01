@@ -321,18 +321,20 @@ static void RunBounds(int poison) {
     }
 }
 
-/* Initialization reads no clock, so one suite serves every tick rate. */
-static void Suite(int poison, int hz) {
-    (void)hz;
+static uint64_t Suite(int poison) {
+    g_digest = 14695981039346656037ULL;
     RunRosters(poison);
     RunSeatsThatSitOut(poison);
     RunSinglePlayer(poison);
     RunBounds(poison);
+    return g_digest;
 }
 
 int main(void) {
     ViewerTest();
-    Trace_CheckDeterminism(Suite);
+    /* Initialization reads no clock, so one run from each poison serves every tick rate. */
+    const uint64_t first = Suite(POISON_A);
+    Test_Check(Suite(POISON_B) == first, "fresh runs from both poisons digest alike");
     puts("game_player_pool: ok");
     return 0;
 }

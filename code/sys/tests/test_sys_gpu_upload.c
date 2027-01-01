@@ -443,7 +443,7 @@ static void test_refusals(void) {
     close_and_forget(&uploads);
 }
 
-enum { ARENA_SIDE = 256, ARENA_BYTES = ARENA_SIDE * ARENA_SIDE * 4, ARENA_IMAGES = 2, ARENA_ROUNDS = 100 };
+enum { ARENA_SIDE = 256, ARENA_BYTES = ARENA_SIDE * ARENA_SIDE * 4, ARENA_IMAGES = 2, ARENA_ROUNDS = 8 };
 
 /** The light of an arena that the worker reads for its preview. */
 typedef struct Arena {

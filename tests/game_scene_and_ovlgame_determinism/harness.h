@@ -6,11 +6,16 @@
 #include <stddef.h>
 #include <stdint.h>
 
-/* The extent of a level in world units, and the tick rate of the run. */
+/* How many level sizes the scenarios run over. */
+enum { LEVEL_SIZES = 4 };
+
+/* The extent of a level in world units, the tick rate of the run, and which of the level sizes this
+ * is. */
 typedef struct Variant {
     int32_t width;
     int32_t height;
     int32_t hz;
+    int32_t size;
 } Variant;
 
 /* One fresh run: the byte every block starts with and the digest of what the loaders wrote. */
@@ -45,6 +50,7 @@ int Variant_Count(const Variant *variant, int limit);
 
 void Geometry_Scenario(Run *run);
 void Actor_Scenario(Run *run);
+void Definitions_Scenario(Run *run);
 void State_Scenario(Run *run);
 
 #endif

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Each scenario runs over several fresh runs that differ only in the bytes memory held before.
- * Their digests must be the same bit for bit, for every level size and tick rate. */
+ * Their digests must be the same bit for bit, for every level size and tick rate. Only a scenario
+ * that reads the tick rate runs at each one: the others would repeat the same run. */
 #include "harness.h"
 #include "test_check.h"
 
@@ -109,12 +110,15 @@ int main(void) {
     static const struct {
         const char *name;
         void (*run)(Run *);
+        bool rated; /* it reads the tick rate */
     } scenarios[] = {
-        {"geometry", Geometry_Scenario},
-        {"actors", Actor_Scenario},
-        {"state", State_Scenario},
+        {"geometry", Geometry_Scenario, false},
+        {"actors", Actor_Scenario, false},
+        {"definitions", Definitions_Scenario, true},
+        {"state", State_Scenario, false},
     };
-    static const int32_t sizes[][2] = {{1, 1}, {1337, 777}, {419, 1999}, {20000, 10984}};
+    static const int32_t sizes[LEVEL_SIZES][2] = {
+        {1, 1}, {1337, 777}, {419, 1999}, {20000, 10984}};
     static const int32_t rates[] = {1, 37, 60, 984};
     /* The last run repeats the first, so a run also answers for the state the runs before it left.
      */
@@ -128,8 +132,10 @@ int main(void) {
         uint64_t perSize[sizeof sizes / sizeof sizes[0]];
 
         for (v = 0; v < sizeof sizes / sizeof sizes[0]; v++) {
-            for (r = 0; r < sizeof rates / sizeof rates[0]; r++) {
-                const Variant variant = {sizes[v][0], sizes[v][1], rates[r]};
+            const size_t rateCount = scenarios[s].rated ? sizeof rates / sizeof rates[0] : 1u;
+
+            for (r = 0; r < rateCount; r++) {
+                const Variant variant = {sizes[v][0], sizes[v][1], rates[r], (int32_t)v};
                 const uint64_t first = run_once(scenarios[s].run, &variant, poisons[0]);
 
                 for (p = 1; p < sizeof poisons; p++) {

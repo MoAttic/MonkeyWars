@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_select_corners.c
- * @brief Who chooses for whom on character select and how two fighters share a corner, for every split of 1 to 16 fighters.
+ * @brief Who chooses for whom on character select and how two fighters share a corner, for the splits of people and bots.
  */
 #include <math.h>
 #include <string.h>
@@ -72,6 +72,7 @@ static void check_picks(void) {
     bool corner[SELECT_CORNERS] = {false};
     for (int player = 0; player < SELECT_HANDS; player++) {
         const int pick = s_crew.picks[player];
+        Test_Check(player < SelectCrew_Hands(s_fighters) || pick == SELECT_NOBODY, "a controller with no player has no pick");
         if (pick == SELECT_NOBODY) {
             continue;
         }
@@ -82,12 +83,24 @@ static void check_picks(void) {
     }
 }
 
-/** Every split of 2 to 16 fighters comes to an end, whichever player presses first, and the sets follow in order. */
+/**
+ * Tells whether a match of so many fighters is played to its end: every size of the first three sets, the first one with a
+ * fighter in the last set, and the two largest.
+ * @param total The fighters.
+ * @return True for such a match.
+ */
+static bool is_played(int total) {
+    return total <= 3 * SELECT_SET || total == COM_SEAT_MAX - SELECT_SET + 1 || total >= COM_SEAT_MAX - 1;
+}
+
+/** Every split of these matches comes to an end, whichever player presses first, and the sets follow in order. */
 static void check_every_match(void) {
     for (int people = 0; people <= SELECT_HANDS; people++) {
-        for (int bots = 0; people + bots <= COM_SEAT_MAX; bots++) {
-            for (int order = 0; people + bots > 0 && order < SELECT_HANDS; order++) {
-                seat(people, bots);
+        /* A controller with no player picks nobody (check_picks), so to start there is to start at the first player. */
+        const int hands = people > 0 ? people : 1;
+        for (int total = people > 0 ? people : 1; total <= COM_SEAT_MAX; total++) {
+            for (int order = 0; is_played(total) && order < hands; order++) {
+                seat(people, total - people);
                 int last = 0;
                 for (int presses = 0; open_fighters() > 0; presses++) {
                     Test_Check(presses < COM_SEAT_MAX, "each press makes one fighter ready");

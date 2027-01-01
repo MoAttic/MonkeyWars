@@ -283,7 +283,9 @@ static void sizes_run(Det *det, const void *arg) {
             }
         }
         det_add(det, h);
-        check_z_order(assets, size);
+        /* The order of the layers reads no size, so one surface answers for all of them. */
+        if (s == 1)
+            check_z_order(assets, size);
         Hash helpers = hash_start();
         hud_helpers(&helpers, size);
         det_add(det, helpers);

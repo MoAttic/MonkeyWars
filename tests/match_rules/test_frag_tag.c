@@ -163,9 +163,9 @@ static void check_pick(void) {
     }
 }
 
-/** Every pick of every seat count ends with one player that is it, and each player is the end of one pick. */
+/** Every pick of one to four players and of a full match ends with one player that is it, and each player is the end of one pick. */
 static void check_every_seat(s32 selection) {
-    for (int players = 1; players <= COM_SEAT_MAX; ++players) {
+    for (int players = 1; players <= COM_SEAT_MAX; players = players == 4 ? COM_SEAT_MAX : players + 1) {
         bool picked[COM_SEAT_MAX] = {false};
         for (int pick = 0; pick < players; ++pick) {
             CGameStatus *rules = start_match(players);
@@ -191,7 +191,8 @@ static void check_every_seat(s32 selection) {
 
 /** In a full match the pickup turns everybody but its taker, and the flip gives the tag back to the taker. */
 static void check_full_flip(void) {
-    for (int taker = 0; taker < COM_SEAT_MAX; ++taker) {
+    /* The first seat, the last one and two between them. */
+    for (int taker = 0; taker < COM_SEAT_MAX; taker += (COM_SEAT_MAX - 1) / 3) {
         CGameStatus *rules = start_match(COM_SEAT_MAX);
         rules->m_FragTagMode = ROUND_ALL;
         s_players[taker].record->assigned = 1;

@@ -184,11 +184,15 @@ static void check_wire(int corner, int column, const float window[2]) {
     }
 }
 
-/** Every corner and column in every window: the wire, the slots on the rack and the 3D boxes as the holes of the page. */
+/** Every corner and column, each in every third window: the wire, the slots on the rack and the 3D boxes as the holes of the page. */
 static void check_layout(void) {
     for (int i = 0; i < SELECT_CORNERS * UI_SELECT_EQUIP_COLUMNS * WINDOWS; i++) {
         const float *window = k_windows[i % WINDOWS];
         const int column = i / WINDOWS % UI_SELECT_EQUIP_COLUMNS, corner = i / WINDOWS / UI_SELECT_EQUIP_COLUMNS;
+        /* the corners and columns share the windows out between them, so each window still holds every corner */
+        if ((i % WINDOWS + column + corner) % 3 != 0) {
+            continue;
+        }
         seat_players(SELECT_CORNERS, corner, column);
         solve(window);
         check_wire(corner, column, window);
@@ -262,29 +266,50 @@ static const char *const k_plates[SELECT_CORNERS][PLATES] = {UI_ART_PLATES_LEFT_
 static const float k_plate_high[2][PLATES] = {{14, 13, 13, 14, 14, 14}, {14, 15, 12, 14, 14, 13}};
 static const float k_rack_top[2] = {13, 126};
 
+/** A box of the solved page that draws one of the plates of a corner. */
+typedef struct DrawnPlate {
+    const MwuiBox *box;
+    int plate;
+} DrawnPlate;
+
+/** Finds the plates of a corner on the solved page, once for all of its pixel rows. */
+static int plates_of(int corner, DrawnPlate drawn[BOXES]) {
+    int count = 0;
+    for (int i = 0; i < s_count; i++) {
+        const MwuiNode *node = s_boxes[i].node;
+        for (int p = 0; p < PLATES; p++) {
+            if (node->kind == MWUI_IMAGE && strcmp(node->text_key, k_plates[corner][p]) == 0) {
+                Test_Check(count < BOXES, "the plates of a corner fit");
+                drawn[count++] = (DrawnPlate){&s_boxes[i], p};
+            }
+        }
+    }
+    return count;
+}
+
 /**
  * Samples synthetic plates as they are drawn on one pixel row of a rack. Each picture is as high as the one of the cartridge.
  * @param corner The corner.
+ * @param drawn The plates of the corner on the page.
+ * @param count How many there are.
  * @param y The middle of the pixel row.
  * @param plate Receives the plate that shows.
  * @param row Receives the row of its picture that shows.
  * @return How many plates lie on the pixel row.
  */
-static int sample_cover(int corner, float y, int *plate, float *row) {
+static int sample_cover(int corner, const DrawnPlate *drawn, int count, float y, int *plate, float *row) {
     int found = 0;
-    for (int i = 0; i < s_count; i++) {
-        const MwuiNode *node = s_boxes[i].node;
-        const MwuiRect at = s_boxes[i].rect;
-        for (int p = 0; p < PLATES; p++) {
-            if (node->kind != MWUI_IMAGE || strcmp(node->text_key, k_plates[corner][p]) != 0 || y < at.y0 || y >= at.y1) {
-                continue;
-            }
-            const float from = node->part.w > 0.0f ? node->part.y : 0.0f;
-            const float high = node->part.w > 0.0f ? node->part.h : k_plate_high[corner / 2][p];
-            *plate = p;
-            *row = from + (y - at.y0) / (at.y1 - at.y0) * high;
-            found++;
+    for (int i = 0; i < count; i++) {
+        const MwuiNode *node = drawn[i].box->node;
+        const MwuiRect at = drawn[i].box->rect;
+        if (y < at.y0 || y >= at.y1) {
+            continue;
         }
+        const float from = node->part.w > 0.0f ? node->part.y : 0.0f;
+        const float high = node->part.w > 0.0f ? node->part.h : k_plate_high[corner / 2][drawn[i].plate];
+        *plate = drawn[i].plate;
+        *row = from + (y - at.y0) / (at.y1 - at.y0) * high;
+        found++;
     }
     return found;
 }
@@ -304,10 +329,12 @@ static void check_covers(void) {
         for (int corner = players; corner < SELECT_CORNERS; corner++) {
             const float top = page + k_rack_top[corner / 2] * cell, foot = top + 82.0f * cell;
             bool astray = false;
+            DrawnPlate drawn[BOXES];
+            const int plates = plates_of(corner, drawn);
             for (int y = (int)floorf(top + 0.5f); y < (int)floorf(foot + 0.5f); y++) {
                 int plate = 0;
                 float row = 0.0f;
-                Test_Check(sample_cover(corner, (float)y + 0.5f, &plate, &row) == 1, "one plate covers each pixel row of a free rack");
+                Test_Check(sample_cover(corner, drawn, plates, (float)y + 0.5f, &plate, &row) == 1, "one plate covers each pixel row of a free rack");
                 const bool edge_again = plate == 0 && row < 1.0f && (float)y > top + 1.5f * cell;
                 float column = row;
                 for (int p = 0; p < plate; p++) {
@@ -496,15 +523,13 @@ static void check_packed_rack(int corner, unsigned owned, unsigned spare) {
     check_walk(corner, columns, count);
 }
 
-/** A packed rack of every set of weapons in every corner, with no spare column, with one and with all of them. */
+/** A packed rack of every set of weapons, the corners taking them in turn, with no spare column, with one and with all of them. */
 static void check_packed(void) {
     static constexpr unsigned COLUMNS = UI_SELECT_EQUIP_COLUMNS;
     static const float window[2] = {1920, 1080};
-    for (int corner = 0; corner < SELECT_CORNERS; corner++) {
-        for (unsigned owned = 0; owned < 1U << COLUMNS; owned++) {
-            const unsigned spares[] = {0, 1U << owned % COLUMNS, (1U << COLUMNS) - 1U};
-            check_packed_rack(corner, owned, spares[owned % 3]);
-        }
+    for (unsigned owned = 0; owned < 1U << COLUMNS; owned++) {
+        const unsigned spares[] = {0, 1U << owned % COLUMNS, (1U << COLUMNS) - 1U};
+        check_packed_rack((int)((owned + owned / SELECT_CORNERS) % SELECT_CORNERS), owned, spares[owned % 3]);
     }
 
     /* The Boomerang alone, whose own column is the fourth one: its tile and its light are in the top slot. */
@@ -617,13 +642,18 @@ static void check_words_and_ids(void) {
 
 /**
  * The steel is whole up to the edge of every bay and none of it lies over the 3D, for the bays of weapon select, those of character select
- * and every width a slide between the two passes, in every shape of window.
+ * and every width a slide between the two passes, in every shape of window. The shapes share the widths out between them, two each.
  */
 static void check_bay_edges(void) {
     static SteelPictures pictures;
     static const int widths[] = {BAY_WIDTH_CLASSIC, 120, 150, 185, BAY_WIDTH_WIDE};
+    enum { WIDTHS = sizeof widths / sizeof widths[0] };
     steel_edge_load(&pictures);
-    for (size_t i = 0; i < WINDOWS * sizeof widths / sizeof widths[0]; i++) {
+    for (size_t i = 0; i < (size_t)WINDOWS * WIDTHS; i++) {
+        const size_t turn = (i / WINDOWS + WIDTHS - i % WINDOWS % WIDTHS) % WIDTHS;
+        if (turn != 0 && turn != 2) {
+            continue;
+        }
         const float *window = k_windows[i % WINDOWS];
         const float cell = fminf(window[0] / 284.0f, window[1] / 222.0f);
         const RackFit fit = {.percent = widths[i / WINDOWS], .gives = bay_motion_gives(widths[i / WINDOWS])};

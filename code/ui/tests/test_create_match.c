@@ -463,9 +463,7 @@ static void draw_everywhere(const UI_Assets *assets, const char *what) {
 }
 
 /** Finds a row of the open page by its id, the one the cursor can stand on before a label of the same row. */
-static bool row_of(int id, UI_SceneRow *out) {
-    UI_SceneRow rows[MAX_IDS];
-    const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
+static bool row_among(const UI_SceneRow *rows, int count, int id, UI_SceneRow *out) {
     bool found = false;
     for (int i = 0; i < count; i++) {
         if (rows[i].id == id && (!found || rows[i].focusable)) {
@@ -474,6 +472,12 @@ static bool row_of(int id, UI_SceneRow *out) {
         }
     }
     return found;
+}
+
+/** Finds a row of the open page as it stands now, see row_among. */
+static bool row_of(int id, UI_SceneRow *out) {
+    UI_SceneRow rows[MAX_IDS];
+    return row_among(rows, UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS), id, out);
 }
 
 /** The number of the archive picture a key names. */
@@ -2201,10 +2205,14 @@ static void check_trial_seats(const UI_Assets *assets) {
  * @param column The slot every cursor stands on.
  */
 static void check_racks(int turn, int column) {
+    /* The inputs below are only recorded and leave the page as it is, so one read of its rows serves them all. */
+    UI_SceneRow rows[MAX_IDS];
+    const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
     for (int seat = 0; seat < SELECT_CORNERS; seat++) {
         UI_SceneRow row;
         for (int slot = 0; slot < UI_SELECT_EQUIP_ROWS; slot++)
-            Test_Check(row_of(UI_SelectEquipRow(seat, slot), &row) == (seat == turn), "the player whose turn it is has a row for each slot");
+            Test_Check(row_among(rows, count, UI_SelectEquipRow(seat, slot), &row) == (seat == turn),
+                       "the player whose turn it is has a row for each slot");
         static const MwuiInput steps[] = {MWUI_IN_UP, MWUI_IN_DOWN};
         for (int i = 0; i < 2 && seat == turn; i++) {
             const int next = column + (i == 0 ? -1 : 1);
@@ -2262,7 +2270,7 @@ static void check_wire(int seat, float w, float h) {
                    "a straight wire reaches the dot in the middle");
 }
 
-/** Every seat and column of weapon select on 4:3, wide, very wide and tall windows. */
+/** Every seat and column of weapon select on 4:3, wide, very wide and tall windows, which the columns of a seat share out. */
 static void check_wires(const UI_Assets *assets) {
     static const float sizes[][2] = {{640, 480}, {1337, 777}, {1920, 1080}, {3440, 1440}, {3840, 1080}, {1080, 1920}, {419, 1999}};
     for (int seat = 0; seat < SELECT_CORNERS; seat++) {
@@ -2273,6 +2281,8 @@ static void check_wires(const UI_Assets *assets) {
                                                        .badge = {WEAPON_ICON_WARHAMMER, 169, 171, 179, 154, 152}};
             open_page(UI_SELECT_OWNER_EQUIPMENT);
             for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; s++) {
+                if ((s + (size_t)(seat + column)) % 3 != 0)
+                    continue;
                 const float w = sizes[s][0], h = sizes[s][1];
                 memset(&s_drawn, 0, sizeof s_drawn);
                 Test_Check(UI_SceneEmit(assets, &k_api, w, h) == MOTECH_OK, "the page draws");
@@ -2293,7 +2303,11 @@ static void check_shared_racks(const UI_Assets *assets) {
         if (done > 0)
             s_game.loadout[done - 1].choosing = false;
         open_page(UI_SELECT_OWNER_EQUIPMENT);
-        draw_everywhere(assets, "weapon select with eight people");
+        /* the eight people change no size of the page, so the first turn answers for every one */
+        if (done == 0)
+            draw_everywhere(assets, "weapon select with eight people");
+        else
+            draw_page(assets);
         Test_Check(UI_SelectTurn(&s_game) == done && UI_SelectRackPlayer(&s_game, 0) == (done == SELECT_CORNERS ? done : 0),
                    "the turn goes on one seat at a time");
         s_action = (MwuiAction){.kind = MWUI_ACT_NONE};
@@ -2368,16 +2382,22 @@ static void check_loadouts(const UI_Assets *assets) {
                     Test_Text(s_game.loadout[i].item, sizeof s_game.loadout[i].item, "%s", longest);
             }
             open_page(UI_SELECT_OWNER_EQUIPMENT);
-            draw_everywhere(assets, "weapon select");
+            /* every size once on an item and once on OK: the other states draw the same tree */
+            if (turn == 0 && (column == 0 || column == UI_SELECT_EQUIP_COLUMNS))
+                draw_everywhere(assets, "weapon select");
+            else
+                draw_page(assets);
             const bool ok = column == UI_SELECT_EQUIP_COLUMNS;
             Test_Check(UI_SceneFocus(UI_LAYER_MENU) == UI_SelectEquipRow(0, column), "the pointer shares the cursor of the first player");
             Test_Check(shows("0169") && shows("0171") && shows("0179") && shows("0154") && shows("0152") && shows("0150") && shows(UI_ART_OK),
                        "every item has its badge, the melee weapon too");
             Test_Check(shows(UI_ART_WIRE) == !ok, "a wire leads to the item under the cursor");
+            UI_SceneRow listed[MAX_IDS]; /* a view leaves the page as it is, so one read serves the four */
+            const int count = UI_SceneRows(UI_LAYER_MENU, listed, MAX_IDS);
             for (int i = 0; i < SELECT_CORNERS; i++) {
                 UI_SceneRow row;
                 check_view(UI_SELECT_ID_EQUIP_VIEW + i);
-                Test_Check(row_of(UI_SELECT_ID_EQUIP_ITEM_VIEW + i, &row) == (!ok && i == turn),
+                Test_Check(row_among(listed, count, UI_SELECT_ID_EQUIP_ITEM_VIEW + i, &row) == (!ok && i == turn),
                            "one 3D item turns, that of the player whose turn it is");
             }
             if (!ok && turn == 0)

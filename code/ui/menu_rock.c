@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "motech/status.h"
+#include "qcommon/com_curves.h"
 
 /** The seam: the texels a step is spread over on each side, the ones it is measured on and the reach of its mean. */
 enum { SEAM_FEATHER = 5, SEAM_PROBE = 3, SEAM_ALONG = 7 };
@@ -183,7 +184,7 @@ int menu_rock_smooth(uint8_t *rgba, int width, int height)
                 }
             }
             for (int c = 0; c < 3; ++c)
-                out[4 * (size_t)x + (size_t)c] = (uint8_t)lroundf(sum[c] / total);
+                out[4 * (size_t)x + (size_t)c] = (uint8_t)Com_RoundPositive(sum[c] / total);
         }
         uint8_t *spare = above;
         above = here;

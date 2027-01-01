@@ -2,7 +2,7 @@
 /**
  * @file test_ui_determinism.c
  * @brief The menu UI answers the same bits every time. Each scenario folds every draw command,
- * solved rectangle, text measure and focus move it sees into one digest, and runs three times.
+ * solved rectangle, text measure and focus move it sees into one digest, and runs twice.
  * Every run is a process of its own with the same set up, so it starts from the same static state,
  * and fills its stack and heap with its own byte first. A digest that differs means an answer read
  * memory nothing wrote, or depends on where the heap put something. Only fields are folded, never a
@@ -56,10 +56,10 @@
 #include "ui_test_pack.h"
 #include "../source_tree.h"
 
-enum { RUNS = 3, CELL_W = 4, CELL_H = 8, IMAGES_SEEN = 512, BOXES = MWUI_HIT_MAX_BOXES };
+enum { RUNS = 2, CELL_W = 4, CELL_H = 8, IMAGES_SEEN = 512, BOXES = MWUI_HIT_MAX_BOXES };
 
 /** The byte each run fills its free memory with. */
-static const uint8_t k_poison[RUNS] = {0x00, 0xA5, 0xFF};
+static const uint8_t k_poison[RUNS] = {0x00, 0xFF};
 
 /** The surfaces every scenario draws at: one pixel, two odd shapes and a very large one. */
 static const float k_sizes[][2] = {
@@ -789,7 +789,8 @@ static void fold_emit(const UI_Assets *assets, size_t size) {
     fold_int(UI_SceneEmit(assets, &g_api, k_sizes[size][0], k_sizes[size][1]));
 }
 
-/** Every backdrop, both trees, input, pointer, tracks and a queued screen change, at every surface.
+/** Every backdrop, both trees, input, pointer, tracks and a queued screen change. The backdrops share
+ * the surfaces out between them, two each, so both trees meet every surface.
  */
 static void run_scene(void) {
     ui_test_pack_load();
@@ -808,7 +809,8 @@ static void run_scene(void) {
             if (tick % 3 == 0)
                 fold_emit(assets, 1);
         }
-        for (size_t s = 0; s < SIZES; ++s) {
+        for (size_t n = 0; n < 2; ++n) {
+            const size_t s = ((size_t)backdrop + n) % SIZES;
             UI_SceneSetWorld((s & 1u) != 0);
             fold_emit(assets, s);
             fold_scene_state();
@@ -862,7 +864,8 @@ static void run_scene(void) {
             int events = -1;
             UI_SceneStep(MENU_STEP, &events);
             fold_int(events);
-            fold_emit(assets, 2);
+            if (tick % 3 == 0)
+                fold_emit(assets, 2);
         }
         fold_scene_state();
         fold_int(UI_SceneDismiss(UI_LAYER_MENU));

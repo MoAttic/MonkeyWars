@@ -11,7 +11,9 @@
 enum {
     CELL_W = 4,
     CELL_H = 8,
-    ROCK_W = 284,
+    /* As high as the cartridge's rock and only wide enough to hold the inset, with stone left beside it: the
+     * patch and its seams are the same, and every run builds a third of the texels. */
+    ROCK_W = 96,
     ROCK_H = 183,
     INSET_W = 67,
     INSET_H = 73,

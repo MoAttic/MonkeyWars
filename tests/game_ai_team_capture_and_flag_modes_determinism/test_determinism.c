@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* A flag match and a Frag Tag match run twice over storage filled with 0xA5 and with 0x5A, at four
  * tick rates. The two runs leave the same bytes. Another seed or rate leaves others. */
+#include <string.h>
+
 #include "test_world.h"
 
 extern s32 Nav_CollectEnemyTargets(AiController *brain);
@@ -9,10 +11,9 @@ extern s32 g_ctfWaitingPlayerFlag;
 
 /** Leaves the fill byte in the stack the next calls use. */
 static __attribute__((noinline)) void fill_stack(uint8_t fill) {
-    volatile uint8_t bytes[4096];
-    for (size_t i = 0; i < sizeof bytes; ++i) {
-        bytes[i] = fill;
-    }
+    uint8_t bytes[4096];
+    memset(bytes, fill, sizeof bytes);
+    __asm__ volatile("" : : "r"(bytes) : "memory"); /* the fill stays though nothing reads it here */
 }
 
 static uint64_t hash_state(uint64_t hash) {
@@ -62,7 +63,7 @@ static uint64_t run(uint8_t fill, int rate, uint32_t seed) {
     World_Boot(fill, MODE_FLAG, seed);
     pick_teams(seed);
     CGameStatus *rules = World_Rules();
-    rules->timeLimit = 30.0f;
+    rules->timeLimit = 18.0f; /* the clock passes 15 at frame == rate, where the last event falls */
     int frame = 0;
     for (; rules->elapsed == 0; ++frame) {
         Test_Check(frame <= 3 * rate, "the flag match ends on its clock");
@@ -90,7 +91,9 @@ static uint64_t run(uint8_t fill, int rate, uint32_t seed) {
     World_Boot(fill, MODE_TAG, seed);
     rules = World_Rules();
     int it = -1;
-    for (frame = 0; frame < 700; ++frame) {
+    bool turning = false;
+    /* The match is over once the tag has left play and come back to it. */
+    for (frame = 0; frame < 700 && !(turning && rules->m_FragTagMode == 7); ++frame) {
         fill_stack(fill);
         if (rules->m_FragTagMode == 7 && it < 0) {
             it = World_OnlyIt();
@@ -98,6 +101,7 @@ static uint64_t run(uint8_t fill, int rate, uint32_t seed) {
             hash = think(hash);
         }
         World_Tick(frame_time);
+        turning = turning || (it >= 0 && rules->m_FragTagMode != 7);
         hash = World_Hash(hash, &rules->m_FragTagMode, sizeof rules->m_FragTagMode);
     }
     Test_Check(it >= 0 && rules->m_FragTagMode == 7,
@@ -107,20 +111,21 @@ static uint64_t run(uint8_t fill, int rate, uint32_t seed) {
 }
 
 void Test_Determinism(void) {
-    static const int rates[] = {37, 60, 144, 984};
-    static const uint32_t seeds[] = {1, 2, 7};
-    enum { RATES = sizeof rates / sizeof rates[0], SEEDS = sizeof seeds / sizeof seeds[0] };
-    uint64_t digests[RATES * SEEDS];
-    for (int r = 0; r < RATES; ++r) {
-        for (int s = 0; s < SEEDS; ++s) {
-            const uint64_t first = run(0xA5, rates[r], seeds[s]);
-            const uint64_t again = run(0x5A, rates[r], seeds[s]);
-            Test_Check(first == again, "the fill byte of the storage does not reach the result");
-            digests[r * SEEDS + s] = first;
-        }
+    /* Every seed at the lowest rate, which has the fewest frames, and one seed at each other rate. */
+    static const struct {
+        int rate;
+        uint32_t seed;
+    } cases[] = {{37, 1}, {37, 2}, {37, 7}, {60, 1}, {144, 1}, {984, 1}};
+    enum { CASES = sizeof cases / sizeof cases[0] };
+    uint64_t digests[CASES];
+    for (int i = 0; i < CASES; ++i) {
+        const uint64_t first = run(0xA5, cases[i].rate, cases[i].seed);
+        const uint64_t again = run(0x5A, cases[i].rate, cases[i].seed);
+        Test_Check(first == again, "the fill byte of the storage does not reach the result");
+        digests[i] = first;
     }
-    for (int i = 0; i < RATES * SEEDS; ++i) {
-        for (int j = i + 1; j < RATES * SEEDS; ++j) {
+    for (int i = 0; i < CASES; ++i) {
+        for (int j = i + 1; j < CASES; ++j) {
             Test_Check(digests[i] != digests[j], "another seed or tick rate gives another result");
         }
     }

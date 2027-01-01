@@ -117,7 +117,9 @@ static uint32_t first_at_goal(const MoTechGameMatch *match) {
     const bool people_alone = motech_state_get_u32(&match->bytes[AT_SIDES]) == CARTRIDGE_PEOPLE_ALONE;
     const uint32_t count = side_count(match);
     for (uint32_t i = 0; goal > 0 && i < count; i++) {
-        const bool there = side_plays(match, i) && total_of(match, i) >= goal;
+        /* A team's total is one read and who plays in it a walk over the seats, and this runs each tick. */
+        const bool there = by_teams(match) ? total_of(match, i) >= goal && side_plays(match, i)
+                                           : side_plays(match, i) && total_of(match, i) >= goal;
         const bool may_end = !people_alone || is_people(match, i);
         if (there && may_end) {
             return i;

@@ -73,27 +73,53 @@ static inline bool steel_edge_is_rack(const char *key) {
     return false;
 }
 
-/** Finds how much of a pixel the steel and the racks of a solved page cover, 0 to 1. */
-static inline float steel_edge_cover(const SteelPictures *pictures, const MwuiBox *boxes, int count, float px, float py) {
-    float clear = 1.0f;
+enum { STEEL_LAYERS = 256, STEEL_LAYER_RACK = -1 };
+
+/** A picture of the steel on a solved page: where it lies, which console it shows or that it is a rack, and its part. */
+typedef struct SteelLayer {
+    MwuiRect at;
+    MwuiCells part;
+    int side;
+} SteelLayer;
+
+/** Finds the consoles and racks of a solved page, once for all of the pixels a check reads. */
+static inline int steel_edge_layers(const MwuiBox *boxes, int count, SteelLayer layers[STEEL_LAYERS]) {
+    int found = 0;
     for (int i = 0; i < count; i++) {
         const MwuiNode *node = boxes[i].node;
-        const MwuiRect at = boxes[i].rect;
-        const bool within = px > at.x0 && px < at.x1 && py > at.y0 && py < at.y1;
-        if (node->kind != MWUI_IMAGE || !within) {
+        if (node->kind != MWUI_IMAGE) {
             continue;
         }
+        const MwuiCells part = node->part.w > 0.0f ? node->part : (MwuiCells){0, 0, STEEL_EDGE_WIDE, STEEL_EDGE_HIGH};
         if (steel_edge_is_rack(node->text_key)) {
-            return 1.0f;
+            Test_Check(found < STEEL_LAYERS, "the pictures of the steel fit");
+            layers[found++] = (SteelLayer){boxes[i].rect, part, STEEL_LAYER_RACK};
+            continue;
         }
         for (int side = 0; side < CONSOLE_SIDES; side++) {
-            if (strcmp(node->text_key, k_steel_edge_keys[side]) != 0) {
-                continue;
+            if (strcmp(node->text_key, k_steel_edge_keys[side]) == 0) {
+                Test_Check(found < STEEL_LAYERS, "the pictures of the steel fit");
+                layers[found++] = (SteelLayer){boxes[i].rect, part, side};
             }
-            const MwuiCells part = node->part.w > 0.0f ? node->part : (MwuiCells){0, 0, STEEL_EDGE_WIDE, STEEL_EDGE_HIGH};
-            const float u = part.x + (px - at.x0) / (at.x1 - at.x0) * part.w, v = part.y + (py - at.y0) / (at.y1 - at.y0) * part.h;
-            clear *= 1.0f - steel_edge_sample(pictures->rgba[side], u, v);
         }
+    }
+    return found;
+}
+
+/** Finds how much of a pixel the steel and the racks of a solved page cover, 0 to 1. */
+static inline float steel_edge_cover(const SteelPictures *pictures, const SteelLayer *layers, int count, float px, float py) {
+    float clear = 1.0f;
+    for (int i = 0; i < count; i++) {
+        const MwuiRect at = layers[i].at;
+        if (!(px > at.x0 && px < at.x1 && py > at.y0 && py < at.y1)) {
+            continue;
+        }
+        if (layers[i].side == STEEL_LAYER_RACK) {
+            return 1.0f;
+        }
+        const MwuiCells part = layers[i].part;
+        const float u = part.x + (px - at.x0) / (at.x1 - at.x0) * part.w, v = part.y + (py - at.y0) / (at.y1 - at.y0) * part.h;
+        clear *= 1.0f - steel_edge_sample(pictures->rgba[layers[i].side], u, v);
     }
     return 1.0f - clear;
 }
@@ -109,6 +135,8 @@ static inline float steel_edge_cover(const SteelPictures *pictures, const MwuiBo
 static inline void steel_edge_check(const SteelPictures *pictures, const MwuiBox *boxes, int count, MwuiRect hole, float cell) {
     const int wide = (int)(hole.x1 - hole.x0), high = (int)(hole.y1 - hole.y0), around = 2 * (wide + high);
     Test_Check(wide > 2 && high > 2, "the opening has a size");
+    SteelLayer layers[STEEL_LAYERS];
+    const int drawn = steel_edge_layers(boxes, count, layers);
     for (int step = 0; step < 2; step++) {
         const float off = 0.5f + (step == 0 ? 0.0f : floorf(0.5f * cell));
         for (int i = 0; i < around; i++) {
@@ -120,8 +148,8 @@ static inline void steel_edge_check(const SteelPictures *pictures, const MwuiBox
             const float edge_x = far ? hole.x1 : hole.x0, edge_y = far ? hole.y1 : hole.y0;
             const float x = level ? hole.x0 + at : edge_x + out, y = level ? edge_y + out : hole.y0 + at;
             const float in_x = level ? x : edge_x - out, in_y = level ? edge_y - out : y;
-            Test_Check(steel_edge_cover(pictures, boxes, count, x, y) > 0.999f, "the steel is whole up to the edge of the bay");
-            Test_Check(steel_edge_cover(pictures, boxes, count, in_x, in_y) < 0.001f, "and none of it lies over the 3D");
+            Test_Check(steel_edge_cover(pictures, layers, drawn, x, y) > 0.999f, "the steel is whole up to the edge of the bay");
+            Test_Check(steel_edge_cover(pictures, layers, drawn, in_x, in_y) < 0.001f, "and none of it lies over the 3D");
         }
     }
 }

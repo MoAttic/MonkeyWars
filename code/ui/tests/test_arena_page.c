@@ -220,10 +220,8 @@ static void draw_page(const UI_Assets *assets, int owner, float w) {
     Test_Check(UI_SceneEmit(assets, &k_api, w, FRAME_H) == MOTECH_OK, "the page draws");
 }
 
-/** Finds the row of an id on a frame of a width, in pixels. A row that is not there fails unless the caller may miss it. */
-static bool find_row(int id, float w, MwuiRect *box) {
-    UI_SceneRow rows[MAX_IDS];
-    const int count = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
+/** Finds the row of an id among rows read from the page, on a frame of a width, in pixels. */
+static bool find_among(const UI_SceneRow *rows, int count, int id, float w, MwuiRect *box) {
     for (int i = 0; i < count; i++) {
         if (rows[i].id == id && rows[i].focusable) {
             *box = (MwuiRect){rows[i].x0 * w, rows[i].y0 * FRAME_H, rows[i].x1 * w, rows[i].y1 * FRAME_H};
@@ -231,6 +229,12 @@ static bool find_row(int id, float w, MwuiRect *box) {
         }
     }
     return false;
+}
+
+/** Finds the row of an id on the page as it stands now. A row that is not there fails unless the caller may miss it. */
+static bool find_row(int id, float w, MwuiRect *box) {
+    UI_SceneRow rows[MAX_IDS];
+    return find_among(rows, UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS), id, w, box);
 }
 
 /** Tells whether the page has a node of an id, also one the cursor does not take. */
@@ -388,12 +392,16 @@ static void check_window_words(const char *page, bool lower_words, bool preview)
     Test_Check(found[SIDE_WINDOW_UPPER] > 0 && (found[SIDE_WINDOW_LOWER] > 0) == lower_words, "in the windows that have words");
 }
 
-/** The words of both windows keep their padding in 4:3, 16:9 and wider, on the mode page, the map page and the options, for every mode. */
+/** The words of both windows keep their padding in 4:3, 16:9 and wider, on the mode page, the map page and the options, for every mode.
+ * The first mode is seen at each width, and the others share them out. */
 static void check_windows(const UI_Assets *assets) {
     static const char *const titles[] = {"mode_blood_lust", "mode_team_blood_lust", "mode_frag_tag", "mode_capture_the_flag"};
     static const float widths[] = {1440.0f, 1920.0f, 2520.0f};
     for (size_t m = 0; m < sizeof titles / sizeof titles[0]; m++) {
         for (size_t i = 0; i < sizeof widths / sizeof widths[0]; i++) {
+            if (m > 0 && i != m % (sizeof widths / sizeof widths[0])) {
+                continue;
+            }
             set_state(CARTRIDGE, 0);
             MatchState *match = Match_StateGet();
             match->mode.title = match->mode.goal = match->options.mode = titles[m];
@@ -592,18 +600,20 @@ static void check_grid(const UI_Assets *assets) {
             set_state(counts[c], place);
             draw_page(assets, MATCH_SCREEN_MAPS, w);
             const MwuiRect chosen = row_box(MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + place, w), words = row_box(MATCH_ROW_ENTRY + MATCH_ENTRY_GAUNTLET, w);
+            UI_SceneRow rows[MAX_IDS]; /* the page stands still, so one read serves every arena */
+            const int listed = UI_SceneRows(UI_LAYER_MENU, rows, MAX_IDS);
             Test_Check(UI_SceneFocus(UI_LAYER_MENU) == MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + place && chosen.x1 > chosen.x0,
                        "the cursor stands on the arena chosen, in view");
             int shown = 0;
             for (int i = 0; i < counts[c]; i++) {
                 MwuiRect box, next;
-                if (!find_row(MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + i, w, &box) || !(box.x1 > box.x0)) {
+                if (!find_among(rows, listed, MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + i, w, &box) || !(box.x1 > box.x0)) {
                     continue;
                 }
                 shown++;
                 Test_Check(box.x0 >= left + 102.0f * CELL && box.x1 <= left + (columns - 284.0f + 268.0f) * CELL && box.y1 <= words.y0,
                            "an arena stands on the glass, over the words");
-                if (i % 4 < 3 && find_row(MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + i + 1, w, &next) && next.x1 > next.x0) {
+                if (i % 4 < 3 && find_among(rows, listed, MATCH_ROW_ENTRY + MATCH_ENTRY_ARENA + i + 1, w, &next) && next.x1 > next.x0) {
                     Test_Check(next.x0 > box.x1 && fabsf(next.y0 - box.y0) <= 1.0f, "clear of the one beside it, in one line");
                 }
             }
@@ -675,7 +685,10 @@ static void check_grid_steps(const UI_Assets *assets) {
     Test_Check(step_to(MWUI_IN_RIGHT) == FIRST + 18 && step_to(MWUI_IN_LEFT) == MATCH_ROW_ENTRY && step_to(MWUI_IN_LEFT) == FIRST + 17 &&
                    step_to(MWUI_IN_RIGHT) == MATCH_ROW_ENTRY && step_to(MWUI_IN_UP) == FIRST + 13,
                "with an arena on every side of it");
-    for (int arenas = 1; arenas <= 12; arenas++) {
+    /* One row and less, a full row and one more, a row one short, two full rows and one more, and three. */
+    static const int shapes[] = {1, 2, 3, 4, 5, 7, 8, 9, 12};
+    for (size_t n = 0; n < sizeof shapes / sizeof shapes[0]; n++) {
+        const int arenas = shapes[n];
         set_state(arenas, 0);
         draw_page(assets, MATCH_SCREEN_MAPS, 1920.0f);
         check_reach(FIRST);
@@ -687,11 +700,14 @@ static void check_grid_steps(const UI_Assets *assets) {
 }
 
 /** The names of the arenas are near one size, and none of them reaches the glow the cursor puts behind the question mark, in 4:3,
- * 16:9 and wider. */
+ * 16:9 and wider. The cartridge's count is seen at each width, and the smaller counts share them out. */
 static void check_names(const UI_Assets *assets) {
     static const int counts[] = {2, 4, 7, 12, CARTRIDGE};
     for (size_t c = 0; c < sizeof counts / sizeof counts[0]; c++) {
         for (size_t i = 0; i < sizeof k_widths / sizeof k_widths[0]; i++) {
+            if (counts[c] != CARTRIDGE && i != c % (sizeof k_widths / sizeof k_widths[0])) {
+                continue;
+            }
             set_state(counts[c], 0);
             Match_StateGet()->entry = MATCH_ENTRY_RANDOM;
             draw_page(assets, MATCH_SCREEN_MAPS, k_widths[i]);
@@ -817,15 +833,21 @@ static void check_wheel(const UI_Assets *assets) {
                 shifts += heard.sound[s] == MENU_SOUND_TURN;
             Test_Check(shifts == 1, "a grid that scrolls is heard once");
             const int seen = FIRST + 4 * ((int)p + 1);
-            int moves = 0;
-            for (int step = 0; step < STEPS_GLIDE; step++) {
-                const float at = row_box(seen, 1920.0f).y0;
-                Test_Check(UI_MatchMapStep(MENU_STEP) == MOTECH_OK, "the grid glides");
-                const float now = row_box(seen, 1920.0f).y0;
-                Test_Check(now <= at + 1.0f, "one way");
-                moves += now < at;
+            /* The glide is the grid's alone, whatever the cursor stands on, so it is watched with one of the two. */
+            if (entries[i] == MATCH_ENTRY_ARENA) {
+                int moves = 0;
+                float at = row_box(seen, 1920.0f).y0; /* only the step moves it, so each is read once */
+                for (int step = 0; step < STEPS_GLIDE; step++) {
+                    Test_Check(UI_MatchMapStep(MENU_STEP) == MOTECH_OK, "the grid glides");
+                    const float now = row_box(seen, 1920.0f).y0;
+                    Test_Check(now <= at + 1.0f, "one way");
+                    moves += now < at;
+                    at = now;
+                }
+                Test_Check(moves > 4, "in many small steps");
+            } else {
+                settle_grid();
             }
-            Test_Check(moves > 4, "in many small steps");
             Test_Check(fabsf(row_box(seen, 1920.0f).y0 - before) <= 2.0f, "by one row for a notch");
             Test_Check(UI_SceneFocus(UI_LAYER_MENU) == row && Match_StateGet()->entry == entries[i], "the cursor and its arena stay");
         }

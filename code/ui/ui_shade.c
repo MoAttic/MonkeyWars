@@ -118,11 +118,11 @@ static float arrow_edge(const TabShape *tab, float x, float y) {
     if (tab->way != 0) {
         /* The way from the middle of the tab toward the tip. */
         const float along = (float)tab->way * (y - 0.5f * TAB_HIGH), length = tab->tip - tab->back;
-        const float slope = (fabsf(x - UPRIGHT_ARROW) * length - (tab->tip - along) * tab->half) / hypotf(length, tab->half);
+        const float slope = (fabsf(x - UPRIGHT_ARROW) * length - (tab->tip - along) * tab->half) / Com_Diagonal(length, tab->half);
         return fmaxf(tab->back - along, slope);
     }
     const float aside = fabsf(y - 0.5f * TAB_HIGH), length = tab->back - tab->tip;
-    const float slope = (aside * length - (x - tab->tip) * tab->half) / hypotf(length, tab->half);
+    const float slope = (aside * length - (x - tab->tip) * tab->half) / Com_Diagonal(length, tab->half);
     return fmaxf(x - tab->back, slope);
 }
 
@@ -133,10 +133,10 @@ static float scanline(float y) {
 
 /** Writes a texel with straight alpha. */
 static void put(uint8_t *texel, Colour colour, float light, float alpha) {
-    texel[0] = (uint8_t)lroundf(255.0f * unit(colour.r * light / 255.0f));
-    texel[1] = (uint8_t)lroundf(255.0f * unit(colour.g * light / 255.0f));
-    texel[2] = (uint8_t)lroundf(255.0f * unit(colour.b * light / 255.0f));
-    texel[3] = (uint8_t)lroundf(255.0f * unit(alpha));
+    texel[0] = (uint8_t)Com_RoundPositive(255.0f * unit(colour.r * light / 255.0f));
+    texel[1] = (uint8_t)Com_RoundPositive(255.0f * unit(colour.g * light / 255.0f));
+    texel[2] = (uint8_t)Com_RoundPositive(255.0f * unit(colour.b * light / 255.0f));
+    texel[3] = (uint8_t)Com_RoundPositive(255.0f * unit(alpha));
 }
 
 /**
@@ -268,7 +268,7 @@ static int compose_glow(uint8_t **rgba) {
         const int end = y < SIDE - 1 - y ? y : SIDE - 1 - y;
         const float across = unit(1.0f - (float)side / (float)UI_SHADE_GLOW_FADE);
         const float down = unit(1.0f - (float)end / (float)UI_SHADE_GLOW_FADE);
-        put(pixels + 4 * (size_t)i, GLOW_YELLOW, 1.0f, GLOW_ALPHA * Com_Smoothstep(unit(1.0f - hypotf(across, down))));
+        put(pixels + 4 * (size_t)i, GLOW_YELLOW, 1.0f, GLOW_ALPHA * Com_Smoothstep(unit(1.0f - Com_Diagonal(across, down))));
     }
     *rgba = pixels;
     return MOTECH_OK;
@@ -288,7 +288,7 @@ static int compose_round_glow(uint8_t **rgba) {
     }
     for (int i = 0; i < SIDE * SIDE; i++) {
         const float across = (float)(i % SIDE) + 0.5f - HALF, down = (float)(i / SIDE) + 0.5f - HALF;
-        const float in = unit((1.0f - hypotf(across, down) / HALF) / (1.0f - UI_SHADE_ROUND_WHOLE));
+        const float in = unit((1.0f - Com_Diagonal(across, down) / HALF) / (1.0f - UI_SHADE_ROUND_WHOLE));
         put(pixels + 4 * (size_t)i, GLOW_YELLOW, 1.0f, GLOW_ALPHA * Com_Smoothstep(in));
     }
     *rgba = pixels;

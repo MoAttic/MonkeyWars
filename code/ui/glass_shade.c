@@ -33,26 +33,42 @@ static Colour blend_colours(Colour from, Colour to, float share) {
 static void write_texel(uint8_t *texel, Colour colour, float light, float alpha) {
     const float parts[4] = {colour.r * light, colour.g * light, colour.b * light, 255.0f * alpha};
     for (int i = 0; i < 4; i++) {
-        texel[i] = (uint8_t)lroundf(fminf(fmaxf(parts[i], 0.0f), 255.0f));
+        texel[i] = (uint8_t)Com_RoundPositive(fminf(fmaxf(parts[i], 0.0f), 255.0f));
     }
 }
 
+/** The heights of the four corners round one blot, kept while the places asked for stay between them. */
+typedef struct Corners {
+    int column, row;
+    float high[4];
+} Corners;
+
+/** Corners of no blot yet. */
+static constexpr Corners NO_CORNERS = {.column = -1, .row = -1};
+
 /**
  * Gives the blots of a grain, which is the same on every run.
+ * @param held The corners of the blot asked for last, which are hashed anew only for another blot.
  * @param across The way across in blots, 0 or more.
  * @param down The way down in blots, 0 or more.
  * @return A value from 0 to 1.
  */
-static float blot_of(float across, float down) {
+static float blot_of(Corners *held, float across, float down) {
     const int column = (int)across, row = (int)down;
     const float x = across - (float)column, y = down - (float)row;
+    if (column != held->column || row != held->row) {
+        held->column = column;
+        held->row = row;
+        for (int i = 0; i < 4; i++) {
+            const uint32_t key[2] = {(uint32_t)(column + i % 2), (uint32_t)(row + i / 2)};
+            held->high[i] = (float)(Com_Fnv32Bytes(COM_FNV32_OFFSET, key, sizeof key) >> 16U & 0xFFU) / 255.0f;
+        }
+    }
     float blot = 0.0f;
     for (int i = 0; i < 4; i++) { /* the four corners round the place, each by how near it is */
-        const uint32_t key[2] = {(uint32_t)(column + i % 2), (uint32_t)(row + i / 2)};
-        const float high = (float)(Com_Fnv32Bytes(COM_FNV32_OFFSET, key, sizeof key) >> 16U & 0xFFU) / 255.0f;
         const float beside = i % 2 == 0 ? 1.0f - x : x;
         const float level = i / 2 == 0 ? 1.0f - y : y;
-        blot += high * beside * level;
+        blot += held->high[i] * beside * level;
     }
     return blot;
 }
@@ -86,12 +102,18 @@ typedef struct Stone {
 static float stone_light(const MoTechImage *rock, float x, float y) {
     constexpr int TAPS = 4;
     const float texels = (float)rock->height / STONE_ROWS;
+    uint32_t column[TAPS]; /* the taps form a square, so each column of them is found once */
+    for (int i = 0; i < TAPS; i++) {
+        column[i] = (uint32_t)((x + 0.3f * (float)i) * texels) % rock->width;
+    }
     float light = 0.0f;
-    for (int i = 0; i < TAPS * TAPS; i++) {
-        const uint32_t column = (uint32_t)((x + 0.3f * (float)(i % TAPS)) * texels) % rock->width;
-        const uint32_t row = (uint32_t)((y + 0.3f * (float)(i / TAPS)) * texels) % rock->height;
-        const uint8_t *texel = rock->rgba + 4 * ((size_t)row * rock->width + column);
-        light += (float)texel[0] + (float)texel[1] + (float)texel[2];
+    for (int i = 0; i < TAPS; i++) {
+        const uint32_t row = (uint32_t)((y + 0.3f * (float)i) * texels) % rock->height;
+        const uint8_t *line = rock->rgba + 4 * (size_t)row * rock->width;
+        for (int j = 0; j < TAPS; j++) {
+            const uint8_t *texel = line + 4 * (size_t)column[j];
+            light += (float)texel[0] + (float)texel[1] + (float)texel[2];
+        }
     }
     return light / (float)(3 * TAPS * TAPS);
 }
@@ -109,10 +131,10 @@ static Stone stone_of(const MoTechImage *rock) {
 }
 
 /** Gives how much of the finish is left at a place of the line, from 0 to 1. */
-static float finish_at(const Stone *stone, float x, float y) {
+static float finish_at(const Stone *stone, Corners *large, Corners *small, float x, float y) {
     const float strays = (stone_light(stone->rock, x, y) - stone->mean) / fmaxf(stone->spread, 1.0f);
-    const float wear = SHARE_LARGE * blot_of(x / WEAR_LARGE, y / WEAR_LARGE) + SHARE_SMALL * blot_of(x / WEAR_SMALL, y / WEAR_SMALL) +
-                       SHARE_STONE * clamp_share(0.5f + 0.25f * strays);
+    const float wear = SHARE_LARGE * blot_of(large, x / WEAR_LARGE, y / WEAR_LARGE) +
+                       SHARE_SMALL * blot_of(small, x / WEAR_SMALL, y / WEAR_SMALL) + SHARE_STONE * clamp_share(0.5f + 0.25f * strays);
     return Com_Smoothstep(clamp_share((wear - WEAR_FROM) / WEAR_REACH));
 }
 
@@ -152,6 +174,7 @@ static int compose_line(const GlassShape *shape, const MoTechImage *rock, uint8_
         return MOTECH_ERR_NOMEM;
     }
     const Stone stone = stone_of(rock);
+    Corners large = NO_CORNERS, small = NO_CORNERS;
     for (int i = 0; i < columns * rows; i++) {
         const float x = ((float)(i % columns) + 0.5f) / (float)LINE_TEXELS, y = ((float)(i / columns) + 0.5f) / (float)LINE_TEXELS;
         const Side side = side_at(shape, x, y);
@@ -161,7 +184,7 @@ static int compose_line(const GlassShape *shape, const MoTechImage *rock, uint8_
             continue;
         }
         const float alpha = clamp_share(side.in / LINE_SOFT) * clamp_share((shape->line - side.in) / LINE_SOFT);
-        write_texel(texel, blend_colours(RUBBED, BRONZE, finish_at(&stone, x, y)), line_light(shape, side), alpha);
+        write_texel(texel, blend_colours(RUBBED, BRONZE, finish_at(&stone, &large, &small, x, y)), line_light(shape, side), alpha);
     }
     *rgba = pixels;
     *width = (uint32_t)columns;
@@ -182,7 +205,7 @@ static constexpr float BAR_ALPHA = 0.88f, YELLOW_ALPHA = 0.5f, YELLOW_FOOT = 0.4
 static float bar_depth(float x, float y) {
     const float across = fabsf(x - 0.5f * (float)BAR_WIDE) - 0.5f * (float)BAR_WIDE + BAR_CORNER;
     const float down = fabsf(y - 0.5f * (float)GLASS_SHADE_BAR_HIGH) - 0.5f * (float)GLASS_SHADE_BAR_HIGH + BAR_CORNER;
-    return BAR_CORNER - hypotf(fmaxf(across, 0.0f), fmaxf(down, 0.0f)) - fminf(fmaxf(across, down), 0.0f);
+    return BAR_CORNER - Com_Diagonal(fmaxf(across, 0.0f), fmaxf(down, 0.0f)) - fminf(fmaxf(across, down), 0.0f);
 }
 
 /** Makes the bar, or its light. */
@@ -222,7 +245,7 @@ static constexpr float DENT_WIDE = 9.0f, DENT_HIGH = 5.0f, DENT_FROM = 0.62f, DE
 /** Measures the way to the edge of an arrow that points left, in texels from its tip and its middle, below 0 on it. */
 static float arrow_edge(float x, float y) {
     const float length = GLASS_ARROW_WIDE * (float)ARROW_TEXELS, half = 0.5f * (float)ARROW_TEXELS;
-    return fmaxf(x - length, (fabsf(y) * length - x * half) / hypotf(length, half));
+    return fmaxf(x - length, (fabsf(y) * length - x * half) / Com_Diagonal(length, half));
 }
 
 /** Makes an arrow. The one under the pointer is brighter gold with no dent, and nothing lies round either. */
@@ -234,11 +257,12 @@ static int compose_arrow(bool right, bool light, uint8_t **rgba, uint32_t *width
     if (!pixels) {
         return MOTECH_ERR_NOMEM;
     }
+    Corners held = NO_CORNERS;
     for (int i = 0; i < columns * rows; i++) {
         const int column = i % columns, row = i / columns;
         const float x = (float)(right ? columns - 1 - column : column) + 0.5f - room, y = (float)row + 0.5f - 0.5f * (float)rows;
         const float edge = arrow_edge(x, y), gold = clamp_share(0.5f - edge), down = clamp_share(y / (float)ARROW_TEXELS + 0.5f);
-        const float blot = blot_of((float)column / DENT_WIDE, (float)row / DENT_HIGH);
+        const float blot = blot_of(&held, (float)column / DENT_WIDE, (float)row / DENT_HIGH);
         const float dent = light ? 0.0f : clamp_share((blot - DENT_FROM) / (1.0f - DENT_FROM));
         const Colour face = light ? blend_colours(LIT_TOP, LIT_FOOT, down) : blend_colours(GOLD_TOP, GOLD_FOOT, down);
         write_texel(pixels + 4 * (size_t)i, face, 1.0f - DENT_DARK * dent, gold);

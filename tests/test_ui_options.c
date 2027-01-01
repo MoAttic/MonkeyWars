@@ -8,6 +8,7 @@
 #include "motech/console.h"
 #include "motech/cvar.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 #include "qcommon/com_threads.h"
 #include "sys/sys_cvars.h"
 #include "test_audio_table.h"
@@ -23,6 +24,7 @@
 #include "game/include/PORT/MENU_SEAM.H"
 #include "ui/mwui_theme.h"
 #include "ui/screens/console_frame.h"
+#include "ui/screens/headcount.h"
 #include "ui/screens/options_rows.h"
 #include "test_no_mods.h"
 #include "ui/ui_screen.h"
@@ -594,6 +596,33 @@ static void check_ally_split(MoTechCvarRegistry *cvars) {
 }
 
 /**
+ * MAX PLAYERS turns the most warriors of a match through 4, 8 and 16 and writes each at once. The largest is every seat of a
+ * match. A number set in the console that it does not offer shows as it is, and a turn goes back to the first offer.
+ * @param cvars Registry.
+ */
+static void check_max_players(MoTechCvarRegistry *cvars) {
+    static const char *const offered[] = {"4", "8", "16"};
+    enum { OFFERED = sizeof offered / sizeof offered[0] };
+    int id = 0;
+    const OptRow *row = row_named(20005, "MAX PLAYERS:", &id);
+    Test_Check(row && row->kind == OPT_ROW_CHOICE && row->section == 1 && row == Options_RowFind(HEADCOUNT_MOST_CVAR),
+               "a choice of the Multiplayer tab turns the most warriors");
+    holds(cvars, HEADCOUNT_MOST_CVAR, "4");
+    for (int i = 0; i < OFFERED; ++i) {
+        reads(row, offered[i]);
+        Test_Check(Options_RowIndex(row) == i && turn(20005, id, 1) == MOTECH_OK, "the most warriors turns up");
+        holds(cvars, HEADCOUNT_MOST_CVAR, offered[(i + 1) % OFFERED]);
+    }
+    Test_Check(turn(20005, id, -1) == MOTECH_OK, "and down past the first offer");
+    holds(cvars, HEADCOUNT_MOST_CVAR, offered[OFFERED - 1]);
+    Test_Check(!strcmp(offered[OFFERED - 1], COM_SEAT_MAX_TEXT), "the largest offer is every seat of a match");
+    put(cvars, HEADCOUNT_MOST_CVAR, "6");
+    reads(row, "6");
+    Test_Check(Options_RowIndex(row) == -1 && turn(20005, id, 1) == MOTECH_OK, "a number that is not offered turns");
+    holds(cvars, HEADCOUNT_MOST_CVAR, offered[0]);
+}
+
+/**
  * RESET TO N64 EXPERIENCE asks first, resets the controls and writes the original console over every page.
  * @param cvars Registry.
  */
@@ -608,7 +637,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                 {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"}, {"g_blood", "1"},
                 {"g_twoPlayerLayout", "0"}, {"g_threePlayerLayout", "1"}, {"g_allyBotSplit", "0"}, {"g_ragdoll", "0"}, {"g_gibs", "1"},
                 {"g_corpsefade", "0"}, {"g_fragTagBug", "1"}, {"g_flyoverRun", "1"}, {"g_botRapidSwap", "1"},
-                {"g_censoredModels", "0"}};
+                {"g_censoredModels", "0"}, {HEADCOUNT_MOST_CVAR, "4"}};
     int id = 0, focus = 0;
     Test_Check(!row_named(20001, "RESET TO N64 EXPERIENCE", &id), "the root has no reset");
     row_named(20005, "RESET TO N64 EXPERIENCE", &id);
@@ -646,6 +675,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                "a turn is no answer");
     put(cvars, "g_gibs", "3");
     put(cvars, "g_blood", "2");
+    put(cvars, HEADCOUNT_MOST_CVAR, "16");
     put(cvars, MOTECH_CVAR_S_SPATIAL, "0");
     Test_Check(G_MenuOptionsAction(OPT_PAGE_N64_RESET, &(MwuiAction){MWUI_ACT_ACTIVATE, id, 0, 0, 0}) == MOTECH_OK &&
                    s_closed == OPT_PAGE_N64_RESET && s_controls_resets == 1 && s_mirrored == yes,
@@ -955,6 +985,7 @@ static void check_game_tabs(void) {
         const char *caption;
     } rows[] = {{0, "BLOOD COLOR:"}, {0, "BLOOD:"}, {0, "RAGDOLLS:"}, {0, "GIBS:"}, {0, "CORPSE DURATION:"}, {0, "SKIP INTRO:"},
                 {1, "2P SPLIT SCREEN:"}, {1, "3P SPLIT POSITION:"}, {1, "ALLY BOT SPLIT SCREEN:"},
+                {1, "MAX PLAYERS:"},
                 {2, "ORIGINAL FRAG TAG BUG:"}, {2, "FLYOVER RUN IN PLACE BUG:"},
                 {2, "CLASSIC BOT WEAPON SWAP:"}, {2, "CENSORED MODELS:"}, {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
     static const char *const tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
@@ -1367,6 +1398,7 @@ static void check_menus(bool threaded) {
     Test_Check(Options_RowAdjust(&ghost, 1) == MOTECH_ERR_NOT_FOUND, "a missing cvar is named, never defaulted");
     holds(cvars, SYS_CVAR_SMP, threaded ? "1" : "0"); /* no other row moved it */
     check_ally_split(cvars);
+    check_max_players(cvars);
     check_n64_reset(cvars);
     test_audio_table_close();
     motech_config_destroy(config);

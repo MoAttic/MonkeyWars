@@ -21,6 +21,7 @@
 #include "test_check.h"
 #include "test_text.h"
 #include "ui/screens/match_ids.h"
+#include "ui/screens/options_rows.h"
 #include "ui/screens/player_select.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/title_state.h"
@@ -462,6 +463,48 @@ static void most_warriors(void) {
     s_most = COM_SEAT_MAX;
 }
 
+/** Turns the row in force up more often than any match has seats, so that it stops where its limit is. */
+static void turn_to_most(void) {
+    for (int turn = 0; turn <= COM_SEAT_MAX; turn++) {
+        act(MWUI_ACT_ADJUST, Headcount_Row(Headcount_Choice()), 1);
+    }
+}
+
+/** Every number MAX PLAYERS of the Game options offers is the size of a full Quickmatch and of a full Create Match. */
+static void offered_warriors(void) {
+    static const int offered[] = {4, 8, 16};
+    enum { OFFERED = sizeof offered / sizeof offered[0] };
+    const OptRow *row = Options_RowFind(HEADCOUNT_MOST_CVAR);
+    Test_Check(row && row->values, "the Game options offer the most warriors");
+    int offers = 0;
+    for (; row->values[offers]; offers++) {
+        Test_Check(offers < OFFERED && atoi(row->values[offers]) == offered[offers], "it offers 4, 8 and 16");
+    }
+    Test_Check(offers == OFFERED, "and no other number");
+    const HeadcountChoice *choice = Headcount_Choice();
+    for (int i = 0; i < OFFERED; i++) {
+        s_most = offered[i]; /* the option turns between two matches of one run */
+        enter(PLAYER_FLOW_QUICKMATCH);
+        lock_in(60, HEADCOUNT_STEP_BOTS);
+        turn_to_most();
+        Test_Check(choice->limits.max_total == offered[i] && choice->count.bots == offered[i] - 1, "Quickmatch fills it");
+        lock_in(60, HEADCOUNT_STEP_READY);
+        press(HEADCOUNT_ID_ENTER);
+        Test_Check(s_starts == 1 && s_humans == 1 && s_bots == offered[i] - 1, "and its match starts full");
+
+        enter(PLAYER_FLOW_MATCH);
+        press(HEADCOUNT_ID_HUMANS);
+        turn_to_most();
+        Test_Check(choice->limits.max_total == offered[i] && choice->count.bots == offered[i] - 1, "Create Match fills it");
+        press(HEADCOUNT_ID_CONTINUE);
+        everyone_picks(1);
+        take_map();
+        Test_Check(top() == UI_SELECT_OWNER_CHARACTER && Match_StateGet()->count.bots == offered[i] - 1,
+                   "and character select opens with every fighter");
+    }
+    s_most = COM_SEAT_MAX;
+}
+
 /** Create Match leads through both screens to the map page and on to character select, and back from there through the same ones. */
 static void create_match(void) {
     static const Headcount counts[] = {{1, 1}, {2, 6}, {4, 0}, {4, 12}, {8, 8}, {1, 15}};
@@ -607,6 +650,7 @@ int main(void) {
     quickmatch();
     confirm_taken_back();
     most_warriors();
+    offered_warriors();
     create_match();
     trials();
     modes_keep_apart();

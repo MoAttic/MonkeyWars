@@ -17,6 +17,7 @@
 #include "qcommon/com_format.h"
 #include "sys/sys_cvars.h"
 #include "ui/mwui_theme.h"
+#include "ui/screens/headcount.h"
 #include "ui/screens/rom_text.h"
 
 /* Shared choice labels. */
@@ -31,6 +32,8 @@ static const char *const k_gibs[] = {"OFF", "ORIGINAL", "HIGH", "EXTREME", nullp
 static const char *const k_two_player[] = {"HORIZONTAL", "VERTICAL", nullptr};
 static const char *const k_two_player_values[] = {"1", "0", nullptr};
 static const char *const k_three_player[] = {"LEFT", "CENTER", "RIGHT", nullptr};
+/* The most warriors of a match on offer. Each label is its cvar text, so a number set in the console shows as it is. */
+static const char *const k_max_players[] = {"4", "8", "16", nullptr};
 static const char *const k_window[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN", nullptr};
 static const char *const k_aspect[] = {"NATIVE", "4:3 (N64)", "16:9", "16:10", "21:9", nullptr};
 static const char *const k_filter[] = {"N64 3-POINT", "BILINEAR", "NEAREST", nullptr};
@@ -122,6 +125,7 @@ static const OptPresetValue k_n64_preset[] = {
     {"g_twoPlayerLayout", "0"},
     {"g_threePlayerLayout", "1"},
     {"g_allyBotSplit", "0"},
+    {HEADCOUNT_MOST_CVAR, "4"},
     {"g_ragdoll", "0"},
     {"g_gibs", "1"},
     {"g_corpsefade", "0"},
@@ -254,6 +258,7 @@ static const OptRow k_game_rows[] = {
     SEC_CHOICE_TEXT(1, "2P SPLIT SCREEN:", "g_twoPlayerLayout", k_two_player, k_two_player_values),
     SEC_CHOICE(1, "3P SPLIT POSITION:", "g_threePlayerLayout", k_three_player),
     SEC_TOGGLE(1, "ALLY BOT SPLIT SCREEN:", "g_allyBotSplit"),
+    SEC_CHOICE_TEXT(1, "MAX PLAYERS:", HEADCOUNT_MOST_CVAR, k_max_players, k_max_players),
     /* Tab 2: N64 OPTIONS */
     SEC_TOGGLE(2, "ORIGINAL FRAG TAG BUG:", "g_fragTagBug"),
     SEC_TOGGLE(2, "FLYOVER RUN IN PLACE BUG:", "g_flyoverRun"),
@@ -1194,7 +1199,13 @@ static int setting_value(const OptRow *row, const MoTechCvar *var, char *out, si
         return value_text(out, capacity, "%ld%s", number, row->percent ? "%" : "");
     }
     const int index = choice_index(row, var->string);
-    return index < 0 ? MOTECH_ERR_INVALID : value_text(out, capacity, "%s", row->labels[index]);
+    if (index >= 0)
+        return value_text(out, capacity, "%s", row->labels[index]);
+    /* A row whose labels are its cvar texts shows a number it does not offer as it is. */
+    long number;
+    if (row->labels == row->values && parse_whole(var->string, &number))
+        return value_text(out, capacity, "%ld", number);
+    return MOTECH_ERR_INVALID;
 }
 
 int Options_RowValue(const OptRow *row, char *out, size_t capacity) {

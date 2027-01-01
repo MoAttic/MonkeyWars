@@ -591,6 +591,20 @@ const float SHADOW_MOST = 0.55;
 vec3 wall_light(Gathered light, vec3 around) {
     return (around - min(light.held, around * SHADOW_MOST) + light.own) * (1.0 - SHADOW_REST * light.dark);
 }
+/* The body that takes any draw (RW_ROLE 0) is for a device that has no want of registers: a desktop, or a processor that steps the
+ * shader itself. It keeps what the light of a surface read. The program of a role reads it once more, which costs a phone GPU less
+ * than to hold it through the loop. */
+#define RW_KEEPS_READS (RW_ROLE == 0)
+#if RW_KEEPS_READS
+vec4 kept_texel = vec4(0.0);
+vec3 kept_normal = vec3(0.0, 1.0, 0.0);
+vec3 kept_bake = vec3(0.0);
+#endif
+/* The baked light of a wall. */
+vec3 lit_bake() {
+    vec3 stored = textureLod(bake_light, vertex_color.rg, 0.0).rgb;
+    return stored * stored * material.level.z;
+}
 /* The side that a surface shows, without the relief of a map. Its normal is not short. */
 vec3 lit_side(int path) {
     return vertex_normal * (inversesqrt(dot(vertex_normal, vertex_normal)) *
@@ -602,7 +616,11 @@ vec3 lit_normal(int path, vec3 smooth_side) {
     vec3 N = surface_normal(smooth_side);
     bool textured = RW_STATE_COMBINER < 0.5;
     if (path == LIT_RIG && textured && material.rig_range.z > 0.5 && !is_weapon() && material.own_ambient.w < 0.5)
+#if RW_KEEPS_READS
+        N = bump_normal(N, vertex_world, dot(kept_texel.rgb, vec3(0.299, 0.587, 0.114)));
+#else
         N = bump_normal(N, vertex_world, dot(surface_texel(vertex_uv * RW_STATE_SHIFT).rgb, vec3(0.299, 0.587, 0.114)));
+#endif
     return N;
 }
 /* The light of the draw's lights on a surface, added up before its colour is read. So the loop keeps nothing of that colour in the
@@ -618,13 +636,17 @@ Gathered lit_gather(int path) {
         if (!is_weapon()) own_end = shots_first = light_total();
     } else if (path == LIT_WALL) {
         shots_first = level_total();
-        vec3 stored = textureLod(bake_light, vertex_color.rg, 0.0).rgb;
-        around = stored * stored * material.level.z;
+        around = lit_bake();
         wall_visibility = textureLod(bake_visibility, vertex_color.rg, 0.0);
     } else if (path == LIT_LEVEL) {
         own_end = shots_first = is_weapon() ? level_total() : light_total();
     }
-    return gather_lights(path, own_end, shots_first, lit_normal(path, smooth_side), smooth_side, around);
+    vec3 N = lit_normal(path, smooth_side);
+#if RW_KEEPS_READS
+    kept_normal = N;
+    kept_bake = around;
+#endif
+    return gather_lights(path, own_end, shots_first, N, smooth_side, around);
 }
 /* The colour of a lit surface. light is what lit_gather gives it, tex its texel and shaded its colour before any light. */
 vec3 lit_surface(int path, Gathered light, vec4 tex, vec3 shaded) {
@@ -637,7 +659,11 @@ vec3 lit_surface(int path, Gathered light, vec4 tex, vec3 shaded) {
     /* A baked wall keeps its place in the images in the red and green of its vertex colour, and takes its colour from the
      * texture alone. On any other surface the vertex colour is paint. */
     bool wall = path == LIT_WALL;
+#if RW_KEEPS_READS
+    vec3 N = kept_normal;
+#else
     vec3 N = flat_draw ? vec3(0.0, 1.0, 0.0) : lit_normal(path, lit_side(path));
+#endif
     vec3 V = eye_from(vertex_world);
     float exposure = material.level.y * (wall ? 1.0 : material.room.y);
     vec3 albedo = tex.rgb;
@@ -663,8 +689,11 @@ vec3 lit_surface(int path, Gathered light, vec4 tex, vec3 shaded) {
             around = to_screen(pickup_floor(to_linear(around), N, tint));
         }
     } else if (wall) {
-        vec3 stored = textureLod(bake_light, vertex_color.rg, 0.0).rgb;
-        around = stored * stored * material.level.z;
+#if RW_KEEPS_READS
+        around = flat_draw ? lit_bake() : kept_bake;
+#else
+        around = lit_bake();
+#endif
     } else if (path == LIT_LEVEL) {
         around = air_light(N);
         if (pickup) {
@@ -884,11 +913,17 @@ void main() {
     bool takes_light = RW_ROLE != 7 || has_own_light();
 #endif
     Gathered light = Gathered(vec3(0.0), vec3(0.0), vec3(0.0), 0.0, 1.0);
+#if RW_KEEPS_READS
+    kept_texel = surface_texel(vertex_uv * RW_STATE_SHIFT);
+#endif
     if (takes_light) light = lit_gather(path);
 #endif
     /* The tile shift scales the coordinate before wrap, mirror and clamp, which the sampler applies. */
-    vec2 uv = vertex_uv * RW_STATE_SHIFT;
-    vec4 tex = surface_texel(uv);
+#if RW_HAS_LIGHTS && RW_VARIANT != 8 && RW_ROLE == 0
+    vec4 tex = kept_texel;
+#else
+    vec4 tex = surface_texel(vertex_uv * RW_STATE_SHIFT);
+#endif
     vec4 shade = vertex_color;
 #if RW_HAS_LIGHTS
     /* A baked wall keeps its place in the images in the red and green of its vertex colour. That place is no shade: the bake

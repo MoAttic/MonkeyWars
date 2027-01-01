@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "../../../tests/test_check.h"
+#include "../../../tests/test_text.h"
 #include "motech/status.h"
 #include "ui/archive_art.h"
 #include "ui/mwui_theme.h"

@@ -27,6 +27,7 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "test_check.h"
+#include "test_text.h"
 #include "trials/trials_graph.h"
 #include "ui/screens/select_state.h"
 #include "ui/screens/trial_matchup.h"

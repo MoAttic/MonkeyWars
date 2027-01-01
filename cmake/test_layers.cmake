@@ -116,6 +116,10 @@ rage_test_layer(slice tests/framerate framerate_cadence)
 # Long sweeps of the mixer, the menus and the update prompt: thousands of steps each, over 100 ms even alone.
 rage_test_layer(slice tests/audio_music_mixer_and_cues_stress audio_stress_mixer audio_stress_midi audio_stress_events)
 rage_test_layer(slice tests/client_runner_capture_and_update_stress client_stress_update)
+# A long and a short line at every place of every view, 1 to 16 players at three frame sizes: 5 s of CPU.
+rage_test_layer("slice;sanitize" tests/split_text_fit split_text_fit)
+# The kill counter drawn through the real HUD and font store, 101 ms of CPU on a GitHub runner.
+rage_test_layer("slice;sanitize" tests/game_hud_radar_and_onscreen_determinism game_hud_determinism_counters)
 rage_test_layer(slice tests/packaging_cues_midi_model_and_sprites_determinism packaging_codec_determinism_model_glb)
 rage_test_layer(slice tests/sys_game_entry_and_startup_error_edges sys_edges_entry_cli)
 rage_test_layer(slice tests/ui_navigation_focus_and_layout_exhaustive ui_nav_graph)

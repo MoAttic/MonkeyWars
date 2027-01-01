@@ -104,7 +104,7 @@ static void strap(void)
     const int fighters = g_gameSettings.controllerMode == 2 ? 2 : 1;
     Test_Check(frame->up && frame->fighters == fighters, "in the console, with a fighter for each player of the trial");
     Test_Check(frame->loadout.badges == (fighters == 1) && (fighters == 2 || frame->loadout.badge[0] == 205), "one with a loadout, and two with none");
-    Test_Check(bays(TRIALS_NEXT_OPTIONS) == fighters + 1, "with a window for each and one on the arena");
+    Test_Check(bays(TRIALS_NEXT_OPTIONS) == 2, "with a window for each of two, or one on the fighter over one on the arena");
 }
 
 static void tree_again(void)

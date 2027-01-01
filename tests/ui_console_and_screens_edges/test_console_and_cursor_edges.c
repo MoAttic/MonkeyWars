@@ -456,7 +456,7 @@ static void check_frame(void)
 
     frame.fighters = 2;
     ConsoleFrame_Set(&frame);
-    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == CONSOLE_PAIR_NODES + 1, "two fighters have a window and a number each, over the arena");
+    Test_Check(check_wrapped(ConsoleFrame_Wrap(&panel)) == CONSOLE_PAIR_NODES, "two fighters have a window and a number each, and no arena");
     static const int wrong[] = {INT_MIN, 0, CONSOLE_FRAME_FIGHTERS + 1};
     for (size_t i = 0; i < sizeof wrong / sizeof wrong[0]; i++) {
         frame.fighters = wrong[i];

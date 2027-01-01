@@ -219,6 +219,24 @@ static void waits_in_state_fourteen(void) {
         Test_Check(swaps_of(0) == 0, "and is kept");
 }
 
+/** A bot with a Warhammer, a Mag 60 and a Shotgun, whose foe moves in and out of its range groups, as in Stronghold. */
+static void holds_still_over_three_weapons(void) {
+    enum { MAG_60 = 3, SHOTGUN = 4, FRAMES = 17 * 30, MOST_SWAPS = 2 * (FRAMES / WAIT + 1), SEED = 23 };
+    s32 groups[][8] = {{1, 1, 1}, {0, 1, 1}, {1, 0, 0}};
+    stand(false, MAG_60);
+    s_model.slots[0] = ITEM_BASE + WARHAMMER;
+    s_model.slots[1] = ITEM_BASE + MAG_60;
+    s_model.slots[2] = ITEM_BASE + SHOTGUN;
+    s_random = SEED;
+    int swaps = 0;
+    for (int i = 0; i < FRAMES; i++) {
+        Nav_SelectAvailableWeapon(&s_brain, groups[(u32)Graphu64_NextRandom() % 3u]);
+        swaps += serve();
+        s_brain.swapWait -= s_brain.swapWait > 0;
+    }
+    Test_Check(swaps > 0 && swaps <= MOST_SWAPS, "no more than a gun and a hammer in five seconds");
+}
+
 int main(void) {
     stays_with_a_swap();
     keeps_the_request();
@@ -227,5 +245,6 @@ int main(void) {
     leaves_the_hammer_behind();
     holds_a_pack_weapon();
     waits_in_state_fourteen();
+    holds_still_over_three_weapons();
     return 0;
 }

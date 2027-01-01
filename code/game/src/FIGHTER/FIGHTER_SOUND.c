@@ -20,6 +20,7 @@
 #include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "PORT/FIGHTER_BODY.H"
+#include "PORT/FIGHTER_MOTION.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/FIGHTER_SOUND.H"
 #include "PORT/GAME_AUDIO.H"
@@ -115,7 +116,7 @@ static void step_player(SharedPlayer *player) {
     const FighterMoves moves = {.seconds = (float)seconds,
                                 .alive = player->health > 0,
                                 .airborne = player->actionState >= JUMPS && player->actionState <= LEAPS,
-                                .swimming = ((uint32_t)player->actor.motionState & 0x1000u) != 0,
+                                .swimming = Fighter_Swims(player),
                                 .stride = stride_of(player, seconds),
                                 .shooting = Fighter_Shoots(player),
                                 .seen = quips || spots ? look_around(player) : 0,

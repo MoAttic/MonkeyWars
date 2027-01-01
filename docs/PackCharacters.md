@@ -54,6 +54,10 @@ they are within 5 cm of the floor, and plays the stride as fast as the ground go
 No stride plays faster than its clips were made. A run covers up to 4.6 metres a second and a strafe 5.4, so a clip that carries the
 character less far lets the feet slide at full speed.
 A foot that stands has to go back evenly, or it slides. A clip under 3 metres a second, or without an ankle, counts as one of 3.
+`climb` plays on every ladder and wall that a fighter holds on to. Make it go up: the game plays it backward on the way down and
+holds it while the fighter rests. Its full rate belongs to 4.6 metres a second. In deep water, at the top as well as under it, a fighter
+that waits plays `swim_idle` and one that moves plays `swim_forward`, backward when it swims back, at the full rate from 2.3 metres a second.
+`jump` plays once and holds its end through the fall until the feet are down.
 A character that does not load is hidden and takes no square, and a player who already has it plays on as base character 1, by name too.
 
 ## Gib sheet

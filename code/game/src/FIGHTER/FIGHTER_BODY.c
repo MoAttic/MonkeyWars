@@ -29,6 +29,7 @@
 #include "PORT/FIGHTER_BODY.H"
 #include "WEAPONS/WEAPON_RACK.H"
 #include "PORT/FIGHTER_FALLEN.H"
+#include "PORT/FIGHTER_MOTION.H"
 #include "PORT/FIGHTER_SEAT.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
@@ -68,8 +69,6 @@ enum {
     GUN_FIRING = 8,
     NODE_IN_USE = 0x600 /* both use flags of a cache node, so marking it in use does nothing */
 };
-static constexpr uint32_t CLIMB_BITS = 0x2000u; /* of the motion state */
-static constexpr uint32_t SWIM_BITS = 0x1000u;
 static constexpr float LONGEST_STEP = 0.25f;  /* a fighter that was not drawn for a while does not rush to catch up */
 static constexpr float HALF_TURN = 3.14159265f;
 static constexpr float SWING_LEAN = 0.78539816f; /* 45 degrees: a blade in a fist that swings, over the line of the hand */
@@ -647,6 +646,14 @@ static void ground_speed(const SharedPlayer *player, float *along, float *side) 
     *side = player->sideSpeed * metres;
 }
 
+/* The speed of a player on a wall in metres a second, up in along and to the right in side (move_on_wall in
+ * PLAYER_UPDATESWIMMINGSTATE.c). The pace of the walk counts for the side alone. */
+static void wall_speed(const SharedPlayer *player, float *along, float *side) {
+    static constexpr float METRES = (float)GAME_TIME_UNITS_PER_SECOND / (float)FIGHTER_UNITS_PER_METRE;
+    *along = player->movementSpeed * k_playerSwimmingVerticalMotionScale * METRES;
+    *side = player->sideSpeed * player->movementRate * METRES;
+}
+
 static bool fire_animation(s32 id) {
     if (id >= 24150 && id <= 24158)
         return true;
@@ -677,11 +684,15 @@ static void step_pose(Seat *seat, float seconds) {
     const SharedPlayer *player = seat->player;
     if (player->health < seat->health)
         seat->hurts++;
+    const bool climbs = Fighter_Climbs(player);
     float along, side;
-    ground_speed(player, &along, &side);
+    if (climbs) {
+        wall_speed(player, &along, &side);
+    } else {
+        ground_speed(player, &along, &side);
+    }
     const FighterInput input = {.along = along, .side = side, .pitch = player->pitch, .grounded = player->onGround != 0,
-                                .climbing = ((uint32_t)player->actor.motionState & CLIMB_BITS) != 0,
-                                .swimming = ((uint32_t)player->actor.motionState & SWIM_BITS) != 0,
+                                .climbing = climbs, .swimming = Fighter_Swims(player),
                                 .dead = player->health == 0, .shots = seat->shots, .hurts = seat->hurts,
                                 .attack = (Pack_Attack)seat->attack.move, .attack_seconds = seat->attack.seconds};
     if (FighterPose_Step(seat->pose, &input, seconds) != MOTECH_OK)

@@ -37,7 +37,8 @@ static const Pack_ClipId ATTACK_CLIPS[PACK_ATTACK_COUNT] = {PACK_CLIP_SHOOT, PAC
 constexpr float BLEND_SECONDS = 0.15f;       /* from one motion to the next */
 constexpr float DEATH_BLEND_SECONDS = 0.15f; /* from the motions into death, on a cubic */
 constexpr float RATE_LEAST = 0.4f;
-constexpr float FULL_STROKE = 2.304f; /* metres a second at which climb and swim play in full */
+constexpr float FULL_STROKE = 2.304f; /* metres a second at which swim plays in full */
+constexpr float FULL_CLIMB = 4.608f;  /* the same for climb */
 constexpr float STEP_LEAST = 0.8f; /* the least share of its pace a stride plays at, or it shortens */
 constexpr float SOLE = 0.05f;      /* metres over the floor within which a foot carries the body */
 constexpr float PACE_LEAST = 3.0f; /* metres a second. Below it the feet would patter */
@@ -389,9 +390,9 @@ static Gait gait_of(const FighterRig *rig, const FighterInput *input) {
     return out;
 }
 
-/* The speed in water and on a ladder as a share of the full stroke, whatever its direction. */
-static float stroke_share(const FighterInput *input) {
-    return fminf(hypotf(input->along, input->side) / FULL_STROKE, 1.0f);
+/* The speed in water or on a ladder as a share of the full one, whatever its direction. */
+static float stroke_share(const FighterInput *input, float full) {
+    return fminf(hypotf(input->along, input->side) / full, 1.0f);
 }
 
 /* The share of each motion that the input asks for. A ladder comes before water, water before air. */
@@ -402,7 +403,7 @@ static void wanted(const FighterInput *input, const Gait *gait, float out[MOVE_C
         return;
     }
     if (input->swimming) {
-        const float stroke = stroke_share(input);
+        const float stroke = stroke_share(input, FULL_STROKE);
         out[MOVE_SWIM_IDLE] = 1.0f - stroke;
         out[MOVE_SWIM_FORWARD] = stroke;
         return;
@@ -416,16 +417,20 @@ static void wanted(const FighterInput *input, const Gait *gait, float out[MOVE_C
     out[gait->across] = gait->part_across;
 }
 
-/* How fast a motion that takes no steps plays. No clip plays backward, and climb stands still while
- * the fighter does. */
+/* How fast the strokes of a clip play. Water and a ladder have one clip for both ways, so it plays
+ * backward for a fighter that swims back or climbs down. */
+static float stroke_rate(const FighterInput *input, float full) {
+    const float pace = fmaxf(RATE_LEAST, stroke_share(input, full));
+    return input->along < 0.0f ? -pace : pace;
+}
+
+/* How fast a motion that takes no steps plays. climb stands still while the fighter does. */
 static float play_rate(int move, const FighterInput *input) {
-    const float share = stroke_share(input);
-    const float pace = fmaxf(RATE_LEAST, share);
     switch (move) {
     case MOVE_SWIM_FORWARD:
-        return pace;
+        return stroke_rate(input, FULL_STROKE);
     case MOVE_CLIMB:
-        return share > 0.0f ? pace : 0.0f;
+        return stroke_share(input, FULL_CLIMB) > 0.0f ? stroke_rate(input, FULL_CLIMB) : 0.0f;
     default:
         return 1.0f;
     }

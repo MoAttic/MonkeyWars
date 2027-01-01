@@ -2219,9 +2219,19 @@ static bool well_inside(MwuiRect in, MwuiRect out)
     return in.x0 > out.x0 && in.x1 < out.x1 && in.y0 > out.y0 && in.y1 < out.y1;
 }
 
+/** Counts the draws of the two arrows of a selector in the last picture of the page. */
+static int arrow_draws(const uint8_t *const art[2])
+{
+    int draws = 0;
+    for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
+        draws += rec.log[i].pixels == art[0] || rec.log[i].pixels == art[1];
+    return draws;
+}
+
 /**
- * Checks the lights of one selector. On an arrow that arrow alone glows, with the arrow over its light. Between the arrows, once the pointer
- * leaves, when a pad takes over and under a notice none does. No line is ever drawn round the control or an arrow.
+ * Checks the lights of one selector. On an arrow that arrow alone is drawn again at its full strength, with no glow. Between the arrows,
+ * once the pointer leaves, when a pad takes over and under a notice none is. No line is ever drawn round the control or an arrow. The
+ * arrows of a tab selector rest dimmer than a lit one.
  * @param theme the theme
  * @param assets the assets, with the pictures of the archive
  * @param api the renderer
@@ -2238,11 +2248,14 @@ static void check_arrow_lights(const MwuiTheme *theme, const UI_Assets *assets, 
     draw_again(assets, api);
     MwuiRect light, arrow[2] = {0};
     Test_Check(glow_of(assets, &light) == 0, "a focus from a pad lights no arrow");
+    const bool dims = root->children[0].kind == MWUI_TABS;
     const uint8_t *const art[2] = {UI_AssetsImage(assets, UI_ART_ARROW_LEFT)->rgba, UI_AssetsImage(assets, UI_ART_ARROW_RIGHT)->rgba};
     int arrows = 0;
     for (int i = 0; i < rec.count && i < MAX_DRAWS; ++i)
-        if ((rec.log[i].pixels == art[0] || rec.log[i].pixels == art[1]) && arrows++ < 2)
+        if ((rec.log[i].pixels == art[0] || rec.log[i].pixels == art[1]) && arrows++ < 2) {
             arrow[arrows - 1] = box_of_draw(&rec.log[i]);
+            Test_Check(!dims || rec.log[i].color[3] < 200, "a resting arrow of a tab selector is dim");
+        }
     Test_Check(arrows == 2 && arrow[0].x1 < arrow[1].x0, "it draws its two arrows");
     UI_SceneRow row;
     Test_Check(row_of(UI_LAYER_MENU, id, &row), "its row is listed");
@@ -2251,26 +2264,23 @@ static void check_arrow_lights(const MwuiTheme *theme, const UI_Assets *assets, 
 
     point_at_px(assets, api, middle, y);
     Test_Check(lines_round(whole, scale) == 0, "between the arrows no line goes round the control");
-    Test_Check(glow_of(assets, &light) == 0, "and neither arrow glows");
+    Test_Check(arrow_draws(art) == 2, "and neither arrow is lit");
     for (int right = 0; right < 2; ++right) {
         point_at_px(assets, api, 0.5f * (arrow[right].x0 + arrow[right].x1), y);
         Test_Check(lines_round(whole, scale) == 0 && lines_round(arrow[right], scale) == 0, "on an arrow no line goes round it or the control");
-        Test_Check(glow_of(assets, &light) == SKIN_PARTS, "but it has a soft light");
-        Test_Check(well_inside(arrow[right], light) && near(light.x0 + light.x1, arrow[right].x0 + arrow[right].x1, 0.1f) &&
-                       near(light.y0 + light.y1, arrow[right].y0 + arrow[right].y1, 0.1f),
-                   "which reaches past it on every side");
-        Test_Check(right ? light.x0 > middle : light.x1 < middle, "and not to the other one");
+        Test_Check(glow_of(assets, &light) == 0, "and no glow lies behind it");
+        Test_Check(arrow_draws(art) == 3, "one arrow is lit");
         const Draw *last = &rec.log[rec.count - 1];
         Test_Check((last->pixels == art[0] || last->pixels == art[1]) && last->color[3] == 255 && near(last->dst.x, arrow[right].x0, 0.01f),
-                   "and it stands over its light at its full strength");
+                   "which is the one under the pointer at its full strength");
     }
     UI_ScenePointerRest();
     draw_again(assets, api);
-    Test_Check(glow_of(assets, &light) == 0, "a pad that takes over clears it");
+    Test_Check(arrow_draws(art) == 2, "a pad that takes over clears it");
     const float at = 0.5f * (arrow[0].x0 + arrow[0].x1);
     point_at_px(assets, api, at, y);
     point_at_px(assets, api, 320.0f, 470.0f);
-    Test_Check(glow_of(assets, &light) == 0, "and so does the pointer over empty space");
+    Test_Check(arrow_draws(art) == 2, "and so does the pointer over empty space");
     point_at_px(assets, api, at, y);
     static const MwuiNode notice = {.kind = MWUI_PANEL, .min_w = 10.0f, .min_h = 10.0f};
     UI_Scene over = scene;
@@ -2278,7 +2288,7 @@ static void check_arrow_lights(const MwuiTheme *theme, const UI_Assets *assets, 
     over.focus_id = 0;
     Test_Check(open_scene(UI_LAYER_NOTICE, &over), "a notice opens over it");
     draw_again(assets, api);
-    Test_Check(glow_of(assets, &light) == 0, "a page under a notice shows none");
+    Test_Check(arrow_draws(art) == 2, "a page under a notice shows none");
     UI_SceneClearAll();
 }
 

@@ -523,6 +523,7 @@ int Frontend_StartAttractDemo(void) {
     }
     demo_hold_options();
     Random_SetupAttractSeats(&draw);
+    G_TeamsClear(); /* the demo deals its own sides, and those of the Create Match before are not of this one */
     g_gameSettings.firstMultiplayerWeaponEnabled = draw.weapons[0];
     for (i = 0; i < 9; i++) {
         g_gameSettings.menuToggles[i] = draw.weapons[i + 1];

@@ -76,6 +76,11 @@ static int s_arms_draws, s_arms_placed;
 static bool s_weapon_draw; /* a pack weapon is being drawn */
 static CVector3 s_turn, s_spin, s_scale;
 
+/* The mesh of the cartridge that the loadout page turns, in its own unit: its longest side, and how far its middle stands over its
+ * origin. A longest side of 0 is a mesh that is not loaded. */
+static f32 s_mesh_side, s_mesh_middle;
+static CVector3 s_item_scale, s_item_position; /* how the last model was drawn */
+
 s32 Equip_PackWeaponShown(s32 player) {
     return player == 0 ? s_shown : -1;
 }
@@ -299,7 +304,8 @@ void Preview_DrawMenuModelItem(MenuModelItem *item) {
     const MwuiRect page = s_top == UI_SELECT_OWNER_EQUIPMENT ? item_picture() : page_of_window();
     const float w = (float)s_width, h = (float)s_height, slack = 1e-5f * fmaxf(w, h) + 1e-3f;
 
-    (void)item;
+    s_item_scale = item->scale;
+    s_item_position = item->position;
     if (s_top == RESULTS_OWNER_PREVIEW) {
         s_reward_alpha = g_menuModelFillEnabled != 0 ? g_menuModelFillColor[3] : -1.0f;
     }
@@ -331,9 +337,9 @@ MatchState *Match_StateGet(void) {
 
 s32 Frontend_InitModelPreviewTransform(StateFrontendInitModelPreviewTransform *preview, s32 modelId, CVector3 scale,
                                        CVector3 position) {
-    (void)preview;
     (void)modelId;
-    (void)position;
+    memcpy(&preview->first, &scale, sizeof preview->first);
+    memcpy(&preview->second, &position, sizeof preview->second);
     s_scale = scale;
     ++s_arms_placed;
     return 0;
@@ -1068,6 +1074,67 @@ static void check_flight(void) {
     memset(&g_gameSettings.playerSettings[1], 0, sizeof g_gameSettings.playerSettings[1]);
 }
 
+bool Preview_MenuModelSize(const MenuModelItem *item, f32 *size, f32 *middle);
+bool Preview_MenuModelSize(const MenuModelItem *item, f32 *size, f32 *middle) {
+    if (!(s_mesh_side > 0.0f)) {
+        return false;
+    }
+    *size = item->scale.x * s_mesh_side;
+    *middle = item->scale.y * s_mesh_middle;
+    return true;
+}
+
+/**
+ * Draws the item of every seat of the loadout page and checks how large it stands and where its middle is.
+ * @param side The longest side it has to have, in the units of the menu camera.
+ * @param centred True when its middle has to stand on the row of its seat, false when its origin does.
+ */
+static void check_framed(float side, bool centred) {
+    static const float rows[SELECT_CORNERS] = {28.0f, 12.0f, -3.0f, -18.0f};
+    static EquipmentScreen equipment;
+    for (int seat = 0; seat < SELECT_CORNERS; seat++) {
+        equipment = (EquipmentScreen){0};
+        equipment.panels[seat] = (EquipmentPanel){.state = EQUIP_PANEL_CHOOSING, .mode = EQUIP_MODE_FIXED};
+        g_equipmentAndResultsScreen = &equipment;
+        Menu_PlaceLoadoutItem((struct MenuModelItem *)(void *)equipment.badges[seat], seat);
+        for (int frame = 0; frame < 2; frame++) {
+            s_draws = 0;
+            Menu_DrawModels();
+            const float middle = s_item_position.y + (centred ? s_item_scale.y * s_mesh_middle : 0.0f);
+            Test_Check(s_draws == 1, "the fixed kit of the seat is drawn");
+            Test_Check(fabsf(s_item_scale.x * s_mesh_side - side) < 1e-3f, "its weapon stands at its size, at every frame");
+            Test_Check(s_item_scale.x == s_item_scale.y && s_item_scale.y == s_item_scale.z, "and keeps its shape");
+            Test_Check(fabsf(middle - rows[seat]) < 1e-3f && s_item_position.z == -100.0f, "on the row of its seat");
+        }
+    }
+    g_equipmentAndResultsScreen = nullptr;
+}
+
+/**
+ * The claw of the Raptor and the bite of the Mites are made in a unit about 33 times that of the guns, which the reward page shows by its
+ * scales of 0.3 and 0.009. At the one scale of the guns they were specks. A gun keeps the scale of the cartridge.
+ */
+static void check_item_sizes(void) {
+    static const struct {
+        float side, middle;
+    } attacks[] = {{110.0f, 83.0f}, {60.0f, 40.0f}, {900.0f, -20.0f}, {1.0f, 0.0f}};
+    static const float guns[] = {3700.0f, 1900.0f, 940.0f};
+    s_top = UI_SELECT_OWNER_EQUIPMENT;
+    for (size_t i = 0; i < sizeof attacks / sizeof attacks[0]; i++) {
+        s_mesh_side = attacks[i].side;
+        s_mesh_middle = attacks[i].middle;
+        check_framed(13.0f, true);
+    }
+    for (size_t i = 0; i < sizeof guns / sizeof guns[0]; i++) {
+        s_mesh_side = guns[i];
+        s_mesh_middle = 200.0f;
+        check_framed(0.0035f * guns[i], false);
+    }
+    s_mesh_side = s_mesh_middle = 0.0f;
+    check_framed(0.0f, false);
+    Test_Check(s_item_scale.x == 0.0035f, "a mesh that is not loaded yet is not measured");
+}
+
 /** Draws the item of the one player who chooses a loadout, and the model of the mode on the pages that have one. */
 static void check_window(void) {
     static EquipmentScreen equipment;
@@ -1204,6 +1271,7 @@ int main(void) {
             check_reward();
         }
     }
+    check_item_sizes();
     check_arms();
     check_plan();
     check_arena();

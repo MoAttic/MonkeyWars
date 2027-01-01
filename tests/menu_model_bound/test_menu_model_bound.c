@@ -164,6 +164,29 @@ static void check_page(MwuiRect page, float lean) {
                "and the room lies close around the model");
 }
 
+/**
+ * Checks the size of a model against its corners as they are drawn: the width it sweeps about its axis, its height and its middle. It
+ * grows with the scale of the item, and the place and the turn of the item change nothing.
+ */
+static void check_size(float scale, float y, float yaw) {
+    MenuModelItem item = {.scale = {scale, scale, scale}, .position = {0.0f, y, -100.0f}, .rotation = {0.0f, yaw, 0.0f},
+                          .speed = {0.0f, 5.0f, 0.0f}, .model = MODEL};
+    float radius = 0.0f, low = INFINITY, high = -INFINITY, size = 0.0f, middle = 0.0f;
+    g_gameLoopFrameCount = 11;
+    Preview_DrawMenuModelItem(&item);
+    for (int i = 0; i < CORNERS; i++) {
+        float at[4];
+        through(s_matrix, (const float[4]){s_corner[i].position[0], s_corner[i].position[1], s_corner[i].position[2], 1.0f}, at);
+        radius = fmaxf(radius, hypotf(at[0], at[2] + 100.0f));
+        low = fminf(low, at[1]);
+        high = fmaxf(high, at[1]);
+    }
+    const float side = fmaxf(2.0f * radius, high - low), slack = 1e-3f * side;
+    Test_Check(Preview_MenuModelSize(&item, &size, &middle), "a model that is there has a size");
+    Test_Check(fabsf(size - side) < slack, "the size is the longer of the width it sweeps and its height");
+    Test_Check(fabsf(middle - (0.5f * (low + high) - y)) < slack, "its middle is told from its origin");
+}
+
 int main(void) {
     set_camera(&g_gameSession.players->rendering);
     static const MwuiRect pages[] = {{240, 0, 1680, 1080}, {600, 200, 1100, 575}, {-300, -200, 900, 700}};
@@ -173,15 +196,25 @@ int main(void) {
     }
     Test_Check(s_draws == TURNS * 2 * (int)(sizeof pages / sizeof pages[0]), "each turn is drawn");
 
+    static const float scales[] = {0.0035f, 0.1f, 0.3f};
+    for (size_t i = 0; i < sizeof scales / sizeof scales[0]; i++) {
+        check_size(scales[i], 28.0f, 0.0f);
+        check_size(scales[i], -18.0f, 45.0f);
+    }
+
+    float size = 5.0f, middle = 6.0f;
     MwuiRect kept = {1.0f, 2.0f, 3.0f, 4.0f};
     MenuModelItem item = {.scale = {1.0f, 1.0f, 1.0f}, .position = {0.0f, 0.0f, -50.0f}, .model = -1};
     Test_Check(!Preview_MenuModelBound(&item, &kept), "an item with no model has no room");
+    Test_Check(!Preview_MenuModelSize(&item, &size, &middle), "and no size");
     item.model = MODEL;
     s_absent = true;
     Test_Check(!Preview_MenuModelBound(&item, &kept), "nor has a model that is not loaded");
+    Test_Check(!Preview_MenuModelSize(&item, &size, &middle), "which has no size either");
     s_absent = false;
     item.speed.x = 1.0f;
     Test_Check(!Preview_MenuModelBound(&item, &kept), "nor one that tips over");
+    Test_Check(!Preview_MenuModelSize(&item, &size, &middle) && size == 5.0f && middle == 6.0f, "whose size is left alone");
     Test_Check(kept.x0 == 1.0f && kept.y1 == 4.0f, "and a refusal leaves the box alone");
     return 0;
 }

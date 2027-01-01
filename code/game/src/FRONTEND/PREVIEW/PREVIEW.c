@@ -1,3 +1,4 @@
+#include <math.h>
 #include <stddef.h>
 #include "CAMERA/CAMERA_LENS.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
@@ -168,7 +169,14 @@ void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey, int32_t fa
  DrawMenuItem(item, packKey, face);
 }
 
-bool Preview_MenuModelBound(const MenuModelItem *item, MwuiRect *out) {
+/**
+ * Finds the cylinder a menu model sweeps before the camera as it turns.
+ * @param item The model item.
+ * @param sweep Receives the cylinder.
+ * @param stood Receives the matrix of the item as it was placed, whose last column is where its origin stands.
+ * @return False for an item with no model, for one whose model is not there and for one that tips over as it turns.
+ */
+static bool sweep_item(const MenuModelItem *item, ModelSweep *sweep, Matrix *stood) {
  /* only a turn about the upright axis keeps a model in its cylinder */
  const bool upright = item->speed.x == 0.0f && item->speed.z == 0.0f;
  if (!upright || !item_drawable(item, 0)) {
@@ -178,16 +186,35 @@ bool Preview_MenuModelBound(const MenuModelItem *item, MwuiRect *out) {
  if (model == NULL) {
   return false;
  }
- Matrix stood;
- stand_item(item, false, &stood);
- ModelSweep sweep = ModelSweep_Open(stood.m[12], stood.m[14]);
+ stand_item(item, false, stood);
+ *sweep = ModelSweep_Open(stood->m[12], stood->m[14]);
  for (uint32_t i = 0; i < model->vertex_count; i++) {
   const float *at = model->vertices[i].position;
   float point[3];
   for (int axis = 0; axis < 3; axis++) {
-   point[axis] = stood.m[axis] * at[0] + stood.m[4 + axis] * at[1] + stood.m[8 + axis] * at[2] + stood.m[12 + axis];
+   point[axis] = stood->m[axis] * at[0] + stood->m[4 + axis] * at[1] + stood->m[8 + axis] * at[2] + stood->m[12 + axis];
   }
-  ModelSweep_Take(&sweep, point);
+  ModelSweep_Take(sweep, point);
+ }
+ return true;
+}
+
+bool Preview_MenuModelSize(const MenuModelItem *item, f32 *size, f32 *middle) {
+ Matrix stood;
+ ModelSweep sweep;
+ if (!sweep_item(item, &sweep, &stood) || !(sweep.high >= sweep.low)) {
+  return false;
+ }
+ *size = fmaxf(2.0f * sweep.radius, sweep.high - sweep.low);
+ *middle = 0.5f * (sweep.low + sweep.high) - stood.m[13];
+ return true;
+}
+
+bool Preview_MenuModelBound(const MenuModelItem *item, MwuiRect *out) {
+ Matrix stood;
+ ModelSweep sweep;
+ if (!sweep_item(item, &sweep, &stood)) {
+  return false;
  }
  float projection[16];
  project_page(projection);

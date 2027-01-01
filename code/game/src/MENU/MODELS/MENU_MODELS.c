@@ -79,6 +79,7 @@ extern void Frontend_SetPreviewRotationSpeed(MenuModelItem *item, CVector3 speed
 extern void Preview_DrawMenuModelItem(MenuModelItem *item);
 extern void Preview_DrawMenuPackModel(MenuModelItem *item, uint32_t packKey, int32_t face);
 extern bool Preview_MenuModelBound(const MenuModelItem *item, MwuiRect *out);
+extern bool Preview_MenuModelSize(const MenuModelItem *item, f32 *size, f32 *middle);
 extern void Pools_ResetActorPools(void *, s32);
 extern void Player_InitializePlayerPool(void *, s32, s32);
 extern s32 Track_RequestTrackByKey(s32);
@@ -118,6 +119,8 @@ static constexpr int ARENA_AHEAD_FRAMES = 6;
 /** The turning pack weapon of each seat of the loadout page and the one of a trial reward. The longest side of a model fills
  * this much of the row of a seat, in the units of the item table, at a scale of 1. */
 static constexpr f32 ARMS_SIDE = 13.0f;
+/** A cartridge item whose longest side at ITEM_SCALE is under this is made in another unit than the guns, which keep that scale. */
+static constexpr f32 ITEM_LEAST = ARMS_SIDE / 4.0f;
 static constexpr f32 ARMS_ROW = 15.0f;
 static constexpr f32 ARMS_REWARD_SIDE = 60.0f;
 static struct ArmsItem {
@@ -394,6 +397,26 @@ static void draw_pack_weapon(void) {
               (float)target_w, (float)target_h);
 }
 
+/**
+ * Frames the model of the cartridge that an item names now. The guns stand at ITEM_SCALE, so each keeps its size beside the others.
+ * The attacks of a body are made in a far larger unit and would be a speck there, so a model too small to read is measured and
+ * fitted to the side of a pack weapon, with its middle on the row of its seat.
+ * @param item The item of a seat.
+ * @param corner The corner of the seat.
+ */
+static void frame_item(MenuModelItem *item, s32 corner) {
+    f32 size = 0.0f, middle = 0.0f;
+
+    item->scale = (CVector3){ITEM_SCALE, ITEM_SCALE, ITEM_SCALE};
+    item->position = (CVector3){0.0f, k_item_y[corner], ITEM_DEPTH};
+    if (!Preview_MenuModelSize(item, &size, &middle) || !(size > 0.0f) || size >= ITEM_LEAST) {
+        return;
+    }
+    const f32 fit = ARMS_SIDE / size;
+    item->scale = (CVector3){ITEM_SCALE * fit, ITEM_SCALE * fit, ITEM_SCALE * fit};
+    item->position.y -= middle * fit;
+}
+
 /** Draws the one item of the loadout page: the one under the cursor of the player whose turn it is, or that player's fixed kit. */
 static void draw_loadout_items(void) {
     uint32_t target_w = 0, target_h = 0;
@@ -415,8 +438,9 @@ static void draw_loadout_items(void) {
                           ITEM_SEAT_ANGLE * (f32)i, picture, (float)target_w, (float)target_h);
                 continue;
             }
-            Menu_DrawModelIn((MenuModelItem *)(void *)g_equipmentAndResultsScreen->badges[player], picture, (float)target_w,
-                          (float)target_h, (MenuModelLook){0}, true, false);
+            MenuModelItem *badge = (MenuModelItem *)(void *)g_equipmentAndResultsScreen->badges[player];
+            frame_item(badge, i);
+            Menu_DrawModelIn(badge, picture, (float)target_w, (float)target_h, (MenuModelLook){0}, true, false);
         }
     }
 }

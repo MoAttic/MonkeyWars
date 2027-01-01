@@ -215,7 +215,6 @@ typedef struct FrameLights {
     MoTechShadowPlan plan;
     const R_LevelLight *level; /* of a level with a light profile under Dynamic, else null */
     LightNote *notes;
-    float fog[3]; /* the fog colour of the level before it follows the light */
     bool relief;                /* surfaces with a normal map show it: Dynamic level lighting with bump maps on */
     bool casting;         /* bodies cast shadows in this frame */
     bool dynamic;         /* the level lighting is Dynamic, so pickups shade themselves too */
@@ -1727,12 +1726,6 @@ static size_t level_lights_fill(void) {
     memcpy(set->rig_rim, (const float[3]){rim.x, rim.y, rim.z}, sizeof set->rig_rim);
     memcpy(set->rig_rim_direction, (const float[3]){look->rim_direction.x, look->rim_direction.y, look->rim_direction.z},
            sizeof set->rig_rim_direction);
-    /* The fog of the level stays that of its atmosphere. A level without one has none. */
-    R_Rig rig;
-    if (R_RigSnapshot(&rig)) {
-        memcpy(set->rig_fog_color, rig.fog_color, sizeof set->rig_fog_color);
-    }
-    memcpy(frame_lights.fog, set->rig_fog_color, sizeof frame_lights.fog);
     return at;
 }
 
@@ -1755,7 +1748,6 @@ static size_t rig_lights_fill(bool bump) {
     set->rig_bump = bump;
     memcpy(set->rig_sky, rig.ambient, sizeof set->rig_sky);
     memcpy(set->rig_ground, rig.ambient, sizeof set->rig_ground);
-    memcpy(set->rig_fog_color, rig.fog_color, sizeof set->rig_fog_color);
     return rig.light_count;
 }
 
@@ -2396,26 +2388,6 @@ static void weapon_light(ShadowBody *b) {
     weapon_even(b, even);
 }
 
-/**
- * Gives the distance fog of a lit level the brightness of the light around the camera. The fog was made for the light of the
- * original, so it keeps its colour and no light of its own, and a dark level has a dark fog. The caller holds the lock.
- *
- * @param set Light set of the frame.
- */
-static void fog_follow(R_LightSet *set) {
-    static constexpr float DUST = 0.18f; /* what the air gives back of the light, as a middle grey does */
-    const float *fog = frame_lights.fog;
-    const float shown = brightness(fog[0], fog[1], fog[2]);
-    if (!(shown > 0.0f))
-        return;
-    const float light = DUST * set->exposure *
-                        light_at((MoTechVec3){set->camera[0], set->camera[1], set->camera[2]}, nullptr, nullptr);
-    const float bright = Com_LinearToSrgb(light);
-    const float share = fminf(bright / shown, 1.0f);
-    for (int k = 0; k < 3; ++k)
-        set->rig_fog_color[k] = frame_lights.fog[k] * share;
-}
-
 /** A body in the order it takes its tiles. */
 typedef struct Turn {
     const ShadowBody *body;
@@ -2920,7 +2892,6 @@ static void bodies_light(void) {
             memcpy(note->light->air, body->air, sizeof note->light->air);
         room_light(&note->room, frame_lights.set.exposure * note->light->level, note->light->air);
     }
-    fog_follow(&frame_lights.set);
 }
 
 /**

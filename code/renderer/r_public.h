@@ -269,7 +269,6 @@ typedef struct {
     float rig_rim[3];
     float rig_rim_direction[3];
     float rig_ceiling; /* the brightest a lit surface shows */
-    float rig_fog_color[3];
     bool rig_on;
     bool rig_bump; /* perturb the normal from the texture's brightness */
     /* The R_SHADOW_* tier (r_lights.h), which sets how many texels a shadow edge reads. */

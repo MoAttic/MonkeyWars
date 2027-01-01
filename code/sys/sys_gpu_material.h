@@ -88,7 +88,7 @@ static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const
     memset(out, 0, SYS_MATERIAL_FLOATS * sizeof *out);
     out[0] = state->alpha_cutoff;
     out[1] = (float)state->alpha_compare;
-    Sys_GpuFogUniforms(out, pass, set); /* 2 to 7 */
+    Sys_GpuFogUniforms(out, pass); /* 2 to 7 */
     out[8] = (float)state->combiner_mode;
     out[9] = Sys_DrawHard(state->combiner_mode == R_COMBINER_FXAA, plan->three_point, picture->world_smooth);
     out[10] = state->glyph_shadow_strength;

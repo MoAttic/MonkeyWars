@@ -68,8 +68,7 @@ file and the position on stderr. The other arenas of the pack load.
 `lights.json` and `atmosphere.json` are needed together. The first holds the rigs `authentic` and `dynamic`. The second holds
 `fog` with `color`, `near` and `far`, the `sky` colours, the texture `sampling` and `underwater`, a second fog that a level with
 water must have. [Modding.md](Modding.md#level-lighting-overlays) says how the game balances them. The `near` and `far`
-of `fog` set the range of a pack arena. A cartridge arena draws distance fog over its own range in both lighting modes,
-and Dynamic gives it the `color` of `atmosphere.json`.
+of `fog` and its `color` make the fog of a pack arena. A cartridge arena draws its own distance fog in both lighting modes.
 
 ## Flyover tour
 

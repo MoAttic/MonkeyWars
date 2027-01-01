@@ -728,7 +728,7 @@ static void test_level_light_needs_its_bake(void) {
  * light it was built with, whether the next level has one or not, and the next picture has that of its own level.
  */
 static void test_level_light_changes_under_a_frame(void) {
-    static const R_Rig foggy = {.fog_near = 1.0f, .fog_far = 2.0f, .fog_color = {1.0f, 1.0f, 1.0f}};
+    static const R_Rig rig = {.fog_near = 1.0f, .fog_far = 2.0f};
     enum { STAYS, CLEARS, CHANGES, CLEARS_AND_CHANGES, CASES };
     Fixture f;
     fixture_init(&f);
@@ -743,8 +743,7 @@ static void test_level_light_changes_under_a_frame(void) {
     R_LightsReset();
     R_LightsSetMode(R_LIGHT_MODE_DYNAMIC);
     R_LightsSetWeaponLighting(1);
-    R_RigSet(&foggy);
-    float kept = 0.0f;
+    R_RigSet(&rig);
     for (int i = 0; i < CASES; ++i) {
         const bool clears = i == CLEARS || i == CLEARS_AND_CHANGES, changes = i == CHANGES || i == CLEARS_AND_CHANGES;
         Pack_BakedLight bake = small_bake();
@@ -768,10 +767,7 @@ static void test_level_light_changes_under_a_frame(void) {
         R_FramePacket packet = {0};
         frame_close(&packet);
         const R_LightSet *set = packet.list.passes[0].lights;
-        Test_Check(set && set->linear && set->rig_fog_color[0] > 0.0f, "the fog of the picture has light");
-        if (i == STAYS)
-            kept = set->rig_fog_color[0];
-        Test_Check(near(set->rig_fog_color[0], kept), "the picture keeps the light it was built with");
+        Test_Check(set && set->linear, "the picture keeps the light it was built with");
         R_FramePacketFree(&packet);
 
         s.caster = 7;
@@ -781,8 +777,6 @@ static void test_level_light_changes_under_a_frame(void) {
         frame_close(&packet);
         set = packet.list.passes[0].lights;
         Test_Check(set && set->linear == (i != CLEARS), "the next picture has the light of its own level");
-        if (changes)
-            Test_Check(set->rig_fog_color[0] < kept * 0.5f, "a dark level has a dark fog");
         R_FramePacketFree(&packet);
         R_LevelLightClear();
     }

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Verify the fog level: it starts Off, each level resolves a submitted fog as it should, a level outside the three is
  * refused, resolving never changes the fog colour and mix, and both lighting modes give the devices one fog range for each
- * of the three levels, Dynamic in the colour of the level's atmosphere. */
+ * of the three levels. */
 #include "renderer/r_public.h"
 #include "sys/sys_gpu_light.h"
 
@@ -69,41 +69,26 @@ typedef struct Fog {
 } Fog;
 
 /* What a device uploads for a pass that submitted the cartridge fog: rig is Dynamic lighting, else Authentic. */
-static Fog uploaded(bool rig, const R_LightSet *set) {
+static Fog uploaded(bool rig) {
     const R_FogState submitted = cartridge_fog();
     const R_Pass pass = {.fog = R_FogResolve(&submitted), .lit = true, .rig = rig};
     float out[SYS_MATERIAL_FLOATS] = {0};
-    Sys_GpuFogUniforms(out, &pass, set);
+    Sys_GpuFogUniforms(out, &pass);
     return (Fog){out[2], out[3], {out[4], out[5], out[6]}, out[7]};
 }
 
 static void test_both_lightings_follow_the_level(void)
 {
-    static const struct {
-        float fog_color[3];
-    } levels[] = {{{0.5f, 0.6f, 0.7f}}, {{0.9f, 0.3f, 0.1f}}};
     const R_FogState cartridge = cartridge_fog();
-    for (size_t i = 0; i < sizeof levels / sizeof *levels; ++i) {
-        const float *color = levels[i].fog_color;
-        const R_LightSet set = {.rig_fog_color = {color[0], color[1], color[2]}};
-
-        CHECK(R_FogSetLevel(R_FOG_LEVEL_OFF));
-        CHECK(uploaded(false, &set).mode == 0.0f);
-        CHECK(uploaded(true, &set).mode == 0.0f);
-
-        CHECK(R_FogSetLevel(R_FOG_LEVEL_LINEAR));
-        const Fog authentic = uploaded(false, &set), dynamic = uploaded(true, &set);
-        CHECK(authentic.mode == 1.0f && authentic.near_at == cartridge.near_plane && authentic.far_at == cartridge.far_plane);
-        CHECK(authentic.color[2] == cartridge.color[2]);
-        CHECK(dynamic.mode == 1.0f && dynamic.near_at == cartridge.near_plane && dynamic.far_at == cartridge.far_plane);
-        CHECK(dynamic.color[0] == color[0] && dynamic.color[2] == color[2]);
-
-        CHECK(R_FogSetLevel(R_FOG_LEVEL_ENHANCED));
-        const Fog auth_enh = uploaded(false, &set), dyn_enh = uploaded(true, &set);
-        CHECK(auth_enh.mode == 3.0f && auth_enh.near_at == cartridge.near_plane && auth_enh.far_at == cartridge.far_plane);
-        CHECK(auth_enh.color[2] == cartridge.color[2]);
-        CHECK(dyn_enh.mode == 3.0f && dyn_enh.near_at == cartridge.near_plane && dyn_enh.far_at == cartridge.far_plane);
-        CHECK(dyn_enh.color[0] == color[0] && dyn_enh.color[2] == color[2]);
+    static const float modes[] = {[R_FOG_LEVEL_OFF] = 0.0f, [R_FOG_LEVEL_LINEAR] = 1.0f,
+                                  [R_FOG_LEVEL_ENHANCED] = 3.0f};
+    for (int level = R_FOG_LEVEL_OFF; level <= R_FOG_LEVEL_ENHANCED; ++level) {
+        CHECK(R_FogSetLevel(level));
+        for (int rig = 0; rig <= 1; ++rig) {
+            const Fog fog = uploaded(rig != 0);
+            CHECK(fog.mode == modes[level] && fog.near_at == cartridge.near_plane && fog.far_at == cartridge.far_plane);
+            CHECK(fog.color[0] == cartridge.color[0] && fog.color[2] == cartridge.color[2]);
+        }
     }
     R_FogSetLevel(R_FOG_LEVEL_OFF);
 }

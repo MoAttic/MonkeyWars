@@ -64,15 +64,12 @@ static inline float Sys_GpuCameraFog(const R_Pass *pass) {
 
 /**
  * Writes the distance fog of one pass into the material block: parameters.zw, then the colour and the mode in fog_color.
- * The r_fog level is in pass->fog already, so both lighting modes follow it, over the same range. A pass under the level
- * rig takes the colour of the level's atmosphere.
+ * The r_fog level is in pass->fog already, and both lighting modes draw that one fog.
  * The modes are 0 none, 1 linear in depth, 2 vertex factor and 3 enhanced in depth.
  * @param out The block, SYS_MATERIAL_FLOATS floats.
  * @param pass The pass.
- * @param set Light set of the pass, or NULL when it is not lit.
  */
-static inline void Sys_GpuFogUniforms(float *out, const R_Pass *pass, const R_LightSet *set) {
-    const bool rig = set && pass->rig;
+static inline void Sys_GpuFogUniforms(float *out, const R_Pass *pass) {
     float mode = 0.0f;
     if (pass->fog.enabled) {
         if (pass->fog.mode == R_FOG_VERTEX_FACTOR)
@@ -82,7 +79,7 @@ static inline void Sys_GpuFogUniforms(float *out, const R_Pass *pass, const R_Li
     }
     out[2] = pass->fog.near_plane;
     out[3] = pass->fog.far_plane;
-    memcpy(out + 4, rig ? set->rig_fog_color : pass->fog.color, 3 * sizeof *out);
+    memcpy(out + 4, pass->fog.color, 3 * sizeof *out);
     out[7] = mode;
 }
 

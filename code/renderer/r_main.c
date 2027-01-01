@@ -456,7 +456,7 @@ static bool light_values_ok(const R_LightSet *set) {
         return false;
     if (!finite_array(set->rig_shadow_tint, 3) || !finite_array(set->rig_rim, 3))
         return false;
-    if (!finite_array(set->rig_rim_direction, 3) || !finite_array(set->rig_fog_color, 3))
+    if (!finite_array(set->rig_rim_direction, 3))
         return false;
     return isfinite(set->rig_ceiling) && isfinite(set->exposure) && isfinite(set->bake_scale);
 }

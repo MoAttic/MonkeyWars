@@ -103,8 +103,7 @@ In a level with a light profile, shots lift the light of the room on the weapon 
   fog colour or mix. A level whose cartridge fog flag is clear draws no fog at any setting.
 - `R_FogVisibleRange` (`r_fog_range.h`) gives the distance at which the fog of the `r_fog` level hides a surface, never past
   the far plane. The sight of the bots ends there (`code/game/include/AI/NAV/SIGHT.H`), and it never reads the lighting mode.
-- Both lighting modes follow `r_fog` (`Sys_GpuFogUniforms`) over one range, the cartridge's fog above. Under the level rig
-  of Dynamic, the colour is that of the level's atmosphere, dimmed to the light around the camera on a baked level.
+- Both lighting modes follow `r_fog` (`Sys_GpuFogUniforms`) and both draw one fog, the cartridge's above.
 - FXAA (`r_aaMethod fxaa`) draws the world into its own target and smooths its edges in the composite pass, so the HUD and the
   menus stay sharp.
 - The MoTech GPU device shows the finished picture in the window (`code/sys/sys_video_show.h`). The game lends it the texture

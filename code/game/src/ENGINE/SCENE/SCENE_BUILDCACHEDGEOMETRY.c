@@ -173,6 +173,7 @@ extern DraftStreamHandle **Statinst_CollectPropResources(PlacedProp *object, s32
 extern LitModel *Statinst_RequestLight(PlacedProp *owner, void **geometry);
 extern s32 Statinst_FadedModel(PlacedProp *owner, bool *faded, f32 *alpha);
 extern s32 g_gameFrameCounter;
+extern s32 g_menuModelFillEnabled;
 extern void Graphu64_UnpackFixedMatrix(float *matrix, void *record);
 extern s32 g_gameLoopFrameCount;
 extern s32 g_geometryFogEffectEnabled;
@@ -308,12 +309,12 @@ void Scene_BuildCachedGeometry(Shared_World *world) {
     memcpy(GetPackSection(((void *)(world->geometryCache)), 1), (const void *)props, (size_t)propBytes);
 }
 /* Whether a box reaches into the box a camera sees and into its frustum. */
-static bool box_in_view(CVector3 *min, const CVector3 *max, const GameplayCamera *camera) {
+static bool box_in_view(CVector3 *min, const CVector3 *max, GameplayCamera *camera) {
     const bool across = spans_meet(min->x, max->x, camera->clipBounds[0].x, camera->clipBounds[1].x) &&
                         spans_meet(min->z, max->z, camera->clipBounds[0].z, camera->clipBounds[1].z);
     /* min and max are consecutive CVector3 members, which is the Box the frustum test takes. */
     return across && spans_meet(min->y, max->y, camera->clipBounds[0].y, camera->clipBounds[1].y) &&
-           Visdata_TestBoxAgainstFrustum((void *)camera->clipPlanes, min);
+           Visdata_TestBoxAgainstFrustum(camera->clipPlanes, min);
 }
 /* Gives the viewport, scissor, fog and clock the camera solved for its view. False for a view that covers no pixel, as
  * every view of the dedicated server does. */
@@ -513,7 +514,7 @@ static void world_close(void) {
 }
 
 void Scene_DrawCachedOpaqueGeometry(Shared_World *scene, void *camera) {
-    const GameplayCamera *viewer = camera;
+    GameplayCamera *viewer = camera;
     if (scene->geometryHandle == 0) {
         Cache_DrainAndCompactResources(0);
         Scene_BuildCachedGeometry(scene);

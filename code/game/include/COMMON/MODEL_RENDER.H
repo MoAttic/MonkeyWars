@@ -10,6 +10,8 @@ void Geometry_DrawTintedModelParts(void **resource, void *owner, void *matrix, s
 /* lit is the light of the placed model (Lighting_RequestLitModel), or null for a model its light record lights. */
 struct LitModel;
 void Geometry_DrawModelResource(void **resource, void *matrix, s32 segment, void *lights, struct LitModel *lit, s32 variation);
+/* Every part of a pickup at once. */
+void Geometry_DrawPickupModel(void **resource, void *matrix, void *lights, s32 variation);
 void Geometry_DrawOwnerFilteredPass(void **resource, void *owner, void *matrix, s32 segment, Shared_ParticleLighting *lights, void *textures, s32 variation);
 /* The renderer's handle of a loaded model and the state one part of a still level prop is drawn with under the fill in
  * force, for the world of renderer/r_world.h. False when the part does not show. */

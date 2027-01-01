@@ -131,6 +131,8 @@ block_20:
     return 1;
 }
 
+s32 Statinst_FadedModel(PlacedProp *owner, bool *faded, f32 *alpha);
+
 /* Gives the model a prop shows at its distance and fade, or -1 for a prop that shows none. A fading prop is drawn with
  * the fill, at the alpha given here. */
 s32 Statinst_FadedModel(PlacedProp *owner, bool *faded, f32 *alpha) {

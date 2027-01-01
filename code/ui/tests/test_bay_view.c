@@ -233,6 +233,41 @@ static void check_closes(void) {
     Test_Check(ends[CONSOLE_CLOSE_BAR] - edges[CONSOLE_CLOSE_BAR] == ends[CONSOLE_CLOSE_DRAWER] - edges[CONSOLE_CLOSE_DRAWER], "and the glass ends as far under it");
 }
 
+const char *Pack_ArsenalName(int number) {
+    return number == PACK_WEAPON_FIRST ? "turok1:knife" : nullptr;
+}
+
+bool Builtin_HasImage(const char *path) {
+    (void)path;
+    return false;
+}
+
+/** Counts the pictures of a key among some nodes. */
+static int pictures_of(const MwuiNode *node, int count, const char *key) {
+    int found = 0;
+    for (int i = 0; i < count; i++) {
+        found += node[i].kind == MWUI_IMAGE && node[i].text_key != nullptr && strcmp(node[i].text_key, key) == 0;
+    }
+    return found;
+}
+
+/**
+ * The rack beside a fighter shows the engraved pictures of weapon select, not the bitmaps of the cartridge. Its own picture is cut to
+ * its box as weapon select cuts it: squeezed into it, the dark last row of the picture shows as a seam.
+ */
+static void check_rack_icons(void) {
+    enum { ROOM = 128 };
+    static const int badge[] = {169, PACK_PICTURE_FIRST};
+    MwuiNode rack[ROOM];
+    const int count = ConsoleFrame_Rack(rack, 0, badge, 2);
+    Test_Check(pictures_of(rack, count, "ink/ui/weapons/assault_rifle") == 1, "a weapon of the cartridge has its engraved shape");
+    Test_Check(pictures_of(rack, count, "etch/1048576") == 1, "a pack weapon with no shape is cut from its icon");
+    Test_Check(pictures_of(rack, count, "0169") == 0 && pictures_of(rack, count, "arms/1048576") == 0, "no bitmap of a weapon is left");
+    Test_Check(strcmp(rack[0].text_key, UI_ART_RACK_LEFT_UPPER) == 0 && rack[0].part.w == rack[0].cells.w &&
+                   rack[0].part.h == rack[0].cells.h,
+               "the picture of the rack is cut to its box");
+}
+
 /**
  * Runs the checks.
  * @return 0 when every check passed
@@ -247,5 +282,6 @@ int main(void) {
     check_cover();
     check_refusals();
     check_bay_edges();
+    check_rack_icons();
     return 0;
 }

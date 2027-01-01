@@ -26,7 +26,7 @@ ui_unit(steel_tile test_steel_tile.c "${UI_SRC}/screens/steel_tile.c")
 ui_unit(badge_grid test_badge_grid.c "${UI_SRC}/screens/badge_grid.c")
 ui_unit(trial_drawer test_trial_drawer.c "${UI_SRC}/screens/trial_drawer.c")
 ui_unit(bay_view test_bay_view.c "${UI_SRC}/screens/bay_view.c" "${UI_SRC}/screens/console_frame.c" "${UI_SRC}/screens/console_steel.c" "${UI_SRC}/screens/console_strap.c" "${UI_SRC}/mwui_menu.c"
-    "${UI_SRC}/mwui_theme.c")
+    "${UI_SRC}/mwui_theme.c" "${UI_SRC}/screens/steel_tile.c" "${UI_SRC}/weapon_icon.c")
 ui_unit(console_steel test_console_steel.c "${UI_SRC}/screens/console_steel.c" "${UI_SRC}/screens/console_strap.c" "${UI_SRC}/mwui_menu.c" "${UI_SRC}/mwui_theme.c")
 ui_unit(console_strap test_console_strap.c "${UI_SRC}/screens/console_strap.c" "${UI_SRC}/mwui_menu.c" "${UI_SRC}/mwui_theme.c")
 # Weapon select runs whole with the shared steel, its wires, the keys of its pictures and the layout. The registry, the words, the packs

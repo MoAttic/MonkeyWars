@@ -381,7 +381,7 @@ static s32 Playerai_ForcedDamageKind(const SharedPlayer *player) {
 
 /* The player or device owner that a projectile credits, counted for the reward of an explosive. */
 static SharedPlayer *Playerai_ProjectileOwnerPlayer(const LevelActor *projectile) {
-    SharedPlayer *owner = ((const Shared_Particle *)projectile)->owner;
+    SharedPlayer *owner = ((const Shared_Particle *)(const void *)projectile)->owner;
 
     if (owner->actor.kind != 1) {
         return 0;
@@ -398,7 +398,7 @@ static SharedPlayer *Playerai_ProjectileOwnerPlayer(const LevelActor *projectile
 /* Credits a projectile's owner and turns the hit player by the side the projectile came from. */
 static SharedPlayer *Playerai_CreditProjectile(const SharedPlayer *attacker, SharedPlayer *damaged,
                                                const LevelActor *projectile, bool wasAlive) {
-    if (((const Shared_Particle *)projectile)->owner == 0) {
+    if (((const Shared_Particle *)(const void *)projectile)->owner == 0) {
         return 0;
     }
     SharedPlayer *credited = Playerai_ProjectileOwnerPlayer(projectile);

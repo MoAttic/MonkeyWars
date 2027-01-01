@@ -46,7 +46,7 @@ s32 Events_CanDamageActor(LevelActor *source, LevelActor *target) {
     }
     if (target->kind != 1) {
         if (target->kind == 2) {
-            standIn = (Shared_Particle *)target;
+            standIn = (Shared_Particle *)(void *)target;
             owner = ((LevelActor *)(standIn->owner));
             if (owner) {
                 if (owner->kind == 1 && !Events_CanAffectActor((char *)owner, (char *)source)) {
@@ -297,7 +297,7 @@ static void spare_thing(PendingHit *hit) {
 }
 
 static void hit_thing(PendingHit *hit) {
-    LevelActor *owner = ((Shared_Particle *)hit->target)->owner;
+    LevelActor *owner = ((Shared_Particle *)(void *)hit->target)->owner;
     if (owner == NULL || owner->kind != 1) {
         return;
     }

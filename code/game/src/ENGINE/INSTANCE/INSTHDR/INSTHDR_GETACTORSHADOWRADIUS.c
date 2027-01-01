@@ -123,7 +123,7 @@ top:
         return definition->value18;
     default:
         if (object->kind == 2) {
-            particle = (const Shared_Particle *)object;
+            particle = (const Shared_Particle *)(const void *)object;
             motion = Effect_PackRef(g_world.batchSlotPool.resource, particle->desc->physicsRef);
             return Menu_ExpandFloatHighWord(motion->collisionReach);
         }

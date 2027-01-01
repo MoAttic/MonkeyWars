@@ -613,7 +613,7 @@ static float part_speed(float speed, const GoreTier *tier);
 
 /* The player who strikes, or whose projectile does. NULL for a trap or a turret. */
 static const SharedPlayer *striker_of(const LevelActor *damager) {
-    const LevelActor *actor = damager->kind == KIND_PARTICLE ? ((const Shared_Particle *)damager)->owner : damager;
+    const LevelActor *actor = damager->kind == KIND_PARTICLE ? ((const Shared_Particle *)(const void *)damager)->owner : damager;
     return actor != NULL && actor->kind == KIND_ACTOR && ((uint32_t)actor->flags & PLAYER_BITS) != 0
                ? (const SharedPlayer *)actor->behavior.animation
                : NULL;
@@ -622,7 +622,7 @@ static const SharedPlayer *striker_of(const LevelActor *damager) {
 static FighterForce force_of(const FighterHit *hit, bool *swing) {
     *swing = false;
     if (hit->damager->kind == KIND_PARTICLE) {
-        const FighterForceRow *row = FighterForce_OfEffect(((const Shared_Particle *)hit->damager)->inst.type);
+        const FighterForceRow *row = FighterForce_OfEffect(((const Shared_Particle *)(const void *)hit->damager)->inst.type);
         if (row != NULL)
             return row->force;
     }
@@ -640,7 +640,7 @@ static GoreReaction reaction_of(const FighterHit *hit, const FighterForce *force
     uint32_t effect = 0;
     int32_t weapon = -1;
     if (hit->damager->kind == KIND_PARTICLE) {
-        effect = ((const Shared_Particle *)hit->damager)->inst.type;
+        effect = ((const Shared_Particle *)(const void *)hit->damager)->inst.type;
         const FighterForceRow *row = FighterForce_OfEffect(effect);
         if (row != NULL)
             weapon = row->weapon;
@@ -656,7 +656,7 @@ static GoreReaction reaction_of(const FighterHit *hit, const FighterForce *force
 static MoTechVec3 throw_of(const FighterHit *hit, const FighterForce *force, bool swing, MoTechVec3 middle) {
     MoTechVec3 way = {0.0f, 0.0f, 0.0f};
     if (hit->damager->kind == KIND_PARTICLE && !swing)
-        way = motech_vec3_normalize(metres(((const Shared_Particle *)hit->damager)->inst.velocity));
+        way = motech_vec3_normalize(metres(((const Shared_Particle *)(const void *)hit->damager)->inst.velocity));
     if (motech_vec3_length(way) == 0.0f) {
         const SharedPlayer *striker = striker_of(hit->damager);
         const MoTechVec3 from = metres(striker != NULL ? striker->actor.position0 : hit->place);

@@ -232,7 +232,7 @@ static SharedPlayer *Playerai_DamageCredit(SharedPlayer *damagedPlayer, Transien
     if (sourceKind != 2) {
         return 0;
     }
-    SharedPlayer *owner = ((Shared_Particle *)damageSource)->owner;
+    SharedPlayer *owner = ((Shared_Particle *)(void *)damageSource)->owner;
 #line 315
     if (owner == 0 || owner->actor.kind != 1) {
         return 0;

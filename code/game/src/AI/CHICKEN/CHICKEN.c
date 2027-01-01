@@ -91,7 +91,7 @@ static const SharedPlayer *striker_of(const LevelActor *damager) {
     if (damager == nullptr) {
         return nullptr;
     }
-    const LevelActor *actor = damager->kind == KIND_PARTICLE ? (const LevelActor *)((const Shared_Particle *)damager)->owner : damager;
+    const LevelActor *actor = damager->kind == KIND_PARTICLE ? (const LevelActor *)((const Shared_Particle *)(const void *)damager)->owner : damager;
     return actor != nullptr && actor->kind == 1 && ((u32)actor->flags & PLAYER_FLAGS) != 0U
                ? (const SharedPlayer *)actor->behavior.animation
                : nullptr;

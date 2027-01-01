@@ -82,7 +82,7 @@ static bool strike_boomerang(ActorMotion *ray, LevelActor *actor) {
     ContactEffectStyle style;
 
     if (((LevelActor *)(ray->actor))->kind != 2) return false;
-    struct Shared_Particle *projectile = (struct Shared_Particle *)(ray->actor);
+    struct Shared_Particle *projectile = (struct Shared_Particle *)(void *)(ray->actor);
     if (projectile->inst.type != 1044 && projectile->inst.type != 1069) return false;
     if (projectile->owner == actor) {
         Player_ReleaseObjectHandles((struct SharedPlayer *)actor->behavior.animation);
@@ -293,10 +293,10 @@ extern char CInstanceCollision_SwapSortedContacts[], CInstanceCollision_CompareS
 extern void CInstanceCollision_BuildSweepQuery(void *, void *);
 /* A projectile passes its shooter when it is told to, or when the shooter is a fighter. */
 static bool passes_shooter(const ActorMotion *self, const LevelActor *owner, const LevelActor *candidate) {
-    if (owner->kind != 2 || ((const struct Shared_Particle *)(self->actor))->owner != candidate) {
+    if (owner->kind != 2 || ((const struct Shared_Particle *)(const void *)(self->actor))->owner != candidate) {
         return false;
     }
-    if ((u32)((const struct Shared_Particle *)(self->actor))->desc->flags & 0x40u) {
+    if ((u32)((const struct Shared_Particle *)(const void *)(self->actor))->desc->flags & 0x40u) {
         return true;
     }
     const s32 kind = *((const s32 *)(candidate->definition));

@@ -2,7 +2,7 @@
 /**
  * @module The Controls hub and the Gamepad page follow the controllers that are plugged in and pulled: the hub greys its
  * Gamepad row with none, the page turns through the connected controllers alone, copies the settings of one to the others, goes
- * to the first when its own is pulled and leaves as by Back when the last one is.
+ * to the first when its own is pulled, leaves as by Back when the last one is and shows a controller plugged in again as it was.
  */
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_joystick.h>
@@ -361,6 +361,64 @@ static void last_pull_leaves(void)
 }
 
 /**
+ * Copies the words a setting row of the Gamepad page shows.
+ * @param row Zero based row.
+ * @param out Receives the words.
+ * @param room The bytes of out.
+ */
+static void shown_value(int row, char *out, size_t room)
+{
+    const UI_ScreenDef *def = Players_ScreenDef(PLAYERS_SCREEN_GAMEPAD);
+    char key[24];
+    (void)snprintf(key, sizeof key, "device.value.%d", row);
+    const char *words = def->text(def->state, key);
+    TEST_CHECK(words != nullptr);
+    (void)snprintf(out, room, "%s", words);
+}
+
+/** A controller that is pulled and plugged in again has every setting of its page as it was, the confirm button included. */
+static void replug_keeps(void)
+{
+    enum { ROWS = 11, WORDS = 32 };
+    const SDL_JoystickID first = plug("Alpha Pad");
+    SDL_JoystickID second = plug("Bravo Pad");
+    tick();
+    open_page();
+    press(MWUI_IN_RIGHT);
+    TEST_CHECK(Players_DeviceSeat() == 1 && Players_DeviceRows() == ROWS);
+    char chosen[ROWS][WORDS];
+    for (int row = 0; row < ROWS; ++row) {
+        char factory[WORDS];
+        shown_value(row, factory, sizeof factory);
+        TEST_CHECK(Players_DeviceAdjust(row, 1));
+        shown_value(row, chosen[row], WORDS);
+        if (!strcmp(chosen[row], factory)) { /* a bar at its top goes down */
+            TEST_CHECK(Players_DeviceAdjust(row, -1));
+            shown_value(row, chosen[row], WORDS);
+        }
+        TEST_CHECK(strcmp(chosen[row], factory) != 0);
+    }
+
+    pull(second);
+    settle();
+    second = plug("Bravo Pad");
+    settle();
+    Players_PadTurn(1);
+    check(Players_DeviceSeat() == 1, "replug: the controller is back in its seat");
+    for (int row = 0; row < ROWS; ++row) {
+        char have[WORDS];
+        shown_value(row, have, sizeof have);
+        if (strcmp(have, chosen[row]) != 0) {
+            (void)fprintf(stderr, "row %d reads %s, wanted %s\n", row, have, chosen[row]);
+            check(false, "replug: the setting of the row stays");
+        }
+    }
+    pull(first);
+    pull(second);
+    settle();
+}
+
+/**
  * Runs every walk on the plugin built over a memory file system.
  * @return Zero when every check held.
  */
@@ -378,6 +436,7 @@ int main(void)
     apply_copies();
     pull_resets();
     last_pull_leaves();
+    replug_keeps();
 
     UI_ScreenReset();
     IN_Shutdown();

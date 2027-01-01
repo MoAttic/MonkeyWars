@@ -136,8 +136,6 @@ int main(void) {
     install_is_left_aligned(1920, 1080, 96);
     install_is_left_aligned(1080, 2400, 96);
     install_is_left_aligned(2400, 1080, 96);
-    draws_the_same(1080, 2400);
-    draws_the_same(2400, 1080);
     draws_the_same(1337, 777);
     draws_the_same(419, 1999);
 

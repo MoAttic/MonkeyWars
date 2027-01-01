@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Layer 1: the seat to surface routing (com_surface.h) on surfaces of unusual size and on refused values. */
+#include "qcommon/com_seat.h"
 #include "qcommon/com_surface.h"
 #include "test_check.h"
 

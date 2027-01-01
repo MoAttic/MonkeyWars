@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Rumble sources that decay and are recycled, the session screen fade, the camera tint and fog
  * blend, the fade starter and the screen message queue with its expiry. */
-#include "CAMERA/CAMERA_VIEW.H"
 #include "../test_text.h"
 #include "CAMERA/CAMERA.H"
 #include "CAMERA/FADE_AND_COLOR_BLEND_VIEWS.H"
 #include "COMMON/ACTORRECAT5E0.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/CHANNEL.H"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
@@ -21,6 +21,8 @@
 #include "RENDER/RUMBLE.H"
 #include "SYSTEM/LIST.H"
 #include "TYPES.H"
+extern void Camera_StepMessages(void *owner, GameplayCamera *racer, bool fadeDue);
+extern void Camera_DrawMessages(const GameplayCamera *racer);
 #include "determinism.h"
 #include <stddef.h>
 #include <stdio.h>

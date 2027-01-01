@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "../test_text.h"
+#include "COMMON/FIXED_STEP.H"
 #include "COMMON/AIPROFILE.H"
 #include "COMMON/BOX_CONTACT.H"
 #include "COMMON/CALLBACK_TYPES.H"

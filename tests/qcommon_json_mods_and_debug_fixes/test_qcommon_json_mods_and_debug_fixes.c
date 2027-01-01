@@ -17,6 +17,7 @@
 #include "qcommon/com_json.h"
 #include "qcommon/com_matchspec.h"
 #include "qcommon/com_rng.h"
+#include "qcommon/com_seat.h"
 #include "qcommon/com_sha256.h"
 #include "qcommon/com_surface.h"
 #include "qcommon/com_tick_shot.h"

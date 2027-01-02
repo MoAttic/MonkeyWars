@@ -57,6 +57,13 @@ static bool box_is_tight(const R_Pass *pass) {
     return lowest && box->high.x == high[0] && box->high.y == high[1] && box->high.z == high[2];
 }
 
+/* True when a static range says that its one triangle, which lies in a plane of x and y, faces along z. */
+static bool faces_are_known(const R_Pass *pass) {
+    const MoTechLightBox *faces = &pass->mesh.faces;
+    const bool flat = faces->low.x == 0.0f && faces->high.x == 0.0f && faces->low.y == 0.0f && faces->high.y == 0.0f;
+    return flat && faces->low.z == 1.0f && faces->high.z == 1.0f;
+}
+
 static void run(bool smp) {
     const R_HostSys sys = {.present = fake_present,
                            .capture_to_memory = fake_capture,
@@ -119,6 +126,8 @@ static void run(bool smp) {
         Test_Check(packet.list.passes[i].mesh.world_mesh == mesh, "all views share one upload");
     for (size_t i = 0; i < packet.list.pass_count; ++i)
         Test_Check(box_is_tight(&packet.list.passes[i]), "a pass brings the box that its indices span");
+    for (size_t i = 0; i < packet.list.pass_count; ++i)
+        Test_Check(faces_are_known(&packet.list.passes[i]), "a pass brings the way that its triangle faces");
     R_Pass boxless = *first;
     boxless.mesh.box.low.x = boxless.mesh.box.high.x + 1.0f;
     Test_Check(R_ValidateMesh(&first->mesh) && !R_ValidateMesh(&boxless.mesh), "a range with its box inside out is refused");

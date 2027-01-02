@@ -75,6 +75,10 @@ static inline bool Sys_GpuTakes(const Sys_GpuTaker *taker, size_t light) {
     const bool of_level = light < taker->level;
     if (!motech_light_row_reaches(row, &taker->box))
         return false;
+    /* The flat side of a wall keeps every lamp behind it off. */
+    const R_Mesh *mesh = &taker->pass->mesh;
+    if (taker->wall && mesh->world_mesh && !motech_light_row_faces(row, &taker->box, &mesh->faces))
+        return false;
     if (!of_level)
         return true;
     /* The bake of a wall holds its lamps already. One changes the wall only where a body casts from it. */

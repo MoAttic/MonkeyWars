@@ -123,6 +123,28 @@ static void rules(void) {
     set.linear = true;
 }
 
+/** A wall of the kept level leaves out the lamps and the shots behind all of its faces, and no other draw does. */
+static void behind_walls(void) {
+    const R_Pass before = pass;
+    const size_t shot = LEVEL;
+    all_near();
+    pass.baked = true;
+    pass.mesh.world_mesh = 1;
+    pass.mesh.box = (MoTechLightBox){.low = {-50, -50, 0}, .high = {50, 50, 0}};
+    pass.mesh.faces = (MoTechLightBox){.low = {0, 0, 1}, .high = {0, 0, 1}};
+    for (size_t light = shot; light < LIGHTS; ++light)
+        memcpy(rows[light].position, (const float[3]){0, 0, light == shot ? 40.0f : -40.0f}, sizeof rows[light].position);
+    const uint32_t wall = reach();
+    Test_Check(listed(wall, 0), "a sun has no place to stand behind a wall");
+    Test_Check(listed(wall, shot) && !listed(wall, shot + 1), "a wall takes the shot before it and not the one behind it");
+    pass.mesh.faces.low.z = -1.0f;
+    Test_Check(listed(reach(), shot + 1), "a range that faces both ways takes both");
+    pass.mesh.faces.low.z = 1.0f;
+    pass.baked = false;
+    Test_Check(listed(reach(), shot + 1), "a surface without baked light is lit by its bumps and keeps both");
+    pass = before;
+}
+
 /** What each lit batch is, in a level with and without a light profile and outside of one. */
 static void roles(void) {
     const R_Material plain = {0}, mapped = {.normal_map = 1};
@@ -182,6 +204,7 @@ int main(void) {
     make_level();
     nothing_is_lost();
     rules();
+    behind_walls();
     roles();
     return EXIT_SUCCESS;
 }

@@ -257,6 +257,7 @@ typedef struct DrawArgs {
     uint32_t world_mesh;  /* the static mesh the range is in, or 0 for the arrays above */
     uint32_t first_index; /* of the range in the static mesh */
     MoTechLightBox box;   /* around that range */
+    MoTechLightBox faces; /* around the flat normals of its triangles, on the side that they are lit on */
     bool body;   /* the mesh is a part of a body that moves, in every view */
     uint32_t caster; /* the body the mesh belongs to, counted from 1, or 0 when it casts nothing */
     uint32_t own_light; /* the light row that shades a preview, counted from 1, or 0 */
@@ -3351,6 +3352,7 @@ static int submit(const DrawArgs *args) {
     pass.mesh = (R_Mesh){.world_mesh = args->world_mesh,
                          .first_index = args->first_index,
                          .box = args->box,
+                         .faces = args->faces,
                          .vertices = args->vertices,
                          .vertex_count = args->vertex_count,
                          .indices = args->indices,
@@ -4585,6 +4587,19 @@ int R_ModelStaticColors(R_ModelHandle model, uint32_t part, const float world[16
 }
 
 /**
+ * Turns the faces of a range to the side that they are lit on, as the shader turns its normals (R_Pass.rig_inward).
+ *
+ * @param d The range.
+ * @return The box around them.
+ */
+static MoTechLightBox static_faces(const R_ModelStaticDraw *d) {
+    const MoTechLightBox *at = &d->faces;
+    if (!d->inward)
+        return *at;
+    return (MoTechLightBox){.low = {-at->high.x, -at->high.y, -at->high.z}, .high = {-at->low.x, -at->low.y, -at->low.z}};
+}
+
+/**
  * Records the pass of one range. The caller holds the lock.
  *
  * @param d The range.
@@ -4609,6 +4624,7 @@ static int static_pass(const R_ModelStaticDraw *d, const Model *m, const ModelPa
     DrawArgs args = {.world_mesh = d->mesh,
                      .first_index = d->first_index,
                      .box = d->box,
+                     .faces = static_faces(d),
                      .caster = use.caster,
                      .own_light = use.own_light,
                      .vertex_count = d->vertex_count,

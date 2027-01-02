@@ -83,7 +83,8 @@ static int draw_range(void *self, const MoTechWorldDraw *draw) {
                                      .first_index = draw->first_index,
                                      .index_count = draw->index_count,
                                      .vertex_count = mesh_vertices,
-                                     .box = prop->chunk->box};
+                                     .box = prop->chunk->box,
+                                     .faces = prop->chunk->faces};
     return R_ModelStaticSubmit(&range);
 }
 

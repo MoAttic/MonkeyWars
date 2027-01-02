@@ -341,6 +341,7 @@ typedef struct R_ModelStaticDraw {
     uint32_t index_count;
     uint32_t vertex_count; /* of the whole mesh */
     MoTechLightBox box;    /* around the range, in the world */
+    MoTechLightBox faces;  /* around the flat normals of its triangles, on the side of the normals in the mesh */
 } R_ModelStaticDraw;
 
 /**

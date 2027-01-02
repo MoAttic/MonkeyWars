@@ -292,7 +292,7 @@ static bool box_ok(const MoTechLightBox *box) {
 /* True for a range inside a mesh that is kept, named without arrays of its own. */
 static bool kept_range_ok(const R_Mesh *mesh) {
     const bool arrays = mesh->vertices || mesh->indices || mesh->normals;
-    if (arrays || mesh->first_index % 3 || !box_ok(&mesh->box))
+    if (arrays || mesh->first_index % 3 || !box_ok(&mesh->box) || !box_ok(&mesh->faces))
         return false;
     const R_WorldData *data = R_WorldMeshFind(mesh->world_mesh);
     return data && mesh->vertex_count == data->vertex_count &&

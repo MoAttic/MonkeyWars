@@ -11,6 +11,8 @@
 #include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/MODEL_RENDER.H"
 #include "COMMON/PLAYER_ACTION_STATE.H"
+#include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/RESOURCELOADSTATE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
@@ -29,11 +31,11 @@
 #include <string.h>
 
 extern s32 Actor_RequestActorState(void *actor, void *stateController, s32 action);
-extern f32 Barrel_UpdateActorController(LevelActor *actor, struct Dest *state, f32 frameStep);
 extern void Control_CommitProfileInput(void *pad);
 extern void Control_UpdateControllerInput(ControllerProfile *pad, s8 x, s8 y, u32 buttons);
 extern void Gobjinst_AdvanceActorRootMotion(void *actor, f32 frameStep);
 extern void Playerai_DispatchWeaponFireEffect(SharedPlayer *player, s32 effect);
+extern void Playerai_StopInactivePlayerSounds(char *pool);
 extern ActorStateCallback Weaponai_UpdateCallbacksAndTimers;
 
 enum { WEAPONS = 22, MAG60 = 3, SHOTGUN = 4, FULL = 200, LOCKED_ON = 2 };
@@ -73,6 +75,7 @@ typedef struct {
 } Press;
 
 static SharedPlayer player;
+static CPlayerPool pool;
 static Shared_PlayerSettingsRecord settings;
 static ControllerProfile pad;
 static _Alignas(16) u8 definition[1024]; /* a character record of zeros: its values shape no shot */
@@ -131,6 +134,8 @@ void sample_root(void *track, s32 bone, f32 at, CVector3 *out) WRAPPED(Polytrak2
 void deliver_effect(void *target, void *source, s32 effect, s32 unused, CVector3 position, ContactEffectStyle style)
     WRAPPED(Events_DeliverContactEffect);
 void update_model(SharedPlayer *owner) WRAPPED(Playerai_UpdateHeldWeaponModel);
+void displace_root(LevelActor *actor, f32 step) WRAPPED(Gobjinst_UpdateActorRootDisplacement);
+void move_sounds(const SharedPlayer *owner) WRAPPED(Playerai_MoveAttachedSounds);
 s32 spawn_effect(struct EffectSystem *system, void *source, void *owner, s32 *count, void *target, s32 kind, CVector3 velocity,
     CQuatern rotation, CVector3 position, CVector3 *aim, s32 mode, s32 flags) WRAPPED(Particle_SpawnEffectGroup);
 
@@ -177,6 +182,15 @@ void sample_root(void *track, s32 bone, f32 at, CVector3 *out)
 }
 
 void update_model(SharedPlayer *owner) { (void)owner; }
+
+/** Runs the clip of the held weapon by the step its update gives. The bounds of the model are left out. */
+void displace_root(LevelActor *actor, f32 step)
+{
+    check(actor == &player.weapon, "the held weapon moves");
+    Gobjinst_AdvanceActorRootMotion(actor, step);
+}
+
+void move_sounds(const SharedPlayer *owner) { (void)owner; }
 
 s32 spawn_effect(struct EffectSystem *system, void *source, void *owner, s32 *count, void *target, s32 kind, CVector3 velocity,
     CQuatern rotation, CVector3 position, CVector3 *aim, s32 mode, s32 flags)
@@ -243,6 +257,8 @@ static void take(int weapon, int rounds)
     player.controller = &pad;
     player.character = g_playerActionStateHandlers;
     player.actionState = 5;
+    player.runType = 3; /* in the match */
+    pool.m_ActiveList.head = (void *)&player;
     player.health = 100;
     player.spin = 1.0f;
     player.selectedWeapon = -1;
@@ -271,8 +287,7 @@ static void build_frame(void)
     player.inputFlags = pad.buttons;
     player.actionFlags = (s32)pad.pressedButtons;
     g_frameElapsedTime = Game_StepUnits(1.0 / sim_hz);
-    const f32 step = Barrel_UpdateActorController(&player.weapon, state, g_frameElapsedTime);
-    Gobjinst_AdvanceActorRootMotion(&player.weapon, step);
+    Playerai_StopInactivePlayerSounds((char *)&pool); /* steps the held weapon of each player */
     if (!firing && state->state == STATE_PRIMARY) ++entered;
     ++frame;
 }
@@ -428,6 +443,26 @@ static void test_held(void)
     check(entered == 1 && state->state == STATE_IDLE, "a held trigger keeps the weapon in its fire state until it is let go");
 }
 
+/** Slow motion stretches the clip of a held trigger to four times its length, so the weapon fires a quarter as often. */
+static void test_slowed(void)
+{
+    enum { SLOW = 4 };
+    const int64_t length = 10 * SECOND;
+    const Press hold = {100 * MILLISECOND, length, FIRE};
+    take(gun->id, FULL);
+    play(&hold, 1, length + 2 * recovery());
+    const int usual = shots / gun->fire.shots;
+    take(gun->id, FULL);
+    player.fxFlags = PLAYER_FX_SLOWMO;
+    play(&hold, 1, length + 2 * SLOW * recovery());
+    const int volleys = shots / gun->fire.shots;
+    check(shots % gun->fire.shots == 0, "a slowed volley is whole");
+    for (int i = 1; i < volleys; ++i)
+        check(fired[i] - fired[i - 1] == SLOW * (pace() - 1) + 1, "a slowed clip takes four times as long");
+    check(volleys > 1 && SLOW * (volleys - 1) <= usual && usual <= SLOW * volleys, "a slowed weapon fires a quarter as often");
+    check(g_frameElapsedTime == Game_StepUnits(1.0 / sim_hz), "and leaves the step of the world alone");
+}
+
 /** As on the Nintendo 64, a tap while the weapon recovers asks for nothing: it fires no volley then and none later. */
 static void test_recovery(void)
 {
@@ -483,6 +518,7 @@ static const struct {
     {"commit", test_commit, ONCE},         {"every_weapon", test_every_weapon, EACH_RATE},
     {"tap", test_tap, EACH_GUN},           {"rapid", test_rapid, EACH_GUN},
     {"mash", test_mash, EACH_GUN},         {"held", test_held, EACH_GUN},
+    {"slowed", test_slowed, EACH_GUN},
     {"recovery", test_recovery, EACH_GUN}, {"refused", test_refused, EACH_GUN},
     {"alternate", test_alternate, EACH_GUN},
 };

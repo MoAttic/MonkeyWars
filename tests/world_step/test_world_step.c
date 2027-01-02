@@ -5,6 +5,7 @@
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "COMMON/CHANNEL.H"
 #include "COMMON/FIXED_STEP.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/LEVEL_ACTOR.H"
@@ -216,6 +217,20 @@ static void test_attachments_follow_authored_frames(void) {
         }
         Test_Check(s_effectsSent == 30 && s_contactsSent == 30, "an attachment sends once an authored frame");
     }
+
+    static SharedPlayer slowed;
+    slowed.fxFlags = PLAYER_FX_SLOWMO;
+    actor.kind = 1;
+    actor.flags = 0x300000;
+    actor.behavior.animation = &slowed;
+    actor.behavior.sendSeconds = 0.0f;
+    s_effectsSent = s_contactsSent = 0;
+    g_frameElapsedTime = GAME_AUTHORED_STEP;
+    for (int step = 0; step < 120; step++) {
+        ++g_gameFrameCounter;
+        Ghot_DispatchAttachmentEffects(sent, 3, &bone, &actor, &nodes);
+    }
+    Test_Check(s_effectsSent == 30 && s_contactsSent == 30, "the weapon of a slowed player sends a quarter as often");
 }
 
 /* One step of the view after a command, for a player of any kind. */

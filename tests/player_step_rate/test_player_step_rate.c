@@ -250,6 +250,32 @@ static void test_motion(void) {
     }
 }
 
+/** A slowed rider and climber cover in four steps of the world what another covers in one. */
+static void test_own_step(void) {
+    static LevelActor mount;
+    f32 bump[2], turn[2];
+    for (int slowed = 0; slowed < 2; ++slowed) {
+        const int steps = slowed ? 4 : 1;
+        reset();
+        SharedPlayer *player = &players[0];
+        mount.behavior.state = 46;
+        player->mount = &mount;
+        player->movementSpeed = 10.0f;
+        player->actor.motionState = 0x100;
+        player->stick = 0.2f;
+        player->character = states;
+        start_step(GAME_AUTHORED_STEP);
+        for (int k = 0; k < steps; ++k) {
+            Playerai_UpdateMountedMovement(player, &player->actor, GAME_AUTHORED_STEP / (f32)steps);
+            Player_UpdateSwimmingState(player, &player->actor, GAME_AUTHORED_STEP / (f32)steps);
+        }
+        bump[slowed] = player->bump;
+        turn[slowed] = player->turnAccumulator;
+    }
+    Test_Check(bump[0] > 0.0f && close_to(bump[0], bump[1]), "a slowed ride bumps at its own pace");
+    Test_Check(turn[0] > 0.0f && close_to(turn[0], turn[1]), "a slowed climb turns at its own pace");
+}
+
 /** A fighter under water takes its first damage after twenty seconds, which is 300 units of game time. */
 static void check_drowning(f32 step) {
     static LevelActor water;
@@ -271,6 +297,7 @@ int main(void) {
     test_bodies();
     test_spin();
     test_motion();
+    test_own_step();
     check_drowning(GAME_AUTHORED_STEP);
     for (int rate = 0; rate < RATES; ++rate) check_drowning(SHORTER[rate]);
     puts("player_step_rate: ok");

@@ -19,7 +19,8 @@ foreach(seam Cinema_IsSequenceInWindow Portal_UpdateActorCurrentNode InstHdr_Get
         Player_UpdatePlayerEffectLights Playerai_UpdateModelBlend TeamSelect_UpdateDraftPanel
         ItemMenu_UpdateToggleMenu ContPad_PlaceController Scene_ChangeInstanceModel
         Gobjinst_UpdateActorGroundRotation Playerai_UpdateHeldWeaponModel Actor_RequestActorState
-        use_hd_weapon_models use_hd_actor_weapon_models)
+        use_hd_weapon_models use_hd_actor_weapon_models Gobjinst_UpdateActorRootDisplacement
+        Playerai_MoveAttachedSounds Weaponai_TryRequestFiringState)
     target_link_options(${target} PRIVATE "LINKER:--wrap=${seam}")
 endforeach()
 add_test(NAME player_time_scale COMMAND ${target})

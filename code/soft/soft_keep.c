@@ -134,7 +134,8 @@ static int32_t level_of(const KeepAsk *ask, const float side[2]) {
 static float lay_side(Sheet *sheet, const KeepAsk *ask, size_t axis, float side) {
     const SoftLevel *image = &ask->paint->image->level[0];
     const float texels = ldexpf(side, -sheet->level);
-    const float half = texels > (float)(axis == 0 ? image->width : image->height) ? 0.5f : 0.0f;
+    const uint32_t own = axis == 0 ? image->width : image->height;
+    const float half = texels > (float)own ? 0.5f : 0.0f;
     const float scale = ldexpf(side * ask->paint->shift[axis], -sheet->level);
     float low = INFINITY;
     float high = -INFINITY;

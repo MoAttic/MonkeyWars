@@ -25,6 +25,8 @@ qc_test(matchspec SOURCES "${qcommon}/com_matchspec.c")
 qc_test(rng SOURCES "${qcommon}/com_rng.c")
 qc_test(sha256 SOURCES "${qcommon}/com_sha256.c")
 qc_test(showcase SOURCES "${qcommon}/com_showcase.c")
+# The box tree over mesh triangles against a look at every triangle.
+qc_test(tritree SOURCES "${qcommon}/com_tritree.c" LIBRARIES m)
 qc_test(surface SOURCES "${qcommon}/com_surface.c" LIBRARIES motech_viewport m)
 # The shared hash, checksum and curves, which are inline in their headers.
 qc_test(hash_curves LIBRARIES m)

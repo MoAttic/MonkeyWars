@@ -28,6 +28,7 @@ extern Shared_ParticleLighting g_playerModelLighting[];
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "qcommon/com_threads.h"
+#include "qcommon/com_tritree.h"
 #include "renderer/r_interp.h"
 #include "renderer/r_model.h"
 #include "sys/sys_crash.h"
@@ -54,6 +55,7 @@ typedef struct GeometryEntry {
     uint32_t variant;
     bool loaded;
     Pack_Model pack;
+    Geometry_Solid solid; /* pack for the sweeps */
     GeometryFlicker *flicker; /* one for each material of pack */
     R_ModelHandle handle;
     void *hitboxes;
@@ -69,6 +71,7 @@ typedef struct GeometryLoadJob {
     uint32_t object;
     uint32_t variant;
     Pack_Model model;
+    Geometry_Solid solid;
     int status;
 } GeometryLoadJob;
 
@@ -201,6 +204,41 @@ static void sweeps_note(GeometryEntry *entry) {
             entry->sweeps[solid] |= (uint8_t)(1u << (uint32_t)Geometry_PartSweep(entry->pack.parts[part].flags, solid != 0));
 }
 
+void Geometry_SolidFree(Geometry_Solid *solid) {
+    for (uint32_t part = 0; solid->trees != NULL && part < solid->model->part_count; ++part)
+        Com_TriTreeFree(&solid->trees[part]);
+    free(solid->trees);
+    *solid = (Geometry_Solid){0};
+}
+
+Geometry_Solid Geometry_SolidMake(const Pack_Model *model) {
+    Com_TriTree *trees = calloc((size_t)model->part_count + 1u, sizeof *trees);
+    bool made = trees != NULL;
+    Geometry_Solid solid = {.model = model, .trees = trees};
+    for (uint32_t part = 0; made && part < model->part_count; ++part) {
+        const Pack_ModelPart *of = &model->parts[part];
+        Com_TriMesh mesh = {0};
+        if (of->index_count != 0)
+            mesh = (Com_TriMesh){.positions = model->vertices->position,
+                                 .stride = sizeof *model->vertices,
+                                 .indices = model->indices + of->first_index,
+                                 .triangles = of->index_count / 3u};
+        made = Com_TriTreeBuild(&solid.trees[part], &mesh);
+        if (made)
+            Com_TriTreeReach(solid.reach, &solid.trees[part]);
+    }
+    if (!made)
+        G_Fatal("Geometry_SolidMake: out of memory for %u parts", model->part_count);
+    return solid;
+}
+
+/** Gives a loaded pack and its solid mesh to an entry. The caller holds the lock. */
+static void entry_take(GeometryEntry *entry, const Pack_Model *pack, const Geometry_Solid *solid) {
+    entry->pack = *pack;
+    entry->solid = *solid;
+    entry->solid.model = &entry->pack; /* the pack has moved into the entry */
+}
+
 /**
  * Sys_Jobs body: reads one model from the pack.
  * @param context A GeometryLoadJob.
@@ -208,6 +246,8 @@ static void sweeps_note(GeometryEntry *entry) {
 static void load_run(void *context) {
     GeometryLoadJob *job = context;
     job->status = Pack_ModelLoadVariant(Geometry_ModelsVfs(), job->object, job->variant, &job->model);
+    if (job->status == MOTECH_OK)
+        job->solid = Geometry_SolidMake(&job->model);
 }
 
 /**
@@ -249,6 +289,7 @@ void Geometry_ModelLoad(uint32_t key) {
     if (entry->loaded) {
         pthread_mutex_unlock(&s_lock);
         R_ModelRelease(handle);
+        Geometry_SolidFree(&job.solid);
         Pack_ModelFree(&job.model);
         return;
     }
@@ -256,7 +297,7 @@ void Geometry_ModelLoad(uint32_t key) {
     entry->flicker = calloc(job.model.material_count, sizeof *entry->flicker);
     if (entry->flicker == NULL)
         G_Fatal("Geometry_ModelLoad: out of memory for %u materials", job.model.material_count);
-    entry->pack = job.model;
+    entry_take(entry, &job.model, &job.solid);
     sweeps_note(entry);
     entry->loaded = true;
     pthread_mutex_unlock(&s_lock);
@@ -271,11 +312,12 @@ void Geometry_ModelAdopt(uint32_t key, R_ModelHandle handle, Pack_Model *model) 
     GeometryFlicker *flicker = calloc(model->material_count, sizeof *flicker);
     if (flicker == NULL)
         G_Fatal("Geometry_ModelAdopt: out of memory for %u materials", model->material_count);
+    const Geometry_Solid solid = Geometry_SolidMake(model);
     pthread_mutex_lock(&s_lock);
     GeometryEntry *entry = find_entry(key);
     entry->handle = handle;
     entry->flicker = flicker;
-    entry->pack = *model;
+    entry_take(entry, model, &solid);
     sweeps_note(entry);
     entry->loaded = true;
     pthread_mutex_unlock(&s_lock);
@@ -291,6 +333,7 @@ void Geometry_ModelDrop(uint32_t key) {
         entry->watched = false;
         R_ModelRelease(entry->handle);
         entry->handle = R_MODEL_INVALID;
+        Geometry_SolidFree(&entry->solid);
         Pack_ModelFree(&entry->pack);
         entry->pack = (Pack_Model){0};
         free(entry->flicker);
@@ -319,8 +362,10 @@ void Geometry_ModelsRelease(void) {
         GeometryEntry *entry = s_entries[i];
         if (entry->handle != R_MODEL_INVALID)
             R_ModelRelease(entry->handle);
-        if (entry->loaded)
+        if (entry->loaded) {
+            Geometry_SolidFree(&entry->solid);
             Pack_ModelFree(&entry->pack);
+        }
         free(entry->flicker);
         free(entry->hitboxes);
         free(entry->attachments);
@@ -363,6 +408,10 @@ uint32_t Geometry_ModelPartCount(uint32_t key) {
 
 const Pack_Model *Geometry_ModelPack(uint32_t key) {
     return &loaded_entry(key)->pack;
+}
+
+const Geometry_Solid *Geometry_ModelSolid(uint32_t key) {
+    return &loaded_entry(key)->solid;
 }
 
 /**

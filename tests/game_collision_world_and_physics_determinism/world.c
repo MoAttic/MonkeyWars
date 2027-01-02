@@ -18,6 +18,7 @@
 #include "RENDER/GETPACKSECTION.H"
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
 #include "assets/pack_model.h"
+#include "qcommon/com_tritree.h"
 #include "test_check.h"
 
 #include <stdarg.h>
@@ -323,8 +324,18 @@ uint32_t Geometry_ModelBlockKey(const void *pack) {
     return *(const uint32_t *)pack;
 }
 
-const Pack_Model *Geometry_ModelPack(uint32_t key) {
-    return &s_meshes[key].model;
+/* The registry makes the trees when it loads a model. A mesh here is one part of two triangles, which is one box. */
+const Geometry_Solid *Geometry_ModelSolid(uint32_t key) {
+    static Com_TriTree tree;
+    static Geometry_Solid solid;
+    const Pack_Model *model = &s_meshes[key].model;
+    Com_TriTreeFree(&tree);
+    const Com_TriMesh mesh = {.positions = model->vertices->position, .stride = sizeof *model->vertices,
+                              .indices = model->indices, .triangles = model->index_count / 3};
+    Test_Check(Com_TriTreeBuild(&tree, &mesh), "memory for the tree of a mesh");
+    solid = (Geometry_Solid){.model = model, .trees = &tree};
+    Com_TriTreeReach(solid.reach, &tree);
+    return &solid;
 }
 
 s32 Barrel_GetImpactSlot(void *element) {

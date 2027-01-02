@@ -22,7 +22,9 @@
 
 #include "assets/pack_model.h"
 #include "PORT/GAME_FAIL.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "qcommon/com_opaque.h"
+#include "qcommon/com_tritree.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -102,39 +104,59 @@ static bool is_water(s32 kind) {
     return kind == 1 || kind == 7 || kind == 8;
 }
 
-/**
- * Traces one part of a collision element mesh against the sweep in the context.
- * The corners point at the live float vertices of the pack model so a hit still refers to the mesh. A part flagged
- * double sided traces its triangles both ways, as the sweep kinds 1, 7 and 8 do.
- * @param context Collision query holding the sweep, the element transform and the reach.
- * @param mesh The element mesh, a loaded Pack_Model.
- * @param index Part index inside the model.
- */
-void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
-    const Pack_Model *model = mesh;
-    if (model == NULL || index >= model->part_count) {
-        G_Fatal("collision part %u is not in a mesh of %u parts", (unsigned)index,
-                model != NULL ? (unsigned)model->part_count : 0u);
+/* Sends one triangle of a part that is not past a side of the sweep to the exact test, both ways round when it stops from behind. */
+static void trace_corners(ContextB0 *context, const Pack_Model *model, const uint16_t *corners, bool reverse) {
+    CollisionVertex vertices[3];
+    CollisionVertex *triangle[] = {vertices, vertices + 1, vertices + 2};
+    for (u32 corner = 0; corner < 3; ++corner) {
+        vertices[corner].position = Com_Opaque(model->vertices[corners[corner]].position);
     }
+    if (!view_triangle(context, vertices)) {
+        return;
+    }
+    PolyCol_TraceMeshTriangle(context, triangle);
+    if (reverse) {
+        triangle[0] = vertices + 2;
+        triangle[2] = vertices;
+        PolyCol_TraceMeshTriangle(context, triangle);
+    }
+}
+
+/* Walks the boxes of one part, which leave out the runs of triangles that lie past one side of the sweep. The rest go to the exact
+ * test in the order of the mesh. A part flagged double sided traces its triangles both ways, as the sweep kinds 1, 7 and 8 do. */
+static void trace_part(ContextB0 *context, const Com_TriView *view, const Geometry_Solid *solid, u32 index) {
+    const Pack_Model *model = solid->model;
     const Pack_ModelPart *part = &model->parts[index];
+    const Com_TriTree *tree = &solid->trees[index];
     /* The flag word of the part: 4 marks a double sided surface, 0x10000000 a wall to climb, and the top bits its surface. */
     context->flags = part->flags;
     const bool reverse = ((u32)context->flags & 4U) != 0U || is_water(context->kind);
-    for (u32 i = 0; i < part->index_count; i += 3) {
-        CollisionVertex vertices[3];
-        CollisionVertex *triangle[] = {vertices, vertices + 1, vertices + 2};
-        for (u32 corner = 0; corner < 3; ++corner) {
-            vertices[corner].position = Com_Opaque(model->vertices[model->indices[part->first_index + i + corner]].position);
-        }
-        if (!view_triangle(context, vertices)) {
+    for (u32 node = 0; node < tree->count;) {
+        if (Com_TriViewMisses(view, &tree->nodes[node])) {
+            node = tree->nodes[node].past;
             continue;
         }
-        PolyCol_TraceMeshTriangle(context, triangle);
-        if (reverse) {
-            triangle[0] = vertices + 2;
-            triangle[2] = vertices;
-            PolyCol_TraceMeshTriangle(context, triangle);
+        const u32 end = Com_TriLeafEnd(tree, node);
+        for (u32 i = Com_TriLeafFirst(tree, node); i < end; ++i) {
+            trace_corners(context, model, &model->indices[part->first_index + (size_t)i * 3u], reverse);
         }
+        ++node;
+    }
+}
+
+/**
+ * Traces a collision element mesh against the sweep in the context, part by part.
+ * The corners point at the live float vertices of the pack model so a hit still refers to the mesh.
+ * @param context Collision query holding the sweep, the element transform and the reach.
+ * @param solid The element mesh and its trees.
+ */
+void PolyCol_TraceMesh(ContextB0 *context, const Geometry_Solid *solid) {
+    const f32 extent = ((const ActorMotion *)context->ray)->sweepExtentLast;
+    const f32 low[3] = {-extent, -extent, -context->reach}, high[3] = {extent, extent, extent};
+    Com_TriView view;
+    Com_TriViewStart(&view, context->transform.m, low, high, solid->reach);
+    for (u32 index = 0; index < solid->model->part_count; ++index) {
+        trace_part(context, &view, solid, index);
     }
 }
 

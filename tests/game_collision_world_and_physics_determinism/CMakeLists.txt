@@ -48,7 +48,7 @@ set_source_files_properties(${units} PROPERTIES
 set(target test_game_collision_world_and_physics_determinism)
 add_executable(${target} ${target}.c world.c "${PROJECT_SOURCE_DIR}/tests/plain_match/no_run.c"
         "${PROJECT_SOURCE_DIR}/tests/plain_match/no_viewports.c"
-    "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c" ${units})
+    "${PROJECT_SOURCE_DIR}/tests/fighter_body/fallen_fake.c" "${PROJECT_SOURCE_DIR}/code/qcommon/com_tritree.c" ${units})
 target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(${target} PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 # The game headers are older C than the test's own units.

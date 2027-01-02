@@ -82,6 +82,10 @@ void Pack_ModelFree(Pack_Model *model) {
  */
 static uint32_t key_of(uint32_t number) { return GEOMETRY_PACK_KEY + number * 128u; }
 
+/** The one triangle of each part that has indices. */
+static R_Vertex s_corners[3] = {{.position = {1, 0, 0}}, {.position = {0, 1, 0}}, {.position = {0, 0, 1}}};
+static uint16_t s_order[3] = {0, 1, 2};
+
 /**
  * Adopts the test models, each told apart by its number of parts.
  *
@@ -191,7 +195,8 @@ static void check_open(void) {
     static const uint8_t records[BONES][64], light[24];
     static const GeometryLook look = {0};
     static int thing;
-    Pack_Model model = {.parts = parts, .part_count = PARTS, .materials = &material, .material_count = 1, .bone_count = BONES};
+    Pack_Model model = {.vertices = s_corners, .vertex_count = 3, .indices = s_order, .index_count = 3,
+                        .parts = parts, .part_count = PARTS, .materials = &material, .material_count = 1, .bone_count = BONES};
     const uint32_t key = key_of(MODELS + 2u);
     Geometry_ModelAdopt(key, R_ModelRegister(&model), &model);
     GeometryOpenModel open;
@@ -236,7 +241,8 @@ static void check_owners(void) {
     static const uint8_t record[64], light[24];
     static const GeometryLook look = {0};
     static int thing;
-    Pack_Model model = {.parts = &part, .part_count = 1, .materials = &material, .material_count = 1};
+    Pack_Model model = {.vertices = s_corners, .vertex_count = 3, .indices = s_order, .index_count = 3,
+                        .parts = &part, .part_count = 1, .materials = &material, .material_count = 1};
     const uint32_t key = key_of(MODELS + 1u);
     Geometry_ModelAdopt(key, R_ModelRegister(&model), &model);
     const GeometryDraw draw = {.matrix = record, .lights = light, .look = &look, .caster = 5};

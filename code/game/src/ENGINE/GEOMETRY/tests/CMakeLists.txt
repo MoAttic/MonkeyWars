@@ -5,7 +5,7 @@ set(geometry_unit "${root}/code/game/src/ENGINE/GEOMETRY/GEOMETRY_MODEL.c")
 set_source_files_properties("${geometry_unit}" PROPERTIES
     INCLUDE_DIRECTORIES "${root}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_geometry_index test_geometry_index.c "${geometry_unit}")
+add_executable(test_geometry_index test_geometry_index.c "${geometry_unit}" "${root}/code/qcommon/com_tritree.c")
 target_include_directories(test_geometry_index PRIVATE "${root}/code" "${root}/tests")
 target_compile_definitions(test_geometry_index PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_features(test_geometry_index PRIVATE c_std_23)

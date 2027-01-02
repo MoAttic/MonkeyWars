@@ -13,6 +13,7 @@
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "motech/sweep.h"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_model.h"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "test_check.h"
@@ -169,7 +170,9 @@ static void check_sweeps(void) {
         context.kind = chance(0.15f) ? WATER_KIND : WALL_KIND;
         ContextB0 open = context;
         open.ray = &plain;
-        PolyCol_TraceMeshPart(&context, &s_model, 0);
+        Geometry_Solid solid = Geometry_SolidMake(&s_model);
+        PolyCol_TraceMesh(&context, &solid);
+        Geometry_SolidFree(&solid);
         trace_plainly(&open, &tested, &dropped);
         Test_Check(memcmp(&culled, &plain, sizeof culled) == 0, "the broadphase leaves the motion of the exact test");
         hits += culled.collisionState != 0;

@@ -6,13 +6,13 @@
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/PROPGEOMETRY.H"
 #include "TYPES.H"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "assets/pack_model.h"
 #include "test_check.h"
 
 #include <string.h>
 
 extern CVector3 g_collisionTraceViewUpVector;
-extern void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index);
 extern void Graphu64_ComputeViewMatrix(MatrixF *matrix, CVector3 *eye, CVector3 *target, CVector3 *up);
 
 enum { PLAIN_WALL = 3, CLIMB_WALL = 4, DOUBLE_SIDED = 0x4, CLIMBABLE = 0x10000000, CLIMBABLE_METAL = 0x30000000,
@@ -50,7 +50,9 @@ static s32 sweep(u32 partFlags, f32 from, u32 motionFlags)
     PolyCol_StartSweep(&context, &ray);
     context.element = &prop;
     Graphu64_ComputeViewMatrix(&context.transform, &ray.start, &ray.end, &g_collisionTraceViewUpVector);
-    PolyCol_TraceMeshPart(&context, &model, 0);
+    Geometry_Solid solid = Geometry_SolidMake(&model);
+    PolyCol_TraceMesh(&context, &solid);
+    Geometry_SolidFree(&solid);
     return ray.collisionState;
 }
 

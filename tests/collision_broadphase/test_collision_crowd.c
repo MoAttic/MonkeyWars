@@ -12,6 +12,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "assets/pack_model.h"
+#include "RENDER/GEOMETRY_MODEL.H"
 #include "game/g_world.h"
 #include "test_check.h"
 
@@ -45,9 +46,13 @@ uint32_t block_key(const void *pack) WRAPS(Geometry_ModelBlockKey);
 uint32_t block_key(const void *pack) {
     return (void)pack, 0;
 }
-const Pack_Model *model_pack(uint32_t key) WRAPS(Geometry_ModelPack);
-const Pack_Model *model_pack(uint32_t key) {
-    return (void)key, &s_model;
+const Geometry_Solid *model_solid(uint32_t key) WRAPS(Geometry_ModelSolid);
+const Geometry_Solid *model_solid(uint32_t key) {
+    static Geometry_Solid solid;
+    if (solid.trees == nullptr) {
+        solid = Geometry_SolidMake(&s_model);
+    }
+    return (void)key, &solid;
 }
 void *pack_section(void *table, s32 index) WRAPS(GetPackSection);
 void *pack_section(void *table, s32 index) {

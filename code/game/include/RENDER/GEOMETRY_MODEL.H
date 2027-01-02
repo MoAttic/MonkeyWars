@@ -132,6 +132,33 @@ uint32_t Geometry_ModelPartCount(uint32_t key);
  */
 const struct Pack_Model *Geometry_ModelPack(uint32_t key);
 
+/** A model as a sweep meets it: the mesh, for each of its parts the tree of boxes over its triangles, and how far it all reaches. */
+typedef struct Geometry_Solid {
+    const struct Pack_Model *model;
+    struct Com_TriTree *trees;
+    float reach[3];
+} Geometry_Solid;
+
+/**
+ * Returns the solid mesh of a loaded model.
+ * @param key Cartridge source key of a loaded model.
+ * @return The mesh, which stands until the model is dropped. Stops the game when the model is not loaded.
+ */
+const Geometry_Solid *Geometry_ModelSolid(uint32_t key);
+
+/**
+ * Makes the solid mesh of a model.
+ * @param model The model, whose triangles stay as they are from now on.
+ * @return The mesh, which Geometry_SolidFree ends. Stops the game when memory ran out.
+ */
+Geometry_Solid Geometry_SolidMake(const struct Pack_Model *model);
+
+/**
+ * Frees the trees of a solid mesh, before its model goes.
+ * @param solid The mesh, empty afterwards. An empty one is left alone.
+ */
+void Geometry_SolidFree(Geometry_Solid *solid);
+
 /**
  * Returns the flag word of one part: 0x38 fade, bonus and glow bits, 3 and 4 owner visibility, 0x700 translucent,
  * 0x4000 intensity pass.

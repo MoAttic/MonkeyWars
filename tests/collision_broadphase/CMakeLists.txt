@@ -25,7 +25,7 @@ add_sweep_test(collision_broadphase)
 # A crowd on the way of one sweep. The pack around it is wrapped at link time, and only GNU compatible ELF linkers can wrap a symbol.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_sweep_test(collision_crowd)
-    foreach(seam Geometry_ModelBlockKey Geometry_ModelPack GetPackSection Barrel_GetImpactSlot Cache_RequestResource
+    foreach(seam Geometry_ModelBlockKey Geometry_ModelSolid GetPackSection Barrel_GetImpactSlot Cache_RequestResource
             InstHdr_UsesDefaultDefinitionHandling)
         target_link_options(test_collision_crowd PRIVATE "LINKER:--wrap=${seam}")
     endforeach()

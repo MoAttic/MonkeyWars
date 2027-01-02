@@ -19,7 +19,6 @@
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "RENDER/GETPACKSECTION.H"
 #include "assets/pack_model.h"
-#include "qcommon/com_opaque.h"
 
 extern void Graphu64_MultiplyAffineMatrices(void *, void *, void *);
 
@@ -54,11 +53,7 @@ void CPolyCollision_TraceElementMesh(void *contextAddress) {
     if (meshResource != 0) {
         Graphu64_MultiplyAffineMatrices(&ctx->transform, (f32 *)(void *)collisionElement->matrix, &ctx->matrix);
         const uint32_t key = Geometry_ModelBlockKey(*(void **)meshResource);
-        const Pack_Model *meshData = Geometry_ModelPack(key);
-        const s32 partCount = (s32)meshData->part_count;
-        for (s32 index = 0; index < partCount; index++) {
-            PolyCol_TraceMeshPart(contextAddress, Com_Opaque(meshData), (u32)index);
-        }
+        PolyCol_TraceMesh(ctx, Geometry_ModelSolid(key));
     }
 }
 

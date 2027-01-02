@@ -122,7 +122,8 @@ typedef struct CollisionVertex {
 
 /* Sets a context up for the sweep of a motion. The element and its transform follow for each prop. */
 extern void PolyCol_StartSweep(ContextB0 *context, ActorMotion *ray);
-extern void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index);
+struct Geometry_Solid;
+extern void PolyCol_TraceMesh(ContextB0 *context, const struct Geometry_Solid *solid);
 
 extern void CPolyCollision_SwapHits(void *left, void *right);
 extern int CPolyCollision_CompareHitFractions(void *left, void *right);

@@ -11,7 +11,8 @@
 #include "tiny/tiny_bench.h"
 
 enum { SIDE = 64 };
-static constexpr uint32_t RED = 0xFF0000FFu, GREEN = 0xFF00FF00u, BLACK = 0xFF000000u;
+static constexpr uint32_t RED_PIXEL = 0xFF0000FFu, GREEN_PIXEL = 0xFF00FF00u,
+                          BLACK_PIXEL = 0xFF000000u;
 
 static uint64_t now, cpu;
 /* Every read of the clock is 10 ms later than the last one, so each frame takes 10 ms, and 8 ms of
@@ -116,16 +117,17 @@ static void check_picture(SoftView *view) {
     make_shot(&front, 0.25f, 1.0f, 0.0f);
     make_shot(&back, 0.75f, 0.0f, 1.0f);
     Test_Check(draw_shots(view, (Shot *[]){&front, &back}, 2), "two triangles draw");
-    Test_Check(pixels[0] == RED && pixels[SIDE * SIDE - 1] == BLACK,
+    Test_Check(pixels[0] == RED_PIXEL && pixels[SIDE * SIDE - 1] == BLACK_PIXEL,
                "the nearer one covers its half alone");
     Test_Check(Soft_ViewTriangles(view) == 2, "both are counted");
     back.state.depth_test = false;
-    Test_Check(draw_shots(view, (Shot *[]){&front, &back}, 2) && pixels[0] == GREEN,
+    Test_Check(draw_shots(view, (Shot *[]){&front, &back}, 2) && pixels[0] == GREEN_PIXEL,
                "no depth test draws over");
     front.state.cull_mode = R_CULL_BACK;
-    Test_Check(draw_shots(view, (Shot *[]){&front}, 1) && pixels[0] == RED, "a front face stays");
+    Test_Check(draw_shots(view, (Shot *[]){&front}, 1) && pixels[0] == RED_PIXEL,
+               "a front face stays");
     front.state.cull_mode = R_CULL_FRONT;
-    Test_Check(draw_shots(view, (Shot *[]){&front}, 1) && pixels[0] == BLACK,
+    Test_Check(draw_shots(view, (Shot *[]){&front}, 1) && pixels[0] == BLACK_PIXEL,
                "a hidden front face is left out");
 }
 
@@ -135,7 +137,8 @@ static void check_blend_and_fog(SoftView *view) {
     make_shot(&under, 0.75f, 1.0f, 0.0f);
     make_shot(&over, 0.25f, 0.0f, 1.0f);
     over.state.blend_mode = R_BLEND_ADDITIVE;
-    Test_Check(draw_shots(view, (Shot *[]){&under, &over}, 2) && pixels[0] == (RED | GREEN),
+    Test_Check(draw_shots(view, (Shot *[]){&under, &over}, 2) &&
+                   pixels[0] == (RED_PIXEL | GREEN_PIXEL),
                "light adds up");
     over.state.blend_mode = R_BLEND_ALPHA;
     for (size_t i = 0; i < 3u; i++)
@@ -144,7 +147,7 @@ static void check_blend_and_fog(SoftView *view) {
     Test_Check((pixels[0] & 0xFFu) - 126u < 4u && (pixels[0] >> 8u & 0xFFu) - 126u < 4u,
                "both colors show by half");
     under.pass.fog = (R_FogState){.enabled = true, .far_plane = 0.5f, .color = {0, 1, 0, 1}};
-    Test_Check(draw_shots(view, (Shot *[]){&under}, 1) && pixels[0] == GREEN,
+    Test_Check(draw_shots(view, (Shot *[]){&under}, 1) && pixels[0] == GREEN_PIXEL,
                "a surface past the fog takes its color");
     const R_Material unknown = {.texture_index = 7};
     under.pass.mesh.materials = &unknown;
@@ -207,13 +210,13 @@ static void check_order(SoftView *view) {
     first.pass.mesh.vertex_count = first.pass.mesh.index_count = 6;
     first.batch.index_count = 6;
     Test_Check(draw_shots(view, (Shot *[]){&first, &second}, 2), "two layers at one depth draw");
-    Test_Check(pixels[0] == RED && pixels[SIDE - 2] == RED, "the first one shows");
-    Test_Check(pixels[SIDE * SIDE - 1] == RED, "what reaches farther is drawn too");
-    Test_Check(draw_shots(view, (Shot *[]){&second, &first}, 2) && pixels[0] == GREEN,
+    Test_Check(pixels[0] == RED_PIXEL && pixels[SIDE - 2] == RED_PIXEL, "the first one shows");
+    Test_Check(pixels[SIDE * SIDE - 1] == RED_PIXEL, "what reaches farther is drawn too");
+    Test_Check(draw_shots(view, (Shot *[]){&second, &first}, 2) && pixels[0] == GREEN_PIXEL,
                "the other way around the other one shows");
     second.vertices[0].position[2] = second.vertices[1].position[2] = 0.25f;
     second.vertices[2].position[2] = 0.25f;
-    Test_Check(draw_shots(view, (Shot *[]){&first, &second}, 2) && pixels[0] == GREEN,
+    Test_Check(draw_shots(view, (Shot *[]){&first, &second}, 2) && pixels[0] == GREEN_PIXEL,
                "a nearer one shows wherever it stands in the list");
 }
 
@@ -242,7 +245,7 @@ static void check_pool(void) {
 
 static void check_texture(SoftView *view) {
     /* A near corner behind the eye is cut off, and the texture repeats its four texels. */
-    static const uint32_t texels[4] = {RED, GREEN, GREEN, RED};
+    static const uint32_t texels[4] = {RED_PIXEL, GREEN_PIXEL, GREEN_PIXEL, RED_PIXEL};
     uint8_t bytes[sizeof texels];
     memcpy(bytes, texels, sizeof bytes);
     const R_Texture texture = {.width = 2, .height = 2, .rgba8 = bytes};
@@ -256,11 +259,12 @@ static void check_texture(SoftView *view) {
     shot.vertices[1].uv[1] = 1.0f;
     const uint32_t *pixels = Soft_ViewPixels(view);
     Test_Check(draw_shots(view, (Shot *[]){&shot}, 1), "a textured triangle draws");
-    Test_Check(pixels[0] == RED && pixels[SIDE - 2] == GREEN, "the texels lie across the picture");
+    Test_Check(pixels[0] == RED_PIXEL && pixels[SIDE - 2] == GREEN_PIXEL,
+               "the texels lie across the picture");
     shot.vertices[0].position[2] = -0.5f;
-    Test_Check(draw_shots(view, (Shot *[]){&shot}, 1) && pixels[0] == BLACK,
+    Test_Check(draw_shots(view, (Shot *[]){&shot}, 1) && pixels[0] == BLACK_PIXEL,
                "what lies before the near plane is cut");
-    Test_Check(pixels[SIDE - 2] != BLACK && Soft_ViewTriangles(view) == 2,
+    Test_Check(pixels[SIDE - 2] != BLACK_PIXEL && Soft_ViewTriangles(view) == 2,
                "the rest of it stays as two triangles");
 }
 
@@ -312,7 +316,7 @@ static void check_many_lights(SoftView *view) {
 
 /* The nearest texel of a pattern of two by two has no mixed color. */
 static void check_filter(SoftView *view) {
-    static const uint32_t texels[4] = {RED, GREEN, GREEN, RED};
+    static const uint32_t texels[4] = {RED_PIXEL, GREEN_PIXEL, GREEN_PIXEL, RED_PIXEL};
     uint8_t bytes[sizeof texels];
     memcpy(bytes, texels, sizeof bytes);
     const R_Texture texture = {.width = 2, .height = 2, .rgba8 = bytes};
@@ -331,7 +335,7 @@ static void check_filter(SoftView *view) {
         shot.pass.texture_filter = pass == 0 ? R_TEXFILTER_HARDWARE : R_TEXFILTER_POINT;
         Test_Check(draw_shots(view, (Shot *[]){&shot}, 1), "both filters draw");
         for (size_t x = 0; x + 1u < SIDE; x++)
-            mixed[pass] += pixels[x] != RED && pixels[x] != GREEN;
+            mixed[pass] += pixels[x] != RED_PIXEL && pixels[x] != GREEN_PIXEL;
     }
     Test_Check(mixed[0] > SIDE / 4 && mixed[1] == 0, "the nearest texel is taken as it is");
 }

@@ -42,8 +42,14 @@ static inline uint32_t Sys_SdlWallProgram(MoTechFragmentBody body, bool solid) {
     case MOTECH_FRAGMENT_LIT_1: return SYS_SDL_WALL_1 + second;
     case MOTECH_FRAGMENT_LIT_4: return SYS_SDL_WALL_4 + second;
     case MOTECH_FRAGMENT_LIT_9: return SYS_SDL_WALL_9 + second;
-    default: return body;
+    case MOTECH_FRAGMENT_PLAIN:
+    case MOTECH_FRAGMENT_COMBINER:
+    case MOTECH_FRAGMENT_GLYPH:
+    case MOTECH_FRAGMENT_SMOOTHING:
+    case MOTECH_FRAGMENT_FLAT:
+    case MOTECH_FRAGMENT_BODIES: break;
     }
+    return body;
 }
 
 /**

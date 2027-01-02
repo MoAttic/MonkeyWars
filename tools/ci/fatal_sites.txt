@@ -201,7 +201,6 @@ code/game/src/ENGINE/TEXTLOAD/TEXTLOAD_LOADTEXTUREFRAMETILES.c "Textload_BindMat
 code/game/src/ENGINE/TEXTLOAD/TEXTLOAD_LOADTEXTUREFRAMETILES.c "Textload_FrameBlank: texture resource %p has no pack"
 code/game/src/ENGINE/TEXTLOAD/TEXTLOAD_LOADTEXTUREFRAMETILES.c "Textload_FrameTexture: texture resource %p has no pack"
 code/game/src/ENGINE/TEXTLOAD/TEXTLOAD_LOADTEXTUREFRAMETILES.c "Textload_RegisterFrames: texture resource %p has no pack"
-code/game/src/ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEMESHTRIANGLE.c "collision part %u is not in a mesh of %u parts"
 code/game/src/FIGHTER/FIGHTER_BODY.c "Fighter: %d is no pack character"
 code/game/src/FIGHTER/FIGHTER_BODY.c "Fighter: character %d has no pack"
 code/game/src/FIGHTER/FIGHTER_BODY.c "Fighter: character %d has no pack, no animation plugin or no job pool"

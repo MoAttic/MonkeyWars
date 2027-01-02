@@ -228,6 +228,7 @@ Geometry_Solid Geometry_SolidMake(const Pack_Model *model) {
             Com_TriTreeReach(solid.reach, &solid.trees[part]);
     }
     if (!made)
+        /* invariant: the boxes take under 100 bytes a triangle, and that little memory is always there */
         G_Fatal("Geometry_SolidMake: out of memory for %u parts", model->part_count);
     return solid;
 }

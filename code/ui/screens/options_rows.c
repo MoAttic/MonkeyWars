@@ -1741,9 +1741,7 @@ static int page_focus(const OptPage *page, const OptAdded *added, int kept, int 
         return kept;
     if (page->start_on_back)
         return added->last;
-    if (added->first)
-        return added->first;
-    return tabs > 0 ? OPT_TAB_ID : 0;
+    return tabs > 0 ? OPT_TAB_ID : added->first;
 }
 
 const MwuiNode *Options_PageBuild(const OptPage *page, int *focus_id) {

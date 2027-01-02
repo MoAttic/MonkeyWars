@@ -146,8 +146,9 @@ static void check_tabs(int owner) {
     Options_TabReset(page);
     Test_Check(UI_ScreenOpen(owner) == MOTECH_OK, "the tabbed page opens");
     settle();
+    at(owner, OPT_TAB_ID, "a tabbed page opens on the tabs");
     press(MWUI_IN_UP);
-    at(owner, OPT_TAB_ID, "up reaches the tabs");
+    at(owner, OPT_TAB_ID, "up from the tabs stays");
     for (int i = 0; i < page->tab_count; ++i) {
         press(MWUI_IN_RIGHT);
         at(owner, OPT_TAB_ID, "right turns the tab and keeps the cursor on it");
@@ -165,7 +166,7 @@ static void check_n64_reset(void) {
     Options_TabReset(Options_PageFind(PAGE_GAME));
     Test_Check(UI_ScreenOpen(PAGE_GAME) == MOTECH_OK, "game opens");
     settle();
-    press(MWUI_IN_UP);
+    at(PAGE_GAME, OPT_TAB_ID, "game opens on the tabs");
     press(MWUI_IN_RIGHT);
     press(MWUI_IN_RIGHT);
     press(MWUI_IN_DOWN);
@@ -181,8 +182,10 @@ static void check_n64_reset(void) {
     at(OPT_PAGE_N64_RESET, id_of(OPT_PAGE_N64_RESET, "CANCEL"), "the question opens on CANCEL");
     press(MWUI_IN_ACCEPT);
     settle();
-    at(PAGE_GAME, id_of(PAGE_GAME, "ORIGINAL FRAG TAG BUG"), "CANCEL goes back to the N64 Options tab");
+    at(PAGE_GAME, OPT_TAB_ID, "CANCEL goes back to the tabs");
     Test_Check(!strcmp(motech_cvar_find(s_cvars, "r_fog")->string, "2"), "and keeps the settings");
+    press(MWUI_IN_DOWN);
+    at(PAGE_GAME, id_of(PAGE_GAME, "ORIGINAL FRAG TAG BUG"), "of the N64 Options tab");
     for (int i = 0; i < QUIRKS; ++i)
         press(MWUI_IN_DOWN);
     press(MWUI_IN_ACCEPT);

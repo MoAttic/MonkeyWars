@@ -1137,10 +1137,18 @@ static void check_menus(bool threaded) {
                "video uses the four tabs");
     Test_Check(!row_named(20002, "FRAME INTERPOLATION", &id) && !row_named(20002, "FRAME INTERPOLATION", &id),
                "frame interpolation is removed from video options");
+    focus = 0;
     const MwuiNode *vid_tree = Options_PageBuild(video, &focus);
+    Test_Check(focus == OPT_TAB_ID, "video options opens with the cursor on the tabs");
     Test_Check(vid_tree->children[0].kind == MWUI_TABS && vid_tree->children[0].id == OPT_TAB_ID &&
                    !strcmp(vid_tree->children[0].text_key, "DISPLAY"),
                "video options opens on the DISPLAY tab");
+    const int second = vid_tree->children[3].id;
+    focus = second;
+    Test_Check(Options_PageBuild(video, &focus) && second > 0 && focus == second, "a rebuilt tabbed page keeps its row");
+    focus = 0;
+    Test_Check(Options_PageBuild(Options_PageFind(20005), &focus) && focus == OPT_TAB_ID,
+               "game options opens with the cursor on the tabs");
 
     check_foot();
     check_game_tabs();

@@ -100,6 +100,8 @@ static void check_tabs(void) {
     Test_Check(!Options_TabName(page, 1 + MODS) && !Options_TabName(page, -1), "and no other");
     Test_Check(UI_ScreenOpen(PAGE_CHEATS) == MOTECH_OK, "cheats opens");
     settle();
+    Test_Check(shown("GO BACK") && UI_SceneFocus(UI_LAYER_MENU) == shown("GO BACK")->id,
+               "a tabbed page that opens on its last row keeps doing so");
     Test_Check(shown("TUROK RAGE WARS") && shown("ALL WEAPONS") && shown("UNLOCK ALL TRIALS") && shown("CREDITS"),
                "it opens on the game");
 }

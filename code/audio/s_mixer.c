@@ -256,8 +256,30 @@ static int64_t floor_div(int64_t v, int64_t d)
 }
 
 /**
- * Interpolates one channel at a fractional source position with a four point Catmull-Rom spline. A zero order hold
- * would repeat each 22050 Hz sample two or three times at 48000 Hz and leave harsh mirror images above the source band.
+ * Interpolates between the middle two of four source samples with a Catmull-Rom spline. A zero order hold would repeat each
+ * 22050 Hz sample two or three times at 48000 Hz and leave harsh mirror images above the source band.
+ *
+ * @param s0 The sample before the two.
+ * @param s1 The first of the two.
+ * @param s2 The second.
+ * @param s3 The sample after them.
+ * @param frac The distance from s1 in Q16.
+ * @return The sample, clamped to 16 bit.
+ */
+static int64_t curve(int64_t s0, int64_t s1, int64_t s2, int64_t s3, int64_t frac)
+{
+    int64_t acc = 3 * (s1 - s2) + s3 - s0;
+    acc = floor_div(acc * frac, 65536) + 2 * s0 - 5 * s1 + 4 * s2 - s3;
+    acc = floor_div(acc * frac, 65536) + s2 - s0;
+    acc = floor_div(acc * frac, 65536);
+    acc = s1 + floor_div(acc, 2);
+    if (acc > 32767)
+        return 32767;
+    return acc < -32768 ? -32768 : acc;
+}
+
+/**
+ * Reads one channel at a fractional source position, anywhere in the sound.
  *
  * @param v The voice.
  * @param index The source frame at or before the position.
@@ -267,18 +289,8 @@ static int64_t floor_div(int64_t v, int64_t d)
  */
 static int64_t spline(const Voice *v, int64_t index, int64_t frac, unsigned channel)
 {
-    const int64_t s0 = tap(v, index - 1, channel);
-    const int64_t s1 = tap(v, index, channel);
-    const int64_t s2 = tap(v, index + 1, channel);
-    const int64_t s3 = tap(v, index + 2, channel);
-    int64_t acc = 3 * (s1 - s2) + s3 - s0;
-    acc = floor_div(acc * frac, 65536) + 2 * s0 - 5 * s1 + 4 * s2 - s3;
-    acc = floor_div(acc * frac, 65536) + s2 - s0;
-    acc = floor_div(acc * frac, 65536);
-    acc = s1 + floor_div(acc, 2);
-    if (acc > 32767)
-        return 32767;
-    return acc < -32768 ? -32768 : acc;
+    return curve(tap(v, index - 1, channel), tap(v, index, channel), tap(v, index + 1, channel), tap(v, index + 2, channel),
+                 frac);
 }
 
 /**
@@ -1439,6 +1451,53 @@ static float release_share(Voice *v, float glide_frames)
 }
 
 /**
+ * Tells whether nothing changes a mono voice in the frames to come: no fade, no release, no pause and no end of its sound.
+ *
+ * @param v The voice.
+ * @param end Where the sound or its loop ends, in 32.32 source frames.
+ * @param frames The frame count, above 0.
+ * @return True when steady_voice may mix them.
+ */
+static bool runs_steady(const Voice *v, uint64_t end, size_t frames)
+{
+    const bool changes = v->ramp || v->release || v->held;
+    const bool whole = v->hold_level == HOLD_RAMP_FRAMES && v->pcm->channels == 1;
+    const bool inside = v->pos >> 32u != 0 && v->pos < end;
+    if (changes || !whole || !inside)
+        return false;
+    /* The spline reads two frames past the last position. The step is held under MAX_STEP, so the product fits. */
+    const uint64_t way = v->step * frames;
+    return end - v->pos > way && end - v->pos - way > (uint64_t)2 << 32u;
+}
+
+/**
+ * Mixes frames of a voice that runs_steady spoke for, as mix_voice does.
+ *
+ * @param v The voice.
+ * @param chunk The chunk of its bus, added to.
+ * @param frames The frame count, above 0.
+ */
+static void steady_voice(Voice *v, BusChunk *chunk, size_t frames)
+{
+    const int16_t *samples = v->pcm->samples;
+    const Weights w = v->now;
+    const uint64_t step = v->step;
+    uint64_t pos = v->pos;
+    float heard = 0.0f;
+    for (size_t f = 0; f < frames; f++) {
+        const int16_t *s = samples + (size_t)(pos >> 32u) - 1;
+        const int64_t sample = curve(s[0], s[1], s[2], s[3], (int64_t)((pos >> 16u) & 0xffffu));
+        heard = (float)sample;
+        chunk->mix[f * 2u] += heard * w.left;
+        chunk->mix[f * 2u + 1u] += heard * w.right;
+        chunk->send[f] += heard * w.send;
+        pos += step;
+    }
+    v->pos = pos;
+    v->last = (Weights){heard * w.left, heard * w.right, heard * w.send};
+}
+
+/**
  * Mixes one chunk of one voice into its bus. A voice that a pause silences in the chunk stands from there on.
  *
  * @param v The voice.
@@ -1452,6 +1511,10 @@ static bool mix_voice(Voice *v, float glide_frames, BusChunk *chunk, size_t fram
     const MoTechPcm *p = v->pcm;
     const uint64_t end = (uint64_t)(v->loop ? v->loop_end : p->frames) << 32u;
     const uint64_t back = (uint64_t)(v->loop_end - v->loop_start) << 32u;
+    if (runs_steady(v, end, frames)) {
+        steady_voice(v, chunk, frames);
+        return false;
+    }
     for (size_t f = 0; f < frames && !stands(v); f++) {
         if (v->pos >= end) {
             if (!v->loop)

@@ -48,7 +48,8 @@ static void slide(MwuiNode *nodes, int count) {
 
 /**
  * Builds the outer end of the console, which stands still while the rest slides out from under it: the outer trim of the right console over
- * the sliding steel, and black over the margin past it. A drawer in its place has both already and gets neither.
+ * the sliding steel, and black over the margin past it. A drawer in its place has both already and gets neither. The page is lifted where it
+ * stands, so it is drawn after the words, the bars and the dots of the drawer and not among the pictures under them.
  * @return The page.
  */
 static MwuiNode build_trim(void) {
@@ -59,8 +60,9 @@ static MwuiNode build_trim(void) {
          .cells = {LEFT, TOP, WIDE, HIGH}, .part = {LEFT - TRIAL_DRAWER_LEFT, 0.0f, WIDE, HIGH}},
         {.kind = MWUI_FILL, .hold = MWUI_HOLD_RIGHT, .cells = {LEFT + WIDE, TOP, (float)MWUI_PAGE_COLUMNS - LEFT - WIDE, HIGH}},
     };
+    static const MwuiLift over = {.x = 1.0f, .y = 1.0f, .share = 1.0f};
     const int count = TrialDrawer_Shift() > 0.0f ? (int)(sizeof trim / sizeof trim[0]) : 0;
-    return (MwuiNode){.kind = MWUI_PAGE, .hold = MWUI_HOLD_RIGHT, .children = trim, .child_count = count};
+    return (MwuiNode){.kind = MWUI_PAGE, .lift = &over, .hold = MWUI_HOLD_RIGHT, .children = trim, .child_count = count};
 }
 
 /** Fills the lower window with the preview of a stage. Its arena does not slide, so four dots stand there until the drawer does. */

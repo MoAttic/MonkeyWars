@@ -3305,6 +3305,71 @@ static void check_drawer_picture(const UI_Assets *assets, const MoTechRendererAp
 }
 
 /**
+ * Checks every frame of a slide of the drawer: the outer trim of the right console is drawn over all that slides under it, so after it nothing
+ * reaches its column but the flat black of the margin. Counts what slid under the trim, so that a slide which never reaches it proves nothing.
+ * @param assets the assets
+ * @param api the renderer
+ * @param w the width of the window
+ * @param h its height
+ * @param glyphs receives the glyphs of words and dots found under the trim, over all frames
+ * @param bars receives the bars found under the trim, over all frames
+ */
+static void check_trim_over_slide(const UI_Assets *assets, const MoTechRendererApi *api, float w, float h, int *glyphs, int *bars)
+{
+    static const MwuiWiden every = {0};
+    const uint8_t *plate = UI_AssetsImage(assets, UI_ART_CONSOLE_PLAIN_RIGHT)->rgba;
+    const uint8_t *bar = UI_AssetsImage(assets, GLASS_SHADE_BAR_LIT)->rgba;
+    const UI_Font *font = UI_AssetsPromptFont(assets);
+    bool moved = true;
+    for (int tick = 0; moved && TrialDrawer_Shift() > 0.0f; ++tick) {
+        reset(-1);
+        Test_Check(tick < 300 && UI_SceneEmit(assets, api, w, h) == MOTECH_OK && rec.count <= MAX_DRAWS, "a frame of the slide draws");
+        int trim = -1;
+        for (int i = 0; i < rec.count; ++i)
+            trim = rec.log[i].pixels == plate ? i : trim;
+        Test_Check(trim >= 0, "the outer trim stands over the sliding drawer");
+        const MoTechRect column = rec.log[trim].dst;
+        for (int i = 0; i < rec.count; ++i) {
+            const MoTechRect at = rec.log[i].dst;
+            const bool reaches = at.x + at.w > column.x + 0.5f && at.y + at.h > column.y + 0.5f && at.y < column.y + column.h - 0.5f;
+            if (i == trim || !reaches)
+                continue;
+            Test_Check(i < trim || (rec.log[i].pixels == nullptr && at.x >= column.x + column.w - 0.5f),
+                       "no word, bar or dot of the drawer paints over the trim");
+            *glyphs += i < trim && is_glyph(&rec.log[i], font);
+            *bars += i < trim && rec.log[i].pixels == bar;
+        }
+        moved = TrialDrawer_Step(MENU_STEP, mwui_square_columns(w, h, &every)).moved;
+        Test_Check(UI_ScreenRefresh(TRIALS_OWNER_CATALOG) == MOTECH_OK, "the page is built on its way");
+    }
+}
+
+/**
+ * Checks that the drawer slides under its outer trim on its way out and on its way in.
+ * @param assets the assets
+ * @param api the renderer
+ * @param w the width of the window
+ * @param h its height
+ */
+static void check_drawer_under_trim(const UI_Assets *assets, const MoTechRendererApi *api, float w, float h)
+{
+    static const MwuiWiden every = {0};
+    const bool pair = s_trial_fighters == 2;
+    int glyphs = 0, bars = 0;
+    TrialDrawer_Shut();
+    rest_drawer(w, h);
+    TrialDrawer_Show(pair ? TRIAL_DRAWER_MATCH : TRIAL_DRAWER_LIST);
+    Test_Check(UI_ScreenRefresh(TRIALS_OWNER_CATALOG) == MOTECH_OK, "the drawer sets out");
+    check_trim_over_slide(assets, api, w, h, &glyphs, &bars);
+    rest_drawer(w, h);
+    TrialDrawer_Hide();
+    Test_Check(TrialDrawer_Step(MENU_STEP, mwui_square_columns(w, h, &every)).moved && UI_ScreenRefresh(TRIALS_OWNER_CATALOG) == MOTECH_OK,
+               "the drawer turns back and leaves its place");
+    check_trim_over_slide(assets, api, w, h, &glyphs, &bars);
+    Test_Check(glyphs > 0 && (!pair || bars > 0), "the words, and the bar of ENTER MATCH, did slide under the trim");
+}
+
+/**
  * Checks the drawer over the four maps of the Trials in every shape of window.
  * @param assets the assets
  * @param api the renderer
@@ -3322,6 +3387,10 @@ static void check_trial_drawer(const UI_Assets *assets, const MoTechRendererApi 
             UI_SceneStep(MENU_STEP, nullptr);
         for (size_t s = 0; s < DRAWER_WINDOWS; ++s)
             check_drawer_picture(assets, api, k_drawer_windows[s][0], k_drawer_windows[s][1]);
+        if (s_trial_fighters == 2 || s_trial_run) {
+            check_drawer_under_trim(assets, api, 1440.0f, 900.0f);
+            check_drawer_under_trim(assets, api, 640.0f, 480.0f);
+        }
     }
     TrialDrawer_Shut();
     s_trial_focus = 4;

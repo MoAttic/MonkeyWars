@@ -405,7 +405,9 @@ static bool fill_scene(TinyScene *scene, const TinySceneSpec *spec) {
     scene->hud = aligned_alloc(16, scene->hud_bytes);
     if (scene->hud == nullptr || !R_FogSetLevel(spec->fog_level))
         return false;
-    return make_meshes(scene) && (!spec->lit || light_meshes(scene));
+    if (!make_meshes(scene))
+        return false;
+    return !spec->lit || light_meshes(scene);
 }
 
 TinyScene *Tiny_SceneCreate(const TinySceneSpec *spec) {

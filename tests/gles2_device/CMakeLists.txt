@@ -62,6 +62,11 @@ foreach(device gles2 gles3)
         "${CMAKE_CURRENT_BINARY_DIR}/desktop.rgb" "${CMAKE_CURRENT_BINARY_DIR}/${device}.rgb")
     set_tests_properties(device_pictures_same_${device} PROPERTIES LABELS unit TIMEOUT 60 FIXTURES_REQUIRED device_pictures)
 endforeach()
+# The software device draws the same scenes with no driver at all.
+rage_device_pictures(soft "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_soft.c" ${RAGE_SOFT_SOURCES})
+add_test(NAME device_pictures_same_soft COMMAND test_device_pictures_soft compare
+    "${CMAKE_CURRENT_BINARY_DIR}/desktop.rgb" "${CMAKE_CURRENT_BINARY_DIR}/soft.rgb")
+set_tests_properties(device_pictures_same_soft PROPERTIES LABELS unit TIMEOUT 60 FIXTURES_REQUIRED device_pictures)
 # The texts that Android embeds, held to the rules of GLSL ES 3.00. The driver of the host takes more than a phone does.
 set(joined "${CMAKE_CURRENT_BINARY_DIR}/gles3-joined")
 file(MAKE_DIRECTORY "${joined}")

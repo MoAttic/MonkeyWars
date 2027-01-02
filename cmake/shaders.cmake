@@ -148,6 +148,11 @@ function(rage_shaders_es version folder headers)
     set(${headers} "${made}" PARENT_SCOPE)
 endfunction()
 
+if(RAGE_GPU STREQUAL "soft")
+    add_custom_target(rage_shaders) # the software device has no shader
+    return()
+endif()
+
 if(NOT RAGE_GPU STREQUAL "sdl")
     rage_shaders_es(${RAGE_GPU} "${shader_gen}" shader_headers)
     add_custom_target(rage_shaders DEPENDS ${shader_headers})

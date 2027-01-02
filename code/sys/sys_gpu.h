@@ -5,7 +5,7 @@
  * sys_video.c owns the window, the render target sizes, the frame loop, the loading bar, the display and the capture
  * files, and drives one Sys_GpuDevice. sys_gpu_sdl.c is the desktop device (SDL_GPU over SPIR-V). sys_gpu_gl.c is the
  * OpenGL ES device over the same shader bodies, with sys_gpu_gles3.c (3.0) for Android or sys_gpu_gles2.c (2.0) for the Tiny
- * target. One of them is built into a platform, and it answers Sys_GpuBackend. The shared body never names a platform.
+ * target. sys_gpu_soft.c draws on the processor alone. One of them is built into a platform, and it answers Sys_GpuBackend. The shared body never names a platform.
  */
 #ifndef SYS_GPU_H
 #define SYS_GPU_H
@@ -93,7 +93,7 @@ typedef struct Sys_GpuDevice {
 } Sys_GpuDevice;
 
 /**
- * Returns the device this platform is built with, from sys_gpu_sdl.c or sys_gpu_gl.c.
+ * Returns the device this platform is built with, from sys_gpu_sdl.c, sys_gpu_gl.c or sys_gpu_soft.c.
  * @return The static device table.
  */
 const Sys_GpuDevice *Sys_GpuBackend(void);

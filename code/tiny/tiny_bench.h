@@ -11,7 +11,7 @@
 #include <stdio.h>
 
 #include "tiny/tiny_scene.h"
-#include "tiny/tiny_view.h"
+#include "soft/soft_view.h"
 
 /** What a run draws: every frame, the frames before the measure, the size of the picture, the
  * threads that share it and how the scene looks. */
@@ -44,7 +44,7 @@ typedef struct TinyNumbers {
     double cpu_ms; /* processor time of an average frame */
     double peak_mib;
     double load; /* the load of the machine over the last minute, at the end of the run */
-    double stage_ms[TINY_STAGES]; /* processor time of each stage of an average frame */
+    double stage_ms[SOFT_STAGES]; /* processor time of each stage of an average frame */
 } TinyNumbers;
 
 /** What a run gave. */

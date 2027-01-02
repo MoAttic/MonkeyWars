@@ -410,12 +410,14 @@ static int compare(const char *const paths[2]) {
     return failed ? EXIT_FAILURE : EXIT_SUCCESS;
 }
 
-/** An OpenGL ES device tells the player to get its own version, and Vulkan is the word of the desktop device alone. */
+/** An OpenGL ES device tells the player to get its own version, the software device asks for no driver, and Vulkan is the word of
+ * the desktop device alone. */
 static void check_needs(void) {
     const Sys_GpuDevice *device = Sys_GpuBackend();
     const bool gles = strstr(device->name(), "OpenGL ES") != nullptr;
-    Test_Check(strstr(device->needs(), gles ? device->name() : "Vulkan"), "the device names the API it needs");
-    Test_Check(!gles || !strstr(device->needs(), "Vulkan"), "an OpenGL ES device asks for no Vulkan");
+    const bool soft = !strcmp(device->name(), "Software");
+    Test_Check(soft || strstr(device->needs(), gles ? device->name() : "Vulkan"), "the device names the API it needs");
+    Test_Check(!(gles || soft) || !strstr(device->needs(), "Vulkan"), "only the desktop device asks for Vulkan");
 }
 
 int main(int argc, char **argv) {

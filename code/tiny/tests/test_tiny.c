@@ -4,10 +4,10 @@
 #include <math.h>
 #include <string.h>
 
+#include "soft/soft_pool.h"
+#include "soft/soft_view.h"
 #include "test_check.h"
 #include "tiny/tiny_bench.h"
-#include "tiny/tiny_pool.h"
-#include "tiny/tiny_view.h"
 
 enum { SIDE = 64 };
 static constexpr uint32_t RED = 0xFF0000FFu, GREEN = 0xFF00FF00u, BLACK = 0xFF000000u;
@@ -89,7 +89,7 @@ static void make_shot(Shot *shot, float depth, float red, float green) {
 }
 
 /* Draws shots over a black clear. */
-static bool draw_shots(TinyView *view, Shot *const *shots, size_t count) {
+static bool draw_shots(SoftView *view, Shot *const *shots, size_t count) {
     static const float black[4] = {0, 0, 0, 1};
     R_CommandList list;
     R_Begin(&list, black);
@@ -99,20 +99,25 @@ static bool draw_shots(TinyView *view, Shot *const *shots, size_t count) {
         memcpy(shots[i]->pass.clear_color, black, sizeof black);
         drawn = drawn && R_SubmitPass(&list, &shots[i]->pass);
     }
-    drawn = drawn && Tiny_ViewDraw(view, &list);
+    SoftImages images = {0};
+    drawn = drawn && Soft_ImagesTake(&images, &shots[0]->pass.mesh, 0);
+    const SoftFrame frame = {
+        .list = &list, .images = &images, .look = {.brightness = 1.0f, .world_smooth = true}};
+    drawn = drawn && Soft_ViewDraw(view, &frame) == nullptr;
+    Soft_ImagesFree(&images);
     R_Free(&list);
     return drawn;
 }
 
-static void check_picture(TinyView *view) {
-    const uint32_t *pixels = Tiny_ViewPixels(view);
+static void check_picture(SoftView *view) {
+    const uint32_t *pixels = Soft_ViewPixels(view);
     Shot front, back;
     make_shot(&front, 0.25f, 1.0f, 0.0f);
     make_shot(&back, 0.75f, 0.0f, 1.0f);
     Test_Check(draw_shots(view, (Shot *[]){&front, &back}, 2), "two triangles draw");
     Test_Check(pixels[0] == RED && pixels[SIDE * SIDE - 1] == BLACK,
                "the nearer one covers its half alone");
-    Test_Check(Tiny_ViewTriangles(view) == 2, "both are counted");
+    Test_Check(Soft_ViewTriangles(view) == 2, "both are counted");
     back.state.depth_test = false;
     Test_Check(draw_shots(view, (Shot *[]){&front, &back}, 2) && pixels[0] == GREEN,
                "no depth test draws over");
@@ -123,8 +128,8 @@ static void check_picture(TinyView *view) {
                "a hidden front face is left out");
 }
 
-static void check_blend_and_fog(TinyView *view) {
-    const uint32_t *pixels = Tiny_ViewPixels(view);
+static void check_blend_and_fog(SoftView *view) {
+    const uint32_t *pixels = Soft_ViewPixels(view);
     Shot under, over;
     make_shot(&under, 0.75f, 1.0f, 0.0f);
     make_shot(&over, 0.25f, 0.0f, 1.0f);
@@ -140,8 +145,11 @@ static void check_blend_and_fog(TinyView *view) {
     under.pass.fog = (R_FogState){.enabled = true, .far_plane = 0.5f, .color = {0, 1, 0, 1}};
     Test_Check(draw_shots(view, (Shot *[]){&under}, 1) && pixels[0] == GREEN,
                "a surface past the fog takes its color");
-    under.state.blend_mode = R_BLEND_SCREEN;
-    Test_Check(!draw_shots(view, (Shot *[]){&under}, 1), "a blend that is not drawn is refused");
+    under.pass.lit = true;
+    const R_CommandList lit = {.passes = &under.pass, .pass_count = 1};
+    const SoftImages none = {0};
+    Test_Check(Soft_ViewDraw(view, &(SoftFrame){.list = &lit, .images = &none}) != nullptr,
+               "a lit pass is refused and says why");
 }
 
 /* The fog that code/sys/shaders/fog_depth.glsl gives a depth, and one pixel of a white surface in
@@ -154,7 +162,7 @@ static double fog_share(int level, double depth, double near_at, double far_at) 
     return level == R_FOG_LEVEL_ENHANCED ? line + 0.65 * (soft - line) : line;
 }
 
-static void check_fog_levels(TinyView *view) {
+static void check_fog_levels(SoftView *view) {
     static constexpr float START = 0.4f, END = 0.8f;
     static constexpr uint32_t WHITE = 0xFFFFFFFFu;
     static const int levels[] = {R_FOG_LEVEL_OFF, R_FOG_LEVEL_LINEAR, R_FOG_LEVEL_ENHANCED};
@@ -168,7 +176,7 @@ static void check_fog_levels(TinyView *view) {
     for (size_t i = 0; i < 3u; i++)
         shot.vertices[i].color[2] = 1.0f;
     shot.vertices[2].position[2] = 1.0f; /* the depth grows from 0 at the left to 1 at the right */
-    const uint32_t *pixels = Tiny_ViewPixels(view);
+    const uint32_t *pixels = Soft_ViewPixels(view);
     for (size_t i = 0; i < sizeof levels / sizeof levels[0]; i++) {
         Test_Check(R_FogSetLevel(levels[i]), "the fog level is set");
         shot.pass.fog = R_FogResolve(&fog);
@@ -185,8 +193,8 @@ static void check_fog_levels(TinyView *view) {
 }
 
 /* Solid layers are drawn from the nearest on. A surface that ties with a later one still shows. */
-static void check_order(TinyView *view) {
-    const uint32_t *pixels = Tiny_ViewPixels(view);
+static void check_order(SoftView *view) {
+    const uint32_t *pixels = Soft_ViewPixels(view);
     Shot first, second;
     make_shot(&first, 0.5f, 1.0f, 0.0f);
     make_shot(&second, 0.5f, 0.0f, 1.0f);
@@ -214,23 +222,23 @@ static void count_part(void *context, uint32_t part) {
 
 static void check_pool(void) {
     enum { PARTS = 64, RUNS = 50 };
-    Test_Check(Tiny_PoolCores() >= 1, "a process runs on a core");
-    Test_Check(Tiny_PoolCreate(0) == nullptr &&
-                   Tiny_PoolCreate(MOTECH_WORKERS_MOST + 1u) == nullptr,
+    Test_Check(Soft_PoolCores() >= 1, "a process runs on a core");
+    Test_Check(Soft_PoolCreate(0) == nullptr &&
+                   Soft_PoolCreate(MOTECH_WORKERS_MOST + 1u) == nullptr,
                "a pool has a thread and not too many");
-    TinyPool *pool = Tiny_PoolCreate(4);
+    SoftPool *pool = Soft_PoolCreate(4);
     Test_Check(pool != nullptr, "a pool starts");
-    const MoTechWorkers workers = Tiny_PoolWorkers(pool);
+    const MoTechWorkers workers = Soft_PoolWorkers(pool);
     Test_Check(workers.threads == 4, "the caller is one of its threads");
     uint32_t calls[PARTS] = {0};
     for (size_t i = 0; i < RUNS; i++)
         workers.run(workers.self, count_part, calls, PARTS);
     for (size_t i = 0; i < PARTS; i++)
         Test_Check(calls[i] == RUNS, "a run does each part once");
-    Tiny_PoolDestroy(pool);
+    Soft_PoolDestroy(pool);
 }
 
-static void check_texture(TinyView *view) {
+static void check_texture(SoftView *view) {
     /* A near corner behind the eye is cut off, and the texture repeats its four texels. */
     static const uint32_t texels[4] = {RED, GREEN, GREEN, RED};
     uint8_t bytes[sizeof texels];
@@ -244,18 +252,18 @@ static void check_texture(TinyView *view) {
     shot.pass.mesh.texture_count = 1;
     shot.vertices[2].uv[0] = 1.0f;
     shot.vertices[1].uv[1] = 1.0f;
-    const uint32_t *pixels = Tiny_ViewPixels(view);
+    const uint32_t *pixels = Soft_ViewPixels(view);
     Test_Check(draw_shots(view, (Shot *[]){&shot}, 1), "a textured triangle draws");
     Test_Check(pixels[0] == RED && pixels[SIDE - 2] == GREEN, "the texels lie across the picture");
     shot.vertices[0].position[2] = -0.5f;
     Test_Check(draw_shots(view, (Shot *[]){&shot}, 1) && pixels[0] == BLACK,
                "what lies before the near plane is cut");
-    Test_Check(pixels[SIDE - 2] != BLACK && Tiny_ViewTriangles(view) == 2,
+    Test_Check(pixels[SIDE - 2] != BLACK && Soft_ViewTriangles(view) == 2,
                "the rest of it stays as two triangles");
 }
 
 /* The nearest texel of a pattern of two by two has no mixed color. */
-static void check_filter(TinyView *view) {
+static void check_filter(SoftView *view) {
     static const uint32_t texels[4] = {RED, GREEN, GREEN, RED};
     uint8_t bytes[sizeof texels];
     memcpy(bytes, texels, sizeof bytes);
@@ -269,7 +277,7 @@ static void check_filter(TinyView *view) {
     shot.pass.mesh.texture_count = 1;
     shot.vertices[2].uv[0] = 1.0f;
     shot.vertices[1].uv[1] = 1.0f;
-    const uint32_t *pixels = Tiny_ViewPixels(view);
+    const uint32_t *pixels = Soft_ViewPixels(view);
     size_t mixed[2] = {0};
     for (size_t pass = 0; pass < 2u; pass++) {
         shot.pass.texture_filter = pass == 0 ? R_TEXFILTER_HARDWARE : R_TEXFILTER_POINT;
@@ -345,7 +353,7 @@ static void check_stages(void) {
     run.stages = true;
     Test_Check(Tiny_Bench(&run, &slow, nullptr, &staged), "a run with stages");
     Test_Check(quiet.pictures == staged.pictures, "the measure changes no pixel");
-    for (size_t i = 0; i < TINY_STAGES; i++)
+    for (size_t i = 0; i < SOFT_STAGES; i++)
         Test_Check(quiet.numbers.stage_ms[i] == 0.0 && staged.numbers.stage_ms[i] > 0.0,
                    "every stage is measured, and only when asked for");
 }
@@ -353,21 +361,21 @@ static void check_stages(void) {
 int main(void) {
     check_sum();
     check_pool();
-    TinyPool *pool = Tiny_PoolCreate(2);
+    SoftPool *pool = Soft_PoolCreate(2);
     Test_Check(pool != nullptr, "two threads start");
-    TinyViewSpec spec = {.width = SIDE, .height = SIDE, .workers = Tiny_PoolWorkers(pool)};
-    TinyView *view = Tiny_ViewCreate(&spec);
+    SoftViewSpec spec = {.width = SIDE, .height = SIDE, .workers = Soft_PoolWorkers(pool)};
+    SoftView *view = Soft_ViewCreate(&spec);
     Test_Check(view != nullptr, "a picture is made");
     spec.workers.threads = 0;
-    Test_Check(Tiny_ViewCreate(&spec) == nullptr, "a picture without threads is refused");
+    Test_Check(Soft_ViewCreate(&spec) == nullptr, "a picture without threads is refused");
     check_picture(view);
     check_blend_and_fog(view);
     check_fog_levels(view);
     check_order(view);
     check_texture(view);
     check_filter(view);
-    Tiny_ViewDestroy(view);
-    Tiny_PoolDestroy(pool);
+    Soft_ViewDestroy(view);
+    Soft_PoolDestroy(pool);
     check_run();
     check_threads();
     check_stages();

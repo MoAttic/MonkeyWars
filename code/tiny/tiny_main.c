@@ -12,8 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "soft/soft_pool.h"
 #include "tiny/tiny_bench.h"
-#include "tiny/tiny_pool.h"
 
 /** The options of the program. */
 typedef struct Options {
@@ -108,7 +108,7 @@ int main(int argc, char **argv) {
                                .warm = 60,
                                .width = 1920,
                                .height = 1080,
-                               .threads = Tiny_PoolCores(),
+                               .threads = Soft_PoolCores(),
                                .scene = {.texture_filter = R_TEXFILTER_HARDWARE,
                                          .fog_level = R_FOG_LEVEL_LINEAR}}};
     bool read = argc % 2 == 1;

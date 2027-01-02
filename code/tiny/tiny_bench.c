@@ -7,7 +7,7 @@
 #include <time.h>
 
 #include "qcommon/com_hash.h"
-#include "tiny/tiny_pool.h"
+#include "soft/soft_pool.h"
 
 static constexpr double NS_A_MS = 1e6;
 static constexpr double NS_A_SECOND = 1e9;
@@ -87,36 +87,49 @@ bool Tiny_Sum(uint64_t *frame_ns, size_t count, TinyNumbers *out) {
 typedef struct Work {
     const TinyRun *run;
     const TinyHost *host;
-    TinyPool *pool;
+    SoftPool *pool;
     TinyScene *scene;
-    TinyView *view;
+    SoftView *view;
+    SoftImages images;
     uint64_t *frame_ns;
     double read_ns; /* what a read of the clock takes */
 } Work;
 
 /** Takes the picture into the hash of a run. */
 static void hash_picture(const Work *work, TinyResult *out) {
-    const uint32_t *pixels = Tiny_ViewPixels(work->view);
+    const uint32_t *pixels = Soft_ViewPixels(work->view);
     const size_t count = (size_t)work->run->width * work->run->height;
     for (size_t i = 0; i < count; i++)
         out->pictures = Com_Fnv64(out->pictures, pixels[i]);
 }
 
+/** Takes the textures of the scene, which every pass of it has. */
+static bool take_images(Work *work, const R_CommandList *list) {
+    for (size_t i = 0; i < list->pass_count; i++)
+        if (list->passes[i].has_mesh)
+            return Soft_ImagesTake(&work->images, &list->passes[i].mesh, 0);
+    return true;
+}
+
 /** Builds and draws one frame and returns its time, 0 when it failed. */
-static uint64_t time_frame(const Work *work, uint32_t frame) {
+static uint64_t time_frame(Work *work, uint32_t frame) {
     const uint64_t start = work->host->now_ns();
     const R_CommandList *list =
         Tiny_SceneFrame(work->scene, frame, work->run->width, work->run->height);
-    if (list == nullptr || !Tiny_ViewDraw(work->view, list))
+    if (list == nullptr || (frame == 0 && !take_images(work, list)))
+        return 0;
+    const SoftFrame shown = {
+        .list = list, .images = &work->images, .look = {.brightness = 1.0f, .world_smooth = true}};
+    if (Soft_ViewDraw(work->view, &shown) != nullptr)
         return 0;
     const uint64_t spent = work->host->now_ns() - start;
     return spent > 0 ? spent : 1u;
 }
 
 /** Adds the stages of the last picture, in nanoseconds, to a sum. */
-static void add_stages(const Work *work, TinyStages *sum) {
-    const TinyStages *stages = Tiny_ViewStages(work->view);
-    for (size_t i = 0; i < TINY_STAGES; i++) {
+static void add_stages(const Work *work, SoftStages *sum) {
+    const SoftStages *stages = Soft_ViewStages(work->view);
+    for (size_t i = 0; i < SOFT_STAGES; i++) {
         sum->ns[i] += stages->ns[i];
         sum->reads[i] += stages->reads[i];
     }
@@ -133,23 +146,23 @@ static double time_read(const TinyHost *host) {
 
 /** Takes the reads of the clock out of the stages. A read also holds up the work around it, so the
  * stages are then brought down to the processor time of the frames when they go over it. */
-static void fit_stages(const Work *work, const TinyStages *stages, uint64_t cpu, TinyNumbers *out) {
+static void fit_stages(const Work *work, const SoftStages *stages, uint64_t cpu, TinyNumbers *out) {
     double total = 0.0;
-    for (size_t i = 0; i < TINY_STAGES; i++) {
+    for (size_t i = 0; i < SOFT_STAGES; i++) {
         const double reads = work->read_ns * (double)stages->reads[i];
         out->stage_ms[i] = fmax((double)stages->ns[i] - reads, 0.0);
         total += out->stage_ms[i];
     }
     const double scale = total > (double)cpu ? (double)cpu / total : 1.0;
-    for (size_t i = 0; i < TINY_STAGES; i++)
+    for (size_t i = 0; i < SOFT_STAGES; i++)
         out->stage_ms[i] *= scale / (double)out->frames / NS_A_MS;
 }
 
 /** Draws every frame of a run. */
-static bool draw_frames(const Work *work, TinyResult *out) {
+static bool draw_frames(Work *work, TinyResult *out) {
     const TinyRun *run = work->run;
     uint64_t cpu = 0;
-    TinyStages stages = {0};
+    SoftStages stages = {0};
     for (uint32_t frame = 0; frame < run->frames; frame++) {
         const uint64_t cpu_start = work->host->cpu_ns();
         const uint64_t spent = time_frame(work, frame);
@@ -166,7 +179,7 @@ static bool draw_frames(const Work *work, TinyResult *out) {
     const size_t count = run->frames - run->warm;
     if (!Tiny_Sum(work->frame_ns, count, &out->numbers))
         return false;
-    out->triangles = Tiny_ViewTriangles(work->view);
+    out->triangles = Soft_ViewTriangles(work->view);
     out->numbers.cpu_ms = (double)cpu / (double)count / NS_A_MS;
     fit_stages(work, &stages, cpu, &out->numbers);
     const uint64_t peak = work->host->peak_bytes();
@@ -179,37 +192,38 @@ bool Tiny_Bench(const TinyRun *run, const TinyHost *host, const TinySink *sink, 
     *out = (TinyResult){.pictures = COM_FNV64_OFFSET};
     if (run->frames <= run->warm)
         return false;
-    Work work = {.run = run, .host = host, .pool = Tiny_PoolCreate(run->threads)};
+    Work work = {.run = run, .host = host, .pool = Soft_PoolCreate(run->threads)};
     if (work.pool == nullptr)
         return false;
     if (run->stages)
         work.read_ns = time_read(host);
-    work.view = Tiny_ViewCreate(&(TinyViewSpec){.width = run->width,
+    work.view = Soft_ViewCreate(&(SoftViewSpec){.width = run->width,
                                                 .height = run->height,
-                                                .workers = Tiny_PoolWorkers(work.pool),
+                                                .workers = Soft_PoolWorkers(work.pool),
                                                 .now_ns = run->stages ? host->now_ns : nullptr});
     if (work.view == nullptr) {
-        Tiny_PoolDestroy(work.pool);
+        Soft_PoolDestroy(work.pool);
         return false;
     }
     work.scene = Tiny_SceneCreate(&run->scene);
     work.frame_ns = calloc(run->frames - run->warm, sizeof *work.frame_ns);
     bool done = work.scene != nullptr && work.frame_ns != nullptr && draw_frames(&work, out);
     if (done && sink != nullptr)
-        done = sink->take(sink->self, Tiny_ViewPixels(work.view), run->width, run->height);
+        done = sink->take(sink->self, Soft_ViewPixels(work.view), run->width, run->height);
     free(work.frame_ns);
     Tiny_SceneDestroy(work.scene);
-    Tiny_ViewDestroy(work.view);
-    Tiny_PoolDestroy(work.pool);
+    Soft_ViewDestroy(work.view);
+    Soft_ImagesFree(&work.images);
+    Soft_PoolDestroy(work.pool);
     return done;
 }
 
 /** Prints the line of the stages. */
 static bool report_stages(FILE *stream, const TinyNumbers *numbers) {
-    static const char *const names[TINY_STAGES] = {"clear",  "transform", "clip", "setup", "depth",
+    static const char *const names[SOFT_STAGES] = {"clear",  "transform", "clip", "setup", "depth",
                                                    "sample", "shade",     "fog",  "blend", "hud"};
     bool written = fprintf(stream, "stages_ms:") > 0;
-    for (size_t i = 0; i < TINY_STAGES; i++)
+    for (size_t i = 0; i < SOFT_STAGES; i++)
         written = fprintf(stream, " %s=%.3f", names[i], numbers->stage_ms[i]) > 0 && written;
     return fprintf(stream, "\n") > 0 && written;
 }

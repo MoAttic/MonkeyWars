@@ -3,7 +3,7 @@
  * or fails. */
 #include "harness.h"
 #include "sys/sys_extract_paint.h"
-#include "sys/sys_prewarm_pace.h"
+#include "motech/gpu_prewarm.h"
 #include "sys/sys_progress_bar.h"
 #include <math.h>
 
@@ -123,7 +123,7 @@ static void stops(void) {
     harness_reset();
     harness_fail.frame_ns = 900000000u;
     CHECK(again());
-    CHECK(SYS_PIPELINE_STATES_FIRST * (uint64_t)900000000u > SYS_PREWARM_BUDGET_NS);
+    CHECK(SYS_PIPELINE_STATES_FIRST * (uint64_t)900000000u > MOTECH_GPU_PREWARM_BUDGET_NS);
     CHECK(harness_seen.state_count == SYS_PIPELINE_STATES_FIRST);
     CHECK(harness_logged("states within its time"));
     states_in_table_order(harness_seen.state_count);

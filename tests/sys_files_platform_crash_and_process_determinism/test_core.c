@@ -4,7 +4,7 @@
  * rates. Wall clock values are checked and never digested. */
 #include "sys/sys_local.h"
 #include "sys/sys_noise_seed.h"
-#include "sys/sys_prewarm_pace.h"
+#include "motech/gpu_prewarm.h"
 #include "sys/sys_thread.h"
 #include "test_check.h"
 #include "test_harness.h"
@@ -84,14 +84,14 @@ static void pace_and_fence(Run *run) {
         const uint64_t step = UINT64_C(1000000000) / test_rates[i];
         const uint32_t counts[] = {0, 1, 7, 419};
         for (size_t c = 0; c < sizeof counts / sizeof *counts; ++c) {
-            Digest_Number(run, sys_prewarm_batch(step, 0, counts[c], 1337));
-            Digest_Number(run, sys_prewarm_batch(step, 3000000, counts[c], 1337));
-            Digest_Number(run, sys_prewarm_batch(step, UINT64_MAX, counts[c], 1337));
-            Digest_Number(run, sys_prewarm_batch(step, 3000000, counts[c], 0));
+            Digest_Number(run, motech_gpu_prewarm_batch(step, 0, counts[c], 1337));
+            Digest_Number(run, motech_gpu_prewarm_batch(step, 3000000, counts[c], 1337));
+            Digest_Number(run, motech_gpu_prewarm_batch(step, UINT64_MAX, counts[c], 1337));
+            Digest_Number(run, motech_gpu_prewarm_batch(step, 3000000, counts[c], 0));
         }
-        Digest_Number(run, sys_prewarm_out_of_time(step, 0, step));
-        Digest_Number(run, sys_prewarm_out_of_time(step - 1, 0, step));
-        Digest_Number(run, sys_prewarm_out_of_time(0, step, step));
+        Digest_Number(run, motech_gpu_prewarm_spent(step, 0, step));
+        Digest_Number(run, motech_gpu_prewarm_spent(step - 1, 0, step));
+        Digest_Number(run, motech_gpu_prewarm_spent(0, step, step));
         /* The rates rise, so the fence does. A lower value changes nothing. */
         Sys_FenceSignal(&fence, test_rates[i]);
         Sys_FenceSignal(&fence, 1);

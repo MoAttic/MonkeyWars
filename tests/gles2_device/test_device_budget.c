@@ -103,14 +103,23 @@ static void in_budget(void) {
     Test_Check(dropped == report.frames, "each picture drops its depth");
 }
 
-/* The build sends the device's glInvalidateFramebuffer here (CMakeLists.txt). */
-void GL_APIENTRY glInvalidateFramebuffer(GLenum target, GLsizei count, const GLenum *attachments) {
+SDL_FunctionPointer real_find(const char *name) __asm__("__real_SDL_GL_GetProcAddress");
+SDL_FunctionPointer wrap_find(const char *name) __asm__("__wrap_SDL_GL_GetProcAddress");
+
+/** Counts the depths that the MoTech device drops, and drops them. */
+static void GL_APIENTRY count_invalidate(GLenum target, GLsizei count, const GLenum *attachments) {
     typedef void(GL_APIENTRY * Invalidate)(GLenum, GLsizei, const GLenum *);
-    const Invalidate real = (Invalidate)SDL_GL_GetProcAddress("glInvalidateFramebuffer");
+    const Invalidate real = (Invalidate)real_find("glInvalidateFramebuffer");
     Test_Check(real != nullptr, "the driver drops a framebuffer");
     for (GLsizei i = 0; i < count; ++i)
         dropped += attachments[i] == GL_DEPTH_ATTACHMENT;
     real(target, count, attachments);
+}
+
+/* The build sends every search for a function of the driver here (CMakeLists.txt). */
+SDL_FunctionPointer wrap_find(const char *name) {
+    return strcmp(name, "glInvalidateFramebuffer") == 0 ? (SDL_FunctionPointer)count_invalidate
+                                                        : real_find(name);
 }
 
 static GLsizei atlas_rows; /* the height of the shadow atlas that was made last */

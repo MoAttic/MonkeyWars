@@ -3,7 +3,7 @@
  * and the progress bar. Rates and sizes include odd ones (37 Hz, 984 Hz, 1337x777, 419x1999, 20000x10984). */
 #include "sys/sys_frame_ring.h"
 #include "sys/sys_prewarm_budget.h"
-#include "sys/sys_prewarm_pace.h"
+#include "motech/gpu_prewarm.h"
 #include "sys/sys_progress_bar.h"
 #include "sys/sys_video_policy.h"
 #include "test_check.h"
@@ -111,25 +111,25 @@ static void test_prewarm_budget(void) {
 static void test_prewarm_pace(void) {
     const uint64_t frame_37 = 1000000000ull / 37u;
     const uint64_t frame_984 = 1000000000ull / 984u;
-    Test_Check(sys_prewarm_batch(0, 0, 0, 0) == 0, "nothing remains");
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, 1, 1, 0) == 0, "nothing remains at any pace");
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, 0, 0, 84) == 1, "a first frame carries one state");
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, 0, 1, 84) == 84, "a frame that took no time carries the rest");
-    Test_Check(sys_prewarm_batch(0, 1, 1, 84) == 1, "a zero step still moves");
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, UINT64_MAX, 1, 84) == 1, "a very slow frame still moves");
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, frame_37, 1, 84) == 1, "one state a frame at 37 Hz");
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, frame_984, 1, 84) == 39, "39 states a step at 984 Hz");
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, frame_984, 3, 84) == 84, "the batch is cut to what remains");
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, 1, UINT32_MAX, UINT32_MAX) == UINT32_MAX,
+    Test_Check(motech_gpu_prewarm_batch(0, 0, 0, 0) == 0, "nothing remains");
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, 1, 1, 0) == 0, "nothing remains at any pace");
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, 0, 0, 84) == 1, "a first frame carries one state");
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, 0, 1, 84) == 84, "a frame that took no time carries the rest");
+    Test_Check(motech_gpu_prewarm_batch(0, 1, 1, 84) == 1, "a zero step still moves");
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, UINT64_MAX, 1, 84) == 1, "a very slow frame still moves");
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, frame_37, 1, 84) == 1, "one state a frame at 37 Hz");
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, frame_984, 1, 84) == 39, "39 states a step at 984 Hz");
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, frame_984, 3, 84) == 84, "the batch is cut to what remains");
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, 1, UINT32_MAX, UINT32_MAX) == UINT32_MAX,
                "the largest count fits 64 bits");
 
-    Test_Check(sys_prewarm_out_of_time(0, 0, 0), "a zero budget is spent at once");
-    Test_Check(!sys_prewarm_out_of_time(9, 10, 0), "a clock that went back is not out of time");
-    Test_Check(!sys_prewarm_out_of_time(SYS_PREWARM_BUDGET_NS - 1u, 0, SYS_PREWARM_BUDGET_NS), "one short");
-    Test_Check(sys_prewarm_out_of_time(SYS_PREWARM_BUDGET_NS, 0, SYS_PREWARM_BUDGET_NS), "on the budget");
-    Test_Check(!sys_prewarm_out_of_time(UINT64_MAX - 1u, 0, UINT64_MAX), "the largest budget is not yet spent");
-    Test_Check(sys_prewarm_out_of_time(UINT64_MAX, 0, UINT64_MAX), "the largest budget can be spent");
-    Test_Check(!sys_prewarm_out_of_time(UINT64_MAX, UINT64_MAX, 1), "no time has passed at the end of the clock");
+    Test_Check(motech_gpu_prewarm_spent(0, 0, 0), "a zero budget is spent at once");
+    Test_Check(!motech_gpu_prewarm_spent(9, 10, 0), "a clock that went back is not out of time");
+    Test_Check(!motech_gpu_prewarm_spent(MOTECH_GPU_PREWARM_BUDGET_NS - 1u, 0, MOTECH_GPU_PREWARM_BUDGET_NS), "one short");
+    Test_Check(motech_gpu_prewarm_spent(MOTECH_GPU_PREWARM_BUDGET_NS, 0, MOTECH_GPU_PREWARM_BUDGET_NS), "on the budget");
+    Test_Check(!motech_gpu_prewarm_spent(UINT64_MAX - 1u, 0, UINT64_MAX), "the largest budget is not yet spent");
+    Test_Check(motech_gpu_prewarm_spent(UINT64_MAX, 0, UINT64_MAX), "the largest budget can be spent");
+    Test_Check(!motech_gpu_prewarm_spent(UINT64_MAX, UINT64_MAX, 1), "no time has passed at the end of the clock");
 }
 
 static void test_brightness_and_filters(void) {

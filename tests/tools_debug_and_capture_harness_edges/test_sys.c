@@ -10,7 +10,7 @@
 #include "sys/sys_noise_seed.h"
 #include "sys/sys_perf.h"
 #include "sys/sys_prewarm_budget.h"
-#include "sys/sys_prewarm_pace.h"
+#include "motech/gpu_prewarm.h"
 #include "sys/sys_progress_bar.h"
 #include "test_check.h"
 
@@ -88,12 +88,12 @@ static void frame_helpers(void) {
     sys_frame_ring_clear(&ring, &ops);
     Test_Check(counts.released == 666, "every kept fence is released once");
 
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, 0, 0, 0) == 0 &&
-                   sys_prewarm_batch(SYS_PREWARM_STEP_NS, UINT64_MAX, UINT32_MAX, 84) == 1 &&
-                   sys_prewarm_batch(SYS_PREWARM_STEP_NS, 1, UINT32_MAX, 84) == 84,
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, 0, 0, 0) == 0 &&
+                   motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, UINT64_MAX, UINT32_MAX, 84) == 1 &&
+                   motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, 1, UINT32_MAX, 84) == 84,
                "the batch stays between one and what is left");
-    Test_Check(!sys_prewarm_out_of_time(0, UINT64_MAX, 0) &&
-                   sys_prewarm_out_of_time(UINT64_MAX, 0, UINT64_MAX),
+    Test_Check(!motech_gpu_prewarm_spent(0, UINT64_MAX, 0) &&
+                   motech_gpu_prewarm_spent(UINT64_MAX, 0, UINT64_MAX),
                "time ends");
     Test_Check(sys_prewarm_may_continue(0, UINT64_MAX, UINT64_MAX) &&
                    !sys_prewarm_may_continue(1, 1, 2) &&

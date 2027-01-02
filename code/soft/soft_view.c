@@ -346,10 +346,10 @@ static bool is_plain(const Paint *paint) {
  * body of the shader that runs it does. */
 static uint32_t shadow_taps(const Sys_GpuBatchPlan *plan, const R_LightSet *set) {
     enum { LOW = 1, MEDIUM = 4, HIGH = 9 };
-    const Sys_GpuBody body = Sys_GpuBodyOf(plan, set);
-    if (body == SYS_BODY_LIT_LOW)
+    const MoTechFragmentBody body = Sys_GpuBodyOf(plan, set);
+    if (body == MOTECH_FRAGMENT_LIT_1)
         return LOW;
-    return body == SYS_BODY_LIT_HIGH ? HIGH : MEDIUM;
+    return body == MOTECH_FRAGMENT_LIT_9 ? HIGH : MEDIUM;
 }
 
 /** The place of a texture that a batch uses, or of none. */

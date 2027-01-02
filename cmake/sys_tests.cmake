@@ -64,7 +64,7 @@ add_test(NAME sys_test_pipeline_prewarm COMMAND sys_test_probe_frames "${CMAKE_C
 set_tests_properties(sys_test_pipeline_prewarm PROPERTIES LABELS unit TIMEOUT 120 RUN_SERIAL TRUE
     SKIP_REGULAR_EXPRESSION "probe: no Vulkan device, skipped"
     ENVIRONMENT "SDL_VIDEODRIVER=offscreen;SDL_AUDIODRIVER=dummy")
-foreach(name progress_bar boot_bar noise_seed menu_fire present_fit prewarm_pace prewarm_budget pipeline_states frame_ring video_window perf gpu_upload)
+foreach(name progress_bar boot_bar noise_seed menu_fire present_fit prewarm_budget pipeline_states frame_ring video_window perf gpu_upload)
     rage_engine_test(sys_test_${name} code/sys/tests/test_sys_${name}.c)
 endforeach()
 # The show of the picture on the software device of MoTech, with the clock of the filter faked.

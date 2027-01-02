@@ -68,7 +68,7 @@ static MoTechSdl3Gpu *presenter;
 static uint32_t max_edge;
 static SDL_GPUShader *vertex_shader;
 /* The mesh fragment stage of each body. */
-static SDL_GPUShader *fragment_shaders[SYS_BODY_COUNT];
+static SDL_GPUShader *fragment_shaders[MOTECH_FRAGMENT_BODIES];
 /* A pipeline and the samplers it has run with, one bit for each sys_sampler_slot. */
 typedef struct {
     SDL_GPUGraphicsPipeline *pipeline;
@@ -77,7 +77,7 @@ typedef struct {
 /* By fragment body, depth test, depth write, cull and blend, for the sample count of the target. Made when first used or by
  * prewarm, and released when the sample count changes. A state that tests no depth never writes it, so it shares the
  * pipeline of the same state with the write off. */
-static PipelineSlot pipelines[SYS_BODY_COUNT][2][2][SYS_PIPELINE_CULL_MODES][SYS_PIPELINE_BLEND_MODES];
+static PipelineSlot pipelines[MOTECH_FRAGMENT_BODIES][2][2][SYS_PIPELINE_CULL_MODES][SYS_PIPELINE_BLEND_MODES];
 /* A mesh the device keeps (R_WorldData): everything uploaded once. Its colours stand with its vertices as in a frame's own, so
  * it is drawn with the same pipelines, which the prewarm has built before a match. A recolour sends the vertices it changed. */
 typedef struct KeptBuffers {
@@ -743,7 +743,7 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
  * @param blend_mode An R_BLEND value.
  * @return The pipeline, or NULL when the device refused it.
  */
-static SDL_GPUGraphicsPipeline *create_pipeline(Sys_GpuBody body, bool depth_test, bool depth_write,
+static SDL_GPUGraphicsPipeline *create_pipeline(MoTechFragmentBody body, bool depth_test, bool depth_write,
                                                 uint32_t cull_mode, uint32_t blend_mode) {
     const SDL_GPUVertexBufferDescription buffer_description = {
         .slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
@@ -821,11 +821,11 @@ static SDL_GPUGraphicsPipeline *create_pipeline(Sys_GpuBody body, bool depth_tes
  * @param sampler_slot The sys_sampler_slot of the draw's sampler.
  * @return The pipeline, or NULL when the state is out of range or the device refused it.
  */
-static SDL_GPUGraphicsPipeline *get_pipeline(Sys_GpuBody body, bool depth_test, bool depth_write, uint32_t cull_mode,
+static SDL_GPUGraphicsPipeline *get_pipeline(MoTechFragmentBody body, bool depth_test, bool depth_write, uint32_t cull_mode,
                                              uint32_t blend_mode, uint32_t sampler_slot) {
     const uint32_t dt = depth_test ? 1u : 0u;
     const uint32_t dw = depth_test && depth_write ? 1u : 0u;
-    const bool unknown_shape = (unsigned)body >= SYS_BODY_COUNT || cull_mode > R_CULL_BACK;
+    const bool unknown_shape = (unsigned)body >= MOTECH_FRAGMENT_BODIES || cull_mode > R_CULL_BACK;
     const bool unknown_use = blend_mode > R_BLEND_SCREEN || sampler_slot >= SYS_PIPELINE_SAMPLERS;
     if (unknown_shape || unknown_use)
         return NULL;
@@ -1097,7 +1097,7 @@ static void release_shaders(void) {
         SDL_ReleaseGPUShader(device, vertex_shader);
         vertex_shader = NULL;
     }
-    for (size_t body = 0; body < SYS_BODY_COUNT; ++body)
+    for (size_t body = 0; body < MOTECH_FRAGMENT_BODIES; ++body)
         if (fragment_shaders[body]) {
             SDL_ReleaseGPUShader(device, fragment_shaders[body]);
             fragment_shaders[body] = NULL;
@@ -1114,19 +1114,19 @@ static bool create_mesh_shaders(void) {
     static const struct {
         const unsigned char *bytes;
         size_t size;
-    } bodies[SYS_BODY_COUNT] = {
-        [SYS_BODY_LIT_PROGRAM] = {triangle_lit_program_frag, sizeof triangle_lit_program_frag},
-        [SYS_BODY_PLAIN] = {triangle_plain_frag, sizeof triangle_plain_frag},
-        [SYS_BODY_PROGRAM] = {triangle_program_frag, sizeof triangle_program_frag},
-        [SYS_BODY_GLYPH] = {triangle_glyph_frag, sizeof triangle_glyph_frag},
-        [SYS_BODY_FXAA] = {triangle_fxaa_frag, sizeof triangle_fxaa_frag},
-        [SYS_BODY_LIT_LOW] = {triangle_lit_low_frag, sizeof triangle_lit_low_frag},
-        [SYS_BODY_LIT_MEDIUM] = {triangle_lit_medium_frag, sizeof triangle_lit_medium_frag},
-        [SYS_BODY_LIT_HIGH] = {triangle_lit_high_frag, sizeof triangle_lit_high_frag},
-        [SYS_BODY_FLAT] = {triangle_flat_frag, sizeof triangle_flat_frag}};
+    } bodies[MOTECH_FRAGMENT_BODIES] = {
+        [MOTECH_FRAGMENT_LIT_COMBINER] = {triangle_lit_program_frag, sizeof triangle_lit_program_frag},
+        [MOTECH_FRAGMENT_PLAIN] = {triangle_plain_frag, sizeof triangle_plain_frag},
+        [MOTECH_FRAGMENT_COMBINER] = {triangle_program_frag, sizeof triangle_program_frag},
+        [MOTECH_FRAGMENT_GLYPH] = {triangle_glyph_frag, sizeof triangle_glyph_frag},
+        [MOTECH_FRAGMENT_SMOOTHING] = {triangle_fxaa_frag, sizeof triangle_fxaa_frag},
+        [MOTECH_FRAGMENT_LIT_1] = {triangle_lit_low_frag, sizeof triangle_lit_low_frag},
+        [MOTECH_FRAGMENT_LIT_4] = {triangle_lit_medium_frag, sizeof triangle_lit_medium_frag},
+        [MOTECH_FRAGMENT_LIT_9] = {triangle_lit_high_frag, sizeof triangle_lit_high_frag},
+        [MOTECH_FRAGMENT_FLAT] = {triangle_flat_frag, sizeof triangle_flat_frag}};
     vertex_shader = create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
     bool shaders_ready = vertex_shader != NULL;
-    for (size_t body = 0; body < SYS_BODY_COUNT; ++body) {
+    for (size_t body = 0; body < MOTECH_FRAGMENT_BODIES; ++body) {
         fragment_shaders[body] =
             create_shader(bodies[body].bytes, bodies[body].size, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
         shaders_ready = shaders_ready && fragment_shaders[body] != NULL;

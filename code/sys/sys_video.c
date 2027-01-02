@@ -18,7 +18,7 @@
 #include "sys_local.h"
 #include "sys_pipeline_states.h"
 #include "sys_prewarm_budget.h"
-#include "sys_prewarm_pace.h"
+#include "motech/gpu_prewarm.h"
 #include "sys_boot_bar.h"
 #include "sys_extract_paint.h"
 #include "sys_video_policy.h"
@@ -1299,7 +1299,7 @@ static uint32_t prewarm_next_count(PrewarmLoop *loop) {
                               : loop->prepared;
     const uint32_t count = loop->first || loop->out_of_time
                                ? 0
-                               : sys_prewarm_batch(SYS_PREWARM_STEP_NS, loop->took_ns, loop->in_frame,
+                               : motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, loop->took_ns, loop->in_frame,
                                                    stop - loop->drawn);
     loop->last = !loop->first && count == 0;
     return count;
@@ -1376,7 +1376,7 @@ static bool prewarm_render(const PrewarmAssets *assets, const PrewarmLoop *loop,
 static bool prewarm_wait_for_image(PrewarmLoop *loop) {
     if (loop->wait_start_ns == 0)
         loop->wait_start_ns = Sys_Nanoseconds();
-    if (sys_prewarm_out_of_time(Sys_Nanoseconds(), loop->wait_start_ns, SYS_PREWARM_WINDOW_NS)) {
+    if (motech_gpu_prewarm_spent(Sys_Nanoseconds(), loop->wait_start_ns, MOTECH_GPU_PREWARM_WINDOW_NS)) {
         Sys_Warn("video: pipeline prewarm stopped, the window or the GPU gave no room for a frame");
         return false;
     }
@@ -1398,7 +1398,7 @@ static void prewarm_count_frame(PrewarmLoop *loop, uint32_t count, uint64_t fram
     loop->resized = false;
     const bool may_stop = loop->drawn >= SYS_PIPELINE_STATES_FIRST && loop->drawn < loop->prepared;
     if (!loop->out_of_time && may_stop &&
-        sys_prewarm_out_of_time(Sys_Nanoseconds(), loop->start_ns, SYS_PREWARM_BUDGET_NS)) {
+        motech_gpu_prewarm_spent(Sys_Nanoseconds(), loop->start_ns, MOTECH_GPU_PREWARM_BUDGET_NS)) {
         loop->out_of_time = true;
         Com_Note("video: pipeline prewarm drew %u of %u states within its time", loop->drawn, loop->prepared);
     }
@@ -1419,7 +1419,7 @@ static void prewarm_follow_window(PrewarmAssets *assets, PrewarmLoop *loop) {
 
 /**
  * Runs the frames of the prewarm. The first clears the target and draws the empty bar. Each later frame carries as many
- * states as fit in a progress step of wall time (sys_prewarm_pace.h) and draws the bar again over the last one (each text
+ * states as fit in a progress step of wall time (motech/gpu_prewarm.h) and draws the bar again over the last one (each text
  * over a black patch, so the old one is covered), with no clear, so a slow device does not clear a full target for every
  * state. The last frame shows the full bar, after the states or when the loop ran out of its time, and the states not
  * drawn are built when first used.

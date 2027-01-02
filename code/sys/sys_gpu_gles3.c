@@ -19,6 +19,7 @@
 #include "renderer/r_draw.h"
 #include "sys_local.h"
 #include "sys_video_show.h"
+#include "motech/gpu_scene.h"
 #include "motech/profiler.h"
 #include "motech/status.h"
 #include "shadow_frag.h"
@@ -336,15 +337,18 @@ static const char *const attributes[] = {"position", "color", "uv", "normal", NU
  * @param program Which one.
  * @return True when made.
  */
-static bool make_mesh_program(SysGles3Program program) {
+static bool make_mesh_program(size_t program) {
     static const char *const images[UNIT_COUNT] = {
         [UNIT_COLOR] = "color_texture",   [UNIT_LIGHTS] = "light_data",
         [UNIT_TILES] = "tile_data",       [UNIT_ATLAS] = "shadow_atlas",
         [UNIT_BAKE_LIGHT] = "bake_light", [UNIT_BAKE_VISIBILITY] = "bake_visibility",
         [UNIT_NORMAL_MAP] = "normal_map", [UNIT_NEXT] = "next_texture",
         [UNIT_NEXT_NORMAL] = "next_normal", [UNIT_SCENE_DEPTH] = "scene_depth"};
+    char head[SYS_GLES3_HEAD_BYTES];
+    if (motech_shader_head(Sys_Gles3Programs(), program, head, sizeof head) != MOTECH_OK)
+        return Sys_VideoFail("write the head of a mesh program");
     const GLuint name = Sys_GlProgram(&(SysGlStage){SYS_GLES3_VERSION, triangle_vert, sizeof triangle_vert},
-                                      &(SysGlStage){Sys_Gles3Head(program), triangle_frag, sizeof triangle_frag}, attributes);
+                                      &(SysGlStage){head, triangle_frag, sizeof triangle_frag}, attributes);
     gl.programs[program] = name;
     if (!name)
         return Sys_VideoFail("compile and link a mesh program");
@@ -371,7 +375,7 @@ static bool es3_open(void) {
     gl.edge_most = SDL_min(SDL_min(texture_edge, buffer_edge), (GLint)Sys_ShowEdge());
     gl.samples_most = samples > 0 ? (uint32_t)samples : 1u;
     for (size_t program = 0; program < SYS_GLES3_PROGRAMS; ++program)
-        if (!make_mesh_program((SysGles3Program)program))
+        if (motech_shader_exists(Sys_Gles3Programs(), program) && !make_mesh_program(program))
             return false;
     gl.shadow_program = Sys_GlProgram(&(SysGlStage){SYS_GLES3_VERSION, shadow_vert, sizeof shadow_vert},
                                       &(SysGlStage){SYS_GLES3_VERSION, shadow_frag, sizeof shadow_frag}, attributes);
@@ -383,7 +387,7 @@ static bool es3_open(void) {
     glUniform1i(glGetUniformLocation(gl.shadow_program, "color_texture"), UNIT_COLOR);
     gl.shadow_solid_program =
         Sys_GlProgram(&(SysGlStage){SYS_GLES3_VERSION, shadow_vert, sizeof shadow_vert},
-                      &(SysGlStage){SYS_GLES3_VERSION "#define RW_KEEPS_ALL 1\n", shadow_frag, sizeof shadow_frag}, attributes);
+                      &(SysGlStage){SYS_GLES3_VERSION SYS_GLES3_KEEPS_ALL, shadow_frag, sizeof shadow_frag}, attributes);
     if (!gl.shadow_solid_program)
         return Sys_VideoFail("compile and link the shadow program of solid casters");
     if (!tie_block(gl.shadow_solid_program, "Tile", BLOCK_TILE))
@@ -1031,24 +1035,16 @@ static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_
 }
 
 /**
- * Resolves the multisampled colour of a set of targets and drops its samples, and drops the depth of the picture, which
- * nothing reads after its last draw. Leaves the scissor test off.
+ * Ends the picture of a set of targets: the MoTech device resolves its samples and drops them and the depth, which nothing reads
+ * after the last draw. Leaves the scissor test off.
  *
- * @param set The targets, which are the bound framebuffer.
+ * @param set The targets.
+ * @return True when the driver took it.
  */
-static void resolve(const GlTargets *set) {
-    glDisable(GL_SCISSOR_TEST);
-    if (set->samples <= 1) {
-        const GLenum depth = GL_DEPTH_ATTACHMENT;
-        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &depth);
-        return;
-    }
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, set->msaa_fbo);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, set->fbo);
-    glBlitFramebuffer(0, 0, set->width, set->height, 0, 0, set->width, set->height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_COPIES, 1);
-    const GLenum discard[2] = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT};
-    glInvalidateFramebuffer(GL_READ_FRAMEBUFFER, 2, discard);
+static bool resolve(const GlTargets *set) {
+    const MoTechGlScene scene = {
+        .drawn = set->samples > 1 ? set->msaa_fbo : set->fbo, .picture = set->fbo, .width = set->width, .height = set->height};
+    return motech_gpu_gl_end_scene(gl.presenter, &scene) == MOTECH_OK || Sys_VideoFail("end the picture");
 }
 
 /**
@@ -1081,8 +1077,8 @@ static bool begin_target(const R_CommandList *commands, size_t from, size_t comp
                          SysGlTextures *textures, size_t *due) {
     const size_t end = from < composite_at ? composite_at : commands->pass_count;
     if (from == composite_at) {
-        if (from > 0)
-            resolve(*target);
+        if (from > 0 && !resolve(*target))
+            return false;
         *target = &gl.full;
     }
     *due = Sys_GpuScenesEnd(commands->passes, from, end, (uint32_t)(*target)->width, (uint32_t)(*target)->height);
@@ -1280,7 +1276,7 @@ static uint32_t es3_samples_most(void) { return gl.samples_most; }
  *
  * @return The mesh programs and the two shadow programs. Every one is made at the opening.
  */
-static uint64_t es3_programs_made(void) { return SYS_GLES3_PROGRAMS + 2; }
+static uint64_t es3_programs_made(void) { return motech_shader_count(Sys_Gles3Programs()) + 2; }
 
 const SysGlVersion sys_gl_version = {.name = "OpenGL ES 3.0",
                                      .needs = "MonkeyWars needs OpenGL ES 3.0. Update the system of this device.",

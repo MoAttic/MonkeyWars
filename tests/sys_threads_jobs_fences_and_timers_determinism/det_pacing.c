@@ -9,7 +9,7 @@
 #include "sys/sys_frame.h"
 #include "sys/sys_live_apply.h"
 #include "sys/sys_perf.h"
-#include "sys/sys_prewarm_pace.h"
+#include "motech/gpu_prewarm.h"
 #include "sys/sys_public.h"
 
 #include <stdint.h>
@@ -198,21 +198,21 @@ static void prewarm_pace(void) {
     static const uint32_t batch[RATES] = {1, 2, 5, 39}; /* 40 ms of states at one state a period */
     for (size_t i = 0; i < RATES; ++i) {
         const uint64_t period = UINT64_C(1000000000) / rates[i];
-        Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, period, 1, 1000) == batch[i],
+        Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, period, 1, 1000) == batch[i],
                    "the batch of a step");
-        Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, period * 8u, 8, 1000) == batch[i],
+        Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, period * 8u, 8, 1000) == batch[i],
                    "the batch follows the time per state");
-        const uint64_t slots_in_budget = SYS_PREWARM_BUDGET_NS / period;
+        const uint64_t slots_in_budget = MOTECH_GPU_PREWARM_BUDGET_NS / period;
         Test_Check(
-            !sys_prewarm_out_of_time(period * slots_in_budget - 1u, 0, SYS_PREWARM_BUDGET_NS),
+            !motech_gpu_prewarm_spent(period * slots_in_budget - 1u, 0, MOTECH_GPU_PREWARM_BUDGET_NS),
             "inside the budget");
-        Test_Check(sys_prewarm_out_of_time(SYS_PREWARM_BUDGET_NS, 0, SYS_PREWARM_BUDGET_NS),
+        Test_Check(motech_gpu_prewarm_spent(MOTECH_GPU_PREWARM_BUDGET_NS, 0, MOTECH_GPU_PREWARM_BUDGET_NS),
                    "the budget ends");
     }
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, 1, 1, 0) == 0, "nothing remains");
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, 0, 1, 9) == 9,
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, 1, 1, 0) == 0, "nothing remains");
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, 0, 1, 9) == 9,
                "no time taken carries the rest");
-    Test_Check(sys_prewarm_batch(SYS_PREWARM_STEP_NS, 1, 0, 9) == 1, "a first frame carries one");
+    Test_Check(motech_gpu_prewarm_batch(MOTECH_GPU_PREWARM_STEP_NS, 1, 0, 9) == 1, "a first frame carries one");
 }
 
 /* Feeds frames until the second closes and returns the statistics of its line, without the memory

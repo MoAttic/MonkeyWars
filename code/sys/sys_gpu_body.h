@@ -1,8 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The fragment body that a draw runs, chosen the same way for every GPU device that holds triangle.frag in more than
- * one size (RW_VARIANT). It names no device. The smallest body that holds what a draw asks for draws it, so no pixel steps a
- * branch that its draw cannot take.
+ * @module What a batch asks of its fragment body. MoTech picks the smallest body that holds it (motech/fragment_body.h), the same
+ * way for every GPU device that builds triangle.frag in more than one size (RW_VARIANT).
  */
 #ifndef SYS_GPU_BODY_H
 #define SYS_GPU_BODY_H
@@ -10,26 +9,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "motech/fragment_body.h"
 #include "renderer/r_lights.h"
 #include "sys_gpu_material.h"
-
-/**
- * The sizes of triangle.frag: the lit program body (lights, their shadows and a combiner program), the plain body, the
- * combiner program body, the glyph body, the edge smoothing body of the composite, the lit bodies (lights and their shadows),
- * one for each count of texels a shadow edge reads, and the flat body. None holds the parts of all the others.
- */
-typedef enum Sys_GpuBody {
-    SYS_BODY_LIT_PROGRAM = 0,
-    SYS_BODY_PLAIN,
-    SYS_BODY_PROGRAM,
-    SYS_BODY_GLYPH,
-    SYS_BODY_FXAA,
-    SYS_BODY_LIT_LOW,
-    SYS_BODY_LIT_MEDIUM,
-    SYS_BODY_LIT_HIGH,
-    SYS_BODY_FLAT,
-    SYS_BODY_COUNT
-} Sys_GpuBody;
 
 /**
  * Tells whether a draw keeps every pixel that it covers, whatever its alpha.
@@ -39,54 +21,47 @@ typedef enum Sys_GpuBody {
 static inline bool Sys_GpuKeepsAll(const Sys_GpuBatchPlan *plan) { return plan->state.alpha_compare == R_ALPHA_COMPARE_NONE; }
 
 /**
- * Tells whether the flat body draws a batch as the plain body would: it modulates, keeps every pixel, and reads one texel by
- * the hardware filter with no fade and no soft edge.
- * @param plan Plan of the batch.
- * @return True when it does.
+ * Names how a combiner mode makes its color.
+ * @param combiner_mode The mode of a draw state, which R_ValidateDrawState took.
+ * @return The color.
  */
-static inline bool Sys_GpuDrawsFlat(const Sys_GpuBatchPlan *plan) {
-    const bool modulates = plan->state.combiner_mode == R_COMBINER_MODULATE;
-    const bool hardware_filtered = plan->three_point <= 0.0f;
-    const bool still = plan->images.share <= 0.0f;
-    const bool hard_edged = plan->state.soft <= 0.0f;
-    const bool plain_surface = modulates && Sys_GpuKeepsAll(plan);
-    const bool plain_texel = hardware_filtered && still;
-    return plain_surface && plain_texel && hard_edged;
+static inline MoTechFragmentColor Sys_GpuColorOf(uint32_t combiner_mode) {
+    switch (combiner_mode) {
+    case R_COMBINER_MODULATE: return MOTECH_FRAGMENT_MODULATES;
+    case R_COMBINER_GLYPH: return MOTECH_FRAGMENT_WRITES;
+    case R_COMBINER_FXAA: return MOTECH_FRAGMENT_SMOOTHS;
+    case R_COMBINER_GUEST: return MOTECH_FRAGMENT_COMBINES;
+    default: return MOTECH_FRAGMENT_BLENDS;
+    }
 }
 
 /**
- * Picks the lit body of a shadow tier.
+ * Counts the texels that a shadow edge reads in a shadow tier.
  * @param lights The lights of the pass.
- * @return The body.
+ * @return 9 on High, 4 on Medium and on Low with soft edges, and 1 otherwise.
  */
-static inline Sys_GpuBody Sys_GpuLitBody(const R_LightSet *lights) {
+static inline uint32_t Sys_GpuShadowTexels(const R_LightSet *lights) {
     if (lights->shadow_quality == R_SHADOW_HIGH)
-        return SYS_BODY_LIT_HIGH;
+        return 9;
     const bool soft_low = lights->shadow_quality == R_SHADOW_LOW && lights->soft;
-    return lights->shadow_quality == R_SHADOW_MEDIUM || soft_low ? SYS_BODY_LIT_MEDIUM : SYS_BODY_LIT_LOW;
+    return lights->shadow_quality == R_SHADOW_MEDIUM || soft_low ? 4 : 1;
 }
 
 /**
- * Picks the smallest fragment body that holds what a draw asks for: the glyph body for a glyph, the edge smoothing body for
- * its composite, the flat body for a draw that Sys_GpuDrawsFlat names, the plain body for any other draw with no combiner
- * program and no lights, the program body for a combiner program with no lights, the lit body of the shadow tier for a draw
- * with lights and no program, and the lit program body for a draw with both.
+ * Picks the smallest fragment body that holds what a draw asks for.
  * @param plan Plan of the batch.
  * @param lights The lights of the pass, or NULL when it is not lit.
  * @return The body.
  */
-static inline Sys_GpuBody Sys_GpuBodyOf(const Sys_GpuBatchPlan *plan, const R_LightSet *lights) {
-    const R_DrawState *state = &plan->state;
-    if (state->combiner_mode == R_COMBINER_GLYPH)
-        return SYS_BODY_GLYPH;
-    if (state->combiner_mode == R_COMBINER_FXAA)
-        return SYS_BODY_FXAA;
-    const bool program = state->combiner_mode > R_COMBINER_DECAL;
-    if (program)
-        return lights ? SYS_BODY_LIT_PROGRAM : SYS_BODY_PROGRAM;
-    if (lights)
-        return Sys_GpuLitBody(lights);
-    return Sys_GpuDrawsFlat(plan) ? SYS_BODY_FLAT : SYS_BODY_PLAIN;
+static inline MoTechFragmentBody Sys_GpuBodyOf(const Sys_GpuBatchPlan *plan, const R_LightSet *lights) {
+    const MoTechFragmentNeeds needs = {.color = Sys_GpuColorOf(plan->state.combiner_mode),
+                                       .shadow_texels = lights ? Sys_GpuShadowTexels(lights) : 0,
+                                       .lit = lights != NULL,
+                                       .drops_pixels = !Sys_GpuKeepsAll(plan),
+                                       .filters = plan->three_point > 0.0f,
+                                       .fades = plan->images.share > 0.0f,
+                                       .soft = plan->state.soft > 0.0f};
+    return motech_fragment_body(&needs);
 }
 
 #endif

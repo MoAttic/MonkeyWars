@@ -1083,18 +1083,27 @@ static Sys_StartupResult packs_stop(StartupInboxCtx *s) {
     return SYS_STARTUP_ENDED;
 }
 
-/* Names the optional packs that hold every file and that the game refused as it mounted them, with the reason of the loader. */
+/* Names the optional packs that hold every file and that the game refused as it mounted them, with the reason of the loader when known. */
 static void packs_mounted(StartupPacks *p) {
     bool refused = false;
     for (size_t i = 0; i < INST_PACKS_COUNT; ++i) {
-        if (i == INST_PACK_RAGE_WARS || p->results[i].state != MOTECH_PACK_READY)
+        const char *id = inst_packs_entry(i)->id;
+        bool taken = i == INST_PACK_RAGE_WARS || p->results[i].state != MOTECH_PACK_READY;
+        for (size_t k = 0; !taken && k < Pack_AdditiveCount(); ++k)
+            taken = !strcmp(Pack_AdditiveAt(k)->id, id);
+        if (taken)
             continue;
-        const char *why = Pack_AdditiveRefusal(inst_packs_entry(i)->id);
-        if (!why)
+        const char *why = Pack_AdditiveRefusal(id);
+        if (why) {
+            (void)fprintf(stderr, "packs: %s was refused as it mounted: %s\n", inst_packs_entry(i)->title, why);
+            inst_packs_refuse(&p->packs, i, why, &p->results[i], p->reasons[i], sizeof p->reasons[i]);
+            refused = true;
             continue;
-        (void)fprintf(stderr, "packs: %s was refused as it mounted: %s\n", inst_packs_entry(i)->title, why);
-        inst_packs_refuse(&p->packs, i, why, &p->results[i], p->reasons[i], sizeof p->reasons[i]);
-        refused = true;
+        }
+        char archive[64];
+        Com_Text(archive, sizeof archive, "packs/%s/%s.rompack", id, id);
+        refused = motech_pack_result_fail(&p->results[i], archive, MOTECH_ERR_FORMAT) == MOTECH_OK || refused;
+        p->results[i].rom_found = true; /* its ROM made this very pack, so it is not what is missing */
     }
     if (!refused)
         return;

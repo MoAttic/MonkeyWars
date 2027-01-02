@@ -1043,23 +1043,29 @@ static bool fit_world(const R_CommandList *commands) {
 }
 
 /**
- * Draws the scene depths of the passes that come next and binds their targets.
+ * Draws the scene depths of the passes that come next and binds their targets. At the composite pass the world is done, so it is
+ * resolved and the rest is drawn over it in the full targets.
  *
  * @param commands The frame, whose arrays are uploaded.
  * @param from The first of the passes.
  * @param composite_at The pass that starts the second targets, the pass count of a list with one set.
- * @param target Their targets.
+ * @param target The targets of the passes before them, changed to their own.
  * @param textures The texture set.
  * @param due Receives the pass before which this is called again.
  * @return True when the targets are bound.
  */
-static bool begin_target(const R_CommandList *commands, size_t from, size_t composite_at, GlTargets *target,
+static bool begin_target(const R_CommandList *commands, size_t from, size_t composite_at, GlTargets **target,
                          SysGlTextures *textures, size_t *due) {
     const size_t end = from < composite_at ? composite_at : commands->pass_count;
-    *due = Sys_GpuScenesEnd(commands->passes, from, end, (uint32_t)target->width, (uint32_t)target->height);
-    if (!draw_scene_depth(commands, from, *due, target, textures))
+    if (from == composite_at) {
+        if (from > 0)
+            resolve(*target);
+        *target = &gl.full;
+    }
+    *due = Sys_GpuScenesEnd(commands->passes, from, end, (uint32_t)(*target)->width, (uint32_t)(*target)->height);
+    if (!draw_scene_depth(commands, from, *due, *target, textures))
         return false;
-    draw_into(target);
+    draw_into(*target);
     return true;
 }
 
@@ -1096,14 +1102,8 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
     size_t due = 0; /* the pass that starts the next target or a scene depth that does not fit in the one before */
     for (size_t p = 0; p < commands->pass_count; ++p) {
         const R_Pass *pass = &commands->passes[p];
-        if (p == composite_at) {
-            /* The world is done: resolve it and draw the rest over it in the full targets. */
-            if (p > 0)
-                resolve(target);
-            target = &gl.full;
-        }
         if (p == due) {
-            if (!begin_target(commands, p, composite_at, target, textures, &due))
+            if (!begin_target(commands, p, composite_at, &target, textures, &due))
                 return false;
             bound = (Bound){.state = SYS_GL_STATE_NONE};
         }

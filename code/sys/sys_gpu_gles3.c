@@ -1043,6 +1043,27 @@ static bool fit_world(const R_CommandList *commands) {
 }
 
 /**
+ * Draws the scene depths of the passes that come next and binds their targets.
+ *
+ * @param commands The frame, whose arrays are uploaded.
+ * @param from The first of the passes.
+ * @param composite_at The pass that starts the second targets, the pass count of a list with one set.
+ * @param target Their targets.
+ * @param textures The texture set.
+ * @param due Receives the pass before which this is called again.
+ * @return True when the targets are bound.
+ */
+static bool begin_target(const R_CommandList *commands, size_t from, size_t composite_at, GlTargets *target,
+                         SysGlTextures *textures, size_t *due) {
+    const size_t end = from < composite_at ? composite_at : commands->pass_count;
+    *due = Sys_GpuScenesEnd(commands->passes, from, end, (uint32_t)target->width, (uint32_t)target->height);
+    if (!draw_scene_depth(commands, from, *due, target, textures))
+        return false;
+    draw_into(target);
+    return true;
+}
+
+/**
  * Draws a frame into the target.
  *
  * @param commands The frame, with at least one pass.
@@ -1082,12 +1103,9 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
             target = &gl.full;
         }
         if (p == due) {
-            const size_t end = p < composite_at ? composite_at : commands->pass_count;
-            due = Sys_GpuScenesEnd(commands->passes, p, end, (uint32_t)target->width, (uint32_t)target->height);
-            if (!draw_scene_depth(commands, p, due, target, textures))
+            if (!begin_target(commands, p, composite_at, target, textures, &due))
                 return false;
             bound = (Bound){.state = SYS_GL_STATE_NONE};
-            draw_into(target);
         }
         R_PassTarget plan;
         R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);

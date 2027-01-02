@@ -13,13 +13,14 @@
 #include "tiny/tiny_scene.h"
 
 /** What a run draws: every frame, the frames before the measure, the size of the picture, the
- * threads that share it and how the scene looks. */
+ * threads that share it, how the scene looks and the processor time that a frame may take. */
 typedef struct TinyRun {
     uint32_t frames, warm;
     uint32_t width, height;
     uint32_t threads;
     bool stages; /* measures the stages, which slows the run a little */
     TinySceneSpec scene;
+    double cpu_budget_ms; /* the most processor time of an average frame, 0 for no budget */
 } TinyRun;
 
 /**

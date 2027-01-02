@@ -324,6 +324,15 @@ static void check_run(void) {
                "every run draws the same pictures");
     Test_Check(first.numbers.frames == 2 && first.numbers.stage_count == 0,
                "the warm frame is not measured");
+    /* Each frame takes 8 ms of the processor, by the made up clock. */
+    TinyRun held = run;
+    held.cpu_budget_ms = 4.2;
+    Test_Check(Tiny_Bench(&held, &host, nullptr, &again) && again.numbers.cpu_budget_ms == 4.2 &&
+                   !again.numbers.within_budget,
+               "a frame over the budget fails it");
+    held.cpu_budget_ms = 8.0;
+    Test_Check(Tiny_Bench(&held, &host, nullptr, &again) && again.numbers.within_budget,
+               "a frame inside the budget passes it");
     const TinyRun flat = {.frames = 2, .warm = 1, .width = 160, .height = 0, .threads = 1};
     Test_Check(!Tiny_Bench(&flat, &host, nullptr, &again), "a picture without a side is refused");
     const TinyRun idle = {.frames = 2, .warm = 1, .width = 160, .height = 90};

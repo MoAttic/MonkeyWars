@@ -17,6 +17,10 @@
 #include "tiny/tiny_bench.h"
 #include "tiny_host.h"
 
+/* The processor time of an average frame that is 60 pictures in a second inside a quarter of a core,
+ * the goal at 1920 by 1080 on the Tiny target. */
+static constexpr double CPU_BUDGET_MS = 4.2;
+
 /** The options of the program. */
 typedef struct Options {
     TinyRun run;
@@ -116,7 +120,8 @@ int main(int argc, char **argv) {
                                .height = 1080,
                                .threads = Soft_PoolCores(),
                                .scene = {.texture_filter = R_TEXFILTER_HARDWARE,
-                                         .fog_level = R_FOG_LEVEL_LINEAR}}};
+                                         .fog_level = R_FOG_LEVEL_LINEAR},
+                               .cpu_budget_ms = CPU_BUDGET_MS}};
     bool read = argc % 2 == 1;
     for (int i = 1; read && i < argc; i += 2)
         read = read_option(&options, argv[i], argv[i + 1]);

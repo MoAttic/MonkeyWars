@@ -69,7 +69,8 @@ bool Tiny_Bench(const TinyRun *run, const MoTechTinyHost *host, const MoTechTiny
                                     .warm = run->warm,
                                     .width = run->width,
                                     .height = run->height,
-                                    .stage_count = run->stages ? SOFT_STAGES : 0};
+                                    .stage_count = run->stages ? SOFT_STAGES : 0,
+                                    .cpu_budget_ms = run->cpu_budget_ms};
     const MoTechTinyScene scene = {.self = &drawing,
                                    .draw = draw_frame,
                                    .triangles = count_triangles,

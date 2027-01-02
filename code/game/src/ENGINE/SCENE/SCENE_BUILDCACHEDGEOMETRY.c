@@ -29,6 +29,7 @@
 #include "COMMON/ACTOR_DEFINITION.H"
 #include "CAMERA/CAMERA_VIEW.H"
 #include "PORT/GAME_FAIL.H"
+#include "game/g_world.h"
 #include "level/level_draw.h"
 #include "renderer/r_level_light.h"
 #include "renderer/r_world.h"
@@ -154,10 +155,11 @@ void Scene_RequestVisibleGridSections(Shared_World *world)
     clip_spans((f32 *)(void *)xLow->data, (f32 *)(void *)xHigh->data, volume.min.x, volume.max.x, xCount, &firstX, &lastX);
     clip_spans((f32 *)(void *)zLow->data, (f32 *)(void *)zHigh->data, volume.min.z, volume.max.z, zCount, &firstZ, &lastZ);
     load_visibility_region(world, viewers, xCount, zCount);
-    for (s32 z = firstZ; z <= lastZ && count < WORLD_SECTORS_MAX; z++) {
-        for (s32 x = firstX; x <= lastX && count < WORLD_SECTORS_MAX; x++) {
+    for (s32 z = firstZ; z <= lastZ; z++) {
+        for (s32 x = firstX; x <= lastX; x++) {
             const s32 slot = x + z * xCount;
-            if (slot >= 0 && cell_is_wanted(&cells[slot], &volume) && load_sector(world, &world->sectors[count], &cells[slot], x, z, slot)) {
+            if (slot >= 0 && cell_is_wanted(&cells[slot], &volume) &&
+                load_sector(world, G_WorldSectorAt(world, count), &cells[slot], x, z, slot)) {
                 count++;
             }
         }
@@ -760,7 +762,7 @@ static void draw_sector_statics(Shared_World *scene, const WorldSector *sector, 
             continue;
         }
         if ((u32)statics[i].flags & 0x20U) {
-            Scene_KeepDrawable(scene, &statics[i]);
+            G_WorldAddDrawable(scene, &statics[i]);
         } else {
             Simple_DrawCachedModel(&statics[i]);
         }

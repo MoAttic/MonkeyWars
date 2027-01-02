@@ -25,6 +25,7 @@
 #include "ENGINE/LIGHTING/LIGHTING.H"
 #include "COMMON/GAMEPLAY_REACTIONS.H"
 #include "COMMON/GAME_SESSION.H"
+#include "game/g_world.h"
 
 extern void Link_DispatchTriggerExit(RecGobjinstSampleBoneTranslation *trigger);
 
@@ -263,8 +264,8 @@ static void list_by_use(Shared_World *world, LevelActor *object) {
     if (InstHdr_CanActorReceiveInteraction(object) != 0 && world->interactiveCount != 512) {
         world->interactive[world->interactiveCount++] = object;
     }
-    if (InstHdr_HasEnabledMotionHooks(object) != 0 && world->moverCount != 128) {
-        world->movers[world->moverCount++] = object;
+    if (InstHdr_HasEnabledMotionHooks(object) != 0) {
+        G_WorldAddMover(world, object);
     }
     if (world->registeredCount < WORLD_REGISTERED_MAX) {
         world->registered[world->registeredCount++] = object;

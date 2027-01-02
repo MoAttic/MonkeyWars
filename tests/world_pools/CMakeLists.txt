@@ -37,6 +37,23 @@ endforeach()
 # The first two run the real game library over the real world record.
 target_link_libraries(test_scene_actor_pool PRIVATE rw_engine)
 target_link_libraries(test_linked_effect PRIVATE rw_engine)
+# The lists of a large scene, over the real game library. The pack around them and the heap are wrapped at link time, and only
+# GNU compatible ELF linkers can wrap a symbol.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_executable(test_world_lists test_world_lists.c)
+    rw_warnings(test_world_lists)
+    target_include_directories(test_world_lists PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+    target_compile_definitions(test_world_lists PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
+    target_compile_options(test_world_lists PRIVATE -w -Werror=incompatible-pointer-types -UNDEBUG
+        -idirafter "${PROJECT_SOURCE_DIR}/code/game/include")
+    target_link_libraries(test_world_lists PRIVATE rw_engine m)
+    foreach(seam malloc calloc realloc free GetPackSection LocatePackSection Cache_RequestResource Cache_UnlockResource
+            Gobjinst_RotatePoseMatrixBuffers InstHdr_CanActorReceiveInteraction InstHdr_HasEnabledMotionHooks)
+        target_link_options(test_world_lists PRIVATE "LINKER:--wrap=${seam}")
+    endforeach()
+    add_test(NAME world_pools_world_lists COMMAND test_world_lists)
+    set_tests_properties(world_pools_world_lists PROPERTIES LABELS unit TIMEOUT 10)
+endif()
 # The authored frame unit reads the frame loop header, which names engine and renderer types.
 target_link_libraries(test_item_menu PRIVATE motech_core motech_render)
 # These two units read the level sections, whose headers come with the pack library.

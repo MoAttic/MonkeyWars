@@ -135,7 +135,7 @@ void World_Reset(const Run *run) {
         s_worldSectors[i].resource = (void *)&s_sectors[i].pack;
         s_worldSectors[i].bounds = s_sectors[i].bounds;
     }
-    memcpy(g_world.sectors, s_worldSectors, sizeof s_worldSectors);
+    g_world.sectors = s_worldSectors;
     g_world.sectorCount = SECTORS;
     g_world.modelSections = &s_modelSections;
 

@@ -8,6 +8,7 @@ set(lists "${game}/ENGINE/CACHE/LIST/LIST.c")
 set(scene "${game}/OVLGAME/SCENE")
 
 set(visibility_units "${scene}/SCENE_UNPACKVISIBILITYGEOMETRY.c" "${scene}/SCENE_UPDATEPENDINGOBJECTS.c"
+    "${PROJECT_SOURCE_DIR}/code/game/g_world.c"
     "${pack_reader}" "${lists}")
 set(collision_units "${scene}/SCENE_BUILDCOLLISIONGEOMETRY.c" "${pack_reader}")
 set(relocation_units "${scene}/SCENE_RELOCATEPARTICLEEFFECTDATA.c" "${pack_reader}" "${lists}")

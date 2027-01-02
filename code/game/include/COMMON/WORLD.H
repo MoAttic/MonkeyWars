@@ -27,8 +27,8 @@ typedef struct WorldSector {
     void *bounds;
     u16 ids[2];
 } WorldSector;
-/* The actors that step and the loaded cells of the level: a whole arena, since no view thins them. */
-enum { WORLD_REGISTERED_MAX = 512, WORLD_SECTORS_MAX = 512 };
+/* The actors that step: a whole arena, since no view thins them. */
+enum { WORLD_REGISTERED_MAX = 512 };
 /* The one world record (g_world). Every reader names its field: no view struct, no byte offset. */
 typedef struct Shared_World {
     s32 mode;
@@ -83,7 +83,8 @@ typedef struct Shared_World {
     void *interactive[512];
     s32 interactiveCount;
     s32 moverCount;
-    void *movers[128];
+    s32 moverCapacity;
+    void **movers; /* what a sweep can hit, grown by G_WorldAddMover */
     void *queued[64];
     s32 queuedCount;
     s32 registeredCount;
@@ -101,7 +102,7 @@ typedef struct Shared_World {
     s32 model64DCount;
     s32 drawableCount;
     s32 drawableCapacity;
-    void **drawables; /* what the pass after the opaque ones draws, grown by Scene_KeepDrawable */
+    void **drawables; /* what the pass after the opaque ones draws, grown by G_WorldAddDrawable */
     s32 recordCount;
     s32 alternateRecordCount;
     void *recordIndex;
@@ -112,7 +113,8 @@ typedef struct Shared_World {
     struct CActiveLink linkPool[48];
     s32 sectorEntryCount; /* Link_SumWorldSectionCounts */
     s32 sectorCount;
-    WorldSector sectors[WORLD_SECTORS_MAX];
+    s32 sectorCapacity;
+    WorldSector *sectors; /* the loaded cells of the level, grown by G_WorldSectorAt */
     SlotPool batchSlotPool;
     EffectSlotPool system11778;
     struct CAnimPool effectPool[1];
@@ -156,8 +158,6 @@ typedef struct Shared_World {
     void *list; /* 0x1B620 */
 } Shared_World;
 extern Shared_World g_world;
-/* Keeps an instance for the pass after the opaque ones, however many a view sees. */
-void Scene_KeepDrawable(Shared_World *scene, void *instance);
 #if defined(__has_include)
 #endif
 #endif

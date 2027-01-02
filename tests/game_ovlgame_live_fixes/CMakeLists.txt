@@ -4,6 +4,7 @@ set(game "${PROJECT_SOURCE_DIR}/code/game/src")
 set(units
     "${game}/OVLGAME/CONTROLLER/CONTROLLER.c"
     "${game}/OVLGAME/SCENE/SCENE_UNPACKVISIBILITYGEOMETRY.c"
+    "${PROJECT_SOURCE_DIR}/code/game/g_world.c"
     "${game}/ENGINE/GRAPHU64/GRAPHU64_BUILDLOOKATMATRIX.c")
 set_source_files_properties(${units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"

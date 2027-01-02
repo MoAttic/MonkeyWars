@@ -12,6 +12,7 @@
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
 #include "assets/pack_model.h"
+#include "game/g_world.h"
 #include "test_check.h"
 
 #define WRAPS(symbol) __asm__("__wrap_" #symbol)
@@ -21,7 +22,7 @@ extern void CPolyCollision_TraceWorldElements(ActorMotion *ray);
 extern void InstCol_ProcessEntityContacts(ActorMotion *self);
 extern void CPlane_ResetContact(ActorMotion *motion);
 
-enum { PROPS = 1500, ACTORS = sizeof g_world.movers / sizeof g_world.movers[0], FAR = 100000 };
+enum { PROPS = 1500, ACTORS = 1500, FAR = 100000 };
 
 static struct {
     s32 size, count;
@@ -99,7 +100,7 @@ static void check_props(void) {
         prop->max = (CVector3){x + 1.0f, 500.0f, 500.0f};
     }
     s_section.count = PROPS;
-    g_world.sectors[0] = sector;
+    g_world.sectors = &sector;
     g_world.sectorCount = 1;
     ActorMotion motion = start_sweep(nullptr);
     CPolyCollision_TraceWorldElements(&motion);
@@ -114,9 +115,8 @@ static void check_actors(void) {
         const float x = place_of(i, ACTORS);
         s_actors[i].definition = (void *)definition;
         s_actors[i].bounds = (Box){.min = {x - 5.0f, -50.0f, -50.0f}, .max = {x + 5.0f, 50.0f, 50.0f}};
-        g_world.movers[i] = &s_actors[i];
+        G_WorldAddMover(&g_world, &s_actors[i]);
     }
-    g_world.moverCount = ACTORS;
     g_gameSettings.local = 1;
     ActorMotion motion = start_sweep(&owner);
     InstCol_ProcessEntityContacts(&motion);

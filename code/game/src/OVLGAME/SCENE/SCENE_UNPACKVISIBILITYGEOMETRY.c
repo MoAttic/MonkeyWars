@@ -2,6 +2,7 @@
 #include <math.h>
 #include "COMMON/WORLD.H"
 #include "SCENE/LEVEL_SECTIONS.H"
+#include "game/g_world.h"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHARED_WORLDFUNC.H"
 #include "COMMON/STATERECAT34.H"
@@ -89,6 +90,7 @@ void Scene_FreeSceneResources(Shared_World *sceneToFree) {
         *handles[i] = NULL;
     }
     Scene_ReleaseCachedGeometry(sceneToFree);
+    G_WorldFreeLists(sceneToFree);
     /* Clear cached polygon pointers before freeing level collision geometry. */
     g_regionCachedEdgePolygon = NULL;
     g_regionCachedNormalPolygon = NULL;

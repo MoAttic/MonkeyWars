@@ -328,7 +328,9 @@ static void test_volume_query(void) {
 
     static WorldSectorExtent extent = {-10.0f, -10.0f, 10.0f, 10.0f};
     static WorldSectorModel model;
+    static WorldSector sectors[2];
     model.pack = sections;
+    g_world.sectors = sectors;
     g_world.sectorEntryCount = 0;
     Test_Check(Lighting_QueryLightVolumes(&bounds, NULL, out, &count, &wanted) == 0 && count == 0, "no sector");
     for (int i = 0; i < 2; ++i) {

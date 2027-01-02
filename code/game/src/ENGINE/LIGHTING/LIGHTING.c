@@ -370,23 +370,19 @@ static s32 gather_sector_hits(VolumeHits *hits, const Bounds *query, const World
    duplicates across sectors dropped by their summed signature words). Writes their number to
    outCount and returns 1 when any accepted box has flagBA set. */
 s32 Lighting_QueryWorldLightVolumes(Bounds *box, void **out, s32 *outCount) {
-    /* A query may intersect every world sector; accepted volumes are capped at 64. */
-    WorldSector *sectors[WORLD_SECTORS_MAX];
-    s32 matches = 0;
+    s32 dedupe = 0; /* only the first sector has none before it */
     VolumeHits hits = {.out = out};
-    Shared_World *world = &g_world;
-    for (s32 i = 0; i < world->sectorEntryCount; i++) {
-        WorldSector *sector = &world->sectors[i];
+    for (s32 i = 0; i < g_world.sectorEntryCount; i++) {
+        const WorldSector *sector = &g_world.sectors[i];
         const WorldSectorExtent *extent = ((WorldSectorExtent *)(sector->bounds));
-        if (span_overlaps(box->minX, box->maxX, extent->minX, extent->maxX) &&
-            span_overlaps(box->minZ, box->maxZ, extent->minZ, extent->maxZ)) {
-            sectors[matches++] = sector;
+        if (!span_overlaps(box->minX, box->maxX, extent->minX, extent->maxX) ||
+            !span_overlaps(box->minZ, box->maxZ, extent->minZ, extent->maxZ)) {
+            continue;
         }
-    }
-    for (s32 i = 0; i < matches; i++) {
-        if (gather_sector_hits(&hits, box, sectors[i], i != 0)) {
+        if (gather_sector_hits(&hits, box, sector, dedupe)) {
             break;
         }
+        dedupe = 1;
     }
     *outCount = hits.count;
     return hits.flag;

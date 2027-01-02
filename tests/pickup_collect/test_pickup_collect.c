@@ -306,7 +306,8 @@ static void check_ammo_in_play(void)
     pack.item.state = 3;
     launcher.spec.ammo.store = PACK_AMMO_EXPLOSIVES;
     lying_pack = WEAPON_COUNT + 43;
-    g_world.sectors[0].resource = &node;
+    static WorldSector sector = {.resource = &node};
+    g_world.sectors = &sector;
     g_world.sectorCount = 1;
     models.ids[1] = (u16)g_pickupPowerupDefinitions[0].head.id;
     g_world.modelIds = &models;

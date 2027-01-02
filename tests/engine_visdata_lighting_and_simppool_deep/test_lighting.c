@@ -28,7 +28,9 @@ extern s32 Lighting_QueryLightVolumes(void *bounds, void *table, void **out, s32
 extern s8 g_lightAnimationOffsetTable[];
 extern int g_vertexLightingMode;
 
-Shared_World g_world;
+enum { CELLS = 2000 };
+static WorldSector s_cells[CELLS];
+Shared_World g_world = {.sectors = s_cells};
 f32 Link_GetLightAnimationOffset(void *volume) {
     (void)volume;
     return 0.0f;
@@ -325,13 +327,17 @@ static void world_query(void) {
     CHECK(Lighting_QueryWorldLightVolumes(&box, out, &count) == 0 && count == 64);
     CHECK(out[64] == &count);
 
-    g_world.sectorEntryCount = 128;
-    for (int i = 0; i < 128; i++) {
+    g_world.sectorEntryCount = CELLS;
+    for (int i = 0; i < CELLS; i++) {
         g_world.sectors[i].resource = &a.model;
         g_world.sectors[i].bounds = &a.extent;
     }
     sector_build(&a, 0, 1, 7);
     CHECK(Lighting_QueryWorldLightVolumes(&box, out, &count) == 0 && count == 1);
+    /* Only the last cell holds a light of its own. */
+    sector_build(&b, CELLS - 1, 1, 9);
+    CHECK(Lighting_QueryWorldLightVolumes(&box, out, &count) == 0 && count == 2);
+    CHECK(out[1] == &b.list->volumes[0]);
     g_world.sectorEntryCount = 0;
 }
 

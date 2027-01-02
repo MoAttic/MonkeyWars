@@ -7,6 +7,7 @@
 #include "COMMON/OBJB.H"
 #include "COMMON/PARTICLE_LIGHTING.H"
 #include "COMMON/WORLD.H"
+#include "game/g_world.h"
 #include "hostile_pack.h"
 
 #include <limits.h>
@@ -308,6 +309,23 @@ static void selections(void) {
     Test_Check(sounds == 1, "mode two sounds");
 }
 
+/* A level leaves no list of its scene behind, and a second release finds none. */
+static void releases_lists(void) {
+    static LevelActor actor;
+    g_gameSession.players->count = 0;
+    G_WorldAddMover(&world, &actor);
+    G_WorldAddDrawable(&world, &actor);
+    *G_WorldSectorAt(&world, 0) = (WorldSector){.resource = &actor};
+    world.sectorCount = world.sectorEntryCount = 1;
+    for (int i = 0; i < 2; i++) {
+        Scene_FreeSceneResources(&world);
+        Test_Check(world.movers == NULL && world.drawables == NULL && world.sectors == NULL, "no list is left");
+        Test_Check(world.moverCapacity == 0 && world.drawableCapacity == 0 && world.sectorCapacity == 0, "no room is left");
+        Test_Check(world.moverCount == 0 && world.drawableCount == 0, "no mover and no drawable is counted");
+        Test_Check(world.sectorCount == 0 && world.sectorEntryCount == 0, "no sector is counted");
+    }
+}
+
 static void releases_twice(void) {
     static GameplayCamera cameras[4];
     static int player;
@@ -351,6 +369,7 @@ int main(void) {
     lights();
     selections();
     releases_twice();
+    releases_lists();
     free(bound);
     (void)puts("visibility: ok");
     return 0;

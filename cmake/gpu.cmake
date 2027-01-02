@@ -18,7 +18,7 @@ endif()
 set(RAGE_SOFT_SOURCES "${PROJECT_SOURCE_DIR}/code/soft/soft_image.c" "${PROJECT_SOURCE_DIR}/code/soft/soft_pool.c"
     "${PROJECT_SOURCE_DIR}/code/soft/soft_raster.c" "${PROJECT_SOURCE_DIR}/code/soft/soft_setup.c"
     "${PROJECT_SOURCE_DIR}/code/soft/soft_shade.c" "${PROJECT_SOURCE_DIR}/code/soft/soft_light.c"
-    "${PROJECT_SOURCE_DIR}/code/soft/soft_shadow.c" "${PROJECT_SOURCE_DIR}/code/soft/soft_view.c")
+    "${PROJECT_SOURCE_DIR}/code/soft/soft_shadow.c" "${PROJECT_SOURCE_DIR}/code/soft/soft_keep.c" "${PROJECT_SOURCE_DIR}/code/soft/soft_view.c")
 if(RAGE_GPU STREQUAL "gles2")
     find_library(RAGE_GLESV2 GLESv2 REQUIRED)
 endif()

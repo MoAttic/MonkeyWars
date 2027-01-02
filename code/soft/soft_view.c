@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "renderer/r_present.h"
+#include "soft/soft_keep.h"
 #include "soft/soft_light.h"
 #include "soft/soft_raster.h"
 #include "soft/soft_setup.h"
@@ -37,10 +38,11 @@ static const SoftImage white = {
 /** One step of a sheet: a clear, or the triangles of a batch. */
 typedef struct Layer {
     Paint paint;
-    size_t first, count;             /* its triangles */
-    uint32_t top, bottom;            /* the rows they reach */
-    float farthest;                  /* the largest depth of a corner */
-    size_t place;                    /* in the list */
+    Paint kept;           /* of its triangles whose light is kept, as soft_raster.c draws them */
+    size_t first, count;  /* its triangles */
+    uint32_t top, bottom; /* the rows they reach */
+    float farthest;       /* the largest depth of a corner */
+    size_t place;         /* in the list */
     bool clears_color, clears_depth; /* neither for a batch */
     uint32_t clear_color;
     float clear_depth;
@@ -83,7 +85,11 @@ struct SoftView {
     Lighting *lightings; /* of the lit batches */
     size_t lighting_count, lighting_room;
     SoftShadows shadows;
-    size_t drawn; /* triangles of all sheets */
+    SoftKeep keep;
+    bool keeps;     /* the walls of the batch that is added may be kept */
+    uint64_t walls; /* what Soft_KeepBatch gave for it */
+    float focal;    /* the pixels that a length of one takes at a distance of one, for its pass */
+    size_t drawn;   /* triangles of all sheets */
     Layer *layers;
     size_t layer_count, layer_room;
     StageTimer timer;
@@ -200,6 +206,7 @@ void Soft_ViewDestroy(SoftView *view) {
     free(view->faces);
     free(view->lightings);
     Soft_ShadowsFree(&view->shadows);
+    Soft_KeepFree(&view->keep);
     free(view->layers);
     free(view);
 }
@@ -522,6 +529,89 @@ static void mark_lights(SoftView *view, const Layer *layer, const Point corner[C
             face->lights[turn / LIGHTS_A_WORD] |= 1u << turn % LIGHTS_A_WORD;
 }
 
+/** True for a batch of baked walls whose lit picture soft_raster.c can draw as a texture. */
+static bool can_keep(const Paint *paint, const LitBlock *block) {
+    const bool wall = block->level[0] > 0.5f && block->level[3] < 1.5f;
+    const bool still = paint->share <= 0.0f && block->own_diffuse[3] < 0.5f;
+    const bool mixed = paint->smooth && !paint->three_point;
+    const bool solid = paint->depth_write && paint->state.blend_mode == R_BLEND_NONE;
+    if (!wall || !still || !mixed)
+        return false;
+    return solid && paint->state.alpha_compare == R_ALPHA_COMPARE_NONE && plain_fog(paint);
+}
+
+/** The state that draws a kept image: a texture under the fog, with its light in it. */
+static Paint kept_paint(const Paint *from) {
+    Paint paint = *from;
+    paint.state.combiner_mode = R_COMBINER_MODULATE;
+    paint.state.tint_amount = 0.0f;
+    paint.state.sampler.wrap_u = paint.state.sampler.wrap_v = R_WRAP_CLAMP;
+    paint.shift[0] = paint.shift[1] = 1.0f;
+    paint.brightness = 1.0f;
+    paint.lighting = 0;
+    paint.reads_alpha = false;
+    paint.cut = 0;
+    paint.plain = true;
+    return paint;
+}
+
+/** Readies a batch of lit walls for the surfaces that are kept. */
+static void keep_batch(SoftView *view, Layer *layer, const R_Pass *pass) {
+    view->keeps = false;
+    if (layer->paint.lighting == 0)
+        return;
+    const Lighting *lighting = &view->lightings[layer->paint.lighting - 1u];
+    if (!can_keep(&layer->paint, &lighting->block))
+        return;
+    const float *m = pass->projection.matrix;
+    view->focal = layer->paint.half_height * sqrtf(m[1] * m[1] + m[5] * m[5] + m[9] * m[9]);
+    view->walls = Soft_KeepBatch(&layer->paint, lighting);
+    view->keeps = view->focal > 0.0f;
+    layer->kept = kept_paint(&layer->paint);
+}
+
+/** True when nothing but the still lights of the level reaches a triangle: no shot and no shadow.
+ */
+static bool lies_still(const SoftView *view, const Lighting *lighting, const LitTriangle *face) {
+    const R_LightSet *set = lighting->set;
+    for (size_t word = 0; word < LIGHT_WORDS; word++)
+        for (uint32_t left = face->lights[word]; left != 0; left &= left - 1u) {
+            const size_t light =
+                (size_t)
+                    lighting->block.reaching[word * LIGHTS_A_WORD + (uint32_t)__builtin_ctz(left)];
+            if (light >= set->rig_count)
+                return false;
+            if (motech_light_row_shades(&set->lights[light], set->tiles, (uint32_t)set->tile_count,
+                                        &view->taker.box))
+                return false;
+        }
+    return true;
+}
+
+/** Gives a wall triangle its kept image in place of its texture and its light. Returns the image,
+ * or nullptr when it is lit like any other. */
+static const SoftImage *keep_triangle(SoftView *view, const Layer *layer, const LitTriangle *face,
+                                      const Point corner[CORNERS], Point moved[CORNERS]) {
+    const Lighting *lighting = &view->lightings[layer->paint.lighting - 1u];
+    if (!view->keeps || !lies_still(view, lighting, face))
+        return nullptr;
+    const KeepAsk ask = {.paint = &layer->paint,
+                         .lighting = lighting,
+                         .face = face,
+                         .corner = corner,
+                         .focal = view->focal,
+                         .batch = view->walls};
+    KeptPlace place;
+    if (!Soft_KeepFind(&view->keep, &ask, &place))
+        return nullptr;
+    for (size_t i = 0; i < CORNERS; i++) {
+        memcpy(moved[i].uv, place.uv[i], sizeof moved[i].uv);
+        for (size_t c = 0; c < CHANNELS; c++)
+            moved[i].color[c] = 1.0f;
+    }
+    return place.image;
+}
+
 /** Adds a triangle of the screen to a layer. face is that of a lit one, else nullptr. */
 static void add_screen(SoftView *view, Layer *layer, const Corner *const corner[CORNERS], bool gray,
                        const LitTriangle *face) {
@@ -543,29 +633,42 @@ static void add_screen(SoftView *view, Layer *layer, const Corner *const corner[
     layer->bottom = out->bottom > layer->bottom ? out->bottom : layer->bottom;
 }
 
+/** True when a triangle shows at least a part. Cuts its corners and puts them on the screen. */
+static size_t screen_corners(const Layer *layer, Point left[CUT_CORNERS],
+                             Corner screen[CUT_CORNERS]) {
+    const size_t count = Soft_CutTriangle(left);
+    for (size_t i = 0; i < count; i++)
+        if (!Soft_ToScreen(&layer->paint, &left[i], &screen[i]))
+            return 0;
+    return count;
+}
+
 /** Adds a triangle of moved points to a layer. */
 static void add_triangle(SoftView *view, Layer *layer, const Point corner[CORNERS]) {
     stage_start(&view->timer, TRIANGLES_A_MEASURE);
     Corner screen[CUT_CORNERS];
     Point left[CUT_CORNERS];
     memcpy(left, corner, CORNERS * sizeof *left);
-    size_t count = Soft_CutTriangle(left);
-    for (size_t i = 0; i < count; i++)
-        if (!Soft_ToScreen(&layer->paint, &left[i], &screen[i]))
-            count = 0;
+    size_t count = screen_corners(layer, left, screen);
     stage_end(&view->timer, SOFT_STAGE_CLIP);
-    if (count > 0) {
-        const bool gray = is_gray(corner);
-        const bool lit = layer->paint.lighting != 0;
-        LitTriangle face = {0};
-        if (lit) {
-            face = face_of(corner);
-            mark_lights(view, layer, corner, &face);
-        }
-        for (size_t i = 2; i < count; i++)
-            add_screen(view, layer,
-                       (const Corner *[CORNERS]){&screen[0], &screen[i - 1u], &screen[i]}, gray,
-                       lit ? &face : nullptr);
+    const bool lit = layer->paint.lighting != 0;
+    LitTriangle face = {0};
+    const SoftImage *kept = nullptr;
+    if (lit && count > 0) {
+        face = face_of(corner);
+        mark_lights(view, layer, corner, &face);
+        memcpy(left, corner, CORNERS * sizeof *left);
+        kept = keep_triangle(view, layer, &face, corner, left);
+        if (kept != nullptr) /* its corners have other coordinates now */
+            count = screen_corners(layer, left, screen);
+    }
+    const bool gray = kept != nullptr || is_gray(corner);
+    for (size_t i = 2; i < count; i++) {
+        const size_t before = view->triangle_count;
+        add_screen(view, layer, (const Corner *[CORNERS]){&screen[0], &screen[i - 1u], &screen[i]},
+                   gray, lit ? &face : nullptr);
+        if (view->triangle_count > before)
+            view->triangles[before].kept = kept;
     }
     stage_end(&view->timer, SOFT_STAGE_SETUP);
 }
@@ -600,6 +703,7 @@ static bool add_batch(SoftView *view, const Paint *paint, const R_Pass *pass,
         return false;
     layer->solid = layer->paint.state.blend_mode == R_BLEND_NONE && layer->paint.depth_write;
     layer->screen = !layer->paint.depth_test;
+    keep_batch(view, layer, pass);
     view->timer.screen = layer->screen;
     const uint32_t *index = pass->mesh.indices + batch->first_index;
     const Point *points = view->points;
@@ -657,8 +761,9 @@ static void sort_run(SoftView *view, size_t start, size_t end) {
     if (!lit && end - start < 2u)
         return;
     for (size_t i = start; i < end; i++) {
-        view->layers[i].paint.sorted = true;
-        view->layers[i].paint.found = lit && keeps_all(&view->layers[i]);
+        Layer *layer = &view->layers[i];
+        layer->paint.sorted = layer->kept.sorted = true;
+        layer->paint.found = layer->kept.found = lit && keeps_all(layer);
     }
     qsort(&view->layers[start], end - start, sizeof *view->layers, nearest_first);
     if (lit)
@@ -743,7 +848,9 @@ static void draw_band(void *context, uint32_t part) {
         const Triangle *triangles = view->triangles + layer->first;
         for (size_t t = 0; t < layer->count; t++)
             if (triangles[t].top < last && triangles[t].bottom > first)
-                Soft_RasterTriangle(&canvas, &layer->paint, &triangles[t], first, last, &timer);
+                Soft_RasterTriangle(&canvas,
+                                    triangles[t].kept != nullptr ? &layer->kept : &layer->paint,
+                                    &triangles[t], first, last, &timer);
     }
     view->band_timers[part] = timer;
     atomic_store(&scratch->taken, false);
@@ -769,6 +876,9 @@ static bool draw_sheet(SoftView *view, const Sheet *sheet, size_t from, size_t e
         if (!add_pass(view, i))
             return false;
     sort_layers(view);
+    stage_start(&view->timer, 1);
+    Soft_KeepMake(&view->keep, view->lightings, &view->workers, view->frame->alone);
+    stage_end(&view->timer, SOFT_STAGE_KEEP);
     if (view->frame->alone)
         for (uint32_t band = 0; band < sheet->bands; band++)
             draw_band(view, band);
@@ -824,6 +934,7 @@ const char *Soft_ViewDraw(SoftView *view, const SoftFrame *frame) {
     view->drawn = 0;
     view->stages = (SoftStages){0};
     view->timer.stages = (SoftStages){0};
+    Soft_KeepFrame(&view->keep, (size_t)view->full.width * view->full.height);
     if (!draw_shadows(view))
         return view->refusal;
     if (frame->list->world_width != 0 && !draw_world(view, &from))

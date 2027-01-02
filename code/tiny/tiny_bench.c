@@ -222,9 +222,9 @@ bool Tiny_Bench(const TinyRun *run, const TinyHost *host, const TinySink *sink, 
 
 /** Prints the line of the stages. */
 static bool report_stages(FILE *stream, const TinyNumbers *numbers) {
-    static const char *const names[SOFT_STAGES] = {"shadow", "clear", "transform", "clip",
-                                                   "setup",  "depth", "sample",    "shade",
-                                                   "fog",    "blend", "hud"};
+    static const char *const names[SOFT_STAGES] = {"shadow", "keep",  "clear", "transform",
+                                                   "clip",   "setup", "depth", "sample",
+                                                   "shade",  "fog",   "blend", "hud"};
     bool written = fprintf(stream, "stages_ms:") > 0;
     for (size_t i = 0; i < SOFT_STAGES; i++)
         written = fprintf(stream, " %s=%.3f", names[i], numbers->stage_ms[i]) > 0 && written;

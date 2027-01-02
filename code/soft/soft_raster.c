@@ -8,7 +8,7 @@
 
 /* The plain states in whole numbers. The colors of a chunk are two vectors: red and blue in one,
  * green and alpha in the other, each channel with room for eight bits above it. Perspective is
- * exact at both ends of a chunk. */
+ * exact at both ends of a chunk, and the texture of a surface that leans has it at every pixel. */
 
 /** One whole in the fixed point of a color factor. */
 enum { WHOLE = 256 };
@@ -129,13 +129,14 @@ SOFT_INLINED uint32_t texel_of(const SoftLevel *image, uint32_t at) {
     return texel;
 }
 
-/** A texel number inside an image side. */
-SOFT_INLINED uint32_t wrap_texel(int32_t at, uint32_t side, bool clamped) {
+/** The numbers of texels inside an image side: held at its ends, or repeated by a mask. */
+SOFT_INLINED Words wrap_texels(Signs at, uint32_t side, bool clamped) {
+    const int32_t last = (int32_t)side - 1;
     if (!clamped)
-        return (uint32_t)at & (side - 1u);
-    if (at < 0)
-        return 0;
-    return (uint32_t)at < side ? (uint32_t)at : side - 1u;
+        return (Words)(at & last);
+    const Signs low = at & (at > 0);
+    const Signs past = low > last;
+    return (Words)((low & ~past) | (last & past));
 }
 
 /** Puts one number into both channels of a lane. */
@@ -168,27 +169,14 @@ SOFT_INLINED void number_taps(const SoftLevel *image, const R_SamplerState *wrap
     const Signs v = (Signs)walk->v >> PLACE_BITS;
     const bool clamp_u = wraps->wrap_u == R_WRAP_CLAMP;
     const bool clamp_v = wraps->wrap_v == R_WRAP_CLAMP;
-    if (!clamp_u && !clamp_v) {
-        const Words x = (Words)u & (image->width - 1u);
-        const Words right = (Words)(u + 1) & (image->width - 1u);
-        const Words y = ((Words)v & (image->height - 1u)) * image->width;
-        const Words below = ((Words)(v + 1) & (image->height - 1u)) * image->width;
-        at[0] = y + x;
-        at[1] = y + right;
-        at[2] = below + x;
-        at[3] = below + right;
-        return;
-    }
-    for (uint32_t i = 0; i < CHUNK; i++) {
-        const uint32_t x = wrap_texel(u[i], image->width, clamp_u);
-        const uint32_t right = wrap_texel(u[i] + 1, image->width, clamp_u);
-        const uint32_t y = wrap_texel(v[i], image->height, clamp_v) * image->width;
-        const uint32_t below = wrap_texel(v[i] + 1, image->height, clamp_v) * image->width;
-        at[0][i] = y + x;
-        at[1][i] = y + right;
-        at[2][i] = below + x;
-        at[3][i] = below + right;
-    }
+    const Words x = wrap_texels(u, image->width, clamp_u);
+    const Words right = wrap_texels(u + 1, image->width, clamp_u);
+    const Words y = wrap_texels(v, image->height, clamp_v) * image->width;
+    const Words below = wrap_texels(v + 1, image->height, clamp_v) * image->width;
+    at[0] = y + x;
+    at[1] = y + right;
+    at[2] = below + x;
+    at[3] = below + right;
 }
 
 /** Reads one texel for every lane. */
@@ -235,25 +223,57 @@ SOFT_INLINED float turns_of(float coord, uint32_t wrap) {
     return wrap == R_WRAP_REPEAT ? floorf(coord) : 0.0f;
 }
 
-/** Reads the texels of a chunk between two texture places. */
+/** Where the lanes of a chunk lie between its ends: in even steps, or by one over the distance at
+ * both ends when that changes enough to see. */
+SOFT_INLINED void walk_lanes(Words *out, int32_t from, int32_t to, uint32_t count,
+                             const Floats *share) {
+    if (share == nullptr) {
+        step_lanes(out, (uint32_t)from, step_of(to - from, count));
+        return;
+    }
+    const Floats way = *share * (float)(to - from);
+    *out = (uint32_t)from + (Words) __builtin_convertvector(way, Signs);
+}
+
+/** The share of the way to the last lane that each lane has gone, by its perspective. */
+SOFT_INLINED Floats lean_share(const float inverse[2], uint32_t count) {
+    const Floats even = lane_places * (1.0f / (float)(count - 1u));
+    return even * inverse[1] / (inverse[0] + (inverse[1] - inverse[0]) * even);
+}
+
+/** True when one over the distance changes over a chunk so much that even steps would show. They
+ * are then off by a quarter of that share of the way. */
+SOFT_INLINED bool leans(const float inverse[2]) {
+    static constexpr float SEEN = 1.0f / 64.0f;
+    return fabsf(inverse[1] - inverse[0]) > fminf(inverse[0], inverse[1]) * SEEN;
+}
+
+/** Reads the texels of a chunk between two texture places. inverse is one over the distance there.
+ */
 SOFT_INLINED void fetch_texels(const Brush *brush, Chunk *chunk, const float first[VALUES],
-                               const float last[VALUES], float w) {
+                               const float last[VALUES], const float inverse[2]) {
     const Paint *paint = brush->paint;
     const R_SamplerState *wraps = &paint->state.sampler;
-    const SoftLevel *image = &paint->image->level[0];
+    const SoftImage *kept = brush->triangle->kept;
+    const SoftImage *levels = kept != nullptr ? kept : paint->image;
+    const SoftLevel *image = &levels->level[0];
     if (paint->smooth)
-        image = level_near(brush->triangle, paint, paint->image,
-                           (const float[3]){w, first[AT_U], first[AT_V]});
+        image = level_near(brush->triangle, paint, levels,
+                           (const float[3]){1.0f / inverse[0], first[AT_U], first[AT_V]});
     const float turn_u = turns_of(first[AT_U], wraps->wrap_u);
     const float turn_v = turns_of(first[AT_V], wraps->wrap_v);
     const bool smooth = paint->smooth;
     const int32_t u = place_of(first[AT_U] - turn_u, image->width, smooth);
     const int32_t v = place_of(first[AT_V] - turn_v, image->height, smooth);
+    const int32_t end_u = place_of(last[AT_U] - turn_u, image->width, smooth);
+    const int32_t end_v = place_of(last[AT_V] - turn_v, image->height, smooth);
+    Floats share = {0};
+    const bool exact = chunk->count > 2u && leans(inverse);
+    if (exact)
+        share = lean_share(inverse, chunk->count);
     Walk walk;
-    step_lanes(&walk.u, (uint32_t)u,
-               step_of(place_of(last[AT_U] - turn_u, image->width, smooth) - u, chunk->count));
-    step_lanes(&walk.v, (uint32_t)v,
-               step_of(place_of(last[AT_V] - turn_v, image->height, smooth) - v, chunk->count));
+    walk_lanes(&walk.u, u, end_u, chunk->count, exact ? &share : nullptr);
+    walk_lanes(&walk.v, v, end_v, chunk->count, exact ? &share : nullptr);
     Words at[TAPS];
     number_taps(image, wraps, &walk, at);
     if (smooth) {
@@ -435,9 +455,9 @@ SOFT_INLINED void color_chunk(Brush *brush, const float from[2], size_t pixel) {
     float first[VALUES] = {0};
     float last[VALUES] = {0};
     const float w = divide(at, first);
-    (void)divide(end, last);
+    const float end_w = divide(end, last);
     if (paint->textured)
-        fetch_texels(brush, chunk, first, last, w);
+        fetch_texels(brush, chunk, first, last, (const float[2]){1.0f / w, 1.0f / end_w});
     else
         chunk->red_blue = chunk->green_alpha = (Pairs){0} + (uint16_t)BRIGHT;
     stage_end(brush->timer, SOFT_STAGE_SAMPLE);

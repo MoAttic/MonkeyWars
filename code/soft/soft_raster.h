@@ -116,6 +116,7 @@ typedef struct Triangle {
     float across[VALUES], down[VALUES];
     float order[CORNERS][2]; /* the places of the corners from the top down */
     uint32_t top, bottom;    /* its rows */
+    const SoftImage *kept;   /* its lit image, for a wall that is kept, else nullptr */
     uint32_t number;         /* its place in the list, from 1 */
     uint32_t face;           /* its place in the faces of the canvas, for a lit draw */
     bool gray;               /* red, green and blue of its light are the same */

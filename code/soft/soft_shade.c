@@ -396,7 +396,8 @@ SOFT_INLINED bool test_depth(const Canvas *canvas, Fragment *f, size_t at, uint3
         f->live &= (Words)(owner == f->triangle->number);
         return any_of(f->live);
     }
-    copy_lanes(&f->stored, canvas->depth + at, count);
+    if (canvas->depth != nullptr)
+        copy_lanes(&f->stored, canvas->depth + at, count);
     if (!f->paint->depth_test)
         return true;
     const Words tied = (Words)(f->depth == f->stored) & f->live;

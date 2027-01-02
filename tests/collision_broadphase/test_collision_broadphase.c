@@ -144,7 +144,7 @@ static void trace_plainly(ContextB0 *context, int *tested, int *dropped) {
             continue;
         }
         ++*tested;
-        *dropped += Broad_TriangleApart(&box, &world[0].x, &world[1].x, &world[2].x);
+        *dropped += Broad_SweepMisses(&box, &world[0].x, &world[1].x, &world[2].x);
         CollisionVertex *front[3] = {&vertices[0], &vertices[1], &vertices[2]};
         PolyCol_TraceMeshTriangle(context, front);
         if (both) {
@@ -184,7 +184,7 @@ static void check_sweeps(void) {
 /* The helpers alone, as another engine would call them. */
 static void check_box(void) {
     const float from[3] = {0.0f, 0.0f, 0.0f}, to[3] = {100.0f, 0.0f, 0.0f};
-    const BroadBox box = Broad_SweptBox(from, to, (BroadBody){.radius = 10.0f, .low = 10.0f, .high = 90.0f, .slack = 1.0f});
+    const BroadBox box = Broad_SweptBox(from, to, (BroadBody){.radius = 10.0f, .low = 10.0f, .high = 90.0f, .slack = 1.0f, .margin = 1.0f});
     const float near[3][3] = {{50.0f, 0.0f, -5.0f}, {60.0f, 0.0f, 5.0f}, {55.0f, 0.0f, 9.0f}};
     const float aside[3][3] = {{50.0f, 0.0f, 40.0f}, {60.0f, 0.0f, 45.0f}, {55.0f, 0.0f, 49.0f}};
     const float around[3][3] = {{-900.0f, 0.0f, -900.0f}, {900.0f, 0.0f, -900.0f}, {0.0f, 0.0f, 900.0f}};
@@ -196,11 +196,10 @@ static void check_box(void) {
     Test_Check(Broad_TriangleApart(&box, aside[0], aside[1], aside[2]), "a triangle beside the body goes");
     Test_Check(!Broad_TriangleApart(&box, around[0], around[1], around[2]), "a triangle around the body stays");
     Test_Check(!Broad_TriangleApart(&box, lost[0], lost[1], lost[2]), "a corner that is no number drops nothing");
-    const float edge[3] = {1000.0f, 0.0f, 0.0f}, next[3] = {-500.0f, 0.0f, 200.0f}, thin[3] = {-500.0f, 0.0f, 0.001f};
-    const float cross[3] = {0.0f, -200000.0f, 0.0f}, thinCross[3] = {0.0f, -1.0f, 0.0f}, none[3] = {0.0f, 0.0f, 0.0f};
-    Test_Check(Broad_NormalHolds(edge, next, cross), "a broad triangle has a true normal");
-    Test_Check(!Broad_NormalHolds(edge, thin, thinCross), "a sliver goes to the exact test");
-    Test_Check(!Broad_NormalHolds(edge, none, none), "a triangle with no area goes to the exact test");
+    const float far[3] = {50.0f, 0.0f, 40.0f}, along[3] = {1050.0f, 0.0f, 40.0f}, thin[3] = {550.0f, 0.0f, 40.0001f};
+    Test_Check(Broad_SweepMisses(&box, aside[0], aside[1], aside[2]), "a broad triangle beside the body is missed");
+    Test_Check(!Broad_SweepMisses(&box, far, along, thin), "a sliver goes to the exact test");
+    Test_Check(!Broad_SweepMisses(&box, far, far, far), "a triangle with no area goes to the exact test");
 }
 
 int main(void) {

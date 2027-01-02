@@ -28,6 +28,8 @@ void Events_DeliverContactEffect(void *target, void *source, s32 effect, s32 del
     ++delivered;
 }
 
+_Noreturn void G_Fatal(const char *format, ...) { (void)format; exit(EXIT_FAILURE); }
+
 /** Flies one projectile through the middle of a box and returns how many faces took it. */
 static s32 fly(u16 type, CVector3 speed, const void **lastHit, const void **target) {
     static CVector3 box[8] = {{-1, -1, -1}, {1, -1, -1}, {1, -1, 1}, {-1, -1, 1}, {-1, 1, -1}, {1, 1, -1}, {1, 1, 1}, {-1, 1, 1}};

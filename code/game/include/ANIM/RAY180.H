@@ -17,12 +17,6 @@ struct CCollisionInfo2_t;
 struct EntryC;
 typedef struct EntryC EntryC;
 
-struct Hit8;
-struct Hit8 {
-    void *element;
-#line 54
-    f32 t;
-};
 
 
 struct ContextB0;
@@ -118,8 +112,6 @@ typedef struct RayCornerBounds RayCornerBounds;
 struct CollisionShapeDefinition;
 typedef struct CollisionShapeDefinition CollisionShapeDefinition;
 
-struct Hit8;
-typedef struct Hit8 Hit8;
 
 typedef struct CollisionVertex {
     f32 x, y, z;

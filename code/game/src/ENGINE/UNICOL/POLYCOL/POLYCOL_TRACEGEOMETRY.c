@@ -12,6 +12,7 @@
 #include "ENGINE/UNICOL/POLYCOL/POLYCOL_TRACEGEOMETRY.H"
 #include "WEAPONS/BARREL_GETIMPACTSLOT.H"
 #include "RENDER/GETPACKSECTION.H"
+#include "PORT/GAME_FAIL.H"
 
 /* 800C886C.CPP */
 #if defined(VERSION_US_REV1)
@@ -42,7 +43,7 @@ s32 CCollision_TestSegmentDisk(void *, s32 *, void *, f32, s32);
 
 /* Gathers the pieces a ray sweeps through from the visible sectors recorded in g_world.sectors: for each sector whose
  * rectangle, grown by the ray's radius, overlaps the ray's rectangle and is hit by it, each visible prop of the
- * sector's resource whose grown box overlaps the ray's box and is hit is recorded with its hit parameter (at most 128).
+ * sector's resource whose grown box overlaps the ray's box and is hit is recorded with its hit parameter.
  * The hits are sorted and, while nearer than the ray's current nearest hit, each is handed to
  * CPolyCollision_TraceElementMesh with a context holding the ray, its look-at matrix and segment spacing. */
 typedef struct PropSetHeader {
@@ -152,35 +153,33 @@ static bool hits_prop(ActorMotion *ray, const PlacedProp *element, f32 *t) {
            CCollision_IntersectSegmentBox(ray, &box, t) != 0;
 }
 
-/* Adds the props of a sector that the ray hits, up to the room for 128. */
-static s32 collect_props(ActorMotion *ray, const WorldSector *sector, Hit8 *hits, s32 hitCount) {
+/* Adds the props of a sector that the ray hits. */
+static void collect_props(ActorMotion *ray, const WorldSector *sector, BroadHits *hits) {
     PropSetHeader *model = GetPackSection(((void *)(*((void **)(sector->resource)))), 0);
     PlacedProp *element = (PlacedProp *)(void *)(model + 1);
     s32 remaining = model->count;
     f32 t;
 
     /* A count below zero in the pack holds no prop. */
-    for (; remaining-- > 0 && hitCount < 128; element++) {
-        if (hits_prop(ray, element, &t)) {
-            hits[hitCount].element = element;
-            hits[hitCount].t = t;
-            hitCount++;
+    for (; remaining-- > 0; element++) {
+        if (hits_prop(ray, element, &t) && !Broad_HitsAdd(hits, element, t)) {
+            // invariant: the few bytes that a hit takes are always there
+            G_Fatal("no memory to trace %zu props", hits->count);
         }
     }
-    return hitCount;
 }
 
 /* Traces the meshes of the hit props, nearest first, until one lies past the nearest contact. */
-static void trace_prop_hits(ContextB0 *ctx, Hit8 *hits, s32 hitCount) {
+static void trace_prop_hits(ContextB0 *ctx, const BroadHits *hits) {
     ActorMotion *ray = ctx->ray;
 
     Graphu64_ComputeViewMatrix(&ctx->matrix, ctx->start, ctx->end, &g_collisionTraceViewUpVector);
-    PpDecom_QuickSortRecords((char *) hits, (u32)hitCount, sizeof(Hit8), CPolyCollision_CompareHitFractions, CPolyCollision_SwapHits);
-    for (s32 j = 0; j < hitCount; j++) {
-        if (!(hits[j].t < ray->blend)) {
+    PpDecom_QuickSortRecords((char *) hits->items, (u32)hits->count, sizeof hits->items[0], CPolyCollision_CompareHitFractions, CPolyCollision_SwapHits);
+    for (size_t j = 0; j < hits->count; j++) {
+        if (!(hits->items[j].at < ray->blend)) {
             break;
         }
-        PlacedProp *element = (PlacedProp *)(hits[j].element);
+        PlacedProp *element = (PlacedProp *)(hits->items[j].object);
         ctx->element = element;
         ctx->kind = Barrel_GetImpactSlot(element);
         ctx->isKind9 = ctx->kind == 9;
@@ -190,18 +189,19 @@ static void trace_prop_hits(ContextB0 *ctx, Hit8 *hits, s32 hitCount) {
 
 void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
     ContextB0 ctx;
-    Hit8 hits[128];
-    s32 hitCount = 0;
+    BroadHits hits;
 
+    Broad_HitsStart(&hits);
     const WorldSector *table = g_world.sectors;
     const s32 count = g_world.sectorCount;
     for (s32 i = 0; i < count; i++) {
         if (enters_sector(ray, (const CQuatern *)(table[i].bounds))) {
-            hitCount = collect_props(ray, &table[i], hits, hitCount);
+            collect_props(ray, &table[i], &hits);
         }
     }
-    if (hitCount != 0) {
+    if (hits.count != 0) {
         PolyCol_StartSweep(&ctx, ray);
-        trace_prop_hits(&ctx, hits, hitCount);
+        trace_prop_hits(&ctx, &hits);
     }
+    Broad_HitsEnd(&hits);
 }

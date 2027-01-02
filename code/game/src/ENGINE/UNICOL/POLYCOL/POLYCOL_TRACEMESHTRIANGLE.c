@@ -39,6 +39,9 @@ static void set_segments(ContextB0 *context, const ActorMotion *ray) {
     context->step = (ray->height - 2.0f * ray->sweepExtentFirst) / (f32) (segments - 1);
 }
 
+/* The rounding of a contact in the units of a level, which span some ten thousand. */
+static const f32 k_touchMargin = 1.0f;
+
 void PolyCol_StartSweep(ContextB0 *context, ActorMotion *ray) {
     context->ray = ray;
     context->start = &ray->start;
@@ -50,6 +53,7 @@ void PolyCol_StartSweep(ContextB0 *context, ActorMotion *ray) {
         .low = ray->sweepExtentFirst,
         .high = ray->sweepExtentFirst + (f32) (context->segments - 1) * context->step,
         .slack = g_collisionSlackThreshold * fmaxf(g_collisionSlackThresholdFactors_de[0], g_collisionSegmentPolygonSlackFactor),
+        .margin = k_touchMargin,
     };
     context->touchable = Broad_SweptBox(&ray->start.x, &ray->end.x, body);
 }
@@ -209,15 +213,8 @@ static void trace_polygon(const ContextB0 *mesh, SurfaceHit *polygon) {
     }
 }
 
-/* Whether the body passes a solid triangle by. Water is raised after this, so it goes to the exact test. */
-static bool passes_by(const ContextB0 *mesh, const CVector3 *corners, const CVector3 *edgeA, const CVector3 *edgeB, const CVector3 *cross) {
-    return !is_water(mesh->kind) && Broad_TriangleApart(&mesh->touchable, &corners[0].x, &corners[1].x, &corners[2].x) &&
-        Broad_NormalHolds(&edgeA->x, &edgeB->x, &cross->x);
-}
-
 void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     CVector3 corners[3];
-    CVector3 cross;
     CVector3 edgeA;
     CVector3 edgeB;
     SurfaceHit polygon;
@@ -230,15 +227,15 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     for (s32 i = 0; i < 3; i++) {
         Graphu64_TransformPoint((f32 *)(void *)((PlacedProp *)(mesh->element))->matrix,points[i]->position,&corners[i]);
     }
-    Graphu64_SubtractVectors(&edgeA,&corners[1],&corners[0]);
-    Graphu64_SubtractVectors(&edgeB,&corners[2],&corners[1]);
-    Graphu64_CrossVectors(&cross,&edgeB,&edgeA);
-    if (passes_by(mesh, corners, &edgeA, &edgeB, &cross)) return;
+    /* Water is raised after this, so it goes to the exact test. */
+    if (!is_water(mesh->kind) && Broad_SweepMisses(&mesh->touchable, &corners[0].x, &corners[1].x, &corners[2].x)) return;
     __builtin_memset(&polygon, 0, sizeof(polygon));
     ray=mesh->ray;
     polygon.vertexCount=3;
     __builtin_memcpy(polygon.vertices, corners, sizeof corners);
-    polygon.normal=cross;
+    Graphu64_SubtractVectors(&edgeA,&corners[1],&corners[0]);
+    Graphu64_SubtractVectors(&edgeB,&corners[2],&corners[1]);
+    Graphu64_CrossVectors(&polygon.normal,&edgeB,&edgeA);
     Graphu64_NormalizeVec3(&polygon.normal.x);
     const CCollisionInfo2_t *surface=ray->motionSettings;
     polygon.input=mesh->element;

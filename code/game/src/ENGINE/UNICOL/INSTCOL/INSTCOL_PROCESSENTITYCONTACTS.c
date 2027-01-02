@@ -6,6 +6,8 @@ extern int CRenderSortRecord_CompareDepth(void *, void *);
 extern void Instcol_TestEntityContact(void *, void *, void *);
 extern int InstHdr_UsesDefaultDefinitionHandling(struct LevelActor *source);
 #include "COMMON/BOX_CONTACT.H"
+#include "ENGINE/UNICOL/BROADPHASE.H"
+#include "PORT/GAME_FAIL.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/RESIDENT_EVENT_HANDLER.H"
@@ -287,7 +289,6 @@ void CInstanceCollision_TraceActorBounds(ActorMotion *ray, LevelActor *actor, CV
 }
 
 /* Collect overlapping actors, sort their contact distances, and dispatch each contact within range. */
-typedef struct SortedCandidate { void *object; f32 distance; } SortedCandidate;
 extern char CInstanceCollision_SwapSortedContacts[], CInstanceCollision_CompareSortedContacts[];
 #include "ANIM/PPDECOM_SELECTIONSORTRANGE.H"
 extern void CInstanceCollision_BuildSweepQuery(void *, void *);
@@ -319,47 +320,36 @@ static bool passes_actor(const ActorMotion *self, const LevelActor *owner, const
     return passes_shooter(self, owner, candidate);
 }
 
-/* Lists up to 32 movers the path of the ray enters, each with the part of the path where it does. */
-static s32 gather_contacts(ActorMotion *self, SortedCandidate *list) {
+/* Lists the movers the path of the ray enters, each with the part of the path where it does. */
+static void gather_contacts(ActorMotion *self, BroadHits *list) {
     const LevelActor *owner = (const LevelActor *)(self->actor);
     Shared_World *world = &g_world;
     const s32 total = world->moverCount;
-    s32 count = 0;
     f32 distance;
 
-    for (s32 i = 0; i < total && count < 32; i++) {
+    for (s32 i = 0; i < total; i++) {
         LevelActor *candidate = ((LevelActor *)(world->movers[i]));
         if (passes_actor(self, owner, candidate) || !ray_reaches_box(self, &candidate->bounds)) {
             continue;
         }
-        if (CCollision_IntersectSegmentBox(self, &candidate->bounds, &distance) != 0) {
-            list[count].object = candidate;
-            list[count].distance = distance;
-            count++;
+        if (CCollision_IntersectSegmentBox(self, &candidate->bounds, &distance) != 0 && !Broad_HitsAdd(list, candidate, distance)) {
+            // invariant: the few bytes that a hit takes are always there
+            G_Fatal("no memory to trace %zu actors", list->count);
         }
     }
-    return count;
 }
 
-void InstCol_ProcessEntityContacts(ActorMotion *self) {
-    const CCollisionInfo2_t *state = self->motionSettings;
+/* Tests the actors on the path, nearest first, until one lies past the nearest contact. */
+static void trace_contacts(ActorMotion *self, const BroadHits *list) {
     f32 scratch[12];
-    SortedCandidate list[32];
-
-    if (state->InstanceBehavior == 0 || !(state->dwFlags & 0x10000u)) {
-        return;
-    }
     CVector3 *ownerPosition = &((LevelActor *)(self->actor))->position0;
-    const s32 count = gather_contacts(self, list);
-    if (count == 0) {
-        return;
-    }
-    PpDecom_QuickSortRecords((char *)list, (u32)count, sizeof list[0], CRenderSortRecord_CompareDepth, CRenderSortRecord_Swap);
-    for (s32 i = 0; i < count; i++) {
-        if (!(list[i].distance < self->blend)) {
+
+    PpDecom_QuickSortRecords((char *)list->items, (u32)list->count, sizeof list->items[0], CRenderSortRecord_CompareDepth, CRenderSortRecord_Swap);
+    for (size_t i = 0; i < list->count; i++) {
+        if (!(list->items[i].at < self->blend)) {
             return;
         }
-        LevelActor *candidate = ((LevelActor *)(list[i].object));
+        LevelActor *candidate = ((LevelActor *)(list->items[i].object));
         if (((u32)candidate->flags & 0x300000u) && g_gameSettings.local == 0) {
             CInstanceCollision_BuildSweepQuery(self, scratch);
             Instcol_TestEntityContact(self, scratch, candidate);
@@ -367,6 +357,21 @@ void InstCol_ProcessEntityContacts(ActorMotion *self) {
             CInstanceCollision_TraceActorBounds(self, candidate, ownerPosition);
         }
     }
+}
+
+void InstCol_ProcessEntityContacts(ActorMotion *self) {
+    const CCollisionInfo2_t *state = self->motionSettings;
+    BroadHits list; /* of this call alone: a contact can start a sweep of its own */
+
+    if (state->InstanceBehavior == 0 || !(state->dwFlags & 0x10000u)) {
+        return;
+    }
+    Broad_HitsStart(&list);
+    gather_contacts(self, &list);
+    if (list.count != 0) {
+        trace_contacts(self, &list);
+    }
+    Broad_HitsEnd(&list);
 }
 
 #if defined(__has_include)

@@ -19,6 +19,7 @@
 #include "test_combiner.h"
 
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -285,6 +286,16 @@ static void view_with(int player, float x, float y) {
     Test_Check(R_ViewSet(player, projection, modelview) == MOTECH_OK, "a view is set");
 }
 
+/** Registers a model and releases it, again and again. */
+static void *load_and_release(void *model) {
+    for (int i = 0; i < 200; ++i) {
+        const R_ModelHandle made = R_ModelRegister(model);
+        Test_Check(made != R_MODEL_INVALID, "a model loads on the loading thread");
+        R_ModelRelease(made);
+    }
+    return nullptr;
+}
+
 /**
  * Registration, its refusals and the views.
  */
@@ -336,6 +347,33 @@ static void test_register_and_views(void) {
     R_FramePacket flush = {0};
     frame_open();
     frame_close(&flush);
+    Test_Check(R_RegistryTexelBytes() == 0, "the released models leave no texels of their images");
+    const R_ModelHandle first = R_ModelRegister(&f.model);
+    const R_ModelHandle second = R_ModelRegister(&f.model);
+    const size_t image_bytes = R_RegistryTexelBytes();
+    Test_Check(first != R_MODEL_INVALID && second != R_MODEL_INVALID && image_bytes > 0, "two models hold one image");
+    R_ModelRelease(first);
+    frame_open();
+    frame_close(&flush);
+    Test_Check(R_RegistryTexelBytes() == image_bytes, "the image stays while a model shows it");
+    R_ModelRelease(second);
+    frame_open();
+    frame_close(&flush);
+    Test_Check(R_RegistryTexelBytes() == 0, "and goes with the last one");
+
+    /* Models load on a thread of their own while this one frees those released. */
+    pthread_t loader;
+    Test_Check(!pthread_create(&loader, nullptr, load_and_release, &f.model), "a loading thread starts");
+    for (int i = 0; i < 100; ++i) {
+        frame_open();
+        frame_close(&flush);
+    }
+    Test_Check(!pthread_join(loader, nullptr), "the loading thread ends");
+    for (int i = 0; i < 2; ++i) {
+        frame_open();
+        frame_close(&flush);
+    }
+    Test_Check(R_RegistryTexelBytes() == 0, "nothing is left of what it loaded");
     R_FramePacketFree(&flush);
 
     float projection[16], modelview[16], back_p[16], back_m[16];

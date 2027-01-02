@@ -18,8 +18,9 @@ typedef uint32_t R_MaterialHandle;
  * a second call with equal size and bytes returns the first handle, found by a 64 bit content hash and confirmed
  * byte for byte. R_TEXTURE_NONE on a bad size or when memory ran out. Thread safe. */
 R_TextureHandle R_RegisterTexture(uint32_t width, uint32_t height, const uint8_t *rgba8);
-/* Gives back one registration of a texture that no material names. After the last one the registry lets its texels go and the
- * next new texture takes its place, so its handle is dead. The table of an R_Build that names the texels still holds them.
+/* Gives back one registration of a texture. After the last one the registry lets its texels go and the next new texture takes
+ * its place, so its handle is dead. A material stays and names the place, so whoever draws with a material holds a
+ * registration of its texture or registers the material again first. The table of an R_Build that names the texels still holds them.
  * Call it on the thread that builds the frames, where no recorded pass holds the texture. A handle that names no texture does
  * nothing. */
 void R_ReleaseTexture(R_TextureHandle texture);
@@ -83,6 +84,11 @@ uint64_t R_RegistryEpoch(void);
 /* The places of the texture table, the empty ones of released textures too. */
 size_t R_RegistryTextureCount(void);
 size_t R_RegistryMaterialCount(void);
+/* The bytes of texels the process holds for textures: those of the registry and those only the table of an R_Build still
+ * holds. */
+size_t R_RegistryTexelBytes(void);
+/* The registrations of a texture not given back, 0 for an empty place or a bad handle. */
+uint64_t R_TextureUses(R_TextureHandle texture);
 
 /* One factor of a draw's model or projection matrix that the engine moves between simulation ticks (code/renderer/r_interp.h):
  * the matrix the previous tick and the current tick published, in the guest's row major layout, and its interpolation kind

@@ -335,6 +335,9 @@ static void nine_slice_linear(const MoTechRendererApi *api) {
     }
 }
 
+static size_t whole_budget(void) { return SIZE_MAX; }
+static size_t no_budget(void) { return 0; }
+
 /**
  * A frame registers each image once, however its draws alternate, and the next frame reads the pixels again: a freed
  * picture can come back at the same address with other pixels.
@@ -342,7 +345,7 @@ static void nine_slice_linear(const MoTechRendererApi *api) {
  * @param api The renderer table.
  */
 static void frame_images(const MoTechRendererApi *api) {
-    enum { MANY = 70 }; /* past what one frame remembers */
+    enum { MANY = 70 };
     static uint8_t texels[MANY + 2][4];
     static MoTechImage images[MANY + 2];
     static uint8_t round; /* each run draws pixels the registry has not seen */
@@ -369,10 +372,25 @@ static void frame_images(const MoTechRendererApi *api) {
     for (int i = 2; i < MANY + 2; ++i) {
         const MoTechQuad quad = {{0, 0, 1, 1}, {0, 0, 0, 0}, &images[i], {255, 255, 255, 255}};
         Test_Check(api->draw_quad(api->self, &quad) == MOTECH_OK && api->draw_quad(api->self, &quad) == MOTECH_OK,
-                   "more images than a frame remembers all draw");
+                   "many images in one frame all draw");
     }
     Test_Check(R_RegistryTextureCount() == before + 3 + MANY && api->end_frame(api->self) == MOTECH_OK,
                "each of them registers once");
+
+    /* Pictures no frame draws are kept while the budget has room, and let go when it has none, however often they were
+     * drawn. */
+    const size_t drawn = R_RegistryTexelBytes();
+    R_PluginImageBudgetSource(whole_budget);
+    for (int i = 0; i < 3; ++i)
+        Test_Check(api->begin_frame(api->self, TARGET, TARGET) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK,
+                   "a frame with no image");
+    Test_Check(R_RegistryTexelBytes() == drawn, "with room they stay");
+    R_PluginImageBudgetSource(no_budget);
+    for (int i = 0; i < 2; ++i)
+        Test_Check(api->begin_frame(api->self, TARGET, TARGET) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK,
+                   "a frame with no image");
+    R_PluginImageBudgetSource(nullptr);
+    Test_Check(R_RegistryTexelBytes() + (MANY + 2) * sizeof texels[0] <= drawn, "their texels are freed");
 }
 
 /**

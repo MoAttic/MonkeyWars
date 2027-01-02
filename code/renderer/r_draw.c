@@ -15,6 +15,7 @@
  * can be read whatever the registry lets go meanwhile. The last holder frees them. The lock guards the count. */
 struct R_Texels {
     uint64_t holders;
+    size_t bytes; /* of rgba8 */
     uint8_t rgba8[];
 };
 
@@ -23,6 +24,7 @@ typedef struct {
     struct R_Texels *texels; /* what texture.rgba8 points into, NULL for an empty place */
     uint64_t hash;
     uint64_t uses; /* registrations not given back, 0 for an empty place */
+    size_t next_empty; /* of an empty place, the one emptied before it, or NO_PLACE */
 } TextureEntry;
 typedef struct {
     R_MaterialSpec def;
@@ -37,7 +39,8 @@ typedef struct {
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static TextureEntry **textures;
 static size_t texture_count, texture_capacity;
-static size_t texture_empty;    /* places of released textures, which the next new ones take */
+#define NO_PLACE SIZE_MAX
+static size_t texture_empty = NO_PLACE; /* the place emptied last, which the next new texture takes */
 static uint64_t texture_serial; /* the last serial given out. It never goes back, so no serial names two textures */
 static Index texture_index;
 static MaterialEntry **materials;
@@ -45,14 +48,17 @@ static size_t material_count, material_capacity;
 static Index material_index;
 static uint64_t registry_generation; /* moves whenever a texture is added or the registry is cleared */
 static uint64_t registry_epoch;      /* moves only when the registry is cleared, so a table that grows keeps its epoch */
+static size_t texel_bytes;           /* of every texel block not freed, those only a table holds too */
 
 /* What an empty place shows, since a table has no holes. */
 static const uint8_t empty_pixel[4];
 
 /* Gives back one hold of the pixels. The caller holds the lock. */
 static void texels_drop(struct R_Texels *texels) {
-    if (--texels->holders == 0)
-        free(texels);
+    if (--texels->holders)
+        return;
+    texel_bytes -= texels->bytes;
+    free(texels);
 }
 
 /* One FNV style step over a whole word. The fold brings the high bits down, because the index uses the low ones. */
@@ -164,14 +170,6 @@ static R_TextureHandle texture_reuse(uint64_t hash, const TextureKey *key) {
     return handle;
 }
 
-/* The place of the next new texture: that of a released one, else the first after the last. The caller holds the lock. */
-static size_t texture_place(void) {
-    for (size_t i = 0; texture_empty && i < texture_count; ++i)
-        if (!textures[i]->uses)
-            return i;
-    return texture_count;
-}
-
 /* Makes room for one more texture behind the last. False when memory ran out. The caller holds the lock. */
 static bool texture_grow(void) {
     const size_t capacity = texture_capacity ? texture_capacity * 2 : 64;
@@ -190,7 +188,8 @@ static R_TextureHandle texture_add(uint64_t hash, const TextureKey *key) {
     if ((texture_index.used + 1) * 2 > texture_index.slot_count &&
         !rebuild(&texture_index, texture_count, texture_hash_of, texture_lives))
         return R_TEXTURE_NONE;
-    const size_t place = texture_place();
+    /* The place of a released texture, the last emptied first, else the first after the last. */
+    const size_t place = texture_empty != NO_PLACE ? texture_empty : texture_count;
     if (place >= texture_capacity && !texture_grow())
         return R_TEXTURE_NONE;
     const size_t bytes = (size_t)key->width * key->height * 4u;
@@ -205,9 +204,11 @@ static R_TextureHandle texture_add(uint64_t hash, const TextureKey *key) {
         }
         textures[texture_count++] = entry;
     } else {
-        --texture_empty;
+        texture_empty = textures[place]->next_empty;
     }
     texels->holders = 1;
+    texels->bytes = bytes;
+    texel_bytes += bytes;
     memcpy(texels->rgba8, key->rgba8, bytes);
     *textures[place] = (TextureEntry){.texture = {.width = key->width,
                                                   .height = key->height,
@@ -254,7 +255,8 @@ void R_ReleaseTexture(R_TextureHandle texture) {
         texels_drop(entry->texels);
         entry->texels = NULL;
         entry->texture = (R_Texture){.width = 1, .height = 1, .rgba8 = empty_pixel, .serial = ++texture_serial};
-        ++texture_empty;
+        entry->next_empty = texture_empty;
+        texture_empty = texture;
         ++registry_generation;
     }
     pthread_mutex_unlock(&lock);
@@ -428,7 +430,8 @@ void R_RegistryClear(void) {
     free((void *)materials);
     textures = NULL;
     materials = NULL;
-    texture_count = texture_capacity = texture_empty = material_count = material_capacity = 0;
+    texture_count = texture_capacity = material_count = material_capacity = 0;
+    texture_empty = NO_PLACE;
     index_release(&texture_index);
     index_release(&material_index);
     ++registry_generation;
@@ -455,6 +458,20 @@ size_t R_RegistryTextureCount(void) {
     const size_t count = texture_count;
     pthread_mutex_unlock(&lock);
     return count;
+}
+
+size_t R_RegistryTexelBytes(void) {
+    pthread_mutex_lock(&lock);
+    const size_t bytes = texel_bytes;
+    pthread_mutex_unlock(&lock);
+    return bytes;
+}
+
+uint64_t R_TextureUses(R_TextureHandle texture) {
+    pthread_mutex_lock(&lock);
+    const uint64_t uses = texture < texture_count ? textures[texture]->uses : 0;
+    pthread_mutex_unlock(&lock);
+    return uses;
 }
 
 size_t R_RegistryMaterialCount(void) {

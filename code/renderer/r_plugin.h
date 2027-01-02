@@ -5,6 +5,7 @@
 #ifndef R_PLUGIN_H
 #define R_PLUGIN_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "motech/plugin.h"
@@ -165,6 +166,12 @@ bool R_PluginSmp(void);
  * and a remount of the packs both call it.
  */
 void R_PluginTexturesDirty(void);
+
+/**
+ * Sets what says how many bytes of images no frame draws the plugin may keep registered. It is asked at most once a second.
+ * @param source The budget in texel bytes, or nullptr for the plugin's own, a share of the memory of the system.
+ */
+void R_PluginImageBudgetSource(size_t (*source)(void));
 
 /**
  * Stops the render thread and frees everything the plugin holds.

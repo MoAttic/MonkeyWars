@@ -31,6 +31,8 @@
 #include "renderer/r_weld.h"
 #include "sys/sys_engine.h"
 
+#include "motech/hold.h"
+
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -65,13 +67,8 @@ typedef struct Variations {
     uint32_t count;
     uint32_t frame_ticks;
     uint32_t interp; /* PACK_INTERP_* */
+    uint64_t epoch;  /* the registry epoch the textures were taken in */
 } Variations;
-
-/** An image path the source has loaded, and the texture it registered as. */
-typedef struct Loaded {
-    char *path;
-    R_TextureHandle texture;
-} Loaded;
 
 /** One registered model. */
 typedef struct Model {
@@ -298,9 +295,11 @@ static R_WeaponLight weapon_measured;
 static bool frame_unseen;   /* no picture shows the open frame, so its draws are left out */
 static bool frame_finished; /* the last frame was built, so the lights that move over some frames go on from it */
 static R_ModelImageSource images;
-static Loaded *loaded;
-static size_t loaded_count, loaded_capacity;
-static uint64_t loaded_epoch; /* the registry epoch the handles of loaded belong to */
+/* The textures of the image paths the source has loaded, each counted by the models that show it. They have a lock of their
+ * own, since a model loads on another thread than the one that frees one. */
+static pthread_mutex_t image_lock = PTHREAD_MUTEX_INITIALIZER;
+static MoTechHoldKeys *image_keys;
+static uint64_t image_epoch; /* the registry epoch the textures of image_keys belong to */
 static bool weapon_pass;
 static bool held_draws; /* see R_ModelHeldSet */
 static bool texture_interp; /* see R_ModelTextureInterpSet */
@@ -409,12 +408,85 @@ static void part_free(ModelPart *part) {
     *part = (ModelPart){0};
 }
 
+/** Gives one registration of an image texture back to the registry. */
+static void image_give_back(void *user, uint32_t texture) {
+    (void)user;
+    R_ReleaseTexture(texture);
+}
+
+/** The keys of the registry as it is now, or nullptr without memory. The caller holds image_lock. */
+static MoTechHoldKeys *image_keys_now(void) {
+    const MoTechHoldHost host = {.release = image_give_back};
+    if (!image_keys && motech_hold_keys_create(&host, &image_keys) != MOTECH_OK)
+        return nullptr;
+    const uint64_t epoch = R_RegistryEpoch();
+    if (image_epoch != epoch) {
+        motech_hold_keys_forfeit(image_keys);
+        image_epoch = epoch;
+    }
+    return image_keys;
+}
+
+/** One more use of the texture of a key, or R_TEXTURE_NONE when it has none. */
+static R_TextureHandle image_use(const char *key) {
+    uint32_t texture = R_TEXTURE_NONE;
+    pthread_mutex_lock(&image_lock);
+    MoTechHoldKeys *keys = image_keys_now();
+    const bool held = keys && motech_hold_keys_use(keys, key, &texture) == MOTECH_OK;
+    pthread_mutex_unlock(&image_lock);
+    return held ? texture : R_TEXTURE_NONE;
+}
+
+/** Takes over a registration under a key with one use. R_TEXTURE_NONE without memory, which gives it back. */
+static R_TextureHandle image_add(const char *key, R_TextureHandle texture) {
+    if (texture == R_TEXTURE_NONE)
+        return texture;
+    uint32_t held = R_TEXTURE_NONE;
+    pthread_mutex_lock(&image_lock);
+    MoTechHoldKeys *keys = image_keys_now();
+    const bool added = keys && motech_hold_keys_add(keys, key, texture, &held) == MOTECH_OK;
+    pthread_mutex_unlock(&image_lock);
+    if (!keys)
+        R_ReleaseTexture(texture);
+    return added ? held : R_TEXTURE_NONE;
+}
+
+/** Ends one use of a texture taken in the registry epoch. A use of an earlier epoch is already gone. */
+static void image_done(R_TextureHandle texture, uint64_t epoch) {
+    pthread_mutex_lock(&image_lock);
+    MoTechHoldKeys *keys = image_keys_now();
+    if (keys && epoch == image_epoch)
+        motech_hold_keys_done(keys, texture);
+    pthread_mutex_unlock(&image_lock);
+}
+
+/** From now on no path names a texture, as the source of the images may be another one. */
+static void images_forget(void) {
+    pthread_mutex_lock(&image_lock);
+    motech_hold_keys_forget(image_keys);
+    pthread_mutex_unlock(&image_lock);
+}
+
+/** Gives back every image texture that is left and frees the keys. */
+static void images_close(void) {
+    pthread_mutex_lock(&image_lock);
+    motech_hold_keys_destroy(image_keys_now());
+    image_keys = nullptr;
+    pthread_mutex_unlock(&image_lock);
+}
+
 /**
- * Frees the textures and maps named for one material.
+ * Gives back the textures and maps of one material and frees their names. The last model to show an image lets its texture
+ * go, so this is called where no recorded pass holds the model.
  *
  * @param v Variations to empty.
  */
 static void variations_free(Variations *v) {
+    for (uint32_t i = 0; i < v->count; ++i) {
+        image_done(v->textures[i], v->epoch);
+        if (v->normals[i])
+            image_done(v->normals[i] - 1u, v->epoch);
+    }
     free(v->textures);
     free(v->normals);
     *v = (Variations){0};
@@ -496,68 +568,8 @@ static bool material_ok(const R_MaterialDef *material) {
     return isfinite(material->alpha_cutoff) && material->alpha_cutoff >= 0.0f && material->alpha_cutoff <= 1.0f;
 }
 
-/** Drops the remembered image paths. The caller holds the lock. */
-static void loaded_drop(void) {
-    for (size_t i = 0; i < loaded_count; ++i)
-        free(loaded[i].path);
-    free(loaded);
-    loaded = nullptr;
-    loaded_count = loaded_capacity = 0;
-}
-
 /**
- * Finds the texture an image path registered as, in the registry of this epoch.
- *
- * @param path Pack path of the image.
- * @return The texture, or R_TEXTURE_NONE when the path has not been loaded.
- */
-static R_TextureHandle loaded_find(const char *path) {
-    R_TextureHandle found = R_TEXTURE_NONE;
-    pthread_mutex_lock(&lock);
-    const uint64_t epoch = R_RegistryEpoch();
-    if (loaded_epoch != epoch) {
-        loaded_drop();
-        loaded_epoch = epoch;
-    }
-    for (size_t i = 0; i < loaded_count && found == R_TEXTURE_NONE; ++i)
-        if (strcmp(loaded[i].path, path) == 0)
-            found = loaded[i].texture;
-    pthread_mutex_unlock(&lock);
-    return found;
-}
-
-/**
- * Remembers the texture an image path registered as.
- *
- * @param path Pack path of the image.
- * @param texture Its texture.
- * @return True, or false when memory ran out.
- */
-static bool loaded_keep(const char *path, R_TextureHandle texture) {
-    const size_t bytes = strlen(path) + 1u;
-    char *copy = malloc(bytes);
-    if (!copy)
-        return false;
-    memcpy(copy, path, bytes);
-    pthread_mutex_lock(&lock);
-    if (loaded_count == loaded_capacity) {
-        const size_t next = loaded_capacity ? loaded_capacity * 2 : 64;
-        Loaded *bigger = realloc(loaded, next * sizeof *bigger);
-        if (!bigger) {
-            pthread_mutex_unlock(&lock);
-            free(copy);
-            return false;
-        }
-        loaded = bigger;
-        loaded_capacity = next;
-    }
-    loaded[loaded_count++] = (Loaded){copy, texture};
-    pthread_mutex_unlock(&lock);
-    return true;
-}
-
-/**
- * Registers a loaded image, remembers it and releases its pixels.
+ * Registers a loaded image under its key with one use and releases its pixels.
  *
  * @param key What it is remembered as.
  * @param loaded_image Image the source loaded.
@@ -570,11 +582,9 @@ static int image_register(const char *key, Pack_Image *loaded_image, R_TextureHa
     if (!image.rgba || image.width == 0 || image.height == 0) {
         result = fail(MOTECH_ERR_INVALID, "a material image has no pixels");
     } else {
-        *texture = R_RegisterTexture(image.width, image.height, image.rgba);
+        *texture = image_add(key, R_RegisterTexture(image.width, image.height, image.rgba));
         if (*texture == R_TEXTURE_NONE)
             result = fail(MOTECH_ERR_NOMEM, "the texture registry refused a material image");
-        else if (!loaded_keep(key, *texture))
-            result = fail(MOTECH_ERR_NOMEM, "no memory to remember a material image");
     }
     images.release(images.user, loaded_image);
     return result;
@@ -589,7 +599,7 @@ static int image_register(const char *key, Pack_Image *loaded_image, R_TextureHa
  * @return MOTECH_OK, MOTECH_ERR_CONTRACT without a bound source, the failure of the load, or MOTECH_ERR_NOMEM.
  */
 static int material_texture(const char *path, R_TextureHandle *texture) {
-    *texture = loaded_find(path);
+    *texture = image_use(path);
     if (*texture != R_TEXTURE_NONE)
         return MOTECH_OK;
     if (!images.load || !images.release)
@@ -625,7 +635,7 @@ static int material_normal(const R_MaterialDef *material, const char *path, uint
     const int length = snprintf(key, sizeof key, "normal:%s", path);
     if (length < 0 || (size_t)length >= sizeof key)
         return fail(MOTECH_ERR_INVALID, "the path of a material image is too long");
-    texture = loaded_find(key);
+    texture = image_use(key);
     if (texture == R_TEXTURE_NONE) {
         Pack_Image image = {0};
         const int status = images.normal(images.user, path, &image);
@@ -649,20 +659,23 @@ static int material_normal(const R_MaterialDef *material, const char *path, uint
  * @return MOTECH_OK, MOTECH_ERR_NOMEM or the failure of material_texture.
  */
 static int variations_load(const R_MaterialDef *material, Variations *out) {
-    *out = (Variations){.frame_ticks = material->frame_ticks, .interp = material->interp};
+    *out = (Variations){.frame_ticks = material->frame_ticks, .interp = material->interp, .epoch = R_RegistryEpoch()};
     if (!material->image_count)
         return MOTECH_OK;
     out->textures = malloc((size_t)material->image_count * sizeof *out->textures);
     out->normals = calloc(material->image_count, sizeof *out->normals);
     if (!out->textures || !out->normals)
         return MOTECH_ERR_NOMEM;
-    for (; out->count < material->image_count; ++out->count) {
+    while (out->count < material->image_count) {
         const char *path = material->images[out->count];
-        int status = material_texture(path, &out->textures[out->count]);
-        if (status == MOTECH_OK)
-            status = material_normal(material, path, &out->normals[out->count]);
+        const int status = material_texture(path, &out->textures[out->count]);
         if (status != MOTECH_OK)
             return status;
+        /* The image is counted before its map is asked for, so a failed map gives the image back too. */
+        const uint32_t at = out->count++;
+        const int mapped = material_normal(material, path, &out->normals[at]);
+        if (mapped != MOTECH_OK)
+            return mapped;
     }
     return MOTECH_OK;
 }
@@ -1368,7 +1381,7 @@ void R_ModelShutdown(void) {
     chunk_count = chunk_capacity = chunk_current = 0;
     motions = nullptr;
     images = (R_ModelImageSource){0};
-    loaded_drop();
+    images_close();
     weapon_pass = false;
     held_draws = false;
     shooter_drawn = 0;
@@ -1394,14 +1407,14 @@ int R_ModelBindImages(const R_ModelImageSource *source) {
         return fail(MOTECH_ERR_INVALID, "an image source needs both load and release");
     pthread_mutex_lock(&lock);
     images = source ? *source : (R_ModelImageSource){0};
-    loaded_drop();
+    images_forget();
     pthread_mutex_unlock(&lock);
     return MOTECH_OK;
 }
 
 void R_ModelImagesForget(void) {
     pthread_mutex_lock(&lock);
-    loaded_drop();
+    images_forget();
     pthread_mutex_unlock(&lock);
 }
 

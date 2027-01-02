@@ -28,6 +28,9 @@
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
 #include "sys/sys_perf.h"
+#include "sys/sys_public.h"
+
+#include "motech/hold.h"
 
 #include <float.h>
 #include <math.h>
@@ -44,7 +47,6 @@
 /** Clip depth every 2D draw uses. Depth test and write are off, so the value only has to be inside 0..1. */
 #define R_PLUGIN_DEPTH 0.0f
 /** The images one frame remembers: a menu page alternates a handful of fonts, sheets and pictures. */
-#define R_PLUGIN_FRAME_IMAGES 64
 
 /** The fewest and the most lines a fixed render resolution takes. */
 #define R_PLUGIN_LINES_MIN 120u
@@ -63,14 +65,6 @@ typedef struct PictureSettings {
     bool fxaa;        /* the composite smooths the edges of the world picture */
     bool vi_blur;     /* a picture of another size than the window is filtered smooth */
 } PictureSettings;
-
-/** An image a frame registered. A draw of the same pixels at the same size needs no second hash of them. */
-typedef struct {
-    const uint8_t *rgba;
-    uint32_t width, height;
-    uint64_t epoch;
-    R_TextureHandle handle;
-} FrameImage;
 
 /** The late latch turn of one player view, in radians to the right and up. */
 typedef struct Latch {
@@ -103,8 +97,10 @@ static struct {
     R_Viewport batch_viewport;
     R_Scissor batch_scissor;
     bool batch_active;
-    FrameImage images[R_PLUGIN_FRAME_IMAGES]; /* the images the recording frame registered */
-    size_t image_count, image_next;           /* entries held, and the one a full table gives up next */
+    MoTechHoldCache *drawn; /* the textures of the images, one registration each, and which the recording frame drew */
+    uint64_t drawn_epoch;   /* the registry epoch they belong to */
+    size_t image_budget;    /* the bytes of undrawn images the cache may keep */
+    uint64_t budget_at;     /* when image_budget was read, 0 before the first time */
     R_Pass *passes;
     size_t pass_count, pass_capacity;
     R_CommandList native[2]; /* the recorded passes joined, the ones under the 2D draws and the overlays */
@@ -173,8 +169,7 @@ static void drop_recording(void) {
     frame.batch_vertex_count = 0;
     frame.batch_index_count = 0;
     frame.batch_active = false;
-    frame.image_count = 0; /* never kept past the frame: a freed picture can come back at its address */
-    frame.image_next = 0;
+    motech_hold_cache_unnote(frame.drawn); /* a freed picture can come back at its address */
     frame.pass_count = 0;
     frame.native_joined = false;
     frame.replayable = false;
@@ -190,8 +185,7 @@ static void drop_draws(void) {
     frame.batch_vertex_count = 0;
     frame.batch_index_count = 0;
     frame.batch_active = false;
-    frame.image_count = 0;
-    frame.image_next = 0;
+    motech_hold_cache_unnote(frame.drawn);
 }
 
 /**
@@ -349,6 +343,8 @@ int R_PluginBind(const R_HostSys *sys, bool smp) {
     return bind_platform(sys, smp);
 }
 
+static void images_follow(void);
+
 /**
  * Stops the render thread when r_smp is 1 and frees everything the plugin holds. A later frame binds again.
  */
@@ -364,6 +360,8 @@ void R_PluginShutdown(void) {
     free(frame.passes);
     free(frame.latches);
     R_BuildRelease(&frame.build);
+    images_follow();
+    motech_hold_cache_destroy(frame.drawn);
     R_CompositeFree(&frame.composite);
     R_Free(&frame.commands);
     R_Free(&frame.native[0]);
@@ -430,33 +428,72 @@ static void put_vertex(R_Vertex *vertex, const float at[2], const float uv[2], M
     vertex->uv[1] = uv[1];
 }
 
+/** Gives one registration of an image texture back to the registry. */
+static void image_give_back(void *user, uint32_t texture) {
+    (void)user;
+    R_ReleaseTexture(texture);
+}
+
+/** Drops the held images of a registry that was cleared, whose handles are dead. */
+static void images_follow(void) {
+    const uint64_t epoch = R_RegistryEpoch();
+    if (frame.drawn_epoch != epoch) {
+        motech_hold_cache_forfeit(frame.drawn);
+        frame.drawn_epoch = epoch;
+    }
+}
+
 /**
  * Gives the texture of an image, hashing its pixels only the first time a frame draws it.
  *
  * @param image Image with pixels and a size.
- * @return The texture, or R_TEXTURE_NONE when the registry refused the image.
+ * @return The texture, or R_TEXTURE_NONE when the registry refused the image or memory ran out.
  */
 static R_TextureHandle texture_for(const MoTechImage *image) {
-    const uint64_t epoch = R_RegistryEpoch();
-    for (size_t i = 0; i < frame.image_count; ++i) {
-        const FrameImage *held = &frame.images[i];
-        const bool same_pixels = held->rgba == image->rgba && held->width == image->width;
-        const bool same_age = held->height == image->height && held->epoch == epoch;
-        if (same_pixels && same_age)
-            return held->handle;
-    }
+    const MoTechHoldHost host = {.release = image_give_back};
+    if (!frame.drawn && motech_hold_cache_create(&host, &frame.drawn) != MOTECH_OK)
+        return R_TEXTURE_NONE;
+    images_follow();
+    const uint64_t shape = (uint64_t)image->width << 32u | image->height;
+    uint32_t noted = R_TEXTURE_NONE;
+    if (motech_hold_cache_find(frame.drawn, image->rgba, shape, &noted) == MOTECH_OK)
+        return noted;
     const R_TextureHandle texture = R_RegisterTexture(image->width, image->height, image->rgba);
     if (texture == R_TEXTURE_NONE)
         return texture;
-    size_t at = frame.image_count;
-    if (at < R_PLUGIN_FRAME_IMAGES) {
-        ++frame.image_count;
-    } else {
-        at = frame.image_next;
-        frame.image_next = (at + 1) % R_PLUGIN_FRAME_IMAGES;
+    const size_t bytes = (size_t)image->width * image->height * 4u;
+    if (motech_hold_cache_draw(frame.drawn, texture, bytes) != MOTECH_OK) {
+        R_ReleaseTexture(texture);
+        return R_TEXTURE_NONE;
     }
-    frame.images[at] = (FrameImage){image->rgba, image->width, image->height, epoch, texture};
-    return texture;
+    return motech_hold_cache_note(frame.drawn, image->rgba, shape, texture) == MOTECH_OK ? texture : R_TEXTURE_NONE;
+}
+
+/**
+ * The budget of undrawn images the memory of the system gives: a sixteenth of what the process can have, as
+ * Sys_MemoryHolds allows for what it could do without. A texture takes its texels here and 4/3 of them on the device.
+ */
+static size_t image_budget_of_memory(void) {
+    const uint64_t bytes = Sys_MemoryLimit() / 16u * 3u / 7u;
+    return bytes < SIZE_MAX ? (size_t)bytes : SIZE_MAX;
+}
+
+static size_t (*image_budget_source)(void) = image_budget_of_memory;
+
+void R_PluginImageBudgetSource(size_t (*source)(void)) {
+    image_budget_source = source ? source : image_budget_of_memory;
+    frame.budget_at = 0;
+}
+
+/** Opens the next frame of the held images. The budget is read once a second, so it follows the pressure on memory. */
+static void images_next(void) {
+    const uint64_t now = Sys_Nanoseconds();
+    if (!frame.budget_at || now - frame.budget_at >= UINT64_C(1000000000)) {
+        frame.image_budget = image_budget_source();
+        frame.budget_at = now;
+    }
+    images_follow();
+    motech_hold_cache_next(frame.drawn, frame.image_budget);
 }
 
 /**
@@ -714,6 +751,7 @@ int R_FrameBegin(uint32_t width, uint32_t height) {
     if (!frame.sys->render_target_size(&actual_w, &actual_h) || actual_w != width || actual_h != height)
         return fail(MOTECH_ERR_CONTRACT, "the platform render target does not have the requested size");
     drop_recording();
+    images_next();
     frame.unseen = false;
     R_ModelFrameBegin();
     R_HudFrameBegin();

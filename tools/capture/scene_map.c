@@ -66,8 +66,8 @@ static const Rule rules[] = {
        no scene records yet. */
     {{"code/modes/*", "code/level/*", "code/fighter/*", "code/trials/*"}, ""},
     {{"code/net/*", "code/server/*"}, ""},
-    /* The game links none of the benchmark that draws on the processor. */
-    {{"code/tiny/*"}, ""},
+    /* No scene records the software device, and the game links none of the benchmark that draws on the processor. */
+    {{"code/soft/*", "code/tiny/*"}, ""},
     /* The profile of the achievements draws nothing, and no scene records the pages of HONORS yet. */
     {{"code/client/cl_runner*", "code/client/cl_update*", "code/client/cl_capture.*"}, ""},
     {{"code/client/*"}, "quickmatch split_1p_1cam"},

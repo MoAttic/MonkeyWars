@@ -30,12 +30,12 @@ typedef struct R_WallSkin {
 } R_WallSkin;
 
 /**
- * A box around some of the walls of one piece, which stand in a row. The boxes of a piece form a tree in the order of a walk: the
- * first half of a box follows it, and next leads past all that it holds.
+ * A box around some of the walls of one piece, or around some of the pieces, which stand in a row. The boxes form a tree in the
+ * order of a walk: the first half of a box follows it, and next leads past all that it holds.
  */
 typedef struct R_WallBox {
     float low[3], high[3]; /* world units, a little wider than the walls */
-    uint32_t wall, count;  /* the first of its walls and their number */
+    uint32_t first, count; /* the first of its walls or pieces and their number */
     uint32_t next;
 } R_WallBox;
 
@@ -69,6 +69,11 @@ typedef struct R_LevelLight {
     size_t wall_count, wall_capacity;
     R_WallBox *boxes; /* the trees of the pieces, one after the other, with the room of the walls */
     size_t box_count;
+    /* One tree over the trees of the pieces, so a line passes by the pieces that are far from it. */
+    R_WallBox *tops;
+    uint32_t *roots; /* the first box of each piece, in the order of the tops */
+    size_t top_count, top_capacity;
+    size_t topped; /* how many of the boxes the tops hold. The pieces past them are walked one after the other */
     uint8_t *walled;
     size_t walled_count;
     R_LevelHangs hangs;
@@ -174,6 +179,13 @@ size_t R_LevelLightWallsLeft(size_t *all);
  * @return MOTECH_OK, MOTECH_ERR_INVALID for a piece that is not wanted, or MOTECH_ERR_NOMEM.
  */
 int R_LevelLightWallsAdd(uint32_t piece, const float (*triangles)[3][3], const R_WallSkin *skins, size_t count);
+
+/**
+ * Takes the pieces that were handed over since the last call into the tree over all pieces. Every line finds them before that too,
+ * only slower. The model renderer calls it as it fills the lights of a frame.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM. The tree then holds the pieces that it held before.
+ */
+int R_LevelLightWallsFollow(void);
 
 /**
  * Finds the platforms again once walls were added. It waits until all walls are there, or for a frame that brings none, since a

@@ -1788,6 +1788,8 @@ static void lights_fill(void) {
     set->exposure = 1.0f;
     const bool dynamic = lf.mode == R_LIGHT_MODE_DYNAMIC;
     frame_lights.relief = dynamic && lf.bump_maps;
+    if (dynamic && R_LevelLightWallsFollow() != MOTECH_OK)
+        (void)fail(MOTECH_ERR_NOMEM, "no memory for the tree of the level, so its new walls are found slowly");
     if (dynamic && R_LevelLightHangsFollow() != MOTECH_OK)
         (void)fail(MOTECH_ERR_NOMEM, "no memory for the platforms of the level, so none casts a shadow");
     frame_lights.level = dynamic ? R_LevelLightGet() : nullptr;

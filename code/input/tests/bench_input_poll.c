@@ -4,7 +4,6 @@
  * pad read of every player. It is no test. It prints the nanoseconds each takes.
  */
 #include <SDL3/SDL_scancode.h>
-#include <SDL3/SDL_timer.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -15,6 +14,7 @@
 #include "in_script.h"
 #include "in_test_support.h"
 #include "motech/engine.h"
+#include "sys/sys_public.h"
 
 enum { TICKS = 200000, ROUNDS = 7 };
 
@@ -53,10 +53,10 @@ static void measure(const char *name, void (*work)(void), int ticks)
 {
     double best = 0.0;
     for (int round = 0; round < ROUNDS; ++round) {
-        const uint64_t start = SDL_GetTicksNS();
+        const uint64_t start = Sys_Nanoseconds();
         for (int tick = 0; tick < ticks; ++tick)
             work();
-        const double spent = (double)(SDL_GetTicksNS() - start) / (double)ticks;
+        const double spent = (double)(Sys_Nanoseconds() - start) / (double)ticks;
         if (round == 0 || spent < best)
             best = spent;
     }

@@ -11,7 +11,6 @@
 
 #include "in_actions.h"
 #include "in_capture.h"
-#include "in_held.h"
 #include "in_keymap.h"
 #include "in_life.h"
 #include "in_log.h"
@@ -298,8 +297,7 @@ static void held_refresh(void)
     };
     IN_PadRefresh();
     uint64_t shared = 0;
-    if (maps.shared)
-        IN_HeldMask(maps.shared, ids.menu, IN_MENU_COUNT, &shared);
+    motech_input_held(maps.shared, ids.menu, IN_MENU_COUNT, &shared);
     for (int seat = 0; seat < IN_MENU_SEATS; ++seat) {
         uint32_t held = seat == 0 ? (uint32_t)shared : 0u;
         for (int target = 0; menu_keys_held[seat] != 0u && target < IN_MENU_COUNT; ++target)

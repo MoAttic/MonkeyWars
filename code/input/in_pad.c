@@ -9,7 +9,6 @@
 #include <string.h>
 
 #include "game/src/ENGINE/CONTPAD/weapon_select.h"
-#include "in_held.h"
 #include "in_keyboard.h"
 #include "in_look_host.h"
 #include "in_map.h"
@@ -30,7 +29,7 @@ typedef struct PlayerState {
     uint64_t actions;    /* the snapshot of the held actions, bit n for IN_Target n */
 } PlayerState;
 
-static_assert(IN_HELD_WORDS(IN_ACT_BUTTON_COUNT) == 1, "the snapshot of a player is one word");
+static_assert(MOTECH_INPUT_HELD_WORDS(IN_ACT_BUTTON_COUNT) == 1, "the snapshot of a player is one word");
 static PlayerState players[IN_PLAYERS];
 static uint64_t frame_serial = 1;
 static uint64_t mouse_taken_frame;
@@ -84,7 +83,7 @@ void IN_PadRefresh(void)
     for (int player = 0; player < IN_PLAYERS; ++player) {
         uint64_t held = 0;
         if (maps && ids)
-            IN_HeldMask(maps->seat[player], ids->action, IN_ACT_BUTTON_COUNT, &held);
+            motech_input_held(maps->seat[player], ids->action, IN_ACT_BUTTON_COUNT, &held);
         players[player].pending |= pad_word(held & ~players[player].actions);
         players[player].actions = held;
     }

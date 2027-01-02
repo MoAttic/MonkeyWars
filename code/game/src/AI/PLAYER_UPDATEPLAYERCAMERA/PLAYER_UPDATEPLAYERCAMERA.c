@@ -939,7 +939,8 @@ static bool state_steps(const SharedPlayer *player, bool holdsIdle) {
 /* What the parts of one player's frame share. */
 typedef struct {
     SharedPlayer *player;
-    f32 frameStep;
+    f32 frameStep;  /* of the body of the player */
+    f32 worldStep;
     bool human;     /* the player is seen, so its model and weapon move for a view */
     s32 linkFlags;  /* what the floor and wall links of a role take */
     s32 soundFlags;
@@ -1050,8 +1051,8 @@ static void note_motion(BodyFrame *frame) {
     player->movementTimeScale = frame->frameStep * player->movementRate;
     Playerai_UpdateModelBlend(player, player, frame->frameStep);
     player->verticalSpeed = sqrtf((player->movementSpeed * player->movementSpeed) + (player->sideSpeed * player->sideSpeed));
-    player->bobSpeed += player->verticalSpeed * (0.021000001579523087f * Game_StepScale(g_frameElapsedTime));
-    player->bobStrength += player->verticalSpeed * (0.00010000000474974513f * Game_StepScale(g_frameElapsedTime));
+    player->bobSpeed += player->verticalSpeed * (0.021000001579523087f * Game_StepScale(frame->frameStep));
+    player->bobStrength += player->verticalSpeed * (0.00010000000474974513f * Game_StepScale(frame->frameStep));
     player->movementPosition = actor->position0;
     player->stateTime += frame->frameStep;
     const s32 ground = InstHdr_GetActorMotionState(player);
@@ -1418,7 +1419,7 @@ static s32 player_model(SharedPlayer *player) {
 }
 
 /* Changes between the animations of one kind now and then. */
-static void vary_animation(SharedPlayer *player) {
+static void vary_animation(SharedPlayer *player, f32 frameStep) {
     const s32 first = Gobjinst_ChooseAnimationVariant(player, player->animationId, -1);
     const s32 second = Gobjinst_ChooseAnimationVariant(player, player->animationId, first);
     const s32 low = second > first ? first : second;
@@ -1429,13 +1430,13 @@ static void vary_animation(SharedPlayer *player) {
     if (player->actor.currentTrack.current != low) {
         Gobjinst_RequestAnimationIndex(player, low, 0);
         player->actor.currentTrack.blending = 0;
-    } else if (Game_TimerStep(&player->varySeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP)) && Graphu64_RandomFloat(100.0f) < 0.4f) {
+    } else if (Game_TimerStep(&player->varySeconds, Game_StepSeconds(frameStep), Game_StepSeconds(GAME_AUTHORED_STEP)) && Graphu64_RandomFloat(100.0f) < 0.4f) {
         Gobjinst_RequestAnimationIndex(player, high, 0);
         player->actor.currentTrack.blending = 0;
     }
 }
 
-static void animate_model(SharedPlayer *player) {
+static void animate_model(SharedPlayer *player, f32 frameStep) {
     const s32 model = player_model(player);
     player->animationId = shown_animation(player);
     Scene_ChangeInstanceModel(&g_world, player, model, player->animationId);
@@ -1444,7 +1445,7 @@ static void animate_model(SharedPlayer *player) {
             Gobjinst_RequestAnimationKind(player, 7000, 0);
         }
     }
-    vary_animation(player);
+    vary_animation(player, frameStep);
 }
 
 /* The weapon stands where its holder does. */
@@ -1502,23 +1503,24 @@ static void update_view_effects(SharedPlayer *player) {
     wear_marker(player);
 }
 
-/* Counts down the freeze, the slow motion and the glow. */
-static void run_effect_clocks(SharedPlayer *player) {
+/* Counts down the freeze, the slow motion and the glow. How long an effect lasts on a player is time of the world, so slow
+ * motion puts off neither its own end nor that of a freeze. */
+static void run_effect_clocks(SharedPlayer *player, f32 worldStep) {
     if (player->jumpCooldown > 0.0f) {
-        player->jumpCooldown -= g_frameElapsedTime;
+        player->jumpCooldown -= worldStep;
         if (player->jumpCooldown <= 0.0f) {
             player->actor.flags = (s32)((u32)player->actor.flags | 0x1000000U);
         }
     }
     if (player->timeScaleCountdown > 0.0f) {
-        player->timeScaleCountdown -= g_frameElapsedTime;
+        player->timeScaleCountdown -= worldStep;
         if (player->timeScaleCountdown <= 0.0f) {
             player->timeScaleCountdown = 0.0f;
             player->fxFlags &= ~PLAYER_FX_SLOWMO;
         }
     }
     if (player->glowDuration > 0.0f) {
-        const f32 left = player->glowDuration - g_frameElapsedTime;
+        const f32 left = player->glowDuration - worldStep;
         player->glowDuration = !(left >= 0.0f) ? 0.0f : left;
     }
 }
@@ -1549,8 +1551,8 @@ static void expire_effect_flags(SharedPlayer *player) {
 }
 
 /* Runs a timed effect down and clears it when its time is up. */
-static void run_timed_effect(SharedPlayer *player) {
-    player->fxTime -= g_frameElapsedTime;
+static void run_timed_effect(SharedPlayer *player, f32 worldStep) {
+    player->fxTime -= worldStep;
     if (player->fxTime <= 0.0f) {
         player->fxLevel = 0.0f;
         player->fxStage = -1;
@@ -1559,7 +1561,7 @@ static void run_timed_effect(SharedPlayer *player) {
         player->fxFlags &= 0xFFFF6000U;
         return;
     }
-    const f32 left = player->fxLevel - player->rightAxisValue * Game_StepScale(g_frameElapsedTime);
+    const f32 left = player->fxLevel - player->rightAxisValue * Game_StepScale(worldStep);
     player->fxLevel = left < 0.0f ? 0.0f : left;
 }
 
@@ -1583,8 +1585,8 @@ static void run_fuelled_effect(SharedPlayer *player) {
 }
 
 /* The first stage of the staged effect pulses up and down. */
-static void pulse_stage(SharedPlayer *player) {
-    player->fxTime += g_frameElapsedTime;
+static void pulse_stage(SharedPlayer *player, f32 worldStep) {
+    player->fxTime += worldStep;
     if (player->fxTime > 15.0f || player->fxTime < 0.0f) {
         player->fxSpeed = -player->fxSpeed;
     }
@@ -1595,8 +1597,8 @@ static void pulse_stage(SharedPlayer *player) {
     }
 }
 
-static void fade_stage(SharedPlayer *player) {
-    player->fxTime += player->fxSpeed * Game_StepScale(g_frameElapsedTime);
+static void fade_stage(SharedPlayer *player, f32 worldStep) {
+    player->fxTime += player->fxSpeed * Game_StepScale(worldStep);
     if (player->fxTime > 600.0f) {
         player->fxStage = -1;
         player->fxTime = 0.0f;
@@ -1604,7 +1606,7 @@ static void fade_stage(SharedPlayer *player) {
     }
 }
 
-static void run_staged_effect(SharedPlayer *player) {
+static void run_staged_effect(SharedPlayer *player, f32 worldStep) {
     if (player->fxStage == -1) {
         player->fxTime = 0.0f;
         player->fxStage = 0;
@@ -1612,37 +1614,37 @@ static void run_staged_effect(SharedPlayer *player) {
     }
     switch (player->fxStage) {
     case 0:
-        pulse_stage(player);
+        pulse_stage(player, worldStep);
         break;
     case 1:
-        player->fxTime += g_frameElapsedTime;
+        player->fxTime += worldStep;
         if (player->fxTime > 75.0f) {
             player->fxStage = 2;
             player->fxTime = 0.0f;
         }
         break;
     case 2:
-        player->fxTime += g_frameElapsedTime;
+        player->fxTime += worldStep;
         if (player->fxTime >= 150.0f) {
             player->fxStage = 3;
             player->fxTime = 0.0f;
         }
         break;
     case 3:
-        fade_stage(player);
+        fade_stage(player, worldStep);
         break;
     default:
         break;
     }
 }
 
-static void run_effect(SharedPlayer *player) {
+static void run_effect(SharedPlayer *player, f32 worldStep) {
     if ((player->fxFlags & 0x10020U) == 0U && player->fxFlags != 0U) {
-        run_timed_effect(player);
+        run_timed_effect(player, worldStep);
     } else if ((player->fxFlags & 0x10000U) != 0U) {
         run_fuelled_effect(player);
     } else if ((player->fxFlags & 0x20U) != 0U) {
-        run_staged_effect(player);
+        run_staged_effect(player, worldStep);
     }
 }
 
@@ -1665,9 +1667,9 @@ static void finish_frame(BodyFrame *frame) {
     SharedPlayer *const player = frame->player;
     check_footing(player);
     if (frame->human) {
-        animate_model(player);
+        animate_model(player, frame->frameStep);
     } else {
-        Gobjinst_UpdateActorGroundRotation(player, g_frameElapsedTime);
+        Gobjinst_UpdateActorGroundRotation(player, frame->frameStep);
     }
     carry_weapon(player);
     apply_cheats(player);
@@ -1675,19 +1677,23 @@ static void finish_frame(BodyFrame *frame) {
     TeamSelect_UpdateDraftPanel(&player->weaponWheel, player, 0);
     player->character = player->selectedWeapon == 0 ? (void *)g_playerSpecialAnimationTable : (void *)g_playerActionStateHandlers;
     ItemMenu_UpdateToggleMenu(&player->toggleMenu, player);
-    run_effect_clocks(player);
+    run_effect_clocks(player, frame->worldStep);
     ContPad_PlaceController(player->tuning, player->actor.position0);
     change_weapon_model(player);
     if (((u32)player->actor.flags & 0x400U) == 0U) {
         player->previousAnimationId = player->animationId;
     }
     expire_effect_flags(player);
-    run_effect(player);
+    run_effect(player, frame->worldStep);
 }
 
 void Player_UpdateBodyMovementAndActions(SharedPlayer *player) {
     /* A stun, a power or a death in the middle of the step takes effect in the next one. */
-    BodyFrame frame = {.player = player, .frameStep = Player_FrameStep(player, g_frameElapsedTime), .human = is_human(player)};
+    const f32 worldStep = g_frameElapsedTime;
+    BodyFrame frame = {.player = player,
+                       .frameStep = Player_FrameStep(player, worldStep),
+                       .worldStep = worldStep,
+                       .human = is_human(player)};
     start_frame(player, frame.frameStep);
     run_clocks(&frame);
     const Shared_Input saved = *input_of(player);
@@ -1695,7 +1701,7 @@ void Player_UpdateBodyMovementAndActions(SharedPlayer *player) {
         run_step(&frame);
     }
     *input_of(player) = saved;
-    player->timeScale = Player_DecayStun(player->timeScale, g_frameElapsedTime);
+    player->timeScale = Player_DecayStun(player->timeScale, worldStep);
     finish_frame(&frame);
 }
 

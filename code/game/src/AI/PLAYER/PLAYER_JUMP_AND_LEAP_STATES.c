@@ -129,7 +129,7 @@ void Player_BeginJump(SharedPlayer *player, struct LevelActor *bodyActor) {
  */
 static bool stateAuthoredFrameDue(const SharedPlayer *player, f32 frameStep) {
     static const f32 slack = 0.001f; /* a sum of steps can round to just short of a frame */
-    const f32 share = Game_StepScale(g_frameElapsedTime);
+    const f32 share = Game_StepScale(frameStep);
     if (share >= 1.0f) {
         return true;
     }

@@ -1,6 +1,7 @@
 #include "COMMON/PLAYER_POOL_AND_INODE_CACHE_VIEWS.H"
 #include "PORT/MATCH_ROLES.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "PORT/HUMAN_SEAT.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "WEAPONS/PLAYER_MOVEMENT_INTERFACES.H"
@@ -281,7 +282,7 @@ void Playerai_UpdateHeldWeaponPose(void *player) {
     old_value = ((SharedPlayer *)player)->animationId;
     base->renderFlags = 0x10;
     base->flags = (s32)((u32)base->flags & 0xFFFDFFFFu);
-    animationStep = Gobjinst_UpdateActorController(base, g_frameElapsedTime);
+    animationStep = Gobjinst_UpdateActorController(base, Player_WeaponFrameStep(player, g_frameElapsedTime));
     if (((SharedPlayer *)player)->jumpCooldown <= 0.0f) {
         Gobjinst_UpdateActorRootDisplacement(base, animationStep);
     }

@@ -1,4 +1,5 @@
 #include "COMMON/FIXED_STEP.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "PORT/MATCH_ROLES.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
@@ -107,7 +108,7 @@ void Playerai_UpdateCountdown(void *player) {
     f32 previousTime;
     previousTime = (((SharedPlayer *) player)->powerupCountdown);
     if (previousTime > 0.0f) {
-        remainingTime = previousTime - g_frameElapsedTime;
+        remainingTime = previousTime - Player_FrameStep(player, g_frameElapsedTime);
         (((SharedPlayer *) player)->powerupCountdown) = remainingTime;
         if (remainingTime < 0.0f) {
             (((SharedPlayer *) player)->powerupCountdown) = 0.0f;

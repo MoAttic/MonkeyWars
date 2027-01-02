@@ -1,10 +1,18 @@
 #ifndef COMMON_PLAYER_TIME_SCALE_H
 #define COMMON_PLAYER_TIME_SCALE_H
 #include "TYPES.H"
+#include "COMMON/LEVEL_ACTOR.H"
 #include "COMMON/VECTOR4F.H"
 
 /* The pace of one player. The frame timing writes the step of the world once a frame and nothing else changes it. A player,
- * the weapon a player holds and a shot in the air each take a step of their own, passed on as a parameter. */
+ * the weapon a player holds and a shot in the air each take a step of their own, passed on as a parameter.
+ *
+ * Which step a timer counts:
+ *   Player_FrameStep        what a body does: its motion and states, its bob, and what its health and powers run by.
+ *   Player_WeaponFrameStep  what a held weapon does: its clip and fire, its spin, its lock and its crosshair.
+ *   Actor_FrameStep         what an actor shoots or sends out, where the actor may be a fighter, its weapon or neither.
+ *   the step of the world   how long an effect lasts on a player (slow motion, haste, a freeze, a stun, a glow), the life
+ *                           of a shot, the view and its marker, the match, and every actor that is no fighter. */
 
 #define PLAYER_FX_HASTE 0x80u    /* the random power that speeds its holder up */
 #define PLAYER_FX_SLOWMO 0x2000u /* slowed until timeScaleCountdown runs out */
@@ -33,6 +41,16 @@ static inline f32 Player_FrameStep(const SharedPlayer *player, f32 worldStep) {
  * cartridge. */
 static inline f32 Player_WeaponFrameStep(const SharedPlayer *player, f32 worldStep) {
     return (u32)player->fxFlags & PLAYER_FX_SLOWMO ? worldStep * PLAYER_SLOWMO_TIME_SCALE : worldStep;
+}
+
+/** The step of what an actor shoots and sends out. A fighter's body and the weapon in its hands take the weapon step of the
+ * player. Any other actor, and none, takes the step of the world. */
+static inline f32 Actor_FrameStep(const LevelActor *actor, f32 worldStep) {
+    const u32 ofPlayer = 0x300000u;
+    if (actor == NULL || actor->kind != 1 || ((u32)actor->flags & ofPlayer) == 0U || actor->behavior.animation == NULL) {
+        return worldStep;
+    }
+    return Player_WeaponFrameStep((const SharedPlayer *)actor->behavior.animation, worldStep);
 }
 
 /** The pace a stun leaves after one step of the world. Zero means no stun. */

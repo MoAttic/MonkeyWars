@@ -2,6 +2,7 @@
 #include <complex.h>
 #include <math.h>
 #include "COMMON/FIXED_STEP.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAMEPLAY_SETTINGS.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
@@ -218,7 +219,9 @@ typedef struct SpringStep {
 /* A damped spring from a position toward a goal, run for the frame step. One authored frame maps the way past the goal e
  * and the velocity v to (e, v) = M (e, v), with M = {{1 - a, 1}, {-a d, d}}. A step of s authored frames takes the power
  * M^s = c0 I + c1 M over the two eigenvalues of M, so the spring stands the same after a time at any tick rate. The
- * velocity stays in units of an authored frame. The powers stand until the spring or the step changes. */
+ * velocity stays in units of an authored frame. The powers stand until the spring or the step changes. The
+ * marker follows the view, which turns at the pace of the world for every player, so the springs take the step of the
+ * world. */
 static void solve_spring(SpringStep *step, f32 acceleration, f32 damping) {
     const double frames = (double)Game_StepScale(g_frameElapsedTime);
     const bool sameSpring = step->acceleration == acceleration && step->damping == damping;
@@ -258,7 +261,7 @@ static void arm_lock(SharedPlayer *player, LevelActor *locked, f32 delay) {
         player->controllerOwner = locked;
         player->controllerTimer = 0.0f;
     }
-    player->controllerTimer += g_frameElapsedTime;
+    player->controllerTimer += Player_WeaponFrameStep(player, g_frameElapsedTime);
     if (delay <= player->controllerTimer) {
         player->icons = 2;
         player->controllerTimer = 0.0f;
@@ -282,7 +285,7 @@ static LevelActor *follow_lock(SharedPlayer *player, LevelActor *sighted, f32 sw
         player->candidateTarget = sighted;
         player->controllerTimer = 0.0f;
     } else {
-        player->controllerTimer += g_frameElapsedTime;
+        player->controllerTimer += Player_WeaponFrameStep(player, g_frameElapsedTime);
     }
     if (sighted != NULL && (LevelActor *)player->controllerOwner != sighted && switchDelay <= player->controllerTimer) {
         player->controllerOwner = sighted;

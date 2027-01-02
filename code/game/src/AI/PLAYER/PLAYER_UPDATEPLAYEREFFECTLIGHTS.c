@@ -1,6 +1,7 @@
 #include "PORT/MENU_SEAM.H"
 #include "PORT/MATCH_ROLES.H"
 #include "COMMON/FIXED_STEP.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "COMMON/WORLD.H"
 #include "COMMON/SCENE_RESOURCE_STATE.H"
@@ -134,7 +135,7 @@ static bool aim_hud_hidden(const SharedPlayer *player) {
 }
 
 void Playerai_DrawAimHud(SharedPlayer *player, void *view) {
-    player->targetTimer += g_frameElapsedTime;
+    player->targetTimer += Player_WeaponFrameStep(player, g_frameElapsedTime);
     if (aim_hud_hidden(player)) {
         return;
     }
@@ -202,7 +203,8 @@ static void release_light(SharedPlayer *player, int slot) {
  * thirtieth of a second. */
 static void flicker_range_lights(SharedPlayer *player) {
     const bool blinks = player->powerupCountdown < g_playerRangeLightFirstInterval;
-    if (blinks && !Game_TimerStep(&player->blinkSeconds, (float)g_tickSeconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
+    const f32 seconds = Game_StepSeconds(Player_FrameStep(player, g_frameElapsedTime));
+    if (blinks && !Game_TimerStep(&player->blinkSeconds, seconds, Game_StepSeconds(GAME_AUTHORED_STEP))) {
         return;
     }
     s32 flicker = 1;

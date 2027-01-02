@@ -6,6 +6,7 @@
 #include "PORT/TRIAL_PARTNER.H"
 #include <stddef.h>
 #include "COMMON/FIXED_STEP.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/GAMEPLAY_TRANSITION.H"
 #include "PORT/GAMEMODE_BRIDGE.H"
 #include "PORT/GAME_OPTIONS.H"
@@ -655,7 +656,7 @@ static void update_held_weapon(SharedPlayer *actor) {
     actor->weapon.flags = (s32)((u32)actor->weapon.flags | 0x200u);
     base->renderFlags = 16;
     base->flags = (s32)((u32)base->flags & 0xFFFDFFFFu);
-    const f32 animationStep = Gobjinst_UpdateActorController(base, g_frameElapsedTime);
+    const f32 animationStep = Gobjinst_UpdateActorController(base, Player_WeaponFrameStep(actor, g_frameElapsedTime));
     if (actor->jumpCooldown <= 0.0f) {
         Gobjinst_UpdateActorRootDisplacement((char *)base, animationStep);
     }

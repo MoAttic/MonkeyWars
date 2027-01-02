@@ -107,7 +107,7 @@ void Playerai_UpdateMountedMovement(SharedPlayer *player,LevelActor *body, f32 f
     /* The bump grows with the faster of the two speeds, sideways counted twice. */
     const bool forwards=fabsf(2.0f*player->sideSpeed)<fabsf(player->movementSpeed);
     const f32 fastest=forwards ? player->movementSpeed : 2.0f*player->sideSpeed;
-    result=bump+fabsf(fastest)*Game_StepScale(g_frameElapsedTime);
+    result=bump+fabsf(fastest)*Game_StepScale(frameStep);
     player->bump=result;
     if(g_playerRideBumpThreshold<result) {
         player->bump=result-g_playerRideBumpThreshold;

@@ -138,8 +138,8 @@ void Playerai_UpdateDamageTimers(void *actor, f32 frameStep) {
                 frameDamage *= g_playerDamageTimerFrameScale.value;
             }
             if (damageEffect->m_bIsInflator != 0) {
-                /* The share of one authored frame, which slow motion never held back. */
-                Playerai_AddReactionReserve(actor, 0.0933333337f * Game_StepScale(g_frameElapsedTime),
+                /* The share of one authored frame, in the step the timer counts. */
+                Playerai_AddReactionReserve(actor, 0.0933333337f * Game_StepScale(frameStep),
                                             damageEffect->m_pDamageSource);
                 if ((f32)((SharedPlayer *)(actor))->health <= frameDamage) {
                     frameDamage = g_playerDamageTimerFrameDefault.value;

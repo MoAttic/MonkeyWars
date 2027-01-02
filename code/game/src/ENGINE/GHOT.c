@@ -4,6 +4,7 @@
 #include "include_asm.h"
 #include "ENGINE/GHOT.H"
 #include "COMMON/FIXED_STEP.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/LEVEL_ACTOR.H"
 
 /* Attachment event dispatch. Reference logic/order adapted to current symbols and shared types. */
@@ -143,10 +144,12 @@ static void send_attachment(LevelActor *actor, u32 mask, Triple pos, s32 flags, 
 
 void Ghot_DispatchAttachmentEffects(ModelAttachmentEffect *effectAttachments, s32 attachmentsRemaining, struct MatrixF *attachmentMatrices, LevelActor *actor, AttachmentTable *attachmentNodes) {
     /* The flags stay up while an effect lasts and every pose finds them, so what they send goes out thirty times a
-     * second. A second pose in one frame answers as the first. The two places they name follow every step. */
+     * second in the time of the actor. A second pose in one frame answers as the first. The two places they name follow
+     * every step. */
     if (actor->behavior.sendBuild != g_gameFrameCounter) {
         actor->behavior.sendBuild = g_gameFrameCounter;
-        actor->behavior.sendDue = Game_TimerStep(&actor->behavior.sendSeconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / 30.0f);
+        const f32 seconds = Game_StepSeconds(Actor_FrameStep(actor, g_frameElapsedTime));
+        actor->behavior.sendDue = Game_TimerStep(&actor->behavior.sendSeconds, seconds, 1.0f / 30.0f);
     }
     const bool sends = actor->behavior.sendDue;
 

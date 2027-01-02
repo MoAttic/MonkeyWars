@@ -230,17 +230,17 @@ static void Weaponai_ToggleFireMode(SharedPlayer *player, struct Dest *fireState
 }
 
 /* The barrel winds down in the first mode and up in the second. */
-static void Weaponai_UpdateSpin(SharedPlayer *player, const struct Dest *fireState) {
+static void Weaponai_UpdateSpin(SharedPlayer *player, const struct Dest *fireState, f32 frameStep) {
     if (fireState->fireMode == 1) {
         if (player->spin > 1.0f) {
-            player->spin -= 0.5f * Game_StepScale(g_frameElapsedTime);
+            player->spin -= 0.5f * Game_StepScale(frameStep);
         }
         if (player->spin < 1.0f) {
             player->spin = 1.0f;
         }
     } else if (fireState->fireMode == 2) {
         if (player->spin < 2.0f) {
-            player->spin += 0.05f * Game_StepScale(g_frameElapsedTime);
+            player->spin += 0.05f * Game_StepScale(frameStep);
         }
         if (player->spin > 2.0f) {
             player->spin = 2.0f;
@@ -251,6 +251,7 @@ static void Weaponai_UpdateSpin(SharedPlayer *player, const struct Dest *fireSta
 void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState) {
     SharedPlayer *player = ((SharedPlayer *)(actor->behavior.animation));
     const s32 action = g_weaponActionRecords[player->actionState].action;
+    const f32 frameStep = Player_WeaponFrameStep(player, g_frameElapsedTime);
 
     if (!Weaponai_KeepsLoadedMode(player, fireState)) {
         player->requestedWeapon = (s16)Weaponai_FindNextUsableWeapon(player);
@@ -259,10 +260,10 @@ void Weaponai_UpdateAnimatedFiringMode(LevelActor *actor, struct Dest *fireState
     if (((u32)player->actionFlags & 0x4000u) && Weapon_MayFireAlternate(player, 1.0f) && fireState->fireEnabled > 0) {
         Weaponai_ToggleFireMode(player, fireState);
     }
-    Weaponai_UpdateSpin(player, fireState);
+    Weaponai_UpdateSpin(player, fireState, frameStep);
     player->spinStep = (s32)player->spin;
     player->spinBuild = g_gameFrameCounter;
-    if (Game_TimerStep(&player->spinSeconds, Game_StepSeconds(g_frameElapsedTime), 1.0f / 30.0f)) {
+    if (Game_TimerStep(&player->spinSeconds, Game_StepSeconds(frameStep), 1.0f / 30.0f)) {
         player->spinFrame = (player->spinFrame + player->spinStep) % WEAPON_BLADE_IMAGES;
     }
     if (Weaponai_TryRequestFiringState(actor, fireState) == 0 && !((u32)actor->flags & 0x400u)) {

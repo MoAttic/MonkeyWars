@@ -193,15 +193,6 @@ static bool is_fighter(const LevelActor *actor) {
     return actor != NULL && actor->kind == 1 && BITS_HAS(actor->flags, 0x300000U);
 }
 
-/* The frame step of a particle. One of a slowed fighter slows with it. */
-static f32 owner_frame_step(const Shared_Particle *particle, f32 frameStep) {
-    const LevelActor *owner = particle->owner;
-    if (is_fighter(owner) && owner->behavior.animation != NULL) {
-        return Player_WeaponFrameStep(owner->behavior.animation, frameStep);
-    }
-    return frameStep;
-}
-
 /* Starts the life of a particle over, so one that sticks somewhere does not age. */
 static void restart_life(Shared_Particle *particle) {
     particle->time = 0.0f;
@@ -472,7 +463,7 @@ void Particle_Update(Shared_Particle *particle, f32 frameStep) {
         return;
     }
     leave_smoke(particle, frameStep);
-    frameStep = owner_frame_step(particle, frameStep);
+    frameStep = Actor_FrameStep(particle->owner, frameStep); /* a shot of a slowed fighter slows with it */
     if (BITS_HAS(particle->flags, 0x20000U)) {
         restart_life(particle);
         settle_quiver(particle);

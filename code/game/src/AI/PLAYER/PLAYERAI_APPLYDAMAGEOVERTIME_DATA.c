@@ -1,4 +1,5 @@
 #include "COMMON/FIXED_STEP.H"
+#include "COMMON/PLAYER_TIME_SCALE.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/PLAYER_RECORD_AND_FRAGTAG_VIEWS.H"
 #include "COMMON/WORLD.H"
@@ -57,8 +58,8 @@ void Playerai_ApplyPeriodicDamage(void *player, s32 period, s32 kind) {
     if (((SharedPlayer *)(player))->shield > 0.0f && kind != 32) {
         return;
     }
-    if (!Game_TimerStep(&((SharedPlayer *)(player))->periodicSeconds, Game_StepSeconds(g_frameElapsedTime),
-                        (float)period / 30.0f)) {
+    const f32 seconds = Game_StepSeconds(Player_FrameStep(player, g_frameElapsedTime));
+    if (!Game_TimerStep(&((SharedPlayer *)(player))->periodicSeconds, seconds, (float)period / 30.0f)) {
         return;
     }
     for (s32 slot = 0; slot < 3; slot++) {

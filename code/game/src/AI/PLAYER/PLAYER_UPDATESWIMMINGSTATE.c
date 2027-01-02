@@ -36,7 +36,7 @@ static void look_around(SharedPlayer *player, f32 frameStep) {
     const f32 stick = player->stick;
 
     if ((g_playerClimbTurnZero < stick) || (stick < g_playerClimbTurnZero)) {
-        player->turnAccumulator += stick * (g_playerClimbTurnInputScale * Game_StepScale(g_frameElapsedTime));
+        player->turnAccumulator += stick * (g_playerClimbTurnInputScale * Game_StepScale(frameStep));
     }
     if (g_playerClimbTurnMaximum < player->turnAccumulator) {
         player->turnAccumulator = g_playerClimbTurnMaximum;

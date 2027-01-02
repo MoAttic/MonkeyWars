@@ -312,14 +312,16 @@ static bool plain_image(const Paint *paint) {
     const bool turned = sampler->wrap_u == R_WRAP_MIRROR || sampler->wrap_v == R_WRAP_MIRROR;
     const bool moved = paint->shift[0] != 1.0f || paint->shift[1] != 1.0f;
     const bool mixed = paint->three_point || paint->share > 0.0f;
-    return paint->image->masked && small && !turned && !moved && !mixed;
+    const bool changed = turned || moved || mixed;
+    return paint->image->masked && small && !changed;
 }
 
 /** True for a fog that the plain states take. */
 static bool plain_fog(const Paint *paint) {
     const Fog *fog = &paint->fog;
-    return !fog->on ||
-           (!fog->by_vertex && fog->mix != R_FOG_MIX_ALPHA && paint->depth_range > 0.0f);
+    if (!fog->on)
+        return true;
+    return !fog->by_vertex && fog->mix != R_FOG_MIX_ALPHA && paint->depth_range > 0.0f;
 }
 
 /** True when a batch asks for nothing but what soft_raster.c draws. */
@@ -330,7 +332,9 @@ static bool is_plain(const Paint *paint) {
     const bool tinted = state->tint_amount != 0.0f || paint->brightness != 1.0f;
     const bool compared = state->alpha_compare != R_ALPHA_COMPARE_NONE &&
                           state->alpha_compare != R_ALPHA_COMPARE_THRESHOLD;
-    if (combined || tinted || compared || paint->soft[0] > 0.0f || paint->lighting != 0)
+    const bool colored = combined || tinted || compared;
+    const bool placed = paint->soft[0] > 0.0f || paint->lighting != 0;
+    if (colored || placed)
         return false;
     const bool pictured = !paint->textured || plain_image(paint);
     return state->blend_mode <= R_BLEND_ADDITIVE && pictured && plain_fog(paint);
@@ -344,6 +348,11 @@ static uint32_t shadow_taps(const Sys_GpuBatchPlan *plan, const R_LightSet *set)
     if (body == SYS_BODY_LIT_LOW)
         return LOW;
     return body == SYS_BODY_LIT_HIGH ? HIGH : MEDIUM;
+}
+
+/** The place of a texture that a batch uses, or of none. */
+static uint32_t used_texture(bool used, uint32_t texture) {
+    return used ? texture : R_TEXTURE_NONE;
 }
 
 /** Adds what lights a batch to the list of the sheet. Its images stand in the table of the frame,
@@ -367,10 +376,11 @@ static bool add_lighting(SoftView *view, Paint *paint, const R_Pass *pass, const
     const bool baked = set->linear && pass->baked;
     const bool mapped = images->normal_map != 0;
     const bool fades = mapped && images->share > 0.0f;
-    return find_image(view, baked ? set->bake_light : R_TEXTURE_NONE, &out->bake_light) &&
-           find_image(view, baked ? set->bake_visibility : R_TEXTURE_NONE, &out->bake_visibility) &&
-           find_image(view, mapped ? images->normal_map - 1u : R_TEXTURE_NONE, &out->normal) &&
-           find_image(view, fades ? images->next_normal - 1u : R_TEXTURE_NONE, &out->next_normal);
+    const bool lit =
+        find_image(view, used_texture(baked, set->bake_light), &out->bake_light) &&
+        find_image(view, used_texture(baked, set->bake_visibility), &out->bake_visibility);
+    return lit && find_image(view, used_texture(mapped, images->normal_map - 1u), &out->normal) &&
+           find_image(view, used_texture(fades, images->next_normal - 1u), &out->next_normal);
 }
 
 /** Reads the state of a batch. */

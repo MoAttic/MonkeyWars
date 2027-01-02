@@ -61,11 +61,14 @@ static struct {
  * @return True when it does.
  */
 static bool shows_plainly(const MoTechGpuShow *show) {
-    const bool whole = show->source.x == 0 && show->source.y == 0 && show->source.width == (int32_t)held.width &&
-                       show->source.height == (int32_t)held.height;
+    const bool cornered = show->source.x == 0 && show->source.y == 0;
+    const bool whole = show->source.width == (int32_t)held.width && show->source.height == (int32_t)held.height;
     const bool same = show->dest.width == show->source.width && show->dest.height == show->source.height;
     const bool alone = show->overlay_count == 0 && show->other_field == MOTECH_GPU_NO_NAME;
-    return whole && same && alone && show->turns == 0 && show->brightness == 1.0f && show->target != MOTECH_GPU_NO_NAME;
+    const bool untouched = show->turns == 0 && show->brightness == 1.0f;
+    const bool fits = cornered && whole && same;
+    const bool plain = alone && untouched;
+    return show->target != MOTECH_GPU_NO_NAME && fits && plain;
 }
 
 /**
@@ -85,9 +88,11 @@ static bool put_pixels(uint32_t *pixels, int width, int height, int x, int y) {
     SDL_Surface *from = SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_XBGR8888, pixels, width * (int)sizeof *pixels);
     if (!from)
         return Sys_VideoFail("lay a surface over the picture");
-    const bool covers = x <= 0 && y <= 0 && x + width >= onto->w && y + height >= onto->h;
-    const bool put = (covers || SDL_ClearSurface(onto, 0.0f, 0.0f, 0.0f, 1.0f)) &&
-                     SDL_BlitSurface(from, NULL, onto, &(SDL_Rect){x, y, width, height});
+    const bool starts = x <= 0 && y <= 0;
+    const bool ends = x + width >= onto->w && y + height >= onto->h;
+    const bool covers = starts && ends;
+    const bool ready = covers || SDL_ClearSurface(onto, 0.0f, 0.0f, 0.0f, 1.0f);
+    const bool put = ready && SDL_BlitSurface(from, NULL, onto, &(SDL_Rect){x, y, width, height});
     SDL_DestroySurface(from);
     return put || Sys_VideoFail("copy the picture into the window");
 }
@@ -541,31 +546,33 @@ static bool soft_select(const char *renderer, const char *adapter, char *error, 
     return false;
 }
 
-const Sys_GpuDevice *Sys_GpuBackend(void) {
-    static const Sys_GpuDevice device = {.open = soft_open,
-                                         .close = soft_close,
-                                         .bind_thread = soft_bind_thread,
-                                         .unbind_thread = soft_unbind_thread,
-                                         .target = soft_target,
-                                         .upload = soft_upload,
-                                         .draw = soft_draw,
-                                         .present = soft_present,
-                                         .read_pixels = soft_read_pixels,
-                                         .stats = soft_stats,
-                                         .name = soft_name,
-                                         .needs = soft_needs,
-                                         .present_supported = soft_present_supported,
-                                         .msaa_supported = soft_msaa_supported,
-                                         .draws_lights = soft_draws_lights,
-                                         .shows_filters = soft_shows_filters,
-                                         .frames_in_flight = soft_frames_in_flight,
-                                         .info = soft_info,
-                                         .arm_capture = soft_arm_capture,
-                                         .capture_pending = soft_capture_pending,
-                                         .read_armed = soft_read_armed,
-                                         .wait_idle = soft_wait_idle,
-                                         .select = soft_select};
-    return &device;
-}
+/** What sys_video.c calls. */
+static const Sys_GpuDevice soft_device = {
+    .open = soft_open,
+    .close = soft_close,
+    .bind_thread = soft_bind_thread,
+    .unbind_thread = soft_unbind_thread,
+    .target = soft_target,
+    .upload = soft_upload,
+    .draw = soft_draw,
+    .present = soft_present,
+    .read_pixels = soft_read_pixels,
+    .stats = soft_stats,
+    .name = soft_name,
+    .needs = soft_needs,
+    .present_supported = soft_present_supported,
+    .msaa_supported = soft_msaa_supported,
+    .draws_lights = soft_draws_lights,
+    .shows_filters = soft_shows_filters,
+    .frames_in_flight = soft_frames_in_flight,
+    .info = soft_info,
+    .arm_capture = soft_arm_capture,
+    .capture_pending = soft_capture_pending,
+    .read_armed = soft_read_armed,
+    .wait_idle = soft_wait_idle,
+    .select = soft_select,
+};
+
+const Sys_GpuDevice *Sys_GpuBackend(void) { return &soft_device; }
 
 uint64_t Sys_GpuWindowFlags(void) { return SDL_WINDOW_RESIZABLE; }

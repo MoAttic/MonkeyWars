@@ -300,7 +300,9 @@ SOFT_INLINED Floats light_shadow(const Surface *s, const MoTechLightRow *row, La
 SOFT_INLINED Floats lamp_share(const Surface *s, int light, const MoTechLightRow *row,
                                Lanes3 reach) {
     const LitBlock *block = s->block;
-    if (light >= level_total(block) || row->inverse_range <= 0.0f || s->body || s->weapon)
+    const bool lamp = light < level_total(block) && row->inverse_range > 0.0f;
+    const bool carried = s->body || s->weapon;
+    if (!lamp || carried)
         return all_of(1.0f);
     float exposure = 1.0f;
     if (s->path != LIT_RIG)
@@ -372,11 +374,37 @@ SOFT_INLINED void add_light(const Surface *s, LightKind kind, const MoTechLightR
     }
 }
 
+/** True for a light that gives the surface nothing, whatever its pixels are. */
+SOFT_INLINED bool gives_nothing(const Surface *s, LightKind kind, const MoTechLightRow *row) {
+    if (s->path == LIT_BAKED)
+        return !kind.shot;
+    if (s->path != LIT_WALL && is_rest(s->block, kind.light))
+        return true;
+    /* A lamp of the bake changes a wall only where a body casts from it. */
+    const bool held = !kind.shot && !kind.own;
+    return held && row->tile_count < 0.5f;
+}
+
+/** How much of the light of the draw passes a preview that shades itself. Its tile holds that light
+ * off the preview. */
+SOFT_INLINED Floats preview_open(const Surface *s) {
+    const LitBlock *block = s->block;
+    const int row = (int)block->own_direction[3];
+    const Floats open = all_of(1.0f);
+    if (block->own_diffuse[3] <= 0.5f || row <= 0)
+        return open;
+    const Words on = s->on & (Words)(dot3(s->given, lanes3(block->own_direction)) > 0.0f);
+    if (!any_of(on))
+        return open;
+    const Lanes3 along = scale3(s->given, inverse_root(dot3(s->given, s->given)));
+    return pick(on, light_shadow(s, &s->lighting->set->lights[row - 1], along, on), open);
+}
+
 /** Adds up the lights that reach the surface: as own up to own_end, and as shots from shots_first
  * on (gather_lights). */
 SOFT_INLINED Gathered gather_lights(const Surface *s, int own_end, int shots_first) {
     const LitBlock *block = s->block;
-    Gathered sum = {.open = all_of(1.0f)};
+    Gathered sum = {.open = preview_open(s)};
     const int total = (int)block->rig_range[3];
     const int lights = light_total(block);
     for (int turn = 0; turn < total; turn++) {
@@ -384,12 +412,7 @@ SOFT_INLINED Gathered gather_lights(const Surface *s, int own_end, int shots_fir
         const LightKind kind = {
             .light = light, .shot = light >= shots_first && light < lights, .own = light < own_end};
         const MoTechLightRow *row = &s->lighting->set->lights[light];
-        if (s->path == LIT_BAKED && !kind.shot)
-            continue;
-        if (s->path != LIT_WALL && is_rest(block, light))
-            continue;
-        /* A lamp of the bake changes a wall only where a body casts from it. */
-        if (s->path != LIT_BAKED && !kind.shot && !kind.own && row->tile_count < 0.5f)
+        if (gives_nothing(s, kind, row))
             continue;
         if (!(fmaxf(row->radiance[0], fmaxf(row->radiance[1], row->radiance[2])) > 0.0f))
             continue;
@@ -398,16 +421,6 @@ SOFT_INLINED Gathered gather_lights(const Surface *s, int own_end, int shots_fir
         reach.on &= (Words)(facing > 0.0f) & (Words)(reach.share > 0.0f);
         if (any_of(reach.on))
             add_light(s, kind, row, &reach, facing / MOTECH_PI, &sum);
-    }
-    const int preview_row = (int)block->own_direction[3];
-    if (block->own_diffuse[3] > 0.5f && preview_row > 0) {
-        /* The tile of a preview holds the light of the draw off the preview itself. */
-        const Words on = s->on & (Words)(dot3(s->given, lanes3(block->own_direction)) > 0.0f);
-        const Lanes3 along = scale3(s->given, inverse_root(dot3(s->given, s->given)));
-        if (any_of(on))
-            sum.open =
-                pick(on, light_shadow(s, &s->lighting->set->lights[preview_row - 1], along, on),
-                     all_of(1.0f));
     }
     return sum;
 }
@@ -860,8 +873,9 @@ SOFT_INLINED void turn_surface(Surface *s, Lanes3 tex) {
     /* A wall that no light reaches shows its bake alone, whatever its normal is. */
     if (s->path != LIT_WALL || block->rig_range[3] > 0.5f)
         N = surface_normal(s, N);
-    if (s->path == LIT_RIG && block->combiner[0] < 0.5f && block->rig_range[2] > 0.5f &&
-        !s->weapon && block->own_ambient[3] < 0.5f)
+    const bool bumped = block->rig_range[2] > 0.5f && !s->weapon;
+    const bool textured = block->combiner[0] < 0.5f && block->own_ambient[3] < 0.5f;
+    if (s->path == LIT_RIG && bumped && textured)
         N = bump_normal(s, N, seen3(tex, SCREEN_EYE));
     const Lanes3 up = {all_of(0.0f), all_of(1.0f), all_of(0.0f)};
     s->normal = pick3(s->on, N, up);

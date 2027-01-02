@@ -116,7 +116,9 @@ static uint64_t time_frame(Work *work, uint32_t frame) {
     const uint64_t start = work->host->now_ns();
     const R_CommandList *list =
         Tiny_SceneFrame(work->scene, frame, work->run->width, work->run->height);
-    if (list == nullptr || (frame == 0 && !take_images(work, list)))
+    if (list == nullptr)
+        return 0;
+    if (frame == 0 && !take_images(work, list))
         return 0;
     const SoftFrame shown = {
         .list = list, .images = &work->images, .look = {.brightness = 1.0f, .world_smooth = true}};

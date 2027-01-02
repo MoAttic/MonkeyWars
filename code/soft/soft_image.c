@@ -33,10 +33,10 @@ static void shrink(const SoftLevel *from, uint8_t *to, uint32_t width, uint32_t 
     const size_t right = from->width > 1u ? TEXEL_BYTES : 0;
     const size_t row = (size_t)from->width * TEXEL_BYTES;
     const size_t below = from->height > 1u ? row : 0;
+    /* A side of one texel stays where it is, and any other goes two texels on. */
     for (size_t y = 0; y < height; y++)
         for (size_t x = 0; x < width; x++) {
-            const uint8_t *at = from->texels + (from->height > 1u ? y * 2u * row : 0) +
-                                (from->width > 1u ? x * 2u * TEXEL_BYTES : 0);
+            const uint8_t *at = from->texels + y * 2u * below + x * 2u * right;
             for (size_t c = 0; c < TEXEL_BYTES; c++) {
                 const uint32_t sum =
                     (uint32_t)at[c] + at[right + c] + at[below + c] + at[below + right + c];
@@ -80,7 +80,9 @@ static bool take_image(SoftImage *image, const R_Texture *texture, const SoftIma
 static bool is_same(const SoftImage *image, const R_Texture *texture, bool kept) {
     const bool sized =
         image->level[0].width == texture->width && image->level[0].height == texture->height;
-    return sized && (kept || (texture->serial != 0 && image->serial == texture->serial));
+    const bool known = texture->serial != 0 && image->serial == texture->serial;
+    const bool stays = kept || known;
+    return sized && stays;
 }
 
 /** Frees the levels of a set that the other set does not hold at the same place, and the set. */

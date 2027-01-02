@@ -34,8 +34,8 @@ static uint32_t group_cores(void) {
     if (limit == nullptr)
         return MOTECH_WORKERS_MOST;
     char line[64] = "";
-    const bool read = fgets(line, sizeof line, limit) != nullptr;
-    (void)fclose(limit);
+    const bool filled = fgets(line, sizeof line, limit) != nullptr;
+    const bool read = fclose(limit) == 0 && filled;
     char *rest = line;
     const unsigned long quota = read ? strtoul(line, &rest, 10) : 0; /* max is no number */
     const unsigned long period = strtoul(rest, nullptr, 10);

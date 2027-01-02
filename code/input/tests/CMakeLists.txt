@@ -14,7 +14,8 @@ endforeach()
 
 # The microbenchmark of the input polls of a match tick. It is no test: build and run it by name.
 add_executable(in_bench_poll EXCLUDE_FROM_ALL bench_input_poll.c in_test_support.c)
-target_link_libraries(in_bench_poll PRIVATE "$<LINK_GROUP:RESCAN,rw_input,rw_sys>")
+# The clock of the engine lives in sys_core.c, which needs the whole engine group.
+target_link_libraries(in_bench_poll PRIVATE rw_engine)
 target_include_directories(in_bench_poll PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code/input"
     "${CMAKE_CURRENT_SOURCE_DIR}")
 rw_warnings(in_bench_poll)

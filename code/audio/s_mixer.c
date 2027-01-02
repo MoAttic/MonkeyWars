@@ -1164,15 +1164,17 @@ static void retire_voice(S_Mixer *m, Voice *v)
 static void apply_play(S_Mixer *m, const CmdPlay *play)
 {
     const bool held = m->gameplay_held && gameplay_class(play->audio_class);
-    const bool looped = play->loop != 0;
+    /* a cursor with no loop holds 0 for both ends of it */
+    MoTechVoiceCursor at = {.pcm = play->pcm, .loop = play->loop != 0};
+    if (at.loop) {
+        at.loop_start = play->loop_start;
+        at.loop_end = play->loop_end;
+    }
     Voice *v = &m->voices[play->slot];
     if (v->id != 0)
         retire_voice(m, v);
     *v = (Voice){.id = play->id,
-                 .at = {.pcm = play->pcm,
-                        .loop = looped,
-                        .loop_start = looped ? play->loop_start : 0,
-                        .loop_end = looped ? play->loop_end : 0},
+                 .at = at,
                  .audio_class = play->audio_class,
                  .gain = unit(play->gain),
                  .held = held,

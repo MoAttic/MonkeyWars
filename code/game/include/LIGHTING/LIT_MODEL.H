@@ -21,6 +21,7 @@ struct Pack_Model;
 typedef struct LitModel {
     uint32_t model;  /* key of the model the block was built for */
     uint32_t count;  /* lit slots of the model */
+    uint32_t revision; /* another number for other colours, never that of another block, and never 0 once it is lit */
     bool animated;   /* a flickering light volume reaches the model */
     uint8_t bytes[]; /* read through LitModel_Colors, LitModel_Resting and LitModel_Pulse */
 } LitModel;

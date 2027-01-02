@@ -108,6 +108,12 @@ static void run(bool smp) {
     Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].mesh.first_index == 3 &&
                    packet.list.passes[0].mesh.index_count == 3 && packet.list.passes[0].mesh.world_mesh == mesh,
                "the hidden part draws nothing and the mesh is not uploaded again");
+    Test_Check(R_WorldReveal(7) == MOTECH_ERR_NOT_FOUND, "an unknown part is not revealed");
+    Test_Check(R_WorldReveal(near_prop) == MOTECH_OK && R_FrameBegin(TARGET, TARGET) == MOTECH_OK &&
+                   R_ViewSet(0, projection, modelview) == MOTECH_OK && R_WorldDraw(&look) == MOTECH_OK &&
+                   R_FrameEnd(&packet) == MOTECH_OK && packet.list.passes[0].mesh.first_index == 0,
+               "a revealed part draws again");
+    Test_Check(R_WorldShow(near_prop, nullptr) == MOTECH_OK, "and is hidden again");
 
     R_ModelState shade = look;
     shade.lights.enabled = true;

@@ -85,6 +85,13 @@ int R_WorldShade(uint32_t prop, const R_ModelState *light);
 int R_WorldShow(uint32_t prop, const R_ModelState *look);
 
 /**
+ * Shows a prop part that R_WorldShow hid as it was drawn before.
+ * @param prop Number R_WorldAdd gave.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND for an unknown prop or the failure of a build.
+ */
+int R_WorldReveal(uint32_t prop);
+
+/**
  * Draws the shown parts that the active view (R_ViewSet) sees. A frame that R_ModelFrameUnseen marked records nothing.
  * @param frame State whose view, scissor, fog, clock, slides and step are those of this view. The rest is not read.
  * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND with no part or no view, MOTECH_ERR_NOMEM or the failure

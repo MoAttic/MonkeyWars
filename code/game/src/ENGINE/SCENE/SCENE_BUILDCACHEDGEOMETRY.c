@@ -334,17 +334,29 @@ static bool solved_view(R_ModelState *state) {
 }
 /* The static world of renderer/r_world.h holds one prop for each part of a prop model, added the first time the part
  * shows. A level prop is named by its model and placement, so a sector that streams in again finds its parts. */
+/* All that the look and the light of a prop model come from. The world keeps both, so a view that finds them unchanged asks
+ * for neither. */
+typedef struct WorldWorn {
+    uint32_t moment; /* Geometry_LookStamp, or 0 before a view saw the prop */
+    uint32_t light;  /* the revision of its light, or 0 for none */
+    uint32_t bake;
+    s32 variation;
+    f32 alpha;
+    bool faded;
+} WorldWorn;
 typedef struct WorldModel {
     uint32_t key;
     unsigned char transform[64];
     uint32_t first; /* its first part in s_parts */
     uint32_t count;
+    WorldWorn worn;
 } WorldModel;
 typedef struct WorldPart {
     uint32_t id;    /* the number R_WorldAdd gave, or UINT32_MAX before */
     uint32_t view;  /* the last view that saw it */
     bool shown;
     bool refused;   /* the world does not take it, so it is left out */
+    bool worn;      /* it shows while the prop wears what its model notes */
 } WorldPart;
 typedef struct WorldLook {
     uint32_t part;
@@ -361,6 +373,7 @@ static WorldLook *s_looks; /* what the view being built shows */
 static size_t s_look_count, s_look_room;
 static uint32_t s_added;
 static uint32_t s_view;
+static uint32_t s_moment; /* Geometry_LookStamp of the view being built */
 static const void *s_world_level;
 
 static void forget_world(void) {
@@ -390,11 +403,13 @@ static void *with_room(void *list, size_t *room, size_t wanted, size_t size) {
 }
 
 static size_t model_slot(uint32_t key, const unsigned char *transform) {
-    uint32_t hash = 2166136261u ^ key;
-    for (s32 i = 0; i < 64; i++) {
-        hash = (hash ^ transform[i]) * 16777619u;
+    uint64_t words[8], hash = 14695981039346656037u ^ key;
+    memcpy(words, transform, sizeof words);
+    for (s32 i = 0; i < 8; i++) {
+        hash = (hash ^ words[i]) * 0x9E3779B97F4A7C15u;
+        hash ^= hash >> 32u;
     }
-    size_t at = hash & (s_world_slot_count - 1u);
+    size_t at = (size_t)hash & (s_world_slot_count - 1u);
     while (s_world_slots[at] != 0) {
         const WorldModel *held = &s_world_models[s_world_slots[at] - 1u];
         if (held->key == key && memcmp(held->transform, transform, sizeof held->transform) == 0) {
@@ -405,7 +420,7 @@ static size_t model_slot(uint32_t key, const unsigned char *transform) {
     return at;
 }
 
-static const WorldModel *world_model(uint32_t key, const unsigned char *transform) {
+static WorldModel *world_model(uint32_t key, const unsigned char *transform) {
     if ((s_world_model_count + 1u) * 2u > s_world_slot_count) {
         const size_t grown = s_world_slot_count ? s_world_slot_count * 2u : 1024u;
         free(s_world_slots);
@@ -435,6 +450,42 @@ static const WorldModel *world_model(uint32_t key, const unsigned char *transfor
     return model;
 }
 
+static bool same_worn(const WorldWorn *a, const WorldWorn *b) {
+    const bool lit = a->moment == b->moment && a->light == b->light && a->bake == b->bake;
+    const bool filled = a->alpha == b->alpha && a->faded == b->faded;
+    return lit && filled && a->variation == b->variation;
+}
+
+/* Marks the parts of a prop that shows what it showed before as seen. */
+static void wear_again(const WorldModel *model) {
+    for (uint32_t part = model->first; part < model->first + model->count; part++) {
+        if (s_parts[part].worn) {
+            s_parts[part].view = s_view;
+        }
+    }
+}
+
+/* Puts a part into the world the first time it shows. False for one that the world does not take. */
+static bool world_takes(WorldPart *held, const PlacedProp *prop, R_ModelHandle handle, uint32_t key, uint32_t part,
+                        const R_ModelState *look) {
+    float world[16];
+    if (held->id != UINT32_MAX || held->refused) {
+        return !held->refused;
+    }
+    Graphu64_UnpackFixedMatrix(world, Com_Opaque(prop->transform));
+    const int status = R_WorldAdd(handle, part, world, look, &held->id);
+    if (status != MOTECH_OK) {
+        /* A level may hold a part that no static world takes, such as one without faces. The rest is drawn. */
+        Com_Note("level: part %u of model key %u is left out, the renderer refused it with status %d", (unsigned)part,
+                 (unsigned)key, status);
+        held->refused = true;
+        return false;
+    }
+    held->shown = true;
+    s_added++;
+    return true;
+}
+
 /* Puts the parts of one prop model into the world and, for a prop in view, notes how this view draws them. */
 static void world_prop(PlacedProp *prop, s32 variant, bool faded, f32 alpha, bool seen) {
     const StaticModelAnimationDescriptor *descriptor = (const StaticModelAnimationDescriptor *)(prop->model);
@@ -444,34 +495,32 @@ static void world_prop(PlacedProp *prop, s32 variant, bool faded, f32 alpha, boo
     }
     LitModel *light = Statinst_RequestLight(prop, instance);
     const uint32_t key = Geometry_ModelBlockKey(*instance);
-    const WorldModel *model = world_model(key, (const unsigned char *)prop->transform);
+    WorldModel *model = world_model(key, (const unsigned char *)prop->transform);
+    const WorldWorn worn = {.moment = s_moment, .light = light != NULL ? light->revision : 0u, .bake = prop->bake,
+                            .variation = descriptor->variation, .alpha = alpha, .faded = faded};
+    /* A flickering variation shows another image with nothing here changed. */
+    if (seen && worn.variation != GEOMETRY_VARIATION_FLICKER && same_worn(&worn, &model->worn)) {
+        wear_again(model);
+        Cache_UnlockResource(0, (void *)instance);
+        prop->colorFrame = (u8)g_gameFrameCounter;
+        return;
+    }
+    if (seen) {
+        model->worn = worn;
+    }
     g_menuModelFillEnabled = faded;
     g_menuModelFillColor[3] = alpha;
     for (uint32_t part = 0; part < model->count; part++) {
         R_ModelHandle handle;
         WorldLook pending = {.part = model->first + part};
-        if (!Geometry_ModelLook(key, part, light, descriptor->variation, prop->bake, &handle, &pending.look)) {
-            continue;
-        }
         WorldPart *held = &s_parts[pending.part];
-        if (held->refused) {
+        const bool shows = Geometry_ModelLook(key, part, light, descriptor->variation, prop->bake, &handle, &pending.look) &&
+                           world_takes(held, prop, handle, key, part, &pending.look);
+        if (!seen) {
             continue;
         }
-        if (held->id == UINT32_MAX) {
-            float world[16];
-            Graphu64_UnpackFixedMatrix(world, Com_Opaque(prop->transform));
-            const int status = R_WorldAdd(handle, part, world, &pending.look, &held->id);
-            if (status != MOTECH_OK) {
-                /* A level may hold a part that no static world takes, such as one without faces. The rest is drawn. */
-                Com_Note("level: part %u of model key %u is left out, the renderer refused it with status %d", (unsigned)part,
-                         (unsigned)key, status);
-                held->refused = true;
-                continue;
-            }
-            held->shown = true;
-            s_added++;
-        }
-        if (seen) {
+        held->worn = shows;
+        if (shows) {
             held->view = s_view;
             s_looks = with_room(s_looks, &s_look_room, s_look_count + 1u, sizeof *s_looks);
             s_looks[s_look_count++] = pending;
@@ -493,6 +542,7 @@ static void world_open(const Shared_World *world) {
     }
     s_look_count = 0;
     s_view++;
+    s_moment = Geometry_LookStamp();
 }
 
 /* Shows what the view saw, hides what it did not and draws the world. */
@@ -512,9 +562,10 @@ static void world_close(void) {
     }
     for (size_t i = 0; status == MOTECH_OK && i < s_part_count; i++) {
         WorldPart *held = &s_parts[i];
-        if (held->id != UINT32_MAX && held->shown && held->view != s_view) {
-            status = R_WorldShow(held->id, NULL);
-            held->shown = false;
+        const bool seen = held->view == s_view;
+        if (held->id != UINT32_MAX && held->shown != seen) {
+            status = seen ? R_WorldReveal(held->id) : R_WorldShow(held->id, NULL);
+            held->shown = seen;
         }
     }
     R_ModelState frame = {0};

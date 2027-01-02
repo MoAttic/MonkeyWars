@@ -130,6 +130,16 @@ static u8 volumes_add(SceneLightVolume **lights, s32 lightCount, CVector3 positi
     return (u8)(((seed % 7u + 1u) << 4u) | (level << (u32)LIT_PULSE_LEVEL_SHIFT));
 }
 
+/**
+ * Gives a block that got other colours a number that no block had before.
+ * @param lit The block.
+ */
+static void colors_changed(LitModel *lit) {
+    static u32 last;
+    last = last == UINT32_MAX ? 1u : last + 1u;
+    lit->revision = last;
+}
+
 void Lighting_LightModel(const struct Pack_Model *pack, PackedMatrixWords *matrices, s32 skinned,
                          SceneLightVolume **lights, s32 lightCount, s32 directional, LitModel *lit) {
     uint8_t(*colors)[3] = LitModel_Colors(lit);
@@ -144,6 +154,7 @@ void Lighting_LightModel(const struct Pack_Model *pack, PackedMatrixWords *matri
     Graphu64_NormalizeVec3(&toward.x);
     Graphu64_ConvertMatrixToFloat(matrix, matrices);
     lit->animated = false;
+    colors_changed(lit);
     for (u32 v = 0; v < pack->vertex_count; ++v) {
         const u32 slot = pack->lit_slots[v];
         if (slot == PACK_LIT_NONE)
@@ -186,15 +197,21 @@ void Lighting_AnimateModel(LitModel *lit, s32 frame) {
     uint8_t(*colors)[3] = LitModel_Colors(lit);
     uint8_t(*resting)[3] = LitModel_Resting(lit);
     const uint8_t *pulse = LitModel_Pulse(lit);
+    bool changed = false;
     for (u32 i = 0; i < lit->count; ++i) {
         const u32 phase = pulse[i] & (u32)LIT_PULSE_PHASE;
         if (phase == 0)
             continue;
         const u32 damping = (pulse[i] & (u32)LIT_PULSE_LEVEL) >> (u32)LIT_PULSE_LEVEL_SHIFT;
         const s32 offset = shift_down(g_lightAnimationOffsetTable[((u32)frame + (phase >> 2u)) & 0x3Fu], damping);
-        for (s32 k = 0; k < 3; ++k)
-            colors[i][k] = channel((f32)(resting[i][k] + offset), 0.0f, 255.0f);
+        for (s32 k = 0; k < 3; ++k) {
+            const u8 shown = channel((f32)(resting[i][k] + offset), 0.0f, 255.0f);
+            changed = changed || colors[i][k] != shown;
+            colors[i][k] = shown;
+        }
     }
+    if (changed)
+        colors_changed(lit);
 }
 
 /**

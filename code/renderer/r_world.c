@@ -35,6 +35,7 @@ static uint32_t *shown; /* one bit for each prop */
 static uint32_t mesh_vertices;
 static uint64_t built_stamp; /* R_ModelLevelStamp at the build */
 static uint64_t shade_stamp; /* R_ModelShadeStamp of the colours on the GPU */
+static bool stale_any;       /* whether a prop may be stale */
 static const R_ModelState *frame_state; /* the view of the draw that runs */
 
 static int create_mesh(void *self, const MoTechWorldMesh *mesh, uint32_t *out) {
@@ -197,6 +198,7 @@ static int gather(Gather *g) {
         prop->baked = mesh->baked;
         prop->stale = !mesh->baked;
     }
+    stale_any = true;
     return MOTECH_OK;
 }
 
@@ -270,6 +272,12 @@ static bool same_lights(const R_ModelState *a, const R_ModelState *b) {
     return memcmp(a->lights.diffuse_direction, b->lights.diffuse_direction, sizeof a->lights.diffuse_direction) == 0;
 }
 
+/** Marks the colours of a prop as not on the GPU, unless they hold places in the baked images. */
+static void stale_mark(Prop *prop) {
+    prop->stale = !prop->baked;
+    stale_any = stale_any || prop->stale;
+}
+
 int R_WorldShade(uint32_t prop, const R_ModelState *light) {
     if (!light)
         return MOTECH_ERR_INVALID;
@@ -286,11 +294,17 @@ int R_WorldShade(uint32_t prop, const R_ModelState *light) {
         return MOTECH_OK;
     const int status = prop_light(at, light);
     if (status == MOTECH_OK)
-        at->stale = !at->baked;
+        stale_mark(at);
     return status;
 }
 
-int R_WorldShow(uint32_t prop, const R_ModelState *look) {
+/**
+ * Hides or shows a prop part and builds the world when it is not there.
+ * @param prop Number R_WorldAdd gave.
+ * @param on True to show it.
+ * @return MOTECH_OK, MOTECH_ERR_NOT_FOUND or the failure of a build.
+ */
+static int prop_turn(uint32_t prop, bool on) {
     if (prop >= prop_count)
         return MOTECH_ERR_NOT_FOUND;
     if (!world) {
@@ -299,16 +313,24 @@ int R_WorldShow(uint32_t prop, const R_ModelState *look) {
             return built;
     }
     const uint32_t bit = (uint32_t)1 << (prop % 32u);
-    props[prop].hidden = look == nullptr;
-    if (!look) {
+    props[prop].hidden = !on;
+    if (on)
+        shown[prop / 32u] |= bit;
+    else
         shown[prop / 32u] &= ~bit;
-        return MOTECH_OK;
-    }
-    shown[prop / 32u] |= bit;
+    return MOTECH_OK;
+}
+
+int R_WorldReveal(uint32_t prop) { return prop_turn(prop, true); }
+
+int R_WorldShow(uint32_t prop, const R_ModelState *look) {
+    const int turned = prop_turn(prop, look != nullptr);
+    if (turned != MOTECH_OK || !look)
+        return turned;
     R_ModelState *kept = &props[prop].look;
     /* The mix and its colours decide whether the vertices take the shade of the original (r_model.c). */
     if (kept->mix != look->mix || kept->fill != look->fill || memcmp(kept->prim, look->prim, sizeof kept->prim) != 0)
-        props[prop].stale = !props[prop].baked;
+        stale_mark(&props[prop]);
     kept->mix = look->mix;
     kept->fill = look->fill;
     memcpy(kept->prim, look->prim, sizeof kept->prim);
@@ -353,7 +375,8 @@ int R_WorldDraw(const R_ModelState *frame) {
             return rebuilt;
     }
     const uint64_t shades = R_ModelShadeStamp();
-    for (size_t i = 0; i < prop_count; ++i) {
+    const bool any_due = stale_any || shades != shade_stamp;
+    for (size_t i = 0; any_due && i < prop_count; ++i) {
         Prop *prop = &props[i];
         const bool faded = !prop->baked && shades != shade_stamp;
         const bool due = prop->stale || faded;
@@ -365,6 +388,7 @@ int R_WorldDraw(const R_ModelState *frame) {
         prop->stale = false;
     }
     shade_stamp = shades;
+    stale_any = false;
     MoTechWorldView view = {.groups = shown};
     const int seen = R_ModelViewClip(view.world_to_clip);
     if (seen != MOTECH_OK)

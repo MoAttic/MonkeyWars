@@ -149,9 +149,13 @@ static void check_flicker(void)
     Test_Check(lit->animated && LitModel_Pulse(lit)[AT_RED] == 0x40 && LitModel_Pulse(lit)[AT_BLUE] == 0,
                "only the vertices of a flickering volume pulse, by the seed of the volume");
     uint8_t(*colour)[3] = LitModel_Colors(lit);
+    const uint32_t still = lit->revision;
     Lighting_AnimateModel(lit, 7);
-    Test_Check(is_colour(colour[AT_RED], 220, 5, 5), "an odd frame moves nothing");
+    Test_Check(is_colour(colour[AT_RED], 220, 5, 5) && still != 0 && lit->revision == still, "an odd frame moves nothing");
     Lighting_AnimateModel(lit, 8);
+    const uint32_t moved = lit->revision;
+    Lighting_AnimateModel(lit, 8);
+    Test_Check(moved != still && lit->revision == moved, "other colours have another revision and the same ones keep it");
     /* frame 8 and the seed 16, in the table of 64; the entries are signed */
     const int offset = (int)(float)g_lightAnimationOffsetTable[(8u + 16u) % 64u];
     const int red = 220 + offset > 255 ? 255 : 220 + offset, other = 30 + offset < 0 ? 0 : 30 + offset;

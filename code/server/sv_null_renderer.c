@@ -596,6 +596,17 @@ int R_WorldShow(uint32_t prop, const R_ModelState *look) {
 }
 
 /**
+ * Takes that a hidden prop shows again.
+ *
+ * @param prop Not read.
+ * @return MOTECH_OK.
+ */
+int R_WorldReveal(uint32_t prop) {
+    (void)prop;
+    return MOTECH_OK;
+}
+
+/**
  * Takes the draw of the world.
  *
  * @param frame Not read.

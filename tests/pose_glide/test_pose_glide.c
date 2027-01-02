@@ -82,7 +82,10 @@ int R_ModelDraw(R_ModelHandle model, uint32_t part, const float (*bones)[16], ui
 static uint32_t adopt(uint32_t number) {
     static R_MaterialDef material;
     static Pack_ModelPart part = {.index_count = 3};
-    Pack_Model model = {.parts = &part, .part_count = 1, .materials = &material, .material_count = 1};
+    static R_Vertex corners[3] = {{.position = {1, 0, 0}}, {.position = {0, 1, 0}}, {.position = {0, 0, 1}}};
+    static uint16_t order[3] = {0, 1, 2};
+    Pack_Model model = {.vertices = corners, .vertex_count = 3, .indices = order, .index_count = 3,
+                        .parts = &part, .part_count = 1, .materials = &material, .material_count = 1};
     const uint32_t key = GEOMETRY_PACK_KEY + number * 128u;
     memset(material.prim, 255, sizeof material.prim);
     memset(material.env, 255, sizeof material.env);

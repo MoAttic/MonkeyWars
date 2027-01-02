@@ -9,7 +9,8 @@ set(units "${geometry}/GEOMETRY_MODEL.c" "${geometry}/GEOMETRY_DRAWPARTS.c" "${g
 set_source_files_properties(${units} PROPERTIES
     INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/code/game/include"
     COMPILE_OPTIONS "-w;${RAGE_ORIGINAL_C_WARNING_FLAGS}")
-add_executable(test_pose_glide test_pose_glide.c "${PROJECT_SOURCE_DIR}/code/renderer/r_interp.c" ${units})
+add_executable(test_pose_glide test_pose_glide.c "${PROJECT_SOURCE_DIR}/code/renderer/r_interp.c"
+    "${PROJECT_SOURCE_DIR}/code/qcommon/com_tritree.c" ${units})
 target_include_directories(test_pose_glide PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(test_pose_glide PRIVATE NON_MATCHING VERSION_US_REV1 _LANGUAGE_C)
 target_compile_features(test_pose_glide PRIVATE c_std_23)

@@ -44,10 +44,23 @@ adb -s "$ANDROID_SERIAL" install -r build/android/MonkeyWars-debug.apk
 On its first start the game asks for a supported ROM or ZIP archive through the system
 file picker, verifies the dump and unpacks it into the app's private storage.
 
+A start can carry the game's command line in a string array extra, split at commas. This
+one stops a running game, then starts a benchmark match of four bots:
+
+```sh
+adb -s "$ANDROID_SERIAL" shell am start -S -n org.monkeywars.game/io.shimmy.installer.ShimmyLaunchActivity \
+    --esa io.shimmy.installer.ARGUMENTS +set,com_perfLog,1,+demo,4
+```
+
+The words are `+set`, `+exec`, `+demo` and `+quit`. The game refuses the whole start, with
+the reason in logcat, for an unknown word, a `--` option or `-h`, more than 64 words or a
+word over 255 bytes. A running game takes no new words, hence `-S`.
+
 Android input uses USB-C controllers (such as Razer Kishi) and Bluetooth
 gamepads through SDL3 with no on-screen touch overlay. See `CONTROLS.md` for
 input details.
 
 The CTest `ci_android_build` of a Linux build tests the builder on a faked SDK.
 The CTest `sys_test_android_game` of a Linux build runs the real launcher against a stand in
-game entry. It proves a fresh install boots the engine, which then asks for a ROM.
+game entry. It proves a fresh install boots the engine, which then asks for a ROM, that the
+launch words reach the engine's parser unchanged and that a refused start runs nothing.

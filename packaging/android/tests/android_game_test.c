@@ -2,6 +2,7 @@
 #include "sys/android/android_game.h"
 #include "sys/sys_crash.h"
 #include "sys/sys_engine.h"
+#include "sys/sys_options.h"
 #include "packaging/native/inst.h"
 #include "packaging/native/inst_shimmy.h"
 #include <SDL3/SDL.h>
@@ -43,18 +44,30 @@ void Sys_CrashRecordStep(const char *step) {
     (void)step;
 }
 
+/* The launch words the running case gave the launcher, argv[0] included. */
+static int given_argc;
+static char **given_argv;
+
 /* The engine program the launcher boots: it checks the arguments the launcher built. */
 int Sys_Main(int argc, char **argv) {
-    const char *user = NULL;
     assert(argv[argc] == NULL);
     ++engine_runs;
-    for (int i = 1; i < argc; ++i) {
-        assert(strcmp(argv[i], "--rom") != 0);
-        if (strcmp(argv[i], "--user-dir") == 0) {
-            assert(i + 1 < argc);
-            user = argv[++i];
-        }
+    /* The folder comes first, then every launch word as the intent had it. */
+    assert(argc == given_argc + 2 && strcmp(argv[1], "--user-dir") == 0);
+    for (int i = 1; i < given_argc; ++i)
+        assert(argv[i + 2] == given_argv[i]);
+    /* The engine's own parser reads the line. */
+    static SysOptions options;
+    char error[512];
+    assert(Sys_OptionsParse(argc, argv, &options, error, sizeof error));
+    assert(!options.rom && !options.portable);
+    if (given_argc > 1) {
+        assert(options.quit && options.item_count == 2 && options.demo && options.demo_count == 3);
+        assert(strcmp(options.items[0].name, "com_perfLog") == 0 && strcmp(options.items[0].value, "1") == 0);
+        assert(strcmp(options.items[1].value, "-5") == 0);
+        assert(strcmp(options.demo_args[0], "4") == 0 && strcmp(options.demo_args[2], "") == 0);
     }
+    const char *user = options.user_dir;
     char expected[INST_PATH], resolved[INST_PATH];
     snprintf(expected, sizeof expected, "%s/user", storage);
     assert(user && inst_user_dir(resolved, sizeof resolved, user, "/fallback") == 0);
@@ -99,12 +112,59 @@ int Sys_Main(int argc, char **argv) {
     return 0;
 }
 
+static int start(int argc, char **argv) {
+    given_argc = argc;
+    given_argv = argv;
+    return Android_RunGame(storage, argc, argv);
+}
+
+/* A refused start runs nothing: no engine and no crash reporter. */
+static void assert_refused(int argc, char **argv) {
+    const int runs = engine_runs, installs = crash_installs;
+    assert(start(argc, argv) == 2);
+    assert(engine_runs == runs && crash_installs == installs);
+}
+
+static void test_refusals(void) {
+    static char program[] = "app_process";
+    static const char *const options[] = {"--user-dir", "--user-dir=/sdcard", "--rom", "--portable", "--help", "-h"};
+    for (size_t i = 0; i < sizeof options / sizeof options[0]; ++i) {
+        char option[32];
+        snprintf(option, sizeof option, "%s", options[i]);
+        char *words[] = {program, option, NULL};
+        assert_refused(2, words);
+    }
+    char *missing[] = {program, NULL, NULL};
+    assert_refused(2, missing);
+    assert_refused(0, missing);
+    assert_refused(1, NULL);
+    char longest[ANDROID_WORD_SIZE + 1];
+    memset(longest, 'a', sizeof longest - 1);
+    longest[sizeof longest - 1] = '\0';
+    char *too_long[] = {program, longest, NULL};
+    assert_refused(2, too_long);
+    char quit[] = "+quit";
+    char *too_many[ANDROID_LAUNCH_WORDS + 3] = {program};
+    for (int i = 1; i <= ANDROID_LAUNCH_WORDS + 1; ++i)
+        too_many[i] = quit;
+    assert_refused(ANDROID_LAUNCH_WORDS + 2, too_many);
+}
+
 int main(int argc, char **argv) {
     assert(argc == 2);
     storage = argv[1];
     assert(SDL_Init(SDL_INIT_EVENTS));
+    static char program[] = "app_process";
     /* No packs: the engine runs all the same, since the game asks for the ROM itself. */
-    assert(Android_RunGame(storage) == 0 && engine_runs == 1 && crash_installs == 1);
+    char *plain[] = {program, NULL};
+    assert(start(1, plain) == 0 && engine_runs == 1 && crash_installs == 1);
+    test_refusals();
+    static char words[][16] = {"+set", "com_perfLog", "1", "+set", "x", "-5", "+demo", "4", "1", "", "+quit"};
+    char *full[sizeof words / sizeof words[0] + 2] = {program};
+    int count = 1;
+    for (size_t i = 0; i < sizeof words / sizeof words[0]; ++i)
+        full[count++] = words[i];
+    assert(start(count, full) == 0 && engine_runs == 2 && crash_installs == 2);
     SDL_Quit();
     return 0;
 }

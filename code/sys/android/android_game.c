@@ -92,7 +92,32 @@ const char *SDL_GetBasePath(void) {
     return program_dir[0] ? program_dir : NULL;
 }
 
-int Android_RunGame(const char *storage) {
+/* Names the first launch word a start may not carry. The intent is any app's to write, so every word is checked. */
+static bool launch_words_fit(int argc, char **argv) {
+    if (argc < 1 || !argv) {
+        SDL_Log("game: launch refused, no command line");
+        return false;
+    }
+    if (argc - 1 > ANDROID_LAUNCH_WORDS) {
+        SDL_Log("game: launch refused, %d words and at most %d", argc - 1, ANDROID_LAUNCH_WORDS);
+        return false;
+    }
+    for (int i = 1; i < argc; ++i) {
+        if (!argv[i] || !memchr(argv[i], '\0', ANDROID_WORD_SIZE)) {
+            SDL_Log("game: launch refused, word %d is missing or longer than %d bytes", i, ANDROID_WORD_SIZE - 1);
+            return false;
+        }
+        if (strncmp(argv[i], "--", 2) == 0 || strcmp(argv[i], "-h") == 0) {
+            SDL_Log("game: launch refused, the option %s is not a launch word", argv[i]);
+            return false;
+        }
+    }
+    return true;
+}
+
+int Android_RunGame(const char *storage, int argc, char **argv) {
+    if (!launch_words_fit(argc, argv))
+        return 2;
     route_stderr_to_logcat();
     /* Let the event watch pause GL, audio, input, and guest simulation synchronously without
      * blocking SDL_PollEvent indefinitely (Android_PumpEvents still sleeps up to 100 ms while paused). */
@@ -137,8 +162,10 @@ int Android_RunGame(const char *storage) {
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight Portrait PortraitUpsideDown");
     char program[] = "ragewars";
     char option[] = "--user-dir";
-    char *argv[] = {program, option, user, NULL};
-    const int rc = run_game(3, argv);
+    char *words[3 + ANDROID_LAUNCH_WORDS + 1] = {program, option, user};
+    for (int i = 1; i < argc; ++i)
+        words[2 + i] = argv[i];
+    const int rc = run_game(2 + argc, words);
     Sys_CrashUninstall();
     return rc;
 }

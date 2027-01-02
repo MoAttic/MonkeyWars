@@ -9,17 +9,15 @@
 /**
  * Runs the game from the app's internal storage.
  *
- * @param argc Unused, the Activity passes none.
- * @param argv Unused.
+ * @param argc Count of argv.
+ * @param argv SDL's program name, then the launch words of the start intent.
  * @return The game's exit code, 1 when the app has no storage.
  */
 int main(int argc, char **argv) {
-    (void)argc;
-    (void)argv;
     const char *storage = SDL_GetAndroidInternalStoragePath();
     if (!storage) {
         SDL_Log("fatal: no app storage");
         return 1;
     }
-    return Android_RunGame(storage);
+    return Android_RunGame(storage, argc, argv);
 }

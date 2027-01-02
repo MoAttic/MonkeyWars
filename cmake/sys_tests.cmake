@@ -81,7 +81,7 @@ rage_wrap_calls(sys_test_gpu_upload SDL_CreateGPUTransferBuffer SDL_MapGPUTransf
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(Threads REQUIRED)
     add_executable(sys_test_android_game packaging/android/tests/android_game_test.c code/sys/android/android_game.c
-        packaging/native/inst_paths.c packaging/native/inst_manifest.c)
+        packaging/native/inst_paths.c packaging/native/inst_manifest.c code/sys/sys_options.c)
     target_include_directories(sys_test_android_game PRIVATE packaging/android/tests/host
         "${PROJECT_SOURCE_DIR}" "${PROJECT_SOURCE_DIR}/code")
     target_compile_definitions(sys_test_android_game PRIVATE _DEFAULT_SOURCE SDL_GetBasePath=AndroidTest_GetBasePath)

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @file test_fighter_voice.c
- * @brief The cues that the moves of a fighter start: strides, jumps, landings, attacks and the two lines at the sight of an
+ * @brief The cues that the moves of a fighter start: strides, jumps, landings, attacks and the lines at the sight of an
  * enemy.
  */
 #include <stdio.h>
@@ -144,6 +144,34 @@ static void check_sight(void) {
     CHECK(count(&voice, one, &always, 1.0f, FIGHTER_CUE_ENEMY_SPOT) == 1);
 }
 
+/** A battle cry has its chance and pause, and the sight of every line. A line of the pack comes before it. */
+static void check_cry(void) {
+    static constexpr FighterLines cries = {.cry = FIGHTER_CRY};
+    static constexpr FighterLines with_spot = {.spot = {.chance = 0.25f, .cooldown = 12.0f}, .cry = FIGHTER_CRY};
+    const FighterMoves none = {0}, lucky = {.seen = 1u, .draw = 0.375f}, unlucky = {.seen = 1u, .draw = 0.40625f};
+    FighterVoice voice = {0};
+    CHECK(FIGHTER_CRY.chance == 0.4f && FIGHTER_CRY.cooldown == 4.0f && FIGHTER_SIGHT_GAP == 2.0f);
+    CHECK(count(&voice, unlucky, &cries, 5.0f, ~0u) == 0);
+    voice = (FighterVoice){0};
+    CHECK(count(&voice, lucky, &cries, 60.0f, FIGHTER_CUE_CRY) == 1); /* it stays in view */
+    CHECK(count(&voice, none, &cries, FIGHTER_SIGHT_GAP / 2, ~0u) == 0);
+    CHECK(count(&voice, lucky, &cries, 1.0f, ~0u) == 0); /* back within the gap */
+    CHECK(count(&voice, none, &cries, FIGHTER_SIGHT_GAP, ~0u) == 0);
+    CHECK(count(&voice, lucky, &cries, STEP, FIGHTER_CUE_CRY) == 1);
+    CHECK(count(&voice, none, &cries, FIGHTER_SIGHT_GAP, ~0u) == 0);
+    CHECK(count(&voice, lucky, &cries, STEP, ~0u) == 0); /* within the pause of 4 seconds */
+    CHECK(count(&voice, none, &cries, FIGHTER_CRY.cooldown, ~0u) == 0);
+    CHECK(count(&voice, lucky, &cries, STEP, FIGHTER_CUE_CRY) == 1);
+
+    const FighterMoves spotted = {.seen = 1u, .draw = 0.125f};
+    voice = (FighterVoice){0};
+    CHECK(count(&voice, spotted, &with_spot, STEP, FIGHTER_CUE_ENEMY_SPOT) == 1 && voice.cooldown == 12.0f);
+    CHECK(count(&voice, none, &with_spot, FIGHTER_CRY.cooldown, ~0u) == 0);
+    CHECK(count(&voice, lucky, &with_spot, STEP, ~0u) == 0); /* the pause of the spot holds the cry back */
+    voice = (FighterVoice){0};
+    CHECK(count(&voice, lucky, &with_spot, STEP, FIGHTER_CUE_CRY) == 1 && voice.cooldown == FIGHTER_CRY.cooldown);
+}
+
 int main(void) {
     check_steps();
     check_jumps();
@@ -151,5 +179,6 @@ int main(void) {
     check_quips();
     check_both();
     check_sight();
+    check_cry();
     return 0;
 }

@@ -18,7 +18,8 @@ enum : uint32_t {
     FIGHTER_CUE_LAND = 4,
     FIGHTER_CUE_ATTACK = 8,
     FIGHTER_CUE_QUIP = 16,
-    FIGHTER_CUE_ENEMY_SPOT = 32
+    FIGHTER_CUE_ENEMY_SPOT = 32,
+    FIGHTER_CUE_CRY = 64 /* the battle cry at the sight of a foe */
 };
 
 /** The most foes that a fighter can tell apart, every seat of a match. */
@@ -34,7 +35,7 @@ typedef struct FighterVoice {
     bool airborne;
     float stride;   /* the share of the next stride that is done */
     float attack;   /* seconds the attack goes on without another shot */
-    float cooldown; /* seconds until the next quip or enemy_spot may come */
+    float cooldown; /* seconds until the next line at the sight of a foe may come */
     float known[FIGHTER_FOES]; /* seconds that each foe stays spotted without being in view */
 } FighterVoice;
 
@@ -54,13 +55,17 @@ typedef struct FighterMoves {
 typedef struct FighterLines {
     S_PackQuip quip; /* at the first foe of a fight */
     S_PackQuip spot; /* at each foe */
+    S_PackQuip cry;  /* at each foe, when the draw falls to neither of the other two */
 } FighterLines;
+
+/** How often a melee attacker calls its battle cry at the sight of a foe. */
+static constexpr S_PackQuip FIGHTER_CRY = {.chance = 0.4f, .cooldown = 4.0f};
 
 /**
  * Steps the voice of a fighter.
  * @param voice The voice.
  * @param moves The step.
- * @param lines What it says at the sight of a foe. One cooldown holds both lines back.
+ * @param lines What it says at the sight of a foe. One cooldown holds every line back.
  * @return The cues that start, as bits.
  */
 uint32_t FighterVoice_Step(FighterVoice *voice, const FighterMoves *moves, const FighterLines *lines);

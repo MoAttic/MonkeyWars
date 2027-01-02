@@ -15,7 +15,10 @@
 
 /* The screeches among the animation cues of the cartridge: 3310 of the Mite Bite and 3316 of the Raptor Claw. Their swipes
  * are 3312 and 3315. */
-static const uint32_t k_screeches[] = {3310, 3316};
+static const struct {
+    int weapon;
+    uint32_t cue;
+} k_screeches[] = {{WEAPON_MELEE_MITE_BITE, 3310}, {WEAPON_MELEE_RAPTOR_CLAW, 3316}};
 
 /* Seconds that a screech waits for its hit, and a hit for its screech. */
 static const float SWING_SECONDS = 0.5f;
@@ -52,12 +55,12 @@ static bool takes(size_t seat, Voice voice) {
 
 bool MeleeVocals_TakesClip(uint32_t cue, CVector3 position, intptr_t owner, const SharedPlayer *holder, float gain) {
     size_t i = 0;
-    while (i < sizeof k_screeches / sizeof k_screeches[0] && k_screeches[i] != cue)
+    while (i < sizeof k_screeches / sizeof k_screeches[0] && k_screeches[i].cue != cue)
         ++i;
     if (i == sizeof k_screeches / sizeof k_screeches[0])
         return false;
     const int policy = G_OptionInt("g_meleeBattleCries");
-    if (policy != MELEE_CRIES_IMPACT_ONLY)
+    if (policy != MELEE_CRIES_COMBAT)
         return policy == MELEE_CRIES_OFF;
     if (holder == NULL) /* no swing of a player, so no hit to wait for */
         return true;
@@ -74,11 +77,33 @@ static bool in_melee(const SharedPlayer *player) {
     return Weapon_IsMelee(player->selectedWeapon) || player->selectedWeapon == Weapon_Melee(player);
 }
 
+/* The screech of the weapon in the hands, 0 for a weapon without one. */
+static uint32_t screech_of(const SharedPlayer *player) {
+    for (size_t i = 0; i < sizeof k_screeches / sizeof k_screeches[0]; ++i) {
+        if (k_screeches[i].weapon == player->selectedWeapon)
+            return k_screeches[i].cue;
+    }
+    return 0;
+}
+
+bool MeleeVocals_CriesAtSight(const SharedPlayer *player) {
+    return in_melee(player) && (screech_of(player) != 0 || player->record->look != 0) &&
+           G_OptionInt("g_meleeBattleCries") == MELEE_CRIES_COMBAT;
+}
+
+void MeleeVocals_Cry(SharedPlayer *player) {
+    const uint32_t screech = screech_of(player);
+    if (screech != 0)
+        G_SoundShotGain(screech, player->actor.position0, (intptr_t)&player->weapon, player, 1.0f);
+    if (player->record->look != 0)
+        (void)Fighter_PlayCue(player, "attack");
+}
+
 bool MeleeVocals_TakesPackAttack(SharedPlayer *player) {
     if (!in_melee(player))
         return false;
     const int policy = G_OptionInt("g_meleeBattleCries");
-    if (policy != MELEE_CRIES_IMPACT_ONLY)
+    if (policy != MELEE_CRIES_COMBAT)
         return policy == MELEE_CRIES_OFF;
     const size_t seat = seat_of(player);
     s_seats[seat].speaker = player;

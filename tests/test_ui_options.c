@@ -1327,13 +1327,13 @@ static void check_menus(bool threaded) {
     const OptRow *cries = row_named(20005, "MELEE BATTLE CRIES", &id);
     Test_Check(cries && cries->section == 2 && cries->kind == OPT_ROW_CHOICE &&
                    !strcmp(cries->cvar, "g_meleeBattleCries"), "the battle cries are a choice of the N64 Options tab");
-    static const char *const choices[] = {"IMPACT ONLY", "ORIGINAL", "OFF"};
+    static const char *const choices[] = {"COMBAT", "ORIGINAL", "OFF"};
     for (size_t i = 0; i < sizeof choices / sizeof choices[0]; ++i) {
         reads(cries, choices[i]);
         row_named(20005, "MELEE BATTLE CRIES", &id);
         Test_Check(turn(20005, id, 1) == MOTECH_OK, "the battle cries turn");
     }
-    reads(cries, "IMPACT ONLY");
+    reads(cries, "COMBAT");
     static const struct {
         const char *caption, *shown;
     } starts[] = {{"2P SPLIT SCREEN", "VERTICAL"}, {"3P SPLIT POSITION", "CENTER"}, {"RAGDOLLS", "ON"},

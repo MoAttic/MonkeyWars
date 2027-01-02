@@ -90,6 +90,14 @@ bool MeleeVocals_TakesPackAttack(SharedPlayer *player) {
     (void)player;
     return s_holdsAttack;
 }
+static const SharedPlayer *s_crier; /* the one melee attacker under COMBAT, or none */
+bool MeleeVocals_CriesAtSight(const SharedPlayer *player) {
+    return player == s_crier;
+}
+void MeleeVocals_Cry(SharedPlayer *player) {
+    (void)player;
+    hear("cry");
+}
 void MeleeVocals_Step(float seconds) {
     (void)seconds;
 }
@@ -100,6 +108,10 @@ int Runner_BotPilot(void) {
 }
 MoTechRng *Com_RngLocal(Com_RngModule module) {
     static MoTechRng random;
+    static bool seeded;
+    if (!seeded)
+        motech_rng_seed(&random, 1, 2);
+    seeded = true;
     Test_Check(module == COM_RNG_QUIP, "a draw of its own, which leaves the match alone");
     return &random;
 }
@@ -198,6 +210,39 @@ static void check_quip(SharedPlayer *player, SharedPlayer *foe) {
     s_speaks = false;
     Fighter_SoundReset();
     Test_Check(hears(30, ""), "a fighter without a line says none");
+    player->next = NULL;
+}
+
+/** The battle cry goes by the same view as enemy_spot, with its own chance and pause, with and without a look. The draw of the
+ * fake is random, so many fresh sights are counted. */
+static void check_cries(SharedPlayer *player, SharedPlayer *foe) {
+    const int look = player->record->look;
+    s_angle = 0.0f;
+    s_crier = player;
+    player->next = foe;
+    for (int looks = 0; looks < 2; ++looks) {
+        player->record->look = looks;
+        Fighter_SoundReset();
+        int cried = 0;
+        for (int sight = 0; sight < 200; ++sight) {
+            s_walled = false;
+            s_heard[0] = '\0';
+            Fighter_SoundStep();
+            Fighter_SoundStep();
+            cried += strstr(s_heard, " cry") != NULL;
+            s_walled = true;
+            for (int tick = 0; tick < 150; ++tick) /* out of view past the gap and the pause */
+                Fighter_SoundStep();
+        }
+        Test_Check(cried > 50 && cried < 110, "about two sights in five bring a cry");
+    }
+    s_crier = NULL;
+    s_walled = false;
+    s_looks = 0;
+    player->record->look = 0;
+    Fighter_SoundReset();
+    Test_Check(hears(3000, "") && s_looks == 0, "no cry and no look without a melee attack under COMBAT");
+    player->record->look = look;
     player->next = NULL;
 }
 
@@ -312,6 +357,7 @@ int main(void) {
         check_quip(&player, &foe);
     }
     check_pair(&player, &foe);
+    check_cries(&player, &foe);
 
     s_heard[0] = '\0';
     Fighter_PlaySelect(PACK_CHARACTER_FIRST);

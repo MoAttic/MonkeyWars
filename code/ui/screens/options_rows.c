@@ -29,7 +29,7 @@ static const char *const k_bodies[] = {"ORIGINAL", "10 SECONDS", "30 SECONDS", "
                                        "ALWAYS", nullptr};
 static const char *const k_bodies_values[] = {"0", "10", "30", "60", "300", "600", "-1", nullptr};
 /* In the order of the values of g_meleeBattleCries. */
-static const char *const k_battle_cries[] = {"IMPACT ONLY", "ORIGINAL", "OFF", nullptr};
+static const char *const k_battle_cries[] = {"COMBAT", "ORIGINAL", "OFF", nullptr};
 static const char *const k_gibs[] = {"OFF", "ORIGINAL", "HIGH", "EXTREME", nullptr};
 /* A horizontal split puts one view over the other, a vertical one puts them side by side. */
 static const char *const k_two_player[] = {"HORIZONTAL", "VERTICAL", nullptr};

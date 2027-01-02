@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The sounds that pack characters make as they move and fight. It watches each player once a tick and plays the cues
- * of its look. It reads the match and writes nothing back.
+ * @module The sounds that pack characters make as they move and fight, and the battle cry of a melee attacker who sights a
+ * foe. It watches each player once a tick and plays their cues. It reads the match and writes nothing back.
  */
 #include <math.h>
 #include <string.h>
@@ -101,28 +101,43 @@ static Com_SeatMask look_around(SharedPlayer *player) {
     return s_seats[seat].seen;
 }
 
-/** Steps the voice of a player who wears a look, a person and a bot alike. */
+/** Steps the voice of a player, a person and a bot alike. One without a look has no line but the battle cry. */
 static void step_player(SharedPlayer *player) {
     static const struct {
         uint32_t bit;
         const char *name;
     } cues[] = {{FIGHTER_CUE_FOOTSTEP, "footstep"}, {FIGHTER_CUE_JUMP, "jump"}, {FIGHTER_CUE_LAND, "land"},
                 {FIGHTER_CUE_ATTACK, "attack"},     {FIGHTER_CUE_QUIP, "quip"}, {FIGHTER_CUE_ENEMY_SPOT, "enemy_spot"}};
-    const Pack_Character *character = Pack_CastByNumber(Fighter_Number(player->record));
+    const bool looks = player->record->look != 0;
     FighterLines lines = {0};
-    const bool quips = S_PackQuipOf(character->pack, character->id, "quip", &lines.quip);
-    const bool spots = S_PackQuipOf(character->pack, character->id, "enemy_spot", &lines.spot);
+    bool quips = false, spots = false;
+    if (looks) {
+        const Pack_Character *character = Pack_CastByNumber(Fighter_Number(player->record));
+        quips = S_PackQuipOf(character->pack, character->id, "quip", &lines.quip);
+        spots = S_PackQuipOf(character->pack, character->id, "enemy_spot", &lines.spot);
+    }
+    const bool cries = MeleeVocals_CriesAtSight(player);
+    if (cries)
+        lines.cry = FIGHTER_CRY;
     /* The voice keeps the pace of its player, whom slow motion, haste and a stun hold back or speed up. */
     const double seconds = g_tickSeconds * (double)Player_TimeScale(player);
-    const FighterMoves moves = {.seconds = (float)seconds,
-                                .alive = player->health > 0,
-                                .airborne = player->actionState >= JUMPS && player->actionState <= LEAPS,
-                                .swimming = Fighter_Swims(player),
-                                .stride = stride_of(player, seconds),
-                                .shooting = Fighter_Shoots(player),
-                                .seen = quips || spots ? look_around(player) : 0,
-                                .draw = motech_rng_unit_f32(Com_RngLocal(COM_RNG_QUIP))};
-    const uint32_t started = FighterVoice_Step(&s_seats[seat_of(player)].voice, &moves, &lines);
+    const size_t seat = seat_of(player);
+    FighterMoves moves = {.seconds = (float)seconds,
+                          .alive = player->health > 0,
+                          .draw = motech_rng_unit_f32(Com_RngLocal(COM_RNG_QUIP))};
+    if (looks) {
+        moves.airborne = player->actionState >= JUMPS && player->actionState <= LEAPS;
+        moves.swimming = Fighter_Swims(player);
+        moves.stride = stride_of(player, seconds);
+        moves.shooting = Fighter_Shoots(player);
+    }
+    if (quips || spots || cries)
+        moves.seen = look_around(player);
+    else
+        s_seats[seat].seen = 0; /* an old look says nothing of now */
+    const uint32_t started = FighterVoice_Step(&s_seats[seat].voice, &moves, &lines);
+    if ((started & FIGHTER_CUE_CRY) != 0)
+        MeleeVocals_Cry(player);
     for (size_t i = 0; i < sizeof cues / sizeof *cues; ++i) {
         if ((started & cues[i].bit) == 0)
             continue;
@@ -134,10 +149,8 @@ static void step_player(SharedPlayer *player) {
 
 void Fighter_SoundStep(void) {
     MeleeVocals_Step((float)g_tickSeconds);
-    for (SharedPlayer *player = g_transientPlayerList; player != NULL; player = player->next) {
-        if (player->record->look != 0)
-            step_player(player);
-    }
+    for (SharedPlayer *player = g_transientPlayerList; player != NULL; player = player->next)
+        step_player(player);
 }
 
 void Fighter_SoundReset(void) {

@@ -184,7 +184,7 @@ int main(void) {
     Test_Check(takes(registry, "g_meleeBattleCries", "1") && takes(registry, "g_meleeBattleCries", "2") &&
                    !takes(registry, "g_meleeBattleCries", "3") && !takes(registry, "g_meleeBattleCries", "-1") &&
                    takes(registry, "g_meleeBattleCries", "0"),
-               "battle cries are impact only (0), original (1) or off (2)");
+               "battle cries are combat (0), original (1) or off (2)");
     static const struct {
         const char *name, *value;
     } starts[] = {{"r_fog", "2"}, {"r_particles", "1"}, {"r_texAnimInterp", "1"}, {"r_textureFilter", "0"},

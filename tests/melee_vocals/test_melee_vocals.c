@@ -103,7 +103,7 @@ static void off(void) {
     Test_Check(!MeleeVocals_TakesPackAttack(&s_player), "a shot is no melee attack");
 }
 
-static void impact_only(void) {
+static void combat(void) {
     fresh("0");
     clip(RAPTOR_SWIPE);
     clip(RAPTOR_SCREECH);
@@ -147,13 +147,41 @@ static void impact_only(void) {
     Test_Check(s_played == 0, "a round start forgets the screech and the hit");
 }
 
+static void cries_at_sight(void) {
+    static Shared_PlayerSettingsRecord record;
+    fresh("0");
+    s_player.record = &record;
+    record.look = 0;
+    Test_Check(MeleeVocals_CriesAtSight(&s_player), "a raptor cries at a sight");
+    MeleeVocals_Cry(&s_player);
+    s_player.selectedWeapon = WEAPON_MELEE_MITE_BITE;
+    MeleeVocals_Cry(&s_player);
+    Test_Check(s_played == 2 && s_cues[0] == RAPTOR_SCREECH && s_cues[1] == MITE_SCREECH && s_voiced == 0,
+               "each claw with its screech");
+    s_player.selectedWeapon = WEAPON_MELEE_WARHAMMER;
+    Test_Check(!MeleeVocals_CriesAtSight(&s_player), "a hammer of a base fighter has no cry");
+    record.look = 1;
+    Test_Check(MeleeVocals_CriesAtSight(&s_player), "a pack fighter in melee has its voice");
+    MeleeVocals_Cry(&s_player);
+    Test_Check(s_played == 2 && s_voiced == 1, "its attack line");
+    s_player.selectedWeapon = RIFLE;
+    Test_Check(!MeleeVocals_CriesAtSight(&s_player), "a gun is no melee attack");
+    static const char *const others[] = {"1", "2"};
+    for (size_t i = 0; i < sizeof others / sizeof others[0]; ++i) {
+        fresh(others[i]);
+        s_player.record = &record;
+        Test_Check(!MeleeVocals_CriesAtSight(&s_player), "ORIGINAL and OFF cry at no sight");
+    }
+}
+
 int main(void) {
     s_cvars = motech_cvar_registry_create();
     Test_Check(s_cvars != nullptr && Sys_CvarsRegister(s_cvars) == MOTECH_OK, "the cvar table registers");
-    Test_Check(strcmp(Sys_CvarText(s_cvars, "g_meleeBattleCries"), "0") == 0, "impact only is the default");
+    Test_Check(strcmp(Sys_CvarText(s_cvars, "g_meleeBattleCries"), "0") == 0, "combat is the default");
     original();
     off();
-    impact_only();
+    combat();
+    cries_at_sight();
     motech_cvar_registry_destroy(s_cvars);
     puts("melee_vocals: ok");
     return 0;

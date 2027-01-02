@@ -31,7 +31,8 @@ static uint32_t walk(FighterVoice *voice, float stride) {
  * @param voice The voice.
  * @param moves The step.
  * @param lines The lines of the fighter.
- * @return The line at the sight of a foe, or 0. A draw that falls to both lines gives each of them one half.
+ * @return The line at the sight of a foe, or 0. A draw that falls to both the quip and the spot gives each of them one half,
+ * and one that falls to neither may fall to the cry.
  */
 static uint32_t spot(FighterVoice *voice, const FighterMoves *moves, const FighterLines *lines) {
     bool fresh = false, begins = true;
@@ -46,8 +47,12 @@ static uint32_t spot(FighterVoice *voice, const FighterMoves *moves, const Fight
         return 0;
     const bool quips = begins && moves->draw < lines->quip.chance;
     const bool spots = moves->draw < (quips ? lines->spot.chance / 2 : lines->spot.chance);
-    if (!quips && !spots)
-        return 0;
+    if (!quips && !spots) {
+        if (moves->draw >= lines->cry.chance)
+            return 0;
+        voice->cooldown = lines->cry.cooldown;
+        return FIGHTER_CUE_CRY;
+    }
     voice->cooldown = spots ? lines->spot.cooldown : lines->quip.cooldown;
     return spots ? FIGHTER_CUE_ENEMY_SPOT : FIGHTER_CUE_QUIP;
 }

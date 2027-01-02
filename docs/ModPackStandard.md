@@ -86,6 +86,11 @@ Every character has the same ten cues, and the game plays them by name alone.
 
 A `swim`, `splash` or `gib` in `missing` leaves the sound of the arena, which all fighters share. Any other one is silent.
 
+MELEE BATTLE CRIES rules the `attack` cue of a melee weapon. With COMBAT it plays when a blow hits, and now and then as a
+melee attacker sights an enemy: a chance of 0.4, by the view and the 2 seconds of `enemy_spot` below. A `quip` or
+`enemy_spot` that falls due is said instead. One pause holds all of them back, 4 seconds after a battle cry. With ORIGINAL it
+plays at the first blow, and with OFF not at all.
+
 Two more cues are lines that a character says now and then. A character may have either, both or none.
 
 | Cue | When it plays |

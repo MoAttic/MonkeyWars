@@ -29,16 +29,16 @@ extern void CPlane_BuildTriangleNormal(SurfaceHit *query);
 
 /** Swap two pairs of words. */
 void CPolyCollision_SwapHits(void *left, void *right) {
-    BroadHit *leftHit = (BroadHit *)left;
-    BroadHit *rightHit = (BroadHit *)right;
-    BroadHit temporary = *leftHit;
+    MoTechSweepHit *leftHit = (MoTechSweepHit *)left;
+    MoTechSweepHit *rightHit = (MoTechSweepHit *)right;
+    MoTechSweepHit temporary = *leftHit;
     *leftHit = *rightHit;
     *rightHit = temporary;
 }
 
 s32 CPolyCollision_CompareHitFractions(void *left, void *right) {
-    BroadHit *a = (BroadHit *)left;
-    BroadHit *b = (BroadHit *)right;
+    MoTechSweepHit *a = (MoTechSweepHit *)left;
+    MoTechSweepHit *b = (MoTechSweepHit *)right;
     s32 order;
     order = 1;
     if (a->at < b->at) {

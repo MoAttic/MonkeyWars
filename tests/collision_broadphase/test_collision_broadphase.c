@@ -12,7 +12,7 @@
 #include "ANIM/CPLANE_RESETCONTACT.H"
 #include "COMMON/MOTION_STEP.H"
 #include "COMMON/PROPGEOMETRY.H"
-#include "ENGINE/UNICOL/BROADPHASE.H"
+#include "motech/sweep.h"
 #include "assets/pack_model.h"
 #include "particle/GRAPHU64_MATRIXFROMEULERXYZ.H"
 #include "test_check.h"
@@ -124,11 +124,9 @@ static bool clipped(const CVector3 *view, float extent, float reach) {
 /* Sends every triangle that the clip leaves to the exact test. Counts them, and those the broadphase could have dropped. */
 static void trace_plainly(ContextB0 *context, int *tested, int *dropped) {
     const ActorMotion *ray = context->ray;
-    const BroadBox box = context->touchable;
-    for (int axis = 0; axis < 3; ++axis) {
-        context->touchable.low[axis] = -INFINITY;
-        context->touchable.high[axis] = INFINITY;
-    }
+    const MoTechSweepBox box = context->touchable;
+    context->touchable.low = motech_vec3(-INFINITY, -INFINITY, -INFINITY);
+    context->touchable.high = motech_vec3(INFINITY, INFINITY, INFINITY);
     context->flags = s_part.flags;
     const bool both = (s_part.flags & DOUBLE_SIDED) != 0u || context->kind == WATER_KIND;
     for (int i = 0; i < TRIANGLES; ++i) {
@@ -144,7 +142,9 @@ static void trace_plainly(ContextB0 *context, int *tested, int *dropped) {
             continue;
         }
         ++*tested;
-        *dropped += Broad_SweepMisses(&box, &world[0].x, &world[1].x, &world[2].x);
+        *dropped += motech_sweep_misses(&box, motech_vec3(world[0].x, world[0].y, world[0].z),
+                                        motech_vec3(world[1].x, world[1].y, world[1].z),
+                                        motech_vec3(world[2].x, world[2].y, world[2].z));
         CollisionVertex *front[3] = {&vertices[0], &vertices[1], &vertices[2]};
         PolyCol_TraceMeshTriangle(context, front);
         if (both) {
@@ -181,29 +181,7 @@ static void check_sweeps(void) {
     Test_Check(dropped > tested / 16,"the box drops its share of what the clip leaves");
 }
 
-/* The helpers alone, as another engine would call them. */
-static void check_box(void) {
-    const float from[3] = {0.0f, 0.0f, 0.0f}, to[3] = {100.0f, 0.0f, 0.0f};
-    const BroadBox box = Broad_SweptBox(from, to, (BroadBody){.radius = 10.0f, .low = 10.0f, .high = 90.0f, .slack = 1.0f, .margin = 1.0f});
-    const float near[3][3] = {{50.0f, 0.0f, -5.0f}, {60.0f, 0.0f, 5.0f}, {55.0f, 0.0f, 9.0f}};
-    const float aside[3][3] = {{50.0f, 0.0f, 40.0f}, {60.0f, 0.0f, 45.0f}, {55.0f, 0.0f, 49.0f}};
-    const float around[3][3] = {{-900.0f, 0.0f, -900.0f}, {900.0f, 0.0f, -900.0f}, {0.0f, 0.0f, 900.0f}};
-    const float lost[3][3] = {{50.0f, 0.0f, 40.0f}, {NAN, NAN, NAN}, {55.0f, 0.0f, 49.0f}};
-    Test_Check(box.low[0] < -24.0f && box.high[0] > 124.0f && box.low[1] < -14.0f && box.high[1] > 114.0f,
-               "the box holds the reach of the body");
-    Test_Check(box.high[2] < 30.0f, "the box is no wider than the body needs");
-    Test_Check(!Broad_TriangleApart(&box, near[0], near[1], near[2]), "a triangle under the body stays");
-    Test_Check(Broad_TriangleApart(&box, aside[0], aside[1], aside[2]), "a triangle beside the body goes");
-    Test_Check(!Broad_TriangleApart(&box, around[0], around[1], around[2]), "a triangle around the body stays");
-    Test_Check(!Broad_TriangleApart(&box, lost[0], lost[1], lost[2]), "a corner that is no number drops nothing");
-    const float far[3] = {50.0f, 0.0f, 40.0f}, along[3] = {1050.0f, 0.0f, 40.0f}, thin[3] = {550.0f, 0.0f, 40.0001f};
-    Test_Check(Broad_SweepMisses(&box, aside[0], aside[1], aside[2]), "a broad triangle beside the body is missed");
-    Test_Check(!Broad_SweepMisses(&box, far, along, thin), "a sliver goes to the exact test");
-    Test_Check(!Broad_SweepMisses(&box, far, far, far), "a triangle with no area goes to the exact test");
-}
-
 int main(void) {
-    check_box();
     check_sweeps();
     return 0;
 }

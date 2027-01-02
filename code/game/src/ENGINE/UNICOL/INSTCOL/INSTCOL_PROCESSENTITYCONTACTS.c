@@ -6,7 +6,7 @@ extern int CRenderSortRecord_CompareDepth(void *, void *);
 extern void Instcol_TestEntityContact(void *, void *, void *);
 extern int InstHdr_UsesDefaultDefinitionHandling(struct LevelActor *source);
 #include "COMMON/BOX_CONTACT.H"
-#include "ENGINE/UNICOL/BROADPHASE.H"
+#include "motech/sweep.h"
 #include "PORT/GAME_FAIL.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -321,7 +321,7 @@ static bool passes_actor(const ActorMotion *self, const LevelActor *owner, const
 }
 
 /* Lists the movers the path of the ray enters, each with the part of the path where it does. */
-static void gather_contacts(ActorMotion *self, BroadHits *list) {
+static void gather_contacts(ActorMotion *self, MoTechSweepHits *list) {
     const LevelActor *owner = (const LevelActor *)(self->actor);
     Shared_World *world = &g_world;
     const s32 total = world->moverCount;
@@ -332,7 +332,7 @@ static void gather_contacts(ActorMotion *self, BroadHits *list) {
         if (passes_actor(self, owner, candidate) || !ray_reaches_box(self, &candidate->bounds)) {
             continue;
         }
-        if (CCollision_IntersectSegmentBox(self, &candidate->bounds, &distance) != 0 && !Broad_HitsAdd(list, candidate, distance)) {
+        if (CCollision_IntersectSegmentBox(self, &candidate->bounds, &distance) != 0 && !motech_sweep_hits_add(list, candidate, distance)) {
             // invariant: the few bytes that a hit takes are always there
             G_Fatal("no memory to trace %zu actors", list->count);
         }
@@ -340,7 +340,7 @@ static void gather_contacts(ActorMotion *self, BroadHits *list) {
 }
 
 /* Tests the actors on the path, nearest first, until one lies past the nearest contact. */
-static void trace_contacts(ActorMotion *self, const BroadHits *list) {
+static void trace_contacts(ActorMotion *self, const MoTechSweepHits *list) {
     f32 scratch[12];
     CVector3 *ownerPosition = &((LevelActor *)(self->actor))->position0;
 
@@ -361,17 +361,17 @@ static void trace_contacts(ActorMotion *self, const BroadHits *list) {
 
 void InstCol_ProcessEntityContacts(ActorMotion *self) {
     const CCollisionInfo2_t *state = self->motionSettings;
-    BroadHits list; /* of this call alone: a contact can start a sweep of its own */
+    MoTechSweepHits list; /* of this call alone: a contact can start a sweep of its own */
 
     if (state->InstanceBehavior == 0 || !(state->dwFlags & 0x10000u)) {
         return;
     }
-    Broad_HitsStart(&list);
+    motech_sweep_hits_start(&list);
     gather_contacts(self, &list);
     if (list.count != 0) {
         trace_contacts(self, &list);
     }
-    Broad_HitsEnd(&list);
+    motech_sweep_hits_end(&list);
 }
 
 #if defined(__has_include)

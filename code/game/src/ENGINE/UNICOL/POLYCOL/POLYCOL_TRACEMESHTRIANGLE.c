@@ -26,6 +26,10 @@
 #include <math.h>
 #include <stdlib.h>
 
+static inline MoTechVec3 engine_point(const CVector3 *point) {
+    return motech_vec3(point->x, point->y, point->z);
+}
+
 /* The stacked spheres that cover the height of a motion. */
 static void set_segments(ContextB0 *context, const ActorMotion *ray) {
     if (ray->sweepExtentFirst == 0.0f) {
@@ -48,14 +52,14 @@ void PolyCol_StartSweep(ContextB0 *context, ActorMotion *ray) {
     context->end = &ray->end;
     context->reach = ray->distance * ray->blend + ray->sweepExtentLast;
     set_segments(context, ray);
-    const BroadBody body = {
+    const MoTechSweepBody body = {
         .radius = ray->sweepExtentFirst,
         .low = ray->sweepExtentFirst,
         .high = ray->sweepExtentFirst + (f32) (context->segments - 1) * context->step,
         .slack = g_collisionSlackThreshold * fmaxf(g_collisionSlackThresholdFactors_de[0], g_collisionSegmentPolygonSlackFactor),
         .margin = k_touchMargin,
     };
-    context->touchable = Broad_SweptBox(&ray->start.x, &ray->end.x, body);
+    context->touchable = motech_sweep_box(engine_point(&ray->start), engine_point(&ray->end), body);
 }
 
 /* One coordinate of a corner in the view along the sweep. */
@@ -228,7 +232,7 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
         Graphu64_TransformPoint((f32 *)(void *)((PlacedProp *)(mesh->element))->matrix,points[i]->position,&corners[i]);
     }
     /* Water is raised after this, so it goes to the exact test. */
-    if (!is_water(mesh->kind) && Broad_SweepMisses(&mesh->touchable, &corners[0].x, &corners[1].x, &corners[2].x)) return;
+    if (!is_water(mesh->kind) && motech_sweep_misses(&mesh->touchable, engine_point(&corners[0]), engine_point(&corners[1]), engine_point(&corners[2]))) return;
     __builtin_memset(&polygon, 0, sizeof(polygon));
     ray=mesh->ray;
     polygon.vertexCount=3;

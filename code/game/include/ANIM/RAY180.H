@@ -11,7 +11,7 @@
 #include "COMMON/OUTPUT.H"
 #include "COMMON/FIELD_VEC_B0.H"
 #include "COMMON/ACTOR_DEFINITION.H"
-#include "ENGINE/UNICOL/BROADPHASE.H"
+#include "motech/sweep.h"
 struct CCollisionInfo2_t;
 
 struct EntryC;
@@ -97,7 +97,7 @@ struct ContextB0 {
     void *vertices;
 #line 270
     s32 isKind9;
-    BroadBox touchable; /* what of the world the body can touch on its way */
+    MoTechSweepBox touchable; /* what of the world the body can touch on its way */
 };
 
 extern float g_platformCollisionHeightClearance;

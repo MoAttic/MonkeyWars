@@ -154,7 +154,7 @@ static bool hits_prop(ActorMotion *ray, const PlacedProp *element, f32 *t) {
 }
 
 /* Adds the props of a sector that the ray hits. */
-static void collect_props(ActorMotion *ray, const WorldSector *sector, BroadHits *hits) {
+static void collect_props(ActorMotion *ray, const WorldSector *sector, MoTechSweepHits *hits) {
     PropSetHeader *model = GetPackSection(((void *)(*((void **)(sector->resource)))), 0);
     PlacedProp *element = (PlacedProp *)(void *)(model + 1);
     s32 remaining = model->count;
@@ -162,7 +162,7 @@ static void collect_props(ActorMotion *ray, const WorldSector *sector, BroadHits
 
     /* A count below zero in the pack holds no prop. */
     for (; remaining-- > 0; element++) {
-        if (hits_prop(ray, element, &t) && !Broad_HitsAdd(hits, element, t)) {
+        if (hits_prop(ray, element, &t) && !motech_sweep_hits_add(hits, element, t)) {
             // invariant: the few bytes that a hit takes are always there
             G_Fatal("no memory to trace %zu props", hits->count);
         }
@@ -170,7 +170,7 @@ static void collect_props(ActorMotion *ray, const WorldSector *sector, BroadHits
 }
 
 /* Traces the meshes of the hit props, nearest first, until one lies past the nearest contact. */
-static void trace_prop_hits(ContextB0 *ctx, const BroadHits *hits) {
+static void trace_prop_hits(ContextB0 *ctx, const MoTechSweepHits *hits) {
     ActorMotion *ray = ctx->ray;
 
     Graphu64_ComputeViewMatrix(&ctx->matrix, ctx->start, ctx->end, &g_collisionTraceViewUpVector);
@@ -189,9 +189,9 @@ static void trace_prop_hits(ContextB0 *ctx, const BroadHits *hits) {
 
 void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
     ContextB0 ctx;
-    BroadHits hits;
+    MoTechSweepHits hits;
 
-    Broad_HitsStart(&hits);
+    motech_sweep_hits_start(&hits);
     const WorldSector *table = g_world.sectors;
     const s32 count = g_world.sectorCount;
     for (s32 i = 0; i < count; i++) {
@@ -203,5 +203,5 @@ void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
         PolyCol_StartSweep(&ctx, ray);
         trace_prop_hits(&ctx, &hits);
     }
-    Broad_HitsEnd(&hits);
+    motech_sweep_hits_end(&hits);
 }

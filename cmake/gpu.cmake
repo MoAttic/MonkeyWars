@@ -20,6 +20,10 @@ set(RAGE_SOFT_SOURCES "${PROJECT_SOURCE_DIR}/code/soft/soft_image.c" "${PROJECT_
     "${PROJECT_SOURCE_DIR}/code/soft/soft_shade.c" "${PROJECT_SOURCE_DIR}/code/soft/soft_light.c"
     "${PROJECT_SOURCE_DIR}/code/soft/soft_shadow.c" "${PROJECT_SOURCE_DIR}/code/soft/soft_keep.c" "${PROJECT_SOURCE_DIR}/code/soft/soft_view.c"
     "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_plan.c")
+# The variant for 512 bit registers (soft_lanes.h) works on a whole chunk at once. Without this the compiler halves it.
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$")
+    set_source_files_properties(${RAGE_SOFT_SOURCES} PROPERTIES COMPILE_OPTIONS "-mprefer-vector-width=512")
+endif()
 if(RAGE_GPU STREQUAL "gles2")
     find_library(RAGE_GLESV2 GLESv2 REQUIRED)
 endif()

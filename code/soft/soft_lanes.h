@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module The pixels of a row in chunks of 16 lanes, for the units that fill rows. The lanes are
- * the vector types of the compiler, which become SSE2, AVX2 or NEON registers, whatever the build
- * is for.
+ * the vector types of the compiler, which become SSE2, AVX2, AVX-512 or NEON registers, whatever
+ * the build is for.
  */
 #ifndef SOFT_LANES_H
 #define SOFT_LANES_H
@@ -13,11 +13,14 @@
 /** Part of the one loop of a row, so that each variant of that loop holds all of it. */
 #define SOFT_INLINED static inline __attribute__((always_inline))
 
-/* The processor picks the variant for its registers when the program starts. Both do the same
- * arithmetic, so both give the same pixels. A sanitizer build keeps the plain one, since its
- * runtime is not up yet when the pick is made. */
+/* The processor picks the variant for its registers when the program starts. All do the same
+ * arithmetic, so all give the same pixels: no product and sum is fused, which would round another
+ * way where the processor can. A sanitizer build keeps the plain one, since its runtime is not up
+ * yet when the pick is made. The body of a variant hands no lanes to a function by value, since the
+ * two would take them in other registers. It hands over where they are. */
+#pragma STDC FP_CONTRACT OFF
 #if defined(__x86_64__) && !__has_feature(address_sanitizer) && !__has_feature(thread_sanitizer)
-#define SOFT_VARIANTS __attribute__((target_clones("avx2", "default")))
+#define SOFT_VARIANTS __attribute__((target_clones("arch=x86-64-v4", "avx2", "default")))
 #else
 #define SOFT_VARIANTS
 #endif

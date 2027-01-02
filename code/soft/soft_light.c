@@ -1009,6 +1009,19 @@ SOFT_INLINED Gathered surface_lights(const Surface *s) {
     return gather_lights(s, own_end, shots_first);
 }
 
+/** Gives the pixels of a surface their light. tex is the texel, and color comes in as it is before
+ * any light. */
+SOFT_INLINED void light_points(Surface *s, const Lanes3 *tex, Lanes3 *color) {
+    const Lanes3 shaded = *color;
+    if (s->path == LIT_WALL)
+        read_bake(s);
+    turn_surface(s, *tex);
+    const Gathered light = surface_lights(s);
+    const Lanes3 lit = lit_surface(s, &light, *tex, shaded);
+    /* Without the light of a level a pixel that has no normal keeps its own color. */
+    *color = s->path < LIT_LEVEL ? pick3(s->on, lit, shaded) : lit;
+}
+
 SOFT_VARIANTS
 void Soft_LightChunk(const Lighting *lighting, const Fragment *f, const LitTriangle *face,
                      const Color *texel, Color *color) {
@@ -1023,18 +1036,10 @@ void Soft_LightChunk(const Lighting *lighting, const Fragment *f, const LitTrian
                  .body = block->light_info[2] > 0.5f,
                  .pickup = block->light_info[2] > 1.5f};
     const Lanes3 tex = rgb_of(texel);
-    const Lanes3 shaded = rgb_of(color);
-    Lanes3 out = shaded;
+    Lanes3 out = rgb_of(color);
     place_surface(&s);
-    if (s.path != LIT_SELF || block->own_diffuse[3] > 0.5f) {
-        if (s.path == LIT_WALL)
-            read_bake(&s);
-        turn_surface(&s, tex);
-        const Gathered light = surface_lights(&s);
-        out = lit_surface(&s, &light, tex, shaded);
-        if (s.path < LIT_LEVEL) /* without a normal it keeps its own color */
-            out = pick3(s.on, out, shaded);
-    }
+    if (s.path != LIT_SELF || block->own_diffuse[3] > 0.5f)
+        light_points(&s, &tex, &out);
     /* A part that adds its light onto the frame keeps its black clear. */
     if (s.weapon && block->camera_pos[3] < 0.5f && s.path == LIT_BAKED)
         out = weapon_floor(&s, out, tex);

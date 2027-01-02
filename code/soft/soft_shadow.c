@@ -117,6 +117,19 @@ static void cast_pass(Square *square, const Job *job, const MoTechShadowTile *ti
     }
 }
 
+/** The nearest of a block of depths with this many texels on a side. */
+SOFT_INLINED float nearest_of(const float *depth, uint32_t stride, uint32_t texels) {
+    Floats nearest = all_of(1.0f);
+    for (uint32_t y = 0; y < texels; y++)
+        for (uint32_t x = 0; x < texels; x += CHUNK) {
+            Floats there = all_of(1.0f);
+            copy_lanes(&there, depth + (size_t)y * stride + x,
+                       texels - x < CHUNK ? texels - x : CHUNK);
+            nearest = least(nearest, there);
+        }
+    return __builtin_reduce_min(nearest);
+}
+
 /** Fills the coarse map of a square with the nearest depth under each cell. */
 SOFT_VARIANTS
 static void fill_cells(const Square *square, float cells[SQUARE_CELLS]) {
@@ -125,15 +138,8 @@ static void fill_cells(const Square *square, float cells[SQUARE_CELLS]) {
     for (uint32_t cell = 0; cell < SQUARE_CELLS; cell++) {
         const uint32_t left = paint->left + cell % SHADOW_CELLS * step;
         const uint32_t top = paint->top + cell / SHADOW_CELLS * step;
-        Floats nearest = all_of(1.0f);
-        for (uint32_t y = top; y < top + step; y++)
-            for (uint32_t x = 0; x < step; x += CHUNK) {
-                Floats there = all_of(1.0f);
-                copy_lanes(&there, square->depth + (size_t)y * square->side + left + x,
-                           step - x < CHUNK ? step - x : CHUNK);
-                nearest = least(nearest, there);
-            }
-        cells[cell] = __builtin_reduce_min(nearest);
+        cells[cell] =
+            nearest_of(square->depth + (size_t)top * square->side + left, square->side, step);
     }
 }
 

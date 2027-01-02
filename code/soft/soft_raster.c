@@ -20,6 +20,8 @@ enum { ROWS_A_MEASURE = 31 };
 static constexpr uint32_t OPAQUE_ALPHA = 0xFF000000u;
 /** Two channels of a pixel with room for eight bits above each. */
 static constexpr uint32_t PAIR = 0x00FF00FFu;
+/** What rounds a product of a channel and a factor to the nearest step. */
+static constexpr uint16_t HALF = WHOLE / 2;
 /** The farthest texture place, in texels, that fits its fixed point. */
 static constexpr float FAR_PLACE = 8192.0f;
 
@@ -210,8 +212,8 @@ SOFT_INLINED void mix_taps(const SoftLevel *image, Chunk *chunk, const Walk *wal
         low += (Pairs)(texel & PAIR) * weight;
         high += (Pairs)(texel >> 8u & PAIR) * weight;
     }
-    chunk->red_blue = (low + (uint16_t)(WHOLE / 2)) >> 8u;
-    chunk->green_alpha = (high + (uint16_t)(WHOLE / 2)) >> 8u;
+    chunk->red_blue = (low + HALF) >> 8u;
+    chunk->green_alpha = (high + HALF) >> 8u;
 }
 
 /** A texture place in fixed point, half a texel back for the mix of four. */
@@ -274,7 +276,7 @@ SOFT_INLINED void light_pairs(Pairs *color, const Halves *low, const Halves *hig
     const Pairs factor =
         __builtin_shufflevector(*low, *high, 0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23,
                                 8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31);
-    *color = (*color * factor + (uint16_t)(BRIGHT / 2)) >> 8u;
+    *color = (*color * factor + HALF) >> 8u;
 }
 
 /** Lights the texels of a chunk. */
@@ -323,30 +325,28 @@ SOFT_INLINED void mix_fog(const Fog *fog, Chunk *chunk) {
     const Words red_blue = (Words){0} + (fog->color[RED] | (uint32_t)fog->color[BLUE] << 16u);
     const Words green = (Words){0} + fog->color[GREEN];
     const Pairs alpha = (Pairs)((Words)chunk->green_alpha & ~(uint32_t)UINT16_MAX);
-    chunk->red_blue = (chunk->red_blue * rest + (Pairs)red_blue * share) >> 8u;
-    const Pairs mixed = (chunk->green_alpha * rest + (Pairs)green * share) >> 8u;
+    chunk->red_blue = (chunk->red_blue * rest + (Pairs)red_blue * share + HALF) >> 8u;
+    const Pairs mixed = (chunk->green_alpha * rest + (Pairs)green * share + HALF) >> 8u;
     chunk->green_alpha = (Pairs)((Words)mixed & UINT16_MAX) | alpha;
 }
 
-/** Blends two channels of a chunk over those under them. */
-SOFT_INLINED void blend_pairs(Pairs *color, const Pairs *under, const Pairs *share,
-                              const Pairs *rest) {
-    const Pairs sum = (*under * *rest >> 8u) + (*color * *share >> 8u);
-    const Pairs fits = (Pairs)((SignedPairs)sum < BRIGHT);
-    *color = (sum & fits) | ((uint16_t)BRIGHT & ~fits);
-}
-
-/** Blends the colors of a chunk over the pixels under them. */
+/** Blends the colors of a chunk over the pixels under them. Two shares that make one whole go into
+ * one sum. Light that is added may pass the brightest step, and is held there. */
 SOFT_INLINED void blend_chunk(uint32_t blend, Chunk *chunk, const Words *pixels) {
     const Words alpha = (Words)chunk->green_alpha >> 16u;
     const Pairs share = both_of(alpha + (alpha >> 7u)); /* alpha 255 counts as one whole */
-    Pairs rest = (Pairs){0} + (uint16_t)WHOLE;
-    if (blend != R_BLEND_ADDITIVE)
-        rest -= share;
-    const Pairs red_blue = (Pairs)(*pixels & PAIR);
-    const Pairs green_alpha = (Pairs)(*pixels >> 8u & PAIR);
-    blend_pairs(&chunk->red_blue, &red_blue, &share, &rest);
-    blend_pairs(&chunk->green_alpha, &green_alpha, &share, &rest);
+    const Pairs under[2] = {(Pairs)(*pixels & PAIR), (Pairs)(*pixels >> 8u & PAIR)};
+    Pairs *const color[2] = {&chunk->red_blue, &chunk->green_alpha};
+    for (size_t i = 0; i < 2u; i++) {
+        if (blend != R_BLEND_ADDITIVE) {
+            const Pairs rest = (uint16_t)WHOLE - share;
+            *color[i] = (*color[i] * share + under[i] * rest + HALF) >> 8u;
+            continue;
+        }
+        const Pairs sum = under[i] + ((*color[i] * share + HALF) >> 8u);
+        const Pairs fits = (Pairs)((SignedPairs)sum < BRIGHT);
+        *color[i] = (sum & fits) | ((uint16_t)BRIGHT & ~fits);
+    }
 }
 
 /** The pixels of a chunk. */

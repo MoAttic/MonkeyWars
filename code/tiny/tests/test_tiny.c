@@ -263,7 +263,7 @@ static void check_texture(SoftView *view) {
                "the rest of it stays as two triangles");
 }
 
-/* Two black triangles side by side in one batch that hundreds of lights reach. A red lamp stands at
+/* Two gray triangles side by side in one batch that hundreds of lights reach. A red lamp stands at
  * the left one and a green lamp at the right one, far apart in the list. All others are dark. */
 static void check_many_lights(SoftView *view) {
     enum { LIGHTS = 300, LEFT_LAMP = 299, RIGHT_LAMP = 150, ROW = 6, LEFT = 6, RIGHT = 44 };
@@ -289,7 +289,7 @@ static void check_many_lights(SoftView *view) {
     for (size_t i = 0; i < 6u; i++) {
         const float *at = corners[i % 3u];
         shot.vertices[i] = (R_Vertex){.position = {at[0] + (i < 3u ? 0.0f : APART), at[1], DEPTH},
-                                      .color = {0, 0, 0, 1}};
+                                      .color = {0.5f, 0.5f, 0.5f, 1}};
         normals[i][0] = normals[i][1] = 0.0f;
         normals[i][2] = -1.0f;
     }
@@ -300,9 +300,12 @@ static void check_many_lights(SoftView *view) {
     shot.pass.lights = &set;
     Test_Check(draw_shots(view, (Shot *[]){&shot}, 1), "a batch with 300 lights draws");
     const uint32_t *row = Soft_ViewPixels(view) + (size_t)ROW * SIDE;
-    Test_Check((row[LEFT] & BYTE) > 0 && (row[LEFT] >> 8u & BYTE) == 0,
+    const uint32_t left[3] = {row[LEFT] & BYTE, row[LEFT] >> 8u & BYTE, row[LEFT] >> 16u & BYTE};
+    const uint32_t right[3] = {row[RIGHT] & BYTE, row[RIGHT] >> 8u & BYTE,
+                               row[RIGHT] >> 16u & BYTE};
+    Test_Check(left[2] > 0 && left[0] > left[2] && left[1] == left[2],
                "the last light shines on its own triangle alone");
-    Test_Check((row[RIGHT] >> 8u & BYTE) > 0 && (row[RIGHT] & BYTE) == 0,
+    Test_Check(right[1] > right[2] && right[0] == right[2] && right[2] == left[2],
                "one in the middle of the list does too");
 }
 

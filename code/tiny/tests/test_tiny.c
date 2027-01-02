@@ -2,6 +2,7 @@
 /* The Tiny benchmark of the game: the picture that the processor draws, the fixed scene and what
  * the measure of the engine is handed. The clocks are made up, and no window or GPU is used. */
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "pixels.h"
@@ -385,6 +386,44 @@ static void check_names(void) {
     Test_Check(Soft_KeepBatch(&paint, &lighting) != name, "a new ceiling is a new light");
 }
 
+/* Counts the pixels of a laid picture that do not hold the texel under their middle. Every texel
+ * holds its own number. The picture is laid in two bands, as two threads would. */
+static size_t count_astray(const uint32_t from[2], const uint32_t onto[2]) {
+    const size_t texels = (size_t)from[0] * from[1];
+    const size_t pixels = (size_t)onto[0] * onto[1];
+    uint32_t *image = calloc(texels, sizeof *image);
+    uint32_t *picture = calloc(pixels, sizeof *picture);
+    Test_Check(image != nullptr && picture != nullptr, "there is memory for both pictures");
+    for (size_t i = 0; i < texels; i++)
+        image[i] = (uint32_t)i + 1u;
+    const SoftLevel level = {.texels = (const uint8_t *)image, .width = from[0], .height = from[1]};
+    const SoftPicture whole = {picture, onto[0], onto[1]};
+    Soft_ImageLay(&level, &whole, onto[1] / 2u, onto[1]);
+    Soft_ImageLay(&level, &whole, 0, onto[1] / 2u);
+    size_t astray = 0;
+    for (size_t i = 0; i < pixels; i++) {
+        const uint64_t x = (2u * (i % onto[0]) + 1u) * from[0] / (2u * (uint64_t)onto[0]);
+        const uint64_t y = (2u * (i / onto[0]) + 1u) * from[1] / (2u * (uint64_t)onto[1]);
+        astray += picture[i] != y * from[0] + x + 1u;
+    }
+    free(image);
+    free(picture);
+    return astray;
+}
+
+/* A world of any size lies over the picture with no pixel out of its place. */
+static void check_lay(void) {
+    static const uint32_t sizes[][2][2] = {
+        {{426, 240}, {1920, 1080}}, {{427, 240}, {1920, 1080}}, {{640, 360}, {1920, 1080}},
+        {{853, 480}, {1920, 1080}}, {{854, 480}, {1920, 1080}}, {{960, 540}, {1920, 1080}},
+        {{640, 360}, {3840, 2160}}, {{1280, 720}, {1366, 768}}, {{333, 77}, {1001, 503}},
+        {{160, 90}, {160, 90}},     {{1920, 1080}, {640, 361}}, {{1, 1}, {7, 5}},
+    };
+    for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++)
+        Test_Check(count_astray(sizes[i][0], sizes[i][1]) == 0,
+                   "each pixel takes the texel under its middle");
+}
+
 /* The body of a shadow test: a triangle at a depth with its square corner here, in a square of the
  * atlas. */
 typedef struct {
@@ -511,5 +550,6 @@ int main(void) {
     check_light();
     check_names();
     check_shadows();
+    check_lay();
     return 0;
 }

@@ -1,11 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The flash and the bullet of a gun. An animation event of the gun in the hand spawns the effects through the game's own
  * path, and the game's own particle pass draws them: a flash of one tick is one opaque quad in the weapon pass, and a
- * bullet is a short faint streak in Dynamic lighting and the cartridge's sprite in Original. A pause leaves both whole. */
+ * bullet is a short faint streak in Dynamic lighting and the cartridge's sprite in Original. A pause leaves both whole.
+ * What follows a fighter or a shot moves on every tick, also on those that no picture shows. */
+#include "COMMON/EFFECTCONTRIBUTION.H"
 #include "COMMON/GAMEPLAY_CAMERA.H"
 #include "COMMON/GAME_SESSION.H"
 #include "COMMON/ITEMRECAT20V1.H"
 #include "COMMON/MANAGER.H"
+#include "COMMON/OBJRECAT18V6.H"
 #include "COMMON/RUNTIME_DECLARATIONS.H"
 #include "COMMON/RUNTIME_GLOBALS.H"
 #include "COMMON/SHAREDPLAYER.H"
@@ -13,6 +16,7 @@
 #include "COMMON/WORLD.H"
 #include "PORT/PARTICLE_PASS.H"
 #include "PORT/PAUSE_STATE.H"
+#include "LISTS/LISTS.H"
 #include "RENDER/GEOMETRY_MODEL.H"
 #include "SYSTEM/LIST.H"
 #include "TEXTURE/TEXTURE_KEY.H"
@@ -31,6 +35,8 @@
 #include <math.h>
 
 extern void Batch_InitSlotPool(SlotPool *pool, void *resource);
+extern s32 g_lightingBufferIndex;
+extern void Particle_StepAttachments(EffectSystem *system);
 extern void Particle_UpdateSystem(EffectSystem *system);
 extern void Particle_DrawRenderListPass(EffectSystem *system, GameplayCamera *view, ParticlePass pass);
 extern void Gobjinst_DispatchAnimationIntervalEvents(char *object, void *animation, f32 from, f32 to);
@@ -425,6 +431,89 @@ static void check_other_fades(void)
     Test_Check(one_quad(draw(PARTICLE_PASS_WEAPON), R_BLEND_ALPHA, 126.0f), "a sprite of 90 keeps its fade and gets no lift");
 }
 
+/** The ribbon world with one ribbon and a few free points, and the pack record of the ribbon: it lives 30 units, as its points. */
+static ItemMenuRenderNode *ribbon_reset(u32 flags, void *object)
+{
+    static union {
+        struct CROMSwoosh_t swoosh;
+        DefC lives;
+    } record;
+    memset(&record, 0, sizeof record);
+    record.lives = (DefC){.initialLifetime = 30.0f, .segmentLifetime = 30.0f};
+    memset(&g_actorParticleScene, 0, sizeof g_actorParticleScene);
+    for (size_t i = 0; i < 8; ++i)
+        Lists_Append(&g_actorParticleScene.actorList, &g_actorParticleScene.actors[i]);
+    ItemMenuRenderNode *const ribbon = &g_actorParticleScene.shapes[0];
+    ribbon->node = &record;
+    ribbon->object = object;
+    ribbon->value = 30.0f;
+    ribbon->flags = flags;
+    g_actorParticleScene.lists.inactive.head = (__typeof__(g_actorParticleScene.lists.inactive.head))ribbon;
+    return ribbon;
+}
+
+/** Runs the end of a tick, which no picture shows, after the particle moved along z. */
+static void unseen_tick(Shared_Particle *particle, f32 way)
+{
+    g_lightingBufferIndex = 1 - g_lightingBufferIndex;
+    particle->flags = (s32)((u32)particle->flags & ~(u32)PARTICLE_FLAG_MATRIX_BUILT);
+    particle->inst.pos.z += way;
+    Particle_StepAttachments((EffectSystem *)pool());
+}
+
+/** What follows a fighter or a shot is placed by the tick, so ticks that no picture shows lose none of it, and a draw adds none. */
+static void check_unseen_ticks(void)
+{
+    enum { TICKS = 6, SHARED = 8, LINKED_EFFECT = 0x10000, CARRIED = 0x400000 };
+    reset(1);
+    fire(1009);
+    Shared_Particle *bullet = particle_of(1009, 15);
+    ItemMenuRenderNode *ribbon = ribbon_reset(2, bullet);
+    bullet->activeSwooshes = 1;
+    for (int tick = 0; tick < TICKS; ++tick)
+        unseen_tick(bullet, 100.0f);
+    Test_Check(ribbon->vertexCount == TICKS, "a trail gets one point on each tick that no picture shows");
+    for (const RibbonSegment *at = ribbon->vertices; at != nullptr && at->next != nullptr; at = at->next)
+        Test_Check(fabsf(at->next->position.z - at->position.z - 100.0f) < 1.0f, "each where the shot was on its tick");
+    (void)draw(PARTICLE_PASS_WORLD);
+    (void)draw(PARTICLE_PASS_WORLD);
+    Test_Check(ribbon->vertexCount == TICKS, "and a draw adds no point");
+
+    static EffectEntry linked;
+    linked = *bullet->desc;
+    linked.flags = (__typeof__(linked.flags))((u32)linked.flags | LINKED_EFFECT);
+    bullet->desc = &linked;
+    ribbon = ribbon_reset(SHARED, &arms);
+    RibbonSegment *const point = &g_actorParticleScene.actors[0];
+    Lists_Remove((struct ListLinkHeader *)&g_actorParticleScene.actorList, (ListLink *)point);
+    Lists_Append(&ribbon->vertices, point);
+    point->attachedEntity = bullet;
+    unseen_tick(bullet, 0.0f);
+    const f32 before = point->position.z;
+    point->value = ribbon->value = 1.0f;
+    unseen_tick(bullet, 100.0f);
+    Test_Check(ribbon->vertexCount == 1 && fabsf(point->position.z - before - 100.0f) < 1.0f,
+               "the point of a shared trail follows its shot on a tick that no picture shows");
+    Test_Check(point->value == 30.0f && ribbon->value == 30.0f, "and it lives on as long as the shot");
+
+    static LevelActor carrier;
+    memset(&carrier, 0, sizeof carrier);
+    for (size_t i = 0; i < 4; ++i)
+        carrier.transform[i * 5] = 1.0f;
+    reset(1);
+    fire(1009);
+    bullet = particle_of(1009, 15);
+    bullet->flags = (s32)((u32)bullet->flags | CARRIED);
+    bullet->owner = (__typeof__(bullet->owner))&carrier;
+    bullet->attachmentPosition = (CVector3){1.0f, 2.0f, 3.0f};
+    for (int tick = 1; tick <= TICKS; ++tick) {
+        carrier.transform[12] = 50.0f * (f32)tick;
+        unseen_tick(bullet, 0.0f);
+        Test_Check(fabsf(bullet->inst.pos.x - carrier.transform[12] - 1.0f) < 0.01f && fabsf(bullet->inst.pos.z - 3.0f) < 0.01f,
+                   "a shot that rides a fighter moves with it on every tick");
+    }
+}
+
 int main(void)
 {
     char root[64];
@@ -450,6 +539,7 @@ int main(void)
     check_bullet();
     check_other_fades();
     check_pause();
+    check_unseen_ticks();
 
     R_FramePacketFree(&packet);
     Geometry_ModelsRelease();

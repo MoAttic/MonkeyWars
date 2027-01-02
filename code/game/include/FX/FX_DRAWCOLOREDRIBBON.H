@@ -18,4 +18,12 @@ void Fx_DetachParticleSwooshes(RibbonWorld *effectWorld, Shared_Particle *detach
 void Fx_DrawColoredRibbon(RibbonWorld *pool, ItemMenuRenderNode *actor, GameplayCamera *camera);
 void Fx_DrawLinkedGeometry(RibbonWorld *pool, GameplayCamera *camera);
 s32 Fx_SelectAnimationFrame(ItemMenuRenderNode *state, AnimationFrameDefinition *definition, s32 *frame_count);
+
+/**
+ * Moves the points of every ribbon that several particles share to their particles and renews their life. It needs the
+ * matrices the particles have on this tick.
+ *
+ * @param world The ribbons of the world.
+ */
+void Fx_StepLinkedRibbons(RibbonWorld *world);
 #endif

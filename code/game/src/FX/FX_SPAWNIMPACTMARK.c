@@ -44,7 +44,6 @@ extern void Graphu64_ConvertMatrixToFloat(f32 *, void *);
 extern void Graphu64_ClampMatrixToFixedRange(f32 *matrixComponents);
 extern void Graphu64_GetMatrixTranslation(void *, void *);
 extern void Graphu64_GetMatrixScale(void *matrix, f32 *scaleOutput);
-extern void Fx_UpdateLinkedNodeTransforms(void *owner);
 extern void Fx_UpdateRibbonMatrices(void *, void *);
 extern void Fx_DrawTexturedRibbon(void *, void *, void *);
 extern void Fx_DrawColoredRibbon(void *, void *, void *);
@@ -400,9 +399,6 @@ void Fx_DrawEffectGeometry(void *pool, void *ribbon, void *camera) {
     ItemMenuRenderNode *state = ribbon;
     if (state == 0) {
         return;
-    }
-    if (state->flags & 8u) {
-        Fx_UpdateLinkedNodeTransforms(ribbon);
     }
     if (state->flags & 4u) {
         Fx_UpdateRibbonMatrices(ribbon, camera);

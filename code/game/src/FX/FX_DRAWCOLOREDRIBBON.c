@@ -335,11 +335,16 @@ extern void Fx_UpdateLinkedNodeTransforms(ItemMenuRenderNode *ribbon);
 extern void Fx_UpdateRibbonMatrices(ItemMenuRenderNode *ribbon, GameplayCamera *camera);
 extern void Fx_DrawTexturedRibbon(RibbonWorld *pool, ItemMenuRenderNode *ribbon, GameplayCamera *camera);
 
-/* Updates one ribbon's linked transforms and points, then draws it once it has at least two points. */
-static void ribbon_draw_linked(RibbonWorld *pool, ItemMenuRenderNode *ribbon, GameplayCamera *camera) {
-    if (ribbon->flags & 8u) {
-        Fx_UpdateLinkedNodeTransforms(ribbon);
+void Fx_StepLinkedRibbons(RibbonWorld *world) {
+    for (ItemMenuRenderNode *ribbon = world->lists.inactive.head; ribbon != 0; ribbon = ribbon->next) {
+        if (ribbon->flags & 8u) {
+            Fx_UpdateLinkedNodeTransforms(ribbon);
+        }
     }
+}
+
+/* Turns the points of one ribbon to the camera, then draws it once it has at least two of them. */
+static void ribbon_draw_linked(RibbonWorld *pool, ItemMenuRenderNode *ribbon, GameplayCamera *camera) {
     if (ribbon->flags & 4u) {
         Fx_UpdateRibbonMatrices(ribbon, camera);
     }
@@ -352,7 +357,7 @@ static void ribbon_draw_linked(RibbonWorld *pool, ItemMenuRenderNode *ribbon, Ga
     }
 }
 
-/* Sets the fixed render state, then updates and draws every ribbon, those with a negative layer first and positive layers
+/* Sets the fixed render state, then draws every ribbon, those with a negative layer first and positive layers
  * second. */
 void Fx_DrawLinkedGeometry(RibbonWorld *pool, GameplayCamera *camera) {
     ItemMenuRenderNode *ribbon;

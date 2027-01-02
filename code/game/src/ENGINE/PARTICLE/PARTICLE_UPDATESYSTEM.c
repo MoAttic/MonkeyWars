@@ -270,6 +270,7 @@ extern void Graphu64_ConvertMatrixToFloat(f32 *dst, PackedMatrixWords *src);
 extern void Graphu64_GetMatrixTranslation(void *matrix, void *out);
 struct RibbonWorld;
 extern void Fx_AddParticleRibbonSamples(struct RibbonWorld *effectWorld, Shared_Particle *particle, PackedMatrixWords *matrix);
+extern void Fx_StepLinkedRibbons(struct RibbonWorld *world);
 #include "renderer/r_interp.h"
 #include "renderer/r_lights.h"
 #include "renderer/r_model.h"
@@ -413,7 +414,7 @@ static bool particle_in_view(const Shared_Particle *node, GameplayCamera *view) 
 }
 
 /** Builds the matrix of a particle for the only view, or for no view when several share it. */
-static void build_for_pass(Shared_Particle *node, ParticlePass pass) {
+static void build_matrix(Shared_Particle *node, ParticlePass pass) {
     if (g_gameSession.players->active.count == 1) {
         CVector3 transformed;
         GameplayCamera *camera = g_gameSession.players->active.head;
@@ -424,7 +425,23 @@ static void build_for_pass(Shared_Particle *node, ParticlePass pass) {
     } else {
         Particle_BuildMatrix(node, &node->mtx[g_lightingBufferIndex], 0, 0.0f);
     }
-    BITS_SET(node->flags, 0x100000U);
+}
+
+void Particle_StepAttachments(EffectSystem *world) {
+    for (Shared_Particle *node = (Shared_Particle *)(world->groups.head); node != NULL; node = (Shared_Particle *)(node->groupNext)) {
+        /* A matrix that an effect already built on this tick placed the particle too. */
+        if ((u32)node->flags & PARTICLE_FLAG_MATRIX_BUILT) continue;
+        if (!node->activeSwooshes) {
+            if (node->inst.region == NULL) Particle_Attach(node, NULL, NULL);
+            continue;
+        }
+        /* The matrix is not marked as built: a pass draws the particle through a lens of its own. */
+        build_matrix(node, ParticlePass_All());
+        if (!((u32)((EffectEntry *)(node->desc))->flags & 0x10000U)) {
+            Fx_AddParticleRibbonSamples(&g_actorParticleScene, node, &node->mtx[g_lightingBufferIndex]);
+        }
+    }
+    Fx_StepLinkedRibbons(&g_actorParticleScene);
 }
 
 static void draw_particle(Shared_Particle *node, GameplayCamera *view) {
@@ -438,21 +455,16 @@ static void draw_particle(Shared_Particle *node, GameplayCamera *view) {
     R_ModelHeldSet(false);
 }
 
-/** Draws one particle of the draw list and gives the samples of its ribbons. */
+/** Draws one particle of the draw list. */
 static void draw_listed_particle(Shared_Particle *node, GameplayCamera *view, ParticlePass pass) {
-    const bool visible = particle_in_view(node, view);
-    const bool built = ((u32)node->flags & 0x100000U) != 0;
     /* A particle that a region hides gives no light. */
     if (node->inst.region == NULL) add_particle_light(node, view);
-    if (visible) {
-        if (!built) build_for_pass(node, pass);
-        draw_particle(node, view);
+    if (!particle_in_view(node, view)) return;
+    if (!((u32)node->flags & PARTICLE_FLAG_MATRIX_BUILT)) {
+        build_matrix(node, pass);
+        BITS_SET(node->flags, PARTICLE_FLAG_MATRIX_BUILT);
     }
-    if (!node->activeSwooshes || built) return;
-    if (!visible) build_for_pass(node, pass);
-    if (!((u32)((EffectEntry *)(node->desc))->flags & 0x10000U)) {
-        Fx_AddParticleRibbonSamples(&g_actorParticleScene, node, &node->mtx[g_lightingBufferIndex]);
-    }
+    draw_particle(node, view);
 }
 
 void Particle_DrawRenderListPass(EffectSystem *world, GameplayCamera *view, ParticlePass pass) {

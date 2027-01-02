@@ -33,6 +33,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "ENGINE/PARTICLE/PARTICLE_DRAWSPRITE.H"
+#include "ENGINE/PARTICLE/PARTICLE_UPDATESYSTEM.H"
 #include "motech/status.h"
 #include "qcommon/com_rng.h"
 #include "PORT/GAME_FAIL.H"
@@ -100,6 +101,7 @@ void Scene_StepWorld(void *world) {
         Scene_QueueEventProps(state);
         Scene_UpdateStaticEventInstances(state);
     }
+    Particle_StepAttachments(&state->batchSlotPool); /* last, over the poses and with what they spawned */
 }
 
 static bool s_drawTookSharedRandom;

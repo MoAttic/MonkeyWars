@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_present.h"
 
-#include "motech/viewport.h"
+#include "motech/viewport_cover.h"
 
 #include <math.h>
 #include <string.h>

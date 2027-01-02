@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Test of the plans of a picture (sys_gpu_plan.h): which lights each draw lists, for more lights than a uniform block
- * would hold, that equal draws of many views share their lists, and which shadow tiles each light of a draw names.
+ * would hold, that equal draws of many views share their lists, which shadow tiles each light of a draw names, and what the
+ * uniform block of a wall holds of them on the desktop (sys_gpu_sdl_near.h).
  */
 #include "sys/sys_gpu_plan.h"
+#include "sys/sys_gpu_sdl_near.h"
 #include "test_check.h"
 
 enum { LIGHTS = 300, VIEWS = 9, LEVEL = 5, SPACING = 10 };
@@ -136,6 +138,60 @@ static void test_tile_runs(void) {
     Sys_GpuPlansFree(&plans);
 }
 
+/* The block of a wall holds the rows of its lights, what each names and the balls of its tiles, and no more rows than it counts. */
+static void test_near(void) {
+    const MoTechShadowTile tiles[4] = {tile_at(900, 5), tile_at(20, 3), tile_at(10, 4), tile_at(30, 2)};
+    const MoTechLightRow lights[4] = {{.radiance = {3, 2, 1}, .outer_cosine = -2.0f, .first_tile = 3.0f, .tile_count = 1.0f},
+                                      {.position = {5000, 0, 0}, .inverse_range = 0.01f, .outer_cosine = -2.0f},
+                                      {.inverse_range = 0.01f, .outer_cosine = -2.0f, .first_tile = 0.0f, .tile_count = 3.0f},
+                                      {.position = {1, 0, 0}, .inverse_range = 0.01f, .outer_cosine = -2.0f}};
+    R_LightSet set = {.lights = lights, .light_count = 4, .world_light_count = 4, .rig_count = 1, .room_count = 2,
+                      .tiles = tiles, .tile_count = 4, .rig_on = true, .linear = true};
+    set.channels[0] = 2.0f;
+    set.channels[2] = 3.0f;
+    static const R_Vertex corners[3] = {{.position = {0, 0, 0}}, {.position = {40, 0, 0}}, {.position = {0, 1, 0}}};
+    R_Pass wall = pass_of(&set, corners);
+    wall.rig = wall.baked = true;
+    const Sys_GpuPicture picture = {0};
+    Sys_GpuPlans plans = {0};
+    Test_Check(Sys_GpuPlansMake(&plans, &wall, 1, &set, &picture), "the picture is planned");
+    const Sys_GpuBatchPlan *plan = &plans.plans[0];
+    Test_Check(plan->reaching_count == 3, "the sun, the lamp with a shadow and the shot reach the wall");
+    Test_Check(Sys_GpuNearRows(&plans, &set, plan) == 3u * 5u + 3u, "five rows a light and one a tile");
+    float block[SYS_GPU_NEAR_FLOATS];
+    for (size_t i = 0; i < SYS_GPU_NEAR_FLOATS; ++i)
+        block[i] = -7.0f;
+    Sys_GpuNearFill(block, &plans, &set, plan);
+    static const size_t order[3] = {0, 2, 3};
+    static const float wanted[3][4] = {{0, 3, 4, 15 * 8 + 2 * 2 + 1}, {2, 1, 3, 16 * 8 + 3 * 2}, {3, 0, 0, 18 * 8}};
+    for (size_t i = 0; i < 3; ++i) {
+        Test_Check(memcmp(&block[i * 16], &lights[order[i]], sizeof lights[0]) == 0, "the rows of a light are copied whole");
+        for (size_t k = 0; k < 4; ++k)
+            Test_Check(block[3 * 16 + i * 4 + k] == wanted[i][k], "what a light names");
+    }
+    static const size_t balls[3] = {3, 1, 2};
+    for (size_t i = 0; i < 3; ++i)
+        Test_Check(memcmp(&block[(15 + i) * 4], tiles[balls[i]].ball, sizeof tiles[0].ball) == 0 &&
+                       block[(15 + i) * 4 + 3] == tiles[balls[i]].ball_square,
+                   "the ball of a tile");
+    Test_Check(block[18 * 4] == -7.0f, "nothing behind the counted rows is written");
+    Sys_GpuPlansFree(&plans);
+}
+
+/* A wall under more lights than the block holds counts more rows than it has, so it draws with the lit body. */
+static void test_near_full(void) {
+    const R_LightSet set = {.lights = rows, .light_count = LIGHTS, .world_light_count = LIGHTS, .rig_count = 1,
+                            .rig_on = true, .linear = true};
+    static const R_Vertex wide[3] = {{.position = {0, -1, 0}}, {.position = {SPACING * LIGHTS, -1, 0}}, {.position = {0, 1, 0}}};
+    R_Pass wall = pass_of(&set, wide);
+    wall.rig = wall.baked = true;
+    const Sys_GpuPicture picture = {0};
+    Sys_GpuPlans plans = {0};
+    Test_Check(Sys_GpuPlansMake(&plans, &wall, 1, &set, &picture), "the picture is planned");
+    Test_Check(Sys_GpuNearRows(&plans, &set, &plans.plans[0]) > SYS_GPU_NEAR_ROWS, "300 lights are too many");
+    Sys_GpuPlansFree(&plans);
+}
+
 static void test_no_lights(void) {
     static const R_Vertex corners[3] = {{.position = {0, 0, 0}}, {.position = {1, 0, 0}}, {.position = {0, 1, 0}}};
     R_Pass pass = pass_of(NULL, corners);
@@ -154,6 +210,8 @@ int main(void) {
     lamps_place();
     test_many_lights();
     test_shares();
+    test_near();
+    test_near_full();
     test_tile_runs();
     test_no_lights();
     return 0;

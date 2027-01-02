@@ -1125,7 +1125,7 @@ static void release_shaders(void) {
 
 /**
  * Makes the vertex shader and every fragment program of the mesh, or none of them. Each one reads the mesh images and two
- * storage buffers.
+ * storage buffers, and those of the walls a second uniform block with their lights.
  *
  * @return True when all stand.
  */
@@ -1155,7 +1155,8 @@ static bool create_mesh_shaders(void) {
     bool shaders_ready = vertex_shader != NULL;
     for (size_t at = 0; at < SYS_SDL_PROGRAMS; ++at) {
         fragment_shaders[at] =
-            create_shader(programs[at].bytes, programs[at].size, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
+            create_shader(programs[at].bytes, programs[at].size, SDL_GPU_SHADERSTAGE_FRAGMENT,
+                          at >= SYS_SDL_WALL_COMBINER ? 2 : 1, MESH_IMAGES, 2);
         shaders_ready = shaders_ready && fragment_shaders[at] != NULL;
     }
     if (!shaders_ready) {
@@ -2155,7 +2156,8 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const Sys_Gpu
     for (uint32_t solid = 0; warms_walls && solid < 2; ++solid)
         if (!planned_pipeline(Sys_SdlWallProgram(Sys_GpuBodyOf(plan, light_set), solid != 0), plan))
             return NULL;
-    return planned_pipeline(Sys_SdlProgramOf(plan, light_set), plan);
+    const size_t near_rows = light_set ? Sys_GpuNearRows(&batch_plans, light_set, plan) : 0;
+    return planned_pipeline(Sys_SdlProgramOf(plan, light_set, near_rows), plan);
 }
 
 /**
@@ -2254,6 +2256,7 @@ typedef struct PassEncoder {
     BatchImages bound_images;
     float bound_uniforms[SYS_MATERIAL_FLOATS];
     bool have_uniforms;
+    uint32_t near_row, near_count; /* the list whose lights the block of the walls holds, without one a count of 0 */
     /* The pass state set last: a list pass that repeats it sets nothing. */
     SDL_GPUViewport set_viewport;
     SDL_Rect set_scissor;
@@ -2415,6 +2418,32 @@ static void apply_camera(PassEncoder *encoder, const FramePlan *frame, size_t p,
 }
 
 /**
+ * Pushes the lights of a wall for its program, when the block does not hold them already. Equal lists of a picture lie in one
+ * place, so the row and the count name what the block holds.
+ *
+ * @param encoder The encoder.
+ * @param set The light set of the draw, or NULL.
+ * @param plan The plan of the draw.
+ */
+static void push_near(PassEncoder *encoder, const R_LightSet *set, const Sys_GpuBatchPlan *plan) {
+    if (!set || plan->role != SYS_ROLE_WALL)
+        return;
+    if (encoder->near_row == plan->reaching_row && encoder->near_count == plan->reaching_count)
+        return;
+    const size_t rows = Sys_GpuNearRows(&batch_plans, set, plan);
+    if (rows > SYS_GPU_NEAR_ROWS)
+        return; /* it draws with the lit body */
+    float block[SYS_GPU_NEAR_FLOATS];
+    Sys_GpuNearFill(block, &batch_plans, set, plan);
+    const uint32_t bytes = (uint32_t)(rows * SYS_GPU_ROW_FLOATS * sizeof *block);
+    SDL_PushGPUFragmentUniformData(encoder->buffer, 1, block, bytes);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_UNIFORM_BYTES, bytes);
+    ++encoder->counts->uniform_pushes;
+    encoder->near_row = plan->reaching_row;
+    encoder->near_count = plan->reaching_count;
+}
+
+/**
  * Draws one batch of a list pass, binding only what differs from the batch before.
  *
  * @param encoder The encoder, with a render pass open and the mesh bound.
@@ -2438,6 +2467,7 @@ static void draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListP
         memcpy(encoder->bound_uniforms, uniforms, sizeof(uniforms));
         encoder->have_uniforms = true;
     }
+    push_near(encoder, list->lights, plan);
     const bool pipeline_changed = pipeline != encoder->bound_pipeline;
     if (pipeline_changed) {
         SDL_BindGPUGraphicsPipeline(encoder->pass, pipeline);

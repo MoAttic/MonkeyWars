@@ -100,7 +100,23 @@ layout(set = 2, binding = 8, std430) readonly buffer Lights {
 layout(set = 2, binding = 9, std430) readonly buffer Tiles {
     vec4 data[];
 } tiles;
+#if RW_ROLE == 1
+/* The lights that reach this wall: four rows each in the order of the list, then a row for each with its number, its first shadow
+ * tile, the end of its tiles and its place (Sys_GpuNearLight in sys_gpu_sdl_near.h), then the balls of these tiles. A uniform block
+ * lies beside the shader, and a storage buffer in memory. */
+#define RW_NEAR 1
+layout(set = 3, binding = 1, std140) uniform Near {
+    vec4 data[256];
+} beside;
+int near_turn = 0;    /* which light of the block is at work */
+int near_ball = 0;    /* the row of the ball of tile 0, if the block held it */
+int near_channel = 0; /* the visibility channel of the light */
+#define MOTECH_TILE_BALLS
+vec4 motech_light_at(int row) { return beside.data[row]; }
+vec4 motech_tile_ball(int tile) { return beside.data[near_ball + tile]; }
+#else
 vec4 motech_light_at(int row) { return lights.data[row]; }
+#endif
 vec4 motech_tile_at(int row) { return tiles.data[row]; }
 #else
 /* GLES 3.0 has no storage buffers: both lists are RGBA32F data textures, 1024 texels a row, read with texelFetch. */
@@ -108,6 +124,15 @@ uniform sampler2D light_data;
 uniform sampler2D tile_data;
 vec4 motech_light_at(int row) { return texelFetch(light_data, ivec2(row & 1023, row >> 10), 0); }
 vec4 motech_tile_at(int row) { return texelFetch(tile_data, ivec2(row & 1023, row >> 10), 0); }
+#endif
+#ifndef RW_NEAR
+#define RW_NEAR 0
+#endif
+/* Where the rows of light number `light` are, counted in lights. */
+#if RW_NEAR
+int light_place(int light) { return near_turn; }
+#else
+int light_place(int light) { return light; }
 #endif
 float motech_shadow_depth(ivec2 texel) { return texelFetch(shadow_atlas, texel, 0).r; }
 int motech_shadow_side() { return textureSize(shadow_atlas, 0).x; }
@@ -195,13 +220,17 @@ float listed(float row, int at) {
 /* The share of a light that the walls of the level let through: of a wall the number of its visibility channel is listed. */
 float motech_light_visibility(int light) {
     if (dot(face_normal, face_normal) > 0.0) {
-        vec4 place = motech_light_at(light * 4);
-        vec3 toward = place.w > 0.0 ? place.xyz - vertex_world : -motech_light_at(light * 4 + 2).xyz;
+        vec4 place = motech_light_at(light_place(light) * 4);
+        vec3 toward = place.w > 0.0 ? place.xyz - vertex_world : -motech_light_at(light_place(light) * 4 + 2).xyz;
         if (dot(face_normal, toward) <= 0.0) return 0.0;
     }
     if (material.level.w < 0.5 || light >= level_total()) return 1.0;
+#if RW_NEAR
+    return dot(wall_visibility, vec4(equal(ivec4(near_channel), ivec4(0, 1, 2, 3))));
+#else
     float share = listed(material.rig_fog.y, light);
     return is_baked() ? dot(wall_visibility, vec4(equal(ivec4(int(share + 0.5)), ivec4(0, 1, 2, 3)))) : share;
+#endif
 }
 #endif
 RW_FRAG_OUT
@@ -355,7 +384,7 @@ const float LAMP_NEAR = 0.72;
  * whole wall would stand at the ceiling and look flat. The angle to the lamp still shades it, and a shadow takes the lamp's
  * light as anywhere else. A sun has no place, and a body takes all of a lamp. */
 float lamp_share(int path, int light, vec3 reach) {
-    bool lamp = light < level_total() && motech_light_at(light * MOTECH_LIGHT_ROWS).w > 0.0;
+    bool lamp = light < level_total() && motech_light_at(light_place(light) * MOTECH_LIGHT_ROWS).w > 0.0;
     if (!lamp || is_body() || is_weapon()) return 1.0;
     float exposure = path == LIT_RIG ? 1.0 : material.level.y * (path == LIT_WALL ? 1.0 : material.room.y);
     float most = max(reach.r, max(reach.g, reach.b)) / MOTECH_PI * exposure;
@@ -389,16 +418,25 @@ Gathered gather_lights(int path, int own_end, int shots_first, mediump vec3 N, m
     bool preview = has_own_light() && preview_row > 0 && dot(vertex_normal, material.own_direction.xyz) > 0.0;
     for (int turn = 0; turn < total + (preview ? 1 : 0); ++turn) {
         bool itself = turn == total;
+#if RW_NEAR
+        vec4 entry = motech_light_at(total * MOTECH_LIGHT_ROWS + turn);
+        int where = int(entry.w);
+        near_turn = turn;
+        near_ball = (where >> 3) - int(entry.y);
+        near_channel = (where >> 1) & 3;
+        entry.w = float(where & 1);
+#else
         vec4 entry = itself ? vec4(float(preview_row - 1), 0.0, 0.0, 0.0) : motech_light_at(first_entry + turn);
+#endif
         int light = int(entry.x);
-        int row = light * MOTECH_LIGHT_ROWS;
+        int row = light_place(light) * MOTECH_LIGHT_ROWS;
         bool shot = light >= shots_first && light < light_total();
         if (!itself && baked && !shot) continue;
         if (!itself && !wall && is_rest(light)) continue;
         /* A lamp of the bake changes a wall only where a body casts from it. */
         if (!itself && !baked && !shot && light >= own_end && entry.y >= entry.z) continue;
         vec3 toward;
-        vec3 reach = motech_light_reach(light, vertex_world, toward);
+        vec3 reach = motech_light_reach(light_place(light), vertex_world, toward);
         bool shone = max(reach.r, max(reach.g, reach.b)) > 0.0 && dot(N, toward) > 0.0;
         /* A point that no light reaches reads no tile. */
         if (!shone && !itself) continue;

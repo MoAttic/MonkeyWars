@@ -15,6 +15,7 @@
 #include <stdint.h>
 
 #include "sys_gpu_body.h"
+#include "sys_gpu_sdl_near.h"
 
 /** The programs: one for each body of MoTech, by its number, and behind them those of the walls in pairs. */
 typedef enum SysSdlProgram : uint32_t {
@@ -64,15 +65,17 @@ static inline bool Sys_SdlWallState(const R_DrawState *state) {
 }
 
 /**
- * Picks the program of a draw.A wall that no light reaches shows its bake alone, which the program of a wall gives it too.
+ * Picks the program of a draw. A wall that no light reaches shows its bake alone, which the program of a wall gives it too. The
+ * programs of walls read the lights from the block of the draw, so a wall with more than it holds runs the lit body.
  * @param plan Plan of the batch, with a role when it is lit.
  * @param lights The lights of the pass, or NULL when it is not lit.
+ * @param near_rows The rows that the lights of the draw take in its block (Sys_GpuNearRows), read for a wall alone.
  * @return The program, under SYS_SDL_PROGRAMS.
  */
-static inline uint32_t Sys_SdlProgramOf(const Sys_GpuBatchPlan *plan, const R_LightSet *lights) {
+static inline uint32_t Sys_SdlProgramOf(const Sys_GpuBatchPlan *plan, const R_LightSet *lights, size_t near_rows) {
     const MoTechFragmentBody body = Sys_GpuBodyOf(plan, lights);
     const bool wall = plan->role == SYS_ROLE_WALL || plan->role == SYS_ROLE_QUIET_WALL;
-    return lights && wall ? Sys_SdlWallProgram(body, Sys_GpuKeepsAll(plan)) : body;
+    return lights && wall && near_rows <= SYS_GPU_NEAR_ROWS ? Sys_SdlWallProgram(body, Sys_GpuKeepsAll(plan)) : body;
 }
 
 #endif

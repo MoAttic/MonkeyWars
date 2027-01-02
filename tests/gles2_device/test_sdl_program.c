@@ -8,7 +8,7 @@
 static uint32_t lit_program(Sys_GpuRole role, uint32_t combiner, uint32_t compare, uint32_t tier) {
     const R_LightSet lights = {.shadow_quality = tier, .linear = true};
     const Sys_GpuBatchPlan plan = {.state = {.combiner_mode = combiner, .alpha_compare = compare}, .role = role};
-    return Sys_SdlProgramOf(&plan, &lights);
+    return Sys_SdlProgramOf(&plan, &lights, SYS_GPU_NEAR_ROWS);
 }
 
 /** A wall takes the program of its shadow tier, without the discard when it keeps every pixel. */
@@ -38,9 +38,12 @@ static void others(void) {
                    "and the one with the combiner when it brings one");
     }
     Sys_GpuBatchPlan plan = {.state = {.combiner_mode = R_COMBINER_MODULATE}};
-    Test_Check(Sys_SdlProgramOf(&plan, nullptr) == MOTECH_FRAGMENT_FLAT, "a simple draw runs the flat body");
+    Test_Check(Sys_SdlProgramOf(&plan, nullptr, 0) == MOTECH_FRAGMENT_FLAT, "a simple draw runs the flat body");
     plan.role = SYS_ROLE_WALL;
-    Test_Check(Sys_SdlProgramOf(&plan, nullptr) == MOTECH_FRAGMENT_FLAT, "a draw without lights is no wall");
+    Test_Check(Sys_SdlProgramOf(&plan, nullptr, 0) == MOTECH_FRAGMENT_FLAT, "a draw without lights is no wall");
+    const R_LightSet high = {.shadow_quality = R_SHADOW_HIGH, .linear = true};
+    Test_Check(Sys_SdlProgramOf(&plan, &high, SYS_GPU_NEAR_ROWS + 1) == MOTECH_FRAGMENT_LIT_9,
+               "a wall with more lights than its block holds runs the lit body");
     for (uint32_t body = 0; body < MOTECH_FRAGMENT_BODIES; ++body) {
         const bool lit = body == MOTECH_FRAGMENT_LIT_COMBINER || body == MOTECH_FRAGMENT_LIT_1 || body == MOTECH_FRAGMENT_LIT_4 ||
                          body == MOTECH_FRAGMENT_LIT_9;

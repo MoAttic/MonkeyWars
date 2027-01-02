@@ -296,7 +296,7 @@ MwuiNode TrialMap_Fog(void) {
 MwuiNode TrialMap_Heading(const TrialMapTally *tally, int fighters) {
     enum { WORDS = 3, WORD_BYTES = 24 };
     /* The cells of the heading at 4:3. The lives end where the map ends beside the edge of the drawer. */
-    static constexpr float TOP = 8.0f, HIGH = 9.0f, LIVES_END = 256.0f, LIVES_WIDE = 38.0f, TEAM_WIDE = 62.0f, BEST_WIDE = 42.0f, GAP = 5.0f;
+    static constexpr float TOP = 8.0f, HIGH = 9.0f, LIVES_END = 256.0f, LIVES_WIDE = 38.0f, TEAM_WIDE = 60.0f, BEST_WIDE = 38.0f, GAP = 4.0f;
     static char text[WORDS][WORD_BYTES];
     static MwuiNode words[WORDS];
     const bool team = fighters > 1;

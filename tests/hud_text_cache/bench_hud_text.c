@@ -3,18 +3,11 @@
  * then the best and the middle of 25 turns of 600 frames. It is a measurement, not a pass or fail test. Pin it to a core and run two
  * builds in turn: a shared machine changes its speed.
  * usage: bench_hud_text */
-#define _POSIX_C_SOURCE 200809L /* clock_gettime */
-#include <time.h>
-
 #include "hud_text_frames.h"
 
-enum { TURNS = 25, TURN_FRAMES = 600 };
+#include "sys/sys_public.h"
 
-static double now_ns(void) {
-    struct timespec time;
-    (void)clock_gettime(CLOCK_MONOTONIC, &time);
-    return (double)time.tv_sec * 1e9 + (double)time.tv_nsec;
-}
+enum { TURNS = 25, TURN_FRAMES = 600 };
 
 static int ascending(const void *a, const void *b) {
     const double first = *(const double *)a, second = *(const double *)b;
@@ -31,15 +24,15 @@ int main(void) {
     printf("digest %016llx\n", (unsigned long long)frames_digest_of(0, 1200));
     double match[TURNS], menu[TURNS];
     for (int turn = 0; turn < TURNS; ++turn) {
-        const double start = now_ns();
+        const uint64_t start = Sys_Nanoseconds();
         for (int frame = 0; frame < TURN_FRAMES; ++frame)
             frames_match(turn * TURN_FRAMES + frame, 0);
-        const double middle = now_ns();
+        const uint64_t middle = Sys_Nanoseconds();
         for (int frame = 0; frame < TURN_FRAMES; ++frame)
             frames_menu(turn * TURN_FRAMES + frame);
-        const double end = now_ns();
-        match[turn] = (middle - start) / TURN_FRAMES;
-        menu[turn] = (end - middle) / TURN_FRAMES;
+        const uint64_t end = Sys_Nanoseconds();
+        match[turn] = (double)(middle - start) / TURN_FRAMES;
+        menu[turn] = (double)(end - middle) / TURN_FRAMES;
     }
     show("match text", match);
     show("menu text", menu);

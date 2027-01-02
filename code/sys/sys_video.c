@@ -1308,9 +1308,10 @@ static uint32_t prewarm_next_count(PrewarmLoop *loop) {
 /* The light set of the lit states. It has no light in it. Its shadow tier picks the lit body. */
 static R_LightSet prewarm_lights = {.shadow_quality = R_SHADOW_HIGH};
 
-void Sys_VideoSetPrewarmLights(uint32_t shadow_quality, bool soft) {
-    prewarm_lights.shadow_quality = shadow_quality;
-    prewarm_lights.soft = soft;
+void Sys_VideoSetPrewarmLights(uint32_t shadow_quality, bool dynamic) {
+    /* A match with level lighting off draws no shadows, whatever the tier setting holds, and its edges are not soft. */
+    prewarm_lights.shadow_quality = dynamic ? shadow_quality : R_SHADOW_OFF;
+    prewarm_lights.soft = dynamic;
 }
 
 /** Submits one draw state as a pass on one pixel. */

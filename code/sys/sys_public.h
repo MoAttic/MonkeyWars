@@ -164,8 +164,9 @@ bool Sys_VideoSwapBackend(const char *renderer, const char *adapter, char *error
 /* How many frames the GPU may hold in flight, 1 to 3. More hides a slow frame and costs latency. The default is 2. */
 bool Sys_SetFramesInFlight(uint32_t frames);
 /* Names the lights that the lit states of the prewarm stand under, before the window opens: the R_SHADOW_* tier of the player and
- * whether a shadow edge is soft on the Low tier. They pick the lit body, so a match builds no other one. High until it is called. */
-void Sys_VideoSetPrewarmLights(uint32_t shadow_quality, bool soft);
+ * whether level lighting is dynamic. With it off the tier counts as R_SHADOW_OFF, as in a match. With it on, a shadow edge is soft.
+ * They pick the lit body, so a match builds no other one. High until it is called. */
+void Sys_VideoSetPrewarmLights(uint32_t shadow_quality, bool dynamic);
 /* Builds the pipelines the common draw states need now, so no frame stops to compile one during play. Call it after
  * a load and after Sys_SetMsaa. Pipelines for other states are made when first used. */
 bool Sys_PrewarmPipelines(void);

@@ -181,7 +181,19 @@ static void rotation(void) {
     Sys_VideoSetBootFont(NULL);
 }
 
-/* The lit states stand under the shadow tier of the player, so a match on another tier than High builds no body of its own. */
+/* Runs a prewarm under a tier setting and level lighting, and checks which tier and edge its lit states stood under. */
+static void lit_states_stand_under(uint32_t setting, bool dynamic, uint32_t tier, unsigned lit) {
+    harness_reset();
+    memset(harness_seen.tiers, 0, sizeof harness_seen.tiers);
+    harness_seen.soft_tiers = 0;
+    Sys_VideoSetPrewarmLights(setting, dynamic);
+    CHECK(again());
+    CHECK(harness_seen.tiers[tier] == lit);
+    CHECK(harness_seen.soft_tiers == (dynamic ? lit : 0));
+}
+
+/* The lit states stand under the shadow tier that the match draws with, so a match builds no body of its own. That is the
+ * tier of the player with level lighting on, and no shadows with it off. */
 static void player_tier(void) {
     unsigned lit = 0;
     for (uint32_t i = 0; i < SYS_PIPELINE_STATES; ++i) {
@@ -189,16 +201,12 @@ static void player_tier(void) {
         CHECK(sys_pipeline_state(i, &state));
         lit += state.lit;
     }
+    CHECK(lit > 0);
     for (uint32_t tier = R_SHADOW_OFF; tier < R_SHADOW_LEVELS; ++tier) {
-        harness_reset();
-        memset(harness_seen.tiers, 0, sizeof harness_seen.tiers);
-        harness_seen.soft_tiers = 0;
-        Sys_VideoSetPrewarmLights(tier, tier == R_SHADOW_LOW);
-        CHECK(again());
-        CHECK(lit > 0 && harness_seen.tiers[tier] == lit);
-        CHECK(harness_seen.soft_tiers == (tier == R_SHADOW_LOW ? lit : 0));
+        lit_states_stand_under(tier, true, tier, lit);
+        lit_states_stand_under(tier, false, R_SHADOW_OFF, lit);
     }
-    Sys_VideoSetPrewarmLights(R_SHADOW_HIGH, false);
+    Sys_VideoSetPrewarmLights(R_SHADOW_HIGH, true);
 }
 
 static void failures(void) {

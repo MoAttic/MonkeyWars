@@ -562,6 +562,9 @@ static void window_start(void) {
     edge_path(config, sizeof config, user, "config");
     edge_write(config, "config.cfg", "echo \"console marker\"\n");
     expect(ARGS("--user-dir", user), 1, "\nconsole: console marker\n", "the log keeps what the console says");
+    /* The engine reads the run line after config.cfg and before the plugins, so a seat row is bound by then. */
+    expect(ARGS("--user-dir", user, "+set", "in_pad1Vibration", "0", "+set", "in_pad4Vibration", "0"), 1,
+           "the platform did not start", "a seat row on the run line of a real engine start");
 
     user = user_folder("config");
     roms_file(user, "junk.z64");

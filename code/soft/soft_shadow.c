@@ -201,6 +201,8 @@ bool Soft_ShadowFalls(const SoftShadows *shadows, const MoTechShadowTile *tile, 
     float to[4];
     Soft_ToClip(tile->world_to_clip, a, from);
     Soft_ToClip(tile->world_to_clip, b, to);
+    if (from[3] < -LEAST_W && to[3] < -LEAST_W) /* all of it lies behind the lamp */
+        return false;
     /* A stretch that reaches behind the lamp is no straight line in its picture. */
     if (from[3] < LEAST_W || to[3] < LEAST_W)
         return true;

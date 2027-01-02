@@ -575,6 +575,30 @@ SOFT_INLINED void depth_line(const Triangle *triangle, const float from[2], floa
     line[1] = triangle->across[AT_DEPTH];
 }
 
+/** The part of a row that is known to be out of reach of every shot and shadow. */
+typedef struct Calm {
+    uint32_t end;  /* of the part */
+    uint32_t step; /* the pixels that are asked about at once */
+} Calm;
+
+/** True when a shot or a shadow can reach the chunk at x of a row that ends at end. It asks about
+ * long stretches first, and halves one that is reached down to the chunk. */
+SOFT_INLINED bool is_stirred(const Brush *brush, Calm *calm, uint32_t x, uint32_t y, uint32_t end) {
+    while (x >= calm->end) {
+        const uint32_t stop = end - x < calm->step ? end : x + calm->step;
+        const Span span = {.y = y, .start = x, .end = stop};
+        if (!Soft_IsStirred(brush->canvas, brush->triangle, &span)) {
+            calm->end = stop;
+            calm->step *= 2u;
+        } else if (calm->step == CHUNK) {
+            return true;
+        } else {
+            calm->step /= 2u;
+        }
+    }
+    return false;
+}
+
 /** Draws the pixels of a row between two edges. */
 SOFT_INLINED void draw_row(Brush *brush, uint32_t y, const float edges[2]) {
     const Triangle *triangle = brush->triangle;
@@ -590,6 +614,9 @@ SOFT_INLINED void draw_row(Brush *brush, uint32_t y, const float edges[2]) {
         stage_end(brush->timer, SOFT_STAGE_SHADE);
         return;
     }
+    Calm calm = {.end = triangle->stirred ? start : end, .step = CHUNK};
+    while (calm.step < end - start)
+        calm.step *= 2u;
     for (uint32_t x = start; x < end; x += CHUNK) {
         const float from[2] = {(float)x + 0.5f - triangle->from.x, down};
         float line[2];
@@ -600,10 +627,9 @@ SOFT_INLINED void draw_row(Brush *brush, uint32_t y, const float edges[2]) {
         stage_end(brush->timer, SOFT_STAGE_DEPTH);
         if (!shows)
             continue;
-        const Span span = {.y = y, .start = x, .end = x + brush->chunk.count};
-        const bool stirred = triangle->stirred && Soft_IsStirred(brush->canvas, triangle, &span);
-        if (!stirred && color_chunk(brush, from, row + x))
+        if (!is_stirred(brush, &calm, x, y, end) && color_chunk(brush, from, row + x))
             continue;
+        const Span span = {.y = y, .start = x, .end = x + brush->chunk.count};
         Soft_ShadeRow(brush->canvas, triangle->whole, triangle, &span);
         stage_end(brush->timer, SOFT_STAGE_SHADE);
     }

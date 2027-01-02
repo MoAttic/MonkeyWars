@@ -935,13 +935,26 @@ static void place_pixel(const Triangle *triangle, const LitTriangle *face, uint3
         out[i] = (face->from[i] + face->across[i] * right + face->down[i] * down) * w;
 }
 
+/** True when a box comes into the ball around what a square of the atlas shades. */
+static bool ball_meets(const MoTechShadowTile *tile, const MoTechLightBox *box) {
+    const float low[3] = {box->low.x, box->low.y, box->low.z};
+    const float high[3] = {box->high.x, box->high.y, box->high.z};
+    float square = 0.0f;
+    for (size_t axis = 0; axis < 3u; axis++) {
+        const float middle = tile->ball[axis];
+        const float off = fmaxf(fmaxf(low[axis] - middle, middle - high[axis]), 0.0f);
+        square += off * off;
+    }
+    return square < tile->ball_square;
+}
+
 /** True when the shadow of any square of a light can fall on the stretch from a to b. */
 static bool light_falls(const Lighting *lighting, const MoTechLightRow *row,
                         const MoTechLightBox *box, const float a[3], const float b[3]) {
     const size_t first = (size_t)row->first_tile;
     for (size_t t = first; t < first + (size_t)row->tile_count; t++) {
         const MoTechShadowTile *tile = &lighting->set->tiles[t];
-        if (motech_shadow_tile_reaches(tile, box) &&
+        if (tile->strength > 0.0f && ball_meets(tile, box) &&
             Soft_ShadowFalls(lighting->shadows, tile, t, a, b))
             return true;
     }

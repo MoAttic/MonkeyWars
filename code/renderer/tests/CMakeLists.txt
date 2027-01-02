@@ -17,6 +17,12 @@ if(NOT RAGE_GPU STREQUAL "gles2")
     target_include_directories(test_gpu_plans PRIVATE "${PROJECT_SOURCE_DIR}/tests")
     rw_warnings(test_gpu_plans)
     add_test(NAME renderer_gpu_plans COMMAND test_gpu_plans)
+    # The order in which the walls of a view draw (sys_gpu_order.h).
+    add_executable(test_gpu_order test_gpu_order.c)
+    target_link_libraries(test_gpu_order PRIVATE rw_renderer)
+    target_include_directories(test_gpu_order PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    rw_warnings(test_gpu_order)
+    add_test(NAME renderer_gpu_order COMMAND test_gpu_order)
 endif()
 
 # The renderer units of the native build: the frame queue, the image cache and the GPU device targets.

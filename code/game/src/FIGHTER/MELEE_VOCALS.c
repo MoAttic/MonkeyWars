@@ -86,7 +86,7 @@ bool MeleeVocals_TakesPackAttack(SharedPlayer *player) {
 }
 
 void MeleeVocals_Hit(SharedPlayer *player) {
-    if (!in_melee(player) || G_OptionInt("g_meleeBattleCries") != MELEE_CRIES_IMPACT_ONLY)
+    if (!in_melee(player))
         return;
     const size_t seat = seat_of(player);
     for (Voice voice = VOICE_CLIP; voice < VOICES; ++voice) {

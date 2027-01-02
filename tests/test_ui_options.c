@@ -997,7 +997,7 @@ static void check_game_tabs(void) {
     } rows[] = {{0, "BLOOD COLOR"}, {0, "BLOOD"}, {0, "RAGDOLLS"}, {0, "GIBS"}, {0, "CORPSE DURATION"}, {0, "SKIP INTRO"},
                 {1, "2P SPLIT SCREEN"}, {1, "3P SPLIT POSITION"}, {1, "ALLY BOT SPLIT SCREEN"},
                 {1, "MAX PLAYERS"},
-                {2, "ORIGINAL FRAG TAG BUG"}, {2, "FLYOVER RUN IN PLACE BUG"},
+                {2, "ORIGINAL FRAG TAG BUG"}, {2, "MELEE BATTLE CRIES"}, {2, "FLYOVER RUN IN PLACE BUG"},
                 {2, "CLASSIC BOT WEAPON SWAP"}, {2, "CENSORED MODELS"}, {2, "RESET TO N64 EXPERIENCE"}, {-1, "GO BACK"}};
     static const char *const tabs[] = {"GENERAL", "MULTIPLAYER", "N64 OPTIONS"};
     enum { ROWS = sizeof rows / sizeof rows[0], TABS = sizeof tabs / sizeof tabs[0] };

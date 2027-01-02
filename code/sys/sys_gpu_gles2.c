@@ -18,6 +18,7 @@
 #include "sys_gles2_state.h"
 #include "sys_gpu_gl.h"
 #include "sys_gpu_index.h"
+#include "sys_gpu_order.h"
 #include "sys_local.h"
 #include "depth_es2_frag.h"
 #include "depth_es2_vert.h"
@@ -93,7 +94,9 @@ static struct {
     uint64_t pass;  /* counts every pass drawn since the opening */
     GLuint vertices, indices;
     Grown offsets;  /* of size_t: where the vertices of each pass start in the buffer, in bytes */
-    Grown draws;    /* of Draw: of every batch in order */
+    Grown draws;    /* of Draw: of every batch of each pass, the passes as the frame has them */
+    Grown firsts;   /* of size_t: the first draw of each pass */
+    Sys_GpuOrder order; /* in which the passes of the frame draw */
     Grown shorts;   /* of uint16_t: the indices of every draw */
     size_t pointed; /* where the vertex attributes point, SIZE_MAX for nowhere */
     Grown kept;     /* of KeptBuffers */
@@ -634,14 +637,16 @@ static bool draws_of_kept(const R_Mesh *mesh, const R_Batch *batch) {
  * @return True when uploaded.
  */
 static bool upload_geometry(const R_CommandList *commands) {
-    gl.offsets.count = gl.draws.count = gl.shorts.count = 0;
+    gl.offsets.count = gl.firsts.count = gl.draws.count = gl.shorts.count = 0;
     size_t *offsets = grow(&gl.offsets, commands->pass_count, sizeof *offsets);
-    if (!offsets)
+    size_t *firsts = grow(&gl.firsts, commands->pass_count, sizeof *firsts);
+    if (!offsets || !firsts)
         return false;
     size_t total = 0;
     for (size_t p = 0; p < commands->pass_count; ++p) {
         const R_Pass *pass = &commands->passes[p];
         offsets[p] = total;
+        firsts[p] = gl.draws.count;
         if (!pass->has_mesh)
             continue;
         if (pass->mesh.world_mesh) {
@@ -926,15 +931,18 @@ static bool es2_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
         return false;
     if (!fit_world(commands) || !sync_kept(commands) || !upload_geometry(commands))
         return false;
+    if (!Sys_GpuOrderMake(&gl.order, commands->passes, commands->pass_count))
+        return Sys_VideoFail("order the passes of the frame");
     turn_composite(commands, composite_at);
     glActiveTexture(GL_TEXTURE0);
     Target *target = commands->world_width ? &gl.world : &gl.full;
-    const size_t *offsets = gl.offsets.items;
-    const Draw *draw = gl.draws.items;
+    const size_t *offsets = gl.offsets.items, *firsts = gl.firsts.items;
     uint32_t in_force = SYS_GL_STATE_NONE;
     size_t due = 0; /* the pass that starts the next target or a scene depth that does not fit in the one before */
-    for (size_t p = 0; p < commands->pass_count; ++p) {
+    for (size_t at = 0; at < commands->pass_count; ++at) {
+        const size_t p = gl.order.at[at];
         const R_Pass *pass = &commands->passes[p];
+        const Draw *draw = (const Draw *)gl.draws.items + firsts[p];
         if (p == composite_at) {
             /* The world is done: the rest is drawn over it in the full target. */
             if (p > 0)
@@ -1064,14 +1072,15 @@ static void es2_close(void) {
     }
     glDeleteBuffers(1, &gl.vertices);
     glDeleteBuffers(1, &gl.indices);
-    Grown *const arrays[4] = {&gl.programs, &gl.offsets, &gl.draws, &gl.shorts};
-    for (size_t i = 0; i < 4; ++i)
+    Grown *const arrays[5] = {&gl.programs, &gl.offsets, &gl.firsts, &gl.draws, &gl.shorts};
+    for (size_t i = 0; i < 5; ++i)
         SDL_free(arrays[i]->items);
     const KeptBuffers *kept = gl.kept.items;
     for (size_t i = 0; i < gl.kept.count; ++i)
         delete_kept(&kept[i]);
     SDL_free(gl.kept.items);
     free(gl.resolved);
+    Sys_GpuOrderFree(&gl.order);
     SDL_free(gl.copy.rgb);
     gl = (typeof(gl)){0};
 }

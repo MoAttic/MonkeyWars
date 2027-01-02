@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "sys_gpu_depth.h"
@@ -83,66 +84,117 @@ static inline bool Sys_GpuWallsApart(const MoTechLightBox *a, const MoTechLightB
     return fmaxf(x, fmaxf(y, z)) > SYS_GPU_WALL_GAP;
 }
 
-/** The room that an order needs, each with as many places as the picture has passes. */
-typedef struct Sys_GpuOrderRoom {
-    float *away;     /* how far from the eye a wall begins */
-    uint32_t *waits; /* how many walls it has to let draw first, or SYS_GPU_DRAWN */
-} Sys_GpuOrderRoom;
+/** What the order reads of a wall, side by side, since it compares each one with all others of its run. */
+typedef struct Sys_GpuWall {
+    MoTechLightBox box;
+    float away;     /* how far from the eye it begins */
+    uint32_t waits; /* how many walls it has to let draw first, or SYS_GPU_DRAWN */
+} Sys_GpuWall;
 
 static constexpr uint32_t SYS_GPU_DRAWN = UINT32_MAX;
 
+/** The order of the passes of a picture. Zero is empty. The memory grows to the largest picture and stays. */
+typedef struct Sys_GpuOrder {
+    uint32_t *at;            /* the number of the pass to draw at each place */
+    uint32_t *first_batches; /* the number of the first batch of each pass among all batches of the picture */
+    Sys_GpuWall *walls;      /* room for a run of walls */
+    size_t capacity;
+} Sys_GpuOrder;
+
 /**
  * Orders a run of walls of one view: each time the nearest one that touches no wall before it that is still to draw.
- * @param order Receives the numbers of the passes, from place first on.
- * @param room The room.
+ * @param at Receives the numbers of the passes of the run.
+ * @param walls Room for the run.
  * @param passes The passes.
  * @param first The first wall of the run.
- * @param end The pass behind its last wall.
+ * @param count The walls in it.
  */
-static inline void Sys_GpuOrderWalls(uint32_t *order, const Sys_GpuOrderRoom *room, const R_Pass *passes, size_t first, size_t end) {
-    for (size_t i = first; i < end; ++i) {
-        room->away[i] = Sys_GpuWallAway(&passes[i]);
-        room->waits[i] = 0;
-        for (size_t before = first; before < i; ++before)
-            room->waits[i] += Sys_GpuWallsApart(&passes[before].mesh.box, &passes[i].mesh.box) ? 0u : 1u;
+static inline void Sys_GpuOrderWalls(uint32_t *at, Sys_GpuWall *walls, const R_Pass *passes, size_t first, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+        const R_Pass *pass = &passes[first + i];
+        walls[i] = (Sys_GpuWall){.box = pass->mesh.box, .away = Sys_GpuWallAway(pass)};
+        for (size_t before = 0; before < i; ++before)
+            walls[i].waits += Sys_GpuWallsApart(&walls[before].box, &walls[i].box) ? 0u : 1u;
     }
-    for (size_t place = first; place < end; ++place) {
+    for (size_t place = 0; place < count; ++place) {
         /* The first wall that is left waits for none, so there is always one to take. */
-        size_t next = end;
-        for (size_t i = first; i < end; ++i) {
-            const bool nearer = next == end || room->away[i] < room->away[next];
-            if (nearer && room->waits[i] == 0)
+        size_t next = count;
+        for (size_t i = 0; i < count; ++i) {
+            const bool nearer = next == count || walls[i].away < walls[next].away;
+            if (nearer && walls[i].waits == 0)
                 next = i;
         }
-        order[place] = (uint32_t)next;
-        room->waits[next] = SYS_GPU_DRAWN;
-        for (size_t later = next + 1; later < end; ++later)
-            if (room->waits[later] != SYS_GPU_DRAWN && !Sys_GpuWallsApart(&passes[next].mesh.box, &passes[later].mesh.box))
-                --room->waits[later];
+        at[place] = (uint32_t)(first + next);
+        walls[next].waits = SYS_GPU_DRAWN;
+        for (size_t later = next + 1; later < count; ++later)
+            if (walls[later].waits != SYS_GPU_DRAWN && !Sys_GpuWallsApart(&walls[next].box, &walls[later].box))
+                --walls[later].waits;
     }
 }
 
 /**
- * Orders the passes of a picture. Only walls that follow each other in one view change places.
- * @param order Receives the number of the pass to draw at each place, with room for count.
- * @param room The room.
+ * Releases the memory and empties the order.
+ * @param order The order.
+ */
+static inline void Sys_GpuOrderFree(Sys_GpuOrder *order) {
+    free(order->at);
+    free(order->first_batches);
+    free(order->walls);
+    *order = (Sys_GpuOrder){0};
+}
+
+/**
+ * Makes room for the order of a picture.
+ * @param order The order.
+ * @param count The passes of the picture.
+ * @return False without memory, with the order empty.
+ */
+static inline bool Sys_GpuOrderReserve(Sys_GpuOrder *order, size_t count) {
+    if (count <= order->capacity)
+        return true;
+    Sys_GpuOrderFree(order);
+    const size_t wanted = count + count / 2u;
+    order->at = (uint32_t *)calloc(wanted, sizeof *order->at);
+    order->first_batches = (uint32_t *)calloc(wanted, sizeof *order->first_batches);
+    order->walls = (Sys_GpuWall *)calloc(wanted, sizeof *order->walls);
+    if (!order->at || !order->first_batches || !order->walls) {
+        Sys_GpuOrderFree(order);
+        return false;
+    }
+    order->capacity = wanted;
+    return true;
+}
+
+/**
+ * Orders the passes of a picture. Only walls that follow each other in one view change places. A pass that clears or that draws
+ * the composite keeps its place, so a device begins its targets where it did.
+ * @param order Receives the order, in place of that of the picture before.
  * @param passes The passes.
  * @param count Their count.
+ * @return False without memory.
  */
-static inline void Sys_GpuOrder(uint32_t *order, const Sys_GpuOrderRoom *room, const R_Pass *passes, size_t count) {
+[[nodiscard]] static inline bool Sys_GpuOrderMake(Sys_GpuOrder *order, const R_Pass *passes, size_t count) {
+    if (!Sys_GpuOrderReserve(order, count))
+        return false;
+    uint32_t batches = 0;
+    for (size_t p = 0; p < count; ++p) {
+        order->first_batches[p] = batches;
+        batches += passes[p].has_mesh ? (uint32_t)passes[p].mesh.batch_count : 0u;
+    }
     size_t p = 0;
     while (p < count) {
         /* The first pass opens the targets, so it stays the first. */
         size_t end = p + 1;
         if (p == 0 || !Sys_GpuWallMoves(&passes[p])) {
-            order[p] = (uint32_t)p;
+            order->at[p] = (uint32_t)p;
         } else {
             while (end < count && Sys_GpuWallMoves(&passes[end]) && Sys_GpuSameView(&passes[end], &passes[p]))
                 ++end;
-            Sys_GpuOrderWalls(order, room, passes, p, end);
+            Sys_GpuOrderWalls(order->at + p, order->walls, passes, p, end - p);
         }
         p = end;
     }
+    return true;
 }
 
 #endif

@@ -132,9 +132,8 @@ static uint32_t armed_width, armed_height;
 static bool armed_request;
 /* Per pass offsets and the casting passes, kept across frames so a frame allocates nothing. */
 static uint32_t *pass_scratch;
-static float *pass_away; /* as many as the capacity of pass_scratch */
 static size_t pass_scratch_capacity;
-enum { PASS_ARRAYS = 8 }; /* the arrays of a frame in pass_scratch */
+static Sys_GpuOrder pass_order; /* in which the passes of a frame draw */
 /* Where the arrays of the passes of a picture stand in the buffer that is filled. */
 static Sys_GpuShares array_places;
 static SDL_GPUSampler *samplers[3][3][2];
@@ -2247,8 +2246,6 @@ typedef struct FramePlan {
     size_t composite_at; /* the pass count when the frame has no world size */
     const Sys_GpuPicture *picture;
     uint32_t *vertex_offsets, *index_offsets, *normal_lo, *normal_hi, *casters;
-    uint32_t *order, *first_draws; /* the pass to draw at each place, and the number of the first batch of each pass */
-    uint32_t *waits;               /* room for the order */
 } FramePlan;
 
 /* What the passes of one frame have open and bound, so a repeat sets nothing. */
@@ -2573,21 +2570,17 @@ static const char *prepare_world(FramePlan *frame) {
  * @return NULL, or the stage that failed.
  */
 static const char *reserve_pass_scratch(size_t pass_count) {
-    if (pass_count > SIZE_MAX / (PASS_ARRAYS * sizeof(uint32_t)))
+    if (pass_count > SIZE_MAX / (5u * sizeof(uint32_t)))
         return "pass count overflows";
     if (pass_scratch_capacity >= pass_count)
         return NULL;
     size_t next = pass_scratch_capacity ? pass_scratch_capacity : 64u;
     while (next < pass_count)
         next *= 2u;
-    uint32_t *grown = (uint32_t *)SDL_realloc(pass_scratch, next * PASS_ARRAYS * sizeof(uint32_t));
+    uint32_t *grown = (uint32_t *)SDL_realloc(pass_scratch, next * 5u * sizeof(uint32_t));
     if (!grown)
         return "allocate pass offsets";
     pass_scratch = grown;
-    float *away = (float *)SDL_realloc(pass_away, next * sizeof(float));
-    if (!away)
-        return "allocate pass distances";
-    pass_away = away;
     pass_scratch_capacity = next;
     return NULL;
 }
@@ -2611,9 +2604,6 @@ static const char *upload_frame(SDL_GPUCommandBuffer *buffer, FramePlan *frame) 
     frame->normal_lo = offsets + pass_count * 2;
     frame->normal_hi = offsets + pass_count * 3;
     frame->casters = offsets + pass_count * 4;
-    frame->order = offsets + pass_count * 5;
-    frame->first_draws = offsets + pass_count * 6;
-    frame->waits = offsets + pass_count * 7;
     if (!upload_passes(buffer, frame->passes, pass_count, frame->vertex_offsets, frame->index_offsets))
         return "upload mesh";
     if (!sync_kept(buffer, frame->passes, pass_count))
@@ -2642,16 +2632,11 @@ static const char *encode_frame(SDL_GPUCommandBuffer *buffer, FramePlan *frame, 
      * the first clears, so a frame is one GPU render pass, not one per draw. Viewport, scissor and the per pass uniforms
      * are set for each list pass inside it. */
     PassEncoder encoder = {.buffer = buffer, .counts = counts};
-    uint32_t draws = 0;
-    for (size_t p = 0; p < frame->pass_count; ++p) {
-        frame->first_draws[p] = draws;
-        draws += frame->passes[p].has_mesh ? (uint32_t)frame->passes[p].mesh.batch_count : 0u;
-    }
-    const Sys_GpuOrderRoom room = {.away = pass_away, .waits = frame->waits};
-    Sys_GpuOrder(frame->order, &room, frame->passes, frame->pass_count);
+    if (!Sys_GpuOrderMake(&pass_order, frame->passes, frame->pass_count))
+        return "order the passes";
     for (size_t at = 0; at < frame->pass_count; ++at) {
-        const size_t p = frame->order[at];
-        encoder.next_draw = frame->first_draws[p];
+        const size_t p = pass_order.at[at];
+        encoder.next_draw = pass_order.first_batches[p];
         failed = draw_list_pass(&encoder, frame, p);
         if (failed)
             return failed;
@@ -3357,8 +3342,7 @@ static void forget_device(void) {
     armed_request = false;
     SDL_free(pass_scratch);
     pass_scratch = NULL;
-    SDL_free(pass_away);
-    pass_away = NULL;
+    Sys_GpuOrderFree(&pass_order);
     pass_scratch_capacity = 0;
     Sys_GpuSharesFree(&array_places);
     SDL_free(kept_buffers);

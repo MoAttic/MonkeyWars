@@ -12,10 +12,7 @@ static const R_DrawState solid = {.depth_test = true, .depth_write = true, .cull
 static const R_DrawState glass = {.depth_test = true, .blend_mode = R_BLEND_ALPHA};
 static const R_Batch batch = {.index_count = 3};
 static R_Pass passes[MOST];
-static uint32_t order[MOST];
-static float away[MOST];
-static uint32_t waits[MOST];
-static const Sys_GpuOrderRoom room = {.away = away, .waits = waits};
+static Sys_GpuOrder order;
 
 /* A wall of the kept level, a cube around a place, seen from the origin along z. */
 static R_Pass wall_at(float x, float z, float half) {
@@ -32,8 +29,7 @@ static R_Pass wall_at(float x, float z, float half) {
 }
 
 static bool ordered(size_t count, const uint32_t *wanted) {
-    Sys_GpuOrder(order, &room, passes, count);
-    return memcmp(order, wanted, count * sizeof *order) == 0;
+    return Sys_GpuOrderMake(&order, passes, count) && memcmp(order.at, wanted, count * sizeof *order.at) == 0;
 }
 
 static void near_first(void) {
@@ -45,7 +41,7 @@ static void near_first(void) {
     passes[0] = wall_at(0, 200, 1);
     Test_Check(ordered(4, (const uint32_t[]){0, 2, 3, 1}), "the pass that opens the targets stays the first");
     Test_Check(ordered(1, (const uint32_t[]){0}), "a picture of one pass");
-    Sys_GpuOrder(order, &room, passes, 0);
+    Test_Check(Sys_GpuOrderMake(&order, passes, 0), "a picture of none");
 }
 
 static void touching(void) {
@@ -91,6 +87,23 @@ static void runs(void) {
     Test_Check(ordered(4, kept), "and so has each camera");
 }
 
+/* A device finds the plans of a pass by the number of its first batch, wherever the pass draws. */
+static void batches(void) {
+    static const R_Batch two[2] = {{.index_count = 3}, {.index_count = 3}};
+    passes[0] = wall_at(0, 5, 1);
+    passes[1] = wall_at(0, 90, 1);
+    passes[2] = wall_at(0, 30, 1);
+    passes[3] = wall_at(0, 60, 1);
+    passes[3].has_mesh = false;
+    passes[4] = wall_at(0, 60, 1);
+    passes[4].mesh.batches = two;
+    passes[4].mesh.batch_count = 2;
+    passes[5] = wall_at(0, 20, 1);
+    Test_Check(ordered(6, (const uint32_t[]){0, 2, 1, 3, 4, 5}), "a pass of two batches keeps its place");
+    static const uint32_t firsts[6] = {0, 1, 2, 3, 3, 5};
+    Test_Check(memcmp(order.first_batches, firsts, sizeof firsts) == 0, "each pass names its first batch");
+}
+
 /* Of any walls each is drawn once, and two that do not lie apart keep their order. */
 static void nothing_lost(void) {
     uint32_t seed = 1, moved = 0;
@@ -103,14 +116,14 @@ static void nothing_lost(void) {
             }
             passes[i] = wall_at(at[0] * 400.0f - 200.0f, at[1] * 400.0f - 50.0f, 1.0f + at[2] * 40.0f);
         }
-        Sys_GpuOrder(order, &room, passes, MOST);
+        Test_Check(Sys_GpuOrderMake(&order, passes, MOST), "the order finds memory");
         size_t place[MOST];
         bool drawn[MOST] = {false};
         for (size_t i = 0; i < MOST; ++i) {
-            Test_Check(order[i] < MOST && !drawn[order[i]], "each pass is drawn once");
-            drawn[order[i]] = true;
-            place[order[i]] = i;
-            moved += order[i] != i;
+            Test_Check(order.at[i] < MOST && !drawn[order.at[i]], "each pass is drawn once");
+            drawn[order.at[i]] = true;
+            place[order.at[i]] = i;
+            moved += order.at[i] != i;
         }
         for (size_t a = 0; a < MOST; ++a)
             for (size_t b = a + 1; b < MOST; ++b)
@@ -124,6 +137,9 @@ int main(void) {
     near_first();
     touching();
     runs();
+    batches();
     nothing_lost();
+    Sys_GpuOrderFree(&order);
+    Test_Check(!order.at && order.capacity == 0, "the order gives its memory back");
     return EXIT_SUCCESS;
 }

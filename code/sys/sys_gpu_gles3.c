@@ -16,6 +16,7 @@
  */
 #include "sys_gpu_gl.h"
 #include "sys_gles3_program.h"
+#include "sys_gpu_order.h"
 #include "sys_gpu_plan.h"
 #include "renderer/r_draw.h"
 #include "sys_local.h"
@@ -112,6 +113,7 @@ static struct {
     GlTargets full, world;
     DataTexture lights, tiles;
     Sys_GpuPlans plans; /* of the batches of the frame */
+    Sys_GpuOrder order; /* in which the passes of the frame draw */
     /* The shadow atlas: the bodies of the frame as its lights see them, one square a light and body (motech/shadow.h). There is one
      * for each height that a frame has asked for, by the highest bit of the height, and all are shadow_side wide. */
     ShadowAtlas shadow_atlases[SYS_GPU_ATLASES];
@@ -1158,6 +1160,8 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
         return Sys_VideoFail("the lit passes of one frame must share one light set");
     if (!Sys_GpuPlansMake(&gl.plans, commands->passes, commands->pass_count, set, picture))
         return Sys_VideoFail("plan the draws of the frame");
+    if (!Sys_GpuOrderMake(&gl.order, commands->passes, commands->pass_count))
+        return Sys_VideoFail("order the passes of the frame");
     if (!fit_world(commands))
         return false;
     glBindVertexArray(gl.vao);
@@ -1169,9 +1173,9 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
     bind_frame(set, textures);
     GlTargets *target = commands->world_width ? &gl.world : &gl.full;
     Bound bound = {.state = SYS_GL_STATE_NONE};
-    const Sys_GpuBatchPlan *plans = gl.plans.plans;
     size_t due = 0; /* the pass that starts the next target or a scene depth that does not fit in the one before */
-    for (size_t p = 0; p < commands->pass_count; ++p) {
+    for (size_t at = 0; at < commands->pass_count; ++at) {
+        const size_t p = gl.order.at[at];
         const R_Pass *pass = &commands->passes[p];
         if (p == due) {
             if (!begin_target(commands, p, composite_at, &target, textures, &due))
@@ -1184,8 +1188,8 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
             bound.state = SYS_GL_STATE_NONE;
         if (!pass->has_mesh)
             continue;
-        draw_mesh(pass, &gl.offsets[p], plans, picture, target->scene_depth, textures, &bound);
-        plans += pass->mesh.batch_count;
+        draw_mesh(pass, &gl.offsets[p], gl.plans.plans + gl.order.first_batches[p], picture, target->scene_depth, textures,
+                  &bound);
     }
     MOTECH_GL_PASS_END(Sys_GlPasses());
     resolve(target);
@@ -1306,6 +1310,7 @@ static void es3_close(void) {
     drop_atlases();
     SDL_free(gl.offsets);
     Sys_GpuPlansFree(&gl.plans);
+    Sys_GpuOrderFree(&gl.order);
     for (size_t i = 0; i < gl.kept_count; ++i)
         delete_kept(&gl.kept[i]);
     SDL_free(gl.kept);

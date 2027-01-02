@@ -263,12 +263,13 @@ SOFT_INLINED float hold_share(float share) {
 
 /** The factor of the light for every lane on the way between the two ends of a chunk. */
 SOFT_INLINED void light_lanes(Halves *out, uint32_t count, float first, float last) {
-    /* One whole of a factor on its way over the chunk. Sixteen bits hold it. */
-    enum { LINE_BITS = 7, LINE_WHOLE = WHOLE << LINE_BITS };
+    /* One whole of a factor on its way over the chunk. Sixteen bits hold it with the half step that
+     * rounds it, or every surface would be a step darker than its light. */
+    enum { LINE_BITS = 7, LINE_WHOLE = WHOLE << LINE_BITS, LINE_HALF = 1 << (LINE_BITS - 1) };
     const int32_t start = (int32_t)(hold_share(first) * (float)LINE_WHOLE);
     const uint32_t step = step_of((int32_t)(hold_share(last) * (float)LINE_WHOLE) - start, count);
     /* A lane outside the triangle may wrap and is not shown. */
-    *out = ((uint16_t)start + (uint16_t)step * lane_steps) >> LINE_BITS;
+    *out = ((uint16_t)(start + LINE_HALF) + (uint16_t)step * lane_steps) >> LINE_BITS;
 }
 
 /** Multiplies two channels of every lane by a factor of each. */

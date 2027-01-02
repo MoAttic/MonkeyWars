@@ -56,7 +56,7 @@ typedef struct SoftViewSpec {
 
 /** What a picture shows. */
 typedef struct SoftFrame {
-    const R_CommandList *list; /* with at least one pass, one that R_Validate accepts */
+    const R_CommandList *list; /* with at least one pass, one that R_ListResolve gave */
     const SoftImages *images;  /* the textures of the list */
     Sys_GpuPicture look;
     bool alone; /* the calling thread draws all of it */

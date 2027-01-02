@@ -77,8 +77,9 @@ struct SoftView {
     MoTechWorkers workers;
     Scratch *scratch; /* one for each thread */
     size_t scratch_room;
-    Point *points;
+    Point *points; /* of the vertices from first_point on */
     size_t point_room;
+    uint32_t first_point;
     Triangle *triangles;
     size_t triangle_count, triangle_room;
     size_t drawn; /* triangles of all sheets */
@@ -369,18 +370,35 @@ static bool read_state(SoftView *view, Paint *paint, const R_Pass *pass, const R
     return true;
 }
 
-/** Moves every vertex of a mesh through the matrix of its pass. */
+/** Finds the vertices that the batches of a pass reach. A pass may name a small part of a large
+ * mesh. */
+static R_VertexRange reached_vertices(const R_Mesh *mesh) {
+    uint32_t low = UINT32_MAX;
+    uint32_t high = 0;
+    for (size_t b = 0; b < mesh->batch_count; b++) {
+        const uint32_t *index = mesh->indices + mesh->batches[b].first_index;
+        for (uint32_t i = 0; i < mesh->batches[b].index_count; i++) {
+            low = index[i] < low ? index[i] : low;
+            high = index[i] > high ? index[i] : high;
+        }
+    }
+    return low > high ? (R_VertexRange){0} : (R_VertexRange){low, high - low + 1u};
+}
+
+/** Moves the vertices of a pass through its matrix. */
 static bool move_points(SoftView *view, const R_Pass *pass) {
-    const size_t count = pass->mesh.vertex_count;
+    const R_VertexRange reached = reached_vertices(&pass->mesh);
+    const size_t count = reached.count;
     const bool fogged = pass->fog.enabled && pass->fog.mode == R_FOG_VERTEX_FACTOR;
     Point *points = grown(view, view->points, &view->point_room, count, sizeof *view->points);
     if (points == nullptr)
         return false;
     view->points = points;
+    view->first_point = reached.first;
     stage_start(&view->timer, 1);
     const float *m = pass->projection.matrix;
     for (size_t i = 0; i < count; i++) {
-        const R_Vertex *from = &pass->mesh.vertices[i];
+        const R_Vertex *from = &pass->mesh.vertices[reached.first + i];
         const float *p = from->position;
         Point *to = &view->points[i];
         for (size_t row = 0; row < 4u; row++)
@@ -572,8 +590,9 @@ static bool add_batch(SoftView *view, const Paint *paint, const R_Pass *pass,
     const uint32_t *index = pass->mesh.indices + batch->first_index;
     const Point *points = view->points;
     for (size_t i = 0; i + CORNERS <= batch->index_count; i += CORNERS) {
-        const Point corner[CORNERS] = {points[index[i]], points[index[i + 1u]],
-                                       points[index[i + 2u]]};
+        const Point corner[CORNERS] = {points[index[i] - view->first_point],
+                                       points[index[i + 1u] - view->first_point],
+                                       points[index[i + 2u] - view->first_point]};
         add_triangle(view, layer, corner);
     }
     view->timer.screen = false;

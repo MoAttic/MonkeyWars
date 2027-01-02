@@ -20,6 +20,7 @@
 #include "motech/profiler.h"
 #include "motech/status.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 /* How many pictures one measure of the threads takes each way, and after how many it is made again. */
@@ -43,6 +44,8 @@ static struct {
     size_t output_room;
     uint32_t cores;
     Threads threads;
+    R_Pass *resolved;   /* the passes of a frame with their kept meshes resolved */
+    size_t resolved_room;
     R_RenderStats last; /* of the last drawn frame */
     uint64_t frames;
     uint32_t width, height; /* of the target */
@@ -155,6 +158,7 @@ static void soft_close(void) {
     Soft_PoolDestroy(held.pool);
     SDL_free(held.output);
     SDL_free(held.copy);
+    free(held.resolved);
     held = (typeof(held)){0};
 }
 
@@ -293,7 +297,10 @@ static bool soft_draw(const R_CommandList *commands) {
     const uint64_t start_ns = Sys_Nanoseconds();
     if (!held.view)
         return Sys_VideoFail("draw without a render target");
-    R_CommandList shown = *commands;
+    /* A kept mesh stays where the renderer has it, with its new colours, so it needs no copy here. */
+    R_CommandList shown;
+    if (!R_ListResolve(commands, &shown, &held.resolved, &held.resolved_room))
+        return Sys_VideoFail("resolve the static meshes of the frame");
     R_Pass clear_pass;
     if (shown.pass_count == 0) {
         /* A frame with no pass shows its clear colour. */

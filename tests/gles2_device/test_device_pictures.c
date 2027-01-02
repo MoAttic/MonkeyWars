@@ -3,13 +3,14 @@
  * @module The pictures of two GPU devices side by side, on real devices and with no cartridge. The program is built once for
  * each device. The scenes hold every combiner, blend, alpha compare, wrap, filter and fog that a draw without dynamic lights
  * can have, both sides of a face, the composite of a smaller world with and without the edge smoothing, a mesh with more
- * vertices than 16 bits count, animated images that fade into one of another size under both filters, and smoke that a slanted wall cuts, in two views. The noise alpha compare is left out: OpenGL ES 2.0 has a noise of its own. No scene draws an image smaller than it
+ * vertices than 16 bits count, animated images that fade into one of another size under both filters, smoke that a slanted wall cuts, in two views, and a part of a mesh that the renderer keeps, before and after new colours. The noise alpha compare is left out: OpenGL ES 2.0 has a noise of its own. No scene draws an image smaller than it
  * is, since the desktop device then filters with anisotropy and the OpenGL ES devices do not.
  *
  *   draw <file>           draws every scene and writes the pictures
  *   compare <file> <file> fails when a scene of the second file differs from the first by more than rounding. The edge smoothing
  *                         may instead hold to the formula of the shader on the world that its own device drew
  */
+#include "motech/status.h"
 #include "renderer/r_composite.h"
 #include "renderer/r_draw.h"
 #include "sys/sys_gpu.h"
@@ -29,10 +30,10 @@ enum { ACROSS = WIDTH / 2, DOWN = HEIGHT / 2, WORLD_BYTES = ACROSS * DOWN * 3 };
 enum { BAR_END = HEIGHT / 8 }; /* the HUD of the composite scenes lies above this row */
 enum { QUADS = 17500, MANY = QUADS * 4 };            /* the large mesh, with more vertices than 16 bits count */
 
-typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SOFT, SOFT_APART, SOFT_OVER, SCENES } Scene;
+typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SOFT, SOFT_APART, SOFT_OVER, STILL, SCENES } Scene;
 static const char *const names[SCENES] = {"draw states", "three point filter", "depth fog", "volumetric fog", "world composite",
                                           "smoothed composite", "large mesh", "fade", "three point fade", "soft smoke",
-                                          "soft smoke, a scene a view", "soft smoke, scene over scene"};
+                                          "soft smoke, a scene a view", "soft smoke, scene over scene", "still level"};
 
 static int larger(int a, int b) { return a > b ? a : b; }
 
@@ -371,6 +372,57 @@ static void draw_soft(FILE *out) {
     R_Free(&over);
 }
 
+/**
+ * The cells but the first row as a part of a mesh that the renderer keeps, in the colours that a change gave it after a first picture. It
+ * has to show what the same cells show from arrays of their own.
+ */
+static void draw_still(FILE *out) {
+    enum { FIRST = COLUMNS * 6, LEFT = (CELLS - COLUMNS) * 6 };
+    static const float black[4] = {0, 0, 0, 1}, dark[4] = {0.2f, 0.1f, 0.3f, 1};
+    static MoTechSceneVertex kept[CELLS * 4];
+    static float painted[CELLS * 4][4];
+    static R_Batch parts[CELLS - COLUMNS];
+    uint32_t id = 0;
+    for (int i = 0; i < CELLS * 4; ++i) {
+        kept[i] = (MoTechSceneVertex){.position = {vertices[i].position[0], vertices[i].position[1], vertices[i].position[2]},
+                                      .normal = {0, 0, 1}, .u = vertices[i].uv[0], .v = vertices[i].uv[1]};
+        memcpy(kept[i].color, dark, sizeof dark);
+        memcpy(painted[i], vertices[i].color, sizeof painted[i]);
+    }
+    for (int i = 0; i < CELLS - COLUMNS; ++i) {
+        parts[i] = batches[COLUMNS + i];
+        parts[i].first_index -= FIRST;
+    }
+    Test_Check(R_WorldMeshCreate(kept, (size_t)CELLS * 4, indices, (size_t)CELLS * 6, &id) == MOTECH_OK, "the mesh is kept");
+    R_Pass pass = cells_pass(PLAIN);
+    pass.model[0] = pass.model[5] = pass.model[10] = pass.model[15] = 1.0f;
+    pass.mesh.batches = parts;
+    pass.mesh.batch_count = CELLS - COLUMNS;
+    pass.mesh.index_count = LEFT;
+    R_Pass plain = pass;
+    plain.mesh.indices = indices + FIRST;
+    pass.mesh.vertices = nullptr;
+    pass.mesh.indices = nullptr;
+    pass.mesh.world_mesh = id;
+    pass.mesh.first_index = FIRST;
+    unsigned char *shown[3];
+    for (int turn = 0; turn < 3; ++turn) {
+        R_CommandList list = {0};
+        R_Begin(&list, black);
+        Test_Check(R_SubmitPass(&list, turn == 2 ? &plain : &pass), "the still pass is valid");
+        shown[turn] = shoot(&list);
+        R_Free(&list);
+        if (turn == 0)
+            Test_Check(R_WorldMeshRecolor(id, 0, painted[0], CELLS * 4) == MOTECH_OK, "the mesh takes new colours");
+    }
+    Test_Check(memcmp(shown[0], shown[1], BYTES) != 0, "the new colours show");
+    Test_Check(memcmp(shown[1], shown[2], BYTES) == 0, "a kept mesh shows what its arrays show");
+    Test_Check(fwrite(shown[1], 1, BYTES, out) == BYTES, "the picture is written");
+    for (int turn = 0; turn < 3; ++turn)
+        Sys_FreeCapture(shown[turn]);
+    R_WorldMeshDestroy(id);
+}
+
 static void draw(const char *path) {
     const Sys_Config config = {.application_id = "rage-device-pictures-test", .window_title = "device pictures",
                                .width = WIDTH, .height = HEIGHT, .offscreen = true};
@@ -397,6 +449,7 @@ static void draw(const char *path) {
     draw_fade(FADE, out);
     draw_fade(FADE_THREE_POINT, out);
     draw_soft(out);
+    draw_still(out);
     Sys_SetCrt(Sys_ShowFiltersSupported());
     Test_Check(Sys_Present(), "the picture shows through the CRT filter");
     Sys_SetCrt(false);

@@ -7,7 +7,8 @@
  * is, since the desktop device then filters with anisotropy and the OpenGL ES devices do not.
  *
  *   draw <file>           draws every scene and writes the pictures
- *   compare <file> <file> fails when a scene differs by more than rounding
+ *   compare <file> <file> fails when a scene of the second file differs from the first by more than rounding. The edge smoothing
+ *                         may instead hold to the formula of the shader on the world that its own device drew
  */
 #include "renderer/r_composite.h"
 #include "renderer/r_draw.h"
@@ -21,6 +22,11 @@
 enum { WIDTH = 320, HEIGHT = 240, COLUMNS = 8, ROWS = 6, CELLS = COLUMNS * ROWS, IMAGE = 16, BYTES = WIDTH * HEIGHT * 3 };
 enum { STEP = 2, OFF_MOST = WIDTH * HEIGHT / 500 }; /* the rounding of a channel, and the pixels that may lie past it */
 enum { OFF_SMOOTHED = OFF_MOST * 2 }; /* the edge smoothing divides by small differences, so it widens the rounding */
+/* The pixels of an edge smoothing that may lie past the rounding of its formula. Mesa's processor driver, which draws the desktop
+ * and the OpenGL ES pictures here, leaves about 190. So a device that does not share it is held to the formula and not to them. */
+enum { OFF_FORMULA = 16 };
+enum { ACROSS = WIDTH / 2, DOWN = HEIGHT / 2, WORLD_BYTES = ACROSS * DOWN * 3 }; /* the world under a composite */
+enum { BAR_END = HEIGHT / 8 }; /* the HUD of the composite scenes lies above this row */
 enum { QUADS = 17500, MANY = QUADS * 4 };            /* the large mesh, with more vertices than 16 bits count */
 
 typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SOFT, SOFT_APART, SOFT_OVER, SCENES } Scene;
@@ -156,14 +162,16 @@ static R_Pass cells_pass(Scene scene) {
     return pass;
 }
 
-/** Draws a list and gives its picture, freed with Sys_FreeCapture. */
-static unsigned char *shoot(const R_CommandList *list) {
+/** Draws a list on a target of a size and gives its picture, freed with Sys_FreeCapture. */
+static unsigned char *shoot_sized(const R_CommandList *list, uint32_t across, uint32_t down) {
     unsigned char *rgb = nullptr;
     uint32_t width = 0, height = 0;
     Test_Check(Sys_Render(list) && Sys_Present(), "the frame is drawn and shown");
-    Test_Check(Sys_CaptureFrameToMemory(&rgb, &width, &height) && width == WIDTH && height == HEIGHT, "the frame reads back");
+    Test_Check(Sys_CaptureFrameToMemory(&rgb, &width, &height) && width == across && height == down, "the frame reads back");
     return rgb;
 }
+
+static unsigned char *shoot(const R_CommandList *list) { return shoot_sized(list, WIDTH, HEIGHT); }
 
 /** Draws a list and writes its picture. */
 static void take(const R_CommandList *list, FILE *out) {
@@ -199,6 +207,20 @@ static void draw_world(bool smoothed, FILE *out) {
     take(&composite.list, out);
     R_CompositeFree(&composite);
     R_Free(&built);
+}
+
+/** Writes the world that the composite scenes scale, as the device draws it on a target of its size. */
+static void draw_world_alone(FILE *out) {
+    static const float black[4] = {0, 0, 0, 1};
+    const R_Pass world = cells_pass(PLAIN);
+    R_CommandList list = {0};
+    R_Begin(&list, black);
+    Test_Check(R_SubmitPass(&list, &world) && Sys_SetRenderSize(ACROSS, DOWN), "the world is staged alone");
+    unsigned char *rgb = shoot_sized(&list, ACROSS, DOWN);
+    Test_Check(fwrite(rgb, 1, WORLD_BYTES, out) == WORLD_BYTES, "the world is written");
+    Sys_FreeCapture(rgb);
+    Test_Check(Sys_SetRenderSize(WIDTH, HEIGHT), "the target gets its size back");
+    R_Free(&list);
 }
 
 /** A mesh of quads along a circle whose last ones lie past the reach of a 16 bit index. One batch holds them all. */
@@ -280,7 +302,6 @@ static R_CommandList smoke_list(Scene scene, float soft) {
     static const uint32_t order[12] = {0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7};
     static const R_Material flat = {.texture_index = R_TEXTURE_NONE};
     static const R_Batch parts[2] = {{.index_count = 6}, {.first_index = 6, .index_count = 6, .draw_state_index = 1}};
-    enum { ACROSS = WIDTH / 2, DOWN = HEIGHT / 2 };
     const R_Viewport views[2] = {{.width = ACROSS, .height = HEIGHT, .max_depth = 1, .enabled = true},
                                  {.x = scene == SOFT_OVER ? ACROSS / 2 : ACROSS, .y = DOWN, .width = ACROSS, .height = DOWN,
                                   .min_depth = 0.25f, .max_depth = 0.75f, .enabled = true}};
@@ -371,6 +392,7 @@ static void draw(const char *path) {
     }
     draw_world(false, out);
     draw_world(true, out);
+    draw_world_alone(out);
     draw_large(out);
     draw_fade(FADE, out);
     draw_fade(FADE_THREE_POINT, out);
@@ -380,6 +402,77 @@ static void draw(const char *path) {
     Sys_SetCrt(false);
     Sys_Shutdown();
     Test_Check(fclose(out) == 0, "the pictures are stored");
+}
+
+typedef struct {
+    double c[3];
+} Tone;
+
+static double light_of(Tone tone) { return tone.c[0] * 0.299 + tone.c[1] * 0.587 + tone.c[2] * 0.114; }
+
+/** Reads the world between its pixels, with no rounding. */
+static Tone world_at(const unsigned char *world, double u, double v) {
+    const double x = u * ACROSS - 0.5, y = v * DOWN - 0.5;
+    const double left = floor(x), top = floor(y);
+    Tone out = {0};
+    for (int tap = 0; tap < 4; ++tap) {
+        const int right = tap & 1, below = tap >> 1;
+        const double column = fmin(fmax(left + right, 0.0), ACROSS - 1), row = fmin(fmax(top + below, 0.0), DOWN - 1);
+        const double weight = (right ? x - left : 1.0 - (x - left)) * (below ? y - top : 1.0 - (y - top));
+        const size_t at = ((size_t)row * ACROSS + (size_t)column) * 3u;
+        for (size_t c = 0; c < 3; ++c)
+            out.c[c] += weight * world[at + c] / 255.0;
+    }
+    return out;
+}
+
+static Tone half_way(Tone a, Tone b) {
+    for (size_t c = 0; c < 3; ++c)
+        a.c[c] = 0.5 * (a.c[c] + b.c[c]);
+    return a;
+}
+
+/** The mean of the world on both sides of a place. */
+static Tone pair_at(const unsigned char *world, const double at[2], double across, double down) {
+    return half_way(world_at(world, at[0] - across, at[1] - down), world_at(world, at[0] + across, at[1] + down));
+}
+
+/** What fxaa_color of triangle.frag gives a pixel of the full picture. */
+static Tone smoothed_at(const unsigned char *world, int x, int y) {
+    const double at[2] = {(x + 0.5) / WIDTH, (y + 0.5) / HEIGHT}, texel[2] = {1.0 / ACROSS, 1.0 / DOWN};
+    const Tone middle = world_at(world, at[0], at[1]);
+    double corner[4], low = light_of(middle), high = low, sum = 0;
+    for (int i = 0; i < 4; ++i) {
+        corner[i] = light_of(world_at(world, at[0] + (i & 1 ? texel[0] : -texel[0]), at[1] + (i & 2 ? texel[1] : -texel[1])));
+        low = fmin(low, corner[i]);
+        high = fmax(high, corner[i]);
+        sum += corner[i];
+    }
+    if (high - low < fmax(1.0 / 24.0, high * 0.125))
+        return middle;
+    double across = corner[2] + corner[3] - corner[0] - corner[1], down = corner[0] + corner[2] - corner[1] - corner[3];
+    const double scale = 1.0 / (fmin(fabs(across), fabs(down)) + fmax(sum * 0.25 / 8.0, 1.0 / 128.0));
+    across = fmin(fmax(across * scale, -8.0), 8.0) * texel[0];
+    down = fmin(fmax(down * scale, -8.0), 8.0) * texel[1];
+    const Tone tight = pair_at(world, at, across / 6.0, down / 6.0);
+    const Tone wide = half_way(tight, pair_at(world, at, across * 0.5, down * 0.5));
+    return light_of(wide) < low || light_of(wide) > high ? tight : wide;
+}
+
+/** Counts the pixels of a smoothed picture that lie past the rounding of the formula. */
+static int off_formula(const unsigned char *shown, const unsigned char *world, int *most) {
+    int off = 0;
+    *most = 0;
+    for (int y = BAR_END; y < HEIGHT; ++y)
+        for (int x = 0; x < WIDTH; ++x) {
+            const Tone wanted = smoothed_at(world, x, y);
+            int apart = 0;
+            for (size_t c = 0; c < 3; ++c)
+                apart = larger(apart, abs((int)lround(wanted.c[c] * 255.0) - shown[((size_t)y * WIDTH + (size_t)x) * 3u + c]));
+            *most = larger(*most, apart);
+            off += apart > STEP;
+        }
+    return off;
 }
 
 static int compare(const char *const paths[2]) {
@@ -403,7 +496,18 @@ static int compare(const char *const paths[2]) {
             colours += pixel && memcmp(&pictures[0][pixel], &pictures[0][pixel - 3], 3) != 0;
         }
         const int allowed = scene == WORLD_SMOOTHED ? OFF_SMOOTHED : OFF_MOST;
-        const bool ok = off <= allowed && colours > WIDTH;
+        bool alike = off <= allowed;
+        if (scene == WORLD_SMOOTHED) {
+            static unsigned char world[WORLD_BYTES];
+            for (int i = 0; i < 2; ++i) {
+                int farthest = 0;
+                Test_Check(fread(world, 1, WORLD_BYTES, files[i]) == WORLD_BYTES, "a file holds the world");
+                const int past = off_formula(pictures[i], world, &farthest);
+                (void)printf("  picture %d by the formula of the shader: most %d, %d pixels past %d\n", i + 1, farthest, past, STEP);
+                alike = alike || (i == 1 && past <= OFF_FORMULA);
+            }
+        }
+        const bool ok = alike && colours > WIDTH;
         (void)printf("%-20s %s  most %3d, %d of %d pixels past %d\n", names[scene], ok ? "same" : "DIFFERS", most, off,
                      WIDTH * HEIGHT, STEP);
         failed += !ok;

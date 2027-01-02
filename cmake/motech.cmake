@@ -4,7 +4,7 @@ set(MOTECH_BUILD_PHYSICS ON CACHE BOOL "" FORCE)
 set(MOTECH_BUILD_JOLT OFF CACHE BOOL "" FORCE)
 set(MOTECH_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(MOTECH_GIT_URL "https://github.com/MoAttic/MoTech.git" CACHE STRING "MoTech repository URL")
-set(MOTECH_GIT_TAG "f1cd73d6bb034d558806bea6940a0aafc04a58b6" CACHE STRING "Pinned MoTech commit SHA")
+set(MOTECH_GIT_TAG "9436d297789485fe632a4a766092ac9e42a20f06" CACHE STRING "Pinned MoTech commit SHA")
 
 # The engine profiler: Debug and RelWithDebInfo builds on 64 bit Linux and Android carry it, every other build holds none
 # of it.

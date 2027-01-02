@@ -163,14 +163,14 @@ static void fitted_views(void) {
                    "the bars of a fitted view are cleared by the first pass");
         Test_Check(out.viewport_x == pass.viewport.x && out.viewport_w == pass.viewport.width,
                    "the fitted viewport reaches the device unchanged");
-        Test_Check((float)out.scissor_x <= pass.viewport.x &&
-                       (float)out.scissor_x + (float)out.scissor_w >=
-                           pass.viewport.x + pass.viewport.width - 0.01f,
-                   "the scissor holds the whole fitted width");
-        Test_Check((float)out.scissor_y <= pass.viewport.y &&
-                       (float)out.scissor_y + (float)out.scissor_h >=
-                           pass.viewport.y + pass.viewport.height - 0.01f,
-                   "the scissor holds the whole fitted height");
+        const float right = pass.viewport.x + pass.viewport.width;
+        const float bottom = pass.viewport.y + pass.viewport.height;
+        Test_Check(fabsf((float)out.scissor_x - pass.viewport.x) <= 0.51f &&
+                       fabsf((float)out.scissor_x + (float)out.scissor_w - right) <= 0.51f,
+                   "the scissor ends at the columns nearest to the fitted width");
+        Test_Check(fabsf((float)out.scissor_y - pass.viewport.y) <= 0.51f &&
+                       fabsf((float)out.scissor_y + (float)out.scissor_h - bottom) <= 0.51f,
+                   "the scissor ends at the rows nearest to the fitted height");
     }
 }
 
@@ -207,6 +207,8 @@ static void split_screens(void) {
             }
             if (count == 3)
                 continue; /* one cell of the grid of three views stays empty */
+            /* A target of one pixel holds no pixel for each view, so its views share that one. */
+            const int most = width > 1u ? 1 : count;
             enum { STEPS = 101 };
             for (uint32_t sy = 0; sy <= STEPS; ++sy)
                 for (uint32_t sx = 0; sx <= STEPS; ++sx) {
@@ -215,7 +217,7 @@ static void split_screens(void) {
                     int covered = 0;
                     for (int v = 0; v < count; ++v)
                         covered += holds(&targets[v], x, y) ? 1 : 0;
-                    Test_Check(covered > 0, "split views leave no sampled pixel out");
+                    Test_Check(covered > 0 && covered <= most, "every sampled pixel is in one split view");
                 }
             /* The pixels on both sides of the middle, where neighbouring cells meet. */
             const uint32_t xs[] = {width / 2u > 0u ? width / 2u - 1u : 0u,
@@ -227,7 +229,7 @@ static void split_screens(void) {
                     int covered = 0;
                     for (int v = 0; v < count; ++v)
                         covered += holds(&targets[v], xs[a], ys[b]) ? 1 : 0;
-                    Test_Check(covered > 0, "no seam opens between split views");
+                    Test_Check(covered > 0 && covered <= most, "split views meet with no seam and no shared pixel");
                 }
         }
 }

@@ -345,8 +345,8 @@ static void present_targets_on_every_size(void) {
 static void viewport_cover(void) {
     R_Scissor out = {0};
     R_Viewport v = {.x = 0.5f, .y = 0.5f, .width = 1.0f, .height = 1.0f, .enabled = true};
-    Test_Check(R_ViewportCover(&v, &out) && out.x == 0 && out.width == 2 && out.height == 2,
-               "edges round outward");
+    Test_Check(R_ViewportCover(&v, &out) && out.x == 0 && out.width == 1 && out.height == 1,
+               "a view one pixel wide and tall covers one pixel");
     Test_Check(!R_ViewportCover(NULL, &out) && !R_ViewportCover(&v, NULL), "NULL");
     for (size_t b = 0; b < BAD_COUNT; ++b) {
         R_Viewport poisoned = v;

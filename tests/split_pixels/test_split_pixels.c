@@ -3,6 +3,7 @@
  * reference sizes of the game with both layouts, every placement of a short last row and with safe margins. The views are
  * then placed on targets of even, odd, tall and huge size as the camera and the HUD place them. Neighbours must meet with no
  * pixel between them and none in both, at the size of the frame and at the size the world is scaled to. */
+#include "qcommon/com_seat.h"
 #include "qcommon/com_split.h"
 #include "renderer/r_present.h"
 #include "test_check.h"

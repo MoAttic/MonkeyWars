@@ -137,10 +137,11 @@ static R_Viewport split(const Scene *s, uint32_t player) {
     return (R_Viewport){x, y, w, h, 0.0f, 1.0f, true};
 }
 
-/* The panels cover the whole target, but for the empty quarter of three players. */
+/* The panels, with the empty quarter of three players, cover each pixel of the target once. */
 static void check_split(const Scene *s) {
+    const uint32_t panels = s->players == 3 ? 4 : s->players;
     uint64_t covered = 0;
-    for (uint32_t i = 0; i < s->players; ++i) {
+    for (uint32_t i = 0; i < panels; ++i) {
         R_Scissor cover;
         const R_Viewport view = split(s, i);
         Test_Check(R_ViewportCover(&view, &cover), "a panel has a cover");
@@ -150,8 +151,7 @@ static void check_split(const Scene *s) {
         covered += (uint64_t)cover.width * cover.height;
     }
     const uint64_t whole = (uint64_t)s->at.width * s->at.height;
-    Test_Check(s->players == 3 ? covered >= whole / 4 * 3 : covered >= whole,
-               "rounding outward leaves no pixel of a panel out");
+    Test_Check(covered == whole, "the panels hold as many pixels as the target");
 }
 
 /* What every view of a frame draws with. */

@@ -1,5 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "renderer/r_present.h"
+
+#include "motech/viewport.h"
+
 #include <math.h>
 #include <string.h>
 
@@ -9,54 +12,17 @@ static int64_t clamp_edge(int64_t edge, uint32_t limit) {
     return edge > (int64_t)limit ? (int64_t)limit : edge;
 }
 
-/* True for a viewport that is on and has a finite place and an area. */
-static bool viewport_covers(const R_Viewport *viewport) {
-    if (!viewport->enabled || !isfinite(viewport->x) || !isfinite(viewport->y))
-        return false;
-    if (!isfinite(viewport->width) || !isfinite(viewport->height))
-        return false;
-    return viewport->width > 0.0f && viewport->height > 0.0f;
-}
-
-/* The steps of a pixel that a GPU places a vertex on. An edge is read on them, so two views whose shared edge differs by the
- * rounding of a float still share it. */
-static const double EDGE_STEPS = 256.0;
-
-/* The pixels of a view along one axis, from the first up to the one past the last. */
-typedef struct PixelSpan {
-    double from, to;
-} PixelSpan;
-
-/* The first pixel whose centre does not lie before an edge. */
-static double pixel_at_edge(double edge) {
-    return ceil(floor(edge * EDGE_STEPS + 0.5) / EDGE_STEPS - 0.5);
-}
-
-/* Finds the pixels whose centre lies in a length. A length that holds none takes the pixel it starts in. False when it touches
- * no pixel, as one too small to move its start, or leaves the range of a scissor. */
-static bool cover_axis(float start, float length, PixelSpan *out) {
-    const double low = (double)start, high = low + (double)length;
-    const double touched = floor(low);
-    if (!(ceil(high) > touched))
-        return false;
-    PixelSpan span = {.from = pixel_at_edge(low), .to = pixel_at_edge(high)};
-    if (!(span.to > span.from))
-        span = (PixelSpan){.from = touched, .to = touched + 1.0};
-    const bool placed = span.from >= (double)INT32_MIN && span.to <= (double)INT32_MAX;
-    *out = span;
-    return placed && span.to - span.from <= (double)INT32_MAX;
-}
-
 bool R_ViewportCover(const R_Viewport *viewport, R_Scissor *out) {
-    if (!viewport || !out || !viewport_covers(viewport))
+    if (!viewport || !out || !viewport->enabled)
         return false;
-    PixelSpan across, down;
-    if (!cover_axis(viewport->x, viewport->width, &across) || !cover_axis(viewport->y, viewport->height, &down))
+    const MoTechViewportRect view = {viewport->x, viewport->y, viewport->width, viewport->height};
+    MoTechViewportPixels pixels;
+    if (motech_viewport_cover(view, &pixels) != MOTECH_OK)
         return false;
-    *out = (R_Scissor){.x = (int32_t)across.from,
-                       .y = (int32_t)down.from,
-                       .width = (uint32_t)(across.to - across.from),
-                       .height = (uint32_t)(down.to - down.from),
+    *out = (R_Scissor){.x = pixels.px_x,
+                       .y = pixels.px_y,
+                       .width = (uint32_t)pixels.px_w,
+                       .height = (uint32_t)pixels.px_h,
                        .enabled = true};
     return true;
 }

@@ -15,6 +15,7 @@
 
 #include "soft/soft_pool.h"
 #include "tiny/tiny_bench.h"
+#include "tiny_host.h"
 
 /** The options of the program. */
 typedef struct Options {
@@ -132,9 +133,9 @@ int main(int argc, char **argv) {
             return EXIT_FAILURE;
         memcpy(path, options.picture, strlen(options.picture) + 1u);
     }
-    const TinyHost host = Tiny_HostReal();
-    const TinySink sink = {write_picture, path};
-    TinyResult result;
+    const MoTechTinyHost host = motech_tiny_host_real();
+    const MoTechTinySink sink = {write_picture, path};
+    MoTechTinyResult result;
     if (!Tiny_Bench(&options.run, &host, options.picture != nullptr ? &sink : nullptr, &result)) {
         (void)fprintf(stderr, "monkeywars_tiny_bench: the run failed\n");
         return EXIT_FAILURE;

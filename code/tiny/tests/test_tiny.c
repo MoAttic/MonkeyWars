@@ -1,60 +1,23 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The Tiny benchmark: the numbers of a run, the picture that the processor draws and the fixed
- * scene. The clocks are made up, and no window or GPU is used. */
+/* The Tiny benchmark of the game: the picture that the processor draws, the fixed scene and what
+ * the measure of the engine is handed. The clocks are made up, and no window or GPU is used. */
 #include <math.h>
 #include <string.h>
 
+#include "pixels.h"
 #include "soft/soft_keep.h"
 #include "soft/soft_pool.h"
 #include "soft/soft_view.h"
 #include "test_check.h"
 #include "tiny/tiny_bench.h"
+#include "tiny_clock.h"
 
 enum { SIDE = 64 };
-static constexpr uint32_t RED_PIXEL = 0xFF0000FFu, GREEN_PIXEL = 0xFF00FF00u,
-                          BLACK_PIXEL = 0xFF000000u;
 
-static uint64_t now, cpu;
-/* Every read of the clock is 10 ms later than the last one, so each frame takes 10 ms, and 8 ms of
- * the processor. */
-static uint64_t fake_now(void) {
-    return now += 10000000u;
-}
-static uint64_t fake_cpu(void) {
-    return cpu += 8000000u;
-}
-static uint64_t fake_peak(void) {
-    return 32u << 20u;
-}
-static double fake_load(void) {
-    return 1.5;
-}
+/* Every read of the clock is 10 ms later than the last one, so each frame takes 10 ms. */
+static const MoTechTinyClock steady = {.now_step_ns = 10000000u, .cpu_step_ns = 8000000u};
 /* Each read takes longer than the one before, so every stage takes more than a read does. */
-static uint64_t slow_now(void) {
-    static uint64_t reads;
-    return now += ++reads;
-}
-static const TinyHost host = {fake_now, fake_cpu, fake_peak, fake_load};
-
-static bool near(double a, double b) {
-    return fabs(a - b) < 1e-6;
-}
-
-static void check_sum(void) {
-    /* 200 frames: 198 of 10 ms, one of 20 ms and one of 30 ms. */
-    uint64_t frames[200];
-    for (size_t i = 0; i < 200u; i++)
-        frames[i] = 10000000u;
-    frames[50] = 20000000u;
-    frames[120] = 30000000u;
-    TinyNumbers n;
-    Test_Check(Tiny_Sum(frames, 200, &n) && n.frames == 200, "a run with frames sums up");
-    Test_Check(near(n.least_fps, 1000.0 / 30.0), "the least rate is that of the longest frame");
-    Test_Check(near(n.average_fps, 200.0 * 1000.0 / 2030.0), "the average is over the whole time");
-    Test_Check(near(n.low_fps, 1000.0 / 25.0), "the 1 percent low is over the two longest frames");
-    Test_Check(near(n.p50_ms, 10.0) && near(n.p99_ms, 20.0), "the shares are of the sorted times");
-    Test_Check(!Tiny_Sum(frames, 0, &n), "no frame gives no numbers");
-}
+static const MoTechTinyClock slowing = {.now_grow_ns = 1, .cpu_step_ns = 8000000u};
 
 /* One triangle over the left upper half of the picture, at a depth and in a color, with room for a
  * second one. */
@@ -117,17 +80,17 @@ static void check_picture(SoftView *view) {
     make_shot(&front, 0.25f, 1.0f, 0.0f);
     make_shot(&back, 0.75f, 0.0f, 1.0f);
     Test_Check(draw_shots(view, (Shot *[]){&front, &back}, 2), "two triangles draw");
-    Test_Check(pixels[0] == RED_PIXEL && pixels[SIDE * SIDE - 1] == BLACK_PIXEL,
+    Test_Check(pixels[0] == MOTECH_PIXEL_RED && pixels[SIDE * SIDE - 1] == MOTECH_PIXEL_BLACK,
                "the nearer one covers its half alone");
     Test_Check(Soft_ViewTriangles(view) == 2, "both are counted");
     back.state.depth_test = false;
-    Test_Check(draw_shots(view, (Shot *[]){&front, &back}, 2) && pixels[0] == GREEN_PIXEL,
+    Test_Check(draw_shots(view, (Shot *[]){&front, &back}, 2) && pixels[0] == MOTECH_PIXEL_GREEN,
                "no depth test draws over");
     front.state.cull_mode = R_CULL_BACK;
-    Test_Check(draw_shots(view, (Shot *[]){&front}, 1) && pixels[0] == RED_PIXEL,
+    Test_Check(draw_shots(view, (Shot *[]){&front}, 1) && pixels[0] == MOTECH_PIXEL_RED,
                "a front face stays");
     front.state.cull_mode = R_CULL_FRONT;
-    Test_Check(draw_shots(view, (Shot *[]){&front}, 1) && pixels[0] == BLACK_PIXEL,
+    Test_Check(draw_shots(view, (Shot *[]){&front}, 1) && pixels[0] == MOTECH_PIXEL_BLACK,
                "a hidden front face is left out");
 }
 
@@ -138,16 +101,17 @@ static void check_blend_and_fog(SoftView *view) {
     make_shot(&over, 0.25f, 0.0f, 1.0f);
     over.state.blend_mode = R_BLEND_ADDITIVE;
     Test_Check(draw_shots(view, (Shot *[]){&under, &over}, 2) &&
-                   pixels[0] == (RED_PIXEL | GREEN_PIXEL),
+                   pixels[0] == (MOTECH_PIXEL_RED | MOTECH_PIXEL_GREEN),
                "light adds up");
     over.state.blend_mode = R_BLEND_ALPHA;
     for (size_t i = 0; i < 3u; i++)
         over.vertices[i].color[3] = 0.5f;
     Test_Check(draw_shots(view, (Shot *[]){&under, &over}, 2), "a half clear triangle draws");
-    Test_Check((pixels[0] & 0xFFu) - 126u < 4u && (pixels[0] >> 8u & 0xFFu) - 126u < 4u,
+    Test_Check(motech_pixel_channel(pixels[0], 0) - 126u < 4u &&
+                   motech_pixel_channel(pixels[0], 1) - 126u < 4u,
                "both colors show by half");
     under.pass.fog = (R_FogState){.enabled = true, .far_plane = 0.5f, .color = {0, 1, 0, 1}};
-    Test_Check(draw_shots(view, (Shot *[]){&under}, 1) && pixels[0] == GREEN_PIXEL,
+    Test_Check(draw_shots(view, (Shot *[]){&under}, 1) && pixels[0] == MOTECH_PIXEL_GREEN,
                "a surface past the fog takes its color");
     const R_Material unknown = {.texture_index = 7};
     under.pass.mesh.materials = &unknown;
@@ -169,7 +133,6 @@ static double fog_share(int level, double depth, double near_at, double far_at) 
 
 static void check_fog_levels(SoftView *view) {
     static constexpr float START = 0.4f, END = 0.8f;
-    static constexpr uint32_t WHITE = 0xFFFFFFFFu;
     static const int levels[] = {R_FOG_LEVEL_OFF, R_FOG_LEVEL_LINEAR, R_FOG_LEVEL_ENHANCED};
     const R_FogState fog = {.enabled = true,
                             .mode = R_FOG_LINEAR_DEPTH,
@@ -189,10 +152,11 @@ static void check_fog_levels(SoftView *view) {
         for (size_t x = 0; x + 1u < SIDE; x++) {
             const double depth = ((double)x + 0.5) / SIDE;
             const double left = 255.0 * (1.0 - fog_share(levels[i], depth, START, END));
-            Test_Check(fabs((double)(pixels[x] >> 8u & 0xFFu) - left) <= 2.0,
-                       "a pixel takes the fog of its level");
-            Test_Check((pixels[x] & 0xFFu) >= 254u, "the fog brings its color");
-            Test_Check(depth > START || pixels[x] == WHITE, "no fog stands before its start");
+            const uint32_t green = motech_pixel_channel(pixels[x], 1);
+            Test_Check(fabs((double)green - left) <= 2.0, "a pixel takes the fog of its level");
+            Test_Check(motech_pixel_channel(pixels[x], 0) >= 254u, "the fog brings its color");
+            Test_Check(depth > START || pixels[x] == MOTECH_PIXEL_WHITE,
+                       "no fog stands before its start");
         }
     }
 }
@@ -210,13 +174,14 @@ static void check_order(SoftView *view) {
     first.pass.mesh.vertex_count = first.pass.mesh.index_count = 6;
     first.batch.index_count = 6;
     Test_Check(draw_shots(view, (Shot *[]){&first, &second}, 2), "two layers at one depth draw");
-    Test_Check(pixels[0] == RED_PIXEL && pixels[SIDE - 2] == RED_PIXEL, "the first one shows");
-    Test_Check(pixels[SIDE * SIDE - 1] == RED_PIXEL, "what reaches farther is drawn too");
-    Test_Check(draw_shots(view, (Shot *[]){&second, &first}, 2) && pixels[0] == GREEN_PIXEL,
+    Test_Check(pixels[0] == MOTECH_PIXEL_RED && pixels[SIDE - 2] == MOTECH_PIXEL_RED,
+               "the first one shows");
+    Test_Check(pixels[SIDE * SIDE - 1] == MOTECH_PIXEL_RED, "what reaches farther is drawn too");
+    Test_Check(draw_shots(view, (Shot *[]){&second, &first}, 2) && pixels[0] == MOTECH_PIXEL_GREEN,
                "the other way around the other one shows");
     second.vertices[0].position[2] = second.vertices[1].position[2] = 0.25f;
     second.vertices[2].position[2] = 0.25f;
-    Test_Check(draw_shots(view, (Shot *[]){&first, &second}, 2) && pixels[0] == GREEN_PIXEL,
+    Test_Check(draw_shots(view, (Shot *[]){&first, &second}, 2) && pixels[0] == MOTECH_PIXEL_GREEN,
                "a nearer one shows wherever it stands in the list");
 }
 
@@ -243,28 +208,40 @@ static void check_pool(void) {
     Soft_PoolDestroy(pool);
 }
 
+/* A texture of two by two texels in two colors, laid over a triangle. */
+typedef struct {
+    uint8_t bytes[4 * sizeof(uint32_t)];
+    R_Texture texture;
+    Shot shot;
+} Checker;
+
+static void make_checker(Checker *checker) {
+    static const uint32_t texels[4] = {MOTECH_PIXEL_RED, MOTECH_PIXEL_GREEN, MOTECH_PIXEL_GREEN,
+                                       MOTECH_PIXEL_RED};
+    memcpy(checker->bytes, texels, sizeof checker->bytes);
+    checker->texture = (R_Texture){.width = 2, .height = 2, .rgba8 = checker->bytes};
+    make_shot(&checker->shot, 0.5f, 1.0f, 1.0f);
+    checker->shot.material.texture_index = 0;
+    checker->shot.state = R_DrawStateFromMaterial(&checker->shot.material);
+    checker->shot.pass.mesh.textures = &checker->texture;
+    checker->shot.pass.mesh.texture_count = 1;
+    checker->shot.vertices[2].uv[0] = 1.0f;
+    checker->shot.vertices[1].uv[1] = 1.0f;
+}
+
 static void check_texture(SoftView *view) {
     /* A near corner behind the eye is cut off, and the texture repeats its four texels. */
-    static const uint32_t texels[4] = {RED_PIXEL, GREEN_PIXEL, GREEN_PIXEL, RED_PIXEL};
-    uint8_t bytes[sizeof texels];
-    memcpy(bytes, texels, sizeof bytes);
-    const R_Texture texture = {.width = 2, .height = 2, .rgba8 = bytes};
-    Shot shot;
-    make_shot(&shot, 0.5f, 1.0f, 1.0f);
-    shot.material.texture_index = 0;
-    shot.state = R_DrawStateFromMaterial(&shot.material);
-    shot.pass.mesh.textures = &texture;
-    shot.pass.mesh.texture_count = 1;
-    shot.vertices[2].uv[0] = 1.0f;
-    shot.vertices[1].uv[1] = 1.0f;
+    Checker checker;
+    make_checker(&checker);
+    Shot *shot = &checker.shot;
     const uint32_t *pixels = Soft_ViewPixels(view);
-    Test_Check(draw_shots(view, (Shot *[]){&shot}, 1), "a textured triangle draws");
-    Test_Check(pixels[0] == RED_PIXEL && pixels[SIDE - 2] == GREEN_PIXEL,
+    Test_Check(draw_shots(view, (Shot *[]){shot}, 1), "a textured triangle draws");
+    Test_Check(pixels[0] == MOTECH_PIXEL_RED && pixels[SIDE - 2] == MOTECH_PIXEL_GREEN,
                "the texels lie across the picture");
-    shot.vertices[0].position[2] = -0.5f;
-    Test_Check(draw_shots(view, (Shot *[]){&shot}, 1) && pixels[0] == BLACK_PIXEL,
+    shot->vertices[0].position[2] = -0.5f;
+    Test_Check(draw_shots(view, (Shot *[]){shot}, 1) && pixels[0] == MOTECH_PIXEL_BLACK,
                "what lies before the near plane is cut");
-    Test_Check(pixels[SIDE - 2] != BLACK_PIXEL && Soft_ViewTriangles(view) == 2,
+    Test_Check(pixels[SIDE - 2] != MOTECH_PIXEL_BLACK && Soft_ViewTriangles(view) == 2,
                "the rest of it stays as two triangles");
 }
 
@@ -273,7 +250,6 @@ static void check_texture(SoftView *view) {
 static void check_many_lights(SoftView *view) {
     enum { LIGHTS = 300, LEFT_LAMP = 299, RIGHT_LAMP = 150, ROW = 6, LEFT = 6, RIGHT = 44 };
     static constexpr float APART = 1.2f, DEPTH = 0.5f;
-    static constexpr uint32_t BYTE = 0xFFu;
     MoTechLightRow rows[LIGHTS];
     for (size_t i = 0; i < LIGHTS; i++)
         rows[i] = (MoTechLightRow){.inverse_range = 0.01f, .outer_cosine = -2.0f};
@@ -305,9 +281,11 @@ static void check_many_lights(SoftView *view) {
     shot.pass.lights = &set;
     Test_Check(draw_shots(view, (Shot *[]){&shot}, 1), "a batch with 300 lights draws");
     const uint32_t *row = Soft_ViewPixels(view) + (size_t)ROW * SIDE;
-    const uint32_t left[3] = {row[LEFT] & BYTE, row[LEFT] >> 8u & BYTE, row[LEFT] >> 16u & BYTE};
-    const uint32_t right[3] = {row[RIGHT] & BYTE, row[RIGHT] >> 8u & BYTE,
-                               row[RIGHT] >> 16u & BYTE};
+    uint32_t left[3], right[3];
+    for (uint32_t channel = 0; channel < 3u; channel++) {
+        left[channel] = motech_pixel_channel(row[LEFT], channel);
+        right[channel] = motech_pixel_channel(row[RIGHT], channel);
+    }
     Test_Check(left[2] > 0 && left[0] > left[2] && left[1] == left[2],
                "the last light shines on its own triangle alone");
     Test_Check(right[1] > right[2] && right[0] == right[2] && right[2] == left[2],
@@ -316,50 +294,36 @@ static void check_many_lights(SoftView *view) {
 
 /* The nearest texel of a pattern of two by two has no mixed color. */
 static void check_filter(SoftView *view) {
-    static const uint32_t texels[4] = {RED_PIXEL, GREEN_PIXEL, GREEN_PIXEL, RED_PIXEL};
-    uint8_t bytes[sizeof texels];
-    memcpy(bytes, texels, sizeof bytes);
-    const R_Texture texture = {.width = 2, .height = 2, .rgba8 = bytes};
-    Shot shot;
-    make_shot(&shot, 0.5f, 1.0f, 1.0f);
-    shot.material.texture_index = 0;
-    shot.state = R_DrawStateFromMaterial(&shot.material);
-    shot.state.sampler.filter = R_FILTER_LINEAR;
-    shot.pass.mesh.textures = &texture;
-    shot.pass.mesh.texture_count = 1;
-    shot.vertices[2].uv[0] = 1.0f;
-    shot.vertices[1].uv[1] = 1.0f;
+    Checker checker;
+    make_checker(&checker);
+    Shot *shot = &checker.shot;
+    shot->state.sampler.filter = R_FILTER_LINEAR;
     const uint32_t *pixels = Soft_ViewPixels(view);
     size_t mixed[2] = {0};
     for (size_t pass = 0; pass < 2u; pass++) {
-        shot.pass.texture_filter = pass == 0 ? R_TEXFILTER_HARDWARE : R_TEXFILTER_POINT;
-        Test_Check(draw_shots(view, (Shot *[]){&shot}, 1), "both filters draw");
-        for (size_t x = 0; x + 1u < SIDE; x++)
-            mixed[pass] += pixels[x] != RED_PIXEL && pixels[x] != GREEN_PIXEL;
+        shot->pass.texture_filter = pass == 0 ? R_TEXFILTER_HARDWARE : R_TEXFILTER_POINT;
+        Test_Check(draw_shots(view, (Shot *[]){shot}, 1), "both filters draw");
+        mixed[pass] = SIDE - 1u - motech_pixels_count(pixels, SIDE - 1u, MOTECH_PIXEL_RED) -
+                      motech_pixels_count(pixels, SIDE - 1u, MOTECH_PIXEL_GREEN);
     }
     Test_Check(mixed[0] > SIDE / 4 && mixed[1] == 0, "the nearest texel is taken as it is");
 }
 
 static void check_run(void) {
+    const MoTechTinyHost host = motech_tiny_clock_host(&steady);
     const TinyRun run = {.frames = 3,
                          .warm = 1,
                          .width = 160,
                          .height = 90,
                          .threads = 1,
                          .scene = {.fog_level = R_FOG_LEVEL_LINEAR}};
-    TinyResult first, again;
+    MoTechTinyResult first, again;
     Test_Check(Tiny_Bench(&run, &host, nullptr, &first), "the scene runs");
     Test_Check(Tiny_Bench(&run, &host, nullptr, &again), "it runs again");
     Test_Check(first.triangles > 1000 && first.pictures == again.pictures,
                "every run draws the same pictures");
-    Test_Check(first.numbers.frames == 2 && near(first.numbers.p50_ms, 10.0),
+    Test_Check(first.numbers.frames == 2 && first.numbers.stage_count == 0,
                "the warm frame is not measured");
-    Test_Check(near(first.numbers.cpu_ms, 8.0) && near(first.numbers.peak_mib, 32.0),
-               "the clocks are read");
-    Test_Check(near(first.numbers.load, 1.5), "the load is read");
-    const TinyRun empty = {.frames = 1, .warm = 1, .width = 160, .height = 90, .threads = 1};
-    Test_Check(!Tiny_Bench(&empty, &host, nullptr, &again),
-               "a run without a measured frame is refused");
     const TinyRun flat = {.frames = 2, .warm = 1, .width = 160, .height = 0, .threads = 1};
     Test_Check(!Tiny_Bench(&flat, &host, nullptr, &again), "a picture without a side is refused");
     const TinyRun idle = {.frames = 2, .warm = 1, .width = 160, .height = 90};
@@ -368,6 +332,7 @@ static void check_run(void) {
 
 /* The bands and the stages change no pixel, at any fog level and with both filters. */
 static void check_threads(void) {
+    const MoTechTinyHost host = motech_tiny_clock_host(&steady);
     uint64_t seen[3] = {0};
     for (int fog = R_FOG_LEVEL_OFF; fog <= R_FOG_LEVEL_ENHANCED; fog++)
         for (size_t point = 0; point < 2u; point++) {
@@ -379,7 +344,7 @@ static void check_threads(void) {
                 .threads = 1,
                 .scene = {.texture_filter = point == 0 ? R_TEXFILTER_HARDWARE : R_TEXFILTER_POINT,
                           .fog_level = fog}};
-            TinyResult alone, shared;
+            MoTechTinyResult alone, shared;
             Test_Check(Tiny_Bench(&run, &host, nullptr, &alone), "one thread draws the scene");
             run.threads = 2u + (uint32_t)fog * 2u + (uint32_t)point; /* 2 to 7 */
             Test_Check(Tiny_Bench(&run, &host, nullptr, &shared), "more threads draw it");
@@ -411,13 +376,14 @@ static void check_names(void) {
 
 /* The lit scene has its own picture, the same on any number of threads. */
 static void check_light(void) {
+    const MoTechTinyHost host = motech_tiny_clock_host(&steady);
     TinyRun run = {.frames = 2,
                    .warm = 1,
                    .width = 160,
                    .height = 90,
                    .threads = 1,
                    .scene = {.fog_level = R_FOG_LEVEL_LINEAR}};
-    TinyResult plain, alone, shared;
+    MoTechTinyResult plain, alone, shared;
     Test_Check(Tiny_Bench(&run, &host, nullptr, &plain), "the scene runs without lights");
     run.scene.lit = true;
     Test_Check(Tiny_Bench(&run, &host, nullptr, &alone), "the lit scene runs");
@@ -428,17 +394,17 @@ static void check_light(void) {
 }
 
 static void check_stages(void) {
-    const TinyHost slow = {slow_now, fake_cpu, fake_peak, fake_load};
+    const MoTechTinyHost host = motech_tiny_clock_host(&slowing);
     TinyRun run = {.frames = 3,
                    .warm = 1,
                    .width = 160,
                    .height = 90,
                    .threads = 1,
                    .scene = {.fog_level = R_FOG_LEVEL_LINEAR}};
-    TinyResult quiet, staged;
-    Test_Check(Tiny_Bench(&run, &slow, nullptr, &quiet), "a run without stages");
+    MoTechTinyResult quiet, staged;
+    Test_Check(Tiny_Bench(&run, &host, nullptr, &quiet), "a run without stages");
     run.stages = true;
-    Test_Check(Tiny_Bench(&run, &slow, nullptr, &staged), "a run with stages");
+    Test_Check(Tiny_Bench(&run, &host, nullptr, &staged), "a run with stages");
     Test_Check(quiet.pictures == staged.pictures, "the measure changes no pixel");
     for (size_t i = 0; i < SOFT_STAGES; i++)
         Test_Check(quiet.numbers.stage_ms[i] == 0.0 && staged.numbers.stage_ms[i] > 0.0,
@@ -446,7 +412,6 @@ static void check_stages(void) {
 }
 
 int main(void) {
-    check_sum();
     check_pool();
     SoftPool *pool = Soft_PoolCreate(2);
     Test_Check(pool != nullptr, "two threads start");

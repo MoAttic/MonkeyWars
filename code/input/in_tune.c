@@ -86,19 +86,19 @@ static int cell_seat(int seat, int row)
 
 /**
  * Registers one cvar of the table.
- * @param registry The cvar registry of the engine.
- * @param slot The seat cell the cvar fills.
+ * @param registry The cvar registry.
+ * @param held Receives the cvar.
  * @param row An IN_Tune value.
  * @param name The cvar name.
  * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the registry refuses it.
  */
-static int register_row(MoTechCvarRegistry *registry, int slot, int row, const char *name)
+static int register_row(MoTechCvarRegistry *registry, const MoTechCvar **held, int row, const char *name)
 {
     char initial[16];
-    cvars[slot][row] = Com_Format(initial, sizeof initial, "%d", rows[row].initial)
-                           ? motech_cvar_register(registry, name, initial, MOTECH_CVAR_ARCHIVE)
-                           : nullptr;
-    if (!cvars[slot][row]) {
+    *held = Com_Format(initial, sizeof initial, "%d", rows[row].initial)
+                ? motech_cvar_register(registry, name, initial, MOTECH_CVAR_ARCHIVE)
+                : nullptr;
+    if (!*held) {
         IN_Log(MOTECH_LOG_ERROR, "the cvar %s is refused", name);
         return MOTECH_ERR_CONTRACT;
     }
@@ -106,26 +106,51 @@ static int register_row(MoTechCvarRegistry *registry, int slot, int row, const c
 }
 
 /**
- * Registers every tuning cvar on the registry, the table of every seat included. Runs after config.cfg was read: when the
- * migration marker is still 0, a global gamepad cvar the old config holds is copied once into the table of every seat
- * and the marker becomes 1.
- * @param registry The cvar registry of the engine.
+ * Registers every row, each seat included, and writes the seat names.
+ * @param registry The cvar registry.
+ * @param held Receives the cvar of every cell.
  * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the registry refuses a row.
  */
-int IN_TuneRegister(MoTechCvarRegistry *registry)
+static int register_rows(MoTechCvarRegistry *registry, const MoTechCvar *held[IN_PLAYERS][IN_TUNE_COUNT])
 {
     for (int row = 0; row < IN_TUNE_LOOK_SENSITIVITY; ++row)
-        if (register_row(registry, 0, row, rows[row].name) != MOTECH_OK)
+        if (register_row(registry, &held[0][row], row, rows[row].name) != MOTECH_OK)
             return MOTECH_ERR_CONTRACT;
     for (int row = IN_TUNE_LOOK_SENSITIVITY; row < IN_TUNE_COUNT; ++row) {
         for (int seat = 0; seat < IN_PLAYERS; ++seat) {
             if (!Com_Format(seat_names[seat][row], SEAT_NAME_BYTES, "in_pad%d%c%s", seat + 1,
                             toupper((unsigned char)rows[row].name[3]), rows[row].name + 4))
                 return MOTECH_ERR_CONTRACT;
-            if (register_row(registry, seat, row, seat_names[seat][row]) != MOTECH_OK)
+            if (register_row(registry, &held[seat][row], row, seat_names[seat][row]) != MOTECH_OK)
                 return MOTECH_ERR_CONTRACT;
         }
     }
+    return MOTECH_OK;
+}
+
+/**
+ * Names every tuning cvar on a registry and neither reads them nor migrates, so the run line can set one before
+ * config.cfg is read and before IN_TuneRegister.
+ * @param registry The cvar registry.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the registry refuses a row.
+ */
+int IN_TuneDeclare(MoTechCvarRegistry *registry)
+{
+    const MoTechCvar *unused[IN_PLAYERS][IN_TUNE_COUNT] = {0};
+    return register_rows(registry, unused);
+}
+
+/**
+ * Registers every tuning cvar on the registry, the table of every seat included, and binds the rows IN_TuneGet reads. Runs
+ * after config.cfg was read: when the migration marker is still 0, a global gamepad cvar the old config holds is copied
+ * once into the table of every seat and the marker becomes 1.
+ * @param registry The cvar registry of the engine.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the registry refuses a row.
+ */
+int IN_TuneRegister(MoTechCvarRegistry *registry)
+{
+    if (register_rows(registry, cvars) != MOTECH_OK)
+        return MOTECH_ERR_CONTRACT;
     const MoTechCvar *marker = motech_cvar_register(registry, MIGRATED_CVAR, "0", MOTECH_CVAR_ARCHIVE);
     if (!marker) {
         IN_Log(MOTECH_LOG_ERROR, "the cvar %s is refused", MIGRATED_CVAR);

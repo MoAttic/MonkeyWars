@@ -81,6 +81,7 @@
 #include "input/in_plugin.h"
 #include "input/in_runner.h"
 #include "input/in_script.h"
+#include "input/in_tune.h"
 #include "moa_example_mods.h"
 #include "motech/config.h"
 #include "motech/engine.h"
@@ -174,7 +175,7 @@ static SysLivePlatform live_platform;
 
 /**
  * Registers every cvar the game names before config.cfg, default.cfg or a +set line is read: the options table, the
- * launch pair and the update check pair.
+ * launch pair, the update check pair and the input tuning rows.
  *
  * @param registry Registry owned by the engine.
  * @return True when every cvar registered.
@@ -184,6 +185,10 @@ static bool register_all_cvars(MoTechCvarRegistry *registry) {
         return false;
     if (!Update_Register(registry)) {
         (void)fprintf(stderr, "cvars: cannot register the update check cvars\n");
+        return false;
+    }
+    if (IN_TuneDeclare(registry) != MOTECH_OK) {
+        (void)fprintf(stderr, "cvars: cannot register the input tuning cvars\n");
         return false;
     }
     return true;
@@ -3081,6 +3086,9 @@ static int engine_settings(const SysOptions *options, Com_ThreadingSettings *thr
         Com_Text(config_path, sizeof config_path, "%s/%s", config_dir, SYS_CONFIG_FILE);
         Sys_CrashFatal("corrupt settings", config_path, motech_status_name(config_status));
     }
+    /* The one time copy of old gamepad values comes before the run line, so a +set wins over it. */
+    if (IN_TuneRegister(motech_engine_cvars(engine)) != MOTECH_OK)
+        return EXIT_RUNTIME;
     if (!Sys_OptionsSet(engine, options, error, sizeof error)) {
         (void)fprintf(stderr, "%s\n", error);
         return EXIT_USAGE;

@@ -64,6 +64,14 @@ typedef enum IN_ConfirmButton {
 } IN_ConfirmButton;
 
 /**
+ * Names every tuning cvar on the registry, the table of every seat included, without reading or migrating any. The run
+ * line is checked against these names before IN_TuneRegister runs.
+ * @param registry The cvar registry.
+ * @return MOTECH_OK, or MOTECH_ERR_CONTRACT when the registry refuses a row.
+ */
+int IN_TuneDeclare(MoTechCvarRegistry *registry);
+
+/**
  * Registers every tuning cvar on the registry, the table of every seat included. Runs after config.cfg was read: when the
  * migration marker is still 0, a global gamepad cvar the old config holds is copied once into the table of every seat
  * and the marker becomes 1.

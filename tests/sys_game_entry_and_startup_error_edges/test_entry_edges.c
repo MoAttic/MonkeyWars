@@ -480,6 +480,13 @@ static void command_line(void) {
     Test_Check(config && fread(kept, 1, sizeof kept - 1, config) > 0, "config.cfg reads");
     Test_Close(config);
     Test_Check(!strcmp(kept, "seta r_fpsUnlock \"0\"\n"), "a refused run line leaves config.cfg");
+    /* Every seat's tuning row is known to the run line before the input plugin exists, so the run goes on to the data
+     * check (3) instead of ending at the run line. */
+    expect(ARGS("--user-dir", user, "+set", "in_pad1Vibration", "0", "+set", "in_pad2Vibration", "0", "+set",
+                "in_pad3Vibration", "0", "+set", "in_pad4Vibration", "0", "+set", "in_mouseRaw", "0"),
+           3, "needs your game cartridge data", "the input tuning rows on the run line");
+    expect(ARGS("--user-dir", user, "+set", "in_vibration", "0"), 2, "runline: unknown cvar: in_vibration",
+           "the old global vibration name stays unknown");
     /* The script is named. The run may end at the run line (2) or, as the console reports no status
      * for a file it cannot read, go on to the data check (3). It never succeeds. */
     const int code = run(ARGS("--user-dir", user, "+exec", "missing.cfg"));

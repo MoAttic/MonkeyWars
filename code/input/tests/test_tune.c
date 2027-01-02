@@ -120,6 +120,27 @@ static void migration_runs_once(void)
 }
 
 /**
+ * Checks that a declared table takes a set before IN_TuneRegister, which keeps the value and binds it, and that the old
+ * global names stay unknown.
+ */
+static void declared_rows_take_a_set_before_register(void)
+{
+    MoTechCvarRegistry *registry = motech_cvar_registry_create();
+    TEST_CHECK(registry && IN_TuneDeclare(registry) == MOTECH_OK);
+    for (int seat = 0; seat < IN_PLAYERS; ++seat) {
+        char name[48];
+        Com_Text(name, sizeof name, "in_pad%dVibration", seat + 1);
+        TEST_CHECK(motech_cvar_find(registry, name) && motech_cvar_set(registry, name, "0") == MOTECH_OK);
+    }
+    TEST_CHECK(motech_cvar_find(registry, "in_mouseRaw") != nullptr);
+    TEST_CHECK(!motech_cvar_find(registry, "in_vibration") && !motech_cvar_find(registry, "in_seatTuneMigrated"));
+    TEST_CHECK(IN_TuneRegister(registry) == MOTECH_OK);
+    for (int seat = 0; seat < IN_PLAYERS; ++seat)
+        TEST_CHECK(IN_TunePad(seat).vibration == 0 && IN_TunePad(seat).vibration_strength == 100);
+    motech_cvar_registry_destroy(registry);
+}
+
+/**
  * Checks that a value outside its row is clamped and that rows, seats and outputs that do not exist are refused.
  */
 static void bad_values_are_bounded(void)
@@ -151,6 +172,7 @@ int main(void)
     invert_is_separate();
     raw_row_reaches_sdl();
     migration_runs_once();
+    declared_rows_take_a_set_before_register();
     bad_values_are_bounded();
     puts("in_tune ok");
     return 0;

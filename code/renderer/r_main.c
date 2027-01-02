@@ -2,6 +2,7 @@
 #include "motech/status.h"
 #include "r_draw.h"
 #include "r_public.h"
+#include "motech/fill.h"
 #include <math.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -1168,53 +1169,22 @@ static bool paints_plain(const R_Pass *pass, const R_DrawState *state) {
     return solid && untouched && drawn;
 }
 
-/* Finds the corner of the clip space that a vertex stands in: 1 for the right ones and 2 for the upper ones, added up. False for
- * a vertex short of a corner or outside the depth of the target. */
-static bool clip_corner(const float m[16], const float at[3], uint32_t *corner) {
-    static const float EDGE = 1.0f - 1.0e-4f; /* far less than half a pixel, and a pixel is drawn by its middle */
-    float clip[4];
-    for (size_t row = 0; row < 4; ++row)
-        clip[row] = m[row] * at[0] + m[4 + row] * at[1] + m[8 + row] * at[2] + m[12 + row];
-    const bool cornered = fabsf(clip[0]) >= EDGE && fabsf(clip[1]) >= EDGE;
-    const bool deep = clip[2] >= 0.0f && clip[2] < 1.0f;
-    *corner = (uint32_t)(clip[0] > 0.0f) + 2u * (uint32_t)(clip[1] > 0.0f);
-    return cornered && deep && clip[3] == 1.0f;
-}
-
-static bool same_colour(const float a[4], const float b[4]) {
-    for (size_t part = 0; part < 4; ++part)
-        if (a[part] != b[part])
-            return false;
-    return true;
-}
-
-/* True when two triangles cover a rectangle whose vertices stand in the given corners, each corner once: they share a diagonal,
- * and their third corners lie on its two sides. */
-static bool halves_rectangle(const uint32_t indices[6], const uint32_t corner[4]) {
-    static const uint32_t ALL = 0xF, FALLING = 0x6, RISING = 0x9; /* a bit for each corner */
-    uint32_t first = 0, next = 0;
-    for (size_t i = 0; i < 3; ++i) {
-        first |= 1u << corner[indices[i]];
-        next |= 1u << corner[indices[3 + i]];
-    }
-    const uint32_t shared = first & next;
-    const bool diagonal = shared == FALLING || shared == RISING;
-    return diagonal && (first | next) == ALL;
-}
-
-/* True when a mesh is one rectangle from corner to corner of the clip space in one colour that hides what is behind it. */
-static bool spans_clip(const R_Mesh *mesh, const float projection[16]) {
+/* True when a mesh is one rectangle that gives every pixel of the target one opaque colour. */
+static bool covers_target(const R_Mesh *mesh, const float projection[16], uint32_t width, uint32_t height) {
     const bool held = mesh->vertices && mesh->indices;
-    const bool rectangle = mesh->vertex_count == 4 && mesh->index_count == 6;
+    const bool rectangle = mesh->vertex_count == MOTECH_FILL_CORNERS && mesh->index_count == MOTECH_FILL_INDICES;
     if (!held || !rectangle)
         return false;
-    uint32_t corner[4];
-    for (size_t i = 0; i < 4; ++i) {
-        const R_Vertex *vertex = &mesh->vertices[i];
-        if (!clip_corner(projection, vertex->position, &corner[i]) || !same_colour(vertex->color, mesh->vertices[0].color))
-            return false;
+    MoTechFill fill = {.width = width, .height = height};
+    memcpy(fill.index, mesh->indices, sizeof fill.index);
+    for (size_t i = 0; i < MOTECH_FILL_CORNERS; ++i) {
+        const float *at = mesh->vertices[i].position;
+        memcpy(fill.corner[i].color, mesh->vertices[i].color, sizeof fill.corner[i].color);
+        for (size_t row = 0; row < 4; ++row)
+            fill.corner[i].clip[row] = projection[row] * at[0] + projection[4 + row] * at[1] + projection[8 + row] * at[2] +
+                                       projection[12 + row];
     }
-    return mesh->vertices[0].color[3] >= 1.0f && halves_rectangle(mesh->indices, corner);
+    return motech_fill_covers(&fill);
 }
 
 static bool is_fill(const R_Pass *pass, uint32_t width, uint32_t height) {
@@ -1224,7 +1194,7 @@ static bool is_fill(const R_Pass *pass, uint32_t width, uint32_t height) {
     const R_DrawState state = pass->draw_state_count ? pass->draw_states[batch->draw_state_index]
                                                      : R_DrawStateFromMaterial(&pass->mesh.materials[batch->material_index]);
     const bool placed = viewport_whole(&pass->viewport, width, height) && scissor_whole(&pass->scissor, width, height);
-    return placed && paints_plain(pass, &state) && spans_clip(&pass->mesh, pass->projection.matrix);
+    return placed && paints_plain(pass, &state) && covers_target(&pass->mesh, pass->projection.matrix, width, height);
 }
 
 void R_ListFoldFills(R_CommandList *list, uint32_t width, uint32_t height) {

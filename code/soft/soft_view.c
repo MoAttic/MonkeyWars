@@ -7,7 +7,11 @@
 #include <string.h>
 
 #include "renderer/r_present.h"
+#include "soft/soft_light.h"
 #include "soft/soft_raster.h"
+#include "soft/soft_setup.h"
+#include "soft/soft_shadow.h"
+#include "sys/sys_gpu_body.h"
 
 /* A sheet is drawn in two halves. The first one walks the list once and leaves layers: a clear, or
  * the triangles of a batch on the screen. The second one splits the rows into bands, one for each
@@ -16,9 +20,6 @@
  * which hides the most before it is colored. A list with a world size draws two sheets: the world,
  * and then the full one, whose composite pass reads the world as an image. */
 
-/** The most corners that the cuts at the near and the far plane leave, and the triangles of them.
- */
-enum { CUT_CORNERS = 5, CUT_TRIANGLES = CUT_CORNERS - 2 };
 /** A thread that is done early takes another band, and a band this size stays in its cache. */
 enum { BANDS_A_THREAD = 4, BAND_PIXELS = 32768 };
 /** One triangle out of this many is measured. */
@@ -32,13 +33,6 @@ static constexpr uint32_t OPAQUE_ALPHA = 0xFF000000u;
 static const uint8_t white_texel[] = {BRIGHT, BRIGHT, BRIGHT, BRIGHT};
 static const SoftImage white = {
     .level = {{.texels = white_texel, .width = 1, .height = 1}}, .levels = 1, .masked = true};
-
-/** A vertex after the matrix. */
-typedef struct Point {
-    float clip[4];
-    float uv[2];
-    float color[CHANNELS];
-} Point;
 
 /** One step of a sheet: a clear, or the triangles of a batch. */
 typedef struct Layer {
@@ -82,6 +76,11 @@ struct SoftView {
     uint32_t first_point;
     Triangle *triangles;
     size_t triangle_count, triangle_room;
+    LitTriangle *faces; /* of the lit triangles */
+    size_t face_count, face_room;
+    Lighting *lightings; /* of the lit batches */
+    size_t lighting_count, lighting_room;
+    SoftShadows shadows;
     size_t drawn; /* triangles of all sheets */
     Layer *layers;
     size_t layer_count, layer_room;
@@ -196,6 +195,9 @@ void Soft_ViewDestroy(SoftView *view) {
     free(view->band_timers);
     free(view->points);
     free(view->triangles);
+    free(view->faces);
+    free(view->lightings);
+    Soft_ShadowsFree(&view->shadows);
     free(view->layers);
     free(view);
 }
@@ -328,10 +330,47 @@ static bool is_plain(const Paint *paint) {
     const bool tinted = state->tint_amount != 0.0f || paint->brightness != 1.0f;
     const bool compared = state->alpha_compare != R_ALPHA_COMPARE_NONE &&
                           state->alpha_compare != R_ALPHA_COMPARE_THRESHOLD;
-    if (combined || tinted || compared || paint->soft[0] > 0.0f)
+    if (combined || tinted || compared || paint->soft[0] > 0.0f || paint->lighting != 0)
         return false;
     const bool pictured = !paint->textured || plain_image(paint);
     return state->blend_mode <= R_BLEND_ADDITIVE && pictured && plain_fog(paint);
+}
+
+/** The texels that an edge of a shadow reads. A combiner program reads four on every tier, as the
+ * body of the shader that runs it does. */
+static uint32_t shadow_taps(const Sys_GpuBatchPlan *plan, const R_LightSet *set) {
+    enum { LOW = 1, MEDIUM = 4, HIGH = 9 };
+    const Sys_GpuBody body = Sys_GpuBodyOf(plan, set);
+    if (body == SYS_BODY_LIT_LOW)
+        return LOW;
+    return body == SYS_BODY_LIT_HIGH ? HIGH : MEDIUM;
+}
+
+/** Adds what lights a batch to the list of the sheet. Its images stand in the table of the frame,
+ * counted from 1 but for the two of the bake. */
+static bool add_lighting(SoftView *view, Paint *paint, const R_Pass *pass, const R_Batch *batch,
+                         const Sys_GpuBatchPlan *plan) {
+    Lighting *lightings = grown(view, view->lightings, &view->lighting_room,
+                                view->lighting_count + 1u, sizeof *view->lightings);
+    if (lightings == nullptr)
+        return false;
+    view->lightings = lightings;
+    const R_LightSet *set = pass->lights;
+    Lighting *out = &lightings[view->lighting_count++];
+    *out = (Lighting){.set = set,
+                      .shadow_depth = set->tile_count > 0 ? view->shadows.depth : nullptr,
+                      .shadow_side = set->atlas_side,
+                      .taps = shadow_taps(plan, set)};
+    Sys_GpuMaterialUniforms((float *)&out->block, pass, batch, plan, set, &view->frame->look);
+    paint->lighting = (uint32_t)view->lighting_count;
+    const R_MaterialImages *images = &plan->images;
+    const bool baked = set->linear && pass->baked;
+    const bool mapped = images->normal_map != 0;
+    const bool fades = mapped && images->share > 0.0f;
+    return find_image(view, baked ? set->bake_light : R_TEXTURE_NONE, &out->bake_light) &&
+           find_image(view, baked ? set->bake_visibility : R_TEXTURE_NONE, &out->bake_visibility) &&
+           find_image(view, mapped ? images->normal_map - 1u : R_TEXTURE_NONE, &out->normal) &&
+           find_image(view, fades ? images->next_normal - 1u : R_TEXTURE_NONE, &out->next_normal);
 }
 
 /** Reads the state of a batch. */
@@ -366,6 +405,8 @@ static bool read_state(SoftView *view, Paint *paint, const R_Pass *pass, const R
         return false;
     if (pass->composite)
         paint->image = &view->below;
+    if (pass->lit && !add_lighting(view, paint, pass, batch, &plan))
+        return false;
     paint->plain = is_plain(paint);
     return true;
 }
@@ -385,6 +426,18 @@ static R_VertexRange reached_vertices(const R_Mesh *mesh) {
     return low > high ? (R_VertexRange){0} : (R_VertexRange){low, high - low + 1u};
 }
 
+/** Moves a vertex and its normal into the space of the lights. */
+static void light_point(const R_Pass *pass, const float place[3], const float normal[3],
+                        float out[LIT_VALUES]) {
+    const float *m = pass->model;
+    for (size_t row = 0; row < 3u; row++) {
+        out[AT_WORLD + row] =
+            m[row] * place[0] + m[4u + row] * place[1] + m[8u + row] * place[2] + m[12u + row];
+        out[AT_NORMAL + row] =
+            m[row] * normal[0] + m[4u + row] * normal[1] + m[8u + row] * normal[2];
+    }
+}
+
 /** Moves the vertices of a pass through its matrix. */
 static bool move_points(SoftView *view, const R_Pass *pass) {
     const R_VertexRange reached = reached_vertices(&pass->mesh);
@@ -396,112 +449,19 @@ static bool move_points(SoftView *view, const R_Pass *pass) {
     view->points = points;
     view->first_point = reached.first;
     stage_start(&view->timer, 1);
-    const float *m = pass->projection.matrix;
     for (size_t i = 0; i < count; i++) {
         const R_Vertex *from = &pass->mesh.vertices[reached.first + i];
-        const float *p = from->position;
         Point *to = &view->points[i];
-        for (size_t row = 0; row < 4u; row++)
-            to->clip[row] = m[row] * p[0] + m[4u + row] * p[1] + m[8u + row] * p[2] + m[12u + row];
+        Soft_ToClip(pass->projection.matrix, from->position, to->clip);
         memcpy(to->uv, from->uv, sizeof to->uv);
         memcpy(to->color, from->color, sizeof to->color);
         if (fogged) /* the alpha is the share of the fog, held at each corner */
             to->color[ALPHA] = fminf(fmaxf(to->color[ALPHA], 0.0f), 1.0f);
+        if (pass->lit)
+            light_point(pass, from->position, pass->mesh.normals[reached.first + i], to->lit);
     }
     stage_end(&view->timer, SOFT_STAGE_TRANSFORM);
     return true;
-}
-
-/** True when all corners lie past one side of the view. */
-static bool outside(const Point corner[CORNERS]) {
-    for (size_t axis = 0; axis < 2u; axis++) {
-        size_t low = 0;
-        size_t high = 0;
-        for (size_t i = 0; i < CORNERS; i++) {
-            low += corner[i].clip[axis] < -corner[i].clip[3];
-            high += corner[i].clip[axis] > corner[i].clip[3];
-        }
-        if (low == CORNERS || high == CORNERS)
-            return true;
-    }
-    return false;
-}
-
-/** The point a share of the way from one point to another. */
-static Point between(const Point *a, const Point *b, float share) {
-    Point out;
-    for (size_t i = 0; i < 4u; i++)
-        out.clip[i] = a->clip[i] + (b->clip[i] - a->clip[i]) * share;
-    for (size_t i = 0; i < 2u; i++)
-        out.uv[i] = a->uv[i] + (b->uv[i] - a->uv[i]) * share;
-    for (size_t i = 0; i < CHANNELS; i++)
-        out.color[i] = a->color[i] + (b->color[i] - a->color[i]) * share;
-    return out;
-}
-
-/** How far a point lies inside the near plane, a depth of 0, or the far one, a depth of w. */
-static float inside_by(const Point *point, bool far) {
-    return far ? point->clip[3] - point->clip[2] : point->clip[2];
-}
-
-/** Cuts a surface at the near or the far plane in place. Returns how many corners are left. */
-static size_t cut_plane(Point corner[CUT_CORNERS], size_t corners, bool far) {
-    size_t seen = 0;
-    for (size_t i = 0; i < corners; i++)
-        seen += inside_by(&corner[i], far) >= 0.0f;
-    if (seen == corners)
-        return corners;
-    Point left[CUT_CORNERS];
-    size_t count = 0;
-    for (size_t i = 0; i < corners; i++) {
-        const Point *a = &corner[i];
-        const Point *b = &corner[(i + 1u) % corners];
-        const float from = inside_by(a, far);
-        const float to = inside_by(b, far);
-        if (from >= 0.0f && count < CUT_CORNERS)
-            left[count++] = *a;
-        if ((from >= 0.0f) != (to >= 0.0f) && count < CUT_CORNERS)
-            left[count++] = between(a, b, from / (from - to));
-    }
-    memcpy(corner, left, count * sizeof *corner);
-    return count;
-}
-
-/** Puts a point on the screen. False for one at the eye. */
-static bool to_screen(const Paint *paint, const Point *point, Corner *out) {
-    if (point->clip[3] < LEAST_W)
-        return false;
-    const float inverse = 1.0f / point->clip[3];
-    out->x = paint->view_x + point->clip[0] * inverse * paint->half_width;
-    out->y = paint->view_y - point->clip[1] * inverse * paint->half_height;
-    out->value[AT_DEPTH] = paint->depth_low + point->clip[2] * inverse * paint->depth_range;
-    out->value[AT_INVERSE] = inverse;
-    out->value[AT_U] = point->uv[0] * inverse;
-    out->value[AT_V] = point->uv[1] * inverse;
-    for (size_t i = 0; i < CHANNELS; i++)
-        out->value[AT_RED + i] = point->color[i] * inverse;
-    return true;
-}
-
-/** Puts three corners in order from the top down. */
-static void sort_down(const Corner *order[CORNERS]) {
-    for (size_t pass = 0; pass + 1u < CORNERS; pass++)
-        for (size_t i = 0; i + 1u < CORNERS - pass; i++)
-            if (order[i + 1u]->y < order[i]->y) {
-                const Corner *lower = order[i];
-                order[i] = order[i + 1u];
-                order[i + 1u] = lower;
-            }
-}
-
-/** True when the batch hides the side that a triangle of this area shows. A front face has a
- * negative area, since its corners go against the clock and y points down. */
-static bool culled(const Paint *paint, float area) {
-    if (!isfinite(area) || area == 0.0f)
-        return true;
-    if (paint->state.cull_mode == R_CULL_NONE)
-        return false;
-    return (area < 0.0f) == (paint->state.cull_mode == R_CULL_FRONT);
 }
 
 /** True when the light of a triangle is a gray at every corner. */
@@ -514,34 +474,40 @@ static bool is_gray(const Point corner[CORNERS]) {
     return gray;
 }
 
-/** Adds a triangle of the screen to a layer. */
-static void add_screen(SoftView *view, Layer *layer, const Corner *const corner[CORNERS],
-                       bool gray) {
-    const Corner *a = corner[0];
-    const Corner *b = corner[1];
-    const Corner *c = corner[2];
-    const float ab[2] = {b->x - a->x, b->y - a->y};
-    const float ac[2] = {c->x - a->x, c->y - a->y};
-    const float area = ab[0] * ac[1] - ac[0] * ab[1];
-    if (culled(&layer->paint, area))
+/** What the whole face of a lit triangle has, from its corners before any cut. */
+static LitTriangle face_of(const Point corner[CORNERS]) {
+    LitTriangle face = {0};
+    for (size_t e = 0; e < 2u; e++) {
+        for (size_t i = 0; i < 3u; i++)
+            face.edge[e][i] = corner[e + 1u].lit[AT_WORLD + i] - corner[0].lit[AT_WORLD + i];
+        for (size_t i = 0; i < 2u; i++)
+            face.turn[e][i] = corner[e + 1u].uv[i] - corner[0].uv[i];
+    }
+    const float *a = face.edge[0];
+    const float *b = face.edge[1];
+    face.side[0] = a[1] * b[2] - a[2] * b[1];
+    face.side[1] = a[2] * b[0] - a[0] * b[2];
+    face.side[2] = a[0] * b[1] - a[1] * b[0];
+    return face;
+}
+
+/** Adds a triangle of the screen to a layer. face is that of a lit one, else nullptr. */
+static void add_screen(SoftView *view, Layer *layer, const Corner *const corner[CORNERS], bool gray,
+                       const LitTriangle *face) {
+    Triangle *out = &view->triangles[view->triangle_count];
+    LitTriangle *own = nullptr;
+    if (face != nullptr) {
+        own = &view->faces[view->face_count];
+        *own = *face;
+    }
+    if (!Soft_SetTriangle(&layer->paint, corner, out, own))
         return;
-    Triangle *out = &view->triangles[view->triangle_count++];
-    *out = (Triangle){.from = *a, .gray = gray};
-    for (size_t i = 0; i < VALUES; i++) {
-        const float to_b = b->value[i] - a->value[i];
-        const float to_c = c->value[i] - a->value[i];
-        out->across[i] = (to_b * ac[1] - to_c * ab[1]) / area;
-        out->down[i] = (to_c * ab[0] - to_b * ac[0]) / area;
-    }
-    const Corner *order[CORNERS] = {a, b, c};
-    sort_down(order);
-    for (size_t i = 0; i < CORNERS; i++) {
-        out->order[i][0] = order[i]->x;
-        out->order[i][1] = order[i]->y;
-        layer->farthest = fmaxf(layer->farthest, order[i]->value[AT_DEPTH]);
-    }
-    out->top = Soft_PixelAt(order[0]->y, layer->paint.top, layer->paint.bottom);
-    out->bottom = Soft_PixelAt(order[2]->y, layer->paint.top, layer->paint.bottom);
+    view->triangle_count++;
+    out->gray = gray;
+    if (own != nullptr)
+        out->face = (uint32_t)view->face_count++;
+    for (size_t i = 0; i < CORNERS; i++)
+        layer->farthest = fmaxf(layer->farthest, corner[i]->value[AT_DEPTH]);
     layer->top = out->top < layer->top ? out->top : layer->top;
     layer->bottom = out->bottom > layer->bottom ? out->bottom : layer->bottom;
 }
@@ -550,22 +516,33 @@ static void add_screen(SoftView *view, Layer *layer, const Corner *const corner[
 static void add_triangle(SoftView *view, Layer *layer, const Point corner[CORNERS]) {
     stage_start(&view->timer, TRIANGLES_A_MEASURE);
     Corner screen[CUT_CORNERS];
-    size_t count = 0;
-    if (!outside(corner)) {
-        Point left[CUT_CORNERS];
-        memcpy(left, corner, CORNERS * sizeof *left);
-        count = cut_plane(left, CORNERS, false);
-        count = cut_plane(left, count, true);
-        for (size_t i = 0; i < count; i++)
-            if (!to_screen(&layer->paint, &left[i], &screen[i]))
-                count = 0;
-    }
+    Point left[CUT_CORNERS];
+    memcpy(left, corner, CORNERS * sizeof *left);
+    size_t count = Soft_CutTriangle(left);
+    for (size_t i = 0; i < count; i++)
+        if (!Soft_ToScreen(&layer->paint, &left[i], &screen[i]))
+            count = 0;
     stage_end(&view->timer, SOFT_STAGE_CLIP);
-    const bool gray = is_gray(corner);
-    for (size_t i = 2; i < count; i++)
-        add_screen(view, layer, (const Corner *[CORNERS]){&screen[0], &screen[i - 1u], &screen[i]},
-                   gray);
+    if (count > 0) {
+        const bool gray = is_gray(corner);
+        const bool lit = layer->paint.lighting != 0;
+        const LitTriangle face = lit ? face_of(corner) : (LitTriangle){0};
+        for (size_t i = 2; i < count; i++)
+            add_screen(view, layer,
+                       (const Corner *[CORNERS]){&screen[0], &screen[i - 1u], &screen[i]}, gray,
+                       lit ? &face : nullptr);
+    }
     stage_end(&view->timer, SOFT_STAGE_SETUP);
+}
+
+/** Gives the list of the faces room for those of a batch. */
+static bool fit_faces(SoftView *view, const R_Batch *batch) {
+    const size_t most = view->face_count + batch->index_count / CORNERS * CUT_TRIANGLES;
+    LitTriangle *faces = grown(view, view->faces, &view->face_room, most, sizeof *view->faces);
+    if (faces == nullptr)
+        return false;
+    view->faces = faces;
+    return true;
 }
 
 /** Adds the layer of a batch. */
@@ -577,6 +554,8 @@ static bool add_batch(SoftView *view, const Paint *paint, const R_Pass *pass,
     if (triangles == nullptr)
         return false;
     view->triangles = triangles;
+    if (pass->lit && !fit_faces(view, batch))
+        return false;
     Layer *layer = add_layer(view);
     if (layer == nullptr)
         return false;
@@ -609,8 +588,6 @@ static bool add_pass(SoftView *view, size_t number) {
         return false;
     if (!pass->has_mesh)
         return true;
-    if (pass->lit)
-        return refuse(view, "the software device draws no dynamic lights");
     if (!move_points(view, pass))
         return false;
     Paint paint = {0};
@@ -674,7 +651,9 @@ static void draw_band(void *context, uint32_t part) {
                            .pixels = sheet->pixels,
                            .start = (size_t)first * sheet->width,
                            .depth = scratch->depth,
-                           .owner = scratch->owner};
+                           .owner = scratch->owner,
+                           .lightings = view->lightings,
+                           .faces = view->faces};
     StageTimer timer = {.now_ns = view->timer.now_ns};
     stage_start(&timer, 1);
     fill_depth(&canvas, count, 1.0f);
@@ -712,6 +691,8 @@ static void add_stages(SoftView *view) {
 static bool draw_sheet(SoftView *view, const Sheet *sheet, size_t from, size_t end) {
     view->onto = sheet;
     view->triangle_count = 0;
+    view->face_count = 0;
+    view->lighting_count = 0;
     view->layer_count = 0;
     for (size_t i = from; i < end; i++)
         if (!add_pass(view, i))
@@ -744,6 +725,27 @@ static bool draw_world(SoftView *view, size_t *composite) {
     return draw_sheet(view, &view->world, 0, at);
 }
 
+/** Draws the shadows of the frame, which every sheet reads. */
+static bool draw_shadows(SoftView *view) {
+    const R_CommandList *list = view->frame->list;
+    const R_LightSet *set = nullptr;
+    if (!Sys_GpuFrameLights(list->passes, list->pass_count, &set))
+        return refuse(view, "two light sets, or more lights than a batch can name");
+    stage_start(&view->timer, 1);
+    if (set == nullptr || set->tile_count == 0) {
+        stage_end(&view->timer, SOFT_STAGE_SHADOW);
+        return true;
+    }
+    const SoftCasters casters = {.list = list,
+                                 .set = set,
+                                 .images = view->frame->images,
+                                 .workers = view->workers,
+                                 .alone = view->frame->alone};
+    const bool drawn = Soft_ShadowsDraw(&view->shadows, &casters);
+    stage_end(&view->timer, SOFT_STAGE_SHADOW);
+    return drawn || refuse(view, "no memory for the shadows");
+}
+
 const char *Soft_ViewDraw(SoftView *view, const SoftFrame *frame) {
     size_t from = 0;
     view->frame = frame;
@@ -751,6 +753,8 @@ const char *Soft_ViewDraw(SoftView *view, const SoftFrame *frame) {
     view->drawn = 0;
     view->stages = (SoftStages){0};
     view->timer.stages = (SoftStages){0};
+    if (!draw_shadows(view))
+        return view->refusal;
     if (frame->list->world_width != 0 && !draw_world(view, &from))
         return view->refusal;
     if (!draw_sheet(view, &view->full, from, frame->list->pass_count))

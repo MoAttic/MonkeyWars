@@ -50,13 +50,6 @@ typedef struct Brush {
     StageTimer *timer;
 } Brush;
 
-uint32_t Soft_PixelAt(float edge, uint32_t low, uint32_t high) {
-    const float pixel = ceilf(edge - 0.5f);
-    if (!(pixel > (float)low))
-        return low;
-    return pixel < (float)high ? (uint32_t)pixel : high;
-}
-
 /** Divides the way over a chunk by its steps and drops the fraction, as an integer division does.
  * The way is at most 2 to the power of 30, for which the factors give the exact answer. */
 SOFT_INLINED uint32_t step_of(int32_t way, uint32_t count) {
@@ -232,8 +225,10 @@ SOFT_INLINED void fetch_texels(const Brush *brush, Chunk *chunk, const float fir
                                const float last[VALUES], float w) {
     const Paint *paint = brush->paint;
     const R_SamplerState *wraps = &paint->state.sampler;
-    const SoftLevel *image = level_near(brush->triangle, paint, paint->image,
-                                        (const float[3]){w, first[AT_U], first[AT_V]});
+    const SoftLevel *image = &paint->image->level[0];
+    if (paint->smooth)
+        image = level_near(brush->triangle, paint, paint->image,
+                           (const float[3]){w, first[AT_U], first[AT_V]});
     const float turn_u = turns_of(first[AT_U], wraps->wrap_u);
     const float turn_v = turns_of(first[AT_V], wraps->wrap_v);
     const bool smooth = paint->smooth;
@@ -470,25 +465,15 @@ SOFT_INLINED void draw_row(Brush *brush, uint32_t y, const float edges[2]) {
     }
 }
 
-/** Where an edge crosses a height. The corners of an edge come from the top down. */
-SOFT_INLINED float cross_at(const float a[2], const float b[2], float y) {
-    return a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
-}
-
 SOFT_VARIANTS
 void Soft_RasterTriangle(const Canvas *canvas, const Paint *paint, const Triangle *triangle,
                          uint32_t first, uint32_t end, StageTimer *timer) {
     Brush brush = {.canvas = canvas, .paint = paint, .triangle = triangle, .timer = timer};
-    const float *top = triangle->order[0];
-    const float *middle = triangle->order[1];
-    const float *bottom = triangle->order[2];
     const uint32_t last = triangle->bottom < end ? triangle->bottom : end;
     for (uint32_t y = triangle->top > first ? triangle->top : first; y < last; y++) {
         stage_start(timer, ROWS_A_MEASURE);
-        const float height = (float)y + 0.5f;
-        const float edges[2] = {cross_at(top, bottom, height),
-                                height < middle[1] ? cross_at(top, middle, height)
-                                                   : cross_at(middle, bottom, height)};
+        float edges[2];
+        Soft_RowEdges(triangle, y, edges);
         draw_row(&brush, y, edges);
     }
 }

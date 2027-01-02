@@ -145,11 +145,12 @@ static void check_blend_and_fog(SoftView *view) {
     under.pass.fog = (R_FogState){.enabled = true, .far_plane = 0.5f, .color = {0, 1, 0, 1}};
     Test_Check(draw_shots(view, (Shot *[]){&under}, 1) && pixels[0] == GREEN,
                "a surface past the fog takes its color");
-    under.pass.lit = true;
-    const R_CommandList lit = {.passes = &under.pass, .pass_count = 1};
+    const R_Material unknown = {.texture_index = 7};
+    under.pass.mesh.materials = &unknown;
+    const R_CommandList list = {.passes = &under.pass, .pass_count = 1};
     const SoftImages none = {0};
-    Test_Check(Soft_ViewDraw(view, &(SoftFrame){.list = &lit, .images = &none}) != nullptr,
-               "a lit pass is refused and says why");
+    Test_Check(Soft_ViewDraw(view, &(SoftFrame){.list = &list, .images = &none}) != nullptr,
+               "a texture that the frame does not hold is refused and says why");
 }
 
 /* The fog that code/sys/shaders/fog_depth.glsl gives a depth, and one pixel of a white surface in

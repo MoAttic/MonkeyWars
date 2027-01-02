@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/**
+ * @module The light on a lit draw of the software picture: the lights of the level and of the
+ * frame, their shadows, the baked light of walls and the relief of normal maps. It follows the lit
+ * half of code/sys/shaders/triangle.frag and light_surface.glsl of MoTech, and reads the material
+ * block that every GPU device fills (sys/sys_gpu_material.h).
+ */
+#ifndef SOFT_LIGHT_H
+#define SOFT_LIGHT_H
+
+#include <stdint.h>
+
+#include "renderer/r_public.h"
+#include "soft/soft_image.h"
+#include "soft/soft_raster.h"
+#include "sys/sys_gpu_light.h"
+
+struct Fragment;
+struct Color;
+
+/** The material block of triangle.frag by the names that it has there. */
+typedef struct LitBlock {
+    float parameters[4], fog_color[4], combiner[4], light_info[4], camera_pos[4], counts[4];
+    float extra[4], prim_color[4], env_color[4], comb[4][4], tint[4];
+    float rig_sky[4], rig_fog[4], rig_range[4], rig_ground[4], rig_tint[4], rig_rim[4];
+    float rig_rim_aim[4], level[4];
+    float share[R_LEVEL_LIGHTS];
+    float air[6][4];
+    float room[4], own_ambient[4], own_diffuse[4], own_direction[4], fade[4], own_behind[4];
+    float soft[4];
+    float reaching[SYS_REACHING_LIGHTS];
+    float forms[80];
+} LitBlock;
+static_assert(sizeof(LitBlock) == SYS_MATERIAL_FLOATS * sizeof(float));
+static_assert(offsetof(LitBlock, rig_sky) == SYS_MATERIAL_RIG * sizeof(float));
+static_assert(offsetof(LitBlock, own_ambient) == SYS_MATERIAL_OWN * sizeof(float));
+static_assert(offsetof(LitBlock, reaching) == SYS_MATERIAL_REACHING * sizeof(float));
+
+/** Everything that lights a batch. */
+typedef struct Lighting {
+    LitBlock block;
+    const R_LightSet *set;
+    const float *shadow_depth; /* the atlas of the frame, nullptr without a shadow */
+    uint32_t shadow_side;      /* its texels in a row */
+    uint32_t taps;             /* the texels that a shadow edge reads: 1, 4 or 9 */
+    const SoftImage *bake_light, *bake_visibility; /* of a baked wall */
+    const SoftImage *normal, *next_normal;         /* of a surface with a normal map */
+} Lighting;
+
+/**
+ * Lights 16 pixels.
+ * @param lighting What lights the batch.
+ * @param f The pixels, whose vertex color is set.
+ * @param face The triangle in the space of the lights.
+ * @param texel The texels of the surface.
+ * @param color The color of the surface before any light. Receives the lit one.
+ */
+void Soft_LightChunk(const Lighting *lighting, const struct Fragment *f, const LitTriangle *face,
+                     const struct Color *texel, struct Color *color);
+
+#endif

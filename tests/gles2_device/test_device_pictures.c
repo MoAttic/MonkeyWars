@@ -3,16 +3,20 @@
  * @module The pictures of two GPU devices side by side, on real devices and with no cartridge. The program is built once for
  * each device. The scenes hold every combiner, blend, alpha compare, wrap, filter and fog that a draw without dynamic lights
  * can have, both sides of a face, the composite of a smaller world with and without the edge smoothing, a mesh with more
- * vertices than 16 bits count, animated images that fade into one of another size under both filters, smoke that a slanted wall cuts, in two views, and a part of a mesh that the renderer keeps, before and after new colours. The noise alpha compare is left out: OpenGL ES 2.0 has a noise of its own. No scene draws an image smaller than it
+ * vertices than 16 bits count, animated images that fade into one of another size under both filters, smoke that a slanted wall cuts, in two views, a part of a mesh that the renderer keeps, before and after new colours, and for
+ * the devices that draw lights every way a lit surface takes them, with the shadow of a body, under each shadow tier. The noise alpha compare is left out: OpenGL ES 2.0 has a noise of its own. No scene draws an image smaller than it
  * is, since the desktop device then filters with anisotropy and the OpenGL ES devices do not.
  *
  *   draw <file>           draws every scene and writes the pictures
  *   compare <file> <file> fails when a scene of the second file differs from the first by more than rounding. The edge smoothing
  *                         may instead hold to the formula of the shader on the world that its own device drew
  */
+#include "motech/shadow.h"
 #include "motech/status.h"
 #include "renderer/r_composite.h"
 #include "renderer/r_draw.h"
+#include "renderer/r_lights.h"
+#include "renderer/r_outline.h"
 #include "sys/sys_gpu.h"
 #include "sys/sys_public.h"
 #include "test_check.h"
@@ -30,10 +34,14 @@ enum { ACROSS = WIDTH / 2, DOWN = HEIGHT / 2, WORLD_BYTES = ACROSS * DOWN * 3 };
 enum { BAR_END = HEIGHT / 8 }; /* the HUD of the composite scenes lies above this row */
 enum { QUADS = 17500, MANY = QUADS * 4 };            /* the large mesh, with more vertices than 16 bits count */
 
-typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SOFT, SOFT_APART, SOFT_OVER, STILL, SCENES } Scene;
+typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SOFT, SOFT_APART, SOFT_OVER, STILL,
+               LIT_LEVEL, LIT_RIG, LIT_MENU, SCENES } Scene;
 static const char *const names[SCENES] = {"draw states", "three point filter", "depth fog", "volumetric fog", "world composite",
                                           "smoothed composite", "large mesh", "fade", "three point fade", "soft smoke",
-                                          "soft smoke, a scene a view", "soft smoke, scene over scene", "still level"};
+                                          "soft smoke, a scene a view", "soft smoke, scene over scene", "still level",
+                                          "lit level", "lit rig", "lit menu"};
+/* The images: two patterns with a glyph between them, a normal map, the baked light of a wall and its visibility. */
+enum { PATTERN, GLYPH, WIDE, BUMPS, BAKE, SEEN, TABLE };
 
 static int larger(int a, int b) { return a > b ? a : b; }
 
@@ -43,7 +51,28 @@ static R_Batch batches[CELLS];
 static R_Material materials[CELLS];
 static R_DrawState states[CELLS];
 static uint8_t images[2][IMAGE * IMAGE * 4], wide[IMAGE * IMAGE * 2 * 4];
-static R_Texture table[3];
+static uint8_t lit_images[3][IMAGE * IMAGE * 4];
+static R_Texture table[TABLE];
+
+/** The images of the lit scenes: waves of a normal map, a baked light and the share of four lights. */
+static void paint_light(void) {
+    for (uint32_t y = 0; y < IMAGE; ++y)
+        for (uint32_t x = 0; x < IMAGE; ++x) {
+            const size_t at = ((size_t)y * IMAGE + x) * 4u;
+            const float lean[2] = {0.5f * sinf((float)x * 0.8f), 0.4f * cosf((float)y * 0.6f)};
+            const float up = sqrtf(1.0f - lean[0] * lean[0] - lean[1] * lean[1]);
+            const uint8_t bump[4] = {(uint8_t)(128.0f + 127.0f * lean[0]), (uint8_t)(128.0f + 127.0f * lean[1]),
+                                     (uint8_t)(128.0f + 127.0f * up), 255};
+            const uint8_t bake[4] = {(uint8_t)(90 + x * 6), (uint8_t)(150 - y * 4), (uint8_t)(70 + y * 5), 255};
+            const uint8_t seen[4] = {(uint8_t)(255 - x * 9), (uint8_t)(120 + y * 9), 200, 255};
+            memcpy(&lit_images[0][at], bump, sizeof bump);
+            memcpy(&lit_images[1][at], bake, sizeof bake);
+            memcpy(&lit_images[2][at], seen, sizeof seen);
+        }
+    for (int i = 0; i < 3; ++i)
+        table[BUMPS + i] =
+            (R_Texture){.width = IMAGE, .height = IMAGE, .rgba8 = lit_images[i], .serial = (uint64_t)(BUMPS + i) + 1u};
+}
 
 /** Three images: a pattern with four alphas, a glyph's coverage, and a wider pattern that the first one fades into. */
 static void paint(void) {
@@ -147,7 +176,7 @@ static R_Pass cells_pass(Scene scene) {
     memcpy(pass.clear_color, (const float[4]){0.25f, 0.5f, 0.35f, 1.0f}, sizeof pass.clear_color);
     pass.mesh = (R_Mesh){.vertices = vertices, .vertex_count = (size_t)CELLS * 4, .indices = indices,
                          .index_count = (size_t)CELLS * 6,
-                         .textures = table, .texture_count = 3, .materials = materials, .material_count = CELLS,
+                         .textures = table, .texture_count = TABLE, .materials = materials, .material_count = CELLS,
                          .batches = batches, .batch_count = CELLS};
     pass.has_mesh = true;
     pass.draw_states = states;
@@ -198,7 +227,7 @@ static void draw_world(bool smoothed, FILE *out) {
     hud.ui = true;
     hud.has_mesh = true;
     hud.mesh = (R_Mesh){.vertices = bar, .vertex_count = 4, .indices = order, .index_count = 6, .textures = table,
-                        .texture_count = 3, .materials = &flat, .material_count = 1, .batches = &batch, .batch_count = 1};
+                        .texture_count = TABLE, .materials = &flat, .material_count = 1, .batches = &batch, .batch_count = 1};
     R_Begin(&built, black);
     Test_Check(R_SubmitPass(&built, &world) && R_SubmitPass(&built, &hud) &&
                    R_CompositeStage(&composite, &built, WIDTH, HEIGHT, smoothed) == 0,
@@ -247,7 +276,7 @@ static void draw_large(FILE *out) {
     state.depth_test = state.depth_write = false;
     R_Pass pass = cells_pass(PLAIN);
     pass.mesh = (R_Mesh){.vertices = many, .vertex_count = MANY, .indices = order,
-                         .index_count = (size_t)QUADS * 6, .textures = table, .texture_count = 3, .materials = &plain, .material_count = 1, .batches = &batch, .batch_count = 1};
+                         .index_count = (size_t)QUADS * 6, .textures = table, .texture_count = TABLE, .materials = &plain, .material_count = 1, .batches = &batch, .batch_count = 1};
     pass.draw_states = &state;
     pass.draw_state_count = 1;
     R_CommandList list = {0};
@@ -329,7 +358,7 @@ static R_CommandList smoke_list(Scene scene, float soft) {
         memcpy(pass.projection.matrix, (const float[16]){1, 0, 0, 0, 0, 1, 0, 0, 0, 0, bend, 1, 0, 0, -10.0f * bend, 0},
                sizeof pass.projection.matrix);
         pass.mesh = (R_Mesh){.vertices = corners, .vertex_count = 8, .indices = order, .index_count = 12, .textures = table,
-                             .texture_count = 3, .materials = &flat, .material_count = 1, .batches = parts, .batch_count = 2};
+                             .texture_count = TABLE, .materials = &flat, .material_count = 1, .batches = parts, .batch_count = 2};
         pass.has_mesh = true;
         pass.draw_states = kinds;
         pass.draw_state_count = 2;
@@ -423,6 +452,189 @@ static void draw_still(FILE *out) {
     R_WorldMeshDestroy(id);
 }
 
+/* The lights of the lit scenes: two of the level, a lamp that the bake holds, the rest of the light, a shot, a light of the weapon
+ * alone, and behind them the light of a preview. */
+enum { SUN, LAMP, HELD, REST, SHOT, HAND, LIGHTS, PREVIEW = LIGHTS, LIT_ROWS };
+enum { LIT_COLUMNS = 4, LIT_CELLS = LIT_COLUMNS * 2, FACES = 2 };
+
+/** What a cell of a lit scene is. */
+typedef struct LitCell {
+    bool rig, baked, body, pickup, weapon, self_lit, relief, own_shadow, rimmed, program, plain, adds, fogged;
+} LitCell;
+static const LitCell lit_cells[SCENES - LIT_LEVEL][LIT_CELLS] = {
+    {{.rig = true, .baked = true},
+     {.rig = true, .baked = true, .program = true},
+     {.rig = true, .body = true},
+     {.rig = true, .weapon = true},
+     {.rig = true, .body = true, .pickup = true},
+     {.rig = true, .fogged = true},
+     {.rig = true, .self_lit = true, .relief = true},
+     {.rig = true, .body = true, .program = true}},
+    {{.rig = true, .plain = true},
+     {.rig = true, .weapon = true},
+     {.rig = true, .body = true},
+     {.rig = true, .body = true, .pickup = true},
+     {.rig = true, .program = true},
+     {.rig = true, .plain = true, .body = true, .fogged = true},
+     {.weapon = true},
+     {.plain = true}},
+    {{.relief = true, .own_shadow = true},
+     {.relief = true, .rimmed = true},
+     {.relief = true, .own_shadow = true, .rimmed = true, .plain = true},
+     {.weapon = true, .adds = true},
+     {.relief = true},
+     {.program = true},
+     {.weapon = true, .program = true},
+     {.fogged = true}}};
+
+static R_Vertex lit_corners[FACES][4];
+static const float lit_normals[FACES][4][3] = {{{-0.3f, 0.2f, 0.9f}, {0.4f, 0.3f, 0.85f}, {0.2f, -0.4f, 0.9f}, {-0.2f, -0.3f, 0.95f}},
+                                               {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}}};
+static const uint32_t lit_order[6] = {0, 1, 2, 0, 2, 3};
+static const float lit_eye[3] = {0, 0, 200};
+/* The eye looks along -z: near 10, far 1000. */
+static const float lit_bend = 1000.0f / 990.0f;
+
+/** A leaning wall, and the body before it that throws its shadow. */
+static void make_lit_corners(void) {
+    static const float x[4] = {-1, 1, 1, -1}, y[4] = {1, 1, -1, -1};
+    for (int i = 0; i < 4; ++i) {
+        const float across = x[i] * 0.5f + 0.5f, down = 0.5f - y[i] * 0.5f;
+        const float uv[2] = {0.03f + 0.93f * across, 0.04f + 0.91f * down};
+        lit_corners[0][i] = (R_Vertex){.position = {x[i] * 90, y[i] * 90, x[i] * 20 - y[i] * 10},
+                                       .color = {0.1f + 0.8f * across, 0.15f + 0.7f * down, 0.5f, 1},
+                                       .uv = {uv[0], uv[1]}};
+        lit_corners[1][i] = (R_Vertex){.position = {x[i] * 14 - 20, y[i] * 18 + 10, 50}, .color = {0.9f, 0.7f, 0.5f, 1},
+                                       .uv = {uv[0], uv[1]}};
+    }
+}
+
+static MoTechLight lit_lamp(float x, float y, float z, float intensity, uint32_t flags) {
+    return (MoTechLight){.type = MOTECH_LIGHT_POINT, .flags = flags, .position = {x, y, z}, .color = {1, 0.8f, 0.6f},
+                         .intensity = intensity, .attenuation = motech_attenuation_inverse_square(400.0f), .source_radius = 2.0f};
+}
+
+/** Plans the shadows of the body and packs every light. */
+static void make_lights(MoTechShadowPlan *plan, MoTechLightRow *rows) {
+    const MoTechLight lights[LIT_ROWS] = {
+        [SUN] = {.type = MOTECH_LIGHT_DIRECTIONAL, .direction = motech_vec3_normalize((MoTechVec3){0.5f, -0.2f, -1}),
+                 .color = {1, 0.95f, 0.8f}, .intensity = 1.2f},
+        /* High over the flat body, or its shadow on itself would hang on the last bits of the depth. */
+        [LAMP] = lit_lamp(-70, 50, 170, 24000.0f, 0),
+        [HELD] = lit_lamp(30, 50, 180, 16000.0f, 0),
+        [REST] = {.type = MOTECH_LIGHT_DIRECTIONAL, .direction = {0, 0, -1}, .color = {1, 1, 1}, .intensity = 0.5f},
+        [SHOT] = lit_lamp(50, -50, 60, 5000.0f, MOTECH_LIGHT_NO_SHADOW),
+        [HAND] = lit_lamp(-50, -60, 80, 7000.0f, MOTECH_LIGHT_NO_SHADOW),
+        [PREVIEW] = {.type = MOTECH_LIGHT_DIRECTIONAL, .direction = motech_vec3_normalize((MoTechVec3){0.3f, -0.4f, -1}),
+                     .color = {1, 1, 1}, .intensity = 1.0f}};
+    const MoTechShadowCaster caster = {.center = {-20, 10, 50}, .radius = 24.0f, .id = 1};
+    const MoTechVec3 eye = {lit_eye[0], lit_eye[1], lit_eye[2]};
+    const MoTechShadowRequest request = {.lights = lights, .casters = &caster, .eyes = &eye, .light_count = LIT_ROWS,
+                                         .caster_count = 1, .eye_count = 1,
+                                         .budget = {.atlas_side = 1024, .tile_side_max = 256, .tile_side_min = 256,
+                                                    .tile_count = 8, .tiles_per_caster = 8, .throw_length = 300.0f}};
+    Test_Check(motech_shadow_plan(&request, plan) == MOTECH_OK && plan->tile_count == 5, "each light with a shadow has a tile");
+    for (uint32_t i = 0; i < LIT_ROWS; ++i)
+        Test_Check(motech_light_pack(&lights[i], i, nullptr, plan, &rows[i]) == MOTECH_OK, "a light packs");
+}
+
+/** The pass of a cell: the lit wall, or the body that throws the shadow. */
+static R_Pass lit_pass(const LitCell *cell, int face, int at, const R_LightSet *set, const float projection[16]) {
+    static const uint32_t inputs[4] = {R_CI_TEXEL, R_CI_ZERO, R_CI_SHADE, R_CI_ZERO};
+    static const R_BodyLight around = {.air = {{0.2f, 0.1f, 0.1f}, {0.1f, 0.2f, 0.1f}, {0.1f, 0.1f, 0.2f}, {0.2f, 0.2f, 0.1f},
+                                               {0.1f, 0.2f, 0.2f}, {0.2f, 0.1f, 0.2f}},
+                                       .share = {0.8f, 0.6f, 0.7f, 1.0f}, .level = 0.9f};
+    static const R_Batch batch = {.index_count = 6};
+    static R_Material kinds[LIT_CELLS][FACES];
+    static R_DrawState drawn[LIT_CELLS][FACES];
+    R_Material *material = &kinds[at][face];
+    R_DrawState *state = &drawn[at][face];
+    *material = (R_Material){.texture_index = PATTERN, .filter = R_FILTER_LINEAR, .normal_map = cell->plain || face ? 0 : BUMPS + 1};
+    *state = R_DrawStateFromMaterial(material);
+    state->depth_test = state->depth_write = true;
+    if (cell->adds)
+        state->blend_mode = R_BLEND_ADDITIVE;
+    if (cell->program) {
+        state->combiner_mode = R_COMBINER_GUEST;
+        for (uint32_t slot = 0; slot < 4; ++slot)
+            state->combine[R_COMBINE_SLOT(0, 0, slot)] = state->combine[R_COMBINE_SLOT(0, 1, slot)] = inputs[slot];
+    }
+    R_Pass pass;
+    R_PassInit(&pass);
+    pass.clear_flags = at == 0 && face == 0 ? R_CLEAR_ALL : R_CLEAR_NONE;
+    pass.clear_color[1] = 0.3f;
+    pass.viewport = (R_Viewport){.x = (float)(at % LIT_COLUMNS) * WIDTH / LIT_COLUMNS, .y = (float)(at / LIT_COLUMNS) * DOWN,
+                                 .width = (float)WIDTH / LIT_COLUMNS, .height = DOWN, .max_depth = 1, .enabled = true};
+    memcpy(pass.projection.matrix, projection, sizeof pass.projection.matrix);
+    pass.model[0] = pass.model[5] = pass.model[10] = pass.model[15] = 1.0f;
+    pass.mesh = (R_Mesh){.vertices = lit_corners[face], .vertex_count = 4, .indices = lit_order, .index_count = 6,
+                         .normals = lit_normals[face], .textures = table, .texture_count = TABLE, .materials = material,
+                         .material_count = 1, .batches = &batch, .batch_count = 1};
+    pass.has_mesh = pass.lit = true;
+    pass.draw_states = state;
+    pass.draw_state_count = 1;
+    pass.lights = set;
+    pass.body_light = &around;
+    pass.rig = cell->rig;
+    if (cell->fogged)
+        pass.fog = (R_FogState){.enabled = true, .color = {0.5f, 0.6f, 0.9f, 1}, .near_plane = 0.9f, .far_plane = 1.0f};
+    if (face) {
+        pass.body = true;
+        pass.shadow_caster = 1;
+        return pass;
+    }
+    pass.baked = cell->baked;
+    pass.body = cell->body;
+    pass.pickup = cell->pickup;
+    pass.weapon_pass = cell->weapon;
+    pass.self_lit = cell->self_lit;
+    pass.relief = cell->relief;
+    pass.own_shots = cell->body ? 1u : 0u;
+    if (!cell->relief)
+        return pass;
+    pass.own_shadow = cell->own_shadow ? PREVIEW + 1u : 0u;
+    pass.outline = cell->rimmed ? 1u : 0u;
+    pass.lighting = (R_LightState){.enabled = true, .ambient = {0.3f, 0.35f, 0.4f}, .diffuse_color = {0.7f, 0.6f, 0.5f},
+                                   .diffuse_direction = {-0.268f, 0.358f, 0.894f}, .rim = cell->rimmed ? 0.9f : 0.0f,
+                                   .rim_direction = {0.6f, 0.64f, 0.48f}};
+    memcpy(pass.eye, lit_eye, sizeof pass.eye);
+    return pass;
+}
+
+/** Every way a lit surface takes its light, a cell each, with the shadow of the body that the first cell shows. A device without lights leaves the picture out. */
+static void draw_lit(Scene scene, FILE *out) {
+    static const float black[4] = {0, 0, 0, 1};
+    const float shift = 190.0f * lit_bend;
+    const float projection[16] = {2, 0, 0, 0, 0, 2, 0, 0, 0, 0, -lit_bend, -1, 0, 0, shift, 200};
+    static MoTechShadowPlan plan;
+    static MoTechLightRow rows[LIT_ROWS + R_OUTLINE_ROWS];
+    if (!Sys_GpuBackend()->draws_lights())
+        return;
+    make_lit_corners();
+    make_lights(&plan, rows);
+    const R_OutlinePart part = {.vertices = lit_corners[1], .indices = lit_order, .index_count = 6};
+    R_OutlineDraw(projection, &part, &rows[LIT_ROWS]);
+    R_LightSet set = {.lights = rows, .light_count = LIGHTS, .world_light_count = HAND, .tiles = plan.tiles,
+                      .tile_count = plan.tile_count, .atlas_side = 1024, .rig_count = 2, .room_count = 2, .preview_count = 1,
+                      .outline_count = 1, .rig_sky = {0.35f, 0.4f, 0.5f}, .rig_ground = {0.3f, 0.2f, 0.15f},
+                      .rig_shadow_tint = {0.1f, 0.12f, 0.2f}, .rig_rim = {0.6f, 0.7f, 0.9f}, .rig_rim_direction = {0.6f, 0, -0.8f},
+                      .rig_ceiling = 0.95f, .rig_on = true, .linear = scene == LIT_LEVEL, .rig_bump = scene == LIT_RIG,
+                      .shadow_quality = (uint32_t)(R_SHADOW_HIGH - (scene - LIT_LEVEL)), .exposure = 0.8f, .bake_scale = 0.6f,
+                      .bake_light = BAKE, .bake_visibility = SEEN, .channels = {0, 1, 2, 3}, .weapon_lift = 0.2f};
+    memcpy(set.camera, lit_eye, sizeof set.camera);
+    if (!set.linear)
+        set.room_count = 0;
+    R_CommandList list = {0};
+    R_Begin(&list, black);
+    for (int at = 0; at < LIT_CELLS; ++at)
+        for (int face = 0; face < (at == 0 ? FACES : 1); ++face) {
+            const R_Pass pass = lit_pass(&lit_cells[scene - LIT_LEVEL][at], face, at, &set, projection);
+            Test_Check(R_SubmitPass(&list, &pass), "a lit pass is valid");
+        }
+    take(&list, out);
+    R_Free(&list);
+}
+
 static void draw(const char *path) {
     const Sys_Config config = {.application_id = "rage-device-pictures-test", .window_title = "device pictures",
                                .width = WIDTH, .height = HEIGHT, .offscreen = true};
@@ -431,6 +643,7 @@ static void draw(const char *path) {
     Test_Check(out != nullptr, "the file of the pictures opens");
     Test_Check(Sys_Init(&config) && Sys_SetRenderSize(WIDTH, HEIGHT), "the device opens offscreen");
     paint();
+    paint_light();
     make_cells();
     const R_Pass first = cells_pass(PLAIN);
     Test_Check(Sys_SetRenderResources(&first.mesh), "the textures upload");
@@ -450,6 +663,8 @@ static void draw(const char *path) {
     draw_fade(FADE_THREE_POINT, out);
     draw_soft(out);
     draw_still(out);
+    for (Scene scene = LIT_LEVEL; scene < SCENES; ++scene)
+        draw_lit(scene, out);
     Sys_SetCrt(Sys_ShowFiltersSupported());
     Test_Check(Sys_Present(), "the picture shows through the CRT filter");
     Sys_SetCrt(false);
@@ -536,7 +751,8 @@ static int compare(const char *const paths[2]) {
         files[i] = fopen(paths[i], "rb");
         Test_Check(files[i] != nullptr, "a file of pictures opens");
     }
-    for (Scene scene = PLAIN; scene < SCENES; ++scene) {
+    const Scene end = Sys_GpuBackend()->draws_lights() ? SCENES : LIT_LEVEL;
+    for (Scene scene = PLAIN; scene < end; ++scene) {
         for (int i = 0; i < 2; ++i)
             Test_Check(fread(pictures[i], 1, BYTES, files[i]) == BYTES, "a file holds every picture");
         int most = 0, off = 0, colours = 0;

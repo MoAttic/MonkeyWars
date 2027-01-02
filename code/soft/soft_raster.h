@@ -3,7 +3,8 @@
  * @module The inner half of the software picture: it fills the rows of triangles that soft_view.c
  * has placed on the screen. Two bands of rows never write one pixel, so they may run at once. A
  * pixel gets the same color whatever the bands are and whatever order the solid layers come in.
- * soft_raster.c draws the plain states in whole numbers, and soft_shade.c every other one.
+ * soft_raster.c draws the plain states in whole numbers, and soft_shade.c every other one, with the
+ * light of soft_light.c.
  */
 #ifndef SOFT_RASTER_H
 #define SOFT_RASTER_H
@@ -18,6 +19,9 @@
 
 /** What changes over a triangle: the depth, one over w, and the rest divided by w. */
 enum { AT_DEPTH, AT_INVERSE, AT_U, AT_V, AT_RED, AT_GREEN, AT_BLUE, AT_ALPHA, VALUES };
+/** What changes over a lit triangle besides, divided by w: the place and the normal in the space of
+ * the lights, three values each. */
+enum { AT_WORLD, AT_NORMAL = 3, LIT_VALUES = 6 };
 /** The color channels of a pixel. */
 enum { RED, GREEN, BLUE, ALPHA, CHANNELS };
 /** The corners of a triangle. */
@@ -42,6 +46,16 @@ typedef struct Fog {
     uint16_t color[CHANNELS]; /* the same for the plain states, black for R_FOG_MIX_TO_BLACK */
 } Fog;
 
+struct Lighting;
+
+/** How the place and the normal of a lit triangle change, and what its face is as a whole. */
+typedef struct LitTriangle {
+    float from[LIT_VALUES], across[LIT_VALUES], down[LIT_VALUES]; /* divided by w */
+    float edge[2][3]; /* from the first corner to the other two */
+    float turn[2][2]; /* how the coordinates of the texture change along them */
+    float side[3];    /* the normal of the face, of any length and on either side */
+} LitTriangle;
+
 /** The rows of one band. The color has the whole picture, and the rest the band alone. */
 typedef struct Canvas {
     uint32_t width;
@@ -49,6 +63,8 @@ typedef struct Canvas {
     size_t start; /* the first pixel of the band */
     float *depth;
     uint32_t *owner; /* the number of the sorted layer that set the depth of a pixel */
+    const struct Lighting *lightings; /* of the lit batches */
+    const LitTriangle *faces;         /* of their triangles */
 } Canvas;
 
 /** Everything that stays the same over a batch. */
@@ -73,20 +89,29 @@ typedef struct Paint {
     /* The place of a sorted layer in the list, from 1, and 0 for a layer that kept its place. Of
      * two surfaces at one depth the earlier one shows, as if nothing had been sorted. */
     uint32_t number;
+    uint32_t lighting; /* the place of its light in the list of the canvas, from 1, 0 for none */
 } Paint;
 
 /** A corner on the screen. */
 typedef struct Corner {
     float x, y;
     float value[VALUES];
+    float lit[LIT_VALUES]; /* of a lit draw alone */
 } Corner;
+
+/** The corner that the values of a triangle are counted from. */
+typedef struct Origin {
+    float x, y;
+    float value[VALUES];
+} Origin;
 
 /** A triangle on the screen and how its values change. */
 typedef struct Triangle {
-    Corner from;
+    Origin from;
     float across[VALUES], down[VALUES];
     float order[CORNERS][2]; /* the places of the corners from the top down */
     uint32_t top, bottom;    /* its rows */
+    uint32_t face;           /* its place in the faces of the canvas, for a lit draw */
     bool gray;               /* red, green and blue of its light are the same */
 } Triangle;
 
@@ -127,8 +152,9 @@ static inline void stage_end(StageTimer *timer, SoftStage stage) {
     timer->last = now;
 }
 
-/** The level of an image that has about one texel for a pixel near a place. w, u and v are those of
- * the place. A surface that leans away takes the level between what it needs along and across. */
+/** The level of an image that has about one texel for a pixel near a place, for a filter that mixes
+ * texels. w, u and v are those of the place. A surface that leans away takes the level between what
+ * it needs along and across. */
 static inline const SoftLevel *level_near(const Triangle *triangle, const Paint *paint,
                                           const SoftImage *image, const float at[3]) {
     enum { FRACTION_BITS = 23, NO_EXPONENT = 127 };
@@ -141,7 +167,7 @@ static inline const SoftLevel *level_near(const Triangle *triangle, const Paint 
     const float sides = (float)image->level[0].width * (float)image->level[0].height *
                         paint->shift[0] * paint->shift[1];
     const float texels = fabsf(right[0] * below[1] - right[1] * below[0]) * at[0] * at[0] * sides;
-    if (!paint->smooth || !(texels >= 2.0f))
+    if (!(texels >= 2.0f))
         return &image->level[0];
     uint32_t bits = 0;
     memcpy(&bits, &texels, sizeof bits);
@@ -149,14 +175,29 @@ static inline const SoftLevel *level_near(const Triangle *triangle, const Paint 
     return &image->level[level < image->levels ? level : image->levels - 1u];
 }
 
-/**
- * Gives the first pixel whose middle lies at or past an edge.
- * @param edge The place of the edge.
- * @param low The least answer.
- * @param high The largest answer.
- * @return The pixel.
- */
-uint32_t Soft_PixelAt(float edge, uint32_t low, uint32_t high);
+/** Gives the first pixel whose middle lies at or past an edge, from low to high. */
+static inline uint32_t Soft_PixelAt(float edge, uint32_t low, uint32_t high) {
+    const float pixel = ceilf(edge - 0.5f);
+    if (!(pixel > (float)low))
+        return low;
+    return pixel < (float)high ? (uint32_t)pixel : high;
+}
+
+/** Where an edge crosses a height. The corners of an edge come from the top down. */
+static inline float Soft_CrossAt(const float a[2], const float b[2], float y) {
+    return a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1]);
+}
+
+/** Gives the two places where the middle of a row crosses the edges of a triangle. */
+static inline void Soft_RowEdges(const Triangle *triangle, uint32_t row, float edges[2]) {
+    const float *top = triangle->order[0];
+    const float *middle = triangle->order[1];
+    const float *bottom = triangle->order[2];
+    const float height = (float)row + 0.5f;
+    edges[0] = Soft_CrossAt(top, bottom, height);
+    edges[1] = height < middle[1] ? Soft_CrossAt(top, middle, height)
+                                  : Soft_CrossAt(middle, bottom, height);
+}
 
 /**
  * Draws the rows of a triangle that lie in a band.
@@ -171,7 +212,7 @@ void Soft_RasterTriangle(const Canvas *canvas, const Paint *paint, const Triangl
                          uint32_t first, uint32_t end, StageTimer *timer);
 
 /**
- * Draws the pixels of a row in any state, as code/sys/shaders/triangle.frag has it without lights.
+ * Draws the pixels of a row in any state, as code/sys/shaders/triangle.frag has it.
  * @param canvas The band that holds the row.
  * @param paint The state of the batch.
  * @param triangle The triangle.

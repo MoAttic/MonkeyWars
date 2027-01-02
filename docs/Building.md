@@ -115,8 +115,8 @@ cmake --build --preset linux-arm64-tiny-release
 ```
 
 `RAGE_GPU` chooses the GPU device of any build: `sdl` (Vulkan or Direct3D 12), `gles3`, `gles2` or `soft`. The `soft` device
-(`code/soft`) draws on the processor with no graphics driver, on Linux. It draws no dynamic lights yet and refuses a lit pass,
-so no package takes it. The OpenGL ES 2.0 device
+(`code/soft`) draws on the processor with no graphics driver, on Linux, with the lights, shadows and normal maps of the desktop
+device. No package takes it yet. The OpenGL ES 2.0 device
 draws the baked light of the levels, so it refuses `r_levelDynamicLighting 1` and `r_msaa`. A new Tiny player starts with the
 bilinear texture filter. `r_aaMethod` still smooths edges. On a build machine without the arm64 packages, unpack them and
 `wayland-protocols` in a folder and pass it as `-DRAGE_ARM64_SYSROOT`. `sh tools/ci/linux-arm64.sh` builds the game and starts it under `qemu-aarch64`.

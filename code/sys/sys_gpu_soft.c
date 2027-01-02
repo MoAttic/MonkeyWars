@@ -484,9 +484,9 @@ static bool soft_msaa_supported(uint32_t samples) {
 /**
  * Says whether the device draws lit passes.
  *
- * @return False: it draws the baked light of the levels alone.
+ * @return Always true.
  */
-static bool soft_draws_lights(void) { return false; }
+static bool soft_draws_lights(void) { return true; }
 
 /**
  * Says whether the target is shown through the filters of MoTech.

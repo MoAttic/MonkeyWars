@@ -3,7 +3,7 @@
  * @module The software picture, drawn on the processor alone. It takes the command list that the
  * renderer builds for a GPU device (renderer/r_public.h) and follows the rules of the mesh shaders
  * (code/sys/shaders). The software device of the game (code/sys/sys_gpu_soft.c) and the Tiny
- * benchmark (code/tiny) draw with it. It draws no dynamic lights yet and refuses a lit pass.
+ * benchmark (code/tiny) draw with it.
  *
  * It differs from a GPU in these points. An image that is drawn small is read from its nearest
  * smaller level and not from a mix of two. A soft surface fades near the depth that stands in the
@@ -25,6 +25,7 @@ typedef struct SoftView SoftView;
 
 /** The steps of a picture that a run can measure. */
 typedef enum SoftStage {
+    SOFT_STAGE_SHADOW,    /* the bodies as the lights see them */
     SOFT_STAGE_CLEAR,     /* the color and the depth of a pass */
     SOFT_STAGE_TRANSFORM, /* corners through the matrix */
     SOFT_STAGE_CLIP,   /* what lies outside, the cut at the near plane and the way to the screen */

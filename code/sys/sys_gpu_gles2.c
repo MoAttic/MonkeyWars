@@ -914,6 +914,18 @@ static bool begin_target(const R_CommandList *commands, size_t from, size_t comp
 }
 
 /**
+ * Makes the world target, uploads the meshes of a frame and orders its passes.
+ *
+ * @param commands The frame.
+ * @return True when the passes can draw.
+ */
+static bool prepare_passes(const R_CommandList *commands) {
+    if (!fit_world(commands) || !sync_kept(commands) || !upload_geometry(commands))
+        return false;
+    return Sys_GpuOrderMake(&gl.order, commands->passes, commands->pass_count) || Sys_VideoFail("order the passes of the frame");
+}
+
+/**
  * Draws a frame into the target.
  *
  * @param commands The frame, with at least one pass.
@@ -929,10 +941,8 @@ static bool es2_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
     size_t composite_at = 0;
     if (!Sys_GlCompositeAt(commands, &composite_at))
         return false;
-    if (!fit_world(commands) || !sync_kept(commands) || !upload_geometry(commands))
+    if (!prepare_passes(commands))
         return false;
-    if (!Sys_GpuOrderMake(&gl.order, commands->passes, commands->pass_count))
-        return Sys_VideoFail("order the passes of the frame");
     turn_composite(commands, composite_at);
     glActiveTexture(GL_TEXTURE0);
     Target *target = commands->world_width ? &gl.world : &gl.full;

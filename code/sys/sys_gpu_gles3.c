@@ -1140,6 +1140,20 @@ static bool begin_target(const R_CommandList *commands, size_t from, size_t comp
 }
 
 /**
+ * Plans the draws of a frame and orders its passes.
+ *
+ * @param commands The frame.
+ * @param set The lights of the frame, NULL without any.
+ * @param picture The picture.
+ * @return True when planned.
+ */
+static bool plan_passes(const R_CommandList *commands, const R_LightSet *set, const Sys_GpuPicture *picture) {
+    if (!Sys_GpuPlansMake(&gl.plans, commands->passes, commands->pass_count, set, picture))
+        return Sys_VideoFail("plan the draws of the frame");
+    return Sys_GpuOrderMake(&gl.order, commands->passes, commands->pass_count) || Sys_VideoFail("order the passes of the frame");
+}
+
+/**
  * Draws a frame into the target.
  *
  * @param commands The frame, with at least one pass.
@@ -1158,11 +1172,7 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
         return false;
     if (!Sys_GpuFrameLights(commands->passes, commands->pass_count, &set))
         return Sys_VideoFail("the lit passes of one frame must share one light set");
-    if (!Sys_GpuPlansMake(&gl.plans, commands->passes, commands->pass_count, set, picture))
-        return Sys_VideoFail("plan the draws of the frame");
-    if (!Sys_GpuOrderMake(&gl.order, commands->passes, commands->pass_count))
-        return Sys_VideoFail("order the passes of the frame");
-    if (!fit_world(commands))
+    if (!plan_passes(commands, set, picture) || !fit_world(commands))
         return false;
     glBindVertexArray(gl.vao);
     if (!sync_kept(commands) || !upload_geometry(commands))

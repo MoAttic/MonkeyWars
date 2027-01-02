@@ -26,7 +26,6 @@ typedef struct SoftView SoftView;
 /** The steps of a picture that a run can measure. */
 typedef enum SoftStage {
     SOFT_STAGE_SHADOW,    /* the bodies as the lights see them */
-    SOFT_STAGE_KEEP,      /* the light of walls that are kept, made once */
     SOFT_STAGE_CLEAR,     /* the color and the depth of a pass */
     SOFT_STAGE_TRANSFORM, /* corners through the matrix */
     SOFT_STAGE_CLIP,   /* what lies outside, the cut at the near plane and the way to the screen */
@@ -49,7 +48,8 @@ typedef struct SoftStages {
 /** What a picture is made with. */
 typedef struct SoftViewSpec {
     uint32_t width, height; /* in pixels, whose bytes fit the memory */
-    /* The threads that draw. The pixels are the same on any number of them. */
+    /* The threads that draw. The pixels are the same on any number of them, as long as the kept
+     * walls find room (soft_keep.h). */
     MoTechWorkers workers;
     /* The clock that measures the stages, which every thread may read, or nullptr to measure none.
      */

@@ -1,59 +1,84 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The lit surfaces that the software picture keeps. A triangle of a baked wall that no shot
- * and no shadow reaches has the same light in every picture. It is lit once, into an image laid
- * over its texture, and later pictures draw that image as they draw any texture. The pixels come
- * from the same code that lights the picture (soft_shade.c, soft_light.c).
+ * @module The lit walls that the software picture keeps. A baked wall has the same light in every
+ * picture, but where a shot or a shadow reaches it. So it is lit once without those, in small tiles
+ * laid over its texture, and later pictures draw the tiles as they draw a texture. The stretches
+ * that are reached are lit as if nothing was kept (Soft_IsStirred). All pixels come from the same
+ * code (soft_shade.c, soft_light.c).
  *
- * An image is made the second time that its triangle is asked for with the same light. So a wall
- * whose light or texture moves is never kept. An image has the size that the nearest corner of its
- * triangle shows on the screen. What all images may hold follows the size of the picture.
+ * A tile is made by the first pixel that needs it, in the one of several sizes that gives about a
+ * texel for a pixel there. A triangle gets its tiles the second time that it is seen with the same
+ * light, so a wall whose light or texture moves is never kept. All tiles lie in one pool whose size
+ * follows the picture. A wall that finds no room in it is lit like any other.
  */
 #ifndef SOFT_KEEP_H
 #define SOFT_KEEP_H
 
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
 
-#include "motech/workers.h"
 #include "soft/soft_light.h"
 #include "soft/soft_setup.h"
 
-/** One kept triangle, and one that is still to be made (soft_keep.c). */
-typedef struct Kept Kept;
-typedef struct KeepJob KeepJob;
+/** The texels of a tile in a row of the pool, and those of them that no other tile has. The last
+ * column and the last row are the first ones of the next tiles, so a mix of four reads one tile. */
+enum { TILE_SIDE = 32, TILE_OWN = TILE_SIDE - 1, TILE_TEXELS = TILE_SIDE * TILE_SIDE };
+/** The sizes that a triangle has tiles in. Each has half the texels of the one before. */
+enum { KEPT_LEVELS = 14 };
+/** What Soft_KeepTile gives when the pool has no room. */
+enum { NO_TILE = -1 };
 
-/** The surfaces that are kept. Zero before the first picture. */
+/** One size of a kept triangle: a texel is a coordinate times scale, less origin. */
+typedef struct KeptLevel {
+    float scale[2], origin[2];
+    uint32_t columns, rows; /* of tiles */
+    uint32_t first;         /* the place of the first tile in the list of the triangle */
+} KeptLevel;
+
+/** A wall triangle that was seen before. */
+typedef struct Kept {
+    uint64_t key;
+    uint32_t seen; /* the picture that it was seen in last */
+    uint32_t levels;
+    KeptLevel level[KEPT_LEVELS];
+    Triangle laid; /* the triangle over its texture, in texels of the first level */
+    LitTriangle face;
+    atomic_uint *tiles; /* the place of each tile in the pool, nullptr for a triangle seen once */
+    uint32_t tile_count;
+} Kept;
+
+/** A place in the pool. */
+typedef struct PoolTile {
+    atomic_uint *owner; /* of the triangle that has it, nullptr for a free one */
+    atomic_uint seen;   /* the picture that read it last */
+} PoolTile;
+
+/** The walls that are kept. Zero before the first picture. */
 typedef struct SoftKeep {
     Kept **table; /* by their key, nullptr where none is */
     size_t room, count;
-    KeepJob *jobs;
-    size_t job_count, job_room;
-    size_t bytes;  /* of all images */
+    uint32_t *pool; /* TILE_TEXELS for each tile */
+    PoolTile *tiles;
+    uint32_t *free_tiles; /* the places that no triangle has */
+    atomic_int free_count;
+    uint32_t tile_count;
     size_t pixels; /* of the picture */
     uint32_t frame;
 } SoftKeep;
 
-/** A triangle that asks for its image. */
+/** A triangle that asks for its tiles. */
 typedef struct KeepAsk {
     const Paint *paint;
     const Lighting *lighting;
     const LitTriangle *face;
     const Point *corner; /* the three of it, before any cut */
-    float focal;         /* the pixels that a length of one takes at a distance of one */
     uint64_t batch;      /* what Soft_KeepBatch gave */
 } KeepAsk;
 
-/** Where a triangle lies in its image. */
-typedef struct KeptPlace {
-    const SoftImage *image;
-    float uv[CORNERS][2];
-} KeptPlace;
-
 /**
- * Begins a picture and lets go of images that were not seen for long, or sooner when they hold more
- * than the picture may keep.
- * @param keep The surfaces.
+ * Begins a picture. Lets go of walls that were not seen for long, and of tiles when few are free.
+ * @param keep The walls.
  * @param pixels The pixels of the picture.
  */
 void Soft_KeepFrame(SoftKeep *keep, size_t pixels);
@@ -67,27 +92,27 @@ void Soft_KeepFrame(SoftKeep *keep, size_t pixels);
 uint64_t Soft_KeepBatch(const Paint *paint, const Lighting *lighting);
 
 /**
- * Finds the image of a triangle, or plans it.
- * @param keep The surfaces.
- * @param ask The triangle. Only lights of the level reach it, and no shadow.
- * @param out Receives its place.
- * @return False for a triangle that is not kept, or not yet. It is then lit as any other.
+ * Finds a triangle, or notes it for the next time.
+ * @param keep The walls.
+ * @param ask The triangle.
+ * @return It, or nullptr when it is not kept, or not yet. It is then lit as any other.
  */
-bool Soft_KeepFind(SoftKeep *keep, const KeepAsk *ask, KeptPlace *out);
+Kept *Soft_KeepFind(SoftKeep *keep, const KeepAsk *ask);
 
 /**
- * Makes the images that were planned.
- * @param keep The surfaces.
- * @param lightings The list that the paint of each planned triangle names its light in.
- * @param workers The threads.
- * @param alone The calling thread makes all of them.
+ * Gives a tile, and makes it when it is missing. The threads of a picture may call it at once.
+ * @param canvas The band that reads the tile, for the walls, the light and the faces.
+ * @param triangle A triangle on the screen that is kept.
+ * @param number The place of the tile in the list of the triangle.
+ * @param level Its level.
+ * @return Its place in the pool, or NO_TILE.
  */
-void Soft_KeepMake(SoftKeep *keep, const Lighting *lightings, const MoTechWorkers *workers,
-                   bool alone);
+int32_t Soft_KeepTile(const Canvas *canvas, const Triangle *triangle, uint32_t number,
+                      uint32_t level);
 
 /**
- * Frees every surface and leaves the list zero.
- * @param keep The surfaces.
+ * Frees every wall and leaves the list zero.
+ * @param keep The walls.
  */
 void Soft_KeepFree(SoftKeep *keep);
 

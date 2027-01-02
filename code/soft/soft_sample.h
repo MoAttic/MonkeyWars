@@ -136,7 +136,7 @@ SOFT_INLINED Color sample_image(const Fragment *f, const SoftImage *image, const
         return sample_three(&image->level[0], wraps, at);
     const float here[3] = {f->w[CHUNK / 2], f->at.u[CHUNK / 2], f->at.v[CHUNK / 2]};
     if (paint->smooth)
-        return sample_smooth(level_near(f->triangle, paint, image, here), wraps, at);
+        return sample_smooth(level_near(f->triangle, image, paint->shift, here), wraps, at);
     const SoftLevel *level = &image->level[0];
     const Floats x = near_image(at->u, wraps->wrap_u) * (float)level->width;
     const Floats y = near_image(at->v, wraps->wrap_v) * (float)level->height;

@@ -35,11 +35,12 @@ enum { BAR_END = HEIGHT / 8 }; /* the HUD of the composite scenes lies above thi
 enum { QUADS = 17500, MANY = QUADS * 4 };            /* the large mesh, with more vertices than 16 bits count */
 
 typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SOFT, SOFT_APART, SOFT_OVER, STILL,
-               LIT_LEVEL, LIT_RIG, LIT_MENU, LIT_STILL, SCENES } Scene;
+               LIT_LEVEL, LIT_RIG, LIT_MENU, LIT_STILL, LIT_STILL_THREE, SCENES } Scene;
 static const char *const names[SCENES] = {"draw states", "three point filter", "depth fog", "volumetric fog", "world composite",
                                           "smoothed composite", "large mesh", "fade", "three point fade", "soft smoke",
                                           "soft smoke, a scene a view", "soft smoke, scene over scene", "still level",
-                                          "lit level", "lit rig", "lit menu", "still light"};
+                                          "lit level", "lit rig", "lit menu", "still light",
+                                          "still light, three point"};
 /* The images: two patterns with a glyph between them, a normal map, the baked light of a wall and its visibility. */
 enum { PATTERN, GLYPH, WIDE, BUMPS, BAKE, SEEN, TABLE };
 
@@ -461,7 +462,8 @@ enum { LIT_COLUMNS = 4, LIT_CELLS = LIT_COLUMNS * 2, FACES = 2 };
 typedef struct LitCell {
     bool rig, baked, body, pickup, weapon, self_lit, relief, own_shadow, rimmed, program, plain, adds, fogged;
 } LitCell;
-static const LitCell lit_cells[SCENES - LIT_LEVEL][LIT_CELLS] = {
+/* The last row is that of both still light scenes. */
+static const LitCell lit_cells[LIT_STILL + 1 - LIT_LEVEL][LIT_CELLS] = {
     {{.rig = true, .baked = true},
      {.rig = true, .baked = true, .program = true},
      {.rig = true, .body = true},
@@ -632,7 +634,7 @@ static void draw_lit(Scene scene, FILE *out) {
     memcpy(set.camera, lit_eye, sizeof set.camera);
     if (!set.linear)
         set.room_count = 0;
-    const bool still = scene == LIT_STILL;
+    const bool still = scene >= LIT_STILL;
     if (still) { /* the sun and the lamp of the level alone, with no shadow, so the software device keeps the light of the walls */
         set.linear = true;
         set.shadow_quality = R_SHADOW_HIGH;
@@ -645,7 +647,9 @@ static void draw_lit(Scene scene, FILE *out) {
     R_Begin(&list, black);
     for (int at = 0; at < LIT_CELLS; ++at)
         for (int face = 0; face < (at == 0 && !still ? FACES : 1); ++face) {
-            const R_Pass pass = lit_pass(&lit_cells[scene - LIT_LEVEL][at], face, at, &set, projection);
+            R_Pass pass = lit_pass(&lit_cells[(still ? LIT_STILL : scene) - LIT_LEVEL][at], face, at, &set, projection);
+            if (scene == LIT_STILL_THREE)
+                pass.texture_filter = R_TEXFILTER_THREE_POINT;
             Test_Check(R_SubmitPass(&list, &pass), "a lit pass is valid");
         }
     /* The software device keeps the light of a wall from the second picture on. */

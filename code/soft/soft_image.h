@@ -47,13 +47,6 @@ typedef struct SoftImages {
 SoftImage Soft_ImageOver(const uint8_t *texels, uint32_t width, uint32_t height);
 
 /**
- * Gives an image of one level its smaller ones, which the caller frees with it (smaller). Without
- * memory it stays as it is.
- * @param image The image.
- */
-void Soft_ImageAddLevels(SoftImage *image);
-
-/**
  * Replaces the set. The smaller levels of a texture whose serial did not change stay.
  * @param images The set, zero before the first call.
  * @param mesh The mesh whose textures are the new set.

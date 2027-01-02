@@ -117,6 +117,21 @@ static void cast_pass(Square *square, const Job *job, const MoTechShadowTile *ti
     }
 }
 
+/** Fills the coarse map of a square with the nearest depth under each cell. */
+static void fill_cells(const Square *square, float cells[SQUARE_CELLS]) {
+    const Paint *paint = &square->paint;
+    const uint32_t step = (paint->right - paint->left) / SHADOW_CELLS;
+    for (uint32_t cell = 0; cell < SQUARE_CELLS; cell++) {
+        const uint32_t left = paint->left + cell % SHADOW_CELLS * step;
+        const uint32_t top = paint->top + cell / SHADOW_CELLS * step;
+        float nearest = 1.0f;
+        for (uint32_t y = top; y < top + step; y++)
+            for (uint32_t x = left; x < left + step; x++)
+                nearest = fminf(nearest, square->depth[(size_t)y * square->side + x]);
+        cells[cell] = nearest;
+    }
+}
+
 /** Clears a square and draws its body. */
 static void draw_square(void *context, uint32_t part) {
     const Job *job = context;
@@ -143,6 +158,80 @@ static void draw_square(void *context, uint32_t part) {
             body->shadow_caster == (uint32_t)tile->caster)
             cast_pass(&square, job, tile, body);
     }
+    fill_cells(&square, job->shadows->cells + (size_t)part * SQUARE_CELLS);
+}
+
+/** What a stretch spans along one axis of a square, from -1 to 1. */
+typedef struct Reached {
+    float low, high;
+} Reached;
+
+/** Finds that for an axis of clip space. A receiver is moved along its normal by an offset times w,
+ * so after the divide no point moves farther than the rows of the matrix let it. */
+static Reached reach_axis(const MoTechShadowTile *tile, size_t axis, const float a[4],
+                          const float b[4]) {
+    const float *m = tile->world_to_clip;
+    const float along =
+        sqrtf(m[axis] * m[axis] + m[4u + axis] * m[4u + axis] + m[8u + axis] * m[8u + axis]);
+    const float away = sqrtf(m[3] * m[3] + m[7] * m[7] + m[11] * m[11]);
+    const float from = a[axis] / a[3];
+    const float to = b[axis] / b[3];
+    const float most = fmaxf(fabsf(from), fabsf(to));
+    const float slack = 2.0f * tile->normal_offset * (along + away * most);
+    return (Reached){fminf(from, to) - slack, fmaxf(from, to) + slack};
+}
+
+/** The cells under what a stretch spans, with the texels that a soft edge reads around it. */
+static void cells_under(const SoftShadows *shadows, const MoTechShadowTile *tile, Reached at,
+                        uint32_t out[2]) {
+    const float texels = tile->scale * (float)shadows->side;
+    const float spare = (tile->softness + 1.5f) / texels;
+    const float low = (at.low * 0.5f + 0.5f - spare) * (float)SHADOW_CELLS;
+    const float high = (at.high * 0.5f + 0.5f + spare) * (float)SHADOW_CELLS;
+    const float last = (float)(SHADOW_CELLS - 1);
+    const float first_held = fminf(fmaxf(low, 0.0f), last);
+    const float last_held = fminf(fmaxf(high, 0.0f), last);
+    out[0] = (uint32_t)first_held;
+    out[1] = (uint32_t)last_held;
+}
+
+bool Soft_ShadowFalls(const SoftShadows *shadows, const MoTechShadowTile *tile, size_t number,
+                      const float a[3], const float b[3]) {
+    float from[4];
+    float to[4];
+    Soft_ToClip(tile->world_to_clip, a, from);
+    Soft_ToClip(tile->world_to_clip, b, to);
+    /* A stretch that reaches behind the lamp is no straight line in its picture. */
+    if (from[3] < LEAST_W || to[3] < LEAST_W)
+        return true;
+    const Reached x = reach_axis(tile, 0, from, to);
+    const Reached down = reach_axis(tile, 1, from, to);
+    const Reached z = reach_axis(tile, 2, from, to);
+    const bool beside = x.low >= 1.0f || x.high <= -1.0f;
+    const bool past = down.low >= 1.0f || down.high <= -1.0f;
+    if (beside || past || z.low >= 1.0f)
+        return false;
+    uint32_t columns[2];
+    uint32_t rows[2];
+    cells_under(shadows, tile, x, columns);
+    cells_under(shadows, tile, (Reached){-down.high, -down.low}, rows); /* row 0 is on top */
+    const float *cells = shadows->cells + number * SQUARE_CELLS;
+    const float farthest = z.high - tile->depth_bias;
+    for (uint32_t row = rows[0]; row <= rows[1]; row++)
+        for (uint32_t column = columns[0]; column <= columns[1]; column++)
+            if (cells[row * SHADOW_CELLS + column] < farthest)
+                return true;
+    return false;
+}
+
+/** Gives the coarse maps room for so many squares. */
+static bool fit_cells(SoftShadows *shadows, size_t squares) {
+    if (squares <= shadows->squares)
+        return true;
+    free(shadows->cells);
+    shadows->cells = calloc(squares * SQUARE_CELLS, sizeof *shadows->cells);
+    shadows->squares = shadows->cells != nullptr ? squares : 0;
+    return shadows->cells != nullptr;
 }
 
 bool Soft_ShadowsDraw(SoftShadows *shadows, const SoftCasters *casters) {
@@ -157,6 +246,8 @@ bool Soft_ShadowsDraw(SoftShadows *shadows, const SoftCasters *casters) {
         if (shadows->depth == nullptr)
             return false;
     }
+    if (!fit_cells(shadows, tiles))
+        return false;
     shadows->side = set->atlas_side;
     Job job = {.shadows = shadows, .casters = casters};
     if (casters->alone)
@@ -169,5 +260,6 @@ bool Soft_ShadowsDraw(SoftShadows *shadows, const SoftCasters *casters) {
 
 void Soft_ShadowsFree(SoftShadows *shadows) {
     free(shadows->depth);
+    free(shadows->cells);
     *shadows = (SoftShadows){0};
 }

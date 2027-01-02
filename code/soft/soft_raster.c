@@ -4,7 +4,9 @@
 #include <math.h>
 #include <string.h>
 
+#include "soft/soft_keep.h"
 #include "soft/soft_lanes.h"
+#include "soft/soft_light.h"
 
 /* The plain states in whole numbers. The colors of a chunk are two vectors: red and blue in one,
  * green and alpha in the other, each channel with room for eight bits above it. Perspective is
@@ -191,15 +193,31 @@ SOFT_INLINED Words gather(const SoftLevel *image, const Words *at) {
     return out;
 }
 
-/** Mixes the four texels around every lane by the share of the way to the next column and row. */
-SOFT_INLINED void mix_taps(const SoftLevel *image, Chunk *chunk, const Walk *walk,
-                           const Words at[TAPS]) {
+/** The weights of the four texels around every lane by the share of the way to the next column and
+ * row. They add up to WHOLE, so no channel runs into the next one. The three point filter cuts the
+ * cell by the diagonal through its two other corners, and takes the three of the nearer half. */
+SOFT_INLINED void weigh_taps(const Walk *walk, bool three, Words weights[TAPS]) {
     const Words across = walk->u >> (PLACE_BITS - FACTOR_BITS) & (WHOLE - 1u);
     const Words down = walk->v >> (PLACE_BITS - FACTOR_BITS) & (WHOLE - 1u);
-    /* The four weights add up to WHOLE, so no channel runs into the next one. */
-    const Words both = (Words)((Pairs)across * (Pairs)down) >> FACTOR_BITS;
-    const Words weights[TAPS] = {(uint32_t)WHOLE - across - down + both, across - both, down - both,
-                                 both};
+    if (!three) {
+        const Words both = (Words)((Pairs)across * (Pairs)down) >> FACTOR_BITS;
+        weights[0] = (uint32_t)WHOLE - across - down + both;
+        weights[1] = across - both;
+        weights[2] = down - both;
+        weights[3] = both;
+        return;
+    }
+    const Words sum = across + down;
+    const Words far = (Words)(sum >= (uint32_t)WHOLE);
+    weights[0] = ((uint32_t)WHOLE - sum) & ~far;
+    weights[1] = (across & ~far) | (((uint32_t)WHOLE - down) & far);
+    weights[2] = (down & ~far) | (((uint32_t)WHOLE - across) & far);
+    weights[3] = (sum - (uint32_t)WHOLE) & far;
+}
+
+/** Mixes the four texels around every lane. */
+SOFT_INLINED void mix_taps(const SoftLevel *image, Chunk *chunk, const Words at[TAPS],
+                           const Words weights[TAPS]) {
     Pairs low = {0};
     Pairs high = {0};
     for (size_t i = 0; i < TAPS; i++) {
@@ -254,15 +272,14 @@ SOFT_INLINED void fetch_texels(const Brush *brush, Chunk *chunk, const float fir
                                const float last[VALUES], const float inverse[2]) {
     const Paint *paint = brush->paint;
     const R_SamplerState *wraps = &paint->state.sampler;
-    const SoftImage *kept = brush->triangle->kept;
-    const SoftImage *levels = kept != nullptr ? kept : paint->image;
-    const SoftLevel *image = &levels->level[0];
+    static const float PLAIN[2] = {1.0f, 1.0f};
+    const SoftLevel *image = &paint->image->level[0];
     if (paint->smooth)
-        image = level_near(brush->triangle, paint, levels,
+        image = level_near(brush->triangle, paint->image, PLAIN,
                            (const float[3]){1.0f / inverse[0], first[AT_U], first[AT_V]});
     const float turn_u = turns_of(first[AT_U], wraps->wrap_u);
     const float turn_v = turns_of(first[AT_V], wraps->wrap_v);
-    const bool smooth = paint->smooth;
+    const bool smooth = paint->smooth || paint->three_point;
     const int32_t u = place_of(first[AT_U] - turn_u, image->width, smooth);
     const int32_t v = place_of(first[AT_V] - turn_v, image->height, smooth);
     const int32_t end_u = place_of(last[AT_U] - turn_u, image->width, smooth);
@@ -277,12 +294,92 @@ SOFT_INLINED void fetch_texels(const Brush *brush, Chunk *chunk, const float fir
     Words at[TAPS];
     number_taps(image, wraps, &walk, at);
     if (smooth) {
-        mix_taps(image, chunk, &walk, at);
+        Words weights[TAPS];
+        weigh_taps(&walk, paint->three_point, weights);
+        mix_taps(image, chunk, at, weights);
         return;
     }
     const Words texel = gather(image, &at[0]);
     chunk->red_blue = (Pairs)(texel & PAIR);
     chunk->green_alpha = (Pairs)(texel >> 8u & PAIR);
+}
+
+/** Finds the texels of a chunk in the tiles of a kept wall, counted from the start of the pool.
+ * False when the pool has no room for one of the tiles. */
+SOFT_INLINED bool find_tiles(const Brush *brush, const Chunk *chunk, const Walk *walk,
+                             uint32_t level, Words *out) {
+    const KeptLevel *grid = &brush->triangle->kept->level[level];
+    const Words x = wrap_texels((Signs)walk->u >> PLACE_BITS, grid->columns * TILE_OWN, true);
+    const Words y = wrap_texels((Signs)walk->v >> PLACE_BITS, grid->rows * TILE_OWN, true);
+    const Words column = x / (uint32_t)TILE_OWN;
+    const Words row = y / (uint32_t)TILE_OWN;
+    const Words tile = row * grid->columns + column + grid->first;
+    Words place = (y - row * TILE_OWN) * TILE_SIDE + (x - column * TILE_OWN);
+    uint32_t last = UINT32_MAX;
+    uint32_t start = 0;
+    for (uint32_t i = 0; i < CHUNK; i++) {
+        if (chunk->live[i] == 0) {
+            place[i] = 0; /* any texel, as the lane does not show */
+            continue;
+        }
+        if (tile[i] != last) {
+            last = tile[i];
+            const int32_t held = Soft_KeepTile(brush->canvas, brush->triangle, last, level);
+            if (held == NO_TILE)
+                return false;
+            start = (uint32_t)held * TILE_TEXELS;
+        }
+        place[i] += start;
+    }
+    *out = place;
+    return true;
+}
+
+/** Reads the texels of a chunk of a kept wall, with their light in them. False without room. */
+SOFT_INLINED bool fetch_kept(const Brush *brush, Chunk *chunk, const float first[VALUES],
+                             const float last[VALUES], const float inverse[2]) {
+    const Kept *kept = brush->triangle->kept;
+    const float here[3] = {1.0f / inverse[0], first[AT_U], first[AT_V]};
+    const float texels = texels_a_pixel(brush->triangle, kept->level[0].scale, here);
+    /* Half of them, so a pixel has a texel of its own at least and no wall looks softer. */
+    const uint32_t level = level_of(texels * 0.5f, kept->levels);
+    const KeptLevel *grid = &kept->level[level];
+    Floats share = {0};
+    const bool exact = chunk->count > 2u && leans(inverse);
+    if (exact)
+        share = lean_share(inverse, chunk->count);
+    Walk walk;
+    Words *const ways[2] = {&walk.u, &walk.v};
+    for (size_t axis = 0; axis < 2u; axis++) {
+        const float scale = grid->scale[axis];
+        const float origin = grid->origin[axis];
+        const int32_t from = place_of(first[AT_U + axis] * scale - origin, 1, true);
+        const int32_t to = place_of(last[AT_U + axis] * scale - origin, 1, true);
+        walk_lanes(ways[axis], from, to, chunk->count, exact ? &share : nullptr);
+    }
+    Words at[TAPS];
+    if (!find_tiles(brush, chunk, &walk, level, &at[0]))
+        return false;
+    at[1] = at[0] + 1u;
+    at[2] = at[0] + (uint32_t)TILE_SIDE;
+    at[3] = at[2] + 1u;
+    const SoftLevel pool = {.texels = (const uint8_t *)brush->canvas->keep->pool};
+    Words weights[TAPS];
+    weigh_taps(&walk, brush->paint->three_point, weights);
+    mix_taps(&pool, chunk, at, weights);
+    return true;
+}
+
+/** Gives a chunk the texels of its surface, or white. False for a kept wall without room. */
+SOFT_INLINED bool take_texels(const Brush *brush, Chunk *chunk, const float first[VALUES],
+                              const float last[VALUES], const float inverse[2]) {
+    if (brush->triangle->kept != nullptr)
+        return fetch_kept(brush, chunk, first, last, inverse);
+    if (brush->paint->textured)
+        fetch_texels(brush, chunk, first, last, inverse);
+    else
+        chunk->red_blue = chunk->green_alpha = (Pairs){0} + (uint16_t)BRIGHT;
+    return true;
 }
 
 /** A share held from 0 to 1. */
@@ -431,17 +528,16 @@ SOFT_INLINED void store_chunk(const Brush *brush, Chunk *chunk, size_t at) {
         store_depth(brush, chunk, at - brush->canvas->start);
 }
 
-/** The values of a pixel after the division by w, which it gives back. */
-SOFT_INLINED float divide(const float at[VALUES], float out[VALUES]) {
+/** The values of a pixel after the division by w. */
+SOFT_INLINED void divide(const float at[VALUES], float out[VALUES]) {
     const float w = 1.0f / fmaxf(at[AT_INVERSE], LEAST_W);
     for (size_t i = AT_U; i < VALUES; i++)
         out[i] = at[i] * w;
-    return w;
 }
 
 /** Draws the pixels of a chunk that passed the depth test. from is the way from the first corner of
- * the triangle. */
-SOFT_INLINED void color_chunk(Brush *brush, const float from[2], size_t pixel) {
+ * the triangle. False for a kept wall that finds no room for its light. */
+SOFT_INLINED bool color_chunk(Brush *brush, const float from[2], size_t pixel) {
     const Triangle *triangle = brush->triangle;
     const Paint *paint = brush->paint;
     Chunk *chunk = &brush->chunk;
@@ -454,14 +550,14 @@ SOFT_INLINED void color_chunk(Brush *brush, const float from[2], size_t pixel) {
     }
     float first[VALUES] = {0};
     float last[VALUES] = {0};
-    const float w = divide(at, first);
-    const float end_w = divide(end, last);
-    if (paint->textured)
-        fetch_texels(brush, chunk, first, last, (const float[2]){1.0f / w, 1.0f / end_w});
-    else
-        chunk->red_blue = chunk->green_alpha = (Pairs){0} + (uint16_t)BRIGHT;
+    divide(at, first);
+    divide(end, last);
+    const float inverse[2] = {fmaxf(at[AT_INVERSE], LEAST_W), fmaxf(end[AT_INVERSE], LEAST_W)};
+    if (!take_texels(brush, chunk, first, last, inverse))
+        return false;
     stage_end(brush->timer, SOFT_STAGE_SAMPLE);
-    shade_chunk(brush, chunk, first, last);
+    if (triangle->kept == nullptr) /* its tiles have the light in them */
+        shade_chunk(brush, chunk, first, last);
     if (paint->cut > 0)
         cut_alpha(paint->cut, chunk);
     stage_end(brush->timer, SOFT_STAGE_SHADE);
@@ -470,6 +566,7 @@ SOFT_INLINED void color_chunk(Brush *brush, const float from[2], size_t pixel) {
     stage_end(brush->timer, SOFT_STAGE_FOG);
     store_chunk(brush, chunk, pixel);
     stage_end(brush->timer, SOFT_STAGE_BLEND);
+    return true;
 }
 
 /** The depth of the first pixel of a chunk, and how it changes from one to the next. */
@@ -502,8 +599,14 @@ SOFT_INLINED void draw_row(Brush *brush, uint32_t y, const float edges[2]) {
         const bool shows = paint->found ? take_found(brush, &brush->chunk, row + x, line)
                                         : test_depth(brush, &brush->chunk, row + x, line);
         stage_end(brush->timer, SOFT_STAGE_DEPTH);
-        if (shows)
-            color_chunk(brush, from, row + x);
+        if (!shows)
+            continue;
+        const Span span = {.y = y, .start = x, .end = x + brush->chunk.count};
+        const bool stirred = triangle->stirred && Soft_IsStirred(brush->canvas, triangle, &span);
+        if (!stirred && color_chunk(brush, from, row + x))
+            continue;
+        Soft_ShadeRow(brush->canvas, triangle->whole, triangle, &span);
+        stage_end(brush->timer, SOFT_STAGE_SHADE);
     }
 }
 

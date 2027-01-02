@@ -10,9 +10,11 @@
 
 #include <stdint.h>
 
+#include "motech/light_reach.h"
 #include "renderer/r_public.h"
 #include "soft/soft_image.h"
 #include "soft/soft_raster.h"
+#include "soft/soft_shadow.h"
 #include "sys/sys_gpu_light.h"
 
 struct Fragment;
@@ -40,11 +42,13 @@ typedef struct Lighting {
     const R_LightSet *set;
     const float *reaching; /* the numbers of the lights that reach the batch (sys/sys_gpu_plan.h) */
     const float *shares;   /* what of each light of the level reaches it, read for those alone */
-    const uint32_t *marks; /* of all triangles, a bit for each light that reaches one */
-    uint32_t mark_words;   /* the words of a triangle of this batch */
-    const float *shadow_depth; /* the atlas of the frame, nullptr without a shadow */
-    uint32_t shadow_side;      /* its texels in a row */
-    uint32_t taps;             /* the texels that a shadow edge reads: 1, 4 or 9 */
+    /* Of all triangles: a bit for each light that reaches one, then a bit for each of these that a
+     * kept wall cannot hold, since it is a shot or its shadow falls on the triangle. */
+    const uint32_t *marks;
+    uint32_t mark_words; /* the words of a triangle of this batch, for each of the two */
+    bool still;          /* light with the lights that shine on walls themselves, and no others */
+    const SoftShadows *shadows; /* of the frame, nullptr without a shadow */
+    uint32_t taps;              /* the texels that a shadow edge reads: 1, 4 or 9 */
     const SoftImage *bake_light, *bake_visibility; /* of a baked wall */
     const SoftImage *normal, *next_normal;         /* of a surface with a normal map */
 } Lighting;
@@ -53,6 +57,15 @@ typedef struct Lighting {
 static inline size_t Soft_MarkedLight(const Lighting *lighting, size_t word, uint32_t left) {
     return (size_t)lighting->reaching[word * LIGHTS_A_WORD + (uint32_t)__builtin_ctz(left)];
 }
+
+/**
+ * Tells whether a shot or a shadow reaches a stretch of a kept wall.
+ * @param canvas The band, for the light of the batch and the face of the triangle.
+ * @param triangle The triangle.
+ * @param span The stretch.
+ * @return False only when each of its pixels has the light that is kept.
+ */
+bool Soft_IsStirred(const Canvas *canvas, const Triangle *triangle, const Span *span);
 
 /**
  * Lights 16 pixels.

@@ -51,6 +51,7 @@ typedef struct Surface {
     bool weapon, body, pickup; /* a pickup is a body too */
     bool reached;              /* by any light */
     Words on;                  /* the pixels that show and have a normal */
+    float ends[2][3];          /* the places of the first and the last of them */
     Lanes3 world;
     Lanes3 given;  /* the normal of the vertices, of any length */
     Lanes3 smooth; /* the side that it shows, without the relief of a map */
@@ -274,9 +275,9 @@ SOFT_INLINED Floats shadow_tile(const Lighting *lighting, const MoTechShadowTile
     const Floats along = sun ? mix(all_of(tile->near_plane), all_of(tile->far_plane), z) : clip[W];
     const Floats strength =
         hold((tile->far_plane - along) / (tile->throw_length * 0.25f)) * tile->strength;
-    const float side = (float)lighting->shadow_side;
+    const float side = (float)lighting->shadows->side;
     const float width = floorf(tile->scale * side + 0.5f);
-    TileTexels texels = {.depth = lighting->shadow_depth, .side = lighting->shadow_side};
+    TileTexels texels = {.depth = lighting->shadows->depth, .side = lighting->shadows->side};
     for (size_t i = 0; i < 2u; i++) {
         const float low = floorf(tile->offset[i] * side + 0.5f);
         texels.low[i] = all_of(low);
@@ -293,14 +294,15 @@ SOFT_INLINED Floats shadow_tile(const Lighting *lighting, const MoTechShadowTile
 SOFT_INLINED Floats light_shadow(const Surface *s, const MoTechLightRow *row, Lanes3 normal,
                                  Words on) {
     Floats visible = all_of(1.0f);
-    if (s->lighting->shadow_depth == nullptr)
+    if (s->lighting->shadows == nullptr)
         return visible;
     const size_t first = (size_t)row->first_tile;
     for (size_t t = first; t < first + (size_t)row->tile_count; t++) {
         const MoTechShadowTile *tile = &s->lighting->set->tiles[t];
         const Lanes3 away = less3(s->world, lanes3(tile->ball));
         const Words inside = on & (Words)(dot3(away, away) < tile->ball_square);
-        if (any_of(inside))
+        if (any_of(inside) &&
+            Soft_ShadowFalls(s->lighting->shadows, tile, t, s->ends[0], s->ends[1]))
             visible *= shadow_tile(s->lighting, tile, row->inverse_range <= 0.0f, s->world, normal,
                                    inside);
     }
@@ -387,6 +389,8 @@ SOFT_INLINED void add_light(const Surface *s, LightKind kind, const MoTechLightR
 
 /** True for a light that gives the surface nothing, whatever its pixels are. */
 SOFT_INLINED bool gives_nothing(const Surface *s, LightKind kind, const MoTechLightRow *row) {
+    if (s->lighting->still && (size_t)kind.light >= s->lighting->set->rig_count)
+        return true;
     if (s->path == LIT_BAKED)
         return !kind.shot;
     if (s->path != LIT_WALL && is_rest(s->block, kind.light))
@@ -447,8 +451,8 @@ SOFT_INLINED Gathered gather_lights(const Surface *s, int own_end, int shots_fir
 SOFT_INLINED Lanes3 relief_texel(const Surface *s, const SoftImage *image, const Place *at) {
     const Fragment *f = s->f;
     const float here[3] = {f->w[CHUNK / 2], f->at.u[CHUNK / 2], f->at.v[CHUNK / 2]};
-    const Color texel =
-        sample_smooth(level_near(f->triangle, f->paint, image, here), &f->paint->state.sampler, at);
+    const Color texel = sample_smooth(level_near(f->triangle, image, f->paint->shift, here),
+                                      &f->paint->state.sampler, at);
     return rgb_of(&texel);
 }
 
@@ -874,11 +878,31 @@ SOFT_INLINED void place_surface(Surface *s) {
     s->given = (Lanes3){value[AT_NORMAL], value[AT_NORMAL + 1], value[AT_NORMAL + 2]};
 }
 
+/** Finds the places of the first and of the last pixel that is lit. All others lie between them, as
+ * the pixels of a row do in the world too. */
+SOFT_INLINED void find_ends(Surface *s) {
+    uint32_t first = CHUNK - 1u;
+    uint32_t last = 0;
+    for (uint32_t i = 0; i < CHUNK; i++)
+        if (s->on[i] != 0) {
+            first = i < first ? i : first;
+            last = i;
+        }
+    const uint32_t at[2] = {first, last};
+    for (size_t end = 0; end < 2u; end++) {
+        s->ends[end][0] = s->world.x[at[end]];
+        s->ends[end][1] = s->world.y[at[end]];
+        s->ends[end][2] = s->world.z[at[end]];
+    }
+}
+
 /** Finds the normals of the surface: the smooth one, that of its face and that of its map. */
 SOFT_INLINED void turn_surface(Surface *s, Lanes3 tex) {
     const LitBlock *block = s->block;
     const Floats square = dot3(s->given, s->given);
     s->on = s->f->live & (Words)(square >= NO_NORMAL);
+    if (s->lighting->shadows != nullptr)
+        find_ends(s);
     const bool turned = s->path >= LIT_LEVEL || s->path == LIT_RIG;
     s->smooth = scale3(s->given, inverse_root(square) * (turned ? block->rig_fog[3] : 1.0f));
     if (!s->body && !s->weapon) {
@@ -897,6 +921,54 @@ SOFT_INLINED void turn_surface(Surface *s, Lanes3 tex) {
         N = bump_normal(s, N, seen3(tex, SCREEN_EYE));
     const Lanes3 up = {all_of(0.0f), all_of(1.0f), all_of(0.0f)};
     s->normal = pick3(s->on, N, up);
+}
+
+/** The place of a pixel of a row in the space of the lights. */
+static void place_pixel(const Triangle *triangle, const LitTriangle *face, uint32_t x, uint32_t y,
+                        float out[3]) {
+    const float right = (float)x + 0.5f - triangle->from.x;
+    const float down = (float)y + 0.5f - triangle->from.y;
+    const float inverse = triangle->from.value[AT_INVERSE] + triangle->across[AT_INVERSE] * right +
+                          triangle->down[AT_INVERSE] * down;
+    const float w = 1.0f / fmaxf(inverse, LEAST_W);
+    for (size_t i = 0; i < 3u; i++)
+        out[i] = (face->from[i] + face->across[i] * right + face->down[i] * down) * w;
+}
+
+/** True when the shadow of any square of a light can fall on the stretch from a to b. */
+static bool light_falls(const Lighting *lighting, const MoTechLightRow *row,
+                        const MoTechLightBox *box, const float a[3], const float b[3]) {
+    const size_t first = (size_t)row->first_tile;
+    for (size_t t = first; t < first + (size_t)row->tile_count; t++) {
+        const MoTechShadowTile *tile = &lighting->set->tiles[t];
+        if (motech_shadow_tile_reaches(tile, box) &&
+            Soft_ShadowFalls(lighting->shadows, tile, t, a, b))
+            return true;
+    }
+    return false;
+}
+
+bool Soft_IsStirred(const Canvas *canvas, const Triangle *triangle, const Span *span) {
+    const LitTriangle *face = &canvas->faces[triangle->face];
+    const Lighting *lighting = &canvas->lightings[triangle->whole->lighting - 1u];
+    float a[3];
+    float b[3];
+    /* The pixels lie on a straight line in the world too, so its ends bound them. */
+    place_pixel(triangle, face, span->start, span->y, a);
+    place_pixel(triangle, face, span->end - 1u, span->y, b);
+    const MoTechLightBox box = {.low = {fminf(a[0], b[0]), fminf(a[1], b[1]), fminf(a[2], b[2])},
+                                .high = {fmaxf(a[0], b[0]), fmaxf(a[1], b[1]), fmaxf(a[2], b[2])}};
+    const size_t level = (size_t)level_total(&lighting->block);
+    const uint32_t *stirs = lighting->marks + face->marks + lighting->mark_words;
+    for (size_t word = 0; word < lighting->mark_words; word++)
+        for (uint32_t left = stirs[word]; left != 0; left &= left - 1u) {
+            const size_t light = Soft_MarkedLight(lighting, word, left);
+            const MoTechLightRow *row = &lighting->set->lights[light];
+            if (light >= level ? motech_light_row_reaches(row, &box)
+                               : light_falls(lighting, row, &box, a, b))
+                return true;
+        }
+    return false;
 }
 
 /** How a batch takes its light. */

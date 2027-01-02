@@ -47,6 +47,8 @@ typedef struct Fog {
 } Fog;
 
 struct Lighting;
+struct Kept;
+struct SoftKeep;
 
 /** The lights that one word of marks holds a bit for. */
 enum { LIGHTS_A_WORD = 32 };
@@ -70,6 +72,7 @@ typedef struct Canvas {
     uint32_t *owner;                  /* the number of the triangle that set the depth of a pixel */
     const struct Lighting *lightings; /* of the lit batches */
     const LitTriangle *faces;         /* of their triangles */
+    struct SoftKeep *keep;            /* the walls that are kept */
 } Canvas;
 
 /** Everything that stays the same over a batch. */
@@ -117,7 +120,9 @@ typedef struct Triangle {
     float across[VALUES], down[VALUES];
     float order[CORNERS][2]; /* the places of the corners from the top down */
     uint32_t top, bottom;    /* its rows */
-    const SoftImage *kept;   /* its lit image, for a wall that is kept, else nullptr */
+    struct Kept *kept;       /* of a wall that has its light in tiles (soft_keep.h), else nullptr */
+    const Paint *whole;      /* of a kept wall, the state that lights it when its tiles do not do */
+    bool stirred;            /* a shot or a shadow reaches a part of a kept wall */
     uint32_t number;         /* its place in the list, from 1 */
     uint32_t face;           /* its place in the faces of the canvas, for a lit draw */
     bool gray;               /* red, green and blue of its light are the same */
@@ -160,27 +165,38 @@ static inline void stage_end(StageTimer *timer, SoftStage stage) {
     timer->last = now;
 }
 
-/** The level of an image that has about one texel for a pixel near a place, for a filter that mixes
- * texels. w, u and v are those of the place. A surface that leans away takes the level between what
- * it needs along and across. */
-static inline const SoftLevel *level_near(const Triangle *triangle, const Paint *paint,
-                                          const SoftImage *image, const float at[3]) {
-    enum { FRACTION_BITS = 23, NO_EXPONENT = 127 };
+/** How many texels a pixel covers near a place, when a coordinate of one has as many as scale says.
+ * w, u and v are those of the place. */
+static inline float texels_a_pixel(const Triangle *triangle, const float scale[2],
+                                   const float at[3]) {
     const float *across = triangle->across;
     const float *down = triangle->down;
     const float right[2] = {across[AT_U] - at[1] * across[AT_INVERSE],
                             across[AT_V] - at[2] * across[AT_INVERSE]};
     const float below[2] = {down[AT_U] - at[1] * down[AT_INVERSE],
                             down[AT_V] - at[2] * down[AT_INVERSE]};
-    const float sides = (float)image->level[0].width * (float)image->level[0].height *
-                        paint->shift[0] * paint->shift[1];
-    const float texels = fabsf(right[0] * below[1] - right[1] * below[0]) * at[0] * at[0] * sides;
+    return fabsf((right[0] * below[1] - right[1] * below[0]) * scale[0] * scale[1]) * at[0] * at[0];
+}
+
+/** How often both sides are halved until a pixel covers about one texel. A surface that leans away
+ * takes the level between what it needs along and across. */
+static inline uint32_t level_of(float texels, uint32_t levels) {
+    enum { FRACTION_BITS = 23, NO_EXPONENT = 127 };
     if (!(texels >= 2.0f))
-        return &image->level[0];
+        return 0;
     uint32_t bits = 0;
     memcpy(&bits, &texels, sizeof bits);
     const uint32_t level = ((bits >> FRACTION_BITS) - NO_EXPONENT + 1u) / 2u;
-    return &image->level[level < image->levels ? level : image->levels - 1u];
+    return level < levels ? level : levels - 1u;
+}
+
+/** The level of an image that has about one texel for a pixel near a place, for a filter that mixes
+ * texels. shift is what the coordinates of the triangle are multiplied by. */
+static inline const SoftLevel *level_near(const Triangle *triangle, const SoftImage *image,
+                                          const float shift[2], const float at[3]) {
+    const float scale[2] = {(float)image->level[0].width * shift[0],
+                            (float)image->level[0].height * shift[1]};
+    return &image->level[level_of(texels_a_pixel(triangle, scale, at), image->levels)];
 }
 
 /** Gives the first pixel whose middle lies at or past an edge, from low to high. */

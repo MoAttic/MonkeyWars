@@ -61,15 +61,6 @@ static void lay_levels(SoftImage *image, bool fill) {
     }
 }
 
-void Soft_ImageAddLevels(SoftImage *image) {
-    const size_t bytes = smaller_bytes(image->level[0].width, image->level[0].height);
-    if (bytes == 0)
-        return;
-    image->smaller = malloc(bytes);
-    if (image->smaller != nullptr)
-        lay_levels(image, true);
-}
-
 /** Takes one texture. The smaller levels come from the image it replaces when that holds the same
  * pixels. */
 static bool take_image(SoftImage *image, const R_Texture *texture, const SoftImage *same) {

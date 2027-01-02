@@ -16,6 +16,7 @@ the symbol is still in the source as shipped.
 | frame step read from the host clock | erased | `code/game/include/COMMON/FIXED_STEP.H` |
 | 32 bit pad offset overlay views on runtime owners | erased | `code/game/` |
 | one random stream for draw and match code | erased | `code/qcommon/com_rng.c` |
+| held weapons at full speed under Slow Time | erased | `code/game/include/COMMON/PLAYER_TIME_SCALE.H` |
 
 ## Fast3D display list rendering
 
@@ -54,6 +55,17 @@ the symbol is still in the source as shipped.
 - A fighter and its weapon are lit from one place. Where the lamps leave that place at
   the floor of every channel, as where none reaches it, they were black while the walls
   kept their own shading. Such a place now takes the light of the level.
+
+## Held weapons at full speed under Slow Time
+
+- The Nintendo 64 scaled the global `g_frameElapsedTime` by 0.25 while
+  `Player_UpdateBodyMovementAndActions` ran and then put the full step back. The
+  held weapon was stepped after that, by `Gobjinst_UpdateActorController`. A slowed
+  player moved at a quarter of the pace and fired at the full one.
+- Each player now has one clock, and `Player_WeaponFrameStep` gives the held weapon
+  its step. Slow Time itself still ends on the time of the world.
+- The player feels this fix, so a replay of the cartridge with Slow Time changes.
+- Tests: `tests/player_time_scale`, `tests/weapon_trigger`.
 
 ## Fixed command table
 

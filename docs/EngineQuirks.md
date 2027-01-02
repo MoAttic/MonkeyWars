@@ -37,6 +37,13 @@ Baseline for this page: `6217116`.
 - 4 bit `LoadTile` crop and pitch: `ComputeLoadTileMetrics` in
   the retired port layer.
 - Upfront soundbank decode: the retired port layer.
+- Slow Time left held weapons at full speed. The Nintendo 64 scaled the global
+  `g_frameElapsedTime` by 0.25 in `Player_UpdateBodyMovementAndActions` and put
+  the full step back before `Gobjinst_UpdateActorController` ran the held
+  weapon. The body slowed and the firing animation did not. Each player now has
+  one clock, `code/game/include/COMMON/PLAYER_TIME_SCALE.H`, and the weapon takes
+  `Player_WeaponFrameStep`. The player feels this one, so a replay with Slow Time
+  changes. Tests: `tests/player_time_scale`, `tests/weapon_trigger`.
 
 ## Open
 

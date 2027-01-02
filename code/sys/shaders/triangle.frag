@@ -91,7 +91,8 @@ RW_SAMPLER(2, 3) sampler2D bake_visibility;
 RW_SAMPLER(2, 4) sampler2D normal_map;
 /* The normal map of the image that the one of the surface fades into. */
 RW_SAMPLER(2, 6) sampler2D next_normal;
-/* The frame's lights, four vec4 each, and their shadow tiles, eight vec4 each (motech/shadow.h). Neither has a fixed count. */
+/* The frame's lights, four vec4 each, and their shadow tiles, eight vec4 each (motech/shadow.h). Behind the lights lie the
+ * lists of the draws (sys_gpu_plan.h). None has a fixed count. */
 #if RW_SHADER_SPIRV
 layout(set = 2, binding = 8, std430) readonly buffer Lights {
     vec4 data[];
@@ -125,16 +126,16 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 comb[4];     /* the legacy combiner selectors A B C D: cycle 0 colour, cycle 0 alpha, cycle 1 colour, cycle 1 alpha */
     vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
     vec4 rig_sky;     /* rgb the level's light from above, w the number of level lights at the head of the light list */
-    vec4 rig_fog;     /* w 0 without the rig, 2 for a self lit surface, else the sign that turns the normal outward */
+    vec4 rig_fog;     /* x the row of the lights that reach this draw, y the row of what of each level light reaches it, w 0
+                         without the rig, 2 for a self lit surface, else the sign that turns the normal outward */
     vec4 rig_range;   /* x how much more light of shots the weapon shows, y what a body takes of its own shots, z bump maps,
-                         w how many lights reach this draw (reaching) */
+                         w how many lights reach this draw */
     vec4 rig_ground;  /* rgb the level's light from below, w the ceiling of a lit surface */
     vec4 rig_tint;    /* rgb what is left of a sun in a shadow */
     vec4 rig_rim;     /* rgb the light on the outline of a body */
     vec4 rig_rim_aim; /* xyz the way that light travels */
     vec4 level;       /* x the level has a light profile, so light is added as linear light, y its exposure, z the scale of the
                          baked light, w 1 for a baked wall and 2 for a body */
-    vec4 share[17];   /* for each level light the visibility channel of a wall, or the share that reaches a body */
     vec4 air[6];      /* rgb the weak light around a body from +x, -x, +y, -y, +z, -z */
     vec4 room;        /* x the number of lamps after the level lights whose light the baked walls hold already, y what a body
                          takes of the light of the level, z and w the size of the image on OpenGL ES 2.0 */
@@ -147,7 +148,6 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 soft;          /* x one over the range in which the draw fades near the scene, or 0 for none, y and z what turns a stored
                            depth into a view distance (soft_depth.glsl) */
 #if RW_SHADER_LIT
-    vec4 reaching[24];  /* the numbers of the lights that can change a pixel of this draw (Sys_GpuReachingLights) */
     vec4 forms[20];     /* the two cycles of the combiner, ten rows each (motech/combiner.h) */
 #endif
 } material;
@@ -185,7 +185,12 @@ vec3 face_normal = vec3(0.0);
 /* Whether a light is the last one of a level with a light profile. It gives no light: its tiles hold the shadow of all light on
  * a body that has no tile of its own. */
 bool is_rest(int light) { return material.room.x > 0.5 && light == level_total() - 1; }
-/* The share of a light that the walls of the level let through. */
+/* Number `at` of a list of this draw, which starts in a row behind the lights. A changing index into a vector would lie in
+ * memory on a phone GPU. */
+float listed(float row, int at) {
+    return dot(motech_light_at(int(row) + (at >> 2)), vec4(equal(ivec4(at & 3), ivec4(0, 1, 2, 3))));
+}
+/* The share of a light that the walls of the level let through: of a wall the number of its visibility channel is listed. */
 float motech_light_visibility(int light) {
     if (dot(face_normal, face_normal) > 0.0) {
         vec4 place = motech_light_at(light * 4);
@@ -193,8 +198,7 @@ float motech_light_visibility(int light) {
         if (dot(face_normal, toward) <= 0.0) return 0.0;
     }
     if (material.level.w < 0.5 || light >= level_total()) return 1.0;
-    float share = material.share[light >> 2][light & 3];
-    /* A changing index into a vector would lie in memory on a phone GPU. */
+    float share = listed(material.rig_fog.y, light);
     return is_baked() ? dot(wall_visibility, vec4(equal(ivec4(int(share + 0.5)), ivec4(0, 1, 2, 3)))) : share;
 }
 #endif
@@ -356,7 +360,7 @@ float lamp_share(int path, int light, vec3 reach) {
     return min(LAMP_NEAR / max(most, 1e-6), 1.0);
 }
 /* The light of the draw's lights on a white surface. Half the precision holds it: a screen shows less, and LIGHT_MOST keeps
- * the sum of SYS_REACHING_LIGHTS of them in its range. */
+ * the sum of a hundred of them at their most in its range. */
 const float LIGHT_MOST = 600.0;
 struct Gathered {
     mediump vec3 own;    /* of the level's lights */
@@ -382,7 +386,7 @@ Gathered gather_lights(int path, int own_end, int shots_first, mediump vec3 N, m
     bool preview = has_own_light() && preview_row > 0 && dot(vertex_normal, material.own_direction.xyz) > 0.0;
     for (int turn = 0; turn < total + (preview ? 1 : 0); ++turn) {
         bool itself = turn == total;
-        int light = itself ? preview_row - 1 : int(material.reaching[turn >> 2][turn & 3]);
+        int light = itself ? preview_row - 1 : int(listed(material.rig_fog.x, turn));
         int row = light * MOTECH_LIGHT_ROWS;
         bool shot = light >= shots_first && light < light_total();
         if (!itself && baked && !shot) continue;

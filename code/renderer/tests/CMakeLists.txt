@@ -10,6 +10,15 @@ foreach(module interp draw coalesce r_fog r_fog_range aspect present pause_freez
     add_test(NAME renderer_${module} COMMAND test_${module})
 endforeach()
 
+# The lists of lights that the devices with lights plan (sys_gpu_plan.h). The OpenGL ES 2.0 device draws none.
+if(NOT RAGE_GPU STREQUAL "gles2")
+    add_executable(test_gpu_plans test_gpu_plans.c)
+    target_link_libraries(test_gpu_plans PRIVATE rw_renderer)
+    target_include_directories(test_gpu_plans PRIVATE "${PROJECT_SOURCE_DIR}/tests")
+    rw_warnings(test_gpu_plans)
+    add_test(NAME renderer_gpu_plans COMMAND test_gpu_plans)
+endif()
+
 # The renderer units of the native build: the frame queue, the image cache and the GPU device targets.
 foreach(module renderer interp_camera)
     add_executable(r_test_${module} test_${module}.c)

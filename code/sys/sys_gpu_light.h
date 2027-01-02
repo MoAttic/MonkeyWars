@@ -31,30 +31,28 @@ static inline uint32_t Sys_GpuAtlasRows(const R_LightSet *set) {
 
 /* The floats of the material block of triangle.frag, and where its rig fields (rig_sky), the size of the image
  * (room.zw, OpenGL ES 2.0 alone), the light of the draw (own_ambient), the fade of its image (fade), the size of the next
- * image (fade.zw, OpenGL ES 2.0 alone), the light behind a preview (own_behind), the fade near the scene (soft), the
- * lights that reach the batch (reaching) and the cycles of its combiner (forms) start. */
+ * image (fade.zw, OpenGL ES 2.0 alone), the light behind a preview (own_behind), the fade near the scene (soft) and the
+ * cycles of its combiner (forms) start. The lights that reach the batch lie in the light rows (sys_gpu_plan.h). */
 enum {
-    SYS_MATERIAL_FLOATS = 384,
+    SYS_MATERIAL_FLOATS = 220,
     SYS_MATERIAL_RIG = 56,
-    SYS_MATERIAL_IMAGE = 182,
-    SYS_MATERIAL_OWN = 184,
-    SYS_MATERIAL_FADE = 196,
-    SYS_MATERIAL_NEXT = 198,
-    SYS_MATERIAL_BEHIND = 200,
-    SYS_MATERIAL_SOFT = 204,
-    SYS_MATERIAL_REACHING = 208,
-    SYS_MATERIAL_FORMS = 304,
-    SYS_REACHING_LIGHTS = 96 /* the most lights of a frame */
+    SYS_MATERIAL_ROOM = 112,
+    SYS_MATERIAL_IMAGE = 114,
+    SYS_MATERIAL_OWN = 116,
+    SYS_MATERIAL_FADE = 128,
+    SYS_MATERIAL_NEXT = 130,
+    SYS_MATERIAL_BEHIND = 132,
+    SYS_MATERIAL_SOFT = 136,
+    SYS_MATERIAL_FORMS = 140
 };
 
-static_assert(SYS_MATERIAL_RIG + 32 + R_LEVEL_LIGHTS + 24 + 4 == SYS_MATERIAL_OWN);
+static_assert(SYS_MATERIAL_RIG + 32 + 24 == SYS_MATERIAL_ROOM);
+static_assert(SYS_MATERIAL_ROOM + 2 == SYS_MATERIAL_IMAGE && SYS_MATERIAL_ROOM + 4 == SYS_MATERIAL_OWN);
 static_assert(SYS_MATERIAL_OWN + 12 == SYS_MATERIAL_FADE);
 static_assert(SYS_MATERIAL_FADE + 4 == SYS_MATERIAL_BEHIND);
 static_assert(SYS_MATERIAL_BEHIND + 4 == SYS_MATERIAL_SOFT);
-static_assert(SYS_MATERIAL_SOFT + 4 == SYS_MATERIAL_REACHING);
-static_assert(SYS_MATERIAL_REACHING + SYS_REACHING_LIGHTS == SYS_MATERIAL_FORMS);
+static_assert(SYS_MATERIAL_SOFT + 4 == SYS_MATERIAL_FORMS);
 static_assert(SYS_MATERIAL_FORMS + 2 * sizeof(MoTechCombineForms) / sizeof(float) == SYS_MATERIAL_FLOATS);
-static_assert(R_LEVEL_LIGHTS + R_MAX_DYNAMIC_LIGHTS <= SYS_REACHING_LIGHTS);
 
 /**
  * Gives how the shader tells the parts of bodies from walls.
@@ -184,13 +182,10 @@ static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R
     rig[29] = set->exposure;
     rig[30] = set->bake_scale;
     rig[31] = pass->baked ? 1.0f : 2.0f;
-    rig[124] = (float)set->room_count;
-    if (pass->baked) {
-        memcpy(rig + 32, set->channels, sizeof set->channels);
-    } else if (pass->body_light) {
-        memcpy(rig + 32, pass->body_light->share, sizeof pass->body_light->share);
-        memcpy(rig + 100, pass->body_light->air, sizeof pass->body_light->air);
-        rig[125] = pass->body_light->level;
+    out[SYS_MATERIAL_ROOM] = (float)set->room_count;
+    if (!pass->baked && pass->body_light) {
+        memcpy(rig + 32, pass->body_light->air, sizeof pass->body_light->air);
+        out[SYS_MATERIAL_ROOM + 1] = pass->body_light->level;
     }
 }
 
@@ -199,7 +194,7 @@ static inline void Sys_GpuRigUniforms(float *out, const R_LightSet *set, const R
  * @param passes Passes.
  * @param count Their number.
  * @param out Receives the set, or NULL when no pass is lit.
- * @return False when two lit passes name different sets, or one with more lights than a batch can name.
+ * @return False when two lit passes name different sets.
  */
 static inline bool Sys_GpuFrameLights(const R_Pass *passes, size_t count, const R_LightSet **out) {
     *out = NULL;
@@ -210,7 +205,7 @@ static inline bool Sys_GpuFrameLights(const R_Pass *passes, size_t count, const 
             return false;
         *out = passes[p].lights;
     }
-    return !*out || (*out)->light_count <= SYS_REACHING_LIGHTS;
+    return true;
 }
 
 /**

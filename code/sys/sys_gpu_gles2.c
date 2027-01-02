@@ -36,7 +36,7 @@ static const struct {
     size_t at;
 } members[MEMBERS] = {{"material.parameters", 0}, {"material.fog_color", 4}, {"material.combiner", 8},
                       {"material.light_info", 12}, {"material.extra", 24},    {"material.prim_color", 28},
-                      {"material.env_color", 32},  {"material.tint", 52},     {"material.room", 180},
+                      {"material.env_color", 32},  {"material.tint", 52},     {"material.room", SYS_MATERIAL_ROOM},
                       {"material.fade", SYS_MATERIAL_FADE},   {"material.soft", SYS_MATERIAL_SOFT}};
 
 /* One program and the uniforms it holds. */

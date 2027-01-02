@@ -35,14 +35,16 @@ typedef struct Sys_GpuBatchPlan {
     uint32_t sampler_filter; /* of the plan's pipeline: R_FILTER_NEAREST or R_FILTER_LINEAR */
     uint32_t shown_filter;   /* of the image that is bound, which the composite may turn */
     float three_point;
-    Sys_GpuRole role;                    /* what a lit batch is, for a device with a program for each */
-    uint32_t reaching_count;             /* the lights that can change it, none for a batch that is not lit */
-    float reaching[SYS_REACHING_LIGHTS]; /* their numbers */
+    /* Of a lit batch, as Sys_GpuPlansMake adds them. Both rows are of the light stream, four floats each. */
+    Sys_GpuRole role;        /* what it is, for a device with a program for each */
+    uint32_t reaching_count; /* the lights that can change it */
+    uint32_t reaching_row;   /* the first row of their numbers */
+    uint32_t shares_row;     /* the first row of what of each light of the level reaches it */
 } Sys_GpuBatchPlan;
 
 /**
  * Plans a batch. A material that asks for the linear filter is sampled as the pass says: by the hardware filter, by the three
- * point filter in the shader over a point sample, or by point.
+ * point filter in the shader over a point sample, or by point. The lights are not in it (Sys_GpuPlansMake).
  * @param pass The pass, which has a mesh.
  * @param batch A batch of its mesh.
  * @param picture The picture.
@@ -58,10 +60,6 @@ static inline Sys_GpuBatchPlan Sys_GpuPlanBatch(const R_Pass *pass, const R_Batc
                                                 : Sys_EffectiveTextureFilter(picture->texture_filter, pass->texture_filter);
     plan.sampler_filter = Sys_SampleFilter(plan.state.sampler.filter, pass_filter, &plan.three_point);
     plan.shown_filter = Sys_DrawFilter(pass->composite && !edge_smoothing, plan.sampler_filter, picture->world_smooth);
-    const R_LightSet *set = pass->lit ? pass->lights : NULL;
-    if (set)
-        plan.reaching_count = Sys_GpuReachingLights(plan.reaching, set, pass, batch);
-    plan.role = Sys_GpuRoleOf(set, pass, material, plan.reaching_count);
     return plan;
 }
 
@@ -158,8 +156,9 @@ static inline void Sys_GpuMaterialUniforms(float *out, const R_Pass *pass, const
     if (!set)
         return;
     Sys_GpuRigUniforms(out, set, pass);
+    out[SYS_MATERIAL_RIG + 4] = (float)plan->reaching_row;
+    out[SYS_MATERIAL_RIG + 5] = (float)plan->shares_row;
     out[SYS_MATERIAL_RIG + 11] = (float)plan->reaching_count;
-    memcpy(out + SYS_MATERIAL_REACHING, plan->reaching, plan->reaching_count * sizeof *plan->reaching);
     Sys_GpuOwnLightUniforms(out, pass, &pass->mesh.materials[batch->material_index]);
     Sys_GpuBehindUniforms(out, pass->lights, pass);
 }

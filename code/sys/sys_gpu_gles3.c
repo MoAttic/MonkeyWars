@@ -16,6 +16,7 @@
  */
 #include "sys_gpu_gl.h"
 #include "sys_gles3_program.h"
+#include "sys_gpu_plan.h"
 #include "renderer/r_draw.h"
 #include "sys_local.h"
 #include "sys_video_show.h"
@@ -110,6 +111,7 @@ static struct {
      * frame's composite pass samples into full. */
     GlTargets full, world;
     DataTexture lights, tiles;
+    Sys_GpuPlans plans; /* of the batches of the frame */
     /* The shadow atlas: the bodies of the frame as its lights see them, one square a light and body (motech/shadow.h). There is one
      * for each height that a frame has asked for, by the highest bit of the height, and all are shadow_side wide. */
     ShadowAtlas shadow_atlases[SYS_GPU_ATLASES];
@@ -405,15 +407,43 @@ static bool es3_open(void) {
     return true;
 }
 
+/* A run of RGBA32F texels, four floats each. */
+typedef struct Texels {
+    const float *texels;
+    uint64_t count;
+} Texels;
+
 /**
- * Uploads RGBA32F texels into a data texture, growing it by rows when it is too small.
+ * Writes a run of texels into the bound data texture: to the end of the row it starts in, then whole rows, then the rest.
+ *
+ * @param at The texel it starts at.
+ * @param run The run.
+ */
+static void put_texels(uint64_t at, Texels run) {
+    while (run.count) {
+        const uint64_t column = at % DATA_WIDTH;
+        const bool whole = column == 0 && run.count >= DATA_WIDTH;
+        const uint64_t left = DATA_WIDTH - column;
+        const uint64_t wide = run.count < left ? run.count : left;
+        const uint64_t high = whole ? run.count / DATA_WIDTH : 1u;
+        glTexSubImage2D(GL_TEXTURE_2D, 0, (GLint)column, (GLint)(at / DATA_WIDTH), (GLsizei)wide, (GLsizei)high, GL_RGBA, GL_FLOAT,
+                        run.texels);
+        at += wide * high;
+        run.texels += wide * high * 4u;
+        run.count -= wide * high;
+    }
+}
+
+/**
+ * Uploads two runs of texels, one behind the other, into a data texture, growing it by rows when it is too small.
  *
  * @param data The data texture.
- * @param texels The texels, four floats each.
- * @param count The texel count.
+ * @param first The first run.
+ * @param second The one behind it, which may be empty.
  * @return True when uploaded.
  */
-static bool upload_data(DataTexture *data, const float *texels, uint64_t count) {
+static bool upload_data(DataTexture *data, Texels first, Texels second) {
+    const uint64_t count = first.count + second.count;
     const uint64_t rows = count ? (count + DATA_WIDTH - 1u) / DATA_WIDTH : 1u;
     if (rows > (uint64_t)gl.edge_most)
         return Sys_VideoFail("light data larger than a texture");
@@ -426,12 +456,9 @@ static bool upload_data(DataTexture *data, const float *texels, uint64_t count) 
         data->rows = grown < gl.edge_most ? grown : gl.edge_most;
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, DATA_WIDTH, data->rows, 0, GL_RGBA, GL_FLOAT, NULL);
     }
-    const GLsizei whole = (GLsizei)(count / DATA_WIDTH), rest = (GLsizei)(count % DATA_WIDTH);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    if (whole)
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, DATA_WIDTH, whole, GL_RGBA, GL_FLOAT, texels);
-    if (rest)
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, whole, rest, 1, GL_RGBA, GL_FLOAT, texels + (size_t)whole * DATA_WIDTH * 4u);
+    put_texels(0, first);
+    put_texels(first.count, second);
     return true;
 }
 
@@ -873,7 +900,7 @@ static bool draw_shadows(const R_CommandList *commands, const R_LightSet *set, S
 }
 
 /**
- * Uploads the lights of the frame and draws its shadows.
+ * Uploads the lights of the frame with the lists of its draws behind them, and draws its shadows.
  *
  * @param commands The frame, whose arrays are uploaded.
  * @param set Its light set, or NULL.
@@ -881,15 +908,15 @@ static bool draw_shadows(const R_CommandList *commands, const R_LightSet *set, S
  * @return True when done.
  */
 static bool prepare_lights(const R_CommandList *commands, const R_LightSet *set, SysGlTextures *textures) {
-    const uint64_t light_texels = (uint64_t)Sys_GpuLightRows(set) * 4u;
-    const uint64_t tile_texels = set ? (uint64_t)set->tile_count * MOTECH_SHADOW_TILE_ROWS : 0u;
     if (!set && gl.lights.rows && gl.tiles.rows)
         return true;
-    const float *lights = set ? (const float *)set->lights : NULL;
-    const float *tiles = set ? (const float *)set->tiles : NULL;
-    if (!upload_data(&gl.lights, lights, light_texels) || !upload_data(&gl.tiles, tiles, tile_texels))
+    size_t listed = 0;
+    const float *rows = Sys_GpuPlansRows(&gl.plans, &listed);
+    const Texels lights = {set ? (const float *)set->lights : NULL, (uint64_t)Sys_GpuLightRows(set) * MOTECH_LIGHT_ROW_ROWS};
+    const Texels tiles = {set ? (const float *)set->tiles : NULL, set ? (uint64_t)set->tile_count * MOTECH_SHADOW_TILE_ROWS : 0u};
+    if (!upload_data(&gl.lights, lights, (Texels){rows, listed}) || !upload_data(&gl.tiles, tiles, (Texels){0}))
         return false;
-    return !tile_texels || draw_shadows(commands, set, textures);
+    return !tiles.count || draw_shadows(commands, set, textures);
 }
 
 /**
@@ -973,33 +1000,33 @@ static void bind_images(const R_Pass *pass, const Sys_GpuBatchPlan *plan, GLuint
  *
  * @param pass The pass.
  * @param batch The batch.
+ * @param plan Its plan.
  * @param picture The picture.
  * @param scene_depth What a soft draw fades near.
  * @param textures The texture set.
  * @param bound What is in force, updated.
  */
-static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPicture *picture, GLuint scene_depth,
-                       SysGlTextures *textures, Bound *bound) {
+static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuBatchPlan *plan, const Sys_GpuPicture *picture,
+                       GLuint scene_depth, SysGlTextures *textures, Bound *bound) {
     const R_LightSet *set = pass->lit ? pass->lights : NULL;
-    const Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(pass, batch, picture);
-    const GLuint program = gl.programs[Sys_Gles3ProgramOf(&plan, set)];
+    const GLuint program = gl.programs[Sys_Gles3ProgramOf(plan, set)];
     if (bound->program != program) {
         glUseProgram(program);
         MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PIPELINE_CHANGES, 1);
         bound->program = program;
     }
-    Sys_GlBatchState(&plan.state, &bound->state);
+    Sys_GlBatchState(&plan->state, &bound->state);
     float block[SYS_MATERIAL_FLOATS];
     uint32_t words[SYS_MATERIAL_FLOATS];
     static_assert(sizeof words == sizeof block, "one word per uniform");
-    Sys_GpuMaterialUniforms(block, pass, batch, &plan, set, picture);
+    Sys_GpuMaterialUniforms(block, pass, batch, plan, set, picture);
     memcpy(words, block, sizeof words);
     if (!bound->have_material || memcmp(bound->material, words, sizeof words) != 0) {
         fill_block(BLOCK_MATERIAL, block, sizeof block);
         memcpy(bound->material, words, sizeof words);
         bound->have_material = true;
     }
-    bind_images(pass, &plan, scene_depth, textures, bound);
+    bind_images(pass, plan, scene_depth, textures, bound);
 }
 
 /**
@@ -1007,13 +1034,14 @@ static void bind_batch(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPi
  *
  * @param pass The pass, whose viewport and scissor are set.
  * @param offsets Where its arrays start.
+ * @param plans The plans of its batches.
  * @param picture The picture.
  * @param scene_depth What a soft draw fades near.
  * @param textures The texture set.
  * @param bound What is in force, updated.
  */
-static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_GpuPicture *picture, GLuint scene_depth,
-                      SysGlTextures *textures, Bound *bound) {
+static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_GpuBatchPlan *plans,
+                      const Sys_GpuPicture *picture, GLuint scene_depth, SysGlTextures *textures, Bound *bound) {
     const R_LightSet *set = pass->lit ? pass->lights : NULL;
     point_at(pass, offsets);
     if (set) {
@@ -1029,7 +1057,7 @@ static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_
     Sys_GpuCameraUniforms(camera, pass, set);
     fill_block(BLOCK_CAMERA, camera, sizeof camera);
     for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
-        bind_batch(pass, &pass->mesh.batches[i], picture, scene_depth, textures, bound);
+        bind_batch(pass, &pass->mesh.batches[i], &plans[i], picture, scene_depth, textures, bound);
         draw_triangles(offsets, &pass->mesh.batches[i]);
     }
 }
@@ -1107,6 +1135,8 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
         return false;
     if (!Sys_GpuFrameLights(commands->passes, commands->pass_count, &set))
         return Sys_VideoFail("the lit passes of one frame must share one light set");
+    if (!Sys_GpuPlansMake(&gl.plans, commands->passes, commands->pass_count, set, picture))
+        return Sys_VideoFail("plan the draws of the frame");
     if (!fit_world(commands))
         return false;
     glBindVertexArray(gl.vao);
@@ -1118,6 +1148,7 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
     bind_frame(set, textures);
     GlTargets *target = commands->world_width ? &gl.world : &gl.full;
     Bound bound = {.state = SYS_GL_STATE_NONE};
+    const Sys_GpuBatchPlan *plans = gl.plans.plans;
     size_t due = 0; /* the pass that starts the next target or a scene depth that does not fit in the one before */
     for (size_t p = 0; p < commands->pass_count; ++p) {
         const R_Pass *pass = &commands->passes[p];
@@ -1130,8 +1161,10 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
         R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);
         if (Sys_GlPassState(pass, &plan, target->height, picture->brightness))
             bound.state = SYS_GL_STATE_NONE;
-        if (pass->has_mesh)
-            draw_mesh(pass, &gl.offsets[p], picture, target->scene_depth, textures, &bound);
+        if (!pass->has_mesh)
+            continue;
+        draw_mesh(pass, &gl.offsets[p], plans, picture, target->scene_depth, textures, &bound);
+        plans += pass->mesh.batch_count;
     }
     resolve(target);
     return true;
@@ -1250,6 +1283,7 @@ static void es3_close(void) {
     glDeleteTextures(2, (const GLuint[2]){gl.lights.name, gl.tiles.name});
     drop_atlases();
     SDL_free(gl.offsets);
+    Sys_GpuPlansFree(&gl.plans);
     for (size_t i = 0; i < gl.kept_count; ++i)
         delete_kept(&gl.kept[i]);
     SDL_free(gl.kept);

@@ -101,7 +101,7 @@ static inline Sys_GpuTaker Sys_GpuTakerOf(const R_LightSet *set, const R_Pass *p
 
 /**
  * Lists the lights that can change a pixel of a batch, in their order.
- * @param out Receives the numbers of the lights, SYS_REACHING_LIGHTS floats.
+ * @param out Receives the numbers of the lights, with room for every light of the set.
  * @param set Light set of the pass.
  * @param pass A lit pass.
  * @param batch A batch of its mesh.

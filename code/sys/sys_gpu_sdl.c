@@ -12,6 +12,7 @@
 #include "sys_gpu.h"
 #include "sys_gpu_body.h"
 #include "sys_gpu_material.h"
+#include "sys_gpu_plan.h"
 #include "sys_gpu_upload.h"
 #include "sys_local.h"
 #include "sys_noise_seed.h"
@@ -90,15 +91,11 @@ static size_t kept_count, kept_capacity;
 /* The passes of a frame with their kept meshes resolved. */
 static R_Pass *resolved_passes;
 static size_t resolved_capacity;
-/* One batch of the picture as it is drawn. Finding the lights that reach it is most of the work of recording it, so it is
- * planned once, before the command buffer is acquired. */
-typedef struct BatchDraw {
-    SDL_GPUGraphicsPipeline *pipeline;
-    Sys_GpuBatchPlan plan;
-} BatchDraw;
-/* Every batch of the passes in their order. It lives across pictures and grows to the largest. */
-static BatchDraw *batch_draws;
-static size_t batch_draw_capacity;
+/* Every batch of the passes of a picture, planned once before the command buffer is acquired, and the pipeline of each. Both
+ * live across pictures and grow to the largest. */
+static Sys_GpuPlans batch_plans;
+static SDL_GPUGraphicsPipeline **batch_pipelines;
+static size_t batch_pipeline_capacity;
 /* What SDL calls each R_CULL value. */
 static const SDL_GPUCullMode cull_modes[SYS_PIPELINE_CULL_MODES] = {SDL_GPU_CULLMODE_NONE, SDL_GPU_CULLMODE_FRONT,
                                                                     SDL_GPU_CULLMODE_BACK};
@@ -1524,9 +1521,9 @@ static bool sync_kept(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t
     return true;
 }
 
-/* The bytes of the frame's lighting arrays. */
+/* The bytes of the frame's lighting arrays. The lists of the draws go behind the lights, in one buffer. */
 typedef struct LightingBytes {
-    uint64_t normal, light, tile;
+    uint64_t normal, light, list, tile;
 } LightingBytes;
 
 /**
@@ -1571,7 +1568,7 @@ static uint32_t storage_size(uint64_t bytes) {
  */
 static bool grow_lighting(const LightingBytes *bytes) {
     return grow_pair(&normal_buffer, &normal_transfer, &normal_capacity, storage_size(bytes->normal), storage_usage) &&
-           grow_pair(&light_buffer, &light_transfer, &light_capacity, storage_size(bytes->light), storage_usage) &&
+           grow_pair(&light_buffer, &light_transfer, &light_capacity, storage_size(bytes->light + bytes->list), storage_usage) &&
            grow_pair(&tile_buffer, &tile_transfer, &tile_capacity, storage_size(bytes->tile), storage_usage);
 }
 
@@ -1616,6 +1613,26 @@ static bool stage_rows(SDL_GPUTransferBuffer *transfer, const void *source, size
 }
 
 /**
+ * Copies the lights of the set and the lists of the draws behind them into the transfer buffer of the lights.
+ *
+ * @param set The light set.
+ * @param bytes The bytes of the arrays.
+ * @return True when copied.
+ */
+static bool stage_lights(const R_LightSet *set, const LightingBytes *bytes) {
+    size_t rows = 0;
+    const float *lists = Sys_GpuPlansRows(&batch_plans, &rows);
+    unsigned char *mapped = SDL_MapGPUTransferBuffer(device, light_transfer, true);
+    if (!mapped)
+        return Sys_VideoFail("map light upload");
+    memcpy(mapped, set->lights, (size_t)bytes->light);
+    if (lists)
+        memcpy(mapped + bytes->light, lists, (size_t)bytes->list);
+    SDL_UnmapGPUTransferBuffer(device, light_transfer);
+    return true;
+}
+
+/**
  * Copies every lighting array that has bytes into its transfer buffer.
  *
  * @param passes The passes.
@@ -1628,7 +1645,7 @@ static bool stage_lighting(const R_Pass *passes, size_t pass_count, const R_Ligh
                            const LightingBytes *bytes) {
     if (bytes->normal && !stage_normals(passes, pass_count))
         return false;
-    if (bytes->light && !stage_rows(light_transfer, set->lights, (size_t)bytes->light, "map light upload"))
+    if (bytes->light && !stage_lights(set, bytes))
         return false;
     if (bytes->tile && !stage_rows(tile_transfer, set->tiles, (size_t)bytes->tile, "map shadow tile upload"))
         return false;
@@ -1653,7 +1670,8 @@ static void record_upload(SDL_GPUCopyPass *copy, SDL_GPUTransferBuffer *source, 
 }
 
 /**
- * Uploads the frame's lighting: the normals of every lit pass back to back, and the one light set the lit passes share.
+ * Uploads the frame's lighting: the normals of every lit pass back to back, and the one light set the lit passes share, with
+ * the lists of the planned draws behind its lights.
  * normal_lo and normal_hi get each pass's first normal, in floats, as the low 16 bits and the rest, which the vertex
  * shader puts back together, so no offset is held in a float that cannot count it. The buffers are the API's 32 bit
  * size, so a frame past 4 GiB of one kind is refused.
@@ -1671,10 +1689,13 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
     if (!Sys_GpuFrameLights(passes, pass_count, &set))
         return Sys_VideoFail("the lit passes of one frame must share one light set");
     const uint64_t normal_floats = place_normals(passes, pass_count, normal_lo, normal_hi);
+    size_t list_rows = 0;
+    (void)Sys_GpuPlansRows(&batch_plans, &list_rows);
     const LightingBytes bytes = {.normal = normal_floats * sizeof(float),
                                  .light = (uint64_t)Sys_GpuLightRows(set) * sizeof(MoTechLightRow),
+                                 .list = (uint64_t)list_rows * 4u * sizeof(float),
                                  .tile = set ? (uint64_t)set->tile_count * sizeof(MoTechShadowTile) : 0};
-    if (bytes.normal > UINT32_MAX || bytes.light > UINT32_MAX || bytes.tile > UINT32_MAX)
+    if (bytes.normal > UINT32_MAX || bytes.light + bytes.list > UINT32_MAX || bytes.tile > UINT32_MAX)
         return Sys_VideoFail("lighting upload larger than a GPU buffer");
     if (!grow_lighting(&bytes))
         return false;
@@ -1686,7 +1707,7 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
     if (!copy)
         return Sys_VideoFail("begin lighting upload pass");
     record_upload(copy, normal_transfer, normal_buffer, bytes.normal);
-    record_upload(copy, light_transfer, light_buffer, bytes.light);
+    record_upload(copy, light_transfer, light_buffer, bytes.light + bytes.list);
     record_upload(copy, tile_transfer, tile_buffer, bytes.tile);
     SDL_EndGPUCopyPass(copy);
     return true;
@@ -2054,17 +2075,13 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
 }
 
 /**
- * Plans a batch of a pass and gives its pipeline, built and run with the batch's sampler.
+ * Gives the pipeline of a batch, built and run with the batch's sampler.
  *
  * @param pass The pass, which has a mesh.
- * @param batch A batch of its mesh.
- * @param picture What the picture gives each batch.
- * @param plan Receives the plan.
+ * @param plan The plan of a batch of its mesh.
  * @return The pipeline, or NULL when the device refused it.
  */
-static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch *batch, const Sys_GpuPicture *picture,
-                                               Sys_GpuBatchPlan *plan) {
-    *plan = Sys_GpuPlanBatch(pass, batch, picture);
+static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const Sys_GpuBatchPlan *plan) {
     const R_LightSet *light_set = pass->lit ? pass->lights : NULL;
     return get_pipeline(Sys_GpuBodyOf(plan, light_set), plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode,
                         plan->state.blend_mode,
@@ -2072,26 +2089,22 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch
 }
 
 /**
- * Grows the planned batches to hold those of a picture.
+ * Grows the pipelines to hold one for each batch of a picture.
  *
- * @param passes The passes.
- * @param pass_count Their count.
- * @return True when there is room for every batch.
+ * @param wanted The batches.
+ * @return True when there is room.
  */
-static bool reserve_batch_draws(const R_Pass *passes, size_t pass_count) {
-    size_t wanted = 0;
-    for (size_t p = 0; p < pass_count; ++p)
-        wanted += passes[p].has_mesh ? passes[p].mesh.batch_count : 0;
-    if (wanted <= batch_draw_capacity)
+static bool reserve_batch_pipelines(size_t wanted) {
+    if (wanted <= batch_pipeline_capacity)
         return true;
     const size_t next = wanted + wanted / 2u;
-    if (next > SIZE_MAX / sizeof *batch_draws)
+    if (next > SIZE_MAX / sizeof *batch_pipelines)
         return Sys_VideoFail("more batches than memory can number");
-    BatchDraw *grown = SDL_realloc(batch_draws, next * sizeof *grown);
+    SDL_GPUGraphicsPipeline **grown = SDL_realloc((void *)batch_pipelines, next * sizeof *grown);
     if (!grown)
-        return Sys_VideoFail("allocate the planned batches");
-    batch_draws = grown;
-    batch_draw_capacity = next;
+        return Sys_VideoFail("allocate the pipelines of the batches");
+    batch_pipelines = grown;
+    batch_pipeline_capacity = next;
     return true;
 }
 
@@ -2105,15 +2118,19 @@ static bool reserve_batch_draws(const R_Pass *passes, size_t pass_count) {
  * @return True when every batch is planned and its pipeline is ready.
  */
 static bool plan_batches(const R_Pass *passes, size_t pass_count, const Sys_GpuPicture *picture) {
-    if (!reserve_batch_draws(passes, pass_count))
+    const R_LightSet *set = NULL;
+    if (!Sys_GpuFrameLights(passes, pass_count, &set))
+        return Sys_VideoFail("the lit passes of one frame must share one light set");
+    if (!Sys_GpuPlansMake(&batch_plans, passes, pass_count, set, picture))
+        return Sys_VideoFail("plan the draws of the frame");
+    if (!reserve_batch_pipelines(batch_plans.count))
         return false;
-    BatchDraw *draw = batch_draws;
+    size_t draw = 0;
     for (size_t p = 0; p < pass_count; ++p) {
-        if (!passes[p].has_mesh)
-            continue;
-        for (size_t i = 0; i < passes[p].mesh.batch_count; ++i, ++draw) {
-            draw->pipeline = batch_pipeline(&passes[p], &passes[p].mesh.batches[i], picture, &draw->plan);
-            if (!draw->pipeline)
+        const size_t batches = passes[p].has_mesh ? passes[p].mesh.batch_count : 0;
+        for (size_t i = 0; i < batches; ++i, ++draw) {
+            batch_pipelines[draw] = batch_pipeline(&passes[p], &batch_plans.plans[draw]);
+            if (!batch_pipelines[draw])
                 return false;
         }
     }
@@ -2162,7 +2179,7 @@ typedef struct PassEncoder {
     SDL_GPUCommandBuffer *buffer;
     SDL_GPURenderPass *pass; /* NULL before the first list pass */
     size_t group_end;        /* the list pass that opens the next render pass */
-    const BatchDraw *next_draw; /* the plan of the batch that is drawn next */
+    size_t next_draw;        /* the number of the batch that is drawn next */
     SDL_GPUGraphicsPipeline *bound_pipeline;
     BatchImages bound_images;
     float bound_uniforms[SYS_MATERIAL_FLOATS];
@@ -2336,10 +2353,11 @@ static void apply_camera(PassEncoder *encoder, const FramePlan *frame, size_t p,
  * @param batch A batch of its mesh, the one after that of the call before.
  */
 static void draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListPass *list, const R_Batch *batch) {
-    const BatchDraw *draw = encoder->next_draw++;
-    SDL_GPUGraphicsPipeline *const pipeline = draw->pipeline;
+    const size_t draw = encoder->next_draw++;
+    const Sys_GpuBatchPlan *plan = &batch_plans.plans[draw];
+    SDL_GPUGraphicsPipeline *const pipeline = batch_pipelines[draw];
     float uniforms[SYS_MATERIAL_FLOATS];
-    Sys_GpuMaterialUniforms(uniforms, list->desc, batch, &draw->plan, list->lights, frame->picture);
+    Sys_GpuMaterialUniforms(uniforms, list->desc, batch, plan, list->lights, frame->picture);
     /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
      * so a run of draws of one material costs the draw call alone. */
     if (!encoder->have_uniforms || memcmp((const unsigned char *)encoder->bound_uniforms,
@@ -2357,7 +2375,7 @@ static void draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListP
         ++encoder->counts->pipeline_binds;
         encoder->bound_pipeline = pipeline;
     }
-    const BatchImages wanted_images = batch_images(list->desc, &draw->plan, list->lights, list->set);
+    const BatchImages wanted_images = batch_images(list->desc, plan, list->lights, list->set);
     if (pipeline_changed || memcmp(&wanted_images, &encoder->bound_images, sizeof wanted_images) != 0) {
         bind_images(encoder->pass, &wanted_images);
         ++encoder->counts->sampler_binds;
@@ -2511,7 +2529,7 @@ static const char *encode_frame(SDL_GPUCommandBuffer *buffer, FramePlan *frame, 
     /* One GPU render pass serves every list pass until one asks for a clear. Native lists make one pass per draw and only
      * the first clears, so a frame is one GPU render pass, not one per draw. Viewport, scissor and the per pass uniforms
      * are set for each list pass inside it. */
-    PassEncoder encoder = {.buffer = buffer, .next_draw = batch_draws, .counts = counts};
+    PassEncoder encoder = {.buffer = buffer, .counts = counts};
     for (size_t p = 0; p < frame->pass_count; ++p) {
         failed = draw_list_pass(&encoder, frame, p);
         if (failed)
@@ -3218,9 +3236,10 @@ static void forget_device(void) {
     SDL_free(kept_buffers);
     kept_buffers = NULL;
     kept_count = kept_capacity = 0;
-    SDL_free(batch_draws);
-    batch_draws = NULL;
-    batch_draw_capacity = 0;
+    Sys_GpuPlansFree(&batch_plans);
+    SDL_free((void *)batch_pipelines);
+    batch_pipelines = NULL;
+    batch_pipeline_capacity = 0;
     free(resolved_passes);
     resolved_passes = NULL;
     resolved_capacity = 0;

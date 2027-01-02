@@ -421,6 +421,29 @@ static void test_released_texture_is_dropped(void) {
     close_and_forget(&uploads);
 }
 
+/**
+ * A submit of the device may move the staging buffer without its contents. Finishing first, as every other submit does,
+ * leaves the texture with its own pixels, and with nothing waiting it sends nothing.
+ */
+static void test_finished_before_another_submit(void) {
+    static unsigned char pixel[4] = {12, 34, 56, 255};
+    SysTextureUploads uploads = {0};
+    SDL_GPUTexture *const target = texture(0);
+    R_Texture source = picture(1, 1);
+    source.rgba8 = pixel;
+    unsigned char arrived[sizeof pixel] = {0};
+    textures[0].level[0] = arrived;
+    Test_Check(Sys_TextureUploadsStage(&uploads, device, &target, &source, 1), "staged");
+    const int sent = gpu.submits;
+    Test_Check(Sys_TextureUploadsFinish(&uploads, device) && gpu.submits == sent + 1 && uploads.count == 0,
+               "the waiting copy goes before the other submit");
+    memset(gpu.staging, 0xCD, sizeof pixel); /* the other submit moves the buffer */
+    Test_Check(memcmp(arrived, pixel, sizeof pixel) == 0, "the texture holds its own pixels");
+    Test_Check(Sys_TextureUploadsFinish(&uploads, device) && gpu.submits == sent + 1, "nothing waiting, nothing sent");
+    textures[0].level[0] = nullptr;
+    close_and_forget(&uploads);
+}
+
 /** Every step the GPU can refuse makes the upload fail and leaves nothing open. */
 static void test_refusals(void) {
     SysTextureUploads uploads = {0};
@@ -591,6 +614,7 @@ int main(void) {
     test_large_texture_arrives_whole();
     test_mip_chain();
     test_released_texture_is_dropped();
+    test_finished_before_another_submit();
     test_refusals();
     test_arena_cycling_keeps_its_sources();
     puts("sys_gpu_upload: ok");

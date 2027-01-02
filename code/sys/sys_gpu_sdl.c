@@ -683,6 +683,8 @@ static SDL_GPUColorTargetBlendState blend_state_of(uint32_t blend_mode) {
  * @return True when the GPU ran it.
  */
 static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler) {
+    if (!Sys_TextureUploadsFinish(&texture_uploads, device))
+        return false;
     SDL_GPUTextureCreateInfo info = {.type = SDL_GPU_TEXTURETYPE_2D,
                                      .format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                      .usage = color_usage,
@@ -2724,6 +2726,8 @@ static bool gpu_draw(const R_CommandList *commands) {
  * @return The submit's fence, or NULL when nothing was submitted.
  */
 static SDL_GPUFence *submit_download(SDL_GPUTransferBuffer *download) {
+    if (!Sys_TextureUploadsFinish(&texture_uploads, device))
+        return NULL;
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)
         return NULL;
@@ -2886,6 +2890,8 @@ static bool gpu_present(Sys_PresentMode mode) {
         return false;
     const SysShowTexture picture = {.object = full.color, .width = full.width, .height = full.height};
     const uint64_t shown_before = motech_sdl3_gpu_presented(presenter);
+    if (!Sys_TextureUploadsFinish(&texture_uploads, device))
+        return false;
     const uint64_t start_ns = Sys_Nanoseconds();
     if (!Sys_Show(&picture, (uint32_t)width, (uint32_t)height))
         return false;

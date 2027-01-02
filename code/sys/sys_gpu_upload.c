@@ -183,13 +183,15 @@ bool Sys_TextureUploadsRecord(SysTextureUploads *uploads, SDL_GPUCommandBuffer *
  * Sends the waiting copies on their own and waits for them, so the next run takes the same memory.
  * SDL also keeps a descriptor set cache for every command buffer outstanding at once and frees
  * none, and a software Vulkan holds a page of memory for each set: a run left outstanding would
- * make the next frame take one more cache.
+ * make the next frame take one more cache. With none waiting nothing is sent.
  * @param uploads The waiting copies, none afterwards.
  * @param device The device.
  * @return True when the GPU is done with them.
  */
 bool Sys_TextureUploadsFinish(SysTextureUploads *uploads, SDL_GPUDevice *device) {
     close_staging(uploads, device);
+    if (uploads->count == 0)
+        return true;
     SDL_GPUCommandBuffer *const buffer = SDL_AcquireGPUCommandBuffer(device);
     if (!buffer)
         return Sys_VideoFail("acquire texture upload command");

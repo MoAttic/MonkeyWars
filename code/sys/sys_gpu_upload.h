@@ -77,7 +77,11 @@ uint64_t Sys_TextureBytes(uint32_t width, uint32_t height);
 
 /**
  * Sends the waiting copies on their own and waits until the GPU has done all that was submitted for them, the making of their
- * textures too.
+ * textures too. With none waiting nothing is sent.
+ *
+ * Every submit of the device other than the frame that records the copies calls this first. SDL 3.2.28 may move the
+ * staging buffer at a submit to defragment memory and does not copy its contents (VULKAN_INTERNAL_DefragmentMemory), so
+ * a copy that still waits would then read other memory.
  *
  * @param uploads The waiting copies, none afterwards.
  * @param device The device.

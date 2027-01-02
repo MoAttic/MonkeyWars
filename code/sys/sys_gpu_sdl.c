@@ -12,6 +12,7 @@
 #include "sys_gpu.h"
 #include "sys_gpu_material.h"
 #include "sys_gpu_plan.h"
+#include "sys_gpu_share.h"
 #include "sys_gpu_sdl_program.h"
 #include "sys_gpu_upload.h"
 #include "sys_local.h"
@@ -131,6 +132,8 @@ static bool armed_request;
 /* Per pass offsets and the casting passes, kept across frames so a frame allocates nothing. */
 static uint32_t *pass_scratch;
 static size_t pass_scratch_capacity;
+/* Where the arrays of the passes of a picture stand in the buffer that is filled. */
+static Sys_GpuShares array_places;
 static SDL_GPUSampler *samplers[3][3][2];
 typedef struct {
     SDL_GPUTexture **textures;
@@ -1252,7 +1255,8 @@ static bool gpu_open(SDL_Window *win, bool headless, char *error, size_t size) {
 }
 
 /**
- * Copies one array of every mesh pass into its transfer buffer: the indices or the vertices.
+ * Copies one array of every mesh pass into its transfer buffer: the indices or the vertices. An array of several passes is
+ * copied for the first of them.
  *
  * @param transfer The transfer buffer of that array.
  * @param passes The passes.
@@ -1266,16 +1270,43 @@ static bool stage_mesh(SDL_GPUTransferBuffer *transfer, const R_Pass *passes, si
     unsigned char *mapped = SDL_MapGPUTransferBuffer(device, transfer, true);
     if (!mapped)
         return Sys_VideoFail(indexed ? "map index upload" : "map vertex upload");
-    for (size_t p = 0; p < pass_count; ++p) {
-        if (!passes[p].has_mesh || passes[p].mesh.world_mesh)
+    for (size_t p = 0, at = 0; p < pass_count; ++p) {
+        if (!passes[p].has_mesh || passes[p].mesh.world_mesh || offsets[p] != at)
             continue;
         const R_Mesh *mesh = &passes[p].mesh;
         const void *source = indexed ? (const void *)mesh->indices : (const void *)mesh->vertices;
         const size_t bytes =
             indexed ? mesh->index_count * sizeof(uint32_t) : mesh->vertex_count * sizeof(R_Vertex);
-        memcpy(mapped + offsets[p], source, bytes);
+        memcpy(mapped + at, source, bytes);
+        at += bytes;
     }
     SDL_UnmapGPUTransferBuffer(device, transfer);
+    return true;
+}
+
+/**
+ * Gives one array of every mesh pass its place: the indices or the vertices.
+ *
+ * @param passes The passes.
+ * @param pass_count Their count.
+ * @param offsets Receives each pass's byte offset.
+ * @param total Receives the bytes of all arrays.
+ * @param indexed True for the indices, false for the vertices.
+ * @return False without memory.
+ */
+static bool place_mesh(const R_Pass *passes, size_t pass_count, uint32_t *offsets, uint64_t *total, bool indexed) {
+    *total = 0;
+    if (!Sys_GpuSharesBegin(&array_places, pass_count))
+        return false;
+    for (size_t p = 0; p < pass_count; ++p) {
+        const R_Mesh *mesh = &passes[p].mesh;
+        if (!passes[p].has_mesh || mesh->world_mesh)
+            continue;
+        const void *array = indexed ? (const void *)mesh->indices : (const void *)mesh->vertices;
+        const uint64_t bytes =
+            indexed ? (uint64_t)mesh->index_count * sizeof(uint32_t) : (uint64_t)mesh->vertex_count * sizeof(R_Vertex);
+        offsets[p] = (uint32_t)Sys_GpuSharePlace(&array_places, array, bytes, total);
+    }
     return true;
 }
 
@@ -1291,16 +1322,10 @@ static bool stage_mesh(SDL_GPUTransferBuffer *transfer, const R_Pass *passes, si
  */
 static bool upload_passes(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, size_t pass_count,
                           uint32_t *vertex_offsets, uint32_t *index_offsets) {
-    uint64_t vertex_total = 0;
-    uint64_t index_total = 0;
-    for (size_t p = 0; p < pass_count; ++p) {
-        vertex_offsets[p] = (uint32_t)vertex_total;
-        index_offsets[p] = (uint32_t)index_total;
-        if (!passes[p].has_mesh || passes[p].mesh.world_mesh)
-            continue;
-        vertex_total += (uint64_t)passes[p].mesh.vertex_count * sizeof(R_Vertex);
-        index_total += (uint64_t)passes[p].mesh.index_count * sizeof(uint32_t);
-    }
+    uint64_t vertex_total = 0, index_total = 0;
+    if (!place_mesh(passes, pass_count, vertex_offsets, &vertex_total, false) ||
+        !place_mesh(passes, pass_count, index_offsets, &index_total, true))
+        return Sys_VideoFail("allocate the places of the meshes");
     /* SDL_GPU buffer sizes are 32 bit: a frame past 4 GiB of one kind cannot be uploaded as one buffer. */
     if (vertex_total > UINT32_MAX || index_total > UINT32_MAX)
         return Sys_VideoFail("mesh upload larger than a GPU buffer");
@@ -1545,26 +1570,30 @@ typedef struct LightingBytes {
 } LightingBytes;
 
 /**
- * Places the normals of every lit pass back to back.
+ * Places the normals of every lit pass back to back, and those of several passes once.
  *
  * @param passes The passes.
  * @param pass_count Their count.
  * @param normal_lo Receives the low 16 bits of each pass's first normal.
  * @param normal_hi Receives the rest.
- * @return The floats all the normals take.
+ * @param total Receives the floats all the normals take.
+ * @return False without memory.
  */
-static uint64_t place_normals(const R_Pass *passes, size_t pass_count, uint32_t *normal_lo, uint32_t *normal_hi) {
-    uint64_t normal_floats = 0;
+static bool place_normals(const R_Pass *passes, size_t pass_count, uint32_t *normal_lo, uint32_t *normal_hi, uint64_t *total) {
+    *total = 0;
+    if (!Sys_GpuSharesBegin(&array_places, pass_count))
+        return false;
     for (size_t p = 0; p < pass_count; ++p) {
         normal_lo[p] = 0;
         normal_hi[p] = 0;
         if (!passes[p].lit || !passes[p].has_mesh || passes[p].mesh.world_mesh)
             continue;
-        normal_lo[p] = (uint32_t)(normal_floats & 0xFFFFu);
-        normal_hi[p] = (uint32_t)(normal_floats >> 16u);
-        normal_floats += (uint64_t)passes[p].mesh.vertex_count * 3u;
+        const uint64_t place =
+            Sys_GpuSharePlace(&array_places, passes[p].mesh.normals, (uint64_t)passes[p].mesh.vertex_count * 3u, total);
+        normal_lo[p] = (uint32_t)(place & 0xFFFFu);
+        normal_hi[p] = (uint32_t)(place >> 16u);
     }
-    return normal_floats;
+    return true;
 }
 
 /**
@@ -1591,22 +1620,26 @@ static bool grow_lighting(const LightingBytes *bytes) {
 }
 
 /**
- * Copies the normals of every lit pass into their transfer buffer.
+ * Copies the normals of every lit pass into their transfer buffer, those of several passes for the first of them.
  *
  * @param passes The passes.
  * @param pass_count Their count.
+ * @param normal_lo The low 16 bits of each pass's first normal.
+ * @param normal_hi The rest.
  * @return True when copied.
  */
-static bool stage_normals(const R_Pass *passes, size_t pass_count) {
+static bool stage_normals(const R_Pass *passes, size_t pass_count, const uint32_t *normal_lo, const uint32_t *normal_hi) {
     unsigned char *mapped = SDL_MapGPUTransferBuffer(device, normal_transfer, true);
     if (!mapped)
         return Sys_VideoFail("map normal upload");
     for (size_t p = 0, at = 0; p < pass_count; ++p) {
         if (!passes[p].lit || !passes[p].has_mesh || passes[p].mesh.world_mesh)
             continue;
-        const size_t bytes = passes[p].mesh.vertex_count * 3u * sizeof(float);
-        memcpy(mapped + at, passes[p].mesh.normals, bytes);
-        at += bytes;
+        if ((((uint64_t)normal_hi[p] << 16u) | normal_lo[p]) != at)
+            continue;
+        const size_t floats = passes[p].mesh.vertex_count * 3u;
+        memcpy(mapped + at * sizeof(float), passes[p].mesh.normals, floats * sizeof(float));
+        at += floats;
     }
     SDL_UnmapGPUTransferBuffer(device, normal_transfer);
     return true;
@@ -1657,11 +1690,13 @@ static bool stage_lights(const R_LightSet *set, const LightingBytes *bytes) {
  * @param pass_count Their count.
  * @param set The light set of the lit passes, or NULL.
  * @param bytes The bytes of the arrays.
+ * @param normal_lo The low 16 bits of each pass's first normal.
+ * @param normal_hi The rest.
  * @return True when copied.
  */
-static bool stage_lighting(const R_Pass *passes, size_t pass_count, const R_LightSet *set,
-                           const LightingBytes *bytes) {
-    if (bytes->normal && !stage_normals(passes, pass_count))
+static bool stage_lighting(const R_Pass *passes, size_t pass_count, const R_LightSet *set, const LightingBytes *bytes,
+                           const uint32_t *normal_lo, const uint32_t *normal_hi) {
+    if (bytes->normal && !stage_normals(passes, pass_count, normal_lo, normal_hi))
         return false;
     if (bytes->light && !stage_lights(set, bytes))
         return false;
@@ -1706,7 +1741,9 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
     const R_LightSet *set = NULL;
     if (!Sys_GpuFrameLights(passes, pass_count, &set))
         return Sys_VideoFail("the lit passes of one frame must share one light set");
-    const uint64_t normal_floats = place_normals(passes, pass_count, normal_lo, normal_hi);
+    uint64_t normal_floats = 0;
+    if (!place_normals(passes, pass_count, normal_lo, normal_hi, &normal_floats))
+        return Sys_VideoFail("allocate the places of the normals");
     size_t list_rows = 0;
     (void)Sys_GpuPlansRows(&batch_plans, &list_rows);
     const LightingBytes bytes = {.normal = normal_floats * sizeof(float),
@@ -1719,7 +1756,7 @@ static bool upload_lighting(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, 
         return false;
     if (!bytes.normal && !bytes.light && !bytes.tile)
         return true;
-    if (!stage_lighting(passes, pass_count, set, &bytes))
+    if (!stage_lighting(passes, pass_count, set, &bytes, normal_lo, normal_hi))
         return false;
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass(buffer);
     if (!copy)
@@ -3270,6 +3307,7 @@ static void forget_device(void) {
     SDL_free(pass_scratch);
     pass_scratch = NULL;
     pass_scratch_capacity = 0;
+    Sys_GpuSharesFree(&array_places);
     SDL_free(kept_buffers);
     kept_buffers = NULL;
     kept_count = kept_capacity = 0;

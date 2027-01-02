@@ -4,6 +4,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "soft/soft_keep.h"
 #include "soft/soft_pool.h"
 #include "soft/soft_view.h"
 #include "test_check.h"
@@ -387,6 +388,23 @@ static void check_threads(void) {
                "each fog level has a picture of its own");
 }
 
+/* A wall keeps its name when the light lists of the next picture stand elsewhere, and gets another
+ * one when its light changes. */
+static void check_names(void) {
+    static const uint8_t texel[4] = {255, 255, 255, 255};
+    const SoftImage image = Soft_ImageOver(texel, 1, 1);
+    const Paint paint = {.image = &image, .shift = {1.0f, 1.0f}};
+    Lighting lighting = {.normal = &image, .bake_light = &image, .bake_visibility = &image};
+    lighting.block.rig_fog[3] = 1.0f;
+    lighting.block.rig_ground[3] = 0.9f;
+    const uint64_t name = Soft_KeepBatch(&paint, &lighting);
+    lighting.block.rig_fog[0] = 12.0f;
+    lighting.block.rig_fog[1] = 40.0f;
+    Test_Check(Soft_KeepBatch(&paint, &lighting) == name, "the place of a list names no wall");
+    lighting.block.rig_ground[3] = 0.8f;
+    Test_Check(Soft_KeepBatch(&paint, &lighting) != name, "a new ceiling is a new light");
+}
+
 /* The lit scene has its own picture, the same on any number of threads. */
 static void check_light(void) {
     TinyRun run = {.frames = 2,
@@ -446,5 +464,6 @@ int main(void) {
     check_threads();
     check_stages();
     check_light();
+    check_names();
     return 0;
 }

@@ -58,8 +58,9 @@ uint64_t Soft_KeepBatch(const Paint *paint, const Lighting *lighting) {
     hash = stir_floats(hash, block->env_color, 4);
     hash = stir_floats(hash, block->comb[0], 16);
     hash = stir_floats(hash, block->tint, 4);
-    hash = stir_floats(hash, block->rig_fog, 4);
-    hash = stir_floats(hash, block->rig_ground, 4);
+    /* The rest of both blocks is where the light lists of this picture stand, and light that no
+     * wall takes. It changes with every shot and every body. */
+    hash = stir_floats(hash, (const float[2]){block->rig_fog[3], block->rig_ground[3]}, 2);
     hash = stir_floats(hash, block->level, 4);
     hash = stir_floats(hash, block->room, 2);
     return stir_floats(hash, block->own_ambient, 4);

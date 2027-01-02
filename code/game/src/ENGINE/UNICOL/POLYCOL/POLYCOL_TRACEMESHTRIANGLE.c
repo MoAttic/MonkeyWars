@@ -23,7 +23,76 @@
 #include "assets/pack_model.h"
 #include "PORT/GAME_FAIL.H"
 #include "qcommon/com_opaque.h"
+#include <math.h>
 #include <stdlib.h>
+
+/* The stacked spheres that cover the height of a motion. */
+static void set_segments(ContextB0 *context, const ActorMotion *ray) {
+    if (ray->sweepExtentFirst == 0.0f) {
+        context->segments = 1;
+        context->step = 1.0f;
+        return;
+    }
+    const s32 wanted = (s32) (ray->height / ray->sweepExtentFirst) + 1;
+    const s32 segments = wanted < 2 ? 2 : wanted;
+    context->segments = segments;
+    context->step = (ray->height - 2.0f * ray->sweepExtentFirst) / (f32) (segments - 1);
+}
+
+void PolyCol_StartSweep(ContextB0 *context, ActorMotion *ray) {
+    context->ray = ray;
+    context->start = &ray->start;
+    context->end = &ray->end;
+    context->reach = ray->distance * ray->blend + ray->sweepExtentLast;
+    set_segments(context, ray);
+    const BroadBody body = {
+        .radius = ray->sweepExtentFirst,
+        .low = ray->sweepExtentFirst,
+        .high = ray->sweepExtentFirst + (f32) (context->segments - 1) * context->step,
+        .slack = g_collisionSlackThreshold * fmaxf(g_collisionSlackThresholdFactors_de[0], g_collisionSegmentPolygonSlackFactor),
+    };
+    context->touchable = Broad_SweptBox(&ray->start.x, &ray->end.x, body);
+}
+
+/* One coordinate of a corner in the view along the sweep. */
+static inline f32 view_axis(const ContextB0 *context, const float *corner, int axis) {
+    return context->transform.m[0][axis] * corner[0] + context->transform.m[1][axis] * corner[1] +
+        context->transform.m[2][axis] * corner[2] + context->transform.m[3][axis];
+}
+
+/* Brings the corners of a triangle into the view along the sweep, one axis at a time. Tells whether the triangle lies past no side
+ * of the sweep: the first axis that has all corners past one side ends it. */
+static bool view_triangle(const ContextB0 *context, CollisionVertex *vertices) {
+    ActorMotion *const ray = context->ray;
+    f32 *const extent = &ray->sweepExtentLast;
+    f32 reach = context->reach;
+    u32 past = ~0U;
+    for (int i = 0; i < 3; ++i) {
+        vertices[i].x = view_axis(context, vertices[i].position, 0);
+        past &= Clip_AxisOutside(&vertices[i].x, extent, 0);
+    }
+    if (past != 0) {
+        return false;
+    }
+    past = ~0U;
+    for (int i = 0; i < 3; ++i) {
+        vertices[i].y = view_axis(context, vertices[i].position, 1);
+        past &= Clip_AxisOutside(&vertices[i].y, extent, 0);
+    }
+    if (past != 0) {
+        return false;
+    }
+    past = ~0U;
+    for (int i = 0; i < 3; ++i) {
+        vertices[i].z = view_axis(context, vertices[i].position, 2);
+        past &= Clip_BeyondPositive(&vertices[i].z, extent) | Clip_BeyondNegative(&vertices[i].z, &reach) << 1U;
+    }
+    return past == 0;
+}
+
+static bool is_water(s32 kind) {
+    return kind == 1 || kind == 7 || kind == 8;
+}
 
 /**
  * Traces one part of a collision element mesh against the sweep in the context.
@@ -40,36 +109,18 @@ void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index) {
                 model != NULL ? (unsigned)model->part_count : 0u);
     }
     const Pack_ModelPart *part = &model->parts[index];
-    ActorMotion *ray = context->ray;
     /* The flag word of the part: 4 marks a double sided surface, 0x10000000 a wall to climb, and the top bits its surface. */
     context->flags = part->flags;
-    const bool water = context->kind == 1 || context->kind == 7 || context->kind == 8;
-    const int reverse = ((u32)context->flags & 4U) || water;
+    const bool reverse = ((u32)context->flags & 4U) != 0U || is_water(context->kind);
     for (u32 i = 0; i < part->index_count; i += 3) {
         CollisionVertex vertices[3];
         CollisionVertex *triangle[] = {vertices, vertices + 1, vertices + 2};
         for (u32 corner = 0; corner < 3; ++corner) {
-            const u32 v = model->indices[part->first_index + i + corner];
-            const float *source = model->vertices[v].position;
-            CollisionVertex *vertex = triangle[corner];
-            CVector3 point;
-            ((vertex->position) = Com_Opaque(source));
-            point.x = source[0];
-            point.y = source[1];
-            point.z = source[2];
-            vertex->x = context->transform.m[0][0] * point.x + context->transform.m[1][0] * point.y +
-                context->transform.m[2][0] * point.z + context->transform.m[3][0];
-            vertex->clipFlags = Clip_AxisOutside(&vertex->x, &ray->sweepExtentLast, 0);
-            vertex->y = context->transform.m[0][1] * point.x + context->transform.m[1][1] * point.y +
-                context->transform.m[2][1] * point.z + context->transform.m[3][1];
-            vertex->clipFlags |= Clip_AxisOutside(&vertex->y, &ray->sweepExtentLast, 2);
-            vertex->z = context->transform.m[0][2] * point.x + context->transform.m[1][2] * point.y +
-                context->transform.m[2][2] * point.z + context->transform.m[3][2];
-            vertex->clipFlags |= Clip_BeyondPositive(&vertex->z, &ray->sweepExtentLast) << 4u;
-            vertex->clipFlags |= Clip_BeyondNegative(&vertex->z, &context->reach) << 5u;
+            vertices[corner].position = Com_Opaque(model->vertices[model->indices[part->first_index + i + corner]].position);
         }
-        if (vertices[0].clipFlags & vertices[1].clipFlags & vertices[2].clipFlags)
+        if (!view_triangle(context, vertices)) {
             continue;
+        }
         PolyCol_TraceMeshTriangle(context, triangle);
         if (reverse) {
             triangle[0] = vertices + 2;
@@ -158,8 +209,15 @@ static void trace_polygon(const ContextB0 *mesh, SurfaceHit *polygon) {
     }
 }
 
+/* Whether the body passes a solid triangle by. Water is raised after this, so it goes to the exact test. */
+static bool passes_by(const ContextB0 *mesh, const CVector3 *corners, const CVector3 *edgeA, const CVector3 *edgeB, const CVector3 *cross) {
+    return !is_water(mesh->kind) && Broad_TriangleApart(&mesh->touchable, &corners[0].x, &corners[1].x, &corners[2].x) &&
+        Broad_NormalHolds(&edgeA->x, &edgeB->x, &cross->x);
+}
+
 void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
-    CVector3 vertex;
+    CVector3 corners[3];
+    CVector3 cross;
     CVector3 edgeA;
     CVector3 edgeB;
     SurfaceHit polygon;
@@ -169,32 +227,28 @@ void PolyCol_TraceMeshTriangle(ContextB0 *mesh,CollisionVertex **points) {
     f32 py=points[1]->y;
 
     if (0.0f <= (px-p0x)*(points[2]->y-py) - (py-points[0]->y)*(points[2]->x-px)) return;
+    for (s32 i = 0; i < 3; i++) {
+        Graphu64_TransformPoint((f32 *)(void *)((PlacedProp *)(mesh->element))->matrix,points[i]->position,&corners[i]);
+    }
+    Graphu64_SubtractVectors(&edgeA,&corners[1],&corners[0]);
+    Graphu64_SubtractVectors(&edgeB,&corners[2],&corners[1]);
+    Graphu64_CrossVectors(&cross,&edgeB,&edgeA);
+    if (passes_by(mesh, corners, &edgeA, &edgeB, &cross)) return;
     __builtin_memset(&polygon, 0, sizeof(polygon));
     ray=mesh->ray;
     polygon.vertexCount=3;
-    for (s32 i = 0; i < 3; i++) {
-        const float *position=((const float *)(points[i]->position));
-        vertex.x=position[0];
-        vertex.y=position[1];
-        vertex.z=position[2];
-        Graphu64_TransformPoint((f32 *)(void *)((PlacedProp *)(mesh->element))->matrix,&vertex,&polygon.vertices[i]);
-    }
-    Graphu64_SubtractVectors(&edgeA,&polygon.vertices[1],&polygon.vertices[0]);
-    Graphu64_SubtractVectors(&edgeB,&polygon.vertices[2],&polygon.vertices[1]);
-    Graphu64_CrossVectors(&polygon.normal,&edgeB,&edgeA);
+    __builtin_memcpy(polygon.vertices, corners, sizeof corners);
+    polygon.normal=cross;
     Graphu64_NormalizeVec3(&polygon.normal.x);
     const CCollisionInfo2_t *surface=ray->motionSettings;
     polygon.input=mesh->element;
     polygon.index=-1;
     polygon.category=mesh->kind;
     polygon.flags=mesh->flags;
-    switch(mesh->kind) {
-    case 1: case 7: case 8:
-        if (!trace_water(ray, surface, &polygon)) return;
-        break;
-    default:
+    if (!is_water(mesh->kind)) {
         set_solid_response(mesh, surface, &polygon);
-        break;
+    } else if (!trace_water(ray, surface, &polygon)) {
+        return;
     }
     trace_polygon(mesh, &polygon);
 }

@@ -425,7 +425,7 @@ static s32 mesh(const float corners[3][3], float wind) {
     /* A surface of kind 0 is not there. */
     settings.GroundBehavior = settings.WallBehavior = 1;
     m.motionSettings = &settings;
-    context.ray = &m;
+    PolyCol_StartSweep(&context, &m);
     context.element = &element;
     context.kind = 2;
     PolyCol_TraceMeshTriangle(&context, points);

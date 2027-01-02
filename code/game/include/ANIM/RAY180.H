@@ -11,6 +11,7 @@
 #include "COMMON/OUTPUT.H"
 #include "COMMON/FIELD_VEC_B0.H"
 #include "COMMON/ACTOR_DEFINITION.H"
+#include "ENGINE/UNICOL/BROADPHASE.H"
 struct CCollisionInfo2_t;
 
 struct EntryC;
@@ -102,6 +103,7 @@ struct ContextB0 {
     void *vertices;
 #line 270
     s32 isKind9;
+    BroadBox touchable; /* what of the world the body can touch on its way */
 };
 
 extern float g_platformCollisionHeightClearance;
@@ -121,12 +123,13 @@ typedef struct Hit8 Hit8;
 
 typedef struct CollisionVertex {
     f32 x, y, z;
-    u32 clipFlags;
     void *position;
 #line 393
 } CollisionVertex;
 
 
+/* Sets a context up for the sweep of a motion. The element and its transform follow for each prop. */
+extern void PolyCol_StartSweep(ContextB0 *context, ActorMotion *ray);
 extern void PolyCol_TraceMeshPart(ContextB0 *context, void *mesh, u32 index);
 
 extern void CPolyCollision_SwapHits(void *left, void *right);

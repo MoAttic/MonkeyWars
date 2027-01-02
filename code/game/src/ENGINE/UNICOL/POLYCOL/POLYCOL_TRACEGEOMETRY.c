@@ -116,10 +116,11 @@ static bool spans_meet(f32 low, f32 high, f32 otherLow, f32 otherHigh) {
     return low < otherHigh && otherLow < high;
 }
 
-static bool ray_reaches_box(const ActorMotion *ray, const Box *box) {
-    const bool across = spans_meet(box->min.x, box->max.x, ray->boundsMin.x, ray->boundsMax.x) &&
-                        spans_meet(box->min.z, box->max.z, ray->boundsMin.z, ray->boundsMax.z);
-    return across && spans_meet(box->min.y, box->max.y, ray->boundsMin.y, ray->boundsMax.y);
+/* Grows one side of a box by the extent of the sweep, and tells whether the ray spans any of it. */
+static bool grown_side_meets(f32 *low, f32 *high, f32 extent, f32 rayLow, f32 rayHigh) {
+    *low -= extent;
+    *high += extent;
+    return spans_meet(*low, *high, rayLow, rayHigh);
 }
 
 /* Whether the path of a ray enters the rectangle of a sector, widened by the extent of the sweep. */
@@ -138,20 +139,17 @@ static bool enters_sector(ActorMotion *ray, const CQuatern *bounds) {
     return CCollision_IntersectSegmentRectangle(ray, &rect, &t) != 0;
 }
 
-/* Tests the box of a placed prop and tells where the ray enters it. */
+/* Tests the box of a placed prop, one axis at a time, and tells where the ray enters it. */
 static bool hits_prop(ActorMotion *ray, const PlacedProp *element, f32 *t) {
-    Box box;
-
+    const f32 extent = ray->sweepExtentLast;
     if (element->flags & 0x10u) {
         return false;
     }
-    box.min.x = element->min.x - ray->sweepExtentLast;
-    box.min.y = element->min.y - ray->sweepExtentLast;
-    box.min.z = element->min.z - ray->sweepExtentLast;
-    box.max.x = element->max.x + ray->sweepExtentLast;
-    box.max.y = element->max.y + ray->sweepExtentLast;
-    box.max.z = element->max.z + ray->sweepExtentLast;
-    return ray_reaches_box(ray, &box) && CCollision_IntersectSegmentBox(ray, &box, t) != 0;
+    Box box = {.min = element->min, .max = element->max};
+    return grown_side_meets(&box.min.x, &box.max.x, extent, ray->boundsMin.x, ray->boundsMax.x) &&
+           grown_side_meets(&box.min.z, &box.max.z, extent, ray->boundsMin.z, ray->boundsMax.z) &&
+           grown_side_meets(&box.min.y, &box.max.y, extent, ray->boundsMin.y, ray->boundsMax.y) &&
+           CCollision_IntersectSegmentBox(ray, &box, t) != 0;
 }
 
 /* Adds the props of a sector that the ray hits, up to the room for 128. */
@@ -170,19 +168,6 @@ static s32 collect_props(ActorMotion *ray, const WorldSector *sector, Hit8 *hits
         }
     }
     return hitCount;
-}
-
-/* The stacked sweeps that cover the height of the motion. */
-static void set_segments(ContextB0 *ctx, const ActorMotion *ray) {
-    if (ray->sweepExtentFirst == 0.0f) {
-        ctx->segments = 1;
-        ctx->step = 1.0f;
-        return;
-    }
-    const s32 wanted = (s32) (ray->height / ray->sweepExtentFirst) + 1;
-    const s32 segments = wanted < 2 ? 2 : wanted;
-    ctx->segments = segments;
-    ctx->step = (ray->height - 2.0f * ray->sweepExtentFirst) / (f32) (segments - 1);
 }
 
 /* Traces the meshes of the hit props, nearest first, until one lies past the nearest contact. */
@@ -208,11 +193,6 @@ void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
     Hit8 hits[128];
     s32 hitCount = 0;
 
-    ctx.ray = ray;
-    ctx.start = &ray->start;
-    ctx.end = &ray->end;
-    ctx.reach = ray->distance * ray->blend + ray->sweepExtentLast;
-    set_segments(&ctx, ray);
     const WorldSector *table = g_world.sectors;
     const s32 count = g_world.sectorCount;
     for (s32 i = 0; i < count; i++) {
@@ -221,6 +201,7 @@ void CPolyCollision_TraceWorldElements(ActorMotion *ray) {
         }
     }
     if (hitCount != 0) {
+        PolyCol_StartSweep(&ctx, ray);
         trace_prop_hits(&ctx, hits, hitCount);
     }
 }

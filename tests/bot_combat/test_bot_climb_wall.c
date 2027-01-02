@@ -47,10 +47,8 @@ static s32 sweep(u32 partFlags, f32 from, u32 motionFlags)
     ray.distance = 20.0f;
     ray.blend = 1.0f;
     memset(&context, 0, sizeof context);
-    context.ray = &ray;
+    PolyCol_StartSweep(&context, &ray);
     context.element = &prop;
-    context.reach = ray.distance;
-    context.segments = 1;
     Graphu64_ComputeViewMatrix(&context.transform, &ray.start, &ray.end, &g_collisionTraceViewUpVector);
     PolyCol_TraceMeshPart(&context, &model, 0);
     return ray.collisionState;

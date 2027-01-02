@@ -67,7 +67,7 @@ RW_VARYING_IN(5) vec3 vertex_normal;
 #if RW_HAS_SURFACE
 RW_SAMPLER(2, 0) mediump sampler2D color_texture;
 #else
-/* A glyph and the edge smoothing weigh the texel in full precision, so a half one would only cost its conversion. */
+/* A glyph and the edge smoothing weigh the texel in full precision, so a half one gains nothing and costs the smoothing. */
 RW_SAMPLER(2, 0) sampler2D color_texture;
 #endif
 /* The image that the one of the surface fades into (fade.x). */

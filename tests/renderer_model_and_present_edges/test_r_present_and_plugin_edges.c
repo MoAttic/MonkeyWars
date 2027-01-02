@@ -96,11 +96,11 @@ static void test_viewport_cover(void) {
     Test_Check(!R_ViewportCover(nullptr, &out) && !R_ViewportCover(&whole, nullptr), "null arguments are refused");
     Test_Check(cover_is(whole, (R_Scissor){0, 0, 1337, 777, true}), "a whole 1337x777 view");
     Test_Check(cover_is((R_Viewport){668.5f, 0, 668.5f, 777, 0, 1, true}, (R_Scissor){668, 0, 669, 777, true}) &&
-                   cover_is((R_Viewport){0, 0, 668.5f, 777, 0, 1, true}, (R_Scissor){0, 0, 669, 777, true}),
-               "split halves of an odd width round outward and share the middle pixel");
+                   cover_is((R_Viewport){0, 0, 668.5f, 777, 0, 1, true}, (R_Scissor){0, 0, 668, 777, true}),
+               "of the split halves of an odd width one alone takes the middle pixel");
     Test_Check(cover_is((R_Viewport){0, 999.5f, 419, 999.5f, 0, 1, true}, (R_Scissor){0, 999, 419, 1000, true}),
                "a split half of an odd height");
-    Test_Check(cover_is((R_Viewport){-0.5f, -0.5f, 1, 1, 0, 1, true}, (R_Scissor){-1, -1, 2, 2, true}),
+    Test_Check(cover_is((R_Viewport){-0.5f, -0.5f, 1, 1, 0, 1, true}, (R_Scissor){-1, -1, 1, 1, true}),
                "a view over the corner keeps its outside part");
     Test_Check(cover_is((R_Viewport){0, 0, FLT_MIN, FLT_MIN, 0, 1, true}, (R_Scissor){0, 0, 1, 1, true}),
                "the smallest view at the origin covers one pixel");

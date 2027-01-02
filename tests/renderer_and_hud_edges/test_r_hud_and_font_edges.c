@@ -265,9 +265,9 @@ static void check_hud_views(void) {
         end_frame(&packet);
         Test_Check(packet.list.pass_count == 1 && packet.list.passes[0].mesh.vertex_count == 4, "one quad");
         const R_Pass *pass = &packet.list.passes[0];
-        Test_Check(pass->scissor.x == 0 && pass->scissor.y == 0 && pass->scissor.width == (uint32_t)w + 1u &&
-                       pass->scissor.height == (uint32_t)h + 1u,
-                   "a fractional origin is covered by whole pixels");
+        Test_Check(pass->scissor.x == 0 && pass->scissor.y == 0 && pass->scissor.width == (uint32_t)w &&
+                       pass->scissor.height == (uint32_t)h,
+                   "a view with a fractional origin covers as many pixels as it is wide and tall");
         const R_Vertex *v = pass->mesh.vertices;
         Test_Check(fabsf(v[0].position[0] + 0.5f) < 1e-6f && fabsf(v[0].position[1] - 0.5f) < 1e-6f &&
                        fabsf(v[2].position[0] - 0.5f) < 1e-6f && fabsf(v[2].position[1] + 0.5f) < 1e-6f,

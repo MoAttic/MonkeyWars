@@ -23,6 +23,7 @@
 #include "renderer/r_host.h"
 #include "renderer/r_hud.h"
 #include "renderer/r_model.h"
+#include "renderer/r_present.h"
 #include "renderer/r_smp.h"
 #include "sys/sys_cvars.h"
 #include "sys/sys_engine.h"
@@ -1607,20 +1608,8 @@ static void picture_size(const PictureSettings *picture, uint32_t *width, uint32
 }
 
 /**
- * Divides and rounds toward minus infinity.
- *
- * @param value Dividend.
- * @param by Divisor above zero.
- * @return The quotient.
- */
-static int64_t floor_divide(int64_t value, int64_t by) {
-    return value / by - (value % by < 0 ? 1 : 0);
-}
-
-/**
  * Moves the viewport and scissor of the first passes of a built list from the size of the frame to the size they are drawn
- * at. The recorded passes a replay keeps are not written. A scissor edge rounds outward, so views that share an edge leave no
- * pixel out.
+ * at. The recorded passes a replay keeps are not written.
  *
  * @param list The built list.
  * @param count How many of its first passes move.
@@ -1628,24 +1617,9 @@ static int64_t floor_divide(int64_t value, int64_t by) {
  * @param height Height they are drawn at.
  */
 static void scale_commands(R_CommandList *list, size_t count, uint32_t width, uint32_t height) {
-    const float sx = (float)width / (float)frame.width, sy = (float)height / (float)frame.height;
-    for (size_t i = 0; i < count; ++i) {
-        R_Pass *pass = &list->passes[i];
-        pass->viewport.x *= sx;
-        pass->viewport.y *= sy;
-        pass->viewport.width *= sx;
-        pass->viewport.height *= sy;
-        if (!pass->scissor.enabled)
-            continue;
-        const int64_t x0 = floor_divide((int64_t)pass->scissor.x * width, frame.width);
-        const int64_t y0 = floor_divide((int64_t)pass->scissor.y * height, frame.height);
-        const int64_t x1 = -floor_divide(-((int64_t)pass->scissor.x + pass->scissor.width) * width, frame.width);
-        const int64_t y1 = -floor_divide(-((int64_t)pass->scissor.y + pass->scissor.height) * height, frame.height);
-        pass->scissor.x = (int32_t)x0;
-        pass->scissor.y = (int32_t)y0;
-        pass->scissor.width = (uint32_t)(x1 - x0);
-        pass->scissor.height = (uint32_t)(y1 - y0);
-    }
+    const R_TargetSize from = {frame.width, frame.height}, to = {width, height};
+    for (size_t i = 0; i < count; ++i)
+        R_ScalePassView(&list->passes[i], from, to);
 }
 
 /**

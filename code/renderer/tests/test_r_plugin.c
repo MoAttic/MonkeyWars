@@ -954,7 +954,8 @@ static void draws_at(Extent size, Extent target) {
     if (drawn_w != target_w || drawn_h != target_h)
         (void)fprintf(stderr, "%ux%u drew at %ux%u, wanted %ux%u\n", width, height, drawn_w, drawn_h, target_w, target_h);
     Test_Check(drawn_w == target_w && drawn_h == target_h, "the picture has the size its settings ask");
-    const uint32_t left = (uint32_t)((uint64_t)(width / 2) * target_w / width);
+    /* The first pixel whose centre does not lie before the scaled edge of the half. */
+    const uint32_t left = (uint32_t)ceil((double)(width / 2) * target_w / width - 0.5);
     Test_Check(drawn_scissor.x == (int32_t)left && (uint32_t)drawn_scissor.x + drawn_scissor.width == target_w &&
                    drawn_scissor.y == 0 && drawn_scissor.height == target_h,
                "the scissor follows the target");

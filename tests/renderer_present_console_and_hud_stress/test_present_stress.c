@@ -67,9 +67,9 @@ static void cover_rounding(void) {
     Test_Check(R_ViewportCover(&view, &out) && out.x == 0 && out.width == 1u && out.height == 1u,
                "the smallest view at the origin touches one pixel");
     view = view_of(-0.5f, 0.25f, 1.0f, 0.5f);
-    Test_Check(R_ViewportCover(&view, &out) && out.x == -1 && out.width == 2u && out.y == 0 &&
+    Test_Check(R_ViewportCover(&view, &out) && out.x == -1 && out.width == 1u && out.y == 0 &&
                    out.height == 1u,
-               "fractional edges round outward");
+               "a fractional view covers the pixels whose centre it holds");
 }
 
 static void check_inside(const R_PassTarget *t, uint32_t width, uint32_t height) {

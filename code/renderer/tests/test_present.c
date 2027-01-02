@@ -36,7 +36,7 @@ static size_t count_value(const uint32_t *target, size_t n, uint32_t value) {
 }
 
 /* Huge, odd and tall targets: the whole viewport covers the whole target exactly, a scissor past it clamps to it, and a
- * fractional viewport rounds outward. */
+ * fractional viewport covers the pixels whose centre it holds. */
 static void check_odd_sizes(void) {
     static const uint32_t sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}};
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
@@ -56,9 +56,9 @@ static void check_odd_sizes(void) {
                        t.viewport_w == (float)w && t.viewport_h == (float)h,
                    "an oversized scissor clamps to the odd target");
         const R_Viewport part = {0.25f, 0.75f, (float)w - 0.5f, (float)h - 1.0f, 0.0f, 1.0f, true};
-        Test_Check(R_ViewportCover(&part, &cover) && cover.x == 0 && cover.y == 0 && cover.width == w &&
-                       cover.height == h,
-                   "a fractional viewport rounds outward");
+        Test_Check(R_ViewportCover(&part, &cover) && cover.x == 0 && cover.y == 1 && cover.width == w &&
+                       cover.height == h - 1u,
+                   "a fractional viewport covers the pixels whose centre it holds");
     }
 }
 
@@ -152,8 +152,8 @@ int main(void) {
     free(target);
 
     /* Two stacked panes of one reference surface, mapped the way the game and the HUD map them, on several targets:
-     * both passes of a pane get the same cover, the cover holds the whole pane, the panes leave no row out, and a pane
-     * the full width of the reference covers the full width of the target. */
+     * the cover ends at the whole pixels nearest to the pane, the panes leave no row out and share none, and a pane the full
+     * width of the reference covers the full width of the target. */
     static const uint32_t sizes[][2] = {{640, 480}, {1920, 1080}, {2560, 1080}, {3440, 1440}, {1000, 777}};
     const float ref_w = 284.0f, ref_h = 222.0f, pane_h = 109.5f;
     for (size_t s = 0; s < sizeof sizes / sizeof sizes[0]; ++s) {
@@ -169,10 +169,12 @@ int main(void) {
                                      .enabled = true};
             Test_Check(R_ViewportCover(&view, &cover[pane]), "a pane has a cover");
             Test_Check(cover[pane].enabled, "a cover is an enabled scissor");
-            Test_Check((float)cover[pane].x <= view.x && (float)cover[pane].y <= view.y &&
-                           (float)(cover[pane].x + (int32_t)cover[pane].width) >= view.x + view.width &&
-                           (float)(cover[pane].y + (int32_t)cover[pane].height) >= view.y + view.height,
-                       "the cover holds the whole pane");
+            const int32_t right = cover[pane].x + (int32_t)cover[pane].width;
+            const int32_t bottom = cover[pane].y + (int32_t)cover[pane].height;
+            Test_Check(fabsf((float)cover[pane].x - view.x) <= 0.51f && fabsf((float)cover[pane].y - view.y) <= 0.51f &&
+                           fabsf((float)right - (view.x + view.width)) <= 0.51f &&
+                           fabsf((float)bottom - (view.y + view.height)) <= 0.51f,
+                       "every edge of the cover is the whole pixel nearest to the pane's");
             R_Pass world;
             R_PassInit(&world);
             world.viewport = view;
@@ -180,7 +182,7 @@ int main(void) {
             R_ResolvePassTarget(&world, 1, tw, th, &t);
             Test_Check(t.scissor_x == 0 && t.scissor_w == tw, "a full width pane covers the full target width");
         }
-        Test_Check(cover[0].y + (int32_t)cover[0].height >= cover[1].y, "stacked panes leave no row out");
+        Test_Check(cover[0].y + (int32_t)cover[0].height == cover[1].y, "stacked panes leave no row out and share none");
     }
     R_Scissor unchanged = {.x = 7};
     R_Viewport empty = {.x = 0.0f, .y = 0.0f, .width = 0.0f, .height = 4.0f, .enabled = true};

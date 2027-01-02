@@ -24,11 +24,21 @@ extern "C" {
 /* Resolves pass `index` of a frame against a target of width by height pixels. The scissor never leaves the target. */
 void R_ResolvePassTarget(const R_Pass *pass, size_t index, uint32_t width, uint32_t height, R_PassTarget *out);
 
-/* The whole pixels a viewport touches. The edges round outward, so every pass that draws, fills or clears the same view
- * covers the same pixels and two views that share an edge leave no pixel out. The target clamp stays with
- * R_ResolvePassTarget, which also takes a part outside it. False when the viewport is disabled, not finite, empty or past
- * the range of a scissor, and *out is then untouched. */
+/* The whole pixels of a viewport: those whose centre lies in it, which are the ones a fill of it draws. So every pass that
+ * draws, fills or clears the same view covers the same pixels, and views that share an edge, in a split screen of any
+ * number, leave no pixel out and share none. A view that holds no centre takes the pixel it starts in. The target clamp
+ * stays with R_ResolvePassTarget, which also takes a part outside it. False when the viewport is disabled, not finite,
+ * empty or past the range of a scissor, and *out is then untouched. */
 bool R_ViewportCover(const R_Viewport *viewport, R_Scissor *out);
+
+/* A target size in pixels, each side at least 1. */
+typedef struct {
+    uint32_t width, height;
+} R_TargetSize;
+
+/* Moves the viewport and the scissor of a pass from one target size to another. A scissor that is the cover of its viewport
+ * stays the cover, so split screen views still share no pixel. Any other scissor rounds outward. */
+void R_ScalePassView(R_Pass *pass, R_TargetSize from, R_TargetSize to);
 #ifdef __cplusplus
 }
 #endif

@@ -18,27 +18,85 @@ static bool viewport_covers(const R_Viewport *viewport) {
     return viewport->width > 0.0f && viewport->height > 0.0f;
 }
 
+/* The steps of a pixel that a GPU places a vertex on. An edge is read on them, so two views whose shared edge differs by the
+ * rounding of a float still share it. */
+static const double EDGE_STEPS = 256.0;
+
+/* The pixels of a view along one axis, from the first up to the one past the last. */
+typedef struct PixelSpan {
+    double from, to;
+} PixelSpan;
+
+/* The first pixel whose centre does not lie before an edge. */
+static double pixel_at_edge(double edge) {
+    return ceil(floor(edge * EDGE_STEPS + 0.5) / EDGE_STEPS - 0.5);
+}
+
+/* Finds the pixels whose centre lies in a length. A length that holds none takes the pixel it starts in. False when it touches
+ * no pixel, as one too small to move its start, or leaves the range of a scissor. */
+static bool cover_axis(float start, float length, PixelSpan *out) {
+    const double low = (double)start, high = low + (double)length;
+    const double touched = floor(low);
+    if (!(ceil(high) > touched))
+        return false;
+    PixelSpan span = {.from = pixel_at_edge(low), .to = pixel_at_edge(high)};
+    if (!(span.to > span.from))
+        span = (PixelSpan){.from = touched, .to = touched + 1.0};
+    const bool placed = span.from >= (double)INT32_MIN && span.to <= (double)INT32_MAX;
+    *out = span;
+    return placed && span.to - span.from <= (double)INT32_MAX;
+}
+
 bool R_ViewportCover(const R_Viewport *viewport, R_Scissor *out) {
     if (!viewport || !out || !viewport_covers(viewport))
         return false;
-    const double x0 = floor((double)viewport->x), y0 = floor((double)viewport->y);
-    const double x1 = ceil((double)viewport->x + (double)viewport->width);
-    const double y1 = ceil((double)viewport->y + (double)viewport->height);
-    const bool under = x0 < (double)INT32_MIN || y0 < (double)INT32_MIN;
-    const bool over = x1 > (double)INT32_MAX || y1 > (double)INT32_MAX;
-    if (under || over)
+    PixelSpan across, down;
+    if (!cover_axis(viewport->x, viewport->width, &across) || !cover_axis(viewport->y, viewport->height, &down))
         return false;
-    if (x1 - x0 > (double)INT32_MAX || y1 - y0 > (double)INT32_MAX)
-        return false;
-    /* A size too small to move its origin rounds to no pixel at all. */
-    if (!(x1 > x0 && y1 > y0))
-        return false;
-    *out = (R_Scissor){.x = (int32_t)x0,
-                       .y = (int32_t)y0,
-                       .width = (uint32_t)(x1 - x0),
-                       .height = (uint32_t)(y1 - y0),
+    *out = (R_Scissor){.x = (int32_t)across.from,
+                       .y = (int32_t)down.from,
+                       .width = (uint32_t)(across.to - across.from),
+                       .height = (uint32_t)(down.to - down.from),
                        .enabled = true};
     return true;
+}
+
+/* Divides by a number above zero and rounds toward minus infinity. */
+static int64_t floor_divide(int64_t value, int64_t by) {
+    return value / by - (value % by < 0 ? 1 : 0);
+}
+
+/* Scales a scissor and rounds its edges outward. */
+static void scale_scissor(R_Scissor *scissor, R_TargetSize from, R_TargetSize to) {
+    const int64_t x0 = floor_divide((int64_t)scissor->x * to.width, from.width);
+    const int64_t y0 = floor_divide((int64_t)scissor->y * to.height, from.height);
+    const int64_t x1 = -floor_divide(-((int64_t)scissor->x + scissor->width) * to.width, from.width);
+    const int64_t y1 = -floor_divide(-((int64_t)scissor->y + scissor->height) * to.height, from.height);
+    scissor->x = (int32_t)x0;
+    scissor->y = (int32_t)y0;
+    scissor->width = (uint32_t)(x1 - x0);
+    scissor->height = (uint32_t)(y1 - y0);
+}
+
+static bool same_pixels(const R_Scissor *a, const R_Scissor *b) {
+    return a->x == b->x && a->y == b->y && a->width == b->width && a->height == b->height;
+}
+
+void R_ScalePassView(R_Pass *pass, R_TargetSize from, R_TargetSize to) {
+    const float sx = (float)to.width / (float)from.width, sy = (float)to.height / (float)from.height;
+    R_Scissor cover;
+    const bool whole_view = pass->scissor.enabled && R_ViewportCover(&pass->viewport, &cover) &&
+                            same_pixels(&cover, &pass->scissor);
+    pass->viewport.x *= sx;
+    pass->viewport.y *= sy;
+    pass->viewport.width *= sx;
+    pass->viewport.height *= sy;
+    if (whole_view && R_ViewportCover(&pass->viewport, &cover)) {
+        pass->scissor = cover;
+        return;
+    }
+    if (pass->scissor.enabled)
+        scale_scissor(&pass->scissor, from, to);
 }
 
 /* False for NaN and for a number whose integer form, flipped against a target height, could leave

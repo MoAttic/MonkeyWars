@@ -148,8 +148,8 @@ static void test_pass_target_extremes(void) {
                    cover.width == 7,
                "a refusal leaves the result");
     Test_Check(R_ViewportCover(&good, &cover) && cover.x == -1 && cover.y == 0 &&
-                   cover.width == 2 && cover.height == 2,
-               "the edges round outward");
+                   cover.width == 1 && cover.height == 1,
+               "a view one pixel wide and tall covers one pixel");
 }
 
 int main(void) {

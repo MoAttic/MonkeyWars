@@ -12,6 +12,7 @@
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/MUSIC_TRACKS.H"
 #include "TRIALS/TRIALS_FLOW.H"
+#include "TRIALS/TRIALS_MATCH.H"
 #include "motech/cvar.h"
 #include "motech/engine.h"
 #include "motech/status.h"

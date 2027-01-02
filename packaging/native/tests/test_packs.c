@@ -312,6 +312,29 @@ static void other_editions(const char *work)
 
 /* ---- the optional packs ---- */
 
+/** A whole pack that the game refuses to mount fails as a whole with the reason of the loader, and says whether its ROM is
+ * there. */
+static void refused_pack(const char *work)
+{
+    MoTechPackResult *mod = &results[INST_PACK_TUROK1];
+    char reason[96];
+    new_user(work, "refused");
+    pack_made(user, "us-rev1", PACK_US_REV1, nullptr, k_levels, LEVELS);
+    put_mod(true, true);
+    Test_Check(start("") == MOTECH_PACK_BOOT && mod->state == MOTECH_PACK_READY, "its files are all there");
+    inst_packs_refuse(&packs, INST_PACK_TUROK1, "data/turok1/pack.json: is a.pack/2 and the game reads a.pack/1", mod, reason,
+                      sizeof reason);
+    Test_Check(mod->state == MOTECH_PACK_FAILED && mod->whole && !mod->missing && !mod->corrupt && !mod->rom_found,
+               "the whole pack fails, with no invented file, and no ROM");
+    Test_Check(!strcmp(reason, "is a.pack/2 and the game reads a.pack/1"), "with the words of the loader");
+    Test_Check(inst_packs_verdict(&packs, results) == MOTECH_PACK_CONTINUE, "the game plays on");
+
+    put("roms/turok.z64", MOD_ROM);
+    packs = (InstPacks){.game = &inst_game, .importer = &importer, .user = user, .mod = "", .extract = make_again};
+    inst_packs_refuse(&packs, INST_PACK_TUROK1, "caf\xc3\xa9: a loose file", mod, reason, sizeof reason);
+    Test_Check(mod->rom_found && !strcmp(reason, "caf??: a loose file"), "its ROM is there, and a screen can print the reason");
+}
+
 static void optional_packs(const char *work)
 {
     static const char *const titles[INST_PACKS_COUNT] = {[INST_PACK_RAGE_WARS] = "Turok Rage Wars",
@@ -373,6 +396,7 @@ int main(int argc, char **argv)
     files_of_the_player(argv[1]);
     other_editions(argv[1]);
     optional_packs(argv[1]);
+    refused_pack(argv[1]);
     puts("packs: PASS");
     return 0;
 }

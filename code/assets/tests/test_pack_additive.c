@@ -708,6 +708,9 @@ int main(void)
                    !Pack_ArenaByLevel(101),
                "names");
     check_patchy(Pack_AdditiveAt(3));
+    const char *old = Pack_AdditiveRefusal("old");
+    Test_Check(old && strstr(old, "is motech.pack/2 and the game reads motech.pack/1"), "the reason of a refusal is kept");
+    Test_Check(!Pack_AdditiveRefusal("fixture") && !Pack_AdditiveRefusal("absent"), "and of no other folder");
 
     /* A pack added later goes after the held ones, though its id sorts first, and takes the next level number. */
     pack(root, "packs/added/added.rompack", "added", 1, nullptr);
@@ -724,6 +727,7 @@ int main(void)
                "the dropped pack's numbers are free again");
     Pack_AdditiveClose();
     Test_Check(!Pack_AdditiveCount() && Pack_ArenaFind("fixture:yard") == -1, "closed");
+    Test_Check(!Pack_AdditiveRefusal("old"), "with no refusal left");
     Test_Check(Pack_AdditiveOpen(path, nullptr, 0) == MOTECH_ERR_IO, "a user folder that is a file");
     Pack_AdditiveClose();
     motech_archive_close(base);

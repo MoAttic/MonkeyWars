@@ -350,6 +350,20 @@ int inst_packs_repair(InstPacks *packs, size_t pack, MoTechPackResult *result)
     return motech_pack_audit_one(&set, pack, result);
 }
 
+void inst_packs_refuse(InstPacks *packs, size_t pack, const char *why, MoTechPackResult *result, char *reason, size_t capacity)
+{
+    *result = (MoTechPackResult){.state = MOTECH_PACK_FAILED, .status = MOTECH_ERR_FORMAT, .whole = true};
+    result->rom_found = inst_packs_repairable(packs, pack, result);
+    char prefix[64];
+    const int length = snprintf(prefix, sizeof prefix, "data/%s/pack.json: ", k_entries[pack].id);
+    if (length > 0 && (size_t)length < sizeof prefix && strncmp(why, prefix, (size_t)length) == 0) why += length;
+    size_t at = 0;
+    for (; why[at] && at + 1u < capacity; ++at) {
+        reason[at] = why[at] >= ' ' && why[at] <= '~' ? why[at] : '?';
+    }
+    reason[at] = '\0';
+}
+
 MoTechPackVerdict inst_packs_verdict(InstPacks *packs, const MoTechPackResult results[INST_PACKS_COUNT])
 {
     const MoTechPackSet set = the_set(packs);

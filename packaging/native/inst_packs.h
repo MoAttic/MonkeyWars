@@ -87,6 +87,17 @@ bool inst_packs_repairable(InstPacks *packs, size_t pack, const MoTechPackResult
 [[nodiscard]] int inst_packs_repair(InstPacks *packs, size_t pack, MoTechPackResult *result);
 
 /**
+ * Records that the game refused to mount an optional pack whose files are all there, and whether its ROM is there.
+ * @param packs The audit.
+ * @param pack The place of the pack, not INST_PACK_RAGE_WARS.
+ * @param why The refusal of the loader.
+ * @param result Receives a failure of the whole pack.
+ * @param reason Receives why as a screen prints it: printable ASCII, without the path of its pack.json.
+ * @param capacity Its size, above 0.
+ */
+void inst_packs_refuse(InstPacks *packs, size_t pack, const char *why, MoTechPackResult *result, char *reason, size_t capacity);
+
+/**
  * Judges the results.
  * @param packs The audit.
  * @param results The results of every pack.

@@ -695,7 +695,7 @@ static void mods_note_file(const char *roms, const char *name) {
     if (pack)
         Com_Note("mods: %s: %llu bytes, taken for the pack %s", name, size, pack);
     else
-        Com_Note("mods: %s: %llu bytes, not taken: unknown, refused, or its pack needs no file", name, size);
+        Com_Note("mods: %s: %llu bytes, no mod pack waits for it", name, size);
 }
 
 /* Logs each file of the ROM folder with its size and whether the scan takes it for a pack, for a player to send. */
@@ -888,6 +888,7 @@ typedef struct {
     InstPackImporter importer;
     MoTechPackResult results[INST_PACKS_COUNT];
     bool told[INST_PACKS_COUNT]; /* the screen names the pack as one that did not load */
+    char reasons[INST_PACKS_COUNT][MOTECH_EXTRACT_TEXT_CAP]; /* why the game refused to mount it, "" else */
     StartupBarProgress *bar;
     InstInboxResult *inbox;
 } StartupPacks;
@@ -938,6 +939,7 @@ static void packs_fault(const StartupPacks *p, size_t pack, PackFault *out) {
                                                                 : MOTECH_EXTRACT_FAULT_PACK_CORRUPT;
     for (size_t i = 0; i < result->item_count; ++i)
         out->items[i] = result->items[i];
+    out->row.reason = result->whole && p->reasons[pack][0] ? p->reasons[pack] : nullptr;
     packs_rom_name(p, pack, out->rom, sizeof out->rom);
     out->row.rom = result->rom_found ? nullptr : out->rom;
 }
@@ -1081,20 +1083,18 @@ static Sys_StartupResult packs_stop(StartupInboxCtx *s) {
     return SYS_STARTUP_ENDED;
 }
 
-/* Names the optional packs that hold every file and that the game refused as it mounted them. */
+/* Names the optional packs that hold every file and that the game refused as it mounted them, with the reason of the loader. */
 static void packs_mounted(StartupPacks *p) {
     bool refused = false;
     for (size_t i = 0; i < INST_PACKS_COUNT; ++i) {
-        const char *id = inst_packs_entry(i)->id;
-        bool taken = i == INST_PACK_RAGE_WARS || p->results[i].state != MOTECH_PACK_READY;
-        for (size_t k = 0; !taken && k < Pack_AdditiveCount(); ++k)
-            taken = !strcmp(Pack_AdditiveAt(k)->id, id);
-        if (taken)
+        if (i == INST_PACK_RAGE_WARS || p->results[i].state != MOTECH_PACK_READY)
             continue;
-        char archive[64];
-        Com_Text(archive, sizeof archive, "packs/%s/%s.rompack", id, id);
-        refused = motech_pack_result_fail(&p->results[i], archive, MOTECH_ERR_FORMAT) == MOTECH_OK || refused;
-        p->results[i].rom_found = true; /* its ROM made this very pack, so it is not what is missing */
+        const char *why = Pack_AdditiveRefusal(inst_packs_entry(i)->id);
+        if (!why)
+            continue;
+        (void)fprintf(stderr, "packs: %s was refused as it mounted: %s\n", inst_packs_entry(i)->title, why);
+        inst_packs_refuse(&p->packs, i, why, &p->results[i], p->reasons[i], sizeof p->reasons[i]);
+        refused = true;
     }
     if (!refused)
         return;

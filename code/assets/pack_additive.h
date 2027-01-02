@@ -260,6 +260,13 @@ bool Pack_AdditiveFolder(const char *directory, const char *id);
 int Pack_AdditiveOpen(const char *user_dir, const MoTechArchive *const *editions, size_t edition_count);
 
 /**
+ * Tells why the last open left out the folder of a pack.
+ * @param id The name of the folder.
+ * @return The reason as stderr has it, nullptr for a folder that it did not refuse. It stands until the next open or close.
+ */
+const char *Pack_AdditiveRefusal(const char *id);
+
+/**
  * Gives the archive of an accepted pack.
  * @param index Below Pack_AdditiveCount.
  * @return The archive, owned by the packs, nullptr past the end.

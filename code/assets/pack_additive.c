@@ -52,6 +52,15 @@ typedef struct {
 static Loaded **packs;
 static Loaded *judged; /* the pack that the second look has in hand */
 static size_t pack_count, arena_total;
+
+/* A folder that the last open left out, and why. */
+typedef struct {
+    char id[PACK_ID_BYTES];
+    char why[WHY_BYTES];
+} Refusal;
+
+static Refusal *refusals;
+static size_t refusal_count;
 static Pack_AdditiveCheckFn second_look;
 static void *second_user;
 static Pack_AdditiveSwitchFn pack_switch;
@@ -1196,6 +1205,33 @@ static bool held(const char *id)
     return false;
 }
 
+static void forget_refusals(void)
+{
+    free(refusals);
+    refusals = nullptr;
+    refusal_count = 0;
+}
+
+/** Keeps why a folder was left out. A folder whose name is too long for an id is the pack of nobody. */
+static int keep_refusal(const char *id, const char *why)
+{
+    if (strlen(id) >= PACK_ID_BYTES) return MOTECH_OK;
+    Refusal *grown = realloc(refusals, (refusal_count + 1) * sizeof *grown);
+    if (!grown) return MOTECH_ERR_NOMEM;
+    refusals = grown;
+    Refusal *refusal = &refusals[refusal_count++];
+    Com_Text(refusal->id, sizeof refusal->id, "%s", id);
+    Com_Text(refusal->why, sizeof refusal->why, "%s", why);
+    return MOTECH_OK;
+}
+
+const char *Pack_AdditiveRefusal(const char *id)
+{
+    for (size_t i = 0; i < refusal_count; ++i)
+        if (!strcmp(refusals[i].id, id)) return refusals[i].why;
+    return nullptr;
+}
+
 int Pack_AdditiveOpen(const char *user_dir, const MoTechArchive *const *editions, size_t edition_count)
 {
     const bool unbacked = edition_count && !editions;
@@ -1203,6 +1239,7 @@ int Pack_AdditiveOpen(const char *user_dir, const MoTechArchive *const *editions
     char folder[PATH_BYTES];
     if (snprintf(folder, sizeof folder, "%s/" PACK_ADDITIVE_DIR, user_dir) >= PATH_BYTES) return MOTECH_ERR_INVALID;
     follow_switch();
+    forget_refusals(); /* every folder that is not held is judged again */
     const size_t before = pack_count;
     char **names = nullptr;
     size_t count = 0;
@@ -1214,8 +1251,9 @@ int Pack_AdditiveOpen(const char *user_dir, const MoTechArchive *const *editions
                      ? load(directory, names[i], editions, edition_count, why, sizeof why)
                      : refuse(why, sizeof why, "%s: the folder path is too long", names[i]);
         if (status != MOTECH_OK && status != MOTECH_ERR_NOMEM) {
-            (void)fprintf(stderr, "pack: %s is refused: %s\n", names[i], why[0] ? why : motech_status_name(status));
-            status = MOTECH_OK;
+            const char *reason = why[0] ? why : motech_status_name(status);
+            (void)fprintf(stderr, "pack: %s is refused: %s\n", names[i], reason);
+            status = keep_refusal(names[i], reason);
         }
     }
     for (size_t i = 0; i < count; ++i) free(names[i]);
@@ -1238,6 +1276,7 @@ void Pack_AdditiveDrop(size_t keep)
 
 void Pack_AdditiveClose(void)
 {
+    forget_refusals();
     Pack_AdditiveDrop(0);
 }
 

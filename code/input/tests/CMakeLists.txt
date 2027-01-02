@@ -12,6 +12,13 @@ foreach(module keyboard look_math mouse orientation)
     set_tests_properties(in_test_${module} PROPERTIES TIMEOUT 10)
 endforeach()
 
+# The microbenchmark of the input polls of a match tick. It is no test: build and run it by name.
+add_executable(in_bench_poll EXCLUDE_FROM_ALL bench_input_poll.c in_test_support.c)
+target_link_libraries(in_bench_poll PRIVATE "$<LINK_GROUP:RESCAN,rw_input,rw_sys>")
+target_include_directories(in_bench_poll PRIVATE "${PROJECT_SOURCE_DIR}/tests" "${PROJECT_SOURCE_DIR}/code/input"
+    "${CMAKE_CURRENT_SOURCE_DIR}")
+rw_warnings(in_bench_poll)
+
 # The plugin on a MoTech engine over an in memory file system: the grammar, the end to end input path and the card.
 set(in_engine_tests actions cardfs command_binds move padproc plugin pak pak_shelf rates refusals runner_store seat touch_bridge tune)
 # The seat changes run over faked pads: the linker hands each SDL gamepad call of the seat code to the test.

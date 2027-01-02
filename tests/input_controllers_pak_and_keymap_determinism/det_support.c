@@ -202,6 +202,6 @@ void Det_Pads(DetHash *hash, uint8_t poison) {
         Det_U64(hash, frame.connected);
         Det_U64(hash, IN_ConsumeMenuEdges(player));
         for (int target = 0; target < IN_MENU_COUNT; ++target)
-            Det_U64(hash, IN_MenuDown(player, target));
+            Det_U64(hash, (IN_MenuHeld(player) >> (unsigned)target) & 1u);
     }
 }

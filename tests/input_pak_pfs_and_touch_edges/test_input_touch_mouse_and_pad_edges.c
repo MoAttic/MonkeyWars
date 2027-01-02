@@ -514,8 +514,6 @@ static void pad_readers(void) {
     TEST_CHECK(IN_TakeWeaponInput(-1).held == 0 && IN_TakeWeaponInput(IN_PLAYERS).direct == 0);
     IN_PadReadAll(nullptr);
     IN_PadStatusAll(nullptr);
-    IN_PadSnapshot(nullptr);
-    IN_PadLatch(nullptr);
 }
 
 /**

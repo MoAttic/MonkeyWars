@@ -168,7 +168,7 @@ static void menu_entry_and_match_routing(void) {
 
     Pipe_Key(SDL_SCANCODE_W, true);
     (void)Pipe_Poll();
-    TEST_CHECK(IN_MenuDown(0, IN_MENU_UP) && !IN_MenuDown(1, IN_MENU_UP));
+    TEST_CHECK((IN_MenuHeld(0) & (1u << (unsigned)IN_MENU_UP)) != 0u && (IN_MenuHeld(1) & (1u << (unsigned)IN_MENU_UP)) == 0u);
     TEST_CHECK(IN_ConsumeMenuEdges(0) == (1u << (unsigned)IN_MENU_UP));
     TEST_CHECK(Pipe_Read(0).stick_y == IN_STICK_MAX);
     Pipe_Key(SDL_SCANCODE_W, false);

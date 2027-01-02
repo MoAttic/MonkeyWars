@@ -11,6 +11,7 @@
 
 #include "in_actions.h"
 #include "in_capture.h"
+#include "in_held.h"
 #include "in_keymap.h"
 #include "in_life.h"
 #include "in_log.h"
@@ -38,6 +39,10 @@ static bool scanned;
 static bool console_was_open;
 static uint32_t menu_edges_pending[IN_MENU_SEATS];
 static uint32_t menu_keys_held[IN_MENU_SEATS]; /* one bit for each pad key a pad holds, in the layout of the menus */
+/* The snapshot of the menu actions, one bit for each IN_MenuTarget: what the pad keys and the keyboard and mouse binds of a
+ * seat hold, and apart from it what the actions of its scripted pad hold, which counts once the seat is scripted. */
+static uint32_t menu_held[IN_MENU_SEATS];
+static uint32_t menu_scripted[IN_PLAYERS];
 static bool spare_start_pending;
 static bool pointer_press_pending;
 static bool pointer_move_pending;
@@ -48,6 +53,8 @@ static uint64_t pointer_serial;
 /* Whether the support screen takes taps, and the finger of the tap in progress. */
 static bool tap_on, tap_held;
 static uint64_t tap_finger;
+
+static void held_refresh(void);
 
 /**
  * Does nothing. A bound key runs its statement as a console command when pressed, and the held state of the
@@ -165,6 +172,7 @@ static void frame_begin(void)
                 menu_keys_follow(&releases[i], false);
             }
             centre_sticks();
+            held_refresh(); /* the console released every held key */
         }
     }
     IN_SdlTextInput(open);
@@ -176,6 +184,7 @@ static void frame_begin(void)
         const int status = IN_KeymapApply(config, &maps, &ids);
         if (status < 0)
             IN_Log(MOTECH_LOG_ERROR, "the binds are refused: %s", motech_status_name(status));
+        held_refresh(); /* the binds changed */
     }
     IN_PadBeginFrame();
     (void)IN_PakFlush(0);
@@ -278,16 +287,29 @@ static void pointer_record(const MoTechInputEvent *event)
 }
 
 /**
- * Reads the menu actions every seat holds.
- * @param out Receives one bit for each IN_MenuTarget of each seat.
+ * Takes the snapshot of everything held, which every later query reads. Whatever changes a map or a held pad key of a menu
+ * calls it before anything reads.
  */
-static void menu_snapshot(uint32_t out[IN_MENU_SEATS])
+static void held_refresh(void)
 {
+    static const int scripted[IN_MENU_COUNT] = {
+        IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B, IN_ACT_CUP, IN_ACT_L, IN_ACT_R,
+    };
+    IN_PadRefresh();
+    const uint32_t shared = maps.shared ? (uint32_t)IN_HeldMask(maps.shared, ids.menu, IN_MENU_COUNT) : 0u;
     for (int seat = 0; seat < IN_MENU_SEATS; ++seat) {
-        out[seat] = 0;
+        uint32_t held = seat == 0 ? shared : 0u;
+        for (int target = 0; menu_keys_held[seat] != 0u && target < IN_MENU_COUNT; ++target)
+            if ((menu_keys_held[seat] & IN_KeymapMenuPadKeys(target)) != 0u)
+                held |= 1u << (unsigned)target;
+        menu_held[seat] = held;
+    }
+    for (int player = 0; player < IN_PLAYERS; ++player) {
+        const uint64_t actions = IN_PadActions(player);
+        uint32_t held = 0;
         for (int target = 0; target < IN_MENU_COUNT; ++target)
-            if (IN_MenuDown(seat, target))
-                out[seat] |= 1u << (unsigned)target;
+            held |= (uint32_t)((actions >> (unsigned)scripted[target]) & 1u) << (unsigned)target;
+        menu_scripted[player] = held;
     }
 }
 
@@ -356,19 +378,21 @@ static void press_latch(const MoTechInputEvent *event)
 static bool feed(const MoTechInputEvent *event)
 {
     menu_keys_follow(event, false); /* a key let go is let go, whoever takes the event */
-    if (IN_CaptureFeed(event))
+    if (IN_CaptureFeed(event)) {
+        held_refresh();
         return true;
-    if (!motech_console_is_open(console)) {
-        uint32_t before[IN_MENU_SEATS], after[IN_MENU_SEATS];
-        menu_snapshot(before);
-        IN_PadDown pad_before;
-        IN_PadSnapshot(&pad_before);
+    }
+    if (motech_console_is_open(console)) {
+        held_refresh();
+    } else {
+        uint32_t before[IN_MENU_SEATS];
+        for (int seat = 0; seat < IN_MENU_SEATS; ++seat)
+            before[seat] = IN_MenuHeld(seat);
         IN_MapsHandle(&maps, event);
         menu_keys_follow(event, true);
-        IN_PadLatch(&pad_before);
-        menu_snapshot(after);
+        held_refresh();
         for (int seat = 0; seat < IN_MENU_SEATS; ++seat)
-            menu_edges_pending[seat] |= after[seat] & ~before[seat];
+            menu_edges_pending[seat] |= IN_MenuHeld(seat) & ~before[seat];
         if (event->type == MOTECH_INPUT_BUTTON && event->value != 0.0f) {
             press_latch(event);
         } else if (event->type == MOTECH_INPUT_MOTION && event->device == MOTECH_DEVICE_MOUSE) {
@@ -489,21 +513,11 @@ int IN_Rumble(int player, float strength, uint32_t milliseconds)
     return IN_SdlRumble(player, strength, milliseconds);
 }
 
-bool IN_MenuDown(int seat, int target)
+uint32_t IN_MenuHeld(int seat)
 {
-    static const int scripted[IN_MENU_COUNT] = {
-        IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B, IN_ACT_CUP, IN_ACT_L, IN_ACT_R,
-    };
-    const bool seated = seat >= 0 && seat < IN_MENU_SEATS;
-    const bool named = target >= 0 && target < IN_MENU_COUNT;
-    if (!maps.shared || !seated || !named)
-        return false;
-    if ((menu_keys_held[seat] & IN_KeymapMenuPadKeys(target)) != 0u)
-        return true;
-    if (seat == 0 && motech_input_action_down(maps.shared, ids.menu[target]))
-        return true;
-    return seat < IN_PLAYERS && IN_ScriptPresent(seat) &&
-           motech_input_action_down(maps.seat[seat], ids.action[scripted[target]]);
+    if (seat < 0 || seat >= IN_MENU_SEATS)
+        return 0;
+    return menu_held[seat] | (seat < IN_PLAYERS && IN_ScriptPresent(seat) ? menu_scripted[seat] : 0u);
 }
 
 uint32_t IN_ConsumeMenuEdges(int seat)
@@ -589,6 +603,7 @@ void IN_Shutdown(void)
     IN_ClearMenuInputs();
     for (int seat = 0; seat < IN_MENU_SEATS; ++seat)
         menu_keys_held[seat] = 0;
+    held_refresh(); /* with no maps left, nothing is held */
     spare_start_pending = false;
     IN_PadClearPending();
     frame_open = scanned = console_was_open = false;

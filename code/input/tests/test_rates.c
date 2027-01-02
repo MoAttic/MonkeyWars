@@ -162,8 +162,6 @@ static void console_digits_pick_no_weapon(void)
 static void readers_refuse_bad_arguments(void)
 {
     IN_PadFrame frame;
-    IN_PadSnapshot(nullptr);
-    IN_PadLatch(nullptr);
     IN_PadReadAll(nullptr);
     IN_PadStatusAll(nullptr);
     TEST_CHECK(IN_PadRead(0, nullptr) == MOTECH_ERR_INVALID && IN_PadRead(IN_PLAYERS, &frame) == MOTECH_ERR_INVALID);

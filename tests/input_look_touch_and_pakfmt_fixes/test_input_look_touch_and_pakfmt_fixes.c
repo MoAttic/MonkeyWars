@@ -160,8 +160,6 @@ static void pad_and_script_refuse_bad_players(void) {
     }
     TEST_CHECK(IN_PadRead(0, nullptr) == MOTECH_ERR_INVALID &&
                IN_PadRead(0, &frame) == MOTECH_ERR_CONTRACT);
-    IN_PadSnapshot(nullptr);
-    IN_PadLatch(nullptr);
     IN_PadReadAll(nullptr);
     IN_PadStatusAll(nullptr);
     const int sticks[] = {INT_MIN, INT16_MIN, -IN_STICK_MAX - 1, IN_STICK_MAX + 1, INT_MAX};

@@ -92,22 +92,19 @@ bool IN_ActionDown(int player, int target);
  */
 int IN_WheelNotches(void);
 
-/** The pad bits each player holds at one moment. */
-typedef struct IN_PadDown {
-    uint16_t down[IN_PLAYERS];
-} IN_PadDown;
+/**
+ * Takes the snapshot of the actions every player holds, which every later query reads until the next one. The plugin takes
+ * it after every change of its maps. An action that went down since the snapshot before is latched, and the next
+ * IN_PadRead of the player delivers it once. Before the plugin is built, and after it is shut down, nothing is held.
+ */
+void IN_PadRefresh(void);
 
 /**
- * Samples the pad bits each player holds right now, before the raw buttons of an event are applied.
- * @param snapshot Receives the held bits of every player.
+ * Gives the snapshot of the actions of a player.
+ * @param player Zero based player.
+ * @return Bit n is set while the IN_Target n below IN_ACT_BUTTON_COUNT is held, 0 for a player out of range.
  */
-void IN_PadSnapshot(IN_PadDown *snapshot);
-
-/**
- * Latches the pad bits that went down between a snapshot and now. The next IN_PadRead of the player delivers each once.
- * @param before The snapshot taken before the event was applied.
- */
-void IN_PadLatch(const IN_PadDown *before);
+uint64_t IN_PadActions(int player);
 
 /**
  * Drops every latched pad edge.

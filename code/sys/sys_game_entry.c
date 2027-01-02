@@ -2509,9 +2509,11 @@ static bool console_is_open(void) {
  */
 static void menu_inputs_drop(void) {
     IN_ClearMenuInputs();
-    for (int seat = 0; seat < IN_MENU_SEATS; ++seat)
+    for (int seat = 0; seat < IN_MENU_SEATS; ++seat) {
+        const uint32_t held = IN_MenuHeld(seat);
         for (int i = 0; i < IN_MENU_COUNT; ++i)
-            sys_menu_hold(&menu_fired[seat][i], IN_MenuDown(seat, i), false);
+            sys_menu_hold(&menu_fired[seat][i], (held & (1u << (unsigned)i)) != 0u, false);
+    }
 }
 
 /**
@@ -2554,8 +2556,10 @@ static bool menu_poll_actions(uint32_t clicked) {
     bool accepted = false;
     for (int seat = 0; seat < IN_MENU_SEATS; ++seat) {
         const uint32_t edges = IN_ConsumeMenuEdges(seat);
+        const uint32_t held = IN_MenuHeld(seat);
         for (int i = 0; i < IN_MENU_COUNT; ++i) {
-            if (!sys_menu_fire(&menu_fired[seat][i], IN_MenuDown(seat, i), (edges & (1u << (unsigned)i)) != 0u))
+            const uint32_t bit = 1u << (unsigned)i;
+            if (!sys_menu_fire(&menu_fired[seat][i], (held & bit) != 0u, (edges & bit) != 0u))
                 continue;
             if (seat == 0 && (clicked & (1u << (unsigned)i)) != 0u)
                 continue;
@@ -2606,9 +2610,10 @@ static void add_content_poll(void) {
     const uint32_t clicked = add_content_pointers();
     for (int seat = 0; seat < IN_MENU_SEATS; ++seat) {
         const uint32_t edges = IN_ConsumeMenuEdges(seat);
+        const uint32_t held = IN_MenuHeld(seat);
         for (int i = 0; i < IN_MENU_COUNT; ++i) {
             const uint32_t bit = 1u << (unsigned)i;
-            const bool fired = sys_menu_fire(&menu_fired[seat][i], IN_MenuDown(seat, i), (edges & bit) != 0u);
+            const bool fired = sys_menu_fire(&menu_fired[seat][i], (held & bit) != 0u, (edges & bit) != 0u);
             const bool sent = seat == 0 && (clicked & bit) != 0u;
             if (fired && !sent && add_content_inputs[i] >= 0)
                 Sys_AddContentInput((MoTechInsetInput)add_content_inputs[i]);

@@ -149,6 +149,17 @@ static void modifier_keys_bind_and_drive(void)
 }
 
 /**
+ * Tests one menu action in the snapshot of a seat.
+ * @param seat Seat, in range or not.
+ * @param target IN_MenuTarget value, in range or not.
+ * @return True while the snapshot holds it.
+ */
+static bool menu_down(int seat, int target)
+{
+    return target >= 0 && target < 32 && (IN_MenuHeld(seat) & (1u << (unsigned)target)) != 0u;
+}
+
+/**
  * Mouse buttons and menu actions follow the factory binds.
  */
 static void mouse_and_menu_follow_binds(void)
@@ -159,20 +170,20 @@ static void mouse_and_menu_follow_binds(void)
     mouse_button(1, true);
     (void)InTest_Frame();
     read_player(0, &frame);
-    TEST_CHECK((frame.buttons & (unsigned)IN_PAD_Z) != 0 && IN_MenuDown(0, IN_MENU_CONFIRM) && IN_ActionDown(0, IN_ACT_Z));
+    TEST_CHECK((frame.buttons & (unsigned)IN_PAD_Z) != 0 && menu_down(0, IN_MENU_CONFIRM) && IN_ActionDown(0, IN_ACT_Z));
     TEST_CHECK(IN_ConfirmPressed() && IN_ConfirmPressed()); /* it takes nothing */
     TEST_CHECK(IN_ConsumePointerPress() && !IN_ConsumePointerPress());
     TEST_CHECK((IN_ConsumeMenuEdges(0) & edge_of(IN_MENU_CONFIRM)) != 0u && IN_ConsumeMenuEdges(0) == 0u);
     TEST_CHECK(IN_ConsumeAnyButtonPress() && !IN_ConsumeAnyButtonPress());
     mouse_button(1, false);
     (void)InTest_Frame();
-    TEST_CHECK(!IN_MenuDown(0, IN_MENU_CONFIRM) && !IN_ActionDown(0, IN_ACT_Z));
+    TEST_CHECK(!menu_down(0, IN_MENU_CONFIRM) && !IN_ActionDown(0, IN_ACT_Z));
     InTest_Key(SDL_SCANCODE_UP, true);
     (void)InTest_Frame();
-    TEST_CHECK(IN_MenuDown(0, IN_MENU_UP) && !IN_MenuDown(1, IN_MENU_UP));
+    TEST_CHECK(menu_down(0, IN_MENU_UP) && !menu_down(1, IN_MENU_UP));
     /* Latched menu edge survives a subsequent zero-tick render frame before consume. */
     (void)InTest_Frame();
-    TEST_CHECK(IN_MenuDown(0, IN_MENU_UP) && IN_ConsumeMenuEdges(1) == 0u);
+    TEST_CHECK(menu_down(0, IN_MENU_UP) && IN_ConsumeMenuEdges(1) == 0u);
     TEST_CHECK(!IN_ConfirmPressed());
     TEST_CHECK((IN_ConsumeMenuEdges(0) & edge_of(IN_MENU_UP)) != 0u && IN_ConsumeMenuEdges(0) == 0u);
     TEST_CHECK(IN_ConsumeAnyButtonPress());
@@ -219,10 +230,10 @@ static void right_button_is_secondary_fire(void)
     /* Held: down for every tick until it is let go. */
     mouse_button(SDL_BUTTON_RIGHT, true);
     (void)InTest_Frame();
-    TEST_CHECK(reads_with(IN_PAD_B) == 3 && IN_ActionDown(0, IN_ACT_B) && IN_MenuDown(0, IN_MENU_BACK));
+    TEST_CHECK(reads_with(IN_PAD_B) == 3 && IN_ActionDown(0, IN_ACT_B) && menu_down(0, IN_MENU_BACK));
     mouse_button(SDL_BUTTON_RIGHT, false);
     (void)InTest_Frame();
-    TEST_CHECK(reads_with(IN_PAD_B) == 0 && !IN_MenuDown(0, IN_MENU_BACK));
+    TEST_CHECK(reads_with(IN_PAD_B) == 0 && !menu_down(0, IN_MENU_BACK));
     IN_ClearMenuInputs();
 
     /* A trackpad tap: down and up in one poll, with pictures but no tick after it. The next tick fires once. */
@@ -271,7 +282,7 @@ static void each_pad_has_its_own_menu(void)
         menu_key(seat, PAD_DPAD_DOWN, true);
         (void)InTest_Frame();
         for (int other = 0; other < IN_PLAYERS; ++other)
-            TEST_CHECK(IN_MenuDown(other, IN_MENU_DOWN) == (other <= seat));
+            TEST_CHECK(menu_down(other, IN_MENU_DOWN) == (other <= seat));
         TEST_CHECK(IN_ConsumeMenuEdges(seat) == edge_of(IN_MENU_DOWN) && IN_ConsumeMenuEdges(seat) == 0u);
     }
     TEST_CHECK(IN_ConsumeMenuEdges(0) == edge_of(IN_MENU_DOWN));
@@ -280,25 +291,25 @@ static void each_pad_has_its_own_menu(void)
     menu_key(2, PAD_SOUTH, false);
     (void)InTest_Frame();
     TEST_CHECK(IN_ConfirmPressed()); /* of any seat */
-    TEST_CHECK(!IN_MenuDown(2, IN_MENU_CONFIRM) && IN_ConsumeMenuEdges(2) == edge_of(IN_MENU_CONFIRM));
+    TEST_CHECK(!menu_down(2, IN_MENU_CONFIRM) && IN_ConsumeMenuEdges(2) == edge_of(IN_MENU_CONFIRM));
     TEST_CHECK(!IN_ConfirmPressed());
     TEST_CHECK(IN_ConsumeMenuEdges(0) == 0u && IN_ConsumeMenuEdges(1) == 0u && IN_ConsumeMenuEdges(3) == 0u);
     for (int seat = 0; seat < IN_PLAYERS; ++seat)
         menu_key(seat, PAD_DPAD_DOWN, false);
     (void)InTest_Frame();
     for (int seat = 0; seat < IN_PLAYERS; ++seat)
-        TEST_CHECK(!IN_MenuDown(seat, IN_MENU_DOWN) && IN_ConsumeMenuEdges(seat) == 0u);
+        TEST_CHECK(!menu_down(seat, IN_MENU_DOWN) && IN_ConsumeMenuEdges(seat) == 0u);
 
     TEST_CHECK(IN_KeymapAssignMenu(IN_Config(), "pad2", IN_MENU_CONFIRM) == MOTECH_OK);
     (void)InTest_Frame();
     menu_key(3, PAD_WEST, true);
     (void)InTest_Frame();
-    TEST_CHECK(IN_ConsumeMenuEdges(3) == edge_of(IN_MENU_CONFIRM) && !IN_MenuDown(0, IN_MENU_CONFIRM));
+    TEST_CHECK(IN_ConsumeMenuEdges(3) == edge_of(IN_MENU_CONFIRM) && !menu_down(0, IN_MENU_CONFIRM));
     menu_key(3, PAD_WEST, false);
     TEST_CHECK(IN_KeymapRelease(IN_Config(), "pad2", IN_PLAYER_MENU, IN_MENU_CONFIRM) == MOTECH_OK);
     (void)InTest_Frame();
 
-    TEST_CHECK(!IN_MenuDown(-1, IN_MENU_UP) && !IN_MenuDown(IN_PLAYERS, IN_MENU_UP) && !IN_MenuDown(0, IN_MENU_COUNT));
+    TEST_CHECK(!menu_down(-1, IN_MENU_UP) && !menu_down(IN_PLAYERS, IN_MENU_UP) && !menu_down(0, IN_MENU_COUNT));
     TEST_CHECK(IN_ConsumeMenuEdges(-1) == 0u && IN_ConsumeMenuEdges(IN_PLAYERS) == 0u);
     IN_ClearMenuInputs();
 }

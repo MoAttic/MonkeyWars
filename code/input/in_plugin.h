@@ -42,13 +42,13 @@ const MoTechInputApi *IN_InputApi(void);
 int IN_Rumble(int player, float strength, uint32_t milliseconds);
 
 /**
- * Tests a menu action of one seat. The pad of the seat holds it by the pad keys bound to the action, a scripted pad by its
- * d-pad, A and B, and the keyboard and mouse binds count for the first seat.
+ * Gives the menu actions one seat holds, from the snapshot the plugin takes as it polls. The pad of the seat holds an action
+ * by the pad keys bound to it, a scripted pad by its d-pad, A and B, and the keyboard and mouse binds count for the first
+ * seat.
  * @param seat Zero based seat, or IN_MENU_SEAT_SPARE for the pads no player holds.
- * @param target An IN_MenuTarget value.
- * @return True while the seat holds the action, false for a seat or target out of range.
+ * @return Bit n is set while the seat holds the IN_MenuTarget n, 0 for a seat out of range.
  */
-bool IN_MenuDown(int seat, int target);
+uint32_t IN_MenuHeld(int seat);
 
 /**
  * Consumes the latched rising-edge menu action bits of one seat (indexed by IN_MenuTarget) recorded during input polling

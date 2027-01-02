@@ -323,14 +323,14 @@ static void buttons_route(DetHash *hash) {
                              east ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH, true);
         (void)Det_Frame(hash);
         for (int other = 0; other < IN_PLAYERS; ++other) {
-            TEST_CHECK(IN_MenuDown(other, IN_MENU_CONFIRM) == (other == player));
+            TEST_CHECK(((IN_MenuHeld(other) & (1u << (unsigned)IN_MENU_CONFIRM)) != 0u) == (other == player));
             TEST_CHECK(IN_ActionDown(other, east ? IN_ACT_DRIGHT : IN_ACT_R) == (other == player));
         }
         Det_Pads(hash, 0);
         (void)Fake_SetButton(&joysticks[player],
                              east ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH, false);
         (void)Det_Frame(hash);
-        TEST_CHECK(!IN_MenuDown(player, IN_MENU_CONFIRM));
+        TEST_CHECK((IN_MenuHeld(player) & (1u << (unsigned)IN_MENU_CONFIRM)) == 0u);
         Det_Pads(hash, 0);
     }
 }

@@ -1107,6 +1107,7 @@ static int build_commands(void) {
     frame.build.table_held = false;
     if (status != MOTECH_OK)
         return status;
+    R_ListFoldFills(&frame.commands, frame.width, frame.height);
     if (frame.upload_pending) {
         const R_Mesh resources = R_BuildResources(&frame.build);
         if (!frame.sys->update_resources(&resources, frame.upload_first))

@@ -258,7 +258,104 @@ static void test_built_draws(void) {
     R_RegistryClear();
 }
 
+enum { FILL_WIDTH = 64, FILL_HEIGHT = 32 };
+
+/* A rectangle over the whole clip space in one colour, as a HUD fill of the whole view draws it. */
+typedef struct Fill {
+    R_Vertex vertices[4];
+    R_DrawState state;
+    R_Pass pass;
+} Fill;
+
+static void fill_make(Fill *fill) {
+    static const uint32_t rectangle[6] = {0, 1, 2, 0, 2, 3};
+    static const float corner[4][2] = {{-1, 1}, {1, 1}, {1, -1}, {-1, -1}};
+    static const R_Batch all = {.index_count = 6};
+    *fill = (Fill){.state = {.combiner_mode = R_COMBINER_UNTEXTURED, .blend_mode = R_BLEND_ALPHA}, .pass = pass_with(&flat)};
+    for (size_t i = 0; i < 4; ++i)
+        fill->vertices[i] = (R_Vertex){.position = {corner[i][0], corner[i][1], 0}, .color = {0.25f, 0.5f, 0.75f, 1}};
+    R_Mesh *mesh = &fill->pass.mesh;
+    mesh->vertices = fill->vertices;
+    mesh->vertex_count = 4;
+    mesh->indices = rectangle;
+    mesh->index_count = 6;
+    mesh->batches = &all;
+    fill->pass.draw_states = &fill->state;
+    fill->pass.draw_state_count = 1;
+}
+
+/* A surface of the level, which has a view of its own and so joins no fill. */
+static R_Pass level_pass(void) {
+    R_Pass pass = pass_with(&flat);
+    pass.projection.matrix[12] = 0.5f;
+    return pass;
+}
+
+/* Submits a clear, the fill and a surface, folds the list and tells whether the fill is gone. */
+static bool folds(const Fill *fill) {
+    R_CommandList list = {0};
+    R_Pass clear;
+    R_PassInit(&clear);
+    clear.clear_flags = R_CLEAR_ALL;
+    const R_Pass after = level_pass();
+    Test_Check(R_SubmitPass(&list, &clear) && R_SubmitPass(&list, &fill->pass) && R_SubmitPass(&list, &after), "a frame is built");
+    Test_Check(list.pass_count == 3, "the fill is a pass of its own");
+    R_ListFoldFills(&list, FILL_WIDTH, FILL_HEIGHT);
+    Test_Check(R_Validate(&list) && list.pass_count == 3 && list.passes[2].has_mesh, "the list stays whole");
+    const R_Pass *folded = &list.passes[1];
+    const bool gone = !folded->has_mesh;
+    if (gone)
+        Test_Check((folded->clear_flags & (uint32_t)R_CLEAR_COLOR) != 0 && folded->clear_color[0] == 0.25f &&
+                       folded->clear_color[1] == 0.5f && folded->clear_color[2] == 0.75f && folded->clear_color[3] == 1.0f,
+                   "its colour is the clear colour");
+    R_Free(&list);
+    return gone;
+}
+
+/* A fill of the whole target at the start of a frame is a clear. One that leaves a pixel out, or that shows more than its colour,
+ * is drawn. */
+static void test_fold_fills(void) {
+    Fill fill;
+    fill_make(&fill);
+    Test_Check(folds(&fill), "a fill of the whole target folds");
+    fill.pass.viewport = (R_Viewport){0, 0, FILL_WIDTH, FILL_HEIGHT, 0.0f, 1.0f, true};
+    fill.pass.scissor = (R_Scissor){0, 0, FILL_WIDTH, FILL_HEIGHT, true};
+    Test_Check(folds(&fill), "and one whose viewport and scissor are the target");
+    enum { CLEARISH, SHORT, SHADED, TEXTURED, ADDED, CUT, VIEW, FOGGED, TINTED, DEPTH, HALF, FOLD_CHANGES };
+    static const uint32_t twice[6] = {0, 1, 2, 0, 1, 2};
+    for (int change = 0; change < FOLD_CHANGES; ++change) {
+        fill_make(&fill);
+        switch (change) {
+        case CLEARISH:
+            for (size_t i = 0; i < 4; ++i)
+                fill.vertices[i].color[3] = 0.996f;
+            break;
+        case SHORT: fill.vertices[1].position[0] = fill.vertices[2].position[0] = 0.95f; break;
+        case SHADED: fill.vertices[2].color[0] = 0.5f; break;
+        case TEXTURED: fill.state.combiner_mode = R_COMBINER_MODULATE; break;
+        case ADDED: fill.state.blend_mode = R_BLEND_ADDITIVE; break;
+        case CUT: fill.pass.scissor = (R_Scissor){0, 1, FILL_WIDTH, FILL_HEIGHT - 1, true}; break;
+        case VIEW: fill.pass.viewport = (R_Viewport){0, 0, FILL_WIDTH / 2, FILL_HEIGHT, 0.0f, 1.0f, true}; break;
+        case FOGGED: fill.pass.fog = (R_FogState){.enabled = true, .far_plane = 1.0f}; break;
+        case TINTED: fill.state.tint_amount = 0.5f; break;
+        case DEPTH: fill.state.depth_test = fill.state.depth_write = true; break;
+        default: fill.pass.mesh.indices = twice; break;
+        }
+        Test_Check(!folds(&fill), "a fill that is more or less than a clear is drawn");
+    }
+    /* Behind a surface a fill is a picture of its own. */
+    R_CommandList list = {0};
+    const R_Pass before = level_pass();
+    fill_make(&fill);
+    Test_Check(R_SubmitPass(&list, &before) && R_SubmitPass(&list, &fill.pass), "a fill over a surface");
+    R_ListFoldFills(&list, FILL_WIDTH, FILL_HEIGHT);
+    Test_Check(list.passes[0].has_mesh && list.passes[1].has_mesh, "both are drawn");
+    R_Free(&list);
+    R_ListFoldFills(NULL, FILL_WIDTH, FILL_HEIGHT);
+}
+
 int main(void) {
+    test_fold_fills();
     test_join_and_order();
     test_boundaries();
     test_depth_join();

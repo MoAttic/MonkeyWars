@@ -69,6 +69,11 @@ void R_ListRewind(R_CommandList *list, const R_ListMark *mark);
  * drawing what it drew before. */
 bool R_ListGroupBatches(R_CommandList *list);
 
+/* Turns each fill at the start of a list into its clear colour: one rectangle in one solid colour, with no image and no fog,
+ * over the whole target of width by height pixels. Only clears and other such fills may stand before it. The picture stays the
+ * same, and no pixel is painted that the next surface covers again. Call it once the list holds all its passes. */
+void R_ListFoldFills(R_CommandList *list, uint32_t width, uint32_t height);
+
 /* Drops every texture and material. Handles from before are dead. For shutdown and tests. */
 void R_RegistryClear(void);
 /* A number that moves whenever a texture is added or released or the registry is cleared. */

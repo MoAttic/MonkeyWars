@@ -521,8 +521,7 @@ static LitTriangle face_of(const Point corner[CORNERS]) {
     return face;
 }
 
-/** Marks the lights of its batch that reach a triangle, in the words that fit_marks made room for.
- */
+/** Marks the lights of its batch that reach a triangle, in the room that fit_marks made. */
 static void mark_lights(SoftView *view, const Layer *layer, const Point corner[CORNERS],
                         LitTriangle *face) {
     const Lighting *lighting = &view->lightings[layer->paint.lighting - 1u];
@@ -940,7 +939,7 @@ static bool draw_world(SoftView *view, size_t *composite) {
     return draw_sheet(view, &view->world, 0, at);
 }
 
-/** Finds the light set of the frame and plans its batches, which the sheets add in the same order.
+/** Finds the light set of the frame and plans its batches, in the order that the sheets add them.
  */
 static bool plan_frame(SoftView *view, const R_LightSet **set) {
     const R_CommandList *list = view->frame->list;

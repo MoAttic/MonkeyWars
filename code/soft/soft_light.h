@@ -40,9 +40,8 @@ typedef struct Lighting {
     const R_LightSet *set;
     const float *reaching; /* the numbers of the lights that reach the batch (sys/sys_gpu_plan.h) */
     const float *shares;   /* what of each light of the level reaches it, read for those alone */
-    const uint32_t
-        *marks;          /* of all triangles of the sheet, a bit for each light that reaches one */
-    uint32_t mark_words; /* the words of a triangle of this batch */
+    const uint32_t *marks; /* of all triangles, a bit for each light that reaches one */
+    uint32_t mark_words;   /* the words of a triangle of this batch */
     const float *shadow_depth; /* the atlas of the frame, nullptr without a shadow */
     uint32_t shadow_side;      /* its texels in a row */
     uint32_t taps;             /* the texels that a shadow edge reads: 1, 4 or 9 */

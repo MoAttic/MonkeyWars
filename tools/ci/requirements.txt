@@ -198,6 +198,6 @@ smoke apt zlib1g-dev
 source dep SDL3=https://github.com/libsdl-org/SDL.git@7f3ae3d57459e59943a4ecfefc8f6277ec6bf540
 source dep MoTech=https://github.com/MoAttic/MoTech.git@9dd612440f578cc9f81d68a027ace1398977c0f3
 source dep MoAExampleMods=https://github.com/MoAttic/MoAExampleMods.git@f5cd9985bcb7079e6d3aa4972e077bba5034de5f
-source dep shimmy=https://github.com/MoAttic/Shimmy.git@3b98054b37dc7d99173457fdcf1bb8214830d2f1
+source dep shimmy=https://github.com/MoAttic/Shimmy.git@82e828428b6af2d52d8600e9a49361d16fc125c3
 source dep spirv_cross=https://github.com/KhronosGroup/SPIRV-Cross.git@1a6169566c73d3da552748fc372fe2bbb856e46e
 source dep lus_stb=https://github.com/nothings/stb.git@0bc88af4de5fb022db643c2d8e549a0927749354

@@ -86,7 +86,7 @@ static void slots_name_their_letters(void)
     static const char want[] = "ÇÜÉÂÄÀÊËÈÏÎÌÔÖÓÛÚŸÁÍÒÚÑ¿";
     size_t at = 0;
     for (unsigned slot = 'a'; slot <= 'x'; ++slot) {
-        const uint32_t letter = Com_Utf8Next(want, sizeof want - 1, &at);
+        const uint32_t letter = motech_utf8_next(want, sizeof want - 1, &at);
         Test_Check(Com_SlotLetter(slot) == letter, "o is Ó, u is Ò, and q and v are Ú");
         Test_Check(Com_SlotOf(letter) == (slot == 'v' ? 'q' : slot), "a letter has one slot");
     }

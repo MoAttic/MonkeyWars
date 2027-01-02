@@ -24,7 +24,7 @@
 #include "in_touch.h"
 #include "in_tune.h"
 #include "motech/engine.h"
-#include "qcommon/com_utf8.h"
+#include "motech/utf8.h"
 #include "sys/sys_engine.h"
 #include "ui/name_entry.h"
 
@@ -557,9 +557,9 @@ static void text_typed(const char *text)
     const bool to_console = c && motech_console_is_open(c);
     const size_t size = strlen(text);
     for (size_t at = 0; at < size;) {
-        const uint32_t typed_code = Com_Utf8Next(text, size, &at);
+        const uint32_t typed_code = motech_utf8_next(text, size, &at);
         const bool control = typed_code < ' ' || typed_code == 0x7F;
-        if (control || typed_code == COM_UTF8_BROKEN)
+        if (control || typed_code == MOTECH_UTF8_BROKEN)
             continue;
         if (to_console && typed_code < 0x7F) {
             const char one[2] = {(char)typed_code, '\0'};

@@ -22,7 +22,7 @@ static NameLetters letters_read(const char *text)
     NameLetters name = {0};
     const size_t size = strlen(text);
     for (size_t at = 0; at < size && name.count <= NAME_EDIT_LAST;)
-        name.letter[name.count++] = Com_Utf8Next(text, size, &at);
+        name.letter[name.count++] = motech_utf8_next(text, size, &at);
     return name;
 }
 

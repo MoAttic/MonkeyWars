@@ -173,22 +173,22 @@ static inline bool Com_LetterJoins(uint32_t code)
  * @param bytes The text, which may be broken.
  * @param size Its bytes, more than *at.
  * @param at The place to read, moved behind the letter.
- * @return Its first code point, or COM_UTF8_BROKEN for a byte that belongs to no character.
+ * @return Its first code point, or MOTECH_UTF8_BROKEN for a byte that belongs to no character.
  */
 static inline uint32_t Com_LetterNext(const char *bytes, size_t size, size_t *at)
 {
     static constexpr uint32_t JOINER = 0x200D, FLAG_FIRST = 0x1F1E6, FLAG_LAST = 0x1F1FF;
-    const uint32_t letter = Com_Utf8Next(bytes, size, at);
+    const uint32_t letter = motech_utf8_next(bytes, size, at);
     bool half_flag = Com_CodeWithin(letter, FLAG_FIRST, FLAG_LAST); /* two letters of a country make one flag */
     while (*at < size) {
         size_t behind = *at;
-        const uint32_t code = Com_Utf8Next(bytes, size, &behind);
+        const uint32_t code = motech_utf8_next(bytes, size, &behind);
         const bool flag = half_flag && Com_CodeWithin(code, FLAG_FIRST, FLAG_LAST);
         if (code != JOINER && !flag && !Com_LetterJoins(code))
             break;
         half_flag = false;
         if (code == JOINER && behind < size)
-            (void)Com_Utf8Next(bytes, size, &behind);
+            (void)motech_utf8_next(bytes, size, &behind);
         *at = behind;
     }
     return letter;

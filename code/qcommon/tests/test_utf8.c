@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The one UTF-8 reader and the cut of a line: every code point passes through unchanged, a broken byte is one letter, and no cut
+/* UTF-8 text and the cut of a line: every code point passes through unchanged, a broken byte is one letter, and no cut
  * splits a character. */
 #include "qcommon/com_utf8.h"
 
@@ -15,7 +15,7 @@ static void every_code_point_passes(void)
         const size_t length = Com_Utf8Put(code, bytes);
         size_t at = 0;
         Test_Check(motech_utf8_valid(bytes, length), "a written code point is UTF-8 as MoTech has it");
-        Test_Check(Com_Utf8Next(bytes, length, &at) == code && at == length, "a code point reads back");
+        Test_Check(motech_utf8_next(bytes, length, &at) == code && at == length, "a code point reads back");
     }
 }
 
@@ -29,9 +29,9 @@ static void broken_bytes_are_one_letter_each(void)
         memcpy(text, broken[i], size);
         text[size] = 'A';
         size_t at = 0, seen = 0;
-        uint32_t code = COM_UTF8_BROKEN;
-        for (; code == COM_UTF8_BROKEN && at < size + 1; ++seen)
-            code = Com_Utf8Next(text, size + 1, &at);
+        uint32_t code = MOTECH_UTF8_BROKEN;
+        for (; code == MOTECH_UTF8_BROKEN && at < size + 1; ++seen)
+            code = motech_utf8_next(text, size + 1, &at);
         Test_Check(code == 'A' && at == size + 1 && seen == size + 1, "each broken byte is one and the A stays");
     }
 }

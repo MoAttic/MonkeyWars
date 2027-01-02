@@ -1,16 +1,24 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* The text cache changes no quad and no float of the HUD and the menus, and it does its work: a frame whose text was drawn before
- * checks no UTF-8 at all. Text drawn from the cache equals the layout written out here letter by letter, the glyphs of a cleared font
+ * reads no UTF-8 at all. Text drawn from the cache equals the layout written out here letter by letter, the glyphs of a cleared font
  * cache are never drawn again, and a line is drawn as soon as its last glyph is known. */
 #include "hud_text_frames.h"
 
-static long s_checks;
+/** The checks of a whole text and the code points read since the last reset. */
+static long s_checks, s_letters;
 
 bool real_motech_utf8_valid(const char *bytes, size_t size) __asm__("__real_motech_utf8_valid");
 bool wrap_motech_utf8_valid(const char *bytes, size_t size) __asm__("__wrap_motech_utf8_valid");
 bool wrap_motech_utf8_valid(const char *bytes, size_t size) {
     ++s_checks;
     return real_motech_utf8_valid(bytes, size);
+}
+
+uint32_t real_motech_utf8_next(const char *bytes, size_t size, size_t *at) __asm__("__real_motech_utf8_next");
+uint32_t wrap_motech_utf8_next(const char *bytes, size_t size, size_t *at) __asm__("__wrap_motech_utf8_next");
+uint32_t wrap_motech_utf8_next(const char *bytes, size_t size, size_t *at) {
+    ++s_letters;
+    return real_motech_utf8_next(bytes, size, at);
 }
 
 /** The share of its cell that the pen moves over a letter of the American font. */
@@ -62,14 +70,15 @@ static void layouts_are_bit_identical(void) {
                         check_layout(language, texts[t], places[p], 4.11f, scales[s], scales[2 - s]);
 }
 
-static void unchanged_frames_check_no_text(void) {
+static void unchanged_frames_read_no_text(void) {
+    s_checks = s_letters = 0;
     const uint64_t first = frames_digest_of(0, 120);
-    const long first_checks = s_checks;
-    Test_Check(first_checks > 0, "text that is new is checked");
-    s_checks = 0;
+    const long letters = s_letters;
+    Test_Check(letters > 0, "text that is new is read");
+    s_checks = s_letters = 0;
     Test_Check(frames_digest_of(0, 120) == first, "text from the cache draws the same quads");
-    Test_Check(s_checks == 0, "text that was drawn before is not checked again");
-    printf("hud_text_cache: %ld checks of UTF-8 in 120 new frames, 0 in the same frames again\n", first_checks);
+    Test_Check(s_checks == 0 && s_letters == 0, "text that was drawn before is neither checked nor read again");
+    printf("hud_text_cache: %ld code points read in 120 new frames, 0 in the same frames again\n", letters);
 }
 
 static void a_cleared_font_is_gone(void) {
@@ -101,7 +110,7 @@ static void a_cleared_font_is_gone(void) {
 int main(void) {
     frames_start();
     layouts_are_bit_identical();
-    unchanged_frames_check_no_text();
+    unchanged_frames_read_no_text();
     a_cleared_font_is_gone();
     R_FontClear();
     R_PluginShutdown();

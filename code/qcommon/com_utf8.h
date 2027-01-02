@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
- * @module The one reader of UTF-8 text in MonkeyWars.
+ * @module What MonkeyWars does with UTF-8 text beside reading it.
  *
- * A name or a label is stored as UTF-8 and passes through unchanged, as motech/utf8.h has it. Code that needs its letters
- * reads them here, one code point at a time. What a font draws for a letter is com_letters.h and what a Controller Pak keeps
+ * A name or a label is stored as UTF-8 and passes through unchanged, as motech/utf8.h has it. MoTech decodes every text. The
+ * letters of a MoTechUtf8 are taken here, one code point at a time. What a font draws for a letter is com_letters.h and what a Controller Pak keeps
  * of a name is com_pakname.h. No other file reads the bytes of a MoTechUtf8 (tests/utf8_readers).
  */
 #ifndef COM_UTF8_H
@@ -15,37 +15,8 @@
 #include "com_format.h"
 #include "motech/utf8.h"
 
-/** What a byte that belongs to no character reads as. No character has this number. */
-constexpr uint32_t COM_UTF8_BROKEN = UINT32_MAX;
-
 /** The most bytes of one character. */
 constexpr size_t COM_UTF8_MOST = 4;
-
-/**
- * Reads the next code point of text that may be broken, such as a file name.
- * @param bytes The text.
- * @param size Its bytes, more than *at.
- * @param at The place to read, moved behind the code point.
- * @return The code point, or COM_UTF8_BROKEN for one byte that starts no whole character.
- */
-static inline uint32_t Com_Utf8Next(const char *bytes, size_t size, size_t *at)
-{
-    const unsigned char *const text = (const unsigned char *)bytes + *at;
-    if (text[0] != '\0' && text[0] < 0x80U) { /* ASCII is whole by itself */
-        ++*at;
-        return text[0];
-    }
-    const size_t length = Com_LetterLength(text[0]);
-    if (length > size - *at || !motech_utf8_valid(bytes + *at, length)) {
-        ++*at;
-        return COM_UTF8_BROKEN;
-    }
-    *at += length;
-    uint32_t code = length == 1 ? text[0] : text[0] & (0x7FU >> length);
-    for (size_t i = 1; i < length; ++i)
-        code = code << 6U | (text[i] & 0x3FU);
-    return code;
-}
 
 /**
  * Reads the next code point of a logical string.
@@ -58,13 +29,13 @@ static inline bool Com_Utf8Take(MoTechUtf8 text, size_t *at, uint32_t *code)
 {
     if (*at >= text.utf8_size)
         return false;
-    *code = Com_Utf8Next(text.utf8_bytes, text.utf8_size, at);
+    *code = motech_utf8_next(text.utf8_bytes, text.utf8_size, at);
     return true;
 }
 
 /**
  * Writes a code point.
- * @param code A code point that Com_Utf8Next can return, but COM_UTF8_BROKEN.
+ * @param code The code point of a character, so never MOTECH_UTF8_BROKEN.
  * @param out Receives its bytes, with no end mark.
  * @return Their count.
  */

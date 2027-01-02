@@ -304,6 +304,12 @@ SOFT_INLINED void fetch_texels(const Brush *brush, Chunk *chunk, const float fir
     chunk->green_alpha = (Pairs)(texel >> 8u & PAIR);
 }
 
+/** The tile that a texel lies in, along one side. Exact for every place up to FAR_PLACE. */
+SOFT_INLINED Words tile_of(Words texel) {
+    enum { SHIFT = 21 };
+    return texel * ((1u << SHIFT) / TILE_OWN + 1u) >> SHIFT;
+}
+
 /** Finds the texels of a chunk in the tiles of a kept wall, counted from the start of the pool.
  * False when the pool has no room for one of the tiles. */
 SOFT_INLINED bool find_tiles(const Brush *brush, const Chunk *chunk, const Walk *walk,
@@ -311,27 +317,20 @@ SOFT_INLINED bool find_tiles(const Brush *brush, const Chunk *chunk, const Walk 
     const KeptLevel *grid = &brush->triangle->kept->level[level];
     const Words x = wrap_texels((Signs)walk->u >> PLACE_BITS, grid->columns * TILE_OWN, true);
     const Words y = wrap_texels((Signs)walk->v >> PLACE_BITS, grid->rows * TILE_OWN, true);
-    const Words column = x / (uint32_t)TILE_OWN;
-    const Words row = y / (uint32_t)TILE_OWN;
-    const Words tile = row * grid->columns + column + grid->first;
+    const Words column = tile_of(x);
+    const Words row = tile_of(y);
     Words place = (y - row * TILE_OWN) * TILE_SIDE + (x - column * TILE_OWN);
-    uint32_t last = UINT32_MAX;
-    uint32_t start = 0;
-    for (uint32_t i = 0; i < CHUNK; i++) {
-        if (chunk->live[i] == 0) {
-            place[i] = 0; /* any texel, as the lane does not show */
-            continue;
-        }
-        if (tile[i] != last) {
-            last = tile[i];
-            const int32_t held = Soft_KeepTile(brush->canvas, brush->triangle, last, level);
-            if (held == NO_TILE)
-                return false;
-            start = (uint32_t)held * TILE_TEXELS;
-        }
-        place[i] += start;
+    /* Counted from one, so a lane that does not show or has its tile is zero. */
+    Words left = (row * grid->columns + column + grid->first + 1u) & chunk->live;
+    for (uint32_t tile = __builtin_reduce_max(left); tile != 0; tile = __builtin_reduce_max(left)) {
+        const int32_t held = Soft_KeepTile(brush->canvas, brush->triangle, tile - 1u, level);
+        if (held == NO_TILE)
+            return false;
+        const Words here = (Words)(left == tile);
+        place += (uint32_t)held * TILE_TEXELS & here;
+        left &= ~here;
     }
-    *out = place;
+    *out = place & chunk->live; /* any texel for a lane that does not show */
     return true;
 }
 

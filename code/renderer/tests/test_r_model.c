@@ -3617,6 +3617,62 @@ static void test_picture_phase(void) {
 }
 
 /**
+ * The views of a split screen share the placed vertices of a body, for any number of views, and every picture between two ticks
+ * moves them once for all. A view with another light, another owner or another pose of the same part has vertices of its own.
+ */
+static void test_views_share_a_body(void) {
+    enum { OWNER = 4003, OTHER = 4004, VIEWS = 11 };
+    Fixture f;
+    fixture_init(&f);
+    float authored[4][3] = {{0, 0, 1}, {0, 0, 1}, {0, 0, 1}, {0, 0, 1}};
+    f.model.normals = authored;
+    const R_ModelHandle model = R_ModelRegister(&f.model);
+    const MoTechRendererApi *api = R_RendererApi();
+    float bones[2][16];
+    R_InterpGlobalReset();
+    for (int tick = 0; tick < 2; ++tick) {
+        R_InterpGlobalBeginTick();
+        for (uint32_t b = 0; b < 2; ++b) {
+            translation(bones[b], (float)tick * 10.0f, 0.0f, 0.0f);
+            R_InterpGlobalRecord(OWNER, R_INTERP_ACTOR_BONE, b, 1, 0, bones[b], R_INTERP_FLAG_NONE);
+            translation(bones[b], (float)tick * 20.0f, 0.0f, 0.0f);
+            R_InterpGlobalRecord(OTHER, R_INTERP_ACTOR_BONE, b, 1, 0, bones[b], R_INTERP_FLAG_NONE);
+        }
+    }
+    R_ModelState owned = plain_state(OWNER), other = plain_state(OTHER);
+    owned.lights = (R_LightState){.enabled = true, .diffuse_color = {1.0f, 1.0f, 1.0f}, .diffuse_direction = {0.0f, 0.0f, 1.0f}};
+    other.lights = owned.lights;
+    R_ModelState dim = owned;
+    dim.lights.diffuse_color[0] = 0.5f;
+    frame_open();
+    for (int view = 0; view < VIEWS; ++view) {
+        view_with(view, 0.0f, 0.0f);
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &owned) == MOTECH_OK && R_ModelDraw(model, 0, bones, 2, &other) == MOTECH_OK,
+                   "each view draws both bodies");
+    }
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &dim) == MOTECH_OK, "and one draws a body in another light");
+    Test_Check(R_FramePhaseSet(1.0) == MOTECH_OK && api->end_frame(api->self) == MOTECH_OK, "a picture at the tick");
+    Test_Check(R_FrameReplay(TARGET, TARGET) == MOTECH_OK && R_FramePhaseSet(0.25) == MOTECH_OK, "a replay on the way");
+    R_FramePacket packet = {0};
+    frame_close(&packet);
+    /* The packet keeps one copy of each array, so what is shared in the frame is shared here. */
+    const R_CommandList *list = &packet.list;
+    Test_Check(list->pass_count == VIEWS * 2 + 1, "a pass for each draw");
+    const R_Vertex *first = list->passes[0].mesh.vertices, *second = list->passes[1].mesh.vertices;
+    Test_Check(first != second, "two bodies have vertices of their own");
+    for (int view = 0; view < VIEWS; ++view)
+        Test_Check(list->passes[view * 2].mesh.vertices == first && list->passes[view * 2 + 1].mesh.vertices == second,
+                   "every view shares them");
+    Test_Check(near(first[0].position[0], 2.5f) && near(second[0].position[0], 5.0f), "and a picture moves them once");
+    const R_Vertex *dimmed = list->passes[VIEWS * 2].mesh.vertices;
+    Test_Check(dimmed != first && near(dimmed[0].position[0], 2.5f) && near(dimmed[0].color[0], first[0].color[0] * 0.5f),
+               "another light places its own");
+    R_FramePacketFree(&packet);
+    R_ModelRelease(model);
+    view_with(0, 0.0f, 0.0f);
+}
+
+/**
  * A picture after a tick that no picture showed stands on the way from that tick's pose to the newest one: the unseen tick
  * records its poses as every tick does, and only its draws are left out.
  */
@@ -4148,6 +4204,7 @@ static void run(bool smp) {
     test_normal_maps();
     test_owner_poses();
     test_picture_phase();
+    test_views_share_a_body();
     test_pose_after_unseen();
     test_catchup_motion();
     test_picture_eye();

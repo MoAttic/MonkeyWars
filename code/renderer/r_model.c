@@ -122,6 +122,7 @@ typedef struct Placement {
 /** A draw of the open frame whose pose moved since the tick before. Its arrays live in the arena of the frame. */
 typedef struct Motion {
     struct Motion *next;
+    struct Motion *beside; /* the next one of the same slot of motion_slots */
     const ModelPart *part;
     Placement at;
     R_ModelState state;
@@ -313,6 +314,15 @@ static Chunk *chunks;
 static size_t chunk_count, chunk_capacity, chunk_current;
 static FrameLights frame_lights;
 static Motion *motions; /* the moving draws of the frame */
+/* The same draws by part and owner, so each view after the first finds the vertices that are placed already. */
+enum { MOTION_SLOTS = 1024 };
+static Motion *motion_slots[MOTION_SLOTS];
+
+/** Forgets the moving draws. Their arrays go with the arena of the frame. */
+static void motions_drop(void) {
+    motions = nullptr;
+    memset(motion_slots, 0, sizeof motion_slots);
+}
 
 /** Gives what the shadows of the frame may cost. */
 static const ShadowTier *shadow_tier(void) { return &shadow_tiers[frame_lights.set.shadow_quality]; }
@@ -1369,7 +1379,7 @@ void R_ModelFrameBegin(void) {
     for (size_t i = 0; i < chunk_count; ++i)
         chunks[i].used = 0;
     chunk_current = 0;
-    motions = nullptr;
+    motions_drop();
     frame_lights.ready = false;
     frame_lights.level = nullptr;
     R_LevelLightSweep();
@@ -1407,7 +1417,7 @@ void R_ModelShutdown(void) {
     free(chunks);
     chunks = nullptr;
     chunk_count = chunk_capacity = chunk_current = 0;
-    motions = nullptr;
+    motions_drop();
     images = (R_ModelImageSource){0};
     images_close();
     weapon_pass = false;
@@ -3561,6 +3571,47 @@ static void *arena_copy(const void *from, size_t bytes) {
 }
 
 /**
+ * Finds the slot of the moving draws of a part.
+ *
+ * @param p Part drawn.
+ * @param state Draw state with the owner.
+ * @return Its slot of motion_slots.
+ */
+static Motion **motion_slot(const ModelPart *p, const R_ModelState *state) {
+    const uint64_t mixed = ((uint64_t)(uintptr_t)p / sizeof *p ^ state->owner * 31u) * 0x9E3779B97F4A7C15u;
+    return &motion_slots[mixed >> 54u];
+}
+
+/**
+ * Finds a moving draw of the frame that placed the same vertices. The views of a split screen show the same bodies, and where a
+ * body stands does not depend on who looks at it. The caller holds the lock.
+ *
+ * @param p Part drawn.
+ * @param at The placement of the draw, with the matrices of the tick before.
+ * @param state Draw state.
+ * @param painted True when the draw takes no light of the original.
+ * @param lit True when the draw needs normals.
+ * @return The draw, or nullptr when none holds the same poses and the same light of the original.
+ */
+static const Motion *motion_like(const ModelPart *p, const Placement *at, const R_ModelState *state, bool painted, bool lit) {
+    const size_t bytes = (size_t)at->count * sizeof *at->matrices;
+    for (const Motion *motion = *motion_slot(p, state); motion; motion = motion->beside) {
+        const bool alike = motion->part == p && motion->at.bones == at->bones && motion->at.count == at->count;
+        const bool turned = motion->normals || !lit;
+        const bool whole = motion->painted == painted && motion->phase == 1.0f;
+        if (!alike || !whole || !turned)
+            continue;
+        const bool posed = memcmp(motion->at.matrices, at->matrices, bytes) == 0 && memcmp(motion->at.before, at->before, bytes) == 0;
+        if (!posed || memcmp(motion->at.mirrored, at->mirrored, at->count) != 0)
+            continue;
+        /* A painted draw takes no light of the original, so that light may differ. */
+        if (painted || memcmp(&motion->state.lights, &state->lights, sizeof state->lights) == 0)
+            return motion;
+    }
+    return nullptr;
+}
+
+/**
  * Keeps a draw whose pose moved, so R_ModelsPose can place its vertices again.
  *
  * @param p Part drawn. Its model outlives the frame, released or not.
@@ -3588,6 +3639,9 @@ static bool motion_keep(const ModelPart *p, const Placement *at, const R_ModelSt
     if (no_poses || no_turns)
         return false;
     motions = motion;
+    Motion **slot = motion_slot(p, state);
+    motion->beside = *slot;
+    *slot = motion;
     return true;
 }
 
@@ -3950,6 +4004,34 @@ static int body_use(const R_ModelState *state, const DrawKind *kind, const R_Ver
 }
 
 /**
+ * Gives a draw its vertices in the world: those of a view before it when it placed the same, else its own. The caller holds the
+ * lock.
+ *
+ * @param model Live model.
+ * @param part Index of the part.
+ * @param at The placement.
+ * @param state Draw state.
+ * @param kind How the lights meet the draw.
+ * @param moves True when the pose moved since the tick before, so every picture places the vertices again.
+ * @param out Receives the vertices.
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM.
+ */
+static int mesh_give(const Model *model, uint32_t part, const Placement *at, const R_ModelState *state, const DrawKind *kind,
+                     bool moves, DrawMesh *out) {
+    const ModelPart *p = &model->parts[part];
+    const Motion *placed = moves ? motion_like(p, at, state, kind->painted, kind->lit) : nullptr;
+    if (placed) {
+        *out = (DrawMesh){.vertices = placed->vertices, .normals = kind->lit ? placed->normals : nullptr};
+        return MOTECH_OK;
+    }
+    if (!draw_mesh(model, part, at, state, kind, out))
+        return fail(MOTECH_ERR_NOMEM, "no memory for the placed vertices");
+    if (moves && !motion_keep(p, at, state, kind->painted, out->vertices, out->normals))
+        return fail(MOTECH_ERR_NOMEM, "no memory for the motion of the draw");
+    return MOTECH_OK;
+}
+
+/**
  * Places the vertices of one part in the world, shades them and draws them. The caller holds the lock.
  *
  * @param model Live model.
@@ -3964,12 +4046,11 @@ static int draw_moving(const Model *model, uint32_t part, const Placement *at, c
     const R_Material material = material_shown(model, p->material, state);
     const DrawKind kind = draw_kind(model, p, &material, state);
     DrawMesh mesh;
-    if (!draw_mesh(model, part, at, state, &kind, &mesh))
-        return fail(MOTECH_ERR_NOMEM, "no memory for the placed vertices");
     /* A level prop stands still, and so does a model whose vertex light the game computed for the place it stands in. */
     const bool moves = at->before && !state->level && !state->vertex_light;
-    if (moves && !motion_keep(p, at, state, kind.painted, mesh.vertices, mesh.normals))
-        return fail(MOTECH_ERR_NOMEM, "no memory for the motion of the draw");
+    const int given = mesh_give(model, part, at, state, &kind, moves, &mesh);
+    if (given != MOTECH_OK)
+        return given;
     view_world_keep(state);
     BodyUse use = {0};
     const int noted = body_use(state, &kind, mesh.vertices, p->vertex_count, &use);

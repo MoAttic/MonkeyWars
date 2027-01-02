@@ -180,5 +180,17 @@ rage_shader(triangle_flat_frag frag triangle.frag "#define RW_VARIANT 6\n")
 rage_shader(triangle_lit_low_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 1\n")
 rage_shader(triangle_lit_medium_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 4\n")
 rage_shader(triangle_lit_high_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 9\n")
+# A wall with baked light runs a lit body that holds nothing but a wall, once with a discard and once without
+# (code/sys/sys_gpu_sdl_program.h). Walls cover most of a picture, so the whole lit body costs the most there.
+foreach(kind "" _solid)
+    set(wall "#define RW_ROLE 1\n")
+    if(kind STREQUAL "_solid")
+        string(APPEND wall "#define RW_KEEPS_ALL 1\n")
+    endif()
+    rage_shader(triangle_wall_program${kind}_frag frag triangle.frag "#define RW_VARIANT 7\n${wall}")
+    rage_shader(triangle_wall_low${kind}_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 1\n${wall}")
+    rage_shader(triangle_wall_medium${kind}_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 4\n${wall}")
+    rage_shader(triangle_wall_high${kind}_frag frag triangle.frag "#define RW_VARIANT 3\n#define MOTECH_SHADOW_TAPS 9\n${wall}")
+endforeach()
 
 add_custom_target(rage_shaders DEPENDS ${shader_headers})

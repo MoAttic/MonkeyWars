@@ -10,9 +10,9 @@
 #include "sys_crash.h"
 #include "sys_frame_ring.h"
 #include "sys_gpu.h"
-#include "sys_gpu_body.h"
 #include "sys_gpu_material.h"
 #include "sys_gpu_plan.h"
+#include "sys_gpu_sdl_program.h"
 #include "sys_gpu_upload.h"
 #include "sys_local.h"
 #include "sys_noise_seed.h"
@@ -40,6 +40,14 @@
 #include "triangle_plain_frag.h"
 #include "triangle_program_frag.h"
 #include "triangle_vert.h"
+#include "triangle_wall_high_frag.h"
+#include "triangle_wall_high_solid_frag.h"
+#include "triangle_wall_low_frag.h"
+#include "triangle_wall_low_solid_frag.h"
+#include "triangle_wall_medium_frag.h"
+#include "triangle_wall_medium_solid_frag.h"
+#include "triangle_wall_program_frag.h"
+#include "triangle_wall_program_solid_frag.h"
 #include "motech/profiler.h"
 #include "motech/status.h"
 #include "motech_sdl3_gpu.h"
@@ -68,17 +76,17 @@ static MoTechSdl3Gpu *presenter;
 /* The largest edge that the open device makes and the MoTech device shows. */
 static uint32_t max_edge;
 static SDL_GPUShader *vertex_shader;
-/* The mesh fragment stage of each body. */
-static SDL_GPUShader *fragment_shaders[MOTECH_FRAGMENT_BODIES];
+/* The mesh fragment stage of each program (sys_gpu_sdl_program.h). */
+static SDL_GPUShader *fragment_shaders[SYS_SDL_PROGRAMS];
 /* A pipeline and the samplers it has run with, one bit for each sys_sampler_slot. */
 typedef struct {
     SDL_GPUGraphicsPipeline *pipeline;
     uint32_t samplers_run;
 } PipelineSlot;
-/* By fragment body, depth test, depth write, cull and blend, for the sample count of the target. Made when first used or by
+/* By fragment program, depth test, depth write, cull and blend, for the sample count of the target. Made when first used or by
  * prewarm, and released when the sample count changes. A state that tests no depth never writes it, so it shares the
  * pipeline of the same state with the write off. */
-static PipelineSlot pipelines[MOTECH_FRAGMENT_BODIES][2][2][SYS_PIPELINE_CULL_MODES][SYS_PIPELINE_BLEND_MODES];
+static PipelineSlot pipelines[SYS_SDL_PROGRAMS][2][2][SYS_PIPELINE_CULL_MODES][SYS_PIPELINE_BLEND_MODES];
 /* A mesh the device keeps (R_WorldData): everything uploaded once. Its colours stand with its vertices as in a frame's own, so
  * it is drawn with the same pipelines, which the prewarm has built before a match. A recolour sends the vertices it changed. */
 typedef struct KeptBuffers {
@@ -744,14 +752,14 @@ static bool run_once(SDL_GPUGraphicsPipeline *pipeline, SDL_GPUSampler *sampler)
 /**
  * Builds the pipeline of a draw state for the current sample count.
  *
- * @param body The fragment body the draw runs.
+ * @param program The SysSdlProgram that the draw runs.
  * @param depth_test Depth test on.
  * @param depth_write Depth write on, only true with the depth test on.
  * @param cull_mode An R_CULL value.
  * @param blend_mode An R_BLEND value.
  * @return The pipeline, or NULL when the device refused it.
  */
-static SDL_GPUGraphicsPipeline *create_pipeline(MoTechFragmentBody body, bool depth_test, bool depth_write,
+static SDL_GPUGraphicsPipeline *create_pipeline(uint32_t program, bool depth_test, bool depth_write,
                                                 uint32_t cull_mode, uint32_t blend_mode) {
     const SDL_GPUVertexBufferDescription buffer_description = {
         .slot = 0, .pitch = sizeof(R_Vertex), .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX};
@@ -771,7 +779,7 @@ static SDL_GPUGraphicsPipeline *create_pipeline(MoTechFragmentBody body, bool de
                                             .blend_state = blend_state_of(blend_mode)};
     const SDL_GPUGraphicsPipelineCreateInfo info = {
         .vertex_shader = vertex_shader,
-        .fragment_shader = fragment_shaders[body],
+        .fragment_shader = fragment_shaders[program],
         .vertex_input_state = {.vertex_buffer_descriptions = &buffer_description,
                                .num_vertex_buffers = 1,
                                .vertex_attributes = attributes,
@@ -806,8 +814,8 @@ static SDL_GPUGraphicsPipeline *create_pipeline(MoTechFragmentBody body, bool de
     pipeline_ns_total += took_ns;
     const uint64_t pipelines_made = ++pipelines_created;
     if (!Sys_VideoPrewarming()) { /* a state the prewarm table lacks: the first frame that draws it waited for it */
-        Com_Note("video: pipeline made in play, body %d, depth test %d, depth write %d, cull %u, blend %u, %.1f ms",
-                 (int)body, depth_test, depth_write, (unsigned)cull_mode, (unsigned)blend_mode,
+        Com_Note("video: pipeline made in play, program %u, depth test %d, depth write %d, cull %u, blend %u, %.1f ms",
+                 program, depth_test, depth_write, (unsigned)cull_mode, (unsigned)blend_mode,
                  (double)took_ns / 1e6);
     }
     if (took_ns >= (uint64_t)250 * 1000000u) {
@@ -821,7 +829,7 @@ static SDL_GPUGraphicsPipeline *create_pipeline(MoTechFragmentBody body, bool de
  * Gives the pipeline of a draw state, building it when it is first asked for and running it once for each sampler it is
  * first asked for with.
  *
- * @param body The fragment body the draw runs.
+ * @param program The SysSdlProgram that the draw runs.
  * @param depth_test Depth test on.
  * @param depth_write Depth write on, which only counts with the depth test on.
  * @param cull_mode An R_CULL value.
@@ -829,19 +837,19 @@ static SDL_GPUGraphicsPipeline *create_pipeline(MoTechFragmentBody body, bool de
  * @param sampler_slot The sys_sampler_slot of the draw's sampler.
  * @return The pipeline, or NULL when the state is out of range or the device refused it.
  */
-static SDL_GPUGraphicsPipeline *get_pipeline(MoTechFragmentBody body, bool depth_test, bool depth_write, uint32_t cull_mode,
+static SDL_GPUGraphicsPipeline *get_pipeline(uint32_t program, bool depth_test, bool depth_write, uint32_t cull_mode,
                                              uint32_t blend_mode, uint32_t sampler_slot) {
     const uint32_t dt = depth_test ? 1u : 0u;
     const uint32_t dw = depth_test && depth_write ? 1u : 0u;
-    const bool unknown_shape = (unsigned)body >= MOTECH_FRAGMENT_BODIES || cull_mode > R_CULL_BACK;
+    const bool unknown_shape = program >= SYS_SDL_PROGRAMS || cull_mode > R_CULL_BACK;
     const bool unknown_use = blend_mode > R_BLEND_SCREEN || sampler_slot >= SYS_PIPELINE_SAMPLERS;
     if (unknown_shape || unknown_use)
         return NULL;
-    PipelineSlot *slot = &pipelines[body][dt][dw][cull_mode][blend_mode];
+    PipelineSlot *slot = &pipelines[program][dt][dw][cull_mode][blend_mode];
     if (!slot->pipeline) {
-        if (!device || !vertex_shader || !fragment_shaders[body])
+        if (!device || !vertex_shader || !fragment_shaders[program])
             return NULL;
-        slot->pipeline = create_pipeline(body, depth_test, dw != 0, cull_mode, blend_mode);
+        slot->pipeline = create_pipeline(program, depth_test, dw != 0, cull_mode, blend_mode);
         if (!slot->pipeline)
             return NULL;
     }
@@ -1105,15 +1113,15 @@ static void release_shaders(void) {
         SDL_ReleaseGPUShader(device, vertex_shader);
         vertex_shader = NULL;
     }
-    for (size_t body = 0; body < MOTECH_FRAGMENT_BODIES; ++body)
-        if (fragment_shaders[body]) {
-            SDL_ReleaseGPUShader(device, fragment_shaders[body]);
-            fragment_shaders[body] = NULL;
+    for (size_t program = 0; program < SYS_SDL_PROGRAMS; ++program)
+        if (fragment_shaders[program]) {
+            SDL_ReleaseGPUShader(device, fragment_shaders[program]);
+            fragment_shaders[program] = NULL;
         }
 }
 
 /**
- * Makes the vertex shader and every fragment body of the mesh, or none of them. Each body reads the mesh images and two
+ * Makes the vertex shader and every fragment program of the mesh, or none of them. Each one reads the mesh images and two
  * storage buffers.
  *
  * @return True when all stand.
@@ -1122,7 +1130,7 @@ static bool create_mesh_shaders(void) {
     static const struct {
         const unsigned char *bytes;
         size_t size;
-    } bodies[MOTECH_FRAGMENT_BODIES] = {
+    } programs[SYS_SDL_PROGRAMS] = {
         [MOTECH_FRAGMENT_LIT_COMBINER] = {triangle_lit_program_frag, sizeof triangle_lit_program_frag},
         [MOTECH_FRAGMENT_PLAIN] = {triangle_plain_frag, sizeof triangle_plain_frag},
         [MOTECH_FRAGMENT_COMBINER] = {triangle_program_frag, sizeof triangle_program_frag},
@@ -1131,13 +1139,21 @@ static bool create_mesh_shaders(void) {
         [MOTECH_FRAGMENT_LIT_1] = {triangle_lit_low_frag, sizeof triangle_lit_low_frag},
         [MOTECH_FRAGMENT_LIT_4] = {triangle_lit_medium_frag, sizeof triangle_lit_medium_frag},
         [MOTECH_FRAGMENT_LIT_9] = {triangle_lit_high_frag, sizeof triangle_lit_high_frag},
-        [MOTECH_FRAGMENT_FLAT] = {triangle_flat_frag, sizeof triangle_flat_frag}};
+        [MOTECH_FRAGMENT_FLAT] = {triangle_flat_frag, sizeof triangle_flat_frag},
+        [SYS_SDL_WALL_COMBINER] = {triangle_wall_program_frag, sizeof triangle_wall_program_frag},
+        [SYS_SDL_WALL_COMBINER_SOLID] = {triangle_wall_program_solid_frag, sizeof triangle_wall_program_solid_frag},
+        [SYS_SDL_WALL_1] = {triangle_wall_low_frag, sizeof triangle_wall_low_frag},
+        [SYS_SDL_WALL_1_SOLID] = {triangle_wall_low_solid_frag, sizeof triangle_wall_low_solid_frag},
+        [SYS_SDL_WALL_4] = {triangle_wall_medium_frag, sizeof triangle_wall_medium_frag},
+        [SYS_SDL_WALL_4_SOLID] = {triangle_wall_medium_solid_frag, sizeof triangle_wall_medium_solid_frag},
+        [SYS_SDL_WALL_9] = {triangle_wall_high_frag, sizeof triangle_wall_high_frag},
+        [SYS_SDL_WALL_9_SOLID] = {triangle_wall_high_solid_frag, sizeof triangle_wall_high_solid_frag}};
     vertex_shader = create_shader(triangle_vert, sizeof(triangle_vert), SDL_GPU_SHADERSTAGE_VERTEX, 1, 0, 1);
     bool shaders_ready = vertex_shader != NULL;
-    for (size_t body = 0; body < MOTECH_FRAGMENT_BODIES; ++body) {
-        fragment_shaders[body] =
-            create_shader(bodies[body].bytes, bodies[body].size, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
-        shaders_ready = shaders_ready && fragment_shaders[body] != NULL;
+    for (size_t at = 0; at < SYS_SDL_PROGRAMS; ++at) {
+        fragment_shaders[at] =
+            create_shader(programs[at].bytes, programs[at].size, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, MESH_IMAGES, 2);
+        shaders_ready = shaders_ready && fragment_shaders[at] != NULL;
     }
     if (!shaders_ready) {
         (void)Sys_VideoFail("create mesh shaders");
@@ -2077,17 +2093,32 @@ static bool draw_shadows(SDL_GPUCommandBuffer *buffer, const R_Pass *passes, siz
 }
 
 /**
- * Gives the pipeline of a batch, built and run with the batch's sampler.
+ * Gives the pipeline of a program in the state of a batch, built and run with the batch's sampler.
+ *
+ * @param program The SysSdlProgram.
+ * @param plan The plan of the batch.
+ * @return The pipeline, or NULL when the device refused it.
+ */
+static SDL_GPUGraphicsPipeline *planned_pipeline(uint32_t program, const Sys_GpuBatchPlan *plan) {
+    return get_pipeline(program, plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode, plan->state.blend_mode,
+                        sys_sampler_slot(plan->state.sampler.wrap_u, plan->state.sampler.wrap_v, plan->sampler_filter));
+}
+
+/**
+ * Gives the pipeline of a batch. A lit state of the prewarm has no level and so no wall in it. Where walls draw in that state,
+ * it builds their pipelines too, or the first picture of a match would wait for them.
  *
  * @param pass The pass, which has a mesh.
  * @param plan The plan of a batch of its mesh.
- * @return The pipeline, or NULL when the device refused it.
+ * @return The pipeline, or NULL when the device refused one.
  */
 static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const Sys_GpuBatchPlan *plan) {
     const R_LightSet *light_set = pass->lit ? pass->lights : NULL;
-    return get_pipeline(Sys_GpuBodyOf(plan, light_set), plan->state.depth_test, plan->state.depth_write, plan->state.cull_mode,
-                        plan->state.blend_mode,
-                        sys_sampler_slot(plan->state.sampler.wrap_u, plan->state.sampler.wrap_v, plan->sampler_filter));
+    const bool warms_walls = light_set && Sys_VideoPrewarming() && Sys_SdlWallState(&plan->state);
+    for (uint32_t solid = 0; warms_walls && solid < 2; ++solid)
+        if (!planned_pipeline(Sys_SdlWallProgram(Sys_GpuBodyOf(plan, light_set), solid != 0), plan))
+            return NULL;
+    return planned_pipeline(Sys_SdlProgramOf(plan, light_set), plan);
 }
 
 /**

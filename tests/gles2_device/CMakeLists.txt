@@ -2,6 +2,7 @@
 # The OpenGL ES 2.0 device of the Tiny target. gles2_state proves its rules with no GPU. The picture tests draw the same scenes
 # on both OpenGL ES devices and on the desktop device, in SDL's offscreen video driver, and compare them pixel by pixel.
 # reaching_lights proves that no lit draw steps through the lights of the whole level. gles3_program proves which program a draw of the phone runs, and device_budget_gles3 what a frame costs there.
+# sdl_program proves the same choice of the desktop, and sdl_keeps that its programs for solid walls hold no discard.
 # cmake/test_layers.cmake moves the picture tests to the slice layer. A machine without the devices fails them.
 add_executable(test_gles2_state test_gles2_state.c)
 target_include_directories(test_gles2_state PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
@@ -21,6 +22,12 @@ target_link_libraries(test_gles3_program PRIVATE rw_engine)
 rw_warnings(test_gles3_program)
 add_test(NAME gles3_program COMMAND test_gles3_program rules)
 set_tests_properties(gles3_program PROPERTIES LABELS unit TIMEOUT 10)
+add_executable(test_sdl_program test_sdl_program.c)
+target_include_directories(test_sdl_program PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
+target_link_libraries(test_sdl_program PRIVATE rw_engine)
+rw_warnings(test_sdl_program)
+add_test(NAME sdl_program COMMAND test_sdl_program)
+set_tests_properties(sdl_program PROPERTIES LABELS unit TIMEOUT 10)
 
 if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8 OR NOT RAGE_GPU STREQUAL "sdl")
     return()
@@ -103,7 +110,15 @@ foreach(shader plain_solid combiner_solid lit_solid lit_combiner_solid quiet_wal
         PASS_REGULAR_EXPRESSION "void main" FAIL_REGULAR_EXPRESSION "discard")
 endforeach()
 
-# The cost of a frame on the phone's device. The device is a part of the program, so its profiler marks are on in every build,
+# The desktop's programs for solid walls, as CMake joined them for the compiler.
+foreach(shader program low medium high)
+    add_test(NAME sdl_keeps_wall_${shader}
+        COMMAND "${GLSLANG_VALIDATOR}" -E -S frag "${PROJECT_BINARY_DIR}/generated/triangle_wall_${shader}_solid_frag.glsl")
+    set_tests_properties(sdl_keeps_wall_${shader} PROPERTIES LABELS unit TIMEOUT 10
+        PASS_REGULAR_EXPRESSION "void main" FAIL_REGULAR_EXPRESSION "discard")
+endforeach()
+
+# The cost of a frame on the phone's device.The device is a part of the program, so its profiler marks are on in every build,
 # the timer of its GPU passes is a part of it too, and its glTexImage2D is the one of the test, which also hands the MoTech device the function that drops a framebuffer.
 set(target test_device_budget_gles3)
 add_executable(${target} test_device_budget.c "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gl.c"

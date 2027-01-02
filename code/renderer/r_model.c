@@ -252,6 +252,7 @@ typedef struct DrawArgs {
     bool moves;  /* R_ModelsPose places the vertices again */
     uint32_t world_mesh;  /* the static mesh the range is in, or 0 for the arrays above */
     uint32_t first_index; /* of the range in the static mesh */
+    MoTechLightBox box;   /* around that range */
     bool body;   /* the mesh is a part of a body that moves, in every view */
     uint32_t caster; /* the body the mesh belongs to, counted from 1, or 0 when it casts nothing */
     uint32_t own_light; /* the light row that shades a preview, counted from 1, or 0 */
@@ -3332,6 +3333,7 @@ static int submit(const DrawArgs *args) {
     pass.moves = args->moves;
     pass.mesh = (R_Mesh){.world_mesh = args->world_mesh,
                          .first_index = args->first_index,
+                         .box = args->box,
                          .vertices = args->vertices,
                          .vertex_count = args->vertex_count,
                          .indices = args->indices,
@@ -4473,6 +4475,7 @@ static int static_pass(const R_ModelStaticDraw *d, const Model *m, const ModelPa
         return noted;
     DrawArgs args = {.world_mesh = d->mesh,
                      .first_index = d->first_index,
+                     .box = d->box,
                      .caster = use.caster,
                      .own_light = use.own_light,
                      .vertex_count = d->vertex_count,

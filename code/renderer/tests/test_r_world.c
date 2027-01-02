@@ -7,6 +7,7 @@
 #include "renderer/r_world.h"
 #include "test_check.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -38,6 +39,23 @@ static bool fake_capture(unsigned char **rgb, uint32_t *w, uint32_t *h) {
     return *rgb != nullptr;
 }
 static void fake_free_capture(unsigned char *rgb) { free(rgb); }
+
+/* True when the box of a static range is the one that its own indices span. */
+static bool box_is_tight(const R_Pass *pass) {
+    R_Pass own;
+    if (!R_PassResolve(pass, &own))
+        return false;
+    float low[3] = {INFINITY, INFINITY, INFINITY}, high[3] = {-INFINITY, -INFINITY, -INFINITY};
+    for (size_t i = 0; i < own.mesh.index_count; ++i)
+        for (size_t axis = 0; axis < 3; ++axis) {
+            const float at = own.mesh.vertices[own.mesh.indices[i]].position[axis];
+            low[axis] = fminf(low[axis], at);
+            high[axis] = fmaxf(high[axis], at);
+        }
+    const MoTechLightBox *box = &pass->mesh.box;
+    const bool lowest = box->low.x == low[0] && box->low.y == low[1] && box->low.z == low[2];
+    return lowest && box->high.x == high[0] && box->high.y == high[1] && box->high.z == high[2];
+}
 
 static void run(bool smp) {
     const R_HostSys sys = {.present = fake_present,
@@ -99,6 +117,11 @@ static void run(bool smp) {
     Test_Check(mesh != 0 && !first->mesh.vertices && first->mesh.vertex_count == 6, "a pass names the static mesh");
     for (size_t i = 1; i < packet.list.pass_count; ++i)
         Test_Check(packet.list.passes[i].mesh.world_mesh == mesh, "all views share one upload");
+    for (size_t i = 0; i < packet.list.pass_count; ++i)
+        Test_Check(box_is_tight(&packet.list.passes[i]), "a pass brings the box that its indices span");
+    R_Pass boxless = *first;
+    boxless.mesh.box.low.x = boxless.mesh.box.high.x + 1.0f;
+    Test_Check(R_ValidateMesh(&first->mesh) && !R_ValidateMesh(&boxless.mesh), "a range with its box inside out is refused");
 
     Test_Check(R_WorldShow(near_prop, nullptr) == MOTECH_OK, "a part is hidden");
     Test_Check(R_WorldShow(7, nullptr) == MOTECH_ERR_NOT_FOUND, "an unknown part is refused");

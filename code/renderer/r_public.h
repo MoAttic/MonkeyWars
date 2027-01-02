@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "motech/light_reach.h"
 #include "motech/scene.h"
 #include "motech/shadow.h"
 
@@ -200,9 +201,11 @@ typedef struct R_Mesh {
     const float (*normals)[3];
     /* Not 0 for a range of a mesh the device keeps (R_WorldMeshCreate). vertices, indices and normals are then NULL,
      * vertex_count is that of the whole mesh, index_count is that of the range, which starts at first_index, and the
-     * batches count from the start of the range. Such a pass has the identity as its model and joins no other. */
+     * batches count from the start of the range. Such a pass has the identity as its model and joins no other. box is then
+     * around the range, measured once for all views. */
     uint32_t world_mesh;
     uint32_t first_index;
+    MoTechLightBox box;
 } R_Mesh;
 /* A run of vertices of a kept mesh. */
 typedef struct R_VertexRange {

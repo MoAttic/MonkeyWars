@@ -281,10 +281,18 @@ void R_WorldMeshDestroy(uint32_t id) {
     }
 }
 
+/* True for a box whose low corner is at most its high one on every axis. A number that is not finite fails. */
+static bool box_ok(const MoTechLightBox *box) {
+    const float low[3] = {box->low.x, box->low.y, box->low.z}, high[3] = {box->high.x, box->high.y, box->high.z};
+    if (!finite_array(low, 3) || !finite_array(high, 3))
+        return false;
+    return low[0] <= high[0] && low[1] <= high[1] && low[2] <= high[2];
+}
+
 /* True for a range inside a mesh that is kept, named without arrays of its own. */
 static bool kept_range_ok(const R_Mesh *mesh) {
     const bool arrays = mesh->vertices || mesh->indices || mesh->normals;
-    if (arrays || mesh->first_index % 3)
+    if (arrays || mesh->first_index % 3 || !box_ok(&mesh->box))
         return false;
     const R_WorldData *data = R_WorldMeshFind(mesh->world_mesh);
     return data && mesh->vertex_count == data->vertex_count &&

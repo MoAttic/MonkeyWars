@@ -26,12 +26,15 @@ typedef struct Sys_GpuTaker {
 } Sys_GpuTaker;
 
 /**
- * Measures the box around a batch. The model matrix moves the corners, so a pixel of the batch lies inside the box.
+ * Measures the box around a batch. The model matrix moves the corners, so a pixel of the batch lies inside the box. A range of
+ * a kept mesh stands still and brings its box, so no view walks its indices.
  * @param pass The pass.
  * @param batch A batch of its mesh, with at least one index.
  * @return The box.
  */
 static inline MoTechLightBox Sys_GpuBatchBox(const R_Pass *pass, const R_Batch *batch) {
+    if (pass->mesh.world_mesh)
+        return pass->mesh.box;
     const float *m = pass->model;
     float low[3] = {INFINITY, INFINITY, INFINITY}, high[3] = {-INFINITY, -INFINITY, -INFINITY};
     for (uint32_t i = 0; i < batch->index_count; ++i) {

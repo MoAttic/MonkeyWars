@@ -110,7 +110,9 @@ static inline Sys_GpuSceneBox Sys_GpuSceneArea(const R_Pass *passes, size_t from
  * @return True when they do.
  */
 static inline bool Sys_GpuSceneBoxesMeet(const Sys_GpuSceneBox *a, const Sys_GpuSceneBox *b) {
-    return a->left < b->right && b->left < a->right && a->top < b->bottom && b->top < a->bottom;
+    const bool across = a->left < b->right && b->left < a->right;
+    const bool down = a->top < b->bottom && b->top < a->bottom;
+    return across && down;
 }
 
 /**

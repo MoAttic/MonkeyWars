@@ -3304,6 +3304,15 @@ static void check_drawer_picture(const UI_Assets *assets, const MoTechRendererAp
                "and no stage under the left console");
 }
 
+/** Tells whether a draw is a glyph: a picture of one of the style banks of a font. */
+static bool is_glyph(const Draw *draw, const UI_Font *font)
+{
+    for (int b = 0; b < font->metrics.bank_count; b++)
+        if (draw->pixels == font->banks[b]->rgba)
+            return true;
+    return false;
+}
+
 /**
  * Checks every frame of a slide of the drawer: the outer trim of the right console is drawn over all that slides under it, so after it nothing
  * reaches its column but the flat black of the margin. Counts what slid under the trim, so that a slide which never reaches it proves nothing.
@@ -3398,15 +3407,6 @@ static void check_trial_drawer(const UI_Assets *assets, const MoTechRendererApi 
     s_trial_run = false;
     UI_ScreenReset();
     UI_SceneClearAll();
-}
-
-/** Tells whether a draw is a glyph: a picture of one of the style banks of a font. */
-static bool is_glyph(const Draw *draw, const UI_Font *font)
-{
-    for (int b = 0; b < font->metrics.bank_count; b++)
-        if (draw->pixels == font->banks[b]->rgba)
-            return true;
-    return false;
 }
 
 /** The clear columns every glyph of the button check ends in, as the glyphs of the cartridge menu font end in clear columns. */

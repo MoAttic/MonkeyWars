@@ -7,12 +7,14 @@
 #include <string.h>
 
 #include "audio/s_events.h"
+#include "audio/s_mixer.h"
 #include "audio/s_out_sdl.h"
 #include "audio/s_plugin.h"
 #include "audio/s_thread.h"
 #include "det.h"
 #include "motech/audio.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 
 static S_OutPullFn pull;
 static void *pull_context;
@@ -202,9 +204,10 @@ static void play_session(const Session *session, uint64_t *hash) {
     /* with a loud loop in every voice a fainter one is turned away */
     const S_EventSource loud = {.gain = 1.0f, .pitch = 1.0f};
     const S_EventSource faint = {.gain = 0.01f, .pitch = 1.0f};
-    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+    for (size_t i = 0; i < COM_SEAT_MAX * S_VOICES_PER_SEAT; i++)
         CHECK(S_EventPlay(11, &loud, nullptr) == MOTECH_OK);
-    CHECK(S_EventPlay(11, &faint, nullptr) == MOTECH_ERR_FULL);
+    uint32_t none = 37;
+    CHECK(S_EventPlay(11, &faint, &none) == MOTECH_OK && none == 0);
     CHECK(S_MusicEnd() == MOTECH_OK);
     (void)hear(hash, 700, 256);
 }
@@ -254,7 +257,7 @@ static void check_full_ring(void) {
     CHECK(S_Open(&HOST) == MOTECH_OK);
     const int voice = S_PlayFile("a.wav", MOTECH_AUDIO_SFX, 0.5f, 0.0f, true);
     CHECK(voice == 1);
-    for (size_t i = 1; i < S_COMMAND_RING_DEFAULT; i++)
+    for (size_t i = 1; i < COM_SEAT_MAX * S_VOICES_PER_SEAT * S_MIXER_RING_PER_VOICE; i++)
         CHECK(S_VoiceGain(voice, (float)(i % 100) / 100.0f) == MOTECH_OK);
     CHECK(S_VoiceGain(voice, 1.0f) == MOTECH_ERR_FULL);
     CHECK(S_PlayFile("b.wav", MOTECH_AUDIO_SFX, 0.5f, 0.0f, true) == MOTECH_ERR_FULL);

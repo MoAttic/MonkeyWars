@@ -43,6 +43,9 @@ typedef struct S_MixerVolumes {
  */
 typedef struct S_Mixer S_Mixer;
 
+/** The commands the ring holds for each voice slot, and never fewer than S_COMMAND_RING_DEFAULT in all. */
+constexpr size_t S_MIXER_RING_PER_VOICE = 8;
+
 /** How near two placed starts with no owner lie to count as one emitter, in world units. */
 constexpr float S_EMITTER_RADIUS = 64.0f;
 

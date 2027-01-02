@@ -17,9 +17,9 @@
 #include "debug/dbg_switches.h"
 #include "motech/cvar.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 #include "test_check.h"
 #include "../test_text.h"
-#include "qcommon/com_seat.h"
 
 #define CHECK(condition) Test_Check((condition), #condition)
 #define COUNT(a) (sizeof(a) / sizeof *(a))
@@ -316,20 +316,22 @@ static void check_capacity(void) {
         .gain = 1, .pitch = 1, .spatial = true, .player = S_EVENT_NEAREST};
     CHECK(S_EventPlay(7, &placed, nullptr) == MOTECH_ERR_CONTRACT); /* no listener */
 
-    uint32_t voices[128] = {0};
+    static uint32_t voices[COM_SEAT_MAX * S_VOICES_PER_SEAT];
+    constexpr size_t VOICES = sizeof voices / sizeof voices[0];
     size_t playing = 0;
     int rc = MOTECH_OK;
-    while (playing < MOTECH_AUDIO_MAX_VOICES) {
+    while (playing < VOICES) {
         rc = S_EventPlay(7, &k_flat, &voices[playing]);
         if (rc != MOTECH_OK)
             break;
         CHECK(voices[playing] != 0 && S_EventState(voices[playing]));
         playing++;
     }
-    CHECK(rc == MOTECH_OK && playing == MOTECH_AUDIO_MAX_VOICES);
+    CHECK(rc == MOTECH_OK && playing == VOICES);
     const S_EventSource faint = {.gain = 0.01f, .pitch = 1.0f};
-    CHECK(S_EventPlay(7, &faint, &voices[playing]) == MOTECH_ERR_FULL && voices[playing] == 0);
-    CHECK(S_EventPlay(7, &faint, nullptr) == MOTECH_ERR_FULL);
+    uint32_t none = 37;
+    CHECK(S_EventPlay(7, &faint, &none) == MOTECH_OK && none == 0); /* outranked, so it starts no voice */
+    CHECK(S_EventPlay(7, &faint, nullptr) == MOTECH_OK);
     CHECK(S_EventPlay(0, &k_flat, nullptr) == MOTECH_OK); /* an absent cue needs no voice */
 
     CHECK(S_EventStop(voices[0]) == MOTECH_OK);

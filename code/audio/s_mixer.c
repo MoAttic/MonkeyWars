@@ -22,7 +22,6 @@ constexpr uint64_t MAX_STEP = 1ull << 48u; /* 65536 source frames an output fram
 constexpr double MIN_PITCH = 1.0 / 256.0;
 constexpr size_t CHUNK_FRAMES = 128;
 constexpr uint32_t GAIN_RAMP_FRAMES = 64;  /* a gain or pan change glides this long, so a moving sound never clicks */
-constexpr size_t RING_PER_VOICE = 8;       /* ring commands for each voice slot */
 constexpr uint32_t HOLD_RAMP_FRAMES = 64;  /* a voice falls silent and comes back over this many frames of a pause */
 constexpr uint32_t RELEASE_PER_SECOND = 200; /* the shortest release, and the end of a longer one, takes 1/200 second */
 /* The cartridge's envelope mixer turns a volume down by one factor a step, from the full 32767 to 1 over the release. */
@@ -399,7 +398,7 @@ static bool voices_make(S_Mixer *m, size_t voices)
 /** The commands the ring holds: a full mixer posts a few for each voice between two mixes. */
 static size_t ring_size(size_t voices)
 {
-    const size_t wanted = voices * RING_PER_VOICE;
+    const size_t wanted = voices * S_MIXER_RING_PER_VOICE;
     return wanted > S_COMMAND_RING_DEFAULT ? wanted : S_COMMAND_RING_DEFAULT;
 }
 
@@ -407,7 +406,7 @@ static size_t ring_size(size_t voices)
 static bool create_valid(uint32_t sample_rate, const S_MixerVolumes *volumes, size_t voices)
 {
     const bool rated = sample_rate >= MIN_RATE && sample_rate <= MAX_RATE;
-    const bool sized = voices > 0 && voices <= INT_MAX / RING_PER_VOICE;
+    const bool sized = voices > 0 && voices <= INT_MAX / S_MIXER_RING_PER_VOICE;
     if (!rated || !sized || !volumes)
         return false;
     const bool effects = volumes->sfx && volumes->voice;

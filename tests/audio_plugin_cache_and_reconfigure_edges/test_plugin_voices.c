@@ -14,6 +14,7 @@
 #include "fake_out.h"
 #include "motech/music.h"
 #include "motech/status.h"
+#include "qcommon/com_seat.h"
 #include "../test_text.h"
 
 static const MoTechAudioApi *audio_api(void) {
@@ -125,25 +126,26 @@ static void check_values(void) {
 
 static void check_slots_and_ring(void) {
     open_plugin();
-    int voices[MOTECH_AUDIO_MAX_VOICES];
-    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++) {
+    static int voices[COM_SEAT_MAX * S_VOICES_PER_SEAT];
+    constexpr size_t VOICES = sizeof voices / sizeof voices[0];
+    for (size_t i = 0; i < VOICES; i++) {
         voices[i] = S_PlayCue("audio/a.wav", MOTECH_AUDIO_SFX, 0.1f, 0.0f, true, &(S_VoiceStart){.loop_start = 100, .loop_end = 200, .pitch = 1.0f});
         CHECK(voices[i] > 0 && (i == 0 || voices[i] > voices[i - 1]));
     }
     CHECK(S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 0.05f, 0.0f, true) == MOTECH_ERR_FULL);
     for (int b = 0; b < 16; b++)
         mix(BLOCK); /* past the sound's end, the loop keeps every voice */
-    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+    for (size_t i = 0; i < VOICES; i++)
         CHECK(S_VoiceActive(voices[i]));
-    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+    for (size_t i = 0; i < VOICES; i++)
         CHECK(audio_api()->stop_voice(audio_api()->self, voices[i]) == MOTECH_OK);
-    for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+    for (size_t i = 0; i < VOICES; i++)
         check_stale(voices[i]);
     mix(BLOCK); /* each fades for 5 ms */
     CHECK(!audible(2));
 
     const int voice = S_PlayFile("audio/a.wav", MOTECH_AUDIO_SFX, 1.0f, 0.0f, true);
-    CHECK(voice > voices[MOTECH_AUDIO_MAX_VOICES - 1]); /* a freed slot gets a new id */
+    CHECK(voice > voices[VOICES - 1]); /* a freed slot gets a new id */
     int rc = MOTECH_OK;
     for (int i = 0; i < 100000 && rc == MOTECH_OK; i++)
         rc = S_VoiceGain(voice, 1.0f);

@@ -1326,7 +1326,7 @@ static void check_menus(bool threaded) {
     }
     const OptRow *cries = row_named(20005, "MELEE BATTLE CRIES", &id);
     Test_Check(cries && cries->section == 2 && cries->kind == OPT_ROW_CHOICE &&
-                   !strcmp(cries->cvar, "g_meleeBattleCries"), "the battle cries are a choice of the N64 tab");
+                   !strcmp(cries->cvar, "g_meleeBattleCries"), "the battle cries are a choice of the N64 Options tab");
     static const char *const choices[] = {"IMPACT ONLY", "ORIGINAL", "OFF"};
     for (size_t i = 0; i < sizeof choices / sizeof choices[0]; ++i) {
         reads(cries, choices[i]);

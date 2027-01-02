@@ -1343,6 +1343,62 @@ static int scripts_step(void *context) {
     return 0;
 }
 
+/* ---- r_smp ---- */
+
+static bool smp_render_frame(const R_CommandList *commands) {
+    return R_Validate(commands);
+}
+
+static bool smp_present_frame(void) {
+    return true;
+}
+
+static bool smp_capture_frame(unsigned char **rgb, uint32_t *width, uint32_t *height) {
+    (void)rgb, (void)width, (void)height;
+    return false;
+}
+
+static void smp_free_frame(unsigned char *rgb) {
+    (void)rgb;
+}
+
+static bool smp_target_size(uint32_t *width, uint32_t *height) {
+    *width = *height = 64;
+    return true;
+}
+
+static bool smp_keep_textures(const R_Mesh *resources, size_t keep) {
+    (void)resources, (void)keep;
+    return true;
+}
+
+static bool smp_size_target(uint32_t width, uint32_t height) {
+    (void)width, (void)height;
+    return true;
+}
+
+/* The teardown of a run that drew with r_smp 1 joins the render thread: one left for SDL_Quit is reported as leaked. */
+static int smp_step(void *context) {
+    const Step *scenario = context;
+    const MoTechEngineConfig config = {.table = MOTECH_TABLE_HEADER(MoTechEngineConfig),
+                                       .tick_rate = SYS_ENGINE_TICK_RATE,
+                                       .fs = motech_fs_host()};
+    engine = motech_engine_create(&config);
+    Test_Check(engine && register_all_cvars(motech_engine_cvars(engine)), "engine");
+    Test_Text(config_dir, sizeof config_dir, "%s", scenario->user);
+    const R_HostSys platform = {.present = smp_present_frame,
+                                .capture_to_memory = smp_capture_frame,
+                                .free_capture = smp_free_frame,
+                                .render_target_size = smp_target_size,
+                                .update_resources = smp_keep_textures,
+                                .render = smp_render_frame,
+                                .set_render_size = smp_size_target};
+    Test_Check(R_PluginBind(&platform, true) == MOTECH_OK && R_PluginSmp(), "the render thread runs");
+    Test_Check(engine_teardown(false, false, 0) == 0, "the run ends clean");
+    Test_Check(!R_PluginSmp(), "the teardown stops the render thread");
+    return 0;
+}
+
 /* ---- Determinism ---- */
 
 static void erase_root(char *text) {
@@ -1426,6 +1482,9 @@ int main(int argc, char **argv) {
         step(inbox_step, "inbox");
     } else if (!strcmp(argv[1], "steady")) {
         step(steady_step, "steady");
+    } else if (!strcmp(argv[1], "smp")) {
+        step(smp_step, "smp");
+        Test_Check(!strstr(output, "Leaked"), "SDL_Quit finds no thread left");
     } else if (!strcmp(argv[1], "mods")) {
         step(mods_step, "mods");
     } else if (!strcmp(argv[1], "integrity")) {

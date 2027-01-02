@@ -3278,6 +3278,7 @@ static int engine_teardown(bool window, bool booted, int result) {
         (void)fprintf(stderr, "config: cannot save %s\n", SYS_CONFIG_FILE);
         result = EXIT_RUNTIME;
     }
+    R_PluginShutdown(); /* joins the r_smp render thread while the device it draws with is still open */
     if (window)
         Sys_FrameClose();
     if (assets_bound)

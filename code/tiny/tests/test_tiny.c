@@ -5,8 +5,10 @@
 #include <string.h>
 
 #include "pixels.h"
+#include "renderer/r_draw.h"
 #include "soft/soft_keep.h"
 #include "soft/soft_pool.h"
+#include "soft/soft_shadow.h"
 #include "soft/soft_view.h"
 #include "test_check.h"
 #include "tiny/tiny_bench.h"
@@ -383,6 +385,71 @@ static void check_names(void) {
     Test_Check(Soft_KeepBatch(&paint, &lighting) != name, "a new ceiling is a new light");
 }
 
+/* The body of a shadow test: a triangle at a depth with its square corner here, in a square of the
+ * atlas. */
+typedef struct {
+    float x, y, size, depth;
+    float offset[2], scale;
+} Cast;
+
+static bool draw_cast(SoftShadows *shadows, const Cast *cast, uint32_t side) {
+    Shot body;
+    make_shot(&body, cast->depth, 0, 0);
+    body.vertices[0].position[0] = body.vertices[1].position[0] = cast->x;
+    body.vertices[0].position[1] = body.vertices[2].position[1] = cast->y;
+    body.vertices[1].position[1] = cast->y - cast->size;
+    body.vertices[2].position[0] = cast->x + cast->size;
+    body.pass.shadow_caster = 1;
+    MoTechShadowTile tile = {
+        .offset = {cast->offset[0], cast->offset[1]}, .scale = cast->scale, .caster = 1.0f};
+    R_MatrixIdentity(tile.world_to_clip);
+    R_MatrixIdentity(body.pass.model);
+    const R_CommandList list = {.passes = &body.pass, .pass_count = 1};
+    const R_LightSet set = {.tiles = &tile, .tile_count = 1, .atlas_side = side};
+    const SoftImages none = {0};
+    const SoftCasters casters = {.list = &list, .set = &set, .images = &none, .alone = true};
+    return Soft_ShadowsDraw(shadows, &casters);
+}
+
+/* An atlas that held other bodies draws the same square and coarse map as one that held none. */
+static void check_shadows(void) {
+    enum { ATLAS = 256, SMALL = 128 };
+    static const Cast casts[] = {
+        {-0.9f, 0.9f, 1.5f, 0.25f, {0.0f, 0.0f}, 0.5f},
+        {0.1f, 0.2f, 0.3f, 0.5f, {0.0f, 0.0f}, 0.5f},   /* a smaller body in the same square */
+        {-0.5f, 0.5f, 0.4f, 0.75f, {0.0f, 0.0f}, 1.0f}, /* a larger square over both */
+        {-0.2f, 0.9f, 0.7f, 0.5f, {0.5f, 0.0f}, 0.25f}, /* cells smaller than a block */
+        {2.0f, 2.0f, 0.5f, 0.5f, {0.0f, 0.0f}, 1.0f},   /* a body that the light does not see */
+    };
+    SoftShadows used = {0};
+    for (size_t i = 0; i < sizeof casts / sizeof casts[0]; i++)
+        for (uint32_t side = ATLAS; side >= SMALL; side -= SMALL) {
+            SoftShadows fresh = {0};
+            Test_Check(draw_cast(&used, &casts[i], side) && draw_cast(&fresh, &casts[i], side),
+                       "both atlases are drawn");
+            const uint32_t left = (uint32_t)(casts[i].offset[0] * (float)side);
+            const uint32_t square = (uint32_t)(casts[i].scale * (float)side);
+            float nearest = 1.0f;
+            for (uint32_t y = 0; y < square; y++) {
+                const size_t row = (size_t)y * side + left;
+                Test_Check(memcmp(used.depth + row, fresh.depth + row, square * sizeof(float)) == 0,
+                           "no body of an earlier frame is left");
+                for (uint32_t x = 0; x < square; x++)
+                    nearest = fminf(nearest, fresh.depth[row + x]);
+            }
+            Test_Check(memcmp(used.cells, fresh.cells, SQUARE_CELLS * sizeof(float)) == 0,
+                       "the coarse map is the same");
+            float cell = 1.0f;
+            for (size_t at = 0; at < SQUARE_CELLS; at++)
+                cell = fminf(cell, fresh.cells[at]);
+            Test_Check(cell == nearest, "the coarse map holds the nearest depth");
+            Test_Check(nearest == (casts[i].x < 1.0f ? casts[i].depth : 1.0f),
+                       "the body is in its square when the light sees it");
+            Soft_ShadowsFree(&fresh);
+        }
+    Soft_ShadowsFree(&used);
+}
+
 /* The lit scene has its own picture, the same on any number of threads. */
 static void check_light(void) {
     const MoTechTinyHost host = motech_tiny_clock_host(&steady);
@@ -443,5 +510,6 @@ int main(void) {
     check_stages();
     check_light();
     check_names();
+    check_shadows();
     return 0;
 }

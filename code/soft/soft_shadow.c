@@ -4,7 +4,6 @@
 #include <math.h>
 #include <stdlib.h>
 
-#include "motech/shadow.h"
 #include "renderer/r_draw.h"
 #include "soft/soft_sample.h"
 #include "soft/soft_setup.h"
@@ -12,10 +11,11 @@
 
 /** One square of the atlas while it is drawn. */
 typedef struct Square {
-    float *depth;  /* of the whole atlas */
-    uint32_t side; /* texels in a row of it */
-    Paint paint;   /* where the square stands, and the image that leaves texels out */
-    float cutoff;  /* the least alpha that casts, 0 when every texel does */
+    float *depth;    /* of the whole atlas */
+    uint8_t *marked; /* its blocks */
+    uint32_t side;   /* texels in a row of it */
+    Paint paint;     /* where the square stands, and the image that leaves texels out */
+    float cutoff;    /* the least alpha that casts, 0 when every texel does */
 } Square;
 
 /** What the threads share. */
@@ -24,31 +24,55 @@ typedef struct Job {
     const SoftCasters *casters;
 } Job;
 
+/** A value of a triangle over a chunk. */
+SOFT_INLINED Floats value_over(const Triangle *t, size_t value, Floats right, float down) {
+    return t->from.value[value] + t->down[value] * down + t->across[value] * right;
+}
+
 /** Draws up to 16 texels of a row. */
 SOFT_INLINED void cast_chunk(const Square *square, const Triangle *t, uint32_t x, uint32_t y,
                              uint32_t count) {
     const Floats right = (float)x + 0.5f - t->from.x + lane_places;
     const float down = (float)y + 0.5f - t->from.y;
-    Floats value[AT_V + 1];
-    for (size_t i = 0; i <= AT_V; i++)
-        value[i] = t->from.value[i] + t->down[i] * down + t->across[i] * right;
+    const Floats depth = value_over(t, AT_DEPTH, right, down);
     float *at = square->depth + (size_t)y * square->side + x;
     Floats stored = all_of(0.0f);
     load_lanes(&stored, at, count);
-    Words live = (Words)(value[AT_DEPTH] < stored);
+    Words live = (Words)(depth < stored);
     if (square->cutoff > 0.0f && any_of(live)) {
         const Paint *paint = &square->paint;
         const SoftLevel *level = &paint->image->level[0];
         const R_SamplerState *wraps = &paint->state.sampler;
-        const Floats w = 1.0f / most(value[AT_INVERSE], all_of(LEAST_W));
-        const Floats u = near_image(value[AT_U] * w * paint->shift[0], wraps->wrap_u);
-        const Floats v = near_image(value[AT_V] * w * paint->shift[1], wraps->wrap_v);
+        const Floats w = 1.0f / most(value_over(t, AT_INVERSE, right, down), all_of(LEAST_W));
+        const Floats u =
+            near_image(value_over(t, AT_U, right, down) * w * paint->shift[0], wraps->wrap_u);
+        const Floats v =
+            near_image(value_over(t, AT_V, right, down) * w * paint->shift[1], wraps->wrap_v);
         const Color texel = texel_at(level, wraps, whole(floor_of(u * (float)level->width)),
                                      whole(floor_of(v * (float)level->height)));
         live &= (Words)(texel.c[ALPHA] >= square->cutoff);
     }
-    const Floats left = pick(live, value[AT_DEPTH], stored);
+    const Floats left = pick(live, depth, stored);
     store_lanes(at, &left, count);
+}
+
+/** Marks the blocks that a triangle can draw into. An edge is worked out again for each row and may
+ * round past its corners, so the blocks have a texel to spare. */
+static void mark_blocks(const Square *square, const Triangle *triangle) {
+    const Paint *paint = &square->paint;
+    if (triangle->top >= triangle->bottom)
+        return;
+    const float a = triangle->order[0][0];
+    const float b = triangle->order[1][0];
+    const float c = triangle->order[2][0];
+    const uint32_t left =
+        Soft_PixelAt(fminf(a, fminf(b, c)) - 1.0f, paint->left, paint->right) / SHADOW_BLOCK;
+    const uint32_t end = Soft_PixelAt(fmaxf(a, fmaxf(b, c)) + 1.0f, paint->left, paint->right);
+    const uint32_t right = (end + SHADOW_BLOCK - 1u) / SHADOW_BLOCK;
+    const uint32_t last = (triangle->bottom - 1u) / SHADOW_BLOCK;
+    for (uint32_t row = triangle->top / SHADOW_BLOCK; row <= last && left < right; row++)
+        memset(square->marked + (size_t)row * (square->side / SHADOW_BLOCK) + left, 1,
+               right - left);
 }
 
 /** Draws the depth of a triangle into its square. */
@@ -91,8 +115,10 @@ static void cast_corners(const Square *square, Point corner[CUT_CORNERS]) {
         Triangle triangle;
         const Corner *const ends[CORNERS] = {&screen[0], &screen[i - 1u], &screen[i]};
         /* Both sides of a face cast, so a thin or open part leaves no hole. */
-        if (Soft_SetTriangle(&square->paint, ends, &triangle, nullptr))
-            cast_triangle(square, &triangle);
+        if (!Soft_SetTriangle(&square->paint, ends, &triangle, nullptr))
+            continue;
+        mark_blocks(square, &triangle);
+        cast_triangle(square, &triangle);
     }
 }
 
@@ -130,17 +156,82 @@ SOFT_INLINED float nearest_of(const float *depth, uint32_t stride, uint32_t texe
     return __builtin_reduce_min(nearest);
 }
 
-/** Fills the coarse map of a square with the nearest depth under each cell. */
+/** Adds a block, which begins at this texel of its square, to the coarse map. */
 SOFT_VARIANTS
-static void fill_cells(const Square *square, float cells[SQUARE_CELLS]) {
+static void add_block(const Square *square, uint32_t x, uint32_t y, float cells[SQUARE_CELLS]) {
     const Paint *paint = &square->paint;
     const uint32_t step = (paint->right - paint->left) / SHADOW_CELLS;
-    for (uint32_t cell = 0; cell < SQUARE_CELLS; cell++) {
-        const uint32_t left = paint->left + cell % SHADOW_CELLS * step;
-        const uint32_t top = paint->top + cell / SHADOW_CELLS * step;
-        cells[cell] =
-            nearest_of(square->depth + (size_t)top * square->side + left, square->side, step);
+    const uint32_t piece = step < SHADOW_BLOCK ? step : SHADOW_BLOCK;
+    const float *block = square->depth + (size_t)(paint->top + y) * square->side + paint->left + x;
+    for (uint32_t down = 0; down < SHADOW_BLOCK; down += piece)
+        for (uint32_t right = 0; right < SHADOW_BLOCK; right += piece) {
+            float *cell = &cells[(y + down) / step * SHADOW_CELLS + (x + right) / step];
+            *cell = fminf(*cell, nearest_of(block + (size_t)down * square->side + right,
+                                            square->side, piece));
+        }
+}
+
+/** Fills the coarse map of a square with the nearest depth under each cell. A block without a mark
+ * holds ones alone. */
+static void fill_cells(const Square *square, float cells[SQUARE_CELLS]) {
+    const Paint *paint = &square->paint;
+    for (size_t cell = 0; cell < SQUARE_CELLS; cell++)
+        cells[cell] = 1.0f;
+    for (uint32_t y = paint->top; y < paint->bottom; y += SHADOW_BLOCK) {
+        const uint8_t *marked =
+            square->marked + (size_t)(y / SHADOW_BLOCK) * (square->side / SHADOW_BLOCK);
+        for (uint32_t x = paint->left; x < paint->right; x += SHADOW_BLOCK)
+            if (marked[x / SHADOW_BLOCK] != 0)
+                add_block(square, x - paint->left, y - paint->top, cells);
     }
+}
+
+/** Sets a run of texels to 1, as far away as any. */
+static void clear_texels(float *depth, size_t count) {
+    for (size_t i = 0; i < count; i++)
+        depth[i] = 1.0f;
+}
+
+/** Clears the blocks of a square that an earlier frame drew into, whatever square lay there. */
+static void clear_square(const Square *square) {
+    const Paint *paint = &square->paint;
+    for (uint32_t y = paint->top; y < paint->bottom; y += SHADOW_BLOCK) {
+        uint8_t *marked =
+            square->marked + (size_t)(y / SHADOW_BLOCK) * (square->side / SHADOW_BLOCK);
+        for (uint32_t x = paint->left; x < paint->right; x += SHADOW_BLOCK) {
+            if (marked[x / SHADOW_BLOCK] == 0)
+                continue;
+            marked[x / SHADOW_BLOCK] = 0;
+            for (uint32_t row = y; row < y + SHADOW_BLOCK; row++)
+                clear_texels(square->depth + (size_t)row * square->side + x, SHADOW_BLOCK);
+        }
+    }
+}
+
+/** Finds what the questions about a square need, from its filled coarse map. */
+static SquareReach reach_of(const MoTechShadowTile *tile, const float cells[SQUARE_CELLS]) {
+    const float *m = tile->world_to_clip;
+    float moved[4];
+    for (size_t axis = 0; axis < 4u; axis++)
+        moved[axis] =
+            sqrtf(m[axis] * m[axis] + m[4u + axis] * m[4u + axis] + m[8u + axis] * m[8u + axis]);
+    SquareReach out = {.along = {moved[0], moved[1], moved[2]},
+                       .away = moved[3],
+                       .columns = {SHADOW_CELLS - 1u, 0},
+                       .rows = {SHADOW_CELLS - 1u, 0},
+                       .nearest = 1.0f};
+    for (uint32_t cell = 0; cell < SQUARE_CELLS; cell++) {
+        if (!(cells[cell] < 1.0f))
+            continue;
+        const uint32_t column = cell % SHADOW_CELLS;
+        const uint32_t row = cell / SHADOW_CELLS;
+        out.columns[0] = column < out.columns[0] ? column : out.columns[0];
+        out.columns[1] = column > out.columns[1] ? column : out.columns[1];
+        out.rows[0] = row < out.rows[0] ? row : out.rows[0];
+        out.rows[1] = row; /* the cells come row by row */
+        out.nearest = fminf(out.nearest, cells[cell]);
+    }
+    return out;
 }
 
 /** Clears a square and draws its body. */
@@ -149,7 +240,8 @@ static void draw_square(void *context, uint32_t part) {
     const MoTechShadowTile *tile = &job->casters->set->tiles[part];
     const R_CommandList *list = job->casters->list;
     const float side = (float)job->shadows->side;
-    Square square = {.depth = job->shadows->depth, .side = job->shadows->side};
+    Square square = {
+        .depth = job->shadows->depth, .marked = job->shadows->marked, .side = job->shadows->side};
     Paint *paint = &square.paint;
     paint->left = (uint32_t)(tile->offset[0] * side);
     paint->top = (uint32_t)(tile->offset[1] * side);
@@ -160,16 +252,16 @@ static void draw_square(void *context, uint32_t part) {
     paint->view_y = (float)paint->top + paint->half_height;
     paint->depth_range = 1.0f;
     paint->state.cull_mode = R_CULL_NONE;
-    for (uint32_t y = paint->top; y < paint->bottom; y++)
-        for (uint32_t x = paint->left; x < paint->right; x++)
-            square.depth[(size_t)y * square.side + x] = 1.0f;
+    clear_square(&square);
     for (size_t p = 0; p < list->pass_count; p++) {
         const R_Pass *body = &list->passes[p];
         if (body->has_mesh && body->shadow_caster != 0 &&
             body->shadow_caster == (uint32_t)tile->caster)
             cast_pass(&square, job, tile, body);
     }
-    fill_cells(&square, job->shadows->cells + (size_t)part * SQUARE_CELLS);
+    float *cells = job->shadows->cells + (size_t)part * SQUARE_CELLS;
+    fill_cells(&square, cells);
+    job->shadows->reach[part] = reach_of(tile, cells);
 }
 
 /** What a stretch spans along one axis of a square, from -1 to 1. */
@@ -179,31 +271,31 @@ typedef struct Reached {
 
 /** Finds that for an axis of clip space. A receiver is moved along its normal by an offset times w,
  * so after the divide no point moves farther than the rows of the matrix let it. */
-static Reached reach_axis(const MoTechShadowTile *tile, size_t axis, const float a[4],
-                          const float b[4]) {
-    const float *m = tile->world_to_clip;
-    const float along =
-        sqrtf(m[axis] * m[axis] + m[4u + axis] * m[4u + axis] + m[8u + axis] * m[8u + axis]);
-    const float away = sqrtf(m[3] * m[3] + m[7] * m[7] + m[11] * m[11]);
+static Reached reach_axis(const SquareReach *reach, float normal_offset, size_t axis,
+                          const float a[4], const float b[4]) {
     const float from = a[axis] / a[3];
     const float to = b[axis] / b[3];
     const float most = fmaxf(fabsf(from), fabsf(to));
-    const float slack = 2.0f * tile->normal_offset * (along + away * most);
+    const float slack = 2.0f * normal_offset * (reach->along[axis] + reach->away * most);
     return (Reached){fminf(from, to) - slack, fmaxf(from, to) + slack};
 }
 
-/** The cells under what a stretch spans, with the texels that a soft edge reads around it. */
-static void cells_under(const SoftShadows *shadows, const MoTechShadowTile *tile, Reached at,
+/** Finds the cells of a body under what a stretch spans along an axis, with the texels that a soft
+ * edge reads around it. False when it lies beside the body. */
+static bool cells_under(float texels, float softness, Reached at, const uint32_t body[2],
                         uint32_t out[2]) {
-    const float texels = tile->scale * (float)shadows->side;
-    const float spare = (tile->softness + 1.5f) / texels;
+    if (at.low >= 1.0f || at.high <= -1.0f)
+        return false;
+    const float spare = (softness + 1.5f) / texels;
     const float low = (at.low * 0.5f + 0.5f - spare) * (float)SHADOW_CELLS;
     const float high = (at.high * 0.5f + 0.5f + spare) * (float)SHADOW_CELLS;
-    const float last = (float)(SHADOW_CELLS - 1);
-    const float first_held = fminf(fmaxf(low, 0.0f), last);
-    const float last_held = fminf(fmaxf(high, 0.0f), last);
-    out[0] = (uint32_t)first_held;
-    out[1] = (uint32_t)last_held;
+    if (low >= (float)(body[1] + 1u) || high < (float)body[0])
+        return false;
+    const float first = fmaxf(low, (float)body[0]);
+    const float last = fminf(high, (float)body[1]);
+    out[0] = (uint32_t)first;
+    out[1] = (uint32_t)last;
+    return true;
 }
 
 bool Soft_ShadowFalls(const SoftShadows *shadows, const MoTechShadowTile *tile, size_t number,
@@ -217,19 +309,23 @@ bool Soft_ShadowFalls(const SoftShadows *shadows, const MoTechShadowTile *tile, 
     /* A stretch that reaches behind the lamp is no straight line in its picture. */
     if (from[3] < LEAST_W || to[3] < LEAST_W)
         return true;
-    const Reached x = reach_axis(tile, 0, from, to);
-    const Reached down = reach_axis(tile, 1, from, to);
-    const Reached z = reach_axis(tile, 2, from, to);
-    const bool beside = x.low >= 1.0f || x.high <= -1.0f;
-    const bool past = down.low >= 1.0f || down.high <= -1.0f;
-    if (beside || past || z.low >= 1.0f)
+    const SquareReach *reach = &shadows->reach[number];
+    const Reached z = reach_axis(reach, tile->normal_offset, 2, from, to);
+    /* A square shades nothing at a depth of 1 or past it. */
+    const float farthest = fminf(z.high - tile->depth_bias, 1.0f);
+    if (z.low >= 1.0f || farthest <= reach->nearest)
         return false;
+    const float texels = tile->scale * (float)shadows->side;
     uint32_t columns[2];
     uint32_t rows[2];
-    cells_under(shadows, tile, x, columns);
-    cells_under(shadows, tile, (Reached){-down.high, -down.low}, rows); /* row 0 is on top */
+    const Reached x = reach_axis(reach, tile->normal_offset, 0, from, to);
+    if (!cells_under(texels, tile->softness, x, reach->columns, columns))
+        return false;
+    const Reached up = reach_axis(reach, tile->normal_offset, 1, from, to);
+    const Reached down = {-up.high, -up.low}; /* row 0 is on top */
+    if (!cells_under(texels, tile->softness, down, reach->rows, rows))
+        return false;
     const float *cells = shadows->cells + number * SQUARE_CELLS;
-    const float farthest = z.high - tile->depth_bias;
     for (uint32_t row = rows[0]; row <= rows[1]; row++)
         for (uint32_t column = columns[0]; column <= columns[1]; column++)
             if (cells[row * SHADOW_CELLS + column] < farthest)
@@ -237,14 +333,39 @@ bool Soft_ShadowFalls(const SoftShadows *shadows, const MoTechShadowTile *tile, 
     return false;
 }
 
+/** Gives the atlas room for so many texels in rows of this length. An atlas that was made anew or
+ * has rows of another length holds ones alone. */
+static bool fit_atlas(SoftShadows *shadows, size_t count, uint32_t side) {
+    if (count <= shadows->room && side == shadows->side)
+        return true;
+    if (count > shadows->room) {
+        free(shadows->depth);
+        free(shadows->marked);
+        shadows->depth = malloc(count * sizeof *shadows->depth);
+        shadows->marked = malloc(count / (SHADOW_BLOCK * SHADOW_BLOCK));
+        shadows->room = count;
+    }
+    if (shadows->depth == nullptr || shadows->marked == nullptr) {
+        shadows->room = 0;
+        return false;
+    }
+    clear_texels(shadows->depth, shadows->room);
+    memset(shadows->marked, 0, shadows->room / (SHADOW_BLOCK * SHADOW_BLOCK));
+    shadows->side = side;
+    return true;
+}
+
 /** Gives the coarse maps room for so many squares. */
 static bool fit_cells(SoftShadows *shadows, size_t squares) {
     if (squares <= shadows->squares)
         return true;
     free(shadows->cells);
+    free(shadows->reach);
     shadows->cells = calloc(squares * SQUARE_CELLS, sizeof *shadows->cells);
-    shadows->squares = shadows->cells != nullptr ? squares : 0;
-    return shadows->cells != nullptr;
+    shadows->reach = calloc(squares, sizeof *shadows->reach);
+    const bool made = shadows->cells != nullptr && shadows->reach != nullptr;
+    shadows->squares = made ? squares : 0;
+    return made;
 }
 
 bool Soft_ShadowsDraw(SoftShadows *shadows, const SoftCasters *casters) {
@@ -252,16 +373,8 @@ bool Soft_ShadowsDraw(SoftShadows *shadows, const SoftCasters *casters) {
     const uint32_t tiles = (uint32_t)set->tile_count;
     const size_t count =
         (size_t)motech_shadow_atlas_rows(set->tiles, tiles, set->atlas_side) * set->atlas_side;
-    if (count > shadows->room) {
-        free(shadows->depth);
-        shadows->depth = malloc(count * sizeof *shadows->depth);
-        shadows->room = shadows->depth != nullptr ? count : 0;
-        if (shadows->depth == nullptr)
-            return false;
-    }
-    if (!fit_cells(shadows, tiles))
+    if (!fit_atlas(shadows, count, set->atlas_side) || !fit_cells(shadows, tiles))
         return false;
-    shadows->side = set->atlas_side;
     Job job = {.shadows = shadows, .casters = casters};
     if (casters->alone)
         for (uint32_t tile = 0; tile < tiles; tile++)
@@ -273,6 +386,8 @@ bool Soft_ShadowsDraw(SoftShadows *shadows, const SoftCasters *casters) {
 
 void Soft_ShadowsFree(SoftShadows *shadows) {
     free(shadows->depth);
+    free(shadows->marked);
     free(shadows->cells);
+    free(shadows->reach);
     *shadows = (SoftShadows){0};
 }

@@ -35,6 +35,7 @@
 #include "COMMON/MODEL_RENDER.H"
 #include "LIGHTING/LIT_MODEL.H"
 #include "RENDER/GEOMETRY_MODEL.H"
+#include "qcommon/com_note.h"
 #include "qcommon/com_opaque.h"
 #include "ENGINE/SCENE/SCENE_BUILDCACHEDGEOMETRY.H"
 extern void Statinst_GiveWalls(PlacedProp *owner);
@@ -343,6 +344,7 @@ typedef struct WorldPart {
     uint32_t id;    /* the number R_WorldAdd gave, or UINT32_MAX before */
     uint32_t view;  /* the last view that saw it */
     bool shown;
+    bool refused;   /* the world does not take it, so it is left out */
 } WorldPart;
 typedef struct WorldLook {
     uint32_t part;
@@ -380,6 +382,7 @@ static void *with_room(void *list, size_t *room, size_t wanted, size_t size) {
     }
     void *moved = realloc(list, grown * size);
     if (moved == NULL) {
+        /* invariant: the host holds a few bytes for each part of a level */
         G_Fatal("the static world: out of memory for %zu entries", grown);
     }
     *room = grown;
@@ -408,6 +411,7 @@ static const WorldModel *world_model(uint32_t key, const unsigned char *transfor
         free(s_world_slots);
         s_world_slots = calloc(grown, sizeof *s_world_slots);
         if (s_world_slots == NULL) {
+            /* invariant: the host holds a few bytes for each part of a level */
             G_Fatal("the static world: out of memory for %zu slots", grown);
         }
         s_world_slot_count = grown;
@@ -450,12 +454,19 @@ static void world_prop(PlacedProp *prop, s32 variant, bool faded, f32 alpha, boo
             continue;
         }
         WorldPart *held = &s_parts[pending.part];
+        if (held->refused) {
+            continue;
+        }
         if (held->id == UINT32_MAX) {
             float world[16];
             Graphu64_UnpackFixedMatrix(world, Com_Opaque(prop->transform));
             const int status = R_WorldAdd(handle, part, world, &pending.look, &held->id);
             if (status != MOTECH_OK) {
-                G_Fatal("a prop did not enter the static world, status %d", status);
+                /* A level may hold a part that no static world takes, such as one without faces. The rest is drawn. */
+                Com_Note("level: part %u of model key %u is left out, the renderer refused it with status %d", (unsigned)part,
+                         (unsigned)key, status);
+                held->refused = true;
+                continue;
             }
             held->shown = true;
             s_added++;
@@ -511,6 +522,7 @@ static void world_close(void) {
         status = R_WorldDraw(&frame);
     }
     if (status != MOTECH_OK) {
+        /* invariant: R_WorldAdd took each part of the world, and the camera has set the view that draws */
         G_Fatal("the static world did not draw, status %d", status);
     }
 }

@@ -627,6 +627,7 @@ bool Geometry_ModelLook(uint32_t key, uint32_t part, struct LitModel *lit, int32
     GeometryEntry *entry = loaded_entry(key);
     const Pack_Model *pack = &entry->pack;
     if (part >= pack->part_count)
+        /* invariant: a caller counts its parts with Geometry_ModelPartCount */
         G_Fatal("Geometry: model key %u has no part %u", key, part);
     GeometryLook of_part;
     if (!part_look(pack, &pack->parts[part], &of_part))

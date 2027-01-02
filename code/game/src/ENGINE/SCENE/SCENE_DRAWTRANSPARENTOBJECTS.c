@@ -248,6 +248,7 @@ static SortEntry *sort_entries(s32 count) {
     if (count > s_sortRoom) {
         SortEntry *grown = realloc(s_sortEntries, (size_t)count * sizeof *grown);
         if (grown == NULL) {
+            /* invariant: the host holds a few bytes for each thing that a view draws */
             G_Fatal("no memory to sort %d drawables", (int)count);
         }
         s_sortEntries = grown;

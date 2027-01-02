@@ -21,6 +21,7 @@ void Scene_KeepDrawable(Shared_World *scene, void *instance) {
         const s32 grown = scene->drawableCapacity ? scene->drawableCapacity * 2 : 64;
         void **moved = realloc((void *)scene->drawables, (size_t)grown * sizeof *moved);
         if (moved == NULL) {
+            /* invariant: the host holds a few bytes for each thing that a view draws */
             G_Fatal("Scene_KeepDrawable: out of memory for %d instances", (int)grown);
         }
         scene->drawables = moved;

@@ -70,6 +70,10 @@ if(RAGE_PROFILER)
     add_subdirectory("${motech_SOURCE_DIR}/plugins/profiler" "${CMAKE_BINARY_DIR}/_deps/motech_profiler-build"
         EXCLUDE_FROM_ALL)
 endif()
+# The marks of the GPU passes on the OpenGL ES device. Without the profiler they are empty and need no library.
+add_library(rage_gl_passes INTERFACE)
+target_include_directories(rage_gl_passes INTERFACE "${motech_SOURCE_DIR}/plugins/profiler/include")
+target_link_libraries(rage_gl_passes INTERFACE motech_contracts $<$<BOOL:${RAGE_PROFILER}>:motech_profiler_gl>)
 unset(CMAKE_COMPILE_WARNING_AS_ERROR)
 if(BUILD_TESTING)
     motech_enable_guardrails(CONFIG "${PROJECT_SOURCE_DIR}/tools/motech_guard.cfg")

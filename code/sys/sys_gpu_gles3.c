@@ -863,11 +863,13 @@ static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t 
         set->scene_depth = make_readable_depth(set->width, set->height);
     if (!set->scene_depth)
         return Sys_VideoFail("make the scene depth");
+    MOTECH_GL_PASS_BEGIN(Sys_GlPasses(), depth_pass, "Scene Depth Draw");
     begin_depth_picture();
     uint32_t in_force = SYS_GL_STATE_NONE;
     for (; at < end; scene_end = Sys_GpuSceneNext(commands->passes, &at, end))
         for (; at < scene_end; ++at)
             draw_pass_depth(commands, at, set, textures, &in_force);
+    MOTECH_GL_PASS_END(Sys_GlPasses());
     return true;
 }
 
@@ -918,7 +920,12 @@ static bool prepare_lights(const R_CommandList *commands, const R_LightSet *set,
         tiles = (Texels){(const float *)set->tiles, (uint64_t)set->tile_count * MOTECH_SHADOW_TILE_ROWS};
     if (!upload_data(&gl.lights, lights, (Texels){rows, listed}) || !upload_data(&gl.tiles, tiles, (Texels){0}))
         return false;
-    return !tiles.count || draw_shadows(commands, set, textures);
+    if (!tiles.count)
+        return true;
+    MOTECH_GL_PASS_BEGIN(Sys_GlPasses(), shadow_pass, "Shadow Atlas Draw");
+    const bool drawn = draw_shadows(commands, set, textures);
+    MOTECH_GL_PASS_END(Sys_GlPasses());
+    return drawn;
 }
 
 /**
@@ -1074,7 +1081,12 @@ static void draw_mesh(const R_Pass *pass, const PassOffsets *offsets, const Sys_
 static bool resolve(const GlTargets *set) {
     const MoTechGlScene scene = {
         .drawn = set->samples > 1 ? set->msaa_fbo : set->fbo, .picture = set->fbo, .width = set->width, .height = set->height};
-    return motech_gpu_gl_end_scene(gl.presenter, &scene) == MOTECH_OK || Sys_VideoFail("end the picture");
+    if (set->samples > 1) {
+        MOTECH_GL_PASS_BEGIN(Sys_GlPasses(), resolve_pass, "MSAA Resolve");
+    }
+    const bool ended = motech_gpu_gl_end_scene(gl.presenter, &scene) == MOTECH_OK;
+    MOTECH_GL_PASS_END(Sys_GlPasses()); /* without samples none began, and this does nothing */
+    return ended || Sys_VideoFail("end the picture");
 }
 
 /**
@@ -1093,7 +1105,8 @@ static bool fit_world(const R_CommandList *commands) {
 
 /**
  * Draws the scene depths of the passes that come next and binds their targets. At the composite pass the world is done, so it is
- * resolved and the rest is drawn over it in the full targets.
+ * resolved and the rest is drawn over it in the full targets. The GPU time of the passes before ends here, and that of the new ones
+ * runs on behind the return.
  *
  * @param commands The frame, whose arrays are uploaded.
  * @param from The first of the passes.
@@ -1106,6 +1119,7 @@ static bool fit_world(const R_CommandList *commands) {
 static bool begin_target(const R_CommandList *commands, size_t from, size_t composite_at, GlTargets **target,
                          SysGlTextures *textures, size_t *due) {
     const size_t end = from < composite_at ? composite_at : commands->pass_count;
+    MOTECH_GL_PASS_END(Sys_GlPasses()); /* the first call of a frame ends none */
     if (from == composite_at) {
         if (from > 0 && !resolve(*target))
             return false;
@@ -1114,6 +1128,11 @@ static bool begin_target(const R_CommandList *commands, size_t from, size_t comp
     *due = Sys_GpuScenesEnd(commands->passes, from, end, (uint32_t)(*target)->width, (uint32_t)(*target)->height);
     if (!draw_scene_depth(commands, from, *due, *target, textures))
         return false;
+    if (*target == &gl.world) {
+        MOTECH_GL_PASS_BEGIN(Sys_GlPasses(), world_pass, "World Draw");
+    } else {
+        MOTECH_GL_PASS_BEGIN(Sys_GlPasses(), picture_pass, "Picture Draw");
+    }
     draw_into(*target);
     return true;
 }
@@ -1168,14 +1187,15 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
         draw_mesh(pass, &gl.offsets[p], plans, picture, target->scene_depth, textures, &bound);
         plans += pass->mesh.batch_count;
     }
+    MOTECH_GL_PASS_END(Sys_GlPasses());
     resolve(target);
     return true;
 }
 
 /**
  * Shows the target in the window through the MoTech device, which clears the window, draws and swaps. A profile build takes the
- * GPU time of the picture from that device: a tiled GPU does the work of the whole frame behind its timer, and a second timer
- * around the draw counted every frame twice. The device is called with
+ * GPU time of the frame and of the pass Picture Show from that device. A tiled GPU does the work of the whole frame behind its timer,
+ * and a second whole time around the draw counted every frame twice, so the passes of Sys_GlPasses have no sum. The device is called with
  * culling off and no sampler on the units it reads. It changes the program, the vertex array, the images and the tests, and a
  * draw of this version sets every one of those again.
  *

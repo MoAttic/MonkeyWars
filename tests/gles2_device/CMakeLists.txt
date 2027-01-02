@@ -54,7 +54,7 @@ foreach(device gles2 gles3)
     rage_device_pictures(${device} "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gl.c"
         "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_${device}.c" ${headers})
     target_include_directories(test_device_pictures_${device} BEFORE PRIVATE "${texts}")
-    target_link_libraries(test_device_pictures_${device} PRIVATE "${RAGE_GLESV2_HOST}")
+    target_link_libraries(test_device_pictures_${device} PRIVATE rage_gl_passes "${RAGE_GLESV2_HOST}")
     # clang-tidy reads the device's unit after a build of rage_shaders alone.
     add_custom_target(rage_shaders_pictures_${device} DEPENDS ${headers})
     add_dependencies(rage_shaders rage_shaders_pictures_${device})
@@ -104,10 +104,11 @@ foreach(shader plain_solid combiner_solid lit_solid lit_combiner_solid quiet_wal
 endforeach()
 
 # The cost of a frame on the phone's device. The device is a part of the program, so its profiler marks are on in every build,
-# and its glTexImage2D is the one of the test, which also hands the MoTech device the function that drops a framebuffer.
+# the timer of its GPU passes is a part of it too, and its glTexImage2D is the one of the test, which also hands the MoTech device the function that drops a framebuffer.
 set(target test_device_budget_gles3)
 add_executable(${target} test_device_budget.c "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gl.c"
-    "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gles3.c" ${headers})
+    "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gles3.c" "${motech_SOURCE_DIR}/plugins/profiler/src/gl.c" ${headers})
+target_include_directories(${target} PRIVATE "${motech_SOURCE_DIR}/plugins/profiler/include")
 target_include_directories(${target} BEFORE PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/gles3-texts")
 target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
 target_compile_definitions(${target} PRIVATE glTexImage2D=Test_TexImage2D)

@@ -53,7 +53,7 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     rage_smp_parity(gles opengl "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gl.c" "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gles3.c"
         ${es3_headers})
     target_include_directories(test_smp_parity_gles BEFORE PRIVATE "${es3_dir}")
-    target_link_libraries(test_smp_parity_gles PRIVATE "${RAGE_GLESV2_HOST}")
+    target_link_libraries(test_smp_parity_gles PRIVATE rage_gl_passes "${RAGE_GLESV2_HOST}")
     set(es2_dir "${CMAKE_CURRENT_BINARY_DIR}/es2")
     rage_shaders_es(gles2 "${es2_dir}" es2_headers)
     # clang-tidy reads the units of both devices after a build of rage_shaders alone.
@@ -62,7 +62,7 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     rage_smp_parity(gles2 opengl "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gl.c" "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gles2.c"
         ${es2_headers})
     target_include_directories(test_smp_parity_gles2 BEFORE PRIVATE "${es2_dir}")
-    target_link_libraries(test_smp_parity_gles2 PRIVATE "${RAGE_GLESV2_HOST}")
+    target_link_libraries(test_smp_parity_gles2 PRIVATE rage_gl_passes "${RAGE_GLESV2_HOST}")
 endif()
 
 # The programs of the label threads, which a thread sanitizer tree builds and runs.

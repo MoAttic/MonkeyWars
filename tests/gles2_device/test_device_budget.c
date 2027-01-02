@@ -2,7 +2,8 @@
 /**
  * @module What a frame may cost on the OpenGL ES 3.0 device, which Android runs. It draws a lit room with a body that casts a
  * shadow, a fence that drops pixels and a bar of the HUD, and counts the driver calls. A frame in play makes no program, uploads
- * no texture, reads nothing back, draws each batch once and the body once more for its shadow, and drops its depth. The numbers
+ * no texture, reads nothing back, draws each batch once and the body once more for its shadow, and drops its depth. The GPU time of
+ * each pass reaches the profiler by its name. The numbers
  * do not depend on the speed of the machine.
  *
  * The device is compiled into this program with the profiler marks on, whatever the build, and this unit sends the marks to the
@@ -64,10 +65,38 @@ void motech_profile_take(const MoTechProfileSite *site, const void *key) {
     (void)site;
     (void)key;
 }
+uint64_t motech_profile_now(void) { return Sys_Nanoseconds(); }
+uint32_t motech_profile_gpu_breaks(bool broke) {
+    static uint32_t breaks;
+    breaks += broke;
+    return breaks;
+}
+
+/** The passes that the GPU of the test is timed in, and how often each came. */
+static struct {
+    const char *name;
+    unsigned times;
+} gpu_passes[] = {{"Shadow Atlas Draw", 0}, {"Scene Depth Draw", 0}, {"World Draw", 0}, {"Picture Draw", 0}, {"MSAA Resolve", 0},
+                  {"Picture Show", 0}};
+enum { GPU_PASSES = sizeof gpu_passes / sizeof *gpu_passes };
+
 void motech_profile_gpu_pass(const MoTechProfileSite *site, uint64_t start_ns, uint64_t ns) {
-    (void)site;
-    (void)start_ns;
-    (void)ns;
+    size_t at = 0;
+    while (at < GPU_PASSES && strcmp(gpu_passes[at].name, site->name) != 0)
+        ++at;
+    Test_Check(at < GPU_PASSES, "a pass of the GPU has a known name");
+    Test_Check(start_ns <= Sys_Nanoseconds() && ns < 60000000000u, "a pass has a time that can be");
+    ++gpu_passes[at].times;
+}
+
+/** Each pass of the frames of this test was timed. The times come late, so the device is closed first. */
+static void timed_passes(void) {
+    for (size_t at = 0; at < GPU_PASSES; ++at) {
+        (void)printf("gpu pass %s: %u\n", gpu_passes[at].name, gpu_passes[at].times);
+        /* The mark of the show is in the engine, whose marks are on in a profile build alone. */
+        const bool marked = strcmp(gpu_passes[at].name, "Picture Show") != 0 || TEST_SHOW_DRAWS;
+        Test_Check((gpu_passes[at].times > 0) == marked, "a pass of the GPU is timed");
+    }
 }
 
 static uint64_t cpu_ns(void) { return (uint64_t)clock() * (1000000000u / CLOCKS_PER_SEC); }
@@ -332,6 +361,21 @@ static void split_programs(const R_LightSet *set) {
         }
 }
 
+/** Draws a world of half the size and the pass that lays it over the picture, outside of play. */
+static void world_frame(void) {
+    static const float black[4] = {0, 0, 0, 1};
+    R_CommandList list = {0};
+    R_Begin(&list, black);
+    list.world_width = WIDTH / 2;
+    list.world_height = HEIGHT / 2;
+    const R_Pass world = quad_pass(FLOOR, nullptr, R_ALPHA_COMPARE_NONE);
+    R_Pass laid = quad_pass(BAR, nullptr, R_ALPHA_COMPARE_NONE);
+    laid.composite = true;
+    Test_Check(R_SubmitPass(&list, &world) && R_SubmitPass(&list, &laid), "the passes of the world are valid");
+    Test_Check(Sys_Render(&list) && Sys_Present(), "the world is drawn and shown");
+    R_Free(&list);
+}
+
 int main(void) {
     const Sys_Config config = {.application_id = "rage-device-budget-test", .window_title = "device budget",
                                .width = WIDTH, .height = HEIGHT, .offscreen = true};
@@ -433,7 +477,9 @@ int main(void) {
     dropped = 0;
     Sys_FreeCapture(draw_frame(&lights, R_ALPHA_COMPARE_NONE));
     in_budget();
+    world_frame();
     Sys_Shutdown();
+    timed_passes();
     motech_frame_meter_destroy(meter);
     return EXIT_SUCCESS;
 }

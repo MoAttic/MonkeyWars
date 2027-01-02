@@ -153,6 +153,8 @@ function(rage_define_slices sdl_target)
     set(gpu_shows motech_gpu motech_crt motech_oled_care)
     if(RAGE_GPU STREQUAL "sdl")
         list(APPEND gpu_shows motech_sdl3_gpu)
+    elseif(RAGE_GPU MATCHES "^gles")
+        list(APPEND gpu_shows rage_gl_passes)
     endif()
     rage_slice_library(rw_renderer
         GLOB code/renderer/*.c code/sys/sys_video*.c ${gpu_backend}

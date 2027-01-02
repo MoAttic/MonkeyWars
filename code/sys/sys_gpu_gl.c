@@ -9,6 +9,7 @@
 #include "sys_local.h"
 #include "sys_noise_seed.h"
 #include "motech/profiler.h"
+#include "motech/status.h"
 
 #include <GLES2/gl2.h>
 #include <stdatomic.h>
@@ -73,6 +74,67 @@ static void leave(bool taken) {
     if (taken)
         (void)context_current(false);
 }
+
+#if MOTECH_PROFILE
+
+/* The frames whose GPU times may still be on their way, and the passes of one frame: the shadows, and for each view of a split
+ * screen a scene depth, a picture and a resolve, with room to spare. */
+enum { PASS_FRAMES = 8, PASS_MOST = 64 };
+
+static MoTechGlPasses *passes;
+
+MoTechGlPasses *Sys_GlPasses(void) { return passes; }
+
+/**
+ * Finds a function of the driver for the timer.
+ *
+ * @param self Unused.
+ * @param name Its name.
+ * @return The function, or NULL.
+ */
+static MoTechGlPassesFn find_function(void *self, const char *name) {
+    (void)self;
+    return (MoTechGlPassesFn)SDL_GL_GetProcAddress(name);
+}
+
+/** Makes the timer of the GPU passes. A context without one draws the same and says so. */
+static void open_passes(void) {
+    const MoTechGlPassesConfig config = {.table = MOTECH_TABLE_HEADER(MoTechGlPassesConfig),
+                                         .load = find_function,
+                                         .frames = PASS_FRAMES,
+                                         .passes = PASS_MOST,
+                                         .embedded = true};
+    const int status = motech_gl_passes_create(&config, &passes);
+    if (status != MOTECH_OK)
+        Com_Note("video: no GPU times of the passes: %s", motech_status_name(status));
+}
+
+/** Begins the passes of a frame and hands the times that have arrived to the profiler. Says when frames begin to lose times. */
+static void begin_passes(void) {
+    static int before = MOTECH_OK;
+    const int status = motech_gl_passes_frame(passes);
+    if (status != MOTECH_OK && status != before)
+        Com_Note("video: frames lose GPU times of their passes: %s", motech_status_name(status));
+    before = status;
+}
+
+/** Hands the last times to the profiler and deletes the timer. */
+static void close_passes(void) {
+    glFinish(); /* or the last frames are not there yet */
+    const int status = motech_gl_passes_collect(passes);
+    if (status != MOTECH_OK)
+        Com_Note("video: the last frames lost GPU times of their passes: %s", motech_status_name(status));
+    motech_gl_passes_destroy(passes);
+    passes = NULL;
+}
+
+#else
+
+static inline void open_passes(void) {}
+static inline void begin_passes(void) {}
+static inline void close_passes(void) {}
+
+#endif
 
 bool Sys_GlFail(const char *stage) {
     char named[200];
@@ -365,6 +427,7 @@ static bool gl_open(SDL_Window *win, bool headless, char *error, size_t size) {
              (const char *)glGetString(GL_VERSION));
     if (!sys_gl_version.open())
         return false;
+    open_passes();
     return glGetError() == GL_NO_ERROR || Sys_GlFail("open the OpenGL ES device");
 }
 
@@ -372,6 +435,7 @@ static bool gl_open(SDL_Window *win, bool headless, char *error, size_t size) {
 static void gl_close(void) {
     bool taken = false;
     if (context && enter(&taken)) {
+        close_passes();
         drop_set(held.textures.set, held.textures.count, NULL, 0);
         glDeleteTextures(1, &held.textures.white.name);
         sys_gl_version.close();
@@ -465,6 +529,7 @@ static bool gl_draw(const R_CommandList *commands) {
                                     .world_width = commands->world_width,
                                     .world_height = commands->world_height,
                                     .clock_passed = commands->clock_passed};
+    begin_passes();
     MOTECH_PROFILE_BEGIN(draw_zone, "Frame Draw", MOTECH_PROFILE_TAG_RENDER, MOTECH_PROFILE_CPU);
     bool ok = held.has_target ? sys_gl_version.draw(&shown, &picture, &held.textures) : Sys_VideoFail("draw without a render target");
     MOTECH_PROFILE_END(draw_zone);

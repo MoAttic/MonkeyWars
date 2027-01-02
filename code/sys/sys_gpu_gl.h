@@ -8,6 +8,9 @@
  *
  * The GL context is current on one thread at a time. bind_thread and unbind_thread hand it over (r_smp), and a call made on a
  * thread that holds nothing takes the context for the length of the call and gives it back.
+ *
+ * A profile build times the GPU passes of a frame. This layer owns the timer, and a version names its passes on Sys_GlPasses with
+ * MOTECH_GL_PASS_BEGIN and MOTECH_GL_PASS_END.
  */
 #ifndef SYS_GPU_GL_H
 #define SYS_GPU_GL_H
@@ -20,6 +23,7 @@
 #include "renderer/r_public.h"
 #include "sys_gpu.h"
 #include "sys_gpu_material.h"
+#include "motech_profiler_gl.h"
 
 /** One texture of the set. */
 typedef struct SysGlTexture {
@@ -95,6 +99,14 @@ typedef struct SysGlStage {
  * @return True when swapped. False has said why.
  */
 [[nodiscard]] bool Sys_GlSwap(void);
+
+#if MOTECH_PROFILE
+/**
+ * Gives the timer of the GPU passes, which only a mark of a pass reads.
+ * @return The timer, or NULL for a context without one.
+ */
+[[nodiscard]] MoTechGlPasses *Sys_GlPasses(void);
+#endif
 
 /** The version this program is built with, which the version's file defines. */
 extern const SysGlVersion sys_gl_version;

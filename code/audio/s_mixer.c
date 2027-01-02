@@ -388,7 +388,9 @@ static bool voices_make(S_Mixer *m, size_t voices)
     m->tails = calloc(voices, sizeof *m->tails);
     m->claims = calloc(voices, sizeof *m->claims);
     m->ranks = calloc(voices, sizeof *m->ranks);
-    const bool made = m->slot_id && m->voices && m->tails && m->claims && m->ranks;
+    const bool heard = m->slot_id && m->voices && m->tails;
+    const bool ranked = m->claims && m->ranks;
+    const bool made = heard && ranked;
     if (!made)
         voices_free(m);
     return made;
@@ -401,6 +403,17 @@ static size_t ring_size(size_t voices)
     return wanted > S_COMMAND_RING_DEFAULT ? wanted : S_COMMAND_RING_DEFAULT;
 }
 
+/** Tells whether a mixer can be made: a rate in range, every volume and a voice count the ring can grow with. */
+static bool create_valid(uint32_t sample_rate, const S_MixerVolumes *volumes, size_t voices)
+{
+    const bool rated = sample_rate >= MIN_RATE && sample_rate <= MAX_RATE;
+    const bool sized = voices > 0 && voices <= INT_MAX / RING_PER_VOICE;
+    if (!rated || !sized || !volumes)
+        return false;
+    const bool effects = volumes->sfx && volumes->voice;
+    return volumes->master && volumes->music && effects;
+}
+
 /**
  * Creates a mixer.
  *
@@ -410,11 +423,7 @@ static size_t ring_size(size_t voices)
  */
 S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes, size_t voices)
 {
-    const bool sized = voices > 0 && voices <= INT_MAX / RING_PER_VOICE;
-    if (sample_rate < MIN_RATE || sample_rate > MAX_RATE || !volumes || !sized)
-        return nullptr;
-    const bool effects = volumes->sfx && volumes->voice;
-    if (!volumes->master || !volumes->music || !effects)
+    if (!create_valid(sample_rate, volumes, voices))
         return nullptr;
     S_Mixer *m = calloc(1, sizeof *m);
     if (!m)

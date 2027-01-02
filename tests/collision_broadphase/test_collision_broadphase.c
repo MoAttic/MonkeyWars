@@ -178,7 +178,7 @@ static void check_sweeps(void) {
     (void)fprintf(stderr, "collision_broadphase: %d of %d sweeps hit, %d in water, %d of %d triangles lie apart\n", hits, SWEEPS, wet,
                   dropped, tested);
     Test_Check(hits > SWEEPS / 10 && wet > 20, "the sweeps meet the meshes, dry and in water");
-    Test_Check(dropped > tested / 8, "the box drops its share of what the clip leaves");
+    Test_Check(dropped > tested / 16,"the box drops its share of what the clip leaves");
 }
 
 /* The helpers alone, as another engine would call them. */

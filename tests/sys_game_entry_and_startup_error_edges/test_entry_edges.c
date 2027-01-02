@@ -334,7 +334,7 @@ EDGE_STUB(int, SysLive_Reconcile, SysLive *seam) {
 
 typedef struct Program {
     int argc;
-    const char *argv[10];
+    const char *argv[20];
 } Program;
 
 static int program(void *context) {

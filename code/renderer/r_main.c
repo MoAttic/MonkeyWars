@@ -634,11 +634,14 @@ void R_LightShadeVertex(const R_LightState *light, const float normal[3], float 
     }
 }
 
-/* True for a sound texture table that every material of the mesh names a texture of. The table can change while the rest of a
- * pass stays. */
-static bool mesh_textures_ok(const R_Mesh *mesh) {
+/* True for a sound texture table that every material of a checked pass names a texture of. The table can change while the rest
+ * of the pass stays, and only a shorter one than the materials were checked against can lack a texture. */
+static bool pass_textures_ok(const R_Pass *pass) {
+    const R_Mesh *mesh = &pass->mesh;
     if (!mesh_table_ok(mesh))
         return false;
+    if (pass->checked_textures && mesh->texture_count >= pass->checked_textures)
+        return true;
     for (size_t i = 0; i < mesh->material_count; ++i)
         if (!material_textures_ok(mesh, &mesh->materials[i]))
             return false;
@@ -744,13 +747,20 @@ static bool pass_rig_ok(const R_Pass *pass, const R_LightSet *set) {
     return set->linear && set->bake_light < pass->mesh.texture_count && set->bake_visibility < pass->mesh.texture_count;
 }
 
+/* The light set of a lit pass. The lit passes of a frame name one set, so it is checked beside the first of them and not again. */
+static bool pass_set_ok(const R_Pass *pass, const R_Pass *last) {
+    if (last && last->lit && last->lights == pass->lights)
+        return true;
+    return light_counts_ok(pass->lights) && light_values_ok(pass->lights);
+}
+
 /* The light set of a lit pass and the normals it reads. */
-static bool pass_lit_ok(const R_Pass *pass, R_Checked known) {
+static bool pass_lit_ok(const R_Pass *pass, R_Checked known, const R_Pass *last) {
     const R_LightSet *set = pass->lights;
     const bool normals = pass->mesh.normals || pass->mesh.world_mesh;
     if (!set || !pass->has_mesh || !normals)
         return false;
-    if (!finite_array(pass->model, 16) || !light_counts_ok(set) || !light_values_ok(set))
+    if (!finite_array(pass->model, 16) || !pass_set_ok(pass, last))
         return false;
     if (!pass_rig_ok(pass, set) || !own_shadow_ok(pass, set) || !outline_ok(pass, set))
         return false;
@@ -775,7 +785,7 @@ static bool pass_mesh_ok(const R_Pass *pass, R_Checked known) {
     if (pass->mesh.world_mesh && !kept_pass_ok(pass))
         return false;
     if (known == R_CHECKED_ALL)
-        return mesh_textures_ok(&pass->mesh);
+        return pass_textures_ok(pass);
     if (!mesh_shape_ok(&pass->mesh))
         return false;
     if (known == R_CHECKED_NONE && !mesh_values_ok(&pass->mesh))
@@ -795,7 +805,7 @@ static bool pass_ok(const R_Pass *pass, R_Checked known, const R_Pass *last) {
     for (size_t i = 0; known != R_CHECKED_ALL && i < pass->draw_state_count; ++i)
         if (!R_ValidateDrawState(&pass->draw_states[i]))
             return false;
-    if (pass->lit && !pass_lit_ok(pass, known))
+    if (pass->lit && !pass_lit_ok(pass, known, last))
         return false;
     return !pass->has_mesh || pass_mesh_ok(pass, known);
 }
@@ -809,6 +819,13 @@ static bool pass_open_ok(const R_Pass *pass, const R_Pass *last) {
     return pass->checked <= R_CHECKED_ALL && pass_ok(pass, (R_Checked)pass->checked, last);
 }
 
+/* Marks a pass whose every part was checked, against the texture table it holds now. */
+static void checked_mark(R_Pass *pass) {
+    const size_t textures = pass->has_mesh ? pass->mesh.texture_count : 0;
+    pass->checked = R_CHECKED_ALL;
+    pass->checked_textures = textures <= UINT32_MAX ? (uint32_t)textures : 0;
+}
+
 bool R_CheckPass(R_Pass *pass, bool table_known, const R_Pass *last) {
     if (!pass)
         return false;
@@ -820,7 +837,7 @@ bool R_CheckPass(R_Pass *pass, bool table_known, const R_Pass *last) {
     known_textures = NULL;
     known_texture_count = 0;
     if (ok)
-        pass->checked = R_CHECKED_ALL;
+        checked_mark(pass);
     return ok;
 }
 
@@ -1057,7 +1074,7 @@ static bool join_pass(R_CommandList *list, const R_Pass *next) {
     }
     joined_append(slot, last, next);
     joined_point(last, slot);
-    last->checked = R_CHECKED_ALL; /* its arrays are the list's own copies of checked ones */
+    checked_mark(last); /* its arrays are the list's own copies of checked ones, and both passes name one table */
     return true;
 }
 

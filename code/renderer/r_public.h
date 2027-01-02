@@ -365,6 +365,9 @@ typedef struct R_Pass {
     /* The lights that this body fired itself, of which it takes R_SHOT_SELF_SHARE: bit n for the light n after the rig_count and
      * room_count lights of the set. Only a lit pass may set it. */
     uint32_t own_shots;
+    /* How many textures the table held when the materials were checked against it, or 0. Set beside R_CHECKED_ALL. A name that
+     * was inside a table is inside every longer one. */
+    uint32_t checked_textures;
     /* How far the eye turned to the right and up since the frame before, in radians, by what turns it in ticks alone. A picture
      * between two frames looks that much of the way. Zero for a pass of something held to the camera. */
     float turn[2];
@@ -491,7 +494,8 @@ void R_LightShadeVertex(const R_LightState *light, const float normal[3], float 
 bool R_ValidatePass(const R_Pass *pass);
 /* Validates what the pass's checked mark leaves open and marks it R_CHECKED_ALL. table_known says that the caller validated
  * the texture table of the pass's mesh before, so no pass of a frame walks it but the first. last is a pass that this marked
- * before, whose view, fog and light are not checked again where the pass holds the same bytes, or NULL. */
+ * before, whose view, fog and light are not checked again where the pass holds the same bytes, nor the light set that both
+ * name, or NULL. */
 bool R_CheckPass(R_Pass *pass, bool table_known, const R_Pass *last);
 bool R_ValidateMesh(const R_Mesh *mesh);
 /* The kept meshes. Create, recolour and destroy run while no device draws (R_SmpDrain). An id is never 0 and never

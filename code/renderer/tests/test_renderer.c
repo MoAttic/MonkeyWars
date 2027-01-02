@@ -219,6 +219,39 @@ int main(void) {
     beside.step[1] = INFINITY;
     Test_Check(!R_CheckPass(&beside, false, &sound), "a step is always checked");
 
+    /* The names of the materials are read again only for a table shorter than the one they were checked against. */
+    R_Pass marked = pass0;
+    Test_Check(R_CheckPass(&marked, false, NULL) && marked.checked_textures == marked.mesh.texture_count,
+               "a mark holds the length of its table");
+    R_Material named = pass0.mesh.materials[0];
+    marked.mesh.materials = &named;
+    marked.mesh.material_count = 1;
+    named.texture_index = (uint32_t)marked.mesh.texture_count;
+    Test_Check(R_CheckPass(&marked, false, NULL), "the names of a checked pass are not read again");
+    marked.checked_textures = (uint32_t)marked.mesh.texture_count + 1u;
+    Test_Check(!R_CheckPass(&marked, false, NULL), "a shorter table has every name read again");
+
+    /* The light set that the pass before names is not read again, and another one is. */
+    static const float up[3][3] = {{0.0f, 1.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 1.0f, 0.0f}};
+    R_LightSet lights = {0}, others = {.exposure = NAN};
+    R_Pass lit = pass0;
+    lit.lit = true;
+    lit.lights = &lights;
+    lit.mesh.normals = up;
+    for (int i = 0; i < 4; ++i)
+        lit.model[i * 5] = 1.0f;
+    Test_Check(lit.mesh.vertex_count == 3 && R_CheckPass(&lit, false, NULL), "a lit pass is marked");
+    R_Pass beside_lit = lit;
+    lights.exposure = NAN;
+    Test_Check(R_CheckPass(&beside_lit, false, &lit), "the set of the pass before is known");
+    Test_Check(!R_CheckPass(&beside_lit, false, NULL), "a set is read beside no pass");
+    R_Pass unlit = pass0;
+    unlit.lights = &lights;
+    Test_Check(!R_CheckPass(&beside_lit, false, &unlit), "a pass that is not lit vouches for no set");
+    lights.exposure = 0.0f;
+    beside_lit.lights = &others;
+    Test_Check(!R_CheckPass(&beside_lit, false, &lit), "another set is read");
+
     /* Viewport and scissor over every surface size of the matrix. */
     for (size_t i = 0; i < TEST_MATRIX_SIZE_COUNT; ++i) {
         const uint32_t w = test_matrix_sizes[i].width, h = test_matrix_sizes[i].height;

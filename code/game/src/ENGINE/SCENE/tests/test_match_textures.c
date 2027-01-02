@@ -236,6 +236,14 @@ int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
 }
 
 /**
+ * The font cache of the test is never cleared.
+ * @return 0.
+ */
+unsigned R_FontGeneration(void) {
+    return 0;
+}
+
+/**
  * Takes a glyph over, once.
  * @param language The text language.
  * @param code The character.

@@ -14,7 +14,7 @@ enum { PLACES = 4096, LONG_TEXT = 4000 };
 
 static void digest_layout(Det_Digest *d, int language, const char *text, float scale_x,
                           float scale_y, int expected, size_t expected_count) {
-    static R_FontPlace places[PLACES];
+    static MoTechGlyphPlace places[PLACES];
     memset(places, Det_Poison(), sizeof places);
     size_t count = 0;
     const int status =
@@ -129,7 +129,7 @@ void Det_FontScenario(Det_Digest *d, int variant) {
         long_text[LONG_TEXT] = '\0';
         digest_layout(d, 0, long_text, 0.7f, 0.7f, MOTECH_OK, LONG_TEXT);
         size_t count = 0;
-        R_FontPlace one;
+        MoTechGlyphPlace one;
         Test_Check(R_FontLayout(0, "12", 0.0f, 0.0f, 1.0f, &one, 1, &count) == MOTECH_ERR_INVALID,
                    "too small a capacity is refused");
         Test_Check(R_FontLayout(0, long_text, 0.0f, 0.0f, 1.0f, NULL, 0, &count) == MOTECH_OK &&

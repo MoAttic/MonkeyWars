@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "motech/glyph_cache.h"
 #include "motech/status.h"
 
 #ifdef __cplusplus
@@ -22,13 +23,8 @@ extern "C" {
 typedef struct {
     int width, height;
     const uint8_t *texels; /* width * height / 2 rounded up bytes, valid until R_FontClear */
+    uint32_t number;       /* the glyphs kept before it */
 } R_FontGlyph;
-
-/** One glyph of a laid out line: its code and its exact rectangle in view pixels. */
-typedef struct {
-    unsigned code;
-    float x, y, w, h;
-} R_FontPlace;
 
 /**
  * Keeps a copy of the glyph the game drew for a character code under a language. The first copy of a key stays. Any
@@ -83,6 +79,12 @@ size_t R_FontCount(void);
 void R_FontClear(void);
 
 /**
+ * Counts the calls of R_FontClear. What was read from the cache stays true while this number stays.
+ * @return Their number.
+ */
+unsigned R_FontGeneration(void);
+
+/**
  * Sets the language the HUD text draws under. Any thread may call it.
  * @param language The game's text language.
  */
@@ -97,7 +99,8 @@ int R_FontLanguage(void);
 /**
  * Lays out one line of UTF-8 text with fractional advances. Each glyph is placed at the pen, the pen then moves by the
  * glyph cell width times scale as a float, and nothing is rounded. A space has no glyph and moves the pen by half the
- * cell of the digit zero. A character the game never drew is refused and nothing is written.
+ * cell of the digit zero. A character the game never drew is refused and no count is written. A text drawn before is not read
+ * again (motech/glyph_cache.h), at any place and scale.
  * @param language The game's text language.
  * @param utf8 Null-terminated UTF-8 text, a single line.
  * @param x Left pen origin in view pixels.
@@ -106,10 +109,10 @@ int R_FontLanguage(void);
  * @param out Receives one place per drawn glyph, may be NULL to count only.
  * @param capacity Places the out array holds.
  * @param count Receives the number of places the line needs.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for bad arguments, bad UTF-8 or too small a capacity, or MOTECH_ERR_NOT_FOUND
- *         for a glyph the game never drew.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for bad arguments, bad UTF-8 or too small a capacity, MOTECH_ERR_NOT_FOUND
+ *         for a glyph the game never drew, or MOTECH_ERR_NOMEM.
  */
-int R_FontLayout(int language, const char *utf8, float x, float y, float scale, R_FontPlace *out, size_t capacity,
+int R_FontLayout(int language, const char *utf8, float x, float y, float scale, MoTechGlyphPlace *out, size_t capacity,
                  size_t *count);
 
 /**
@@ -123,9 +126,9 @@ int R_FontLayout(int language, const char *utf8, float x, float y, float scale, 
  * @param out Receives one place per drawn glyph, may be NULL to count only.
  * @param capacity Places the out array holds.
  * @param count Receives the number of places the line needs.
- * @return MOTECH_OK, MOTECH_ERR_INVALID or MOTECH_ERR_NOT_FOUND.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID, MOTECH_ERR_NOT_FOUND or MOTECH_ERR_NOMEM.
  */
-int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale_x, float scale_y, R_FontPlace *out,
+int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale_x, float scale_y, MoTechGlyphPlace *out,
                    size_t capacity, size_t *count);
 
 #ifdef __cplusplus

@@ -803,6 +803,15 @@ int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
 }
 
 /**
+ * Tells that the glyphs were never cleared.
+ *
+ * @return 0.
+ */
+unsigned R_FontGeneration(void) {
+    return 0;
+}
+
+/**
  * Takes the language of the next text.
  *
  * @param language Not read.
@@ -834,7 +843,7 @@ int R_FontLanguage(void) {
  * @param count Receives 0.
  * @return MOTECH_OK.
  */
-int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale_x, float scale_y, R_FontPlace *out,
+int R_FontLayoutXY(int language, const char *utf8, float x, float y, float scale_x, float scale_y, MoTechGlyphPlace *out,
                    size_t capacity, size_t *count) {
     (void)language;
     (void)utf8;

@@ -69,7 +69,7 @@ int R_HudEnd(void) { return MOTECH_OK; }
 
 /** Records where a line lands in its view, measured by the layout the renderer draws it with. */
 int R_HudTextXY(const char *utf8, float x, float y, float scale_x, float scale_y, const uint8_t rgba[4]) {
-    static R_FontPlace places[512];
+    static MoTechGlyphPlace places[512];
     size_t count = 0;
     (void)rgba;
     Test_Check(s_line_count < 2, "a line is drawn with one shadow at most");

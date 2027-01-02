@@ -90,6 +90,7 @@ typedef struct UI_Font {
     UI_FontMetrics metrics;
     uint32_t cell_w;
     uint32_t cell_h;
+    uint32_t accents; /* the accented capitals it has, one bit for each slot of com_letters.h from COM_SLOT_FIRST on */
 } UI_Font;
 
 /**

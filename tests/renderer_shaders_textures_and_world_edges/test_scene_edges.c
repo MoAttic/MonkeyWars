@@ -193,7 +193,7 @@ static void font_layout_edges(void) {
     Test_Check(R_FontCount() == 999 && R_FontLookup(3, 999, NULL) && !R_FontLookup(4, 999, NULL),
                "the cache grows");
     size_t count = 0;
-    R_FontPlace places[4];
+    MoTechGlyphPlace places[4];
     const char *broken[] = {"\x80",     "\xc0\xaf", "\xed\xa0\x80", "\xf4\x90\x80\x80",
                             "\xe2\x82", "A\xff"};
     for (size_t i = 0; i < 6; ++i)

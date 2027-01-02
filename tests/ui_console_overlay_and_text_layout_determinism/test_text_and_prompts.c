@@ -169,7 +169,7 @@ static void check_hud_layout(void) {
     R_FontRememberCell(1, 'I', texels, 4, 4, 10);
     R_FontRememberCell(1, '0', texels, 4, 4, 10);
     const float unit = R_GlyphAdvance(10, 2.0f);
-    R_FontPlace places[8];
+    MoTechGlyphPlace places[8];
     size_t count = 99;
     Test_Check(R_FontLayout(0, "I M.AT", 5.0f, 7.0f, 2.0f, places, 8, &count) == MOTECH_OK &&
                    count == 5,

@@ -13,6 +13,7 @@
 #include "COMMON/LONE/HUD_REFERENCE_VIEWPORT_HEIGHT.H"
 #include "PORT/GAME_FAIL.H"
 #include "motech/status.h"
+#include "motech/text_run.h"
 #include "ONSCRN/HUD_DRAW.H"
 #include "SCENE/MATCH_TEXTURES.H"
 #include "qcommon/com_letters.h"
@@ -72,11 +73,27 @@ static bool fontHas(const void *font, uint32_t letter)
     return letter == ' ' || glyphIndex(letter, *language) != NO_GLYPH;
 }
 
-/* Starts to read one line of game text, which a null or a newline ends. */
-static Com_Letters lineLetters(const u8 *text, const s32 *language)
+/* The lines read before: as the steps that OnScreen_FitLine adds up and as the text that R_HudText draws. The game thread alone
+ * draws text. */
+static MoTechTextCache s_steps, s_shown;
+
+/* Forgets every line once the glyph tables of the cartridge changed. */
+static void linesFollowTables(void)
+{
+    static u8 seen[2][sizeof(u8[256])];
+    if (memcmp(seen[0], g_fontGlyphLookup, sizeof seen[0]) == 0 && memcmp(seen[1], g_fontAlternateGlyphLookup, sizeof seen[1]) == 0)
+        return;
+    memcpy(seen[0], g_fontGlyphLookup, sizeof seen[0]);
+    memcpy(seen[1], g_fontAlternateGlyphLookup, sizeof seen[1]);
+    motech_text_cache_clear(&s_steps);
+    motech_text_cache_clear(&s_shown);
+}
+
+/* Names one line of game text, which a null or a newline ends, with what else its run depends on. */
+static MoTechTextKey lineKey(const u8 *text, uint64_t tag)
 {
     const char *const line = text ? (const char *)text : "";
-    return Com_LettersOf(line, strcspn(line, "\n"), fontHas, language);
+    return (MoTechTextKey){.tag = tag, .text = line, .size = strcspn(line, "\n")};
 }
 
 static TextStep glyphStep(uint32_t letter, uint32_t next, s32 language)
@@ -111,21 +128,39 @@ void OnScreen_RegisterTextGlyphs(s32 language)
     Cache_UnlockResource(0, font);
 }
 
+/* Reads a line into the TextStep of each letter. The context is the language. */
+static int stepsMake(void *context, MoTechTextRun *steps, const MoTechTextKey *line)
+{
+    const s32 language = *(const s32 *)context;
+    Com_Letters letters = Com_LettersOf(line->text, line->size, fontHas, context);
+    uint32_t letter = 0, next = 0;
+    for (bool more = Com_LettersTake(&letters, &letter); more; letter = next) {
+        more = Com_LettersTake(&letters, &next);
+        const TextStep step = glyphStep(letter, more ? next : 0, language);
+        const int status = motech_text_run_push(steps, &step, sizeof step);
+        if (status != MOTECH_OK)
+            return status;
+    }
+    return MOTECH_OK;
+}
+
 /* Icons keep their viewport scale when the rest of a line shrinks to fit. */
 f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale)
 {
     f32 cells = 0, icons = 0;
     if (!validFont(language) || limit <= 0)
         return 0;
-    Com_Letters letters = lineLetters(text, &language);
-    uint32_t letter = 0, next = 0;
-    for (bool more = Com_LettersTake(&letters, &letter); more; letter = next) {
-        more = Com_LettersTake(&letters, &next);
-        const TextStep step = glyphStep(letter, more ? next : 0, language);
-        if (step.icon)
-            icons += step.advance * ((f32)g_hudReferenceViewportWidth * HUD_PER_REF_W);
+    linesFollowTables();
+    const MoTechTextKey key = lineKey(text, (uint32_t)language);
+    const MoTechTextRun *const line = motech_text_cache_read(&s_steps, &key, stepsMake, &language);
+    if (line->status != MOTECH_OK)
+        return 0; /* with no memory for its steps a line has no room either */
+    const TextStep *const steps = line->items;
+    for (size_t i = 0; i < line->count; ++i) {
+        if (steps[i].icon)
+            icons += steps[i].advance * ((f32)g_hudReferenceViewportWidth * HUD_PER_REF_W);
         else
-            cells += step.advance;
+            cells += steps[i].advance;
     }
     if (cells > 0 && cells * *scale + icons > limit) {
         if (icons >= limit)
@@ -133,6 +168,31 @@ f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale)
         *scale = (limit - icons) / cells;
     }
     return icons + cells * *scale;
+}
+
+/* The font of a line that is read to be drawn. */
+typedef struct {
+    CacheResourceNode *font;
+    s32 language;
+} LineFont;
+
+/* Reads a line into the UTF-8 text that R_HudText draws, with its end mark, and hands the glyphs it needs to the font
+ * cache of the renderer. The context is a LineFont. */
+static int shownMake(void *context, MoTechTextRun *shown, const MoTechTextKey *line)
+{
+    const LineFont *const use = context;
+    Com_Letters letters = Com_LettersOf(line->text, line->size, fontHas, &use->language);
+    for (uint32_t letter = 0; Com_LettersTake(&letters, &letter);) {
+        /* A font that lacks even the question mark leaves a space. */
+        const uint32_t drawn = fontHas(&use->language, letter) ? letter : ' ';
+        rememberGlyph(use->font, use->language, drawn == ' ' ? '0' : drawn);
+        char bytes[COM_UTF8_MOST];
+        const size_t length = Com_Utf8Put(drawn, bytes);
+        for (size_t i = 0; i < length; ++i)
+            if (motech_text_run_push(shown, &bytes[i], 1) != MOTECH_OK)
+                return MOTECH_ERR_NOMEM;
+    }
+    return motech_text_run_push(shown, "", 1);
 }
 
 /**
@@ -151,8 +211,6 @@ f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale)
  */
 void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 shadow, s32 alpha, s32 language)
 {
-    char line[512];
-    size_t length = 0;
     const struct {
         bool shadow;
         uint8_t alpha;
@@ -173,21 +231,16 @@ void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 height, s32 
     font = ((void *)(uintptr_t)(Scene_StartWorldEffect(&g_world, fonts[language].resource, 16, 1)));
     if (!font)
         return;
-    Com_Letters letters = lineLetters(text, &language);
-    for (uint32_t letter = 0; Com_LettersTake(&letters, &letter);) {
-        /* A font that lacks even the question mark leaves a space. */
-        const uint32_t shown = fontHas(&language, letter) ? letter : ' ';
-        rememberGlyph(font, language, shown == ' ' ? '0' : shown);
-        if (length + 3 > sizeof line)
-            G_Fatal("a line of game text is longer than %zu bytes", sizeof line - 3);
-        length += Com_Utf8Put(shown, line + length); /* no font of the game has a letter of more than two bytes */
-    }
+    /* The renderer knows the glyphs of a line read before until its font cache is cleared. */
+    LineFont use = {font, language};
+    linesFollowTables();
+    const MoTechTextKey key = lineKey(text, (uint64_t)R_FontGeneration() << 32U | (uint32_t)language);
+    const MoTechTextRun *const line = motech_text_cache_read(&s_shown, &key, shownMake, &use);
     Cache_UnlockResource(0, font);
-    line[length] = '\0';
-    if (length == 0)
+    if (line->status == MOTECH_OK && line->count == 1)
         return;
     R_FontLanguageSet(language);
-    if (Hud_TextXY(line, x, y, width, height, offset, pass.shadow, rgba) != MOTECH_OK)
+    if (line->status != MOTECH_OK || Hud_TextXY(line->items, x, y, width, height, offset, pass.shadow, rgba) != MOTECH_OK)
         G_Fatal("R_HudText failed for a line of game text in language %d", (int)language);
 }
 

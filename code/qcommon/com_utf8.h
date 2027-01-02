@@ -31,6 +31,10 @@ constexpr size_t COM_UTF8_MOST = 4;
 static inline uint32_t Com_Utf8Next(const char *bytes, size_t size, size_t *at)
 {
     const unsigned char *const text = (const unsigned char *)bytes + *at;
+    if (text[0] != '\0' && text[0] < 0x80U) { /* ASCII is whole by itself */
+        ++*at;
+        return text[0];
+    }
     const size_t length = Com_LetterLength(text[0]);
     if (length > size - *at || !motech_utf8_valid(bytes + *at, length)) {
         ++*at;

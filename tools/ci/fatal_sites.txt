@@ -335,7 +335,6 @@ code/game/src/ONSCRN/HUD_DRAW.c "the contain frame is opened with no HUD pass op
 code/game/src/ONSCRN/HUD_DRAW.c "the renderer refused a %dx%d HUD texture"
 code/game/src/ONSCRN/HUD_DRAW.c "the width of a HUD pass is asked with no pass open"
 code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c "R_HudText failed for a line of game text in language %d"
-code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c "a line of game text is longer than %zu bytes"
 code/game/src/ONSCRN/ONSCREEN_DRAWTEXTGLYPHS.c "the renderer refused glyph %d of language %d"
 code/game/src/ONSCRN/PACK_PICTURE.c "Pictures: no memory for %zu pack pictures"
 code/game/src/ONSCRN/TEXT_DRAWTILEGRID.c "no memory for a %ux%u HUD tile"

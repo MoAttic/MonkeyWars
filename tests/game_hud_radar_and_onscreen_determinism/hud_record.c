@@ -306,6 +306,13 @@ int wrap_R_FontLookup(int language, unsigned code, void *out) {
     return 0;
 }
 
+/* The wrapped lookup knows no glyph, so each draw of a line hands its glyphs over again. */
+unsigned wrap_R_FontGeneration(void) __asm__("__wrap_R_FontGeneration");
+unsigned wrap_R_FontGeneration(void) {
+    static unsigned generation;
+    return ++generation;
+}
+
 /* The font store stays real, so the split screen fit of a line lays out with the glyphs the game remembered. */
 static void remember(int language, unsigned code, const uint8_t *texels, int width, int height,
                      int cell) {

@@ -249,7 +249,7 @@ static void text_layout(void) {
 
     enum { LONG = 100000 };
     char *line = malloc(LONG + 1);
-    R_FontPlace *places = malloc((size_t)LONG * sizeof *places);
+    MoTechGlyphPlace *places = malloc((size_t)LONG * sizeof *places);
     Test_Check(line && places, "memory for a long line");
     memset(line, '7', LONG);
     line[LONG] = '\0';

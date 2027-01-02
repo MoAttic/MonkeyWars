@@ -125,7 +125,7 @@ static void check_font_text(void) {
     R_FontRemember(0, 0xE9, k_texels, 8, 2);
     R_FontRemember(0, 0x20AC, k_texels, 8, 2);
     R_FontRemember(0, 0x1F600, k_texels, 8, 2);
-    R_FontPlace places[3];
+    MoTechGlyphPlace places[3];
     Test_Check(R_FontLayout(0, k_wide_text, 1.0f, 2.0f, 2.0f, places, 3, &count) == MOTECH_OK && count == 3 &&
                    places[0].code == 0xE9 && places[1].code == 0x20AC && places[2].code == 0x1F600,
                "two, three and four byte sequences decode to their code");

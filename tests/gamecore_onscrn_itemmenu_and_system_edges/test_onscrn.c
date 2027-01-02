@@ -493,12 +493,9 @@ static void text(void) {
     g_creditsTextDrawingEnabled = 4;
     u8 line[600];
     memset(line, 'x', sizeof line);
-    line[510] = '\0';
+    line[sizeof line - 1] = '\0';
     OnScreen_DrawTextGlyphs(line, 0, 0, 1, 1, 0, 255, 4);
-    Test_Check(g_record.texts == 1 && strlen(g_record.text) == 510, "the longest line draws whole");
-    line[510] = 'x';
-    line[511] = '\0';
-    CHECK_FATAL(OnScreen_DrawTextGlyphs(line, 0, 0, 1, 1, 0, 255, 4), "a longer line is fatal");
+    Test_Check(g_record.texts == 1 && strlen(g_record.text) == sizeof line - 1, "a long line draws whole");
     Test_Reset();
     u8 high[] = "\xC3\xA9\xE4\xB8\xAD\xFF" "a\nb";
     OnScreen_DrawTextGlyphs(high, 0, 0, 1, 1, 0, -1, 4);

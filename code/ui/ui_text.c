@@ -6,8 +6,10 @@
 #include "ui_text.h"
 
 #include <math.h>
+#include <pthread.h>
 #include <string.h>
 
+#include "motech/text_run.h"
 #include "qcommon/com_letters.h"
 
 /** A line, or the part of one that is drawn. */
@@ -16,16 +18,26 @@ typedef struct Line {
     size_t size;
 } Line;
 
+/* The cells of the lines read before. The accents of a font are all of it that a cell depends on, so fonts share their lines. */
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+static MoTechTextCache g_lines;
+
 /**
- * Says whether a font has the accented capitals of the cartridges eu-x and de in the cells of the small letters: its À then starts
+ * Finds the accented capitals of the cartridges eu-x and de in the cells of the small letters. A font has them when its À starts
  * above its A. The American font has no accent there.
- * @param font the font
- * @return true when it has them
+ * @param metrics the archive record
+ * @return one bit for each slot with a picture, none for a font without them
  */
-static bool has_accents(const UI_Font *font)
+static uint32_t accents_of(const UI_FontMetrics *metrics)
 {
     static constexpr unsigned PLAIN = 'A' - UI_FONT_FIRST, GRAVE = 'f' - UI_FONT_FIRST;
-    return font->metrics.widths[GRAVE] > 0 && font->metrics.baselines[GRAVE] < font->metrics.baselines[PLAIN];
+    if (metrics->widths[GRAVE] <= 0 || metrics->baselines[GRAVE] >= metrics->baselines[PLAIN])
+        return 0;
+    uint32_t accents = 0;
+    for (unsigned slot = COM_SLOT_FIRST; slot <= COM_SLOT_U_GRAVE; slot++)
+        if (metrics->widths[slot - UI_FONT_FIRST] > 0)
+            accents |= 1U << (slot - COM_SLOT_FIRST);
+    return accents;
 }
 
 /**
@@ -41,10 +53,8 @@ static unsigned cell_of(const UI_Font *font, uint32_t letter)
     if (letter < UI_FONT_FIRST + UI_FONT_COUNT)
         return letter < UI_FONT_FIRST ? UI_FONT_COUNT : letter - UI_FONT_FIRST;
     const unsigned slot = letter == COM_U_GRAVE ? COM_SLOT_U_GRAVE : Com_SlotOf(letter);
-    const bool accented = slot != 0 && font && has_accents(font);
-    if (!accented || font->metrics.widths[slot - UI_FONT_FIRST] <= 0)
-        return UI_FONT_COUNT;
-    return slot - UI_FONT_FIRST;
+    const bool accented = slot != 0 && font && (font->accents >> (slot - COM_SLOT_FIRST) & 1U);
+    return accented ? slot - UI_FONT_FIRST : UI_FONT_COUNT;
 }
 
 bool UI_FontHas(const void *font, uint32_t letter)
@@ -52,22 +62,63 @@ bool UI_FontHas(const void *font, uint32_t letter)
     return cell_of(font, letter) != UI_FONT_COUNT;
 }
 
+/** The cell of a space, which draws nothing. */
+constexpr uint8_t BLANK_CELL = ' ' - UI_FONT_FIRST;
+
+/**
+ * Reads a line into the cell of each letter, one byte each (MoTechTextMakeFn).
+ * @param context the font
+ * @param cells receives the cells
+ * @param line the line
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM
+ */
+static int cells_make(void *context, MoTechTextRun *cells, const MoTechTextKey *line)
+{
+    static_assert(UI_FONT_COUNT <= UINT8_MAX, "a cell fits a byte");
+    const UI_Font *const font = context;
+    Com_Letters letters = Com_LettersOf(line->text, line->size, UI_FontHas, font);
+    for (uint32_t letter = 0; Com_LettersTake(&letters, &letter);) {
+        const uint8_t cell = (uint8_t)cell_of(font, letter);
+        if (motech_text_run_push(cells, &cell, sizeof cell) != MOTECH_OK)
+            return MOTECH_ERR_NOMEM;
+    }
+    return MOTECH_OK;
+}
+
+/**
+ * Gives the cells of a line. The caller holds g_lock until it is done with them.
+ * @param font the font
+ * @param line the line
+ * @return the run, whose items are one byte a letter
+ */
+static const MoTechTextRun *cells_of(const UI_Font *font, Line line)
+{
+    const MoTechTextKey key = {.tag = font->accents, .text = line.bytes, .size = line.size};
+    return motech_text_cache_read(&g_lines, &key, cells_make, (void *)(uintptr_t)font);
+}
+
 /**
  * Sums a line in archive pixels by the archive rule: the signed glyph widths plus the letter spacing once between each
  * pair of glyphs, no pair kerning. A negative spacing can sum below zero: that width is zero.
  * @param font the font
  * @param line the line
- * @return the width, never negative
+ * @param width receives the width, never negative
+ * @return MOTECH_OK or MOTECH_ERR_NOMEM
  */
-static float archive_width(const UI_Font *font, Line line)
+static int archive_width(const UI_Font *font, Line line, float *width)
 {
-    int64_t total = 0, count = 0;
-    Com_Letters letters = Com_LettersOf(line.bytes, line.size, UI_FontHas, font);
-    for (uint32_t letter = 0; Com_LettersTake(&letters, &letter); count++)
-        total += font->metrics.widths[cell_of(font, letter)];
-    if (count > 1)
-        total += (int64_t)font->metrics.letter_spacing * (count - 1);
-    return total > 0 ? (float)total : 0.0f;
+    int64_t total = 0;
+    pthread_mutex_lock(&g_lock);
+    const MoTechTextRun *const run = cells_of(font, line);
+    const uint8_t *const cells = run->items;
+    for (size_t i = 0; i < run->count; i++)
+        total += font->metrics.widths[cells[i]];
+    if (run->count > 1)
+        total += (int64_t)font->metrics.letter_spacing * (int64_t)(run->count - 1);
+    const int status = run->status;
+    pthread_mutex_unlock(&g_lock);
+    *width = total > 0 ? (float)total : 0.0f;
+    return status;
 }
 
 /**
@@ -163,7 +214,7 @@ int UI_FontInit(UI_Font *font, const MoTechImage *const banks[], const UI_FontMe
         if (metrics->widths[i] > (int)cell_w)
             return MOTECH_ERR_FORMAT;
     /* Built aside: the banks and the metrics may be the font's own, bound again. */
-    UI_Font bound = {.metrics = *metrics, .cell_w = cell_w, .cell_h = cell_h};
+    UI_Font bound = {.metrics = *metrics, .cell_w = cell_w, .cell_h = cell_h, .accents = accents_of(metrics)};
     for (int16_t b = 0; b < metrics->bank_count; b++)
         bound.banks[b] = banks[b];
     *font = bound;
@@ -183,7 +234,10 @@ float UI_TextMeasure(const UI_Font *font, const char *line, float glyph_h)
     const bool sized = glyph_h > 0.0f && isfinite(glyph_h);
     if (!bound || !line || !sized)
         return -1.0f;
-    return archive_width(font, (Line){line, strlen(line)}) * glyph_h / (float)font->metrics.line_height;
+    float width;
+    if (archive_width(font, (Line){line, strlen(line)}, &width) != MOTECH_OK)
+        return -1.0f;
+    return width * glyph_h / (float)font->metrics.line_height;
 }
 
 /**
@@ -248,7 +302,10 @@ static int line_layout(const UI_Font *font, Line line, UI_TextBox box, UI_TextAl
     const float box_w = box.x1 - box.x0, box_h = box.y1 - box.y0;
     if (!box_usable(box, box_w, box_h))
         return MOTECH_ERR_INVALID;
-    const float archive = archive_width(font, line);
+    float archive;
+    const int summed = archive_width(font, line, &archive);
+    if (summed != MOTECH_OK)
+        return summed;
     const float lh = (float)font->metrics.line_height;
     const float s = box_h / lh;
     const float used = archive * s;
@@ -339,11 +396,17 @@ int UI_TextInkShift(const UI_Font *font, const char *line, UI_FontStyle style, f
         return MOTECH_ERR_INVALID;
     const MoTechImage *atlas = font->banks[bank_of(font, style)];
     const Line whole = {line, strlen(line)};
+    float archive;
+    const int summed = archive_width(font, whole, &archive);
+    if (summed != MOTECH_OK)
+        return summed;
     float pen = 0.0f, first = INFINITY, last = -INFINITY;
-    Com_Letters letters = Com_LettersOf(whole.bytes, whole.size, UI_FontHas, font);
-    for (uint32_t letter = 0; Com_LettersTake(&letters, &letter);) {
-        const unsigned index = cell_of(font, letter);
-        const int wide = letter == ' ' ? 0 : font->metrics.widths[index];
+    pthread_mutex_lock(&g_lock);
+    const MoTechTextRun *const run = cells_of(font, whole);
+    const uint8_t *const cells = run->items;
+    for (size_t i = 0; i < run->count; i++) {
+        const unsigned index = cells[i];
+        const int wide = index == BLANK_CELL ? 0 : font->metrics.widths[index];
         for (int column = 0; column < wide; column++) {
             if (!column_inked(font, atlas, index, (unsigned)column))
                 continue;
@@ -352,14 +415,18 @@ int UI_TextInkShift(const UI_Font *font, const char *line, UI_FontStyle style, f
         }
         pen += (float)font->metrics.widths[index] + (float)font->metrics.letter_spacing;
     }
-    const float off = last > first ? archive_width(font, whole) - first - last : 0.0f;
+    const int status = run->status;
+    pthread_mutex_unlock(&g_lock);
+    if (status != MOTECH_OK)
+        return status;
+    const float off = last > first ? archive - first - last : 0.0f;
     *shift = 0.5f * off * glyph_h / (float)font->metrics.line_height;
     return MOTECH_OK;
 }
 
 /**
  * Emits the glyphs of a line from a style bank through the renderer table, one draw_quad per inked glyph. A quad shows
- * its whole cell, whose gutter keeps the filter off the next one.
+ * its whole cell, whose gutter keeps the filter off the next one. The renderer draws no text of this module in draw_quad.
  * @param font the font
  * @param renderer the renderer
  * @param line the line
@@ -380,11 +447,14 @@ static int line_emit(const UI_Font *font, const MoTechRendererApi *renderer, Lin
     if (laid != MOTECH_OK)
         return laid;
     float pen = 0.0f;
-    Com_Letters letters = Com_LettersOf(line.bytes, line.size, UI_FontHas, font);
-    for (uint32_t letter = 0; Com_LettersTake(&letters, &letter);) {
-        const unsigned index = cell_of(font, letter);
+    pthread_mutex_lock(&g_lock);
+    const MoTechTextRun *const run = cells_of(font, line);
+    const uint8_t *const cells = run->items;
+    int drawn = run->status;
+    for (size_t i = 0; drawn == MOTECH_OK && i < run->count; i++) {
+        const unsigned index = cells[i];
         const float ink = (float)font->metrics.widths[index];
-        if (letter != ' ' && ink > 0.0f) {
+        if (index != BLANK_CELL && ink > 0.0f) {
             uint32_t cell_x, cell_y;
             cell_origin(font, index, &cell_x, &cell_y);
             const float src_x = (float)cell_x, src_y = (float)cell_y;
@@ -399,13 +469,12 @@ static int line_emit(const UI_Font *font, const MoTechRendererApi *renderer, Lin
                 .image = font->banks[bank],
                 .color = color,
             };
-            const int drawn = renderer->draw_quad(renderer->self, &quad);
-            if (drawn != MOTECH_OK)
-                return drawn;
+            drawn = renderer->draw_quad(renderer->self, &quad);
         }
         pen += (float)font->metrics.widths[index] + (float)font->metrics.letter_spacing;
     }
-    return MOTECH_OK;
+    pthread_mutex_unlock(&g_lock);
+    return drawn;
 }
 
 /**

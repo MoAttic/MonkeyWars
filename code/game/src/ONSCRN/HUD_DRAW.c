@@ -31,9 +31,6 @@ enum {
     HUD_PIXEL_RGBA16 = 16
 };
 
-/** The glyphs of the longest line of game text. */
-enum { HUD_LINE_GLYPHS = 512 };
-
 static bool s_frameOpen;
 static bool s_unseen;
 /* Whether the open frame was marked as one no picture shows: it holds no 3D and the renderer refuses to finish it. */
@@ -411,13 +408,24 @@ float Hud_PanelWidth(void) {
  * @param shadow Pixels its drop shadow falls.
  * @param at Left and top edge in view pixels, updated.
  * @param scale Horizontal and vertical glyph scale in view pixels, updated.
- * @return MOTECH_OK, MOTECH_ERR_INVALID for a view with no room, or the failure of the layout.
+ * @return MOTECH_OK, MOTECH_ERR_INVALID for a view with no room, MOTECH_ERR_NOMEM, or the failure of the layout.
  */
 static int lineFit(const char *utf8, float shadow, float at[2], float scale[2]) {
-    static R_FontPlace places[HUD_LINE_GLYPHS];
+    /* Room for the longest line so far. A glyph has one byte of text or more. */
+    static MoTechGlyphPlace *places;
+    static size_t room;
+    const size_t most = strlen(utf8);
+    if (most > room) {
+        MoTechGlyphPlace *const grown = realloc(places, most * sizeof *places);
+        if (!grown) {
+            return MOTECH_ERR_NOMEM;
+        }
+        places = grown;
+        room = most;
+    }
     size_t count = 0;
     const int status = R_FontLayoutXY(R_FontLanguage(), utf8, 0.0f, 0.0f, scale[0], scale[1], places,
-                                      HUD_LINE_GLYPHS, &count);
+                                      room, &count);
     if (status != MOTECH_OK) {
         return status;
     }

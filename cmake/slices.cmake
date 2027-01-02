@@ -19,6 +19,7 @@ set(RAGE_MOTECH_CORE_LIBS
     motech_prompt
     motech_interp
     motech_viewport
+    motech_glyph_cache
     motech_net
     motech_participant
     motech_sim

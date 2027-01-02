@@ -108,7 +108,7 @@ static void layout_checks(void) {
     static const char *const numbers[] = {"0123456789", "9876543210", "100", "5050"};
     for (size_t s = 0; s < sizeof scales / sizeof scales[0]; ++s)
         for (size_t n = 0; n < sizeof numbers / sizeof numbers[0]; ++n) {
-            R_FontPlace places[16];
+            MoTechGlyphPlace places[16];
             size_t count = 0;
             const float x = 17.37f, y = 4.11f;
             Test_Check(R_FontLayout(0, numbers[n], x, y, scales[s], places, 16, &count) == MOTECH_OK &&
@@ -121,7 +121,7 @@ static void layout_checks(void) {
             }
         }
     size_t count = 0;
-    R_FontPlace one[1];
+    MoTechGlyphPlace one[1];
     Test_Check(R_FontLayout(0, "Z", 0.0f, 0.0f, 1.0f, NULL, 0, &count) == MOTECH_ERR_NOT_FOUND,
                "a glyph the game never drew is refused");
     Test_Check(R_FontLayout(0, "\xC3\x28", 0.0f, 0.0f, 1.0f, NULL, 0, &count) == MOTECH_ERR_INVALID,
@@ -136,7 +136,7 @@ static void layout_checks(void) {
         R_FontRemember(0, (unsigned char)word[i], texels, 8, 2);
     R_FontRemember(0, 'L', texels, 8, 2);
     R_FontRemember(0, 'T', texels, 8, 2);
-    R_FontPlace places[16];
+    MoTechGlyphPlace places[16];
     const float cell = R_GlyphAdvance(8, 1.0f);
     Test_Check(R_FontLayout(0, "IO", 0.0f, 0.0f, 1.0f, places, 16, &count) == MOTECH_OK && count == 2 &&
                    fabsf(places[1].x - 0.5f * cell) < 1e-4f && fabsf(places[0].w - cell) < 1e-4f,

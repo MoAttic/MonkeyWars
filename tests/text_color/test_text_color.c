@@ -57,6 +57,9 @@ int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
     (void)out;
     return 1;
 }
+unsigned R_FontGeneration(void) {
+    return 0;
+}
 void R_FontLanguageSet(int language) {
     (void)language;
 }

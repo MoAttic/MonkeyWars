@@ -52,7 +52,7 @@ extern void OnScreen_DrawTextGlyphs(u8 *text, f32 x, f32 y, f32 width, f32 heigh
                                     s32 alpha, s32 language);
 extern f32 OnScreen_FitLine(const u8 *text, s32 language, f32 limit, f32 *scale);
 
-enum { NODES = 6, TICK_LIMIT = 2000, LANGUAGES = 7, LINE_LIMIT = 510 };
+enum { NODES = 6, TICK_LIMIT = 2000, LANGUAGES = 7, LONG_LINE = 5000 };
 
 /* Globals of the units under test. */
 GameSession g_gameSession;
@@ -126,7 +126,7 @@ static void mix_line(const char *text) {
 static uint32_t last_cue;
 static float last_gain;
 static int cue_count, glyph_lines, glyphs_remembered;
-static char last_line[2 * LINE_LIMIT + 8];
+static char last_line[2 * LONG_LINE + 8];
 static uint8_t last_rgba[4];
 
 uint32_t G_SoundFlat(uint32_t cue) {
@@ -209,6 +209,11 @@ int R_FontLookup(int language, unsigned code, R_FontGlyph *out) {
     (void)language;
     (void)out;
     return code % 3 == 0;
+}
+/* This font forgets every glyph between two lines, so each draw hands its glyphs over again. */
+unsigned R_FontGeneration(void) {
+    static unsigned generation;
+    return ++generation;
 }
 void R_FontLanguageSet(int language) {
     mix_int(language);
@@ -550,10 +555,10 @@ static void run_text(int variant) {
     OnScreen_DrawTextGlyphs(NULL, 0.0f, 0.0f, 1.0f, 1.0f, 0, 255, 0);
     Test_Check(glyph_lines == drawn, "unknown languages and empty lines draw nothing");
 
-    static u8 longest[LINE_LIMIT + 1];
-    memset(longest, 'A', LINE_LIMIT);
+    static u8 longest[LONG_LINE + 1];
+    memset(longest, 'A', LONG_LINE);
     OnScreen_DrawTextGlyphs(longest, 0.0f, 0.0f, 1.0f, 1.0f, 0, 255, 0);
-    Test_Check(strlen(last_line) == LINE_LIMIT, "the longest line draws whole");
+    Test_Check(strlen(last_line) == LONG_LINE, "a line of any length draws whole");
 }
 
 /* Kill lines: whitespace is normalized and every capacity is respected. */
@@ -607,12 +612,6 @@ static void cue_negative(void) {
 static void cue_past_end(void) {
     post_cue(GAMEPLAY_SOUND_TABLE_COUNT);
 }
-static void line_too_long(void) {
-    static u8 text[LINE_LIMIT + 2];
-    reset(0xA5, 640, 480);
-    memset(text, 'A', LINE_LIMIT + 1);
-    OnScreen_DrawTextGlyphs(text, 0.0f, 0.0f, 1.0f, 1.0f, 0, 255, 0);
-}
 
 int main(void) {
     static const int sizes[][2] = {{20000, 10984}, {1337, 777}, {419, 1999}, {640, 480}};
@@ -637,7 +636,6 @@ int main(void) {
     Test_Check(Test_Stops(cue_empty), "the empty cue entry is refused");
     Test_Check(Test_Stops(cue_negative), "a negative cue is refused");
     Test_Check(Test_Stops(cue_past_end), "a cue past the table is refused");
-    Test_Check(Test_Stops(line_too_long), "a line over the buffer stops the game");
     puts("game_sound_dialogs_and_text_determinism: ok");
     return 0;
 }

@@ -73,7 +73,7 @@ constexpr int CONSOLE_REST_NODES = 1;
 
 /**
  * Builds the edge a drawer of the right console leaves while it is away: the inner rail of that console joined to its outer trim, with no
- * strap, one plate of UI_ART_CONSOLE_REST. It ends where the console itself ends, so nothing of it is seen beside the drawer that is out.
+ * strap, one plate of UI_ART_CONSOLE_REST. It ends where the console itself ends. A page with the drawer on it leaves this piece out.
  * @param out Receives the piece, held to the right.
  */
 void ConsoleSteel_Rest(MwuiNode out[CONSOLE_REST_NODES]);

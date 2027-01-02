@@ -242,8 +242,38 @@ static void check_away(const Page *page) {
     Test_Check(page->root->square->extra == 0, "the bays beside every map are narrow");
 }
 
+/** Counts the nodes of a kind and a picture that stand on some cells held to the right. */
+static int count_on(const Page *page, MwuiKind kind, const char *key, MwuiCells cells) {
+    const MwuiRect at = cells_at(page, cells, MWUI_HOLD_RIGHT);
+    int count = 0;
+    for (int i = 0; i < page->count; i++) {
+        const MwuiNode *node = page->boxes[i].node;
+        const bool keyed = key == nullptr || (node->text_key != nullptr && strcmp(node->text_key, key) == 0);
+        count += node->kind == kind && keyed && same(page->boxes[i].rect, at);
+    }
+    return count;
+}
+
+/** While the drawer slides it is the only console at the right: no edge lies under it, and the outer trim and the black margin stand still
+ * over it. */
+static void check_one_console(const Page *page) {
+    int first = 0, last = 0;
+    places_of(page, UI_ART_CONSOLE_REST, &first, &last);
+    Test_Check(first < 0, "no tucked edge lies under the drawer");
+    Test_Check(count_on(page, MWUI_IMAGE, UI_ART_CONSOLE_PLAIN_RIGHT, (MwuiCells){272, 2, 10, 217}) == 1, "the outer trim stands still");
+    Test_Check(count_on(page, MWUI_FILL, nullptr, (MwuiCells){282, 2, 2, 217}) == 1, "and the margin stays black");
+}
+
+/** A slide begins with the drawer's rail where the edge had it, so the edge turns into the drawer with no jump. */
+static void check_start(const Page *page) {
+    const MwuiRect edge = cells_at(page, (MwuiCells){(float)TRIAL_DRAWER_REST, 2, 25, 217}, MWUI_HOLD_RIGHT);
+    Test_Check(fabsf(around(page, UI_ART_CONSOLE_RIGHT).x0 - edge.x0) <= 1.0f, "the drawer starts on the edge");
+    check_one_console(page);
+}
+
 /** On its way the drawer has its steel, and the page under it ends where the window does, so nothing of it shows past the page. */
 static void check_way(const Page *page) {
+    check_one_console(page);
     const MwuiRect stands = cells_at(page, (MwuiCells){TRIAL_DRAWER_LEFT, 2, 100, 217}, MWUI_HOLD_RIGHT);
     const MwuiRect steel = around(page, UI_ART_CONSOLE_RIGHT), edge = cells_at(page, (MwuiCells){MWUI_PAGE_COLUMNS, 0, 1, 1}, MWUI_HOLD_RIGHT);
     Test_Check(fabsf(steel.x0 - stands.x0 - TrialDrawer_Shift() * page->cell) <= 1.0f && steel.x0 > stands.x0 + 1.0f, "the steel is on its way");
@@ -263,8 +293,13 @@ static void check_out(const Page *page) {
             map_last = i;
         }
     }
-    Test_Check(map_first > 0 && map_last < left[0] && left[1] < edge[0] && edge[1] < right[0] && plate[0] > right[1],
-               "from back to front: map, left console, edge, drawer with its plain plate");
+    Test_Check(map_first > 0 && map_last < left[0] && left[1] < right[0] && plate[0] > right[1],
+               "from back to front: map, left console, drawer with its plain plate");
+    Test_Check(edge[0] < 0, "one console at the right, with no tucked edge under it");
+    const float margin = 2.0f * page->cell, end = cells_at(page, (MwuiCells){282, 0, 1, 1}, MWUI_HOLD_RIGHT).x0;
+    Test_Check(fabsf(around(page, UI_ART_CONSOLE_RIGHT).x1 - end) <= 1.0f && fabsf(page->w - end - margin) <= 1.0f &&
+                   fabsf(around(page, UI_ART_CONSOLE_LEFT).x0 - margin) <= 1.0f,
+               "as far from its edge of the window as the left console from the other");
     Test_Check(same(around(page, UI_ART_CONSOLE_RIGHT), cells_at(page, (MwuiCells){TRIAL_DRAWER_LEFT, 2, 100, 217}, MWUI_HOLD_RIGHT)), "the steel stands in its place");
 }
 
@@ -398,6 +433,8 @@ static void check_slide(const struct Map *map, const float window[2], TrialDrawe
     TrialDrawer_Shut();
     step(&page, map, window, 0);
     TrialDrawer_Show(holds);
+    lay_out(&page, map, window);
+    check_start(&page);
     step(&page, map, window, 4);
     check_preview(&page, map);
     check_way(&page);

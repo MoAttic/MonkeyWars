@@ -22,12 +22,14 @@
 extern "C" {
 #endif
 
-/** The left edge of the drawer at 4:3 where it stands, held to the right, and the cells it slides, which take all of it off the page. */
-constexpr float TRIAL_DRAWER_LEFT = 182.0f, TRIAL_DRAWER_TRAVEL = 102.0f;
+/** The left edge of the drawer at 4:3 where it stands, held to the right. */
+constexpr float TRIAL_DRAWER_LEFT = 182.0f;
 /** The cells between the chosen stage and the drawer. */
 constexpr float TRIAL_DRAWER_CLEAR = 5.0f;
 /** The left end of the edge the drawer leaves while it is away, at 4:3 and held to the right (ConsoleSteel_Rest). */
 constexpr int TRIAL_DRAWER_REST = 257;
+/** The cells the drawer slides. It starts with its rail on that of the edge, so the edge and the drawer are one console. */
+constexpr float TRIAL_DRAWER_TRAVEL = (float)TRIAL_DRAWER_REST - TRIAL_DRAWER_LEFT;
 
 /** What the drawer holds: the list of a run, or the match of the stage that was chosen on a map of two fighters. */
 typedef enum TrialDrawerHolds { TRIAL_DRAWER_LIST, TRIAL_DRAWER_MATCH } TrialDrawerHolds;

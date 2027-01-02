@@ -5,8 +5,8 @@
  * With the match of a stage the upper window has ENTER MATCH over GO BACK, and the lower one the preview of the stage (map_preview.h). With the
  * list of a run the lower window has INVENTORY, LOADOUT and OPTIONS, and the upper one is empty glass.
  *
- * The drawer comes last on its page, so it lies over the map, the left console and the edge at the right, which it covers whole.
- * trial_drawer.h says how far it is out.
+ * The drawer comes last on its page, so it lies over the map and the left console. It is the edge at the right pulled out: while it is on
+ * the page that edge is not drawn, and the rail slides from where the edge had it. trial_drawer.h says how far it is out.
  */
 #ifndef UI_SCREENS_TRIAL_DRAWER_PAGE_H
 #define UI_SCREENS_TRIAL_DRAWER_PAGE_H
@@ -23,8 +23,9 @@ extern "C" {
 /** The text key of OPTIONS in the list, which the page answers. */
 #define TRIAL_DRAWER_OPTIONS_KEY "trials.drawer.options"
 
-/** The pages of the drawer: the glass of each window, the steel, its plain plate, and what takes the pointer with the rows. */
-enum { TRIAL_DRAWER_PAGES = 5 };
+/** The pages of the drawer: the glass of each window, the steel, its plain plate, what takes the pointer with the rows, and the outer trim
+ * that stands still over them while they slide. */
+enum { TRIAL_DRAWER_PAGES = 6 };
 
 /**
  * Tells whether a row is one of those the drawer holds now.

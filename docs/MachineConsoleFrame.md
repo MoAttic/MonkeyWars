@@ -53,7 +53,8 @@ Loadout. This is its canonical name in code, comments and docs.
 - From back to front a map of the Trials has its glass, the map, the left console, its arena, the edge and the drawer. The map keeps its
   size. It glides under the left console until the chosen stage stands five cells clear of the drawer, and back when the drawer is in. In a
   window of 4:3 or slimmer it also glides a few cells for a chosen stage of the last column, which the edge of the drawer would cover.
-- The drawer slides 102 cells, out in 12 ticks and in in 10.
+- The drawer slides 75 cells, out in 12 ticks and in in 10. It starts with its rail where the edge had it. While it is on the page the
+  edge is not drawn, and the outer trim and the black margin stand still over it.
 - Every page of consoles reaches both edges of the window in every shape, 4:3, 16:9, 20:9 and 21:9 among them. Its cells stay square,
   the consoles stand at the edges and the glass between them takes the room that is left.
 - The middle of a matchup grows with the window between 4:3 and 16:9 and keeps that size in a wider one. The arena is 474 by 316 pixels in a picture of 1440 by 1080 and 780 by

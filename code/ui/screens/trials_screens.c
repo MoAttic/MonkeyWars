@@ -185,6 +185,7 @@ static const MwuiNode *trials_build_catalog(void *state, int *focus_id) {
     pages[TREE_FOG] = catalog.map != nullptr ? TrialMap_Fog() : (MwuiNode){.kind = MWUI_PAGE};
     *focus_id = cursor_row(stage, *focus_id);
     if (TrialDrawer_Shows()) {
+        pages[TREE_STEEL].child_count -= CONSOLE_REST_NODES; /* the drawer is that edge pulled out, and nothing lies under it */
         TrialDrawerPage_Build(stage, &preview, &pages[page]);
         page += TRIAL_DRAWER_PAGES;
     }

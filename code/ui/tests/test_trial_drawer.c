@@ -30,7 +30,7 @@ static void start(float columns) {
 
 /** The drawer slides out by the pixels the story gives for each second tick, in 12 ticks, and sounds once at each end. */
 static void check_out(void) {
-    static const float left[] = {496.0f, 287.0f, 147.0f, 62.0f, 18.0f, 2.0f, 0.0f}; /* pixels to go after 0, 2, 4 ... ticks */
+    static const float left[] = {365.0f, 211.0f, 108.0f, 46.0f, 14.0f, 2.0f, 0.0f}; /* pixels to go after 0, 2, 4 ... ticks */
     start(WIDE);
     TrialDrawer_Show(TRIAL_DRAWER_LIST);
     Test_Check(TrialDrawer_IsOut() && TrialDrawer_Shows(), "the strap sends it out");

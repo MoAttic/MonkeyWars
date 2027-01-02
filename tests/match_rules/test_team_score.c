@@ -22,6 +22,14 @@
 int Runner_BotPilot(void);
 int Runner_BotPilot(void) { return 0; }
 
+/* The hits on another warrior that the battle cries were told of. */
+static int s_hits;
+void MeleeVocals_Hit(SharedPlayer *player);
+void MeleeVocals_Hit(SharedPlayer *player) {
+    (void)player;
+    ++s_hits;
+}
+
 extern void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
                                        struct Dest *behavior,
                                        struct CDamageInfo_t *damageInfo);
@@ -154,8 +162,10 @@ int main(void) {
     check_points(2, -1, "a kill of the own team costs the team a point");
     Test_Check(s_players[KILLER].record->score == -1, "a kill of the own team costs the player a point");
 
+    Test_Check(s_hits == 2, "a hit of another warrior is told to the battle cries");
     land_kill(teams, KILLER, 4, 0, 0);
     check_points(4, -1, "a suicide costs the team a point");
+    Test_Check(s_hits == 2, "a hit of oneself is not");
     land_kill(tag, KILLER, 4, 0, 0);
     check_points(4, 0, "a suicide in Frag Tag leaves the team score");
     land_kill(flag, KILLER, 4, 0, 0);

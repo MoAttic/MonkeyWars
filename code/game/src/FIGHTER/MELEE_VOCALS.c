@@ -26,7 +26,8 @@ typedef enum Voice { VOICE_CLIP, VOICE_PACK, VOICES } Voice;
 static struct {
     float cry[VOICES]; /* seconds that a screech still waits for a hit */
     float hit[VOICES]; /* seconds that a hit still waits for a screech */
-    SharedPlayer *player;
+    const SharedPlayer *holder; /* of the weapon that screeched */
+    SharedPlayer *speaker;      /* the pack character that has a line */
     uint32_t cue;
     CVector3 position;
     intptr_t owner;
@@ -61,7 +62,7 @@ bool MeleeVocals_TakesClip(uint32_t cue, CVector3 position, intptr_t owner, cons
     if (holder == NULL) /* no swing of a player, so no hit to wait for */
         return true;
     const size_t seat = seat_of(holder);
-    s_seats[seat].player = (SharedPlayer *)holder;
+    s_seats[seat].holder = holder;
     s_seats[seat].cue = cue;
     s_seats[seat].position = position;
     s_seats[seat].owner = owner;
@@ -80,7 +81,7 @@ bool MeleeVocals_TakesPackAttack(SharedPlayer *player) {
     if (policy != MELEE_CRIES_IMPACT_ONLY)
         return policy == MELEE_CRIES_OFF;
     const size_t seat = seat_of(player);
-    s_seats[seat].player = player;
+    s_seats[seat].speaker = player;
     return takes(seat, VOICE_PACK);
 }
 
@@ -95,10 +96,10 @@ void MeleeVocals_Hit(SharedPlayer *player) {
         }
         s_seats[seat].cry[voice] = 0.0f;
         if (voice == VOICE_CLIP)
-            G_SoundShotGain(s_seats[seat].cue, s_seats[seat].position, s_seats[seat].owner, s_seats[seat].player,
+            G_SoundShotGain(s_seats[seat].cue, s_seats[seat].position, s_seats[seat].owner, s_seats[seat].holder,
                             s_seats[seat].gain);
         else
-            (void)Fighter_PlayCue(s_seats[seat].player, "attack");
+            (void)Fighter_PlayCue(s_seats[seat].speaker, "attack");
     }
 }
 

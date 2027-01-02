@@ -103,26 +103,29 @@ static void check_live_render(const MoTechCvar *volume, const S_MidiBank *bank)
     static int16_t out[2 * SONG_FRAMES];
     S_MidiSong *song = song_of(bank);
     S_MidiPlayer *player = S_MidiPlayerCreate(RATE);
-    S_Reverb *reverb = S_ReverbCreate(RATE);
-    CHECK(player && reverb && S_MidiPlayerStart(player, song, false) == MOTECH_OK);
+    MoTechEcho *echo = S_ReverbCreate(RATE);
+    CHECK(player && echo && S_MidiPlayerStart(player, song, false) == MOTECH_OK);
     S_MidiRender(player, mix, send, SONG_FRAMES, GAIN);
     CHECK(!S_MidiPlayerActive(player));
 
     S_Mixer *m = test_mixer(RATE, volume, volume);
     CHECK(m != nullptr && S_MixerMusicPlay(m, song_of(bank), GAIN, false, 0) == MOTECH_OK);
     CHECK(S_MixerMix(m, out, SONG_FRAMES) == (int)SONG_FRAMES);
-    double echo = 0.0;
+    for (size_t f = 0; f < SONG_FRAMES; f++)
+        send[f] = (float)lroundf(send[f]);
+    motech_echo_run(echo, send, send, SONG_FRAMES);
+    double loudest = 0.0;
     for (size_t f = 0; f < SONG_FRAMES; f++) {
-        const float wet = S_ReverbSample(reverb, (float)lroundf(send[f]));
-        echo = fmax(echo, fabs((double)wet));
+        const float wet = send[f];
+        loudest = fmax(loudest, fabs((double)wet));
         for (size_t side = 0; side < 2; side++)
             CHECK(out[2 * f + side] == lroundf((float)lroundf(mix[2 * f + side]) + wet));
     }
-    CHECK(echo > 100.0);
+    CHECK(loudest > 100.0);
     const size_t before = freed;
     CHECK(S_MixerMusicDrain(m) == MOTECH_OK && freed == before + 1);
     S_MixerDestroy(m);
-    S_ReverbDestroy(reverb);
+    motech_echo_destroy(echo);
     S_MidiPlayerDestroy(player);
     S_MidiFree(song);
 }

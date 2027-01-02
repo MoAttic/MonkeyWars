@@ -9,8 +9,10 @@
 #include "audio/s_reverb.h"
 #include "audio/s_sample.h"
 #include "audio/s_thread.h"
+#include "motech/echo.h"
 #include "motech/music.h"
 #include "motech/status.h"
+#include "motech/voice_run.h"
 
 constexpr uint32_t MIN_RATE = 8000;
 constexpr uint32_t MAX_RATE = 192000;
@@ -96,11 +98,6 @@ typedef enum Volume : uint32_t {
     VOLUME_COUNT
 } Volume;
 
-/* What a voice adds to the left channel, the right channel and the effect send. */
-typedef struct Weights {
-    float left, right, send;
-} Weights;
-
 /* The buses of the mix, in the order of S_Buses. */
 typedef enum BusName : uint32_t {
     BUS_GAME,
@@ -110,9 +107,9 @@ typedef enum BusName : uint32_t {
 
 /* What a bus keeps from chunk to chunk. An echo stays on the bus of the sound it comes from. */
 typedef struct Bus {
-    S_Reverb *reverb;
-    Weights cut;       /* what tails cut short left behind */
-    uint32_t cut_left; /* the frames until that is silent */
+    MoTechEcho *echo;
+    MoTechVoiceWeights cut; /* what tails cut short left behind */
+    uint32_t cut_left;      /* the frames until that is silent */
 } Bus;
 
 /* One chunk of a bus while it is mixed. */
@@ -130,27 +127,23 @@ typedef struct MusicVolume {
 } MusicVolume;
 
 typedef struct Voice {
-    int id; /* 0 when free, owned by the audio side */
-    const MoTechPcm *pcm;
+    int id;               /* 0 when free, owned by the audio side */
+    MoTechVoiceCursor at; /* the sound, its loop and the place read next */
     uint32_t audio_class;
     float gain;
     float pan_l, pan_r;
-    bool loop;
-    bool started;                  /* a voice begins at its weights and glides to every later change */
-    uint32_t loop_start, loop_end; /* the frames a loop repeats */
-    bool held;                     /* a pause keeps the voice at its place */
-    bool glides;                   /* the latest gain came from a glide, so a gain of 0 is not a cut */
-    uint32_t hold_level;           /* of HOLD_RAMP_FRAMES, the share of the voice that a pause leaves */
-    uint32_t release;              /* the frames left of a release, 0 before one */
-    float release_level;           /* the share a release leaves of the voice, before the glide at its end */
-    float release_fall;            /* what a frame of the release multiplies that share by */
-    uint32_t ramp;                 /* the frames until now reaches target */
-    Weights now, target, step_w;
-    uint64_t pos;  /* source frame in 32.32 fixed point */
-    uint64_t base_step; /* source frames per output frame at pitch 1, 32.32 */
-    uint64_t step;      /* source frames per output frame, 32.32 */
-    uint32_t release_us; /* how long the voice falls when it is stolen, at pitch 1 */
-    Weights last;        /* what the voice added to the last frame */
+    bool started;            /* a voice begins at its weights and glides to every later change */
+    bool held;               /* a pause keeps the voice at its place */
+    bool glides;             /* the latest gain came from a glide, so a gain of 0 is not a cut */
+    uint32_t hold_level;     /* of HOLD_RAMP_FRAMES, the share of the voice that a pause leaves */
+    uint32_t release;        /* the frames left of a release, 0 before one */
+    float release_level;     /* the share a release leaves of the voice, before the glide at its end */
+    float release_fall;      /* what a frame of the release multiplies that share by */
+    uint32_t ramp;           /* the frames until now reaches target */
+    MoTechVoiceWeights now, target, step_w;
+    uint64_t base_step;      /* source frames per output frame at pitch 1, 32.32 */
+    uint32_t release_us;     /* how long the voice falls when it is stolen, at pitch 1 */
+    MoTechVoiceWeights last; /* what the voice added to the last frame */
 } Voice;
 
 /* One accepted one shot start, kept so one emitter does not restart the same sound every game frame. */
@@ -221,76 +214,6 @@ static void set_pan(Voice *v, float pan)
 {
     v->pan_l = pan > 0.0f ? unit(1.0f - pan) : 1.0f;
     v->pan_r = pan < 0.0f ? unit(1.0f + pan) : 1.0f;
-}
-
-/**
- * Reads one source frame of a voice for the interpolator, wrapping a looped voice at its loop and holding the end of a
- * one shot.
- *
- * @param v The voice.
- * @param index The frame, which may lie one before the start or past the end.
- * @param channel The channel to read.
- * @return The sample.
- */
-static int64_t tap(const Voice *v, int64_t index, unsigned channel)
-{
-    const MoTechPcm *p = v->pcm;
-    const int64_t end = v->loop ? (int64_t)v->loop_end : (int64_t)p->frames;
-    if (index < 0)
-        index = v->loop && v->loop_start == 0 ? index + end : 0;
-    while (index >= end)
-        index = v->loop ? index - (end - (int64_t)v->loop_start) : end - 1;
-    return p->samples[(size_t)index * p->channels + channel];
-}
-
-/**
- * Divides and rounds toward minus infinity.
- *
- * @param v The dividend.
- * @param d The divisor, above 0.
- * @return The quotient.
- */
-static int64_t floor_div(int64_t v, int64_t d)
-{
-    return v / d - (v % d < 0);
-}
-
-/**
- * Interpolates between the middle two of four source samples with a Catmull-Rom spline. A zero order hold would repeat each
- * 22050 Hz sample two or three times at 48000 Hz and leave harsh mirror images above the source band.
- *
- * @param s0 The sample before the two.
- * @param s1 The first of the two.
- * @param s2 The second.
- * @param s3 The sample after them.
- * @param frac The distance from s1 in Q16.
- * @return The sample, clamped to 16 bit.
- */
-static int64_t curve(int64_t s0, int64_t s1, int64_t s2, int64_t s3, int64_t frac)
-{
-    int64_t acc = 3 * (s1 - s2) + s3 - s0;
-    acc = floor_div(acc * frac, 65536) + 2 * s0 - 5 * s1 + 4 * s2 - s3;
-    acc = floor_div(acc * frac, 65536) + s2 - s0;
-    acc = floor_div(acc * frac, 65536);
-    acc = s1 + floor_div(acc, 2);
-    if (acc > 32767)
-        return 32767;
-    return acc < -32768 ? -32768 : acc;
-}
-
-/**
- * Reads one channel at a fractional source position, anywhere in the sound.
- *
- * @param v The voice.
- * @param index The source frame at or before the position.
- * @param frac The distance to the next frame in Q16.
- * @param channel The channel.
- * @return The sample, clamped to 16 bit.
- */
-static int64_t spline(const Voice *v, int64_t index, int64_t frac, unsigned channel)
-{
-    return curve(tap(v, index - 1, channel), tap(v, index, channel), tap(v, index + 1, channel), tap(v, index + 2, channel),
-                 frac);
 }
 
 /**
@@ -417,30 +340,30 @@ static int music_open(S_Mixer *m)
 }
 
 /**
- * Makes the reverb of every bus.
+ * Makes the echo of every bus.
  *
  * @param m The mixer. It keeps what was made when one fails.
  * @return True when every bus has one.
  */
-static bool open_reverbs(S_Mixer *m)
+static bool open_echoes(S_Mixer *m)
 {
     bool made = true;
     for (size_t i = 0; i < BUS_COUNT; i++) {
-        m->buses[i].reverb = S_ReverbCreate(m->rate);
-        made = made && m->buses[i].reverb;
+        m->buses[i].echo = S_ReverbCreate(m->rate);
+        made = made && m->buses[i].echo;
     }
     return made;
 }
 
 /**
- * Frees the reverb of every bus.
+ * Frees the echo of every bus.
  *
  * @param m The mixer. A bus may have none.
  */
-static void close_reverbs(S_Mixer *m)
+static void close_echoes(S_Mixer *m)
 {
     for (size_t i = 0; i < BUS_COUNT; i++)
-        S_ReverbDestroy(m->buses[i].reverb);
+        motech_echo_destroy(m->buses[i].echo);
 }
 
 /**
@@ -464,9 +387,9 @@ S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes)
     m->volumes = *volumes;
     S_MixerReadVolumes(m);
     m->effect_dry = 1.0f;
-    const bool staged = open_reverbs(m) && S_FinalStageOpen(&m->final, 2, sample_rate) == MOTECH_OK;
+    const bool staged = open_echoes(m) && S_FinalStageOpen(&m->final, 2, sample_rate) == MOTECH_OK;
     if (!staged || music_open(m) != MOTECH_OK || S_CommandRingInit(&m->ring, S_COMMAND_RING_DEFAULT) != MOTECH_OK) {
-        close_reverbs(m);
+        close_echoes(m);
         motech_music_drain_destroy(m->drain);
         free(m);
         return nullptr;
@@ -490,7 +413,7 @@ void S_MixerDestroy(S_Mixer *mixer)
     for (size_t i = 0; i < MOTECH_MUSIC_DRAIN_SONGS; i++)
         free_song(mixer, i);
     motech_music_drain_destroy(mixer->drain);
-    close_reverbs(mixer);
+    close_echoes(mixer);
     S_CommandRingFree(&mixer->ring);
     free(mixer);
 }
@@ -1141,7 +1064,7 @@ static void set_pitch(Voice *v, float value)
     /* held before the conversion: a product past the range of the step has no defined value */
     const double pitch = (double)value > MIN_PITCH ? (double)value : MIN_PITCH;
     const double step = (double)v->base_step * pitch;
-    v->step = step < (double)MAX_STEP ? (uint64_t)step : MAX_STEP;
+    v->at.step = step < (double)MAX_STEP ? (uint64_t)step : MAX_STEP;
 }
 
 /**
@@ -1207,8 +1130,9 @@ static Voice *tail_place(S_Mixer *m)
     }
     Bus *bus = &m->buses[bus_of(quietest->audio_class)];
     const float rest = (float)bus->cut_left / (float)shortest;
-    bus->cut = (Weights){bus->cut.left * rest + quietest->last.left, bus->cut.right * rest + quietest->last.right,
-                         bus->cut.send * rest + quietest->last.send};
+    bus->cut = (MoTechVoiceWeights){bus->cut.left * rest + quietest->last.left,
+                                    bus->cut.right * rest + quietest->last.right,
+                                    bus->cut.send * rest + quietest->last.send};
     bus->cut_left = shortest;
     return quietest;
 }
@@ -1225,7 +1149,7 @@ static void retire_voice(S_Mixer *m, Voice *v)
     if (!stands(v)) {
         Voice *tail = tail_place(m);
         *tail = *v;
-        const float pitch = (float)((double)v->step / (double)v->base_step);
+        const float pitch = (float)((double)v->at.step / (double)v->base_step);
         begin_release(m, tail, fminf((float)v->release_us / pitch, RELEASE_MOST_US));
     }
     v->id = 0;
@@ -1240,16 +1164,17 @@ static void retire_voice(S_Mixer *m, Voice *v)
 static void apply_play(S_Mixer *m, const CmdPlay *play)
 {
     const bool held = m->gameplay_held && gameplay_class(play->audio_class);
+    const bool looped = play->loop != 0;
     Voice *v = &m->voices[play->slot];
     if (v->id != 0)
         retire_voice(m, v);
     *v = (Voice){.id = play->id,
-                 .pcm = play->pcm,
+                 .at = {.pcm = play->pcm,
+                        .loop = looped,
+                        .loop_start = looped ? play->loop_start : 0,
+                        .loop_end = looped ? play->loop_end : 0},
                  .audio_class = play->audio_class,
                  .gain = unit(play->gain),
-                 .loop = play->loop != 0,
-                 .loop_start = play->loop_start,
-                 .loop_end = play->loop_end,
                  .held = held,
                  .hold_level = held ? 0 : HOLD_RAMP_FRAMES,
                  .base_step = ((uint64_t)play->pcm->sample_rate << 32u) / m->rate,
@@ -1385,20 +1310,20 @@ static void aim(const S_Mixer *m, Voice *v)
     const bool dead = music || v->audio_class == MOTECH_AUDIO_UI; /* music and menu cues sound in no arena */
     const float dry = dead ? 1.0f : m->effect_dry;
     const float wet = dead ? 0.0f : m->effect_wet;
-    const Weights w = {g * v->pan_l * dry, g * v->pan_r * dry, g * (v->pan_l + v->pan_r) * HALF_POWER * wet};
+    const MoTechVoiceWeights w = {g * v->pan_l * dry, g * v->pan_r * dry, g * (v->pan_l + v->pan_r) * HALF_POWER * wet};
     const bool aimed = w.left == v->target.left && w.right == v->target.right && w.send == v->target.send;
     if (v->started && aimed)
         return;
     v->target = w;
     v->ramp = v->started ? GAIN_RAMP_FRAMES : 0;
     const bool soft = v->glides && v->gain == 0.0f;
-    v->now = (Weights){glide_start(v->started, soft, v->now.left, w.left),
-                       glide_start(v->started, soft, v->now.right, w.right),
-                       glide_start(v->started, soft, v->now.send, w.send)};
+    v->now = (MoTechVoiceWeights){glide_start(v->started, soft, v->now.left, w.left),
+                                  glide_start(v->started, soft, v->now.right, w.right),
+                                  glide_start(v->started, soft, v->now.send, w.send)};
     v->started = true;
-    v->step_w = (Weights){(w.left - v->now.left) / (float)GAIN_RAMP_FRAMES,
-                          (w.right - v->now.right) / (float)GAIN_RAMP_FRAMES,
-                          (w.send - v->now.send) / (float)GAIN_RAMP_FRAMES};
+    v->step_w = (MoTechVoiceWeights){(w.left - v->now.left) / (float)GAIN_RAMP_FRAMES,
+                                     (w.right - v->now.right) / (float)GAIN_RAMP_FRAMES,
+                                     (w.send - v->now.send) / (float)GAIN_RAMP_FRAMES};
 }
 
 /**
@@ -1451,50 +1376,83 @@ static float release_share(Voice *v, float glide_frames)
 }
 
 /**
- * Tells whether nothing changes a mono voice in the frames to come: no fade, no release, no pause and no end of its sound.
+ * Tells whether nothing but the place of a voice changes: no fade, no release and no pause.
  *
  * @param v The voice.
- * @param end Where the sound or its loop ends, in 32.32 source frames.
- * @param frames The frame count, above 0.
- * @return True when steady_voice may mix them.
+ * @return True when its weights stand still.
  */
-static bool runs_steady(const Voice *v, uint64_t end, size_t frames)
+static bool steady(const Voice *v)
 {
     const bool changes = v->ramp || v->release || v->held;
-    const bool whole = v->hold_level == HOLD_RAMP_FRAMES && v->pcm->channels == 1;
-    const bool inside = v->pos >> 32u != 0 && v->pos < end;
-    if (changes || !whole || !inside)
-        return false;
-    /* The spline reads two frames past the last position. The step is held under MAX_STEP, so the product fits. */
-    const uint64_t way = v->step * frames;
-    return end - v->pos > way && end - v->pos - way > (uint64_t)2 << 32u;
+    return !changes && v->hold_level == HOLD_RAMP_FRAMES;
 }
 
 /**
- * Mixes frames of a voice that runs_steady spoke for, as mix_voice does.
+ * Mixes the frames to come in which nothing changes a voice.
  *
  * @param v The voice.
  * @param chunk The chunk of its bus, added to.
- * @param frames The frame count, above 0.
+ * @param f The frame of the chunk to begin at.
+ * @param frames The frame count of the chunk, above f.
+ * @return The frames mixed, 0 when the next one needs mix_frame.
  */
-static void steady_voice(Voice *v, BusChunk *chunk, size_t frames)
+static size_t mix_run(Voice *v, BusChunk *chunk, size_t f, size_t frames)
 {
-    const int16_t *samples = v->pcm->samples;
-    const Weights w = v->now;
-    const uint64_t step = v->step;
-    uint64_t pos = v->pos;
-    float heard = 0.0f;
-    for (size_t f = 0; f < frames; f++) {
-        const int16_t *s = samples + (size_t)(pos >> 32u) - 1;
-        const int64_t sample = curve(s[0], s[1], s[2], s[3], (int64_t)((pos >> 16u) & 0xffffu));
-        heard = (float)sample;
-        chunk->mix[f * 2u] += heard * w.left;
-        chunk->mix[f * 2u + 1u] += heard * w.right;
-        chunk->send[f] += heard * w.send;
-        pos += step;
+    const size_t run = steady(v) ? motech_voice_run_frames(&v->at, frames - f) : 0;
+    if (run == 0)
+        return 0;
+    const MoTechVoiceBus bus = {.stereo = &chunk->mix[f * 2u], .send = &chunk->send[f]};
+    const float heard = (float)(motech_voice_run(&v->at, &v->now, &bus, run));
+    v->last = (MoTechVoiceWeights){heard * v->now.left, heard * v->now.right, heard * v->now.send};
+    return run;
+}
+
+/**
+ * Brings a place that ran past its sound back into the loop.
+ *
+ * @param at The place.
+ * @return True when the sound has no loop and is over.
+ */
+static bool wrap_place(MoTechVoiceCursor *at)
+{
+    const uint64_t end = (uint64_t)(at->loop ? at->loop_end : at->pcm->frames) << MOTECH_VOICE_PLACE_BITS;
+    if (at->pos < end)
+        return false;
+    if (!at->loop)
+        return true;
+    const uint64_t back = (uint64_t)(at->loop_end - at->loop_start) << MOTECH_VOICE_PLACE_BITS;
+    at->pos -= ((at->pos - end) / back + 1) * back;
+    return false;
+}
+
+/**
+ * Mixes one frame of a voice and moves its place, its fade and its release.
+ *
+ * @param v The voice, its place inside its sound.
+ * @param glide_frames The frames of the glide that ends a release.
+ * @param chunk The chunk of its bus, added to.
+ * @param f The frame of the chunk.
+ * @return True when the voice ended its release.
+ */
+static bool mix_frame(Voice *v, float glide_frames, BusChunk *chunk, size_t f)
+{
+    const float share = hold_share(v);
+    float l = (float)(motech_voice_read(&v->at, 0)) * share;
+    float r = v->at.pcm->channels == 1 ? l : (float)(motech_voice_read(&v->at, 1)) * share;
+    bool released = false;
+    if (v->release) {
+        const float left = release_share(v, glide_frames);
+        l *= left;
+        r *= left;
+        released = v->release == 0;
     }
-    v->pos = pos;
-    v->last = (Weights){heard * w.left, heard * w.right, heard * w.send};
+    v->last = (MoTechVoiceWeights){l * v->now.left, r * v->now.right, (l + r) * 0.5f * v->now.send};
+    chunk->mix[f * 2u] += v->last.left;
+    chunk->mix[f * 2u + 1u] += v->last.right;
+    chunk->send[f] += v->last.send;
+    glide(v);
+    v->at.pos += v->at.step;
+    return released;
 }
 
 /**
@@ -1508,41 +1466,16 @@ static void steady_voice(Voice *v, BusChunk *chunk, size_t frames)
  */
 static bool mix_voice(Voice *v, float glide_frames, BusChunk *chunk, size_t frames)
 {
-    const MoTechPcm *p = v->pcm;
-    const uint64_t end = (uint64_t)(v->loop ? v->loop_end : p->frames) << 32u;
-    const uint64_t back = (uint64_t)(v->loop_end - v->loop_start) << 32u;
-    if (runs_steady(v, end, frames)) {
-        steady_voice(v, chunk, frames);
-        return false;
-    }
-    for (size_t f = 0; f < frames && !stands(v); f++) {
-        if (v->pos >= end) {
-            if (!v->loop)
-                return true;
-            v->pos -= ((v->pos - end) / back + 1) * back;
-        }
-        const int64_t idx = (int64_t)(v->pos >> 32u);
-        const int64_t frac = (int64_t)((v->pos >> 16u) & 0xffffu);
-        const float share = hold_share(v);
-        float l = (float)(spline(v, idx, frac, 0)) * share;
-        float r = p->channels == 1 ? l : (float)(spline(v, idx, frac, 1)) * share;
-        bool released = false;
-        if (v->release) {
-            const float left = release_share(v, glide_frames);
-            l *= left;
-            r *= left;
-            released = v->release == 0;
-        }
-        v->last = (Weights){l * v->now.left, r * v->now.right, (l + r) * 0.5f * v->now.send};
-        chunk->mix[f * 2u] += v->last.left;
-        chunk->mix[f * 2u + 1u] += v->last.right;
-        chunk->send[f] += v->last.send;
-        glide(v);
-        v->pos += v->step;
-        if (released)
+    size_t f = 0;
+    while (f < frames && !stands(v)) {
+        if (wrap_place(&v->at))
             return true;
+        const size_t run = mix_run(v, chunk, f, frames);
+        if (run == 0 && mix_frame(v, glide_frames, chunk, f))
+            return true;
+        f += run ? run : 1;
     }
-    return !v->loop && v->pos >= end;
+    return !v->at.loop && wrap_place(&v->at);
 }
 
 /**
@@ -1661,9 +1594,13 @@ static void finish_bus(Bus *bus, float glide_frames, BusChunk *chunk, size_t fra
             frame[1] += bus->cut.right * share;
             chunk->send[f] += bus->cut.send * share;
         }
-        const float wet = S_ReverbSample(bus->reverb, chunk->send[f]);
-        frame[0] = (frame[0] + wet) / FULL_SCALE_16;
-        frame[1] = (frame[1] + wet) / FULL_SCALE_16;
+    }
+    float wet[CHUNK_FRAMES];
+    motech_echo_run(bus->echo, chunk->send, wet, frames);
+    for (size_t f = 0; f < frames; f++) {
+        float *frame = &chunk->mix[f * 2u];
+        frame[0] = (frame[0] + wet[f]) / FULL_SCALE_16;
+        frame[1] = (frame[1] + wet[f]) / FULL_SCALE_16;
     }
 }
 

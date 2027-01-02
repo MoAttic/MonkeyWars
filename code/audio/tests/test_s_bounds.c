@@ -38,9 +38,9 @@ static void check_rates(const MoTechCvar *volume, const MoTechCvar *music)
     CHECK(S_MidiPitchStep(984, 48000, 0) == 0);
     static const uint32_t taken[] = {8000, 192000};
     for (size_t i = 0; i < sizeof taken / sizeof taken[0]; i++) {
-        S_Reverb *reverb = S_ReverbCreate(taken[i]);
-        CHECK(reverb != nullptr);
-        S_ReverbDestroy(reverb);
+        MoTechEcho *echo = S_ReverbCreate(taken[i]);
+        CHECK(echo != nullptr);
+        motech_echo_destroy(echo);
         CHECK(S_MidiPitchStep(22050, taken[i], 0) > 0);
     }
 }
@@ -74,54 +74,6 @@ static void check_pitch(const MoTechCvar *volume, const MoTechCvar *music)
     CHECK(S_MixerVoiceActive(m, held));
     CHECK(!S_MixerVoiceActive(m, shot));
     S_MixerDestroy(m);
-}
-
-/**
- * Checks that a send that is not finite leaves no trace in the effect bus.
- */
-static void check_reverb_send(void)
-{
-    S_Reverb *reverb = S_ReverbCreate(8000);
-    CHECK(reverb != nullptr);
-    CHECK(S_ReverbSample(reverb, NAN) == 0.0f);
-    CHECK(S_ReverbSample(reverb, INFINITY) == 0.0f);
-    float heard = 0.0f;
-    for (size_t i = 0; i < 4000; i++) {
-        const float wet = S_ReverbSample(reverb, i == 0 ? 1000.0f : 0.0f);
-        CHECK(isfinite(wet));
-        heard += fabsf(wet);
-    }
-    CHECK(heard > 0.0f);
-    S_ReverbDestroy(reverb);
-}
-
-/**
- * Checks that an echo that died away leaves no trace: a later sound is heard as in a reverb that never held one, sample for
- * sample, however long the silence before it was.
- */
-static void check_reverb_rest(void)
-{
-    static const size_t silences[] = {130000, 130001, 133000}; /* a loud echo takes 14 seconds to end */
-    for (size_t s = 0; s < sizeof silences / sizeof silences[0]; s++) {
-        S_Reverb *used = S_ReverbCreate(8000), *fresh = S_ReverbCreate(8000);
-        CHECK(used != nullptr && fresh != nullptr);
-        for (size_t i = 0; i < 3000; i++)
-            (void)S_ReverbSample(used, 9000.0f * sinf((float)i * 0.37f));
-        float last = 1.0f;
-        for (size_t i = 0; i < silences[s]; i++)
-            last = S_ReverbSample(used, 0.0f);
-        CHECK(last == 0.0f);
-        float heard = 0.0f;
-        for (size_t i = 0; i < 6000; i++) {
-            const float send = i < 500 ? 7000.0f * sinf((float)i * 0.21f) : 0.0f;
-            const float wet = S_ReverbSample(used, send);
-            CHECK(wet == S_ReverbSample(fresh, send));
-            heard = fmaxf(heard, fabsf(wet));
-        }
-        CHECK(heard > 100.0f);
-        S_ReverbDestroy(used);
-        S_ReverbDestroy(fresh);
-    }
 }
 
 /**
@@ -201,8 +153,6 @@ int main(void)
     check_rates(volume, music);
     check_pitch(volume, music);
     check_ring();
-    check_reverb_send();
-    check_reverb_rest();
     check_cue_gain();
     check_listener();
     motech_cvar_registry_destroy(cvars);

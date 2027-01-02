@@ -3,13 +3,15 @@
 
 #include <math.h>
 #include <stddef.h>
-#include <stdlib.h>
+
+#include "motech/status.h"
 
 constexpr uint32_t MIN_RATE = 8000;
 constexpr uint32_t MAX_RATE = 192000;
 constexpr uint32_t AUTHORED_RATE = 22050;
-constexpr uint32_t AUTHORED_LINE = 0x12c0;
 constexpr size_t SECTIONS = 6;
+constexpr float AUTHORED_ONE = 32768.0f; /* 1.0 in the factors of the cartridge */
+constexpr float SILENCE = 1e-6f;         /* a tail this small, in 16 bit units, is cut */
 constexpr float QUARTER_TURN = 1.57079632679f;
 
 /* One section as the cartridge's effect block writes it: delays in samples, factors in 1/32768. */
@@ -25,20 +27,6 @@ static const Authored AUTHORED[SECTIONS] = {
     {0x7c0, 0x09c0, 0x371b, -0x371b, 0, 0},           {0x040, 0x11f0, 0x4bb8, 0, 0x4fff, 0x54ff},
 };
 
-typedef struct Section {
-    size_t input, output;
-    float feedback, feed_forward, gain, lowpass;
-    float filtered;
-} Section;
-
-struct S_Reverb {
-    size_t length;
-    size_t cursor;
-    size_t quiet; /* the frames in a row, up to length, that wrote nothing but zeros */
-    Section sections[SECTIONS];
-    float line[];
-};
-
 /**
  * Scales a delay of the 22050 Hz synth to the output rate.
  *
@@ -51,76 +39,24 @@ static size_t scaled(uint32_t delay, uint32_t rate)
     return (size_t)(((uint64_t)delay * rate + AUTHORED_RATE / 2) / AUTHORED_RATE);
 }
 
-S_Reverb *S_ReverbCreate(uint32_t sample_rate)
+MoTechEcho *S_ReverbCreate(uint32_t sample_rate)
 {
-    /* far under the range a section delay rounds to 0 frames and the line reads what it has just written */
+    /* far under the range a section delay rounds to 0 frames, which no echo takes */
     if (sample_rate < MIN_RATE || sample_rate > MAX_RATE)
         return nullptr;
-    const size_t length = scaled(AUTHORED_LINE, sample_rate) + 1;
-    S_Reverb *r = calloc(1, sizeof *r + length * sizeof r->line[0]);
-    if (!r)
-        return nullptr;
-    r->length = length;
+    MoTechEchoSection sections[SECTIONS];
     for (size_t i = 0; i < SECTIONS; i++) {
         const Authored *a = &AUTHORED[i];
-        r->sections[i] = (Section){.input = scaled(a->input, sample_rate),
-                                   .output = scaled(a->output, sample_rate),
-                                   .feedback = (float)a->feedback / 32768.0f,
-                                   .feed_forward = (float)a->feed_forward / 32768.0f,
-                                   .gain = (float)a->gain / 32768.0f,
-                                   .lowpass = (float)a->lowpass / 32768.0f};
+        sections[i] = (MoTechEchoSection){.input = scaled(a->input, sample_rate),
+                                          .output = scaled(a->output, sample_rate),
+                                          .feedback = (float)a->feedback / AUTHORED_ONE,
+                                          .feed_forward = (float)a->feed_forward / AUTHORED_ONE,
+                                          .gain = (float)a->gain / AUTHORED_ONE,
+                                          .lowpass = (float)a->lowpass / AUTHORED_ONE};
     }
-    return r;
-}
-
-void S_ReverbDestroy(S_Reverb *reverb)
-{
-    free(reverb);
-}
-
-/**
- * Finds the place in the line of some frames ago.
- *
- * @param cursor The place of this frame.
- * @param delay The frames, under length.
- * @param length The length of the line.
- * @return The place.
- */
-static size_t place_ago(size_t cursor, size_t delay, size_t length)
-{
-    return cursor >= delay ? cursor - delay : cursor + length - delay;
-}
-
-float S_ReverbSample(S_Reverb *reverb, float send)
-{
-    float *line = reverb->line;
-    const size_t length = reverb->length;
-    const size_t cursor = reverb->cursor;
-    /* one send that is not finite would circulate in the feedback lines for good */
-    const float sent = isfinite(send) ? send : 0.0f;
-    reverb->cursor = cursor + 1 == length ? 0 : cursor + 1;
-    bool still = sent == 0.0f;
-    /* Each place of the line was written since it last held a sound, so all of it is zero and so is what comes out. */
-    if (still && reverb->quiet == length)
-        return 0.0f;
-    line[cursor] = sent;
-    float wet = 0.0f;
-    for (size_t i = 0; i < SECTIONS; i++) {
-        Section *s = &reverb->sections[i];
-        const size_t input = place_ago(cursor, s->input, length);
-        const size_t output = place_ago(cursor, s->output, length);
-        const float delayed = line[output] + line[input] * s->feed_forward;
-        line[input] += delayed * s->feedback;
-        s->filtered = delayed * (1.0f - s->lowpass) + s->filtered * s->lowpass;
-        /* a tail this small is silence: it is cut before it turns into slow denormal arithmetic */
-        if (fabsf(s->filtered) < 1e-6f)
-            s->filtered = 0.0f;
-        line[output] = s->filtered;
-        still = still && line[input] == 0.0f && s->filtered == 0.0f;
-        wet += s->filtered * s->gain;
-    }
-    reverb->quiet = still ? reverb->quiet + 1 : 0;
-    return wet;
+    const MoTechEchoDesc desc = {.sections = sections, .section_count = SECTIONS, .silence = SILENCE};
+    MoTechEcho *echo = nullptr;
+    return motech_echo_create(&desc, &echo) == MOTECH_OK ? echo : nullptr;
 }
 
 void S_ReverbSplit(unsigned effect, float *dry, float *wet)

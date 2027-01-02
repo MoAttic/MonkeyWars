@@ -90,6 +90,15 @@ static size_t kept_count, kept_capacity;
 /* The passes of a frame with their kept meshes resolved. */
 static R_Pass *resolved_passes;
 static size_t resolved_capacity;
+/* One batch of the picture as it is drawn. Finding the lights that reach it is most of the work of recording it, so it is
+ * planned once, before the command buffer is acquired. */
+typedef struct BatchDraw {
+    SDL_GPUGraphicsPipeline *pipeline;
+    Sys_GpuBatchPlan plan;
+} BatchDraw;
+/* Every batch of the passes in their order. It lives across pictures and grows to the largest. */
+static BatchDraw *batch_draws;
+static size_t batch_draw_capacity;
 /* What SDL calls each R_CULL value. */
 static const SDL_GPUCullMode cull_modes[SYS_PIPELINE_CULL_MODES] = {SDL_GPU_CULLMODE_NONE, SDL_GPU_CULLMODE_FRONT,
                                                                     SDL_GPU_CULLMODE_BACK};
@@ -2063,21 +2072,48 @@ static SDL_GPUGraphicsPipeline *batch_pipeline(const R_Pass *pass, const R_Batch
 }
 
 /**
- * Builds and runs every pipeline a frame draws with, before its command buffer is acquired: a first run is a submit of its
- * own and never sits inside a frame being recorded.
+ * Grows the planned batches to hold those of a picture.
+ *
+ * @param passes The passes.
+ * @param pass_count Their count.
+ * @return True when there is room for every batch.
+ */
+static bool reserve_batch_draws(const R_Pass *passes, size_t pass_count) {
+    size_t wanted = 0;
+    for (size_t p = 0; p < pass_count; ++p)
+        wanted += passes[p].has_mesh ? passes[p].mesh.batch_count : 0;
+    if (wanted <= batch_draw_capacity)
+        return true;
+    const size_t next = wanted + wanted / 2u;
+    if (next > SIZE_MAX / sizeof *batch_draws)
+        return Sys_VideoFail("more batches than memory can number");
+    BatchDraw *grown = SDL_realloc(batch_draws, next * sizeof *grown);
+    if (!grown)
+        return Sys_VideoFail("allocate the planned batches");
+    batch_draws = grown;
+    batch_draw_capacity = next;
+    return true;
+}
+
+/**
+ * Plans every batch of a frame, and builds and runs every pipeline it draws with, before its command buffer is acquired: a
+ * first run is a submit of its own and never sits inside a frame being recorded.
  *
  * @param passes The passes.
  * @param pass_count Their count.
  * @param picture What the picture gives each batch.
- * @return True when every pipeline is ready.
+ * @return True when every batch is planned and its pipeline is ready.
  */
-static bool prepare_pipelines(const R_Pass *passes, size_t pass_count, const Sys_GpuPicture *picture) {
+static bool plan_batches(const R_Pass *passes, size_t pass_count, const Sys_GpuPicture *picture) {
+    if (!reserve_batch_draws(passes, pass_count))
+        return false;
+    BatchDraw *draw = batch_draws;
     for (size_t p = 0; p < pass_count; ++p) {
         if (!passes[p].has_mesh)
             continue;
-        for (size_t i = 0; i < passes[p].mesh.batch_count; ++i) {
-            Sys_GpuBatchPlan plan;
-            if (!batch_pipeline(&passes[p], &passes[p].mesh.batches[i], picture, &plan))
+        for (size_t i = 0; i < passes[p].mesh.batch_count; ++i, ++draw) {
+            draw->pipeline = batch_pipeline(&passes[p], &passes[p].mesh.batches[i], picture, &draw->plan);
+            if (!draw->pipeline)
                 return false;
         }
     }
@@ -2126,6 +2162,7 @@ typedef struct PassEncoder {
     SDL_GPUCommandBuffer *buffer;
     SDL_GPURenderPass *pass; /* NULL before the first list pass */
     size_t group_end;        /* the list pass that opens the next render pass */
+    const BatchDraw *next_draw; /* the plan of the batch that is drawn next */
     SDL_GPUGraphicsPipeline *bound_pipeline;
     BatchImages bound_images;
     float bound_uniforms[SYS_MATERIAL_FLOATS];
@@ -2296,16 +2333,13 @@ static void apply_camera(PassEncoder *encoder, const FramePlan *frame, size_t p,
  * @param encoder The encoder, with a render pass open and the mesh bound.
  * @param frame The frame.
  * @param list The list pass.
- * @param batch A batch of its mesh.
- * @return False when the device refused the batch's pipeline.
+ * @param batch A batch of its mesh, the one after that of the call before.
  */
-static bool draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListPass *list, const R_Batch *batch) {
-    Sys_GpuBatchPlan plan_of_batch;
-    SDL_GPUGraphicsPipeline *pipeline = batch_pipeline(list->desc, batch, frame->picture, &plan_of_batch);
-    if (!pipeline)
-        return false;
+static void draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListPass *list, const R_Batch *batch) {
+    const BatchDraw *draw = encoder->next_draw++;
+    SDL_GPUGraphicsPipeline *const pipeline = draw->pipeline;
     float uniforms[SYS_MATERIAL_FLOATS];
-    Sys_GpuMaterialUniforms(uniforms, list->desc, batch, &plan_of_batch, list->lights, frame->picture);
+    Sys_GpuMaterialUniforms(uniforms, list->desc, batch, &draw->plan, list->lights, frame->picture);
     /* A batch that repeats the last one's uniforms, pipeline, texture and sampler pushes and binds nothing,
      * so a run of draws of one material costs the draw call alone. */
     if (!encoder->have_uniforms || memcmp((const unsigned char *)encoder->bound_uniforms,
@@ -2323,7 +2357,7 @@ static bool draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListP
         ++encoder->counts->pipeline_binds;
         encoder->bound_pipeline = pipeline;
     }
-    const BatchImages wanted_images = batch_images(list->desc, &plan_of_batch, list->lights, list->set);
+    const BatchImages wanted_images = batch_images(list->desc, &draw->plan, list->lights, list->set);
     if (pipeline_changed || memcmp(&wanted_images, &encoder->bound_images, sizeof wanted_images) != 0) {
         bind_images(encoder->pass, &wanted_images);
         ++encoder->counts->sampler_binds;
@@ -2333,7 +2367,6 @@ static bool draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListP
     SDL_DrawGPUIndexedPrimitives(encoder->pass, batch->index_count, 1, from + batch->first_index, 0, 0);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_DRAWS, 1);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_INDICES, batch->index_count);
-    return true;
 }
 
 /**
@@ -2343,9 +2376,8 @@ static bool draw_batch(PassEncoder *encoder, const FramePlan *frame, const ListP
  * @param frame The frame.
  * @param p The list pass.
  * @param list That pass, which has a mesh.
- * @return NULL, or the stage that failed, with the render pass ended.
  */
-static const char *draw_mesh(PassEncoder *encoder, const FramePlan *frame, size_t p, const ListPass *list) {
+static void draw_mesh(PassEncoder *encoder, const FramePlan *frame, size_t p, const ListPass *list) {
     const R_Mesh *mesh = &list->desc->mesh;
     encoder->counts->batches += (uint32_t)mesh->batch_count;
     if (mesh->world_mesh) {
@@ -2356,11 +2388,7 @@ static const char *draw_mesh(PassEncoder *encoder, const FramePlan *frame, size_
         bind_mesh(encoder->pass, frame->vertex_offsets[p], frame->index_offsets[p]);
     }
     for (size_t i = 0; i < mesh->batch_count; ++i)
-        if (!draw_batch(encoder, frame, list, &mesh->batches[i])) {
-            SDL_EndGPURenderPass(encoder->pass);
-            return "select material pipeline";
-        }
-    return NULL;
+        draw_batch(encoder, frame, list, &mesh->batches[i]);
 }
 
 /**
@@ -2386,7 +2414,9 @@ static const char *draw_list_pass(PassEncoder *encoder, const FramePlan *frame, 
      * and the others the world lights. A pass that is not lit binds the same buffers and never reads them. */
     list.lights = list.desc->lit && list.desc->has_mesh ? list.desc->lights : NULL;
     apply_camera(encoder, frame, p, &list);
-    return list.desc->has_mesh ? draw_mesh(encoder, frame, p, &list) : NULL;
+    if (list.desc->has_mesh)
+        draw_mesh(encoder, frame, p, &list);
+    return NULL;
 }
 
 /**
@@ -2481,7 +2511,7 @@ static const char *encode_frame(SDL_GPUCommandBuffer *buffer, FramePlan *frame, 
     /* One GPU render pass serves every list pass until one asks for a clear. Native lists make one pass per draw and only
      * the first clears, so a frame is one GPU render pass, not one per draw. Viewport, scissor and the per pass uniforms
      * are set for each list pass inside it. */
-    PassEncoder encoder = {.buffer = buffer, .counts = counts};
+    PassEncoder encoder = {.buffer = buffer, .next_draw = batch_draws, .counts = counts};
     for (size_t p = 0; p < frame->pass_count; ++p) {
         failed = draw_list_pass(&encoder, frame, p);
         if (failed)
@@ -2642,7 +2672,7 @@ static bool gpu_draw(const R_CommandList *commands) {
                                     .world_width = commands->world_width,
                                     .world_height = commands->world_height,
                                     .clock_passed = commands->clock_passed};
-    if (!prepare_pipelines(passes, pass_count, &picture))
+    if (!plan_batches(passes, pass_count, &picture))
         return Sys_VideoFail("prepare material pipelines");
     Sys_VideoStageSet("acquire command buffer");
     SDL_GPUCommandBuffer *buffer = SDL_AcquireGPUCommandBuffer(device);
@@ -3188,6 +3218,9 @@ static void forget_device(void) {
     SDL_free(kept_buffers);
     kept_buffers = NULL;
     kept_count = kept_capacity = 0;
+    SDL_free(batch_draws);
+    batch_draws = NULL;
+    batch_draw_capacity = 0;
     free(resolved_passes);
     resolved_passes = NULL;
     resolved_capacity = 0;

@@ -786,16 +786,16 @@ bool Sys_GlColoursSend(const R_WorldData *data, R_VertexRange range) {
  */
 static bool sync_mesh(const R_WorldData *data, const SysGlKept *kept) {
     uint32_t buffer = 0;
-    uint64_t *held = kept->find(data->id, &buffer);
-    if (!held)
+    uint64_t *revision = kept->find(data->id, &buffer);
+    if (!revision)
         return kept->upload(data);
-    if (*held == data->colors)
+    if (*revision == data->colors)
         return true;
     glBindBuffer(GL_ARRAY_BUFFER, buffer);
     for (size_t r = 0; r < data->recolored_count; ++r)
         if (!Sys_GlColoursSend(data, data->recolored[r]))
             return false;
-    *held = data->colors;
+    *revision = data->colors;
     return true;
 }
 

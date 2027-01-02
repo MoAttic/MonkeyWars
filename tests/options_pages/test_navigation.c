@@ -161,7 +161,7 @@ static void check_tabs(int owner) {
 
 /** Walks to the reset of every setting: the question opens on CANCEL, which keeps them, and YES writes them. */
 static void check_n64_reset(void) {
-    enum { QUIRKS = 4 }; /* the rows above the reset */
+    enum { QUIRKS = 5 }; /* the rows above the reset */
     Options_TabReset(Options_PageFind(PAGE_GAME));
     Test_Check(UI_ScreenOpen(PAGE_GAME) == MOTECH_OK, "game opens");
     settle();

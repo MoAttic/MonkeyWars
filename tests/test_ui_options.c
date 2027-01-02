@@ -640,7 +640,7 @@ static void check_n64_reset(MoTechCvarRegistry *cvars) {
                 {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}, {"g_bloodColor", "0"}, {"g_blood", "1"},
                 {"g_twoPlayerLayout", "0"}, {"g_threePlayerLayout", "1"}, {"g_allyBotSplit", "0"}, {"g_ragdoll", "0"}, {"g_gibs", "1"},
                 {"g_corpsefade", "0"}, {"g_fragTagBug", "1"}, {"g_flyoverRun", "1"}, {"g_botRapidSwap", "1"},
-                {"g_censoredModels", "0"}, {HEADCOUNT_MOST_CVAR, "4"}};
+                {"g_censoredModels", "0"}, {HEADCOUNT_MOST_CVAR, "4"}, {"g_meleeBattleCries", "1"}};
     int id = 0, focus = 0;
     Test_Check(!row_named(20001, "RESET TO N64 EXPERIENCE", &id), "the root has no reset");
     row_named(20005, "RESET TO N64 EXPERIENCE", &id);
@@ -1324,6 +1324,16 @@ static void check_menus(bool threaded) {
         Test_Check(quirk->section == 2 && quirk->kind == OPT_ROW_TOGGLE, "each is a toggle of their tab");
         reads(quirk, "OFF");
     }
+    const OptRow *cries = row_named(20005, "MELEE BATTLE CRIES", &id);
+    Test_Check(cries && cries->section == 2 && cries->kind == OPT_ROW_CHOICE &&
+                   !strcmp(cries->cvar, "g_meleeBattleCries"), "the battle cries are a choice of the N64 tab");
+    static const char *const choices[] = {"IMPACT ONLY", "ORIGINAL", "OFF"};
+    for (size_t i = 0; i < sizeof choices / sizeof choices[0]; ++i) {
+        reads(cries, choices[i]);
+        row_named(20005, "MELEE BATTLE CRIES", &id);
+        Test_Check(turn(20005, id, 1) == MOTECH_OK, "the battle cries turn");
+    }
+    reads(cries, "IMPACT ONLY");
     static const struct {
         const char *caption, *shown;
     } starts[] = {{"2P SPLIT SCREEN", "VERTICAL"}, {"3P SPLIT POSITION", "CENTER"}, {"RAGDOLLS", "ON"},

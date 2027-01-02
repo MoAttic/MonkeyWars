@@ -28,6 +28,8 @@ static const char *const k_blood[] = {"OFF", "ORIGINAL", "HIGH", nullptr};
 static const char *const k_bodies[] = {"ORIGINAL", "10 SECONDS", "30 SECONDS", "1 MINUTE", "5 MINUTES", "10 MINUTES",
                                        "ALWAYS", nullptr};
 static const char *const k_bodies_values[] = {"0", "10", "30", "60", "300", "600", "-1", nullptr};
+/* In the order of the values of g_meleeBattleCries. */
+static const char *const k_battle_cries[] = {"IMPACT ONLY", "ORIGINAL", "OFF", nullptr};
 static const char *const k_gibs[] = {"OFF", "ORIGINAL", "HIGH", "EXTREME", nullptr};
 /* A horizontal split puts one view over the other, a vertical one puts them side by side. */
 static const char *const k_two_player[] = {"HORIZONTAL", "VERTICAL", nullptr};
@@ -121,6 +123,7 @@ static const OptPresetValue k_n64_preset[] = {
     {"g_corpsefade", "0"},
     {"g_skipIntro", "0"},
     {"g_fragTagBug", "1"},
+    {"g_meleeBattleCries", "1"},
     {"g_flyoverRun", "1"},
     {"g_botRapidSwap", "1"},
     {"g_censoredModels", "0"},
@@ -254,6 +257,7 @@ static const OptRow k_game_rows[] = {
     SEC_CHOICE_TEXT(1, "MAX PLAYERS", HEADCOUNT_MOST_CVAR, k_max_players, k_max_players),
     /* Tab 2: N64 OPTIONS */
     SEC_TOGGLE(2, "ORIGINAL FRAG TAG BUG", "g_fragTagBug"),
+    SEC_CHOICE(2, "MELEE BATTLE CRIES", "g_meleeBattleCries", k_battle_cries),
     SEC_TOGGLE(2, "FLYOVER RUN IN PLACE BUG", "g_flyoverRun"),
     SEC_TOGGLE(2, "CLASSIC BOT WEAPON SWAP", "g_botRapidSwap"),
     SEC_TOGGLE(2, "CENSORED MODELS", "g_censoredModels"),

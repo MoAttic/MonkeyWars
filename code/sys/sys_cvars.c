@@ -129,6 +129,9 @@ static const SysCvarRow table[] = {
     RANGE("ui_cursorStyle", "0", 0, 2),
     RANGE("in_controlScheme", "2", 0, 2),
     TOGGLE("g_fragTagBug", "0"),
+    /* The screech of a melee attack: 0 only when it hits, 1 every swing as the console does, 2 never (game
+     * PORT/MELEE_VOCALS.H). */
+    RANGE("g_meleeBattleCries", "0", 0, 2),
     TOGGLE("g_flyoverRun", "0"),
     /* Bots swap a loaded weapon as often as on the console (game AI/NAV/SWAPRATE.H). */
     TOGGLE("g_botRapidSwap", "0"),

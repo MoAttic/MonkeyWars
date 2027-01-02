@@ -181,6 +181,10 @@ int main(void) {
                    takes(registry, "g_gibs", "1") && takes(registry, "g_gibs", "2") && takes(registry, "g_gibs", "3") &&
                    !takes(registry, "g_gibs", "4") && !takes(registry, "g_gibs", "-1") && !takes(registry, "g_gibs", ""),
                "gibs run from off (0) to extreme (3) and start extreme");
+    Test_Check(takes(registry, "g_meleeBattleCries", "1") && takes(registry, "g_meleeBattleCries", "2") &&
+                   !takes(registry, "g_meleeBattleCries", "3") && !takes(registry, "g_meleeBattleCries", "-1") &&
+                   takes(registry, "g_meleeBattleCries", "0"),
+               "battle cries are impact only (0), original (1) or off (2)");
     static const struct {
         const char *name, *value;
     } starts[] = {{"r_fog", "2"}, {"r_particles", "1"}, {"r_texAnimInterp", "1"}, {"r_textureFilter", "0"},
@@ -189,7 +193,7 @@ int main(void) {
                   {"r_aaMethod", "0"}, {"r_oledCare", "0"}, {"r_crt", "0"},
                   {"r_renderScaleSmooth", "0"}, {"r_fov", "75"}, {"g_threePlayerLayout", "1"},
                   {"g_corpsefade", "10"}, {"g_flyoverRun", "0"}, {"g_fragTagBug", "0"}, {"g_botRapidSwap", "0"},
-                  {"g_censoredModels", "0"}, {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}};
+                  {"g_censoredModels", "0"}, {"g_meleeBattleCries", "0"}, {MOTECH_CVAR_S_SPATIAL, "1"}, {MOTECH_CVAR_S_MUTEUNFOCUSED, "1"}};
     MoTechCvarRegistry *fresh = motech_cvar_registry_create();
     Test_Check(Sys_CvarsRegister(fresh) == MOTECH_OK, "a fresh table registers");
     for (size_t i = 0; i < sizeof starts / sizeof starts[0]; ++i)

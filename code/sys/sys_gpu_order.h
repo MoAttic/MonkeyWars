@@ -43,11 +43,16 @@ static inline bool Sys_GpuWallMoves(const R_Pass *pass) {
 static inline bool Sys_GpuSameView(const R_Pass *a, const R_Pass *b) {
     const R_Viewport *v = &a->viewport, *w = &b->viewport;
     const R_Scissor *s = &a->scissor, *t = &b->scissor;
-    const bool seen = v->enabled == w->enabled && v->x == w->x && v->y == w->y && v->width == w->width && v->height == w->height;
+    const bool placed = v->enabled == w->enabled && v->x == w->x && v->y == w->y;
+    const bool sized = v->width == w->width && v->height == w->height;
     const bool deep = v->min_depth == w->min_depth && v->max_depth == w->max_depth;
-    const bool cut = s->enabled == t->enabled && s->x == t->x && s->y == t->y && s->width == t->width && s->height == t->height;
+    const bool cut_placed = s->enabled == t->enabled && s->x == t->x && s->y == t->y;
+    const bool cut_sized = s->width == t->width && s->height == t->height;
+    const bool shown = placed && sized && deep;
     const void *const one = a->projection.matrix, *const other = b->projection.matrix;
-    return seen && deep && cut && memcmp(one, other, sizeof a->projection.matrix) == 0;
+    const bool seen = memcmp(one, other, sizeof a->projection.matrix) == 0;
+    const bool cut = cut_placed && cut_sized;
+    return shown && seen && cut;
 }
 
 /**
@@ -104,9 +109,11 @@ static inline void Sys_GpuOrderWalls(uint32_t *order, const Sys_GpuOrderRoom *ro
     for (size_t place = first; place < end; ++place) {
         /* The first wall that is left waits for none, so there is always one to take. */
         size_t next = end;
-        for (size_t i = first; i < end; ++i)
-            if (room->waits[i] == 0 && (next == end || room->away[i] < room->away[next]))
+        for (size_t i = first; i < end; ++i) {
+            const bool nearer = next == end || room->away[i] < room->away[next];
+            if (nearer && room->waits[i] == 0)
                 next = i;
+        }
         order[place] = (uint32_t)next;
         room->waits[next] = SYS_GPU_DRAWN;
         for (size_t later = next + 1; later < end; ++later)

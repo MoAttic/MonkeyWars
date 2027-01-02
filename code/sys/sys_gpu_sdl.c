@@ -2428,7 +2428,7 @@ static void apply_camera(PassEncoder *encoder, const FramePlan *frame, size_t p,
  * @param plan The plan of the draw.
  */
 static void push_near(PassEncoder *encoder, const R_LightSet *set, const Sys_GpuBatchPlan *plan) {
-    if (!set || plan->role != SYS_ROLE_WALL)
+    if (!set || plan->role != SYS_ROLE_WALL || plan->reaching_count == 0)
         return;
     if (encoder->near_row == plan->reaching_row && encoder->near_count == plan->reaching_count)
         return;

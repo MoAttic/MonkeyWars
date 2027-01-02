@@ -75,10 +75,6 @@ static inline bool Sys_GpuTakes(const Sys_GpuTaker *taker, size_t light) {
     const bool of_level = light < taker->level;
     if (!motech_light_row_reaches(row, &taker->box))
         return false;
-    /* The flat side of a wall keeps every lamp behind it off. */
-    const R_Mesh *mesh = &taker->pass->mesh;
-    if (taker->wall && mesh->world_mesh && !motech_light_row_faces(row, &taker->box, &mesh->faces))
-        return false;
     if (!of_level)
         return true;
     /* The bake of a wall holds its lamps already. One changes the wall only where a body casts from it. */
@@ -86,6 +82,17 @@ static inline bool Sys_GpuTakes(const Sys_GpuTaker *taker, size_t light) {
         return light < taker->suns ||
                motech_light_row_shades(row, taker->set->tiles, (uint32_t)taker->set->tile_count, &taker->box);
     return !taker->body || Sys_GpuBodyTakes(taker, light);
+}
+
+/**
+ * Tells whether a lamp stands behind every face of a wall. The flat side of the wall keeps the light of such a lamp off.
+ * @param taker The batch.
+ * @param light Number of the light.
+ * @return True for a lamp that gives a wall of the kept level nothing.
+ */
+static inline bool Sys_GpuBehind(const Sys_GpuTaker *taker, size_t light) {
+    const R_Mesh *mesh = &taker->pass->mesh;
+    return taker->wall && mesh->world_mesh != 0 && !motech_light_row_faces(&taker->set->lights[light], &taker->box, &mesh->faces);
 }
 
 /**
@@ -136,9 +143,12 @@ static inline size_t Sys_GpuListedFloats(size_t count) { return Sys_GpuListedAt(
  * @param set Light set of the pass.
  * @param pass A lit pass.
  * @param batch A batch of its mesh.
+ * @param behind Receives how many lamps are near but left out, since they stand behind the batch.
  * @return How many lights.
  */
-static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, const R_Pass *pass, const R_Batch *batch) {
+static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, const R_Pass *pass, const R_Batch *batch,
+                                             uint32_t *behind) {
+    *behind = 0;
     if (pass->rig && pass->self_lit)
         return 0;
     Sys_GpuTaker taker = Sys_GpuTakerOf(set, pass);
@@ -154,6 +164,10 @@ static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, 
     for (size_t light = pass->rig ? 0 : taker.suns; light < end; ++light) {
         if (!Sys_GpuTakes(&taker, light))
             continue;
+        if (Sys_GpuBehind(&taker, light)) {
+            ++*behind;
+            continue;
+        }
         const MoTechLightRow *row = &set->lights[light];
         const MoTechTileRun run = motech_light_row_tiles(row, set->tiles, (uint32_t)set->tile_count, &taker.box);
         const Sys_GpuListedLight listed = {.light = (float)light,
@@ -220,7 +234,8 @@ static inline Sys_GpuRole Sys_GpuRoleLoose(const R_Pass *pass, bool relief) {
  * @param set Light set of the pass, or NULL.
  * @param pass The pass.
  * @param material Material of the batch.
- * @param reaching How many lights reach it.
+ * @param reaching How many lights reach it, with those behind it. The program of a quiet wall rounds the same light another way,
+ * so a wall keeps the lit one while a lamp is near on either side.
  * @return Its role, SYS_ROLE_NONE without a light set.
  */
 static inline Sys_GpuRole Sys_GpuRoleOf(const R_LightSet *set, const R_Pass *pass, const R_Material *material, uint32_t reaching) {

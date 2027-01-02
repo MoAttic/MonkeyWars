@@ -87,8 +87,9 @@ static bool list_shares(Sys_GpuPlans *plans, const R_LightSet *set, const R_Pass
  */
 static bool plan_lights(Sys_GpuPlans *plans, Sys_GpuBatchPlan *plan, const R_LightSet *set, const R_Pass *pass,
                         const R_Batch *batch) {
-    plan->reaching_count = Sys_GpuReachingLights(plans->found, set, pass, batch);
-    plan->role = Sys_GpuRoleOf(set, pass, &pass->mesh.materials[batch->material_index], plan->reaching_count);
+    uint32_t behind = 0;
+    plan->reaching_count = Sys_GpuReachingLights(plans->found, set, pass, batch, &behind);
+    plan->role = Sys_GpuRoleOf(set, pass, &pass->mesh.materials[batch->material_index], plan->reaching_count + behind);
     /* The shader reads both lists for a light that reaches the batch, and for nothing else. */
     if (plan->reaching_count == 0)
         return true;

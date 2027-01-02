@@ -35,7 +35,9 @@ static bool listed(uint32_t count, size_t light) {
     return false;
 }
 
-static uint32_t reach(void) { return Sys_GpuReachingLights(list, &set, &pass, &batch); }
+static uint32_t behind; /* the lamps that the last reach left out */
+
+static uint32_t reach(void) { return Sys_GpuReachingLights(list, &set, &pass, &batch, &behind); }
 
 /** A level 2000 units wide, each lamp with a range of 100 to 300. The sun is light 0, and the last two lights are shots. */
 static void make_level(void) {
@@ -132,13 +134,14 @@ static void behind_walls(void) {
     pass.mesh.world_mesh = 1;
     pass.mesh.box = (MoTechLightBox){.low = {-50, -50, 0}, .high = {50, 50, 0}};
     pass.mesh.faces = (MoTechLightBox){.low = {0, 0, 1}, .high = {0, 0, 1}};
-    for (size_t light = shot; light < LIGHTS; ++light)
-        memcpy(rows[light].position, (const float[3]){0, 0, light == shot ? 40.0f : -40.0f}, sizeof rows[light].position);
+    for (size_t light = SUNS; light < LIGHTS; ++light)
+        memcpy(rows[light].position, (const float[3]){0, 0, light <= shot ? 40.0f : -40.0f}, sizeof rows[light].position);
     const uint32_t wall = reach();
     Test_Check(listed(wall, 0), "a sun has no place to stand behind a wall");
     Test_Check(listed(wall, shot) && !listed(wall, shot + 1), "a wall takes the shot before it and not the one behind it");
+    Test_Check(behind == 1, "and counts it, so the wall keeps its program when it takes none");
     pass.mesh.faces.low.z = -1.0f;
-    Test_Check(listed(reach(), shot + 1), "a range that faces both ways takes both");
+    Test_Check(listed(reach(), shot + 1) && behind == 0, "a range that faces both ways takes both");
     pass.mesh.faces.low.z = 1.0f;
     pass.baked = false;
     Test_Check(listed(reach(), shot + 1), "a surface without baked light is lit by its bumps and keeps both");

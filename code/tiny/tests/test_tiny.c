@@ -56,14 +56,15 @@ static void make_shot(Shot *shot, float depth, float red, float green) {
                                .batch_count = 1};
 }
 
-/* Draws shots over a black clear. */
-static bool draw_shots(SoftView *view, Shot *const *shots, size_t count) {
+/* Draws shots, each after the clears that it is given. */
+static bool draw_cleared(SoftView *view, Shot *const *shots, const uint32_t *clears, size_t count) {
     static const float black[4] = {0, 0, 0, 1};
     R_CommandList list;
     R_Begin(&list, black);
     bool drawn = true;
     for (size_t i = 0; i < count; i++) {
-        shots[i]->pass.clear_flags = i == 0 ? R_CLEAR_ALL : 0;
+        shots[i]->pass.clear_flags = clears[i];
+        shots[i]->pass.clear_depth = 1.0f;
         memcpy(shots[i]->pass.clear_color, black, sizeof black);
         drawn = drawn && R_SubmitPass(&list, &shots[i]->pass);
     }
@@ -75,6 +76,34 @@ static bool draw_shots(SoftView *view, Shot *const *shots, size_t count) {
     Soft_ImagesFree(&images);
     R_Free(&list);
     return drawn;
+}
+
+/* Draws shots over a black clear. */
+static bool draw_shots(SoftView *view, Shot *const *shots, size_t count) {
+    static const uint32_t once[4] = {R_CLEAR_ALL};
+    return draw_cleared(view, shots, once, count);
+}
+
+/* A clear does its work wherever it stands, and no depth of an earlier picture is left. */
+static void check_clears(SoftView *view) {
+    const uint32_t *pixels = Soft_ViewPixels(view);
+    Shot front, back;
+    make_shot(&front, 0.25f, 1.0f, 0.0f);
+    make_shot(&back, 0.75f, 0.0f, 1.0f);
+    Shot *both[] = {&front, &back};
+    Test_Check(draw_shots(view, both, 2) && pixels[0] == MOTECH_PIXEL_RED, "the nearer one shows");
+    static const uint32_t again[] = {R_CLEAR_ALL, R_CLEAR_DEPTH};
+    Test_Check(draw_cleared(view, both, again, 2) && pixels[0] == MOTECH_PIXEL_GREEN,
+               "a cleared depth lets the farther one over it");
+    static const uint32_t color[] = {R_CLEAR_ALL, R_CLEAR_COLOR};
+    Test_Check(draw_cleared(view, both, color, 2) && pixels[0] == MOTECH_PIXEL_BLACK,
+               "a cleared color keeps the depth");
+    Test_Check(draw_shots(view, (Shot *[]){&back}, 1) && pixels[0] == MOTECH_PIXEL_GREEN,
+               "a new picture begins without a depth");
+    front.state.depth_test = false;
+    Test_Check(draw_shots(view, (Shot *[]){&front}, 1) && pixels[0] == MOTECH_PIXEL_RED &&
+                   pixels[SIDE * SIDE - 1] == MOTECH_PIXEL_BLACK,
+               "the color is cleared for a draw that asks for no depth");
 }
 
 static void check_picture(SoftView *view) {
@@ -535,6 +564,7 @@ int main(void) {
     Test_Check(view != nullptr, "a picture is made");
     spec.workers.threads = 0;
     Test_Check(Soft_ViewCreate(&spec) == nullptr, "a picture without threads is refused");
+    check_clears(view);
     check_picture(view);
     check_blend_and_fog(view);
     check_fog_levels(view);

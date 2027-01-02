@@ -99,6 +99,8 @@ struct SoftView {
     size_t drawn;   /* triangles of all sheets */
     Layer *layers;
     size_t layer_count, layer_room;
+    bool opens_depth; /* a layer of the sheet reads or writes depth before any clears it */
+    bool opens_owner; /* a layer of the sheet asks which triangle set a depth */
     StageTimer timer;
     StageTimer *band_timers; /* one for each band */
     size_t timer_room;
@@ -807,6 +809,37 @@ static void sort_layers(SoftView *view) {
     }
 }
 
+/** True for a batch that reads or writes depth. */
+static bool uses_depth(const Layer *layer) {
+    const Paint *paint = &layer->paint;
+    return paint->depth_test || paint->depth_write || paint->soft[0] > 0.0f;
+}
+
+/** Drops each clear that no later layer shows or asks for, as under the picture of the world, and
+ * finds whether the bands have to begin with an empty depth. */
+static void drop_clears(SoftView *view) {
+    bool color = true; /* what was drawn so far may show */
+    bool depth = false;
+    view->opens_owner = false;
+    for (size_t i = view->layer_count; i-- > 0;) {
+        Layer *layer = &view->layers[i];
+        if (layer->lies != nullptr) {
+            color = false;
+        } else if (layer->count > 0) {
+            color = true;
+            depth = depth || uses_depth(layer);
+            view->opens_owner = view->opens_owner || layer->paint.sorted;
+        }
+        const bool clears_color = layer->clears_color;
+        const bool clears_depth = layer->clears_depth;
+        layer->clears_color = clears_color && color;
+        layer->clears_depth = clears_depth && depth;
+        color = color && !clears_color;
+        depth = depth && !clears_depth;
+    }
+    view->opens_depth = depth;
+}
+
 /** Sets the depth of a band. */
 static void fill_depth(const Canvas *canvas, size_t count, float depth) {
     for (size_t i = 0; i < count; i++)
@@ -864,8 +897,10 @@ static void draw_band(void *context, uint32_t part) {
                            .keep = &view->keep};
     StageTimer timer = {.now_ns = view->timer.now_ns};
     stage_start(&timer, 1);
-    fill_depth(&canvas, count, 1.0f);
-    memset(canvas.owner, 0, count * sizeof *canvas.owner);
+    if (view->opens_depth)
+        fill_depth(&canvas, count, 1.0f);
+    if (view->opens_owner)
+        memset(canvas.owner, 0, count * sizeof *canvas.owner);
     stage_end(&timer, SOFT_STAGE_CLEAR);
     for (size_t i = 0; i < view->layer_count; i++) {
         const Layer *layer = &view->layers[i];
@@ -922,6 +957,7 @@ static bool draw_sheet(SoftView *view, const Sheet *sheet, size_t from, size_t e
     for (size_t i = 0; i < view->lighting_count; i++)
         view->lightings[i].marks = view->marks; /* a later batch may have moved the list */
     sort_layers(view);
+    drop_clears(view);
     join_paints(view);
     if (view->frame->alone)
         for (uint32_t band = 0; band < sheet->bands; band++)

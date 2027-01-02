@@ -1880,6 +1880,30 @@ static void material_colours(const uint8_t *world, size_t size)
 }
 
 /**
+ * Checks how far Turok's arms move towards his chest in his bust. A move past a third of the first one pinches his shoulders.
+ */
+static void turok_shoulders(void)
+{
+    const uint64_t turok = 0xF1D019690BF30ACEu;
+    static const struct {
+        uint32_t bone;
+        float inward; /* the way the bone moves across: 1 for the right arm, -1 for the left one */
+    } arms[] = {{9, 1.0f}, {10, 1.0f}, {11, -1.0f}, {12, -1.0f}};
+    float across[sizeof arms / sizeof *arms] = {0};
+    for (size_t i = 0; i < sizeof arms / sizeof *arms; ++i) {
+        float delta[3] = {0};
+        Test_Check(inst_model_bone_shift(turok, arms[i].bone, delta), "an arm bone of Turok moves");
+        across[i] = delta[0] * arms[i].inward;
+        Test_Check(across[i] > 0.0f && across[i] <= 3.0f, "Turok's arm stays clear of his chest");
+        Test_Check(fabsf(delta[1]) <= 1.0f && fabsf(delta[2]) <= 1.0f, "Turok's arm keeps its height and depth");
+    }
+    Test_Check(fabsf(across[0] - across[2]) <= 0.1f && fabsf(across[1] - across[3]) <= 0.1f, "Turok's arms move alike");
+    float delta[3] = {0};
+    Test_Check(!inst_model_bone_shift(turok, 2, delta), "Turok's chest stays");
+    Test_Check(!inst_model_bone_shift(turok + 1u, 9, delta), "no other model moves");
+}
+
+/**
  * Checks the exporters on generated data. No ROM is read.
  */
 static void synthetic_checks(void)
@@ -1901,6 +1925,7 @@ static void synthetic_checks(void)
     glyph_trim();
     theme_table();
     bar_pixels();
+    turok_shoulders();
 }
 
 /**

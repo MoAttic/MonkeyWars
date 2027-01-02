@@ -114,4 +114,14 @@ int inst_model_build(const uint8_t *world, size_t size, size_t object, uint8_t *
  * @return 0 on success, -1 when the path does not fit.
  */
 int inst_model_path(char *out, size_t capacity, size_t object, size_t variant);
+
+/**
+ * Finds how far the decoder moves the vertices of one bone of a fighter's bust, which closes the holes of the bust.
+ *
+ * @param records The 64 bit FNV hash of the model's vertex records.
+ * @param bone The bone.
+ * @param delta Receives the move, in the space of the bone. A bone that stays leaves it unchanged.
+ * @return True for a bone that moves.
+ */
+bool inst_model_bone_shift(uint64_t records, uint32_t bone, float delta[3]);
 #endif

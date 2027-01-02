@@ -77,10 +77,10 @@ static const FillVertex TUROK_VERTICES[] = {
 };
 static const uint8_t TUROK_CORNERS[] = {0, 2, 1, 2, 3, 1, 2, 4, 3, 4, 5, 3, 4, 6, 5, 6, 7, 5, 6, 8, 7, 8, 9, 7, 8, 0, 9, 0, 1, 9, 10, 12, 11, 12, 13, 11, 12, 14, 13, 14, 15, 13, 14, 16, 15, 16, 17, 15, 16, 18, 17, 18, 19, 17, 18, 10, 19, 10, 11, 19};
 static const BoneShift TUROK_SHIFTS[] = {
-    {9, {8.96f, 0.58f, 0.67f}},
-    {10, {8.57f, 1.76f, 2.13f}},
-    {11, {-8.97f, -0.40f, 0.63f}},
-    {12, {-8.75f, 1.36f, 1.62f}},
+    {9, {2.96f, 0.19f, 0.22f}},
+    {10, {2.83f, 0.58f, 0.70f}},
+    {11, {-2.96f, -0.13f, 0.21f}},
+    {12, {-2.89f, 0.45f, 0.53f}},
 };
 static const FillVertex SYRA_VERTICES[] = {
     {144, 144, 7, {-23.00f, -14.00f, -4.00f}},
@@ -721,13 +721,24 @@ static int add_parts(Mesh *m, const uint8_t *world, size_t size, const Geometry 
     return 0;
 }
 
+bool inst_model_bone_shift(uint64_t records, uint32_t bone, float delta[3])
+{
+    for (size_t i = 0; i < COUNT(FILLS); ++i)
+        for (size_t s = 0; FILLS[i].records == records && s < FILLS[i].shift_count; ++s)
+            if (FILLS[i].shifts[s].bone == bone) {
+                memcpy(delta, FILLS[i].shifts[s].delta, sizeof FILLS[i].shifts[s].delta);
+                return true;
+            }
+    return false;
+}
+
 /** Moves the vertices of the bones the fill shifts. */
 static void shift_bones(Mesh *m)
 {
-    for (size_t s = 0; m->fill && s < m->fill->shift_count; ++s)
-        for (size_t i = 0; i < m->vertex_count; ++i)
-            if (m->vertices[i].joints[0] == m->fill->shifts[s].bone)
-                for (int k = 0; k < 3; ++k) m->vertices[i].position[k] += m->fill->shifts[s].delta[k];
+    float delta[3];
+    for (size_t i = 0; m->fill && i < m->vertex_count; ++i)
+        if (inst_model_bone_shift(m->fill->records, m->vertices[i].joints[0], delta))
+            for (int k = 0; k < 3; ++k) m->vertices[i].position[k] += delta[k];
 }
 
 /** Raises the bone count to the one a six section model pack states. */

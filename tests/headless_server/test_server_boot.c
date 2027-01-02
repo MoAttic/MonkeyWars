@@ -27,7 +27,7 @@
 
 /** The pack version the check of inst_assets.c asks of this dump. */
 #define DUMP "us-rev1"
-#define PACK_VERSION "ragewars-us-rev1-recipe-5"
+#define PACK_VERSION "ragewars-us-rev1-recipe-6"
 
 enum {
     ANSWER_MS = 30000,

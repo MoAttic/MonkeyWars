@@ -147,11 +147,25 @@ static void check_passes(void) {
     passes[3].clear_flags = R_CLEAR_DEPTH;
     passes[4] = passes[1];
     Test_Check(Sys_GpuSceneEnd(passes, 0, 5) == 2 && Sys_GpuSceneEnd(passes, 3, 5) == 5, "each depth clear starts a scene");
-    const R_CommandList list = {.passes = passes, .pass_count = 5};
-    Test_Check(Sys_GpuSceneFrom(&list, 0, 5, true) == 2 && Sys_GpuSceneFrom(&list, 0, 5, false) == 0,
-               "a scene starts at a depth clear alone");
-    Test_Check(Sys_GpuSceneFrom(&list, 0, 1, true) == 0 && Sys_GpuSceneFrom(&list, 3, 3, true) == 5,
-               "a scene ends with its target");
+    size_t at = 0;
+    Test_Check(Sys_GpuSceneNext(passes, &at, 5) == 2 && at == 0, "the first pass of a frame starts a scene");
+    at = 1;
+    Test_Check(Sys_GpuSceneNext(passes, &at, 5) == 5 && at == 3, "behind it a depth clear alone starts one");
+    at = 0;
+    Test_Check(Sys_GpuSceneNext(passes, &at, 1) == 1 && at == 1, "a scene ends with its target");
+    /* The two scenes of a target of 100 by 80, over all of it, then side by side, then side by side by their scissors. */
+    Test_Check(Sys_GpuScenesEnd(passes, 0, 5, 100, 80) == 3, "a scene over another one needs a picture of its own");
+    Test_Check(Sys_GpuScenesEnd(passes, 3, 5, 100, 80) == 5, "alone it fits");
+    for (int p = 0; p < 5; ++p)
+        passes[p].viewport = (R_Viewport){.x = p < 3 ? 0.0f : 50.0f, .width = 50, .height = 80, .max_depth = 1, .enabled = true};
+    Test_Check(Sys_GpuScenesEnd(passes, 0, 5, 100, 80) == 5, "the views of a split screen share a picture");
+    passes[4].viewport.x = 49.5f;
+    Test_Check(Sys_GpuScenesEnd(passes, 0, 5, 100, 80) == 3, "a view that touches a pixel of another one does not");
+    for (int p = 0; p < 5; ++p) {
+        passes[p].viewport = (R_Viewport){0};
+        passes[p].scissor = (R_Scissor){.y = p < 3 ? 0 : 40, .width = 100, .height = 40, .enabled = true};
+    }
+    Test_Check(Sys_GpuScenesEnd(passes, 0, 5, 100, 80) == 5, "a scissor parts two scenes too");
     Test_Check(Sys_GpuBatchSolid(&wall) && !Sys_GpuBatchSolid(&clear[1]), "smoke is no surface of the scene");
     passes[2].held = true;
     Test_Check(Sys_GpuPassInScene(&passes[0]) && !Sys_GpuPassInScene(&passes[2]), "the weapon in the hand is no wall");

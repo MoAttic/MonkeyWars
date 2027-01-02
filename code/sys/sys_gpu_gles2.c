@@ -710,6 +710,17 @@ static void draw_runs(const R_Batch *batch, size_t from, const Draw **draw) {
 }
 
 /**
+ * Moves past the draws of a batch that is not drawn.
+ *
+ * @param batch The batch.
+ * @param draw Its first draw, moved past its last.
+ */
+static void pass_runs(const R_Batch *batch, const Draw **draw) {
+    for (size_t left = batch->index_count; left; left -= (*draw)++->run.count) {
+    }
+}
+
+/**
  * Makes the texture of the scene depth in its bound framebuffer.
  *
  * @param target The target.
@@ -742,9 +753,8 @@ static void draw_pass_depth(const R_Pass *pass, size_t from, SysGlTextures *text
     for (size_t i = 0; i < pass->mesh.batch_count; ++i) {
         const R_Batch *batch = &pass->mesh.batches[i];
         const R_DrawState state = Sys_GpuBatchState(pass, batch);
-        if (!Sys_GpuPassInScene(pass) || !Sys_GpuBatchSolid(&state)) {
-            for (size_t left = batch->index_count; left; left -= (*draw)++->run.count) {
-            }
+        if (!Sys_GpuBatchSolid(&state)) {
+            pass_runs(batch, draw);
             continue;
         }
         const uint32_t image = R_MaterialCaster(&pass->mesh.materials[batch->material_index], clock_passed);
@@ -757,21 +767,12 @@ static void draw_pass_depth(const R_Pass *pass, size_t from, SysGlTextures *text
 }
 
 /**
- * Draws the solid surfaces of the scene, depth alone, into the texture that the soft draws of the same passes read.
+ * Binds the framebuffer of the scene depth, clears it and sets the program that draws into it.
  *
- * @param commands The frame, whose arrays are uploaded.
- * @param from The pass that clears the depth.
- * @param end The end of the passes to draw (Sys_GpuSceneFrom).
- * @param target The target of the passes, which is bound again.
- * @param textures The texture set.
- * @param draw The first draw of the pass that clears.
- * @return True when drawn, or when no pass draws soft.
+ * @param target The target whose scene depth it is.
+ * @return True when it is bound.
  */
-static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t end, Target *target, SysGlTextures *textures,
-                             const Draw *draw) {
-    uint32_t in_force = SYS_GL_STATE_NONE;
-    if (end == from)
-        return true;
+static bool begin_scene_depth(Target *target) {
     glBindFramebuffer(GL_FRAMEBUFFER, target->scene_fbo);
     if (!target->scene_depth.name && !make_scene_depth(target))
         return false;
@@ -783,16 +784,45 @@ static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t 
     glClear(GL_DEPTH_BUFFER_BIT);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_PASSES, 1);
     MOTECH_PROFILE_COUNT(MOTECH_PROFILE_CLEARS, 1);
+    return true;
+}
+
+/**
+ * Draws the scenes that soft draws read, depth alone, into the depth texture of a target. It binds the framebuffer of that
+ * texture, so it runs before the target is bound.
+ *
+ * @param commands The frame, whose arrays are uploaded.
+ * @param from The pass to start at.
+ * @param end The end of the passes, whose scenes share no pixel (Sys_GpuScenesEnd).
+ * @param target The target of the passes.
+ * @param textures The texture set.
+ * @param draw The first draw of the pass to start at.
+ * @return True when drawn, or when no pass draws soft.
+ */
+static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t end, Target *target, SysGlTextures *textures,
+                             const Draw *draw) {
+    size_t at = from, scene_end = Sys_GpuSceneNext(commands->passes, &at, end);
+    if (at == end)
+        return true;
+    if (!begin_scene_depth(target))
+        return false;
+    uint32_t in_force = SYS_GL_STATE_NONE;
     for (size_t p = from; p < end; ++p) {
         const R_Pass *pass = &commands->passes[p];
-        R_PassTarget plan;
-        if (!pass->has_mesh)
+        if (p == scene_end) {
+            at = p;
+            scene_end = Sys_GpuSceneNext(commands->passes, &at, end);
+        }
+        if (p < at || !Sys_GpuPassInScene(pass)) {
+            for (size_t i = 0; pass->has_mesh && i < pass->mesh.batch_count; ++i)
+                pass_runs(&pass->mesh.batches[i], &draw);
             continue;
+        }
+        R_PassTarget plan;
         R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);
         Sys_GlPlace(&plan, target->height);
         draw_pass_depth(pass, ((const size_t *)gl.offsets.items)[p], textures, commands->clock_passed, &draw, &in_force);
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, target->fbo);
     return true;
 }
 
@@ -877,23 +907,28 @@ static bool es2_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
     turn_composite(commands, composite_at);
     glActiveTexture(GL_TEXTURE0);
     Target *target = commands->world_width ? &gl.world : &gl.full;
-    glBindFramebuffer(GL_FRAMEBUFFER, target->fbo);
     const size_t *offsets = gl.offsets.items;
     const Draw *draw = gl.draws.items;
     uint32_t in_force = SYS_GL_STATE_NONE;
+    size_t due = 0; /* the pass that starts the next target or a scene depth that does not fit in the one before */
     for (size_t p = 0; p < commands->pass_count; ++p) {
         const R_Pass *pass = &commands->passes[p];
         if (p == composite_at) {
             /* The world is done: the rest is drawn over it in the full target. */
-            discard_depth();
+            if (p > 0)
+                discard_depth();
             target = &gl.full;
+        }
+        if (p == due) {
+            const size_t end = p < composite_at ? composite_at : commands->pass_count;
+            due = Sys_GpuScenesEnd(commands->passes, p, end, (uint32_t)target->width, (uint32_t)target->height);
+            if (!draw_scene_depth(commands, p, due, target, textures, draw))
+                return false;
+            in_force = SYS_GL_STATE_NONE;
             glBindFramebuffer(GL_FRAMEBUFFER, target->fbo);
         }
         R_PassTarget plan;
         R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);
-        const size_t scene_end = Sys_GpuSceneFrom(commands, p, composite_at, plan.clear_depth);
-        if (!draw_scene_depth(commands, p, scene_end, target, textures, draw))
-            return false;
         if (Sys_GlPassState(pass, &plan, target->height, picture->brightness))
             in_force = SYS_GL_STATE_NONE;
         if (pass->has_mesh && !draw_mesh(pass, target, &plan, offsets[p], picture, textures, &draw, &in_force))

@@ -5,16 +5,21 @@
  *
  * No device can read the depth it tests against: a multisampled depth has no single value, and OpenGL ES 2.0 cannot read a
  * depth buffer in use. So a device draws the solid surfaces of the scene once more, depth alone and with one sample, into a
- * texture of the size of the target. It does so before the passes that share one depth clear, and only when one of them draws
- * soft, so a picture without a soft draw costs nothing.
+ * texture of the size of the target. Only the passes that share one depth clear with a soft draw make such a scene, so a picture
+ * without a soft draw costs nothing.
+ *
+ * A phone draws in tiles: leaving a target in the middle of its picture stores all of it, and coming back loads all of it again.
+ * So an OpenGL ES device draws the scenes of a target before it binds the target (Sys_GpuScenesEnd).
  */
 #ifndef SYS_GPU_DEPTH_H
 #define SYS_GPU_DEPTH_H
 
+#include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
+#include "renderer/r_present.h"
 #include "sys_gpu_light.h"
 
 /**
@@ -50,16 +55,89 @@ static inline size_t Sys_GpuSceneEnd(const R_Pass *passes, size_t from, size_t e
 }
 
 /**
- * Finds the passes of a list whose surfaces make the scene depth that a pass starts.
- * @param commands The list.
- * @param at The pass.
- * @param composite_at The pass that starts the second target, the pass count of a list with one.
- * @param clears Whether the pass clears the depth.
- * @return The end of the passes to draw, or at when the pass starts no scene that a soft draw reads.
+ * Finds the next scene that a soft draw reads.
+ * @param passes The passes of the frame.
+ * @param at Where to look from, moved to the first pass of the scene, or to end when there is none.
+ * @param end The end of the passes of the target.
+ * @return The end of the passes of the scene, or end when there is none.
  */
-static inline size_t Sys_GpuSceneFrom(const R_CommandList *commands, size_t at, size_t composite_at, bool clears) {
-    const size_t end = at < composite_at ? composite_at : commands->pass_count;
-    return clears ? Sys_GpuSceneEnd(commands->passes, at, end) : at;
+static inline size_t Sys_GpuSceneNext(const R_Pass *passes, size_t *at, size_t end) {
+    for (; *at < end; ++*at) {
+        /* The first pass of a frame clears the depth of the whole target (R_ResolvePassTarget). */
+        const bool clears = *at == 0 || ((uint32_t)passes[*at].clear_flags & (uint32_t)R_CLEAR_DEPTH) != 0;
+        const size_t scene_end = clears ? Sys_GpuSceneEnd(passes, *at, end) : *at;
+        if (scene_end > *at)
+            return scene_end;
+    }
+    return end;
+}
+
+/* A part of a target in pixels from its top left corner. Nothing lies in it while right is not past left. */
+typedef struct Sys_GpuSceneBox {
+    float left, top, right, bottom;
+} Sys_GpuSceneBox;
+
+/**
+ * Finds the pixels that the passes of a scene can draw or read.
+ * @param passes The passes of the frame.
+ * @param from The first pass of the scene.
+ * @param end The end of its passes.
+ * @param width Target width.
+ * @param height Target height.
+ * @return A box around them.
+ */
+static inline Sys_GpuSceneBox Sys_GpuSceneArea(const R_Pass *passes, size_t from, size_t end, uint32_t width, uint32_t height) {
+    Sys_GpuSceneBox all = {.left = (float)width, .top = (float)height};
+    for (size_t p = from; p < end; ++p) {
+        R_PassTarget plan;
+        if (!passes[p].has_mesh)
+            continue;
+        R_ResolvePassTarget(&passes[p], p, width, height, &plan);
+        const float left = fmaxf(floorf(plan.viewport_x), (float)plan.scissor_x);
+        const float top = fmaxf(floorf(plan.viewport_y), (float)plan.scissor_y);
+        const float right = fminf(ceilf(plan.viewport_x + plan.viewport_w), (float)plan.scissor_x + (float)plan.scissor_w);
+        const float bottom = fminf(ceilf(plan.viewport_y + plan.viewport_h), (float)plan.scissor_y + (float)plan.scissor_h);
+        if (right > left && bottom > top)
+            all = (Sys_GpuSceneBox){fminf(all.left, left), fminf(all.top, top), fmaxf(all.right, right), fmaxf(all.bottom, bottom)};
+    }
+    return all;
+}
+
+/**
+ * Tells whether two parts of a target share a pixel.
+ * @param a One part.
+ * @param b The other.
+ * @return True when they do.
+ */
+static inline bool Sys_GpuSceneBoxesMeet(const Sys_GpuSceneBox *a, const Sys_GpuSceneBox *b) {
+    return a->left < b->right && b->left < a->right && a->top < b->bottom && b->top < a->bottom;
+}
+
+/**
+ * Finds how far the scenes of a target fit in one depth picture, as those of the views of a split screen do. Each scene clears the
+ * depth, so two that share a pixel need a picture each.
+ * @param passes The passes of the frame.
+ * @param from The pass to start at.
+ * @param end The end of the passes of the target.
+ * @param width Target width.
+ * @param height Target height.
+ * @return The first pass of the first scene that shares a pixel with one before it, or end when all of them fit.
+ */
+static inline size_t Sys_GpuScenesEnd(const R_Pass *passes, size_t from, size_t end, uint32_t width, uint32_t height) {
+    size_t at = from;
+    for (size_t scene_end = Sys_GpuSceneNext(passes, &at, end); at < end; scene_end = Sys_GpuSceneNext(passes, &at, end)) {
+        const Sys_GpuSceneBox box = Sys_GpuSceneArea(passes, at, scene_end, width, height);
+        size_t before = from;
+        for (size_t before_end = Sys_GpuSceneNext(passes, &before, at); before < at;
+             before_end = Sys_GpuSceneNext(passes, &before, at)) {
+            const Sys_GpuSceneBox other = Sys_GpuSceneArea(passes, before, before_end, width, height);
+            if (Sys_GpuSceneBoxesMeet(&box, &other))
+                return at;
+            before = before_end;
+        }
+        at = scene_end;
+    }
+    return end;
 }
 
 /**

@@ -203,6 +203,53 @@ static unsigned char *draw_wall(const R_LightSet *set) {
     return rgb;
 }
 
+/**
+ * Draws the views of a split screen with smoke in each, behind a pass that only clears, as a level follows the clear of its
+ * frame. A phone stores and loads a target that is left and bound again, so the picture is bound once: two binds in all, or one
+ * without smoke.
+ */
+static void smoke_binds(int views, float soft, uint64_t binds) {
+    static const float black[4] = {0, 0, 0, 1};
+    R_CommandList list = {0};
+    R_Pass clear;
+    R_PassInit(&clear);
+    clear.clear_flags = R_CLEAR_ALL;
+    R_Begin(&list, black);
+    Test_Check(R_SubmitPass(&list, &clear), "the clear is a valid pass");
+    for (int view = 0; view < views; ++view)
+        for (int which = FENCE; which <= BAR; ++which) {
+            R_Pass pass = quad_pass(which, nullptr, R_ALPHA_COMPARE_NONE);
+            static R_DrawState smoke;
+            pass.clear_flags = which == FENCE ? R_CLEAR_DEPTH : R_CLEAR_NONE;
+            pass.viewport = (R_Viewport){.x = (float)(view * WIDTH / views), .width = (float)(WIDTH / views), .height = HEIGHT,
+                                         .max_depth = 1, .enabled = true};
+            if (which == BAR) {
+                smoke = states[BAR];
+                smoke.blend_mode = R_BLEND_ALPHA;
+                smoke.soft = soft;
+                pass.draw_states = &smoke;
+                pass.ui = false;
+            }
+            Test_Check(R_SubmitPass(&list, &pass), "a pass of the smoke is valid");
+        }
+    MoTechFrameMeterConfig config = {.table = MOTECH_TABLE_HEADER(MoTechFrameMeterConfig),
+                                     .budget = motech_frame_budget_unlimited(), .wall_ns = Sys_Nanoseconds, .cpu_ns = cpu_ns};
+    motech_frame_meter_destroy(meter);
+    meter = nullptr;
+    Test_Check(motech_frame_meter_create(&config, &meter) == MOTECH_OK, "the meter of the smoke is made");
+    motech_frame_meter_play(meter, true);
+    Test_Check(Sys_Render(&list), "the smoke is drawn");
+    motech_profile_frame_end();
+    motech_frame_meter_play(meter, false);
+    MoTechFrameReport report;
+    Test_Check(motech_frame_meter_result(meter, &report) == MOTECH_OK, "the meter reports");
+    (void)printf("%d views, soft %.0f: %llu target binds\n", views, (double)soft,
+                 (unsigned long long)report.peak.of[MOTECH_PROFILE_TARGET_BINDS]);
+    Test_Check(report.peak.of[MOTECH_PROFILE_TARGET_BINDS] == binds, "the picture is bound once");
+    Test_Check(Sys_Present(), "the smoke is shown");
+    R_Free(&list);
+}
+
 /** What a batch of a level can be, as the lit programs are split. */
 typedef enum Taker { TAKER_WALL, TAKER_BODY, TAKER_WEAPON, TAKERS } Taker;
 
@@ -344,6 +391,9 @@ int main(void) {
     level.exposure = 1.0f;
     level.bake_scale = 0.3f;
     split_programs(&level);
+    smoke_binds(1, 0.0f, 1);
+    smoke_binds(1, 20.0f, 2);
+    smoke_binds(4, 20.0f, 2);
     Test_Check(Sys_SetMsaa(4), "the device takes four samples");
     make_meter(4);
     dropped = 0;

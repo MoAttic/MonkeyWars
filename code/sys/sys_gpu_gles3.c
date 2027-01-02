@@ -756,19 +756,49 @@ static void draw_into(const GlTargets *set) {
 }
 
 /**
- * Draws the solid surfaces of the scene, depth alone, into the texture that the soft draws of the same passes read.
+ * Draws the solid surfaces of a pass of the scene, depth alone, into the bound depth texture.
  *
  * @param commands The frame, whose arrays are uploaded.
- * @param from The pass that clears the depth.
- * @param end The end of the passes to draw (Sys_GpuSceneFrom).
- * @param set The targets of the passes, which are bound again.
+ * @param p The pass.
+ * @param set The targets of the pass.
  * @param textures The texture set.
- * @param bound What is in force, forgotten.
+ * @param in_force The state in force, updated.
+ */
+static void draw_pass_depth(const R_CommandList *commands, size_t p, const GlTargets *set, SysGlTextures *textures,
+                            uint32_t *in_force) {
+    const R_Pass *body = &commands->passes[p];
+    if (!Sys_GpuPassInScene(body))
+        return;
+    R_PassTarget plan;
+    float to_clip[16];
+    R_ResolvePassTarget(body, p, (uint32_t)set->width, (uint32_t)set->height, &plan);
+    Sys_GlPlace(&plan, set->height);
+    Sys_GlSceneClip(to_clip, body);
+    fill_block(BLOCK_TILE, to_clip, sizeof to_clip);
+    point_at(body, &gl.offsets[p]);
+    for (size_t i = 0; i < body->mesh.batch_count; ++i) {
+        const R_DrawState state = Sys_GpuBatchState(body, &body->mesh.batches[i]);
+        if (!Sys_GpuBatchSolid(&state))
+            continue;
+        Sys_GlBatchState(&(R_DrawState){.depth_test = true, .depth_write = true, .cull_mode = state.cull_mode}, in_force);
+        draw_batch_depth(body, &body->mesh.batches[i], &gl.offsets[p], textures, commands->clock_passed);
+    }
+}
+
+/**
+ * Draws the scenes that soft draws read, depth alone, into the depth texture of a set of targets. It binds the framebuffer of
+ * that texture, so it runs before the targets are bound.
+ *
+ * @param commands The frame, whose arrays are uploaded.
+ * @param from The pass to start at.
+ * @param end The end of the passes, whose scenes share no pixel (Sys_GpuScenesEnd).
+ * @param set The targets of the passes.
+ * @param textures The texture set.
  * @return True when drawn, or when no pass draws soft.
  */
-static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t end, GlTargets *set, SysGlTextures *textures,
-                             Bound *bound) {
-    if (end == from)
+static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t end, GlTargets *set, SysGlTextures *textures) {
+    size_t at = from, scene_end = Sys_GpuSceneNext(commands->passes, &at, end);
+    if (at == end)
         return true;
     glActiveTexture(GL_TEXTURE0 + UNIT_COLOR);
     glBindFramebuffer(GL_FRAMEBUFFER, set->scene_fbo);
@@ -779,27 +809,9 @@ static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t 
         return Sys_VideoFail("make the scene depth");
     begin_depth_picture();
     uint32_t in_force = SYS_GL_STATE_NONE;
-    for (size_t p = from; p < end; ++p) {
-        const R_Pass *body = &commands->passes[p];
-        if (!Sys_GpuPassInScene(body))
-            continue;
-        R_PassTarget plan;
-        float to_clip[16];
-        R_ResolvePassTarget(body, p, (uint32_t)set->width, (uint32_t)set->height, &plan);
-        Sys_GlPlace(&plan, set->height);
-        Sys_GlSceneClip(to_clip, body);
-        fill_block(BLOCK_TILE, to_clip, sizeof to_clip);
-        point_at(body, &gl.offsets[p]);
-        for (size_t i = 0; i < body->mesh.batch_count; ++i) {
-            const R_DrawState state = Sys_GpuBatchState(body, &body->mesh.batches[i]);
-            if (!Sys_GpuBatchSolid(&state))
-                continue;
-            Sys_GlBatchState(&(R_DrawState){.depth_test = true, .depth_write = true, .cull_mode = state.cull_mode}, &in_force);
-            draw_batch_depth(body, &body->mesh.batches[i], &gl.offsets[p], textures, commands->clock_passed);
-        }
-    }
-    *bound = (Bound){.state = SYS_GL_STATE_NONE};
-    draw_into(set);
+    for (; at < end; scene_end = Sys_GpuSceneNext(commands->passes, &at, end))
+        for (; at < scene_end; ++at)
+            draw_pass_depth(commands, at, set, textures, &in_force);
     return true;
 }
 
@@ -1059,21 +1071,26 @@ static bool es3_draw(const R_CommandList *list, const Sys_GpuPicture *picture, S
         return false;
     bind_frame(set, textures);
     GlTargets *target = commands->world_width ? &gl.world : &gl.full;
-    draw_into(target);
     Bound bound = {.state = SYS_GL_STATE_NONE};
+    size_t due = 0; /* the pass that starts the next target or a scene depth that does not fit in the one before */
     for (size_t p = 0; p < commands->pass_count; ++p) {
         const R_Pass *pass = &commands->passes[p];
         if (p == composite_at) {
             /* The world is done: resolve it and draw the rest over it in the full targets. */
-            resolve(target);
+            if (p > 0)
+                resolve(target);
             target = &gl.full;
+        }
+        if (p == due) {
+            const size_t end = p < composite_at ? composite_at : commands->pass_count;
+            due = Sys_GpuScenesEnd(commands->passes, p, end, (uint32_t)target->width, (uint32_t)target->height);
+            if (!draw_scene_depth(commands, p, due, target, textures))
+                return false;
+            bound = (Bound){.state = SYS_GL_STATE_NONE};
             draw_into(target);
         }
         R_PassTarget plan;
         R_ResolvePassTarget(pass, p, (uint32_t)target->width, (uint32_t)target->height, &plan);
-        const size_t scene_end = Sys_GpuSceneFrom(commands, p, composite_at, plan.clear_depth);
-        if (!draw_scene_depth(commands, p, scene_end, target, textures, &bound))
-            return false;
         if (Sys_GlPassState(pass, &plan, target->height, picture->brightness))
             bound.state = SYS_GL_STATE_NONE;
         if (pass->has_mesh)

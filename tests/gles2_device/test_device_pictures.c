@@ -23,9 +23,10 @@ enum { STEP = 2, OFF_MOST = WIDTH * HEIGHT / 500 }; /* the rounding of a channel
 enum { OFF_SMOOTHED = OFF_MOST * 2 }; /* the edge smoothing divides by small differences, so it widens the rounding */
 enum { QUADS = 17500, MANY = QUADS * 4 };            /* the large mesh, with more vertices than 16 bits count */
 
-typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SOFT, SCENES } Scene;
+typedef enum { PLAIN, THREE_POINT, FOG_DEPTH, FOG_ENHANCED, WORLD, WORLD_SMOOTHED, LARGE, FADE, FADE_THREE_POINT, SOFT, SOFT_APART, SOFT_OVER, SCENES } Scene;
 static const char *const names[SCENES] = {"draw states", "three point filter", "depth fog", "volumetric fog", "world composite",
-                                          "smoothed composite", "large mesh", "fade", "three point fade", "soft smoke"};
+                                          "smoothed composite", "large mesh", "fade", "three point fade", "soft smoke",
+                                          "soft smoke, a scene a view", "soft smoke, scene over scene"};
 
 static int larger(int a, int b) { return a > b ? a : b; }
 
@@ -264,9 +265,10 @@ static int largest_step(const unsigned char *rgb, int row, int from, int to) {
 /**
  * White smoke that faces the eye and a dark wall that slants through it, in two views of another size and another depth range,
  * the second one low on the target. The smoke stands 100 units away and the wall runs from 60 on the left to 140 on the right,
- * so it cuts the smoke in the middle of the view.
+ * so it cuts the smoke in the middle of the view. SOFT_APART clears the depth before each view, as a split screen does. SOFT_OVER
+ * starts with a pass that only clears and puts the second view over the first one, so each needs a scene depth of its own.
  */
-static R_CommandList smoke_list(float soft) {
+static R_CommandList smoke_list(Scene scene, float soft) {
     static const R_Vertex corners[8] = {{.position = {-90, 60, 60}, .color = {0.1f, 0.1f, 0.1f, 1}},
                                         {.position = {90, 60, 140}, .color = {0.1f, 0.1f, 0.1f, 1}},
                                         {.position = {90, -60, 140}, .color = {0.1f, 0.1f, 0.1f, 1}},
@@ -279,9 +281,9 @@ static R_CommandList smoke_list(float soft) {
     static const R_Material flat = {.texture_index = R_TEXTURE_NONE};
     static const R_Batch parts[2] = {{.index_count = 6}, {.first_index = 6, .index_count = 6, .draw_state_index = 1}};
     enum { ACROSS = WIDTH / 2, DOWN = HEIGHT / 2 };
-    static const R_Viewport views[2] = {{.width = ACROSS, .height = HEIGHT, .max_depth = 1, .enabled = true},
-                                        {.x = ACROSS, .y = DOWN, .width = ACROSS, .height = DOWN,
-                                         .min_depth = 0.25f, .max_depth = 0.75f, .enabled = true}};
+    const R_Viewport views[2] = {{.width = ACROSS, .height = HEIGHT, .max_depth = 1, .enabled = true},
+                                 {.x = scene == SOFT_OVER ? ACROSS / 2 : ACROSS, .y = DOWN, .width = ACROSS, .height = DOWN,
+                                  .min_depth = 0.25f, .max_depth = 0.75f, .enabled = true}};
     static const float bend = 1000.0f / 990.0f, black[4] = {0, 0, 0, 1};
     static R_DrawState kinds[2];
     R_CommandList list = {0};
@@ -290,10 +292,16 @@ static R_CommandList smoke_list(float soft) {
     kinds[1].blend_mode = R_BLEND_ALPHA;
     kinds[1].soft = soft;
     R_Begin(&list, black);
+    if (scene == SOFT_OVER) {
+        R_Pass clear;
+        R_PassInit(&clear);
+        clear.clear_flags = R_CLEAR_ALL;
+        Test_Check(R_SubmitPass(&list, &clear), "a pass that only clears is valid");
+    }
     for (int view = 0; view < 2; ++view) {
         R_Pass pass;
         R_PassInit(&pass);
-        pass.clear_flags = view == 0 ? R_CLEAR_ALL : R_CLEAR_NONE;
+        pass.clear_flags = scene == SOFT ? (view == 0 ? R_CLEAR_ALL : R_CLEAR_NONE) : R_CLEAR_DEPTH;
         pass.viewport = views[view];
         /* The eye looks along +z: near 10, far 1000, and half of 90 degrees to each side. */
         memcpy(pass.projection.matrix, (const float[16]){1, 0, 0, 0, 0, 1, 0, 0, 0, 0, bend, 1, 0, 0, -10.0f * bend, 0},
@@ -312,9 +320,9 @@ static R_CommandList smoke_list(float soft) {
 static void draw_soft(FILE *out) {
     enum { UPPER = HEIGHT / 2, LOWER = HEIGHT * 3 / 4 };
     /* The lists share their draw states, so each is drawn before the next is built. */
-    R_CommandList hard = smoke_list(0.0f);
+    R_CommandList hard = smoke_list(SOFT, 0.0f);
     unsigned char *cut = shoot(&hard);
-    R_CommandList soft = smoke_list(25.0f);
+    R_CommandList soft = smoke_list(SOFT, 25.0f);
     unsigned char *faded = shoot(&soft);
     const int rows[2] = {UPPER, LOWER};
     for (int view = 0; view < 2; ++view) {
@@ -328,9 +336,18 @@ static void draw_soft(FILE *out) {
     }
     Test_Check(fwrite(faded, 1, BYTES, out) == BYTES, "the picture is written");
     Sys_FreeCapture(cut);
-    Sys_FreeCapture(faded);
     R_Free(&hard);
     R_Free(&soft);
+    R_CommandList apart = smoke_list(SOFT_APART, 25.0f);
+    unsigned char *parted = shoot(&apart);
+    Test_Check(memcmp(faded, parted, BYTES) == 0, "views that share no pixel draw the same with a depth clear each");
+    Test_Check(fwrite(parted, 1, BYTES, out) == BYTES, "the picture is written");
+    Sys_FreeCapture(faded);
+    Sys_FreeCapture(parted);
+    R_Free(&apart);
+    R_CommandList over = smoke_list(SOFT_OVER, 25.0f);
+    take(&over, out);
+    R_Free(&over);
 }
 
 static void draw(const char *path) {

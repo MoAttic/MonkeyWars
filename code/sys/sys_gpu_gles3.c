@@ -913,7 +913,9 @@ static bool prepare_lights(const R_CommandList *commands, const R_LightSet *set,
     size_t listed = 0;
     const float *rows = Sys_GpuPlansRows(&gl.plans, &listed);
     const Texels lights = {set ? (const float *)set->lights : NULL, (uint64_t)Sys_GpuLightRows(set) * MOTECH_LIGHT_ROW_ROWS};
-    const Texels tiles = {set ? (const float *)set->tiles : NULL, set ? (uint64_t)set->tile_count * MOTECH_SHADOW_TILE_ROWS : 0u};
+    Texels tiles = {0};
+    if (set)
+        tiles = (Texels){(const float *)set->tiles, (uint64_t)set->tile_count * MOTECH_SHADOW_TILE_ROWS};
     if (!upload_data(&gl.lights, lights, (Texels){rows, listed}) || !upload_data(&gl.tiles, tiles, (Texels){0}))
         return false;
     return !tiles.count || draw_shadows(commands, set, textures);

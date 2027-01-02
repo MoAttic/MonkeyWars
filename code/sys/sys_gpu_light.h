@@ -14,6 +14,10 @@
 #include "renderer/r_public.h"
 #include "renderer/r_shots.h"
 
+/* A device keeps a shadow atlas for each height that a frame asks for (motech_shadow_atlas_rows). Each is a power of two, so there is
+ * one for each bit of the height at most. A frame then clears and stores the rows of its own tiles and not the whole square. */
+enum { SYS_GPU_ATLASES = 32 };
+
 /* The floats of the material block of triangle.frag, and where its rig fields (rig_sky), the size of the image
  * (room.zw, OpenGL ES 2.0 alone), the light of the draw (own_ambient), the fade of its image (fade), the size of the next
  * image (fade.zw, OpenGL ES 2.0 alone), the light behind a preview (own_behind), the fade near the scene (soft), the

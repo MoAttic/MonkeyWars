@@ -99,13 +99,14 @@ foreach(shader plain_solid combiner_solid lit_solid lit_combiner_solid quiet_wal
 endforeach()
 
 # The cost of a frame on the phone's device. The device is a part of the program, so its profiler marks are on in every build,
-# and its glInvalidateFramebuffer is the one of the test.
+# and its glInvalidateFramebuffer and its glTexImage2D are those of the test.
 set(target test_device_budget_gles3)
 add_executable(${target} test_device_budget.c "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gl.c"
     "${PROJECT_SOURCE_DIR}/code/sys/sys_gpu_gles3.c" ${headers})
 target_include_directories(${target} BEFORE PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/gles3-texts")
 target_include_directories(${target} PRIVATE "${PROJECT_SOURCE_DIR}/code" "${PROJECT_SOURCE_DIR}/tests")
-target_compile_definitions(${target} PRIVATE glInvalidateFramebuffer=Test_InvalidateFramebuffer)
+target_compile_definitions(${target} PRIVATE glInvalidateFramebuffer=Test_InvalidateFramebuffer
+    glTexImage2D=Test_TexImage2D)
 target_compile_options(${target} PRIVATE -UMOTECH_PROFILE -DMOTECH_PROFILE=1)
 # A build with the profiler has the engine's marks on too, so the draw that shows the picture is counted as well.
 target_compile_definitions(${target} PRIVATE TEST_SHOW_DRAWS=$<BOOL:${RAGE_PROFILER}>)

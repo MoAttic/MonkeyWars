@@ -92,6 +92,11 @@ typedef struct Bound {
     uint32_t material[SYS_MATERIAL_FLOATS]; /* as words, so no float is compared through memory */
 } Bound;
 
+/* A shadow atlas of one height, made by the first frame that needs it. */
+typedef struct ShadowAtlas {
+    GLuint fbo, texture;
+} ShadowAtlas;
+
 static struct {
     MoTechGpuGl *presenter; /* the MoTech device in this context, which shows the picture */
     bool swapped;           /* the last show reached the window */
@@ -104,8 +109,10 @@ static struct {
      * frame's composite pass samples into full. */
     GlTargets full, world;
     DataTexture lights, tiles;
-    /* The shadow atlas: the bodies of the frame as its lights see them, one square a light and body (motech/shadow.h). */
-    GLuint shadow_fbo, shadow_atlas;
+    /* The shadow atlas: the bodies of the frame as its lights see them, one square a light and body (motech/shadow.h). There is one
+     * for each height that a frame has asked for, by the highest bit of the height, and all are shadow_side wide. */
+    ShadowAtlas shadow_atlases[SYS_GPU_ATLASES];
+    GLuint shadow_atlas; /* the image of the one that this frame uses */
     uint32_t shadow_side;
     /* Kept across frames so a frame allocates nothing. */
     PassOffsets *offsets;
@@ -381,7 +388,6 @@ static bool es3_open(void) {
         return Sys_VideoFail("compile and link the shadow program of solid casters");
     if (!tie_block(gl.shadow_solid_program, "Tile", BLOCK_TILE))
         return false;
-    glGenFramebuffers(1, &gl.shadow_fbo);
     glGenVertexArrays(1, &gl.vao);
     glGenBuffers(STREAM_COUNT, gl.streams);
     glGenBuffers(BLOCK_COUNT, gl.blocks);
@@ -718,16 +724,35 @@ static GLuint make_readable_depth(GLsizei width, GLsizei height) {
     return 0;
 }
 
+/** Deletes the shadow atlas of every height. */
+static void drop_atlases(void) {
+    for (size_t i = 0; i < SYS_GPU_ATLASES; ++i) {
+        glDeleteTextures(1, &gl.shadow_atlases[i].texture);
+        glDeleteFramebuffers(1, &gl.shadow_atlases[i].fbo);
+        gl.shadow_atlases[i] = (ShadowAtlas){0};
+    }
+    gl.shadow_atlas = gl.shadow_side = 0;
+}
+
 /**
- * Makes the shadow atlas of a size in the bound shadow framebuffer.
+ * Binds the shadow atlas that holds the tiles of a frame, and makes it when no frame before had as many.
  *
- * @param side Its edge in pixels.
- * @return True when made.
+ * @param set The light set of the frame, with at least one tile.
+ * @return True when it is bound.
  */
-static bool make_atlas(uint32_t side) {
-    glDeleteTextures(1, &gl.shadow_atlas);
-    gl.shadow_atlas = make_readable_depth((GLsizei)side, (GLsizei)side);
-    gl.shadow_side = gl.shadow_atlas ? side : 0;
+static bool bind_atlas(const R_LightSet *set) {
+    if (gl.shadow_side != set->atlas_side)
+        drop_atlases();
+    gl.shadow_side = set->atlas_side;
+    const uint32_t rows = motech_shadow_atlas_rows(set->tiles, set->tile_count, set->atlas_side);
+    ShadowAtlas *atlas = &gl.shadow_atlases[SDL_MostSignificantBitIndex32(rows)];
+    if (!atlas->fbo)
+        glGenFramebuffers(1, &atlas->fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, atlas->fbo);
+    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TARGET_BINDS, 1);
+    if (!atlas->texture)
+        atlas->texture = make_readable_depth((GLsizei)set->atlas_side, (GLsizei)rows);
+    gl.shadow_atlas = atlas->texture;
     return gl.shadow_atlas || Sys_VideoFail("make the shadow atlas");
 }
 
@@ -825,9 +850,7 @@ static bool draw_scene_depth(const R_CommandList *commands, size_t from, size_t 
  */
 static bool draw_shadows(const R_CommandList *commands, const R_LightSet *set, SysGlTextures *textures) {
     glActiveTexture(GL_TEXTURE0 + UNIT_COLOR);
-    glBindFramebuffer(GL_FRAMEBUFFER, gl.shadow_fbo);
-    MOTECH_PROFILE_COUNT(MOTECH_PROFILE_TARGET_BINDS, 1);
-    if (gl.shadow_side != set->atlas_side && !make_atlas(set->atlas_side))
+    if (!bind_atlas(set))
         return false;
     begin_depth_picture();
     const float side = (float)set->atlas_side;
@@ -1228,8 +1251,8 @@ static void es3_close(void) {
         glDeleteProgram(gl.programs[program]);
     glDeleteProgram(gl.shadow_program);
     glDeleteProgram(gl.shadow_solid_program);
-    glDeleteTextures(3, (const GLuint[3]){gl.lights.name, gl.tiles.name, gl.shadow_atlas});
-    glDeleteFramebuffers(1, &gl.shadow_fbo);
+    glDeleteTextures(2, (const GLuint[2]){gl.lights.name, gl.tiles.name});
+    drop_atlases();
     SDL_free(gl.offsets);
     for (size_t i = 0; i < gl.kept_count; ++i)
         delete_kept(&gl.kept[i]);

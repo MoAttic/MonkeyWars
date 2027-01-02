@@ -24,7 +24,7 @@
 #include <string.h>
 #include <time.h>
 
-enum { WIDTH = 320, HEIGHT = 240, FRAMES = 4, IMAGE = 8 };
+enum { WIDTH = 320, HEIGHT = 240, FRAMES = 4, IMAGE = 8, ATLAS = 2048, TILE = 256 };
 enum { FLOOR, BODY, FENCE, BAR, PASSES };
 enum { FAR_LAMPS = 60 };
 /* Each batch once, the body once for its shadow, and the engine's show where its marks are on. */
@@ -111,6 +111,19 @@ void GL_APIENTRY glInvalidateFramebuffer(GLenum target, GLsizei count, const GLe
     for (GLsizei i = 0; i < count; ++i)
         dropped += attachments[i] == GL_DEPTH_ATTACHMENT;
     real(target, count, attachments);
+}
+
+static GLsizei atlas_rows; /* the height of the shadow atlas that was made last */
+
+/* The build sends the device's glTexImage2D here too. */
+void GL_APIENTRY glTexImage2D(GLenum target, GLint level, GLint kept, GLsizei width, GLsizei height, GLint border,
+                              GLenum format, GLenum type, const void *pixels) {
+    typedef void(GL_APIENTRY * Image)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *);
+    const Image real = (Image)SDL_GL_GetProcAddress("glTexImage2D");
+    Test_Check(real != nullptr, "the driver makes an image");
+    if (kept == GL_DEPTH_COMPONENT24 && width == ATLAS)
+        atlas_rows = height;
+    real(target, level, kept, width, height, border, format, type, pixels);
 }
 
 static uint8_t texels[IMAGE * IMAGE * 4], bumps[IMAGE * IMAGE * 4];
@@ -340,14 +353,14 @@ int main(void) {
     const MoTechVec3 eye = {0, 0, 200};
     const MoTechShadowRequest request = {.lights = &sun, .casters = &caster, .eyes = &eye, .light_count = 1, .caster_count = 1,
                                          .eye_count = 1,
-                                         .budget = {.atlas_side = 2048, .tile_side_max = 256, .tile_side_min = 256,
+                                         .budget = {.atlas_side = ATLAS, .tile_side_max = TILE, .tile_side_min = TILE,
                                                     .tile_count = 64, .tiles_per_caster = 1, .throw_length = 300.0f}};
     MoTechShadowPlan plan = {0};
     MoTechLightRow rows[1 + FAR_LAMPS] = {0};
     Test_Check(motech_shadow_plan(&request, &plan) == MOTECH_OK && plan.tile_count == 1, "the shadow has a tile");
     Test_Check(motech_light_pack(&sun, 0, nullptr, &plan, &rows[0]) == MOTECH_OK, "the sun packs");
     R_LightSet lights = {.lights = rows, .light_count = 1, .world_light_count = 1, .tiles = plan.tiles,
-                               .tile_count = plan.tile_count, .atlas_side = 2048, .rig_count = 1,
+                               .tile_count = plan.tile_count, .atlas_side = ATLAS, .rig_count = 1,
                                .rig_sky = {0.2f, 0.2f, 0.2f}, .rig_ground = {0.2f, 0.2f, 0.2f}, .rig_ceiling = 1.0f,
                                .rig_on = true, .shadow_quality = R_SHADOW_HIGH};
     unsigned char *solid = nullptr;
@@ -364,12 +377,24 @@ int main(void) {
     (void)printf("shadow %d, light %d\n", solid[shaded], solid[bright]);
     Test_Check(solid[shaded] + 20 < solid[bright], "the body throws its shadow");
     Sys_FreeCapture(compared);
+    /* An atlas has the rows of its tiles alone, and the shadow is the same wherever its tile stands. */
+    Test_Check(atlas_rows == TILE, "one tile makes an atlas of its own height");
+    for (int row = 1; row < ATLAS / TILE; row = row * 2 + 1) {
+        plan.tiles[0].offset[1] = (float)(row * TILE) / (float)ATLAS;
+        unsigned char *lower = draw_frame(&lights, R_ALPHA_COMPARE_NONE);
+        Test_Check(atlas_rows == (row + 1) * TILE, "a lower tile makes a taller atlas");
+        Test_Check(memcmp(solid, lower, (size_t)WIDTH * HEIGHT * 3u) == 0, "a shadow is the same from an atlas of any height");
+        Sys_FreeCapture(lower);
+    }
+    plan.tiles[0].offset[1] = 0.0f;
+    atlas_rows = 0;
     for (int i = 1; i <= FAR_LAMPS; ++i)
         rows[i] = (MoTechLightRow){.position = {1000.0f + 10.0f * (float)i, 0, 0}, .inverse_range = 0.01f,
                                    .radiance = {1e6f, 1e6f, 1e6f}, .outer_cosine = -2.0f};
     lights.light_count = lights.world_light_count = 1 + FAR_LAMPS;
     unsigned char *crowded = draw_frame(&lights, R_ALPHA_COMPARE_NONE);
     Test_Check(memcmp(solid, crowded, (size_t)WIDTH * HEIGHT * 3u) == 0, "lamps out of reach change no pixel");
+    Test_Check(atlas_rows == 0, "the atlas of a height is made once");
     Sys_FreeCapture(solid);
     Sys_FreeCapture(crowded);
     in_budget(); /* before the walls, whose frames are not in play */

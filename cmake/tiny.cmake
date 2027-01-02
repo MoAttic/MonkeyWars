@@ -12,6 +12,7 @@ add_library(rage_tiny STATIC
     code/renderer/r_present.c
     ${RAGE_SOFT_SOURCES}
     code/tiny/tiny_bench.c
+    code/tiny/tiny_light.c
     code/tiny/tiny_scene.c)
 target_include_directories(rage_tiny PUBLIC "${PROJECT_SOURCE_DIR}/code")
 target_link_libraries(rage_tiny PUBLIC rage_options motech_core motech_render motech_viewport Threads::Threads m)

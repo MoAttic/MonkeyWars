@@ -341,6 +341,24 @@ static void check_threads(void) {
                "each fog level has a picture of its own");
 }
 
+/* The lit scene has its own picture, the same on any number of threads. */
+static void check_light(void) {
+    TinyRun run = {.frames = 2,
+                   .warm = 1,
+                   .width = 160,
+                   .height = 90,
+                   .threads = 1,
+                   .scene = {.fog_level = R_FOG_LEVEL_LINEAR}};
+    TinyResult plain, alone, shared;
+    Test_Check(Tiny_Bench(&run, &host, nullptr, &plain), "the scene runs without lights");
+    run.scene.lit = true;
+    Test_Check(Tiny_Bench(&run, &host, nullptr, &alone), "the lit scene runs");
+    run.threads = 5;
+    Test_Check(Tiny_Bench(&run, &host, nullptr, &shared), "more threads draw it");
+    Test_Check(alone.pictures != plain.pictures, "the lights show");
+    Test_Check(shared.pictures == alone.pictures, "every thread lights a pixel the same way");
+}
+
 static void check_stages(void) {
     const TinyHost slow = {slow_now, fake_cpu, fake_peak, fake_load};
     TinyRun run = {.frames = 3,
@@ -380,5 +398,6 @@ int main(void) {
     check_run();
     check_threads();
     check_stages();
+    check_light();
     return 0;
 }

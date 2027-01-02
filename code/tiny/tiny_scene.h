@@ -17,6 +17,7 @@ typedef struct TinySceneSpec {
     uint32_t
         texture_filter; /* R_TEXFILTER_HARDWARE mixes four texels, R_TEXFILTER_POINT takes one */
     int fog_level;      /* R_FOG_LEVEL_OFF, R_FOG_LEVEL_LINEAR or R_FOG_LEVEL_ENHANCED */
+    bool lit;           /* with lights, shadows, baked walls and normal maps (tiny_light.h) */
 } TinySceneSpec;
 
 /** The scene. Made by Tiny_SceneCreate and freed by Tiny_SceneDestroy. */

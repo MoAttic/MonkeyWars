@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "renderer/r_draw.h"
+#include "tiny/tiny_light.h"
 
 /** What the scene holds. */
 enum { CRATES = 16, FIGHTERS = 8, PARTS = 7, PUFFS = 12, SPARKS = 32, BARS = 24, WEAPON_PARTS = 2 };
@@ -57,6 +58,7 @@ enum { STILL = 4, DRAWS = STILL + CRATES + FIGHTERS * PARTS + 2 + 1 + WEAPON_PAR
 /** A triangle list with room for a fixed number of corners. */
 typedef struct Mesh {
     R_Vertex *vertices;
+    float (*normals)[3]; /* of a mesh that a lit scene lights, else nullptr */
     uint32_t *indices;
     size_t vertex_count, vertex_room;
     size_t index_count, index_room;
@@ -85,6 +87,8 @@ struct TinyScene {
     float view[16], lens[16];
     R_FogState haze;
     uint32_t texture_filter;
+    TinyLight *light; /* nullptr for a scene without lights */
+    MoTechVec3 eye, feet[FIGHTERS];
     R_Build build;
     R_CommandList list;
 };
@@ -369,6 +373,25 @@ static void set_lens(TinyScene *scene) {
     memcpy(scene->haze.color, SKY, sizeof scene->haze.color);
 }
 
+/** Gives the meshes of a lit scene their normals. The arena gets its place in the baked images in
+ * the red and green of its corners, where a level with a light profile has it. */
+static bool light_meshes(TinyScene *scene) {
+    for (MeshId id = MESH_FLOOR; id <= MESH_BALL; id++) {
+        Mesh *mesh = &scene->meshes[id];
+        mesh->normals =
+            Tiny_LightNormals(mesh->vertices, mesh->vertex_count, mesh->indices, mesh->index_count);
+        if (mesh->normals == nullptr)
+            return false;
+        for (size_t i = 0; id <= MESH_FENCE && i < mesh->vertex_count; i++) {
+            R_Vertex *at = &mesh->vertices[i];
+            at->color[0] = at->uv[0] / 16.0f;
+            at->color[1] = at->uv[1] / 16.0f;
+        }
+    }
+    scene->light = Tiny_LightCreate();
+    return scene->light != nullptr;
+}
+
 /** Fills an empty scene. */
 static bool fill_scene(TinyScene *scene, const TinySceneSpec *spec) {
     scene->texture_filter = spec->texture_filter;
@@ -380,7 +403,9 @@ static bool fill_scene(TinyScene *scene, const TinySceneSpec *spec) {
     set_lens(scene);
     scene->hud_bytes = R_DrawQuadsBytes(BARS);
     scene->hud = aligned_alloc(16, scene->hud_bytes);
-    return scene->hud != nullptr && R_FogSetLevel(spec->fog_level) && make_meshes(scene);
+    if (scene->hud == nullptr || !R_FogSetLevel(spec->fog_level))
+        return false;
+    return make_meshes(scene) && (!spec->lit || light_meshes(scene));
 }
 
 TinyScene *Tiny_SceneCreate(const TinySceneSpec *spec) {
@@ -401,9 +426,11 @@ void Tiny_SceneDestroy(TinyScene *scene) {
     R_BuildRelease(&scene->build);
     for (size_t i = 0; i < MESHES; i++) {
         free(scene->meshes[i].vertices);
+        free(scene->meshes[i].normals);
         free(scene->meshes[i].indices);
     }
     free(scene->hud);
+    Tiny_LightDestroy(scene->light);
     free(scene);
     R_RegistryClear();
 }
@@ -424,6 +451,8 @@ static R_Draw *add_draw(TinyScene *scene, MeshId mesh, LookId look) {
     draw->fog = scene->haze;
     draw->ref_width = (float)LENS_WIDTH;
     draw->ref_height = (float)LENS_HEIGHT;
+    draw->normals = from->normals;
+    draw->lit = from->normals != nullptr;
     return draw;
 }
 
@@ -456,6 +485,7 @@ static void place_body(float out[16], Place at, Place scale, float turn, float p
 static void set_view(TinyScene *scene, uint32_t frame) {
     const float share = (float)frame / 900.0f;
     const Place eye = on_ring(share, EYE_RING, EYE_HEIGHT);
+    scene->eye = (MoTechVec3){eye.x, eye.y, eye.z};
     const float turn = share * FULL_TURN + 0.35f * sinf((float)frame * 0.02f);
     const float s = sinf(turn);
     const float c = cosf(turn);
@@ -503,13 +533,15 @@ static void add_fighter(TinyScene *scene, uint32_t number, uint32_t frame) {
     const float share = ((float)number + (float)frame * 0.008f) / (float)FIGHTERS;
     const float radius = number % 2u == 0 ? 380.0f : 680.0f;
     const Place feet = on_ring(share, radius, 0.0f);
+    scene->feet[number] = (MoTechVec3){feet.x, 100.0f, feet.z};
     const float turn = share * FULL_TURN + FULL_TURN * 0.25f;
     const float stride = sinf((float)frame * 0.2f + (float)number);
     for (size_t i = 0; i < PARTS; i++) {
         const Place at = {feet.x + cosf(turn) * parts[i].at.x, parts[i].at.y,
                           feet.z - sinf(turn) * parts[i].at.x};
-        place_body(add_draw(scene, MESH_BALL, LOOK_FIGHTER)->model, at, parts[i].scale, turn,
-                   parts[i].swing * stride);
+        R_Draw *draw = add_draw(scene, MESH_BALL, LOOK_FIGHTER);
+        draw->body = draw->lit;
+        place_body(draw->model, at, parts[i].scale, turn, parts[i].swing * stride);
     }
 }
 
@@ -563,6 +595,7 @@ static void add_weapon(TinyScene *scene, uint32_t frame) {
         R_MatrixIdentity(draw->view);
         place_body(draw->model, at, parts[i].scale, 0.1f, 0.0f);
         draw->weapon = true;
+        draw->weapon_pass = draw->lit;
         draw->fog.enabled = false;
     }
 }
@@ -603,8 +636,23 @@ const R_CommandList *Tiny_SceneFrame(TinyScene *scene, uint32_t frame, uint32_t 
     add_weapon(scene, frame);
     if (!add_hud(scene, frame))
         return nullptr;
+    const TinyLightFrame lit = {.number = frame,
+                                .eye = scene->eye,
+                                .casters = scene->feet,
+                                .caster_count = FIGHTERS,
+                                .passes_of_a_caster = PARTS};
+    if (scene->light != nullptr) {
+        const R_LightSet *set = Tiny_LightFrameSet(scene->light, &lit);
+        if (set == nullptr)
+            return nullptr;
+        R_BuildSetLights(&scene->build, set);
+    }
     R_BeginKeep(&scene->list, SKY);
     const bool built = R_BuildPasses(&scene->list, &scene->build, scene->order, scene->count, width,
                                      height, SKY, scene->texture_filter);
-    return built ? &scene->list : nullptr;
+    if (!built)
+        return nullptr;
+    if (scene->light != nullptr)
+        Tiny_LightPasses(scene->light, &scene->list, &lit);
+    return &scene->list;
 }

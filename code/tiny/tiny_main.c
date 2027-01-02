@@ -2,9 +2,10 @@
 /* motech:cartridge-boundary this program names the size of its picture */
 /* The Tiny benchmark.
  * usage: monkeywars_tiny_bench [--frames N] [--warm N] [--width N] [--height N] [--threads N]
- *            [--filter linear|nearest] [--fog off|original|enhanced] [--stages on|off] [--picture
- * FILE] It prints what it measured. It draws on every core it may run on, unless --threads names a
- * number.
+ *            [--filter linear|nearest] [--fog off|original|enhanced] [--light on|off]
+ *            [--stages on|off] [--picture FILE]
+ * It prints what it measured. It draws on every core it may run on, unless --threads names a
+ * number. --light adds lights, shadows, baked walls and normal maps.
  * --stages prints the processor time of each step. --picture writes the last picture as a PPM file.
  */
 #include <errno.h>
@@ -47,6 +48,8 @@ static const Word *find_word(const char *option, const char *word) {
                                  {"--fog", "off", R_FOG_LEVEL_OFF},
                                  {"--fog", "original", R_FOG_LEVEL_LINEAR},
                                  {"--fog", "enhanced", R_FOG_LEVEL_ENHANCED},
+                                 {"--light", "off", false},
+                                 {"--light", "on", true},
                                  {"--stages", "off", false},
                                  {"--stages", "on", true}};
     for (size_t i = 0; i < sizeof words / sizeof words[0]; i++)
@@ -64,6 +67,8 @@ static bool read_word(TinyRun *run, const char *name, const char *text) {
         run->scene.texture_filter = (uint32_t)word->value;
     else if (strcmp(name, "--fog") == 0)
         run->scene.fog_level = word->value;
+    else if (strcmp(name, "--light") == 0)
+        run->scene.lit = word->value != 0;
     else
         run->stages = word->value != 0;
     return true;
@@ -118,7 +123,7 @@ int main(int argc, char **argv) {
         (void)fprintf(
             stderr, "usage: monkeywars_tiny_bench [--frames N] [--warm N] [--width N] [--height N] "
                     "[--threads N] [--filter linear|nearest] [--fog off|original|enhanced] "
-                    "[--stages on|off] [--picture FILE]\n");
+                    "[--light on|off] [--stages on|off] [--picture FILE]\n");
         return 2;
     }
     char path[4096] = "";

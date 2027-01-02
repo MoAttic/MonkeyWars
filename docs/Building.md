@@ -135,7 +135,8 @@ sh ci/tiny.sh
 
 It uses every core it may run on, and `--threads` sets another number. The pictures are the same on any number of threads.
 `--stages on` prints the processor time of each step, from the corners to the HUD. `--filter nearest` takes one texel in
-place of a mix of four. `--fog` takes `off`, `original` or `enhanced`.
+place of a mix of four. `--fog` takes `off`, `original` or `enhanced`. `--light on` adds what a level with a light profile has:
+a sun, lamps, shots, the shadows of the fighters, baked walls and normal maps.
 
 `ci/tiny.sh` cross builds the benchmark for 64-bit ARM Linux, starts it under `qemu-aarch64` and holds it to 256 MiB.
 `RAGE_ARM64_SYSROOT` names the folder of the unpacked arm64 packages.

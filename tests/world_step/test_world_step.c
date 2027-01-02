@@ -22,6 +22,7 @@
 #include "SCENE/SCENE_STEP.H"
 #include "SCENE/SCENE_UPDATEANDDRAWWORLD.H"
 #include "SYSTEM/EVENTS_DELIVERCONTACTEFFECT.H"
+#include "game/g_world.h"
 #include "motech/participant.h"
 #include "qcommon/com_rng.h"
 #include "test_check.h"
@@ -64,6 +65,7 @@ void Camera_DrawActiveViews(void *owner, void *world) {
 }
 
 static void build_world(void) {
+    G_WorldFreeLists(&g_world);
     memset(&g_world, 0, sizeof g_world);
     memset(&g_gameSession.menu[0], 0, sizeof g_gameSession.menu[0]);
     memset(&g_gameSession.players[0], 0, sizeof g_gameSession.players[0]);

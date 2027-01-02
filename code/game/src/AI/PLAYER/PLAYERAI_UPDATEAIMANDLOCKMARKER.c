@@ -207,19 +207,39 @@ static void start_marker_springs(SharedPlayer *player, CVector3 desired) {
     player->smoothVelocity = still;
 }
 
+/* What a damped spring does in one step: the weights of the way it was off and of its speed. */
+typedef struct SpringStep {
+    f32 acceleration, damping;
+    double frames;
+    double c0, c1;
+    bool solved;
+} SpringStep;
+
 /* A damped spring from a position toward a goal, run for the frame step. One authored frame maps the way past the goal e
  * and the velocity v to (e, v) = M (e, v), with M = {{1 - a, 1}, {-a d, d}}. A step of s authored frames takes the power
  * M^s = c0 I + c1 M over the two eigenvalues of M, so the spring stands the same after a time at any tick rate. The
- * velocity stays in units of an authored frame. */
-static void spring_toward(CVector3 *position, CVector3 *velocity, const CVector3 *goal, f32 acceleration, f32 damping) {
-    const double a = (double)acceleration, d = (double)damping;
+ * velocity stays in units of an authored frame. The powers stand until the spring or the step changes. */
+static void solve_spring(SpringStep *step, f32 acceleration, f32 damping) {
     const double frames = (double)Game_StepScale(g_frameElapsedTime);
+    if (step->solved && step->acceleration == acceleration && step->damping == damping && step->frames == frames) {
+        return;
+    }
+    const double a = (double)acceleration, d = (double)damping;
     const double half = (1.0 - a + d) * 0.5;
     const double complex spread = csqrt(half * half - d); /* the determinant of M is d */
     const double complex first = half + spread, second = half - spread;
     const double complex firstPower = cpow(first, frames), secondPower = cpow(second, frames);
-    const double c1 = creal((firstPower - secondPower) / (first - second));
-    const double c0 = creal((first * secondPower - second * firstPower) / (first - second));
+    step->c1 = creal((firstPower - secondPower) / (first - second));
+    step->c0 = creal((first * secondPower - second * firstPower) / (first - second));
+    step->acceleration = acceleration;
+    step->damping = damping;
+    step->frames = frames;
+    step->solved = true;
+}
+
+static void spring_toward(CVector3 *position, CVector3 *velocity, const CVector3 *goal, const SpringStep *step) {
+    const double a = (double)step->acceleration, d = (double)step->damping;
+    const double c0 = step->c0, c1 = step->c1;
     f32 *const at = &position->x;
     f32 *const speed = &velocity->x;
     const f32 *const to = &goal->x;
@@ -307,6 +327,7 @@ static void show_marker(SharedPlayer *player, s32 picture, CVector3 desired) {
 }
 
 void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
+    static SpringStep s_targetSpring, s_carriedSpring; /* the same for every player of a tick */
     struct AimEye eye;
     const f32 springAcceleration = g_playerAimSpringAcceleration;
     const f32 springDamping = g_playerAimSpringDamping;
@@ -327,8 +348,8 @@ void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
     }
     show_marker(player, choice.idle, desired);
     const f32 smoothing = g_playerAimTargetSpringScale;
-    spring_toward(&player->targetPosition, &player->smoothVelocity, &goal,
-                  springAcceleration * smoothing * IN_TurnSpringScaleNow(), springDamping * smoothing);
+    solve_spring(&s_targetSpring, springAcceleration * smoothing * IN_TurnSpringScaleNow(), springDamping * smoothing);
+    spring_toward(&player->targetPosition, &player->smoothVelocity, &goal, &s_targetSpring);
     if (locked == NULL) {
         player->target = choice.locked;
     } else {
@@ -336,6 +357,7 @@ void Playerai_UpdateAimAndLockMarker(SharedPlayer *player) {
     }
     s32 carried = choice.idle;
     CVector3 settle = settle_marker(player, locked, choice.switchDelay, desired, goal, &carried);
-    spring_toward(&player->carriedPosition, &player->carriedVelocity, &settle, springAcceleration, springDamping);
+    solve_spring(&s_carriedSpring, springAcceleration, springDamping);
+    spring_toward(&player->carriedPosition, &player->carriedVelocity, &settle, &s_carriedSpring);
     player->carried = carried;
 }

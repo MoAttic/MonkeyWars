@@ -1285,21 +1285,36 @@ static void camera_update_cull_pane(const GameplayCamera *camera) {
                        (float)targetH * camera->viewHeight / (float)g_hudReferenceViewportHeight, camera->aspect);
 }
 
-static void camera_build_hud_projection(GameplayCamera *camera) {
+/* The projection of the HUD, which only the shape of the reference screen changes. */
+typedef struct CameraHudLens {
+    f32 aspect;
+    u16 perspNorm;
+    f32 matrix[16];
+} CameraHudLens;
+
+static void camera_solve_hud_lens(CameraHudLens *lens, f32 aspect) {
     f32 perspective[16];
     f32 identity[16];
     f32 composedViewMatrix[16];
     f32 horizontalFlipMatrix[16];
-    f32 hudProjectionMatrix[16];
 
-    Camera_Perspective(perspective, &camera->hudPerspNorm, 47.5f,
-                       Com_SplitAspect((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight),
-                       CAMERA_NEAR_PLANE, 7168.0f, 1.0f);
+    Camera_Perspective(perspective, &lens->perspNorm, 47.5f, aspect, CAMERA_NEAR_PLANE, 7168.0f, 1.0f);
     Graphu64_IdentityMatrix(identity);
     Graphu64_MultiplyMatrices(composedViewMatrix, identity, perspective);
     Graphu64_BuildScaleMatrix(horizontalFlipMatrix, -1.0f, 1.0f, 1.0f);
-    Graphu64_MultiplyMatrices(hudProjectionMatrix, composedViewMatrix, horizontalFlipMatrix);
-    Graphu64_ClampMatrixToFixedRange(hudProjectionMatrix);
+    Graphu64_MultiplyMatrices(lens->matrix, composedViewMatrix, horizontalFlipMatrix);
+    Graphu64_ClampMatrixToFixedRange(lens->matrix);
+    lens->aspect = aspect;
+}
+
+static void camera_build_hud_projection(GameplayCamera *camera) {
+    static CameraHudLens s_lens; /* no aspect is 0, so the first camera solves it */
+    f32 *const hudProjectionMatrix = s_lens.matrix;
+    const f32 aspect = Com_SplitAspect((f32)g_hudReferenceViewportWidth, (f32)g_hudReferenceViewportHeight);
+    if (s_lens.aspect != aspect) {
+        camera_solve_hud_lens(&s_lens, aspect);
+    }
+    camera->hudPerspNorm = s_lens.perspNorm;
     GraphU64_PackFixedMatrix(hudProjectionMatrix, camera->hudProjection[g_lightingBufferIndex]);
     camera_store_hud_projection(camera, g_lightingBufferIndex, hudProjectionMatrix);
     R_InterpGlobalRecord((uint64_t)(uintptr_t)camera, R_INTERP_CAMERA_HUD_PROJ, 0, 0,

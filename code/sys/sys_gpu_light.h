@@ -14,9 +14,20 @@
 #include "renderer/r_public.h"
 #include "renderer/r_shots.h"
 
-/* A device keeps a shadow atlas for each height that a frame asks for (motech_shadow_atlas_rows). Each is a power of two, so there is
- * one for each bit of the height at most. A frame then clears and stores the rows of its own tiles and not the whole square. */
+/* The OpenGL ES 3.0 device keeps a shadow atlas for each height that a frame asks for (motech_shadow_atlas_rows). Each is a power
+ * of two, so there is one for each bit of the height at most. A phone draws in tiles, and a frame then clears and stores the rows of
+ * its own shadow tiles and not the whole square. The desktop device keeps the square: it stores no tiles, and SDL 3.2.28 may spoil
+ * a frame that makes a texture, when it moves memory at the submit. */
 enum { SYS_GPU_ATLASES = 32 };
+
+/**
+ * Tells how many rows of the shadow atlas the tiles of a frame take.
+ * @param set The light set of the frame, whose tiles come from a shadow plan, so MOTECH_SHADOW_MAX_TILES bounds their count.
+ * @return The rows in pixels, 0 without a tile.
+ */
+static inline uint32_t Sys_GpuAtlasRows(const R_LightSet *set) {
+    return motech_shadow_atlas_rows(set->tiles, (uint32_t)set->tile_count, set->atlas_side);
+}
 
 /* The floats of the material block of triangle.frag, and where its rig fields (rig_sky), the size of the image
  * (room.zw, OpenGL ES 2.0 alone), the light of the draw (own_ambient), the fade of its image (fade), the size of the next

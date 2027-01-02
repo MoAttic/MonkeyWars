@@ -744,7 +744,7 @@ static bool bind_atlas(const R_LightSet *set) {
     if (gl.shadow_side != set->atlas_side)
         drop_atlases();
     gl.shadow_side = set->atlas_side;
-    const uint32_t rows = motech_shadow_atlas_rows(set->tiles, set->tile_count, set->atlas_side);
+    const uint32_t rows = Sys_GpuAtlasRows(set);
     ShadowAtlas *atlas = &gl.shadow_atlases[SDL_MostSignificantBitIndex32(rows)];
     if (!atlas->fbo)
         glGenFramebuffers(1, &atlas->fbo);

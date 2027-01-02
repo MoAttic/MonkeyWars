@@ -327,9 +327,12 @@ static bool plain_image(const Paint *paint) {
     const R_SamplerState *sampler = &paint->state.sampler;
     const bool small = level->width <= PLAIN_SIDE && level->height <= PLAIN_SIDE;
     const bool turned = sampler->wrap_u == R_WRAP_MIRROR || sampler->wrap_v == R_WRAP_MIRROR;
+    const bool held = sampler->wrap_u == R_WRAP_CLAMP && sampler->wrap_v == R_WRAP_CLAMP;
     const bool moved = paint->shift[0] != 1.0f || paint->shift[1] != 1.0f;
     const bool changed = turned || moved || paint->share > 0.0f;
-    return paint->image->masked && small && !changed;
+    /* Only a side that repeats needs the mask of a power of two. */
+    const bool wrapped = paint->image->masked || held;
+    return wrapped && small && !changed;
 }
 
 /** True for a fog that the plain states take. */

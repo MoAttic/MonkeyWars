@@ -1143,9 +1143,9 @@ static void check_menus(bool threaded) {
     Test_Check(vid_tree->children[0].kind == MWUI_TABS && vid_tree->children[0].id == OPT_TAB_ID &&
                    !strcmp(vid_tree->children[0].text_key, "DISPLAY"),
                "video options opens on the DISPLAY tab");
-    const int second = vid_tree->children[3].id;
-    focus = second;
-    Test_Check(Options_PageBuild(video, &focus) && second > 0 && focus == second, "a rebuilt tabbed page keeps its row");
+    const int back = vid_tree->children[vid_tree->child_count - 1].id; /* GO BACK is never greyed */
+    focus = back;
+    Test_Check(Options_PageBuild(video, &focus) && back > 0 && focus == back, "a rebuilt tabbed page keeps its row");
     focus = 0;
     Test_Check(Options_PageBuild(Options_PageFind(20005), &focus) && focus == OPT_TAB_ID,
                "game options opens with the cursor on the tabs");

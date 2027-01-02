@@ -1258,6 +1258,29 @@ static void test_level_light(void) {
                    near(packet.list.passes[0].mesh.vertices[0].color[0], 1.0f),
                "the pickup is on its way, lit by the level over its own paint");
     R_FramePacketFree(&packet);
+
+    /* Every view of a split screen sees it in the one light around it. Another body and another room have a light of their own. */
+    enum { VIEWS = 11 };
+    frame_open();
+    for (int view = 0; view < VIEWS; ++view) {
+        Test_Check(R_ViewSet(view, folded, identity) == MOTECH_OK, "a view of many");
+        Test_Check(R_ModelDraw(model, 0, bones, 2, &pickup) == MOTECH_OK, "each draws the pickup");
+    }
+    R_ModelState beside = pickup;
+    beside.caster = 42;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &beside) == MOTECH_OK, "the same place as another body");
+    beside = pickup;
+    beside.lights.ambient[0] = 1.0f;
+    Test_Check(R_ModelDraw(model, 0, bones, 2, &beside) == MOTECH_OK, "the same place in another room");
+    frame_close(&packet);
+    Test_Check(packet.list.pass_count == VIEWS + 2, "a pass for each draw");
+    const R_BodyLight *around = packet.list.passes[0].body_light;
+    for (size_t i = 0; i < VIEWS; ++i)
+        Test_Check(around && packet.list.passes[i].body_light == around, "every view shares the light");
+    const R_BodyLight *apart = packet.list.passes[VIEWS].body_light, *redder = packet.list.passes[VIEWS + 1].body_light;
+    Test_Check(apart && apart != around && apart->share[0] == around->share[0], "another body has its own");
+    Test_Check(redder && redder != around && redder->air[0][0] > around->air[0][0], "another room gives its own");
+    R_FramePacketFree(&packet);
     R_InterpGlobalReset();
 
     /* Its glass takes no light of the level. It keeps the shade of the original and never shows its bare paint. */

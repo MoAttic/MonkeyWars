@@ -131,6 +131,9 @@ typedef struct Motion {
     R_Vertex *vertices;  /* the vertices the pass of the draw points at */
     float (*normals)[3]; /* its normals, or nullptr */
     float phase;         /* where the vertices stand now */
+    const R_BodyLight *light; /* the light around them under the lights of state, once a view asked for it, or nullptr */
+    size_t light_body;        /* the body that light was read for */
+    bool sound;               /* a recorded pass checked the vertices, the normals and the indices */
 } Motion;
 
 /** The storage a pass of the frame points at, besides the arena of the frame. */
@@ -260,6 +263,7 @@ typedef struct DrawArgs {
     bool baked;      /* the vertex colours hold places in the baked images */
     bool lit;        /* the static mesh has normals that the lights read */
     const R_BodyLight *body_light;
+    R_Checked checked; /* what a pass of the same arrays was checked for */
 } DrawArgs;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -3343,6 +3347,7 @@ static int submit(const DrawArgs *args) {
     pass.slides = s->slides;
     pass.ui = s->overlay || s->preview;
     pass.moves = args->moves;
+    pass.checked = (uint8_t)args->checked;
     pass.mesh = (R_Mesh){.world_mesh = args->world_mesh,
                          .first_index = args->first_index,
                          .box = args->box,
@@ -3593,9 +3598,9 @@ static Motion **motion_slot(const ModelPart *p, const R_ModelState *state) {
  * @param lit True when the draw needs normals.
  * @return The draw, or nullptr when none holds the same poses and the same light of the original.
  */
-static const Motion *motion_like(const ModelPart *p, const Placement *at, const R_ModelState *state, bool painted, bool lit) {
+static Motion *motion_like(const ModelPart *p, const Placement *at, const R_ModelState *state, bool painted, bool lit) {
     const size_t bytes = (size_t)at->count * sizeof *at->matrices;
-    for (const Motion *motion = *motion_slot(p, state); motion; motion = motion->beside) {
+    for (Motion *motion = *motion_slot(p, state); motion; motion = motion->beside) {
         const bool alike = motion->part == p && motion->at.bones == at->bones && motion->at.count == at->count;
         const bool turned = motion->normals || !lit;
         const bool whole = motion->painted == painted && motion->phase == 1.0f;
@@ -3620,14 +3625,14 @@ static const Motion *motion_like(const ModelPart *p, const Placement *at, const 
  * @param painted True when the draw takes no light of the original.
  * @param vertices Vertices of the pass.
  * @param normals Normals of the pass, or nullptr.
- * @return True, or false when memory ran out.
+ * @return The kept draw, or nullptr when memory ran out.
  */
-static bool motion_keep(const ModelPart *p, const Placement *at, const R_ModelState *state, bool painted, R_Vertex *vertices,
-                        float (*normals)[3]) {
+static Motion *motion_keep(const ModelPart *p, const Placement *at, const R_ModelState *state, bool painted, R_Vertex *vertices,
+                           float (*normals)[3]) {
     const size_t bytes = (size_t)at->count * sizeof *at->matrices;
     Motion *motion = arena_alloc(sizeof *motion);
     if (!motion)
-        return false;
+        return nullptr;
     *motion = (Motion){.next = motions, .part = p, .at = *at, .state = *state, .painted = painted, .vertices = vertices,
                        .normals = normals, .phase = 1.0f};
     motion->at.matrices = arena_copy(at->matrices, bytes);
@@ -3637,12 +3642,12 @@ static bool motion_keep(const ModelPart *p, const Placement *at, const R_ModelSt
     const bool no_poses = !motion->at.matrices || !motion->at.before;
     const bool no_turns = !motion->at.mirrored || !motion->now;
     if (no_poses || no_turns)
-        return false;
+        return nullptr;
     motions = motion;
     Motion **slot = motion_slot(p, state);
     motion->beside = *slot;
     *slot = motion;
-    return true;
+    return motion;
 }
 
 void R_ModelsPose(float phase) {
@@ -3755,6 +3760,7 @@ typedef struct BodyUse {
 typedef struct DrawMesh {
     R_Vertex *vertices;
     float (*normals)[3]; /* nullptr for a draw no light reaches */
+    Motion *motion;      /* the moving draw that holds them for every view, or nullptr */
 } DrawMesh;
 
 /**
@@ -4019,16 +4025,62 @@ static int body_use(const R_ModelState *state, const DrawKind *kind, const R_Ver
 static int mesh_give(const Model *model, uint32_t part, const Placement *at, const R_ModelState *state, const DrawKind *kind,
                      bool moves, DrawMesh *out) {
     const ModelPart *p = &model->parts[part];
-    const Motion *placed = moves ? motion_like(p, at, state, kind->painted, kind->lit) : nullptr;
+    Motion *placed = moves ? motion_like(p, at, state, kind->painted, kind->lit) : nullptr;
     if (placed) {
-        *out = (DrawMesh){.vertices = placed->vertices, .normals = kind->lit ? placed->normals : nullptr};
+        *out = (DrawMesh){.vertices = placed->vertices, .normals = kind->lit ? placed->normals : nullptr, .motion = placed};
         return MOTECH_OK;
     }
     if (!draw_mesh(model, part, at, state, kind, out))
         return fail(MOTECH_ERR_NOMEM, "no memory for the placed vertices");
-    if (moves && !motion_keep(p, at, state, kind->painted, out->vertices, out->normals))
-        return fail(MOTECH_ERR_NOMEM, "no memory for the motion of the draw");
-    return MOTECH_OK;
+    if (!moves)
+        return MOTECH_OK;
+    out->motion = motion_keep(p, at, state, kind->painted, out->vertices, out->normals);
+    return out->motion ? MOTECH_OK : fail(MOTECH_ERR_NOMEM, "no memory for the motion of the draw");
+}
+
+/**
+ * Gives a draw the light around it: that of a view before it when the same vertices, body and light of the game gave it, else its
+ * own. The light does not depend on who looks. The caller holds the lock.
+ *
+ * @param mesh The vertices of the draw.
+ * @param count Their number.
+ * @param body Number of the body it belongs to, or 0.
+ * @param state Draw state.
+ * @return The light, or nullptr when memory ran out.
+ */
+static const R_BodyLight *light_give(const DrawMesh *mesh, uint32_t count, size_t body, const R_ModelState *state) {
+    /* A part of the level has its light in the bake, so the light of the room is for the other models alone. */
+    static const R_LightState none = {0};
+    Motion *motion = mesh->motion;
+    /* A painted draw shares the vertices of one under another light of the game. */
+    const bool kept = motion && memcmp(&motion->state.lights, &state->lights, sizeof state->lights) == 0;
+    if (kept && motion->light && motion->light_body == body)
+        return motion->light;
+    const R_BodyLight *light = body_light_of(mesh->vertices, count, body, state->level ? &none : &state->lights);
+    if (kept) {
+        motion->light = light;
+        motion->light_body = body;
+    }
+    return light;
+}
+
+/**
+ * Submits a draw, and has the vertices that several views share checked by the first pass alone. The caller holds the lock.
+ *
+ * @param args What to draw. Every view draws the part with the same indices.
+ * @param motion The moving draw that holds the vertices, or nullptr.
+ * @return The result of submit.
+ */
+static int submit_shared(DrawArgs *args, Motion *motion) {
+    if (!motion)
+        return submit(args);
+    args->checked = motion->sound ? R_CHECKED_MESH : R_CHECKED_NONE;
+    const int status = submit(args);
+    /* A draw that no light reads leaves the normals unchecked. */
+    const bool whole = args->normals || !motion->normals;
+    if (status == MOTECH_OK && whole)
+        motion->sound = true;
+    return status;
 }
 
 /**
@@ -4076,13 +4128,11 @@ static int draw_moving(const Model *model, uint32_t part, const Placement *at, c
                      .body = model->bone_count != 0 || bodily,
                      .moves = moves};
     if (kind.linear) {
-        /* A part of the level has its light in the bake, so the light of the room is for the other models alone. */
-        static const R_LightState none = {0};
-        args.body_light = body_light_of(args.vertices, p->vertex_count, use.body, state->level ? &none : &state->lights);
+        args.body_light = light_give(&mesh, p->vertex_count, use.body, state);
         if (!args.body_light)
             return fail(MOTECH_ERR_NOMEM, "no memory for the light of a draw");
     }
-    return submit(&args);
+    return submit_shared(&args, mesh.motion);
 }
 
 /**

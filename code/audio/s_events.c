@@ -13,7 +13,6 @@
 #include "qcommon/com_opaque.h"
 
 constexpr char CUES_PATH[] = "data/audio/cues.json";
-constexpr size_t VOICE_RECORDS = 64;
 constexpr size_t S_PACK_SONG_PATH = 160; /* the room pack.json gives a path */
 constexpr float HEADING_MIN = 1e-6f;
 constexpr float CENTS_MAX = 1200.0f;
@@ -60,7 +59,8 @@ typedef struct EventState {
     int seat_count;            /* the seats that may listen, 0 while the layer is detached */
     MoTechSpatialSeats *seats; /* the listeners as the picture shows them, see as_drawn */
     intptr_t *bodies;          /* the body each seat listens from, 0 for none */
-    VoiceRecord voices[VOICE_RECORDS];
+    VoiceRecord *voices; /* one for each voice slot of the mixer */
+    size_t voice_count;
     MoTechRng swing;
     bool have_track; /* a numbered track is in force */
     uint32_t track;
@@ -76,11 +76,14 @@ static EventState events;
 static S_PackSource *packs;
 static size_t pack_count;
 
-/** Releases the listeners, so no seat is left. */
+/** Releases the listeners and the voice records, so no seat is left. */
 static void seats_forget(void)
 {
     motech_spatial_seats_destroy(events.seats);
     free(events.bodies);
+    free(events.voices);
+    events.voices = nullptr;
+    events.voice_count = 0;
     events.seats = nullptr;
     events.bodies = nullptr;
     events.seat_count = 0;
@@ -95,10 +98,12 @@ int S_EventsAttach(const MoTechHost *host, int seats)
     if (status != MOTECH_OK)
         return status;
     events.bodies = calloc((size_t)seats, sizeof *events.bodies);
-    if (!events.bodies) {
+    events.voices = calloc(S_EventsVoices(seats), sizeof *events.voices);
+    if (!events.bodies || !events.voices) {
         seats_forget();
         return MOTECH_ERR_NOMEM;
     }
+    events.voice_count = S_EventsVoices(seats);
     events.seat_count = seats;
     events.host = host;
     motech_rng_seed(&events.swing, 0, SWING_KEY);
@@ -600,24 +605,44 @@ static int resolve(const S_EventSource *source, float base, S_CueFalloff falloff
 }
 
 /**
- * Finds the record of a voice, freeing records of voices that ended.
+ * Finds the record of a live voice and frees one of a voice that ended.
  *
- * @param voice The voice id, 0 to take a free record.
+ * @param voice The voice id, above 0.
  * @return The record or null, also for a voice whose stop is due.
  */
 static VoiceRecord *record_of(int voice)
 {
-    VoiceRecord *free_slot = nullptr;
-    for (size_t i = 0; i < VOICE_RECORDS; i++) {
+    for (size_t i = 0; i < events.voice_count; i++) {
         VoiceRecord *r = &events.voices[i];
-        if (r->id != 0 && !S_VoiceActive(r->id))
+        if (r->id != voice)
+            continue;
+        if (!S_VoiceActive(r->id)) {
             r->id = 0;
-        if (r->id != 0 && r->id == voice)
-            return r->stopping ? nullptr : r;
-        if (r->id == 0 && !free_slot)
-            free_slot = r;
+            return nullptr;
+        }
+        return r->stopping ? nullptr : r;
     }
-    return voice == 0 ? free_slot : nullptr;
+    return nullptr;
+}
+
+/**
+ * Finds a record for a new voice: a free one, else that of a voice that ended or gave way.
+ *
+ * @return The record, null when every record holds a live voice.
+ */
+static VoiceRecord *record_free(void)
+{
+    for (size_t i = 0; i < events.voice_count; i++) {
+        if (events.voices[i].id == 0)
+            return &events.voices[i];
+    }
+    for (size_t i = 0; i < events.voice_count; i++) {
+        if (!S_VoiceActive(events.voices[i].id)) {
+            events.voices[i].id = 0;
+            return &events.voices[i];
+        }
+    }
+    return nullptr;
 }
 
 /** Reads one sound of the preload into the cache and keeps the first failure. */
@@ -724,9 +749,6 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
     rc = resolve(source, row->gain, row->falloff, &gain, &pan);
     if (rc != MOTECH_OK)
         return rc;
-    VoiceRecord *record = record_of(0);
-    if (!record)
-        return MOTECH_ERR_FULL;
     const float base_pitch = exp2f(S_EventCents(row, &events.swing) / 1200.0f);
     const uint32_t class = voice_class(source, cue);
     const float pitch = base_pitch * source->pitch;
@@ -746,15 +768,19 @@ int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice)
         S_HostLog(events.host, MOTECH_LOG_ERROR, line);
         return id;
     }
-    *record = (VoiceRecord){.id = id,
-                            .base_gain = row->gain,
-                            .base_pitch = base_pitch,
-                            .pitch = pitch,
-                            .release_us = row->release_us,
-                            .falloff = row->falloff,
-                            .source = *source,
-                            .gain = gain,
-                            .pan = pan};
+    /* Looked for after the start, so the record of a voice that just gave way is free. An id of 0 started no voice. */
+    VoiceRecord *record = id > 0 ? record_free() : nullptr;
+    if (record) {
+        *record = (VoiceRecord){.id = id,
+                                .base_gain = row->gain,
+                                .base_pitch = base_pitch,
+                                .pitch = pitch,
+                                .release_us = row->release_us,
+                                .falloff = row->falloff,
+                                .source = *source,
+                                .gain = gain,
+                                .pan = pan};
+    }
     if (voice)
         *voice = (uint32_t)id;
     return MOTECH_OK;
@@ -1039,7 +1065,7 @@ static void update_voice(VoiceRecord *record)
  */
 void S_EventsUpdate(void)
 {
-    for (size_t i = 0; i < VOICE_RECORDS; i++) {
+    for (size_t i = 0; i < events.voice_count; i++) {
         if (events.voices[i].id != 0)
             update_voice(&events.voices[i]);
     }

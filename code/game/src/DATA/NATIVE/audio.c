@@ -7,9 +7,10 @@
 #include "audio/s_plugin.h"
 #include "PORT/GAME_FAIL.H"
 #include "PORT/MUSIC_TRACKS.H"
+#include "qcommon/com_seat.h"
 #include "motech/status.h"
 
-enum { VOICE_SLOTS = 128 };
+constexpr size_t VOICE_SLOTS = COM_SEAT_MAX * S_VOICES_PER_SEAT; /* every voice the mixer can hold */
 
 typedef struct VoiceSlot {
     uint32_t voice;
@@ -44,7 +45,7 @@ static struct {
 static void slot_keep(uint32_t voice, uint32_t cue, intptr_t owner, const S_EventSource *source) {
     VoiceSlot *free_slot = nullptr;
 
-    for (int i = 0; i < VOICE_SLOTS; ++i) {
+    for (size_t i = 0; i < VOICE_SLOTS; ++i) {
         VoiceSlot *slot = &s_slots[i];
         if (slot->voice != 0 && !S_EventState(slot->voice)) {
             *slot = (VoiceSlot){};
@@ -114,7 +115,7 @@ void G_SoundMove(uint32_t voice, CVector3 position) {
     if (voice == 0) {
         return;
     }
-    for (int i = 0; i < VOICE_SLOTS; ++i) {
+    for (size_t i = 0; i < VOICE_SLOTS; ++i) {
         VoiceSlot *slot = &s_slots[i];
         if (slot->voice != voice || !slot->source.spatial) {
             continue;
@@ -136,7 +137,7 @@ void G_SoundStop(uint32_t voice) {
         return;
     }
     (void)S_EventStop(voice);
-    for (int i = 0; i < VOICE_SLOTS; ++i) {
+    for (size_t i = 0; i < VOICE_SLOTS; ++i) {
         if (s_slots[i].voice == voice) {
             s_slots[i] = (VoiceSlot){};
         }
@@ -144,7 +145,7 @@ void G_SoundStop(uint32_t voice) {
 }
 
 void G_SoundStopOwner(intptr_t owner) {
-    for (int i = 0; i < VOICE_SLOTS; ++i) {
+    for (size_t i = 0; i < VOICE_SLOTS; ++i) {
         if (s_slots[i].voice != 0 && s_slots[i].owner == owner) {
             G_SoundStop(s_slots[i].voice);
         }
@@ -152,7 +153,7 @@ void G_SoundStopOwner(intptr_t owner) {
 }
 
 void G_SoundStopExcept(intptr_t owner) {
-    for (int i = 0; i < VOICE_SLOTS; ++i) {
+    for (size_t i = 0; i < VOICE_SLOTS; ++i) {
         if (s_slots[i].voice != 0 && s_slots[i].owner != owner) {
             G_SoundStop(s_slots[i].voice);
         }
@@ -160,7 +161,7 @@ void G_SoundStopExcept(intptr_t owner) {
 }
 
 void G_SoundStopAll(void) {
-    for (int i = 0; i < VOICE_SLOTS; ++i) {
+    for (size_t i = 0; i < VOICE_SLOTS; ++i) {
         if (s_slots[i].voice != 0) {
             G_SoundStop(s_slots[i].voice);
         }
@@ -168,7 +169,7 @@ void G_SoundStopAll(void) {
 }
 
 bool G_SoundPlaying(uint32_t cue) {
-    for (int i = 0; i < VOICE_SLOTS; ++i) {
+    for (size_t i = 0; i < VOICE_SLOTS; ++i) {
         if (s_slots[i].voice != 0 && s_slots[i].cue == cue && S_EventState(s_slots[i].voice)) {
             return true;
         }
@@ -180,7 +181,7 @@ bool G_SoundVoicePlays(uint32_t voice, uint32_t cue) {
     if (voice == 0) {
         return false;
     }
-    for (int i = 0; i < VOICE_SLOTS; ++i) {
+    for (size_t i = 0; i < VOICE_SLOTS; ++i) {
         if (s_slots[i].voice == voice) {
             return s_slots[i].cue == cue && S_EventState(voice);
         }

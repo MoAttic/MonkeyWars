@@ -871,7 +871,7 @@ int S_Open(const MoTechHost *host)
         state.host = nullptr;
         return MOTECH_ERR_CONTRACT;
     }
-    state.mixer = S_MixerCreate(OUTPUT_RATE, &volumes);
+    state.mixer = S_MixerCreate(OUTPUT_RATE, &volumes, S_EventsVoices(COM_SEAT_MAX));
     if (!state.mixer) {
         S_EventsDetach();
         state.host = nullptr;

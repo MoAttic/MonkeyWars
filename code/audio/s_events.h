@@ -6,9 +6,11 @@
 #define S_EVENTS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "audio/s_cues.h"
+#include "motech/audio.h"
 #include "motech/audio_spatial.h"
 #include "motech/engine.h"
 #include "motech/rng.h"
@@ -22,6 +24,19 @@ extern "C" {
 constexpr int S_EVENT_NEAREST = -1;
 /** How far a positioned sound carries with the steep falloff. */
 constexpr float S_EVENT_RANGE = 3072.0f;
+/** The voices each seat brings to the mix, so the voice count grows with the fighters. */
+constexpr size_t S_VOICES_PER_SEAT = 8;
+
+/**
+ * Tells how many voices the mixer and the event layer hold for a number of seats.
+ * @param seats The seats, 1 or more.
+ * @return S_VOICES_PER_SEAT for each seat, and never less than the MOTECH_AUDIO_MAX_VOICES of MoTech.
+ */
+static inline size_t S_EventsVoices(int seats)
+{
+    const size_t voices = (size_t)seats * S_VOICES_PER_SEAT;
+    return voices > MOTECH_AUDIO_MAX_VOICES ? voices : MOTECH_AUDIO_MAX_VOICES;
+}
 
 /**
  * Spatial and gain parameters for one audio event voice. gain is a volume control: like every volume of the cartridge it
@@ -90,7 +105,8 @@ uint32_t S_PackTrack(const char *pack, const char *arena, uint32_t draw);
  * @param cue Numeric cue identifier.
  * @param source Gain, pitch, player, and spatial coordinates.
  * @param voice Optional destination receiving the allocated voice handle, 0 when nothing starts.
- * @return MOTECH_OK, also when the pack has no row for an id S_CuesAbsent names and nothing starts,
+ * @return MOTECH_OK, also when nothing starts: the pack has no row for an id S_CuesAbsent names, or every voice is in
+ * use and outranks the cue, as S_MixerStart ranks them,
  * MOTECH_ERR_NOT_FOUND for any other unknown cue, or MOTECH_ERR_INVALID.
  */
 int S_EventPlay(uint32_t cue, const S_EventSource *source, uint32_t *voice);

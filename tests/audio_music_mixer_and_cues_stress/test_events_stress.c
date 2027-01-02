@@ -483,26 +483,55 @@ static void check_routing(void) {
 }
 
 /**
+ * Saturates every voice of every seat, then asks for more: a lesser cue starts no voice and an equal one steals the
+ * oldest. No start fails or logs an error, and the records of the voices that gave way are used again.
+ */
+static void check_saturation(void) {
+    static uint32_t ids[COM_SEAT_MAX * S_VOICES_PER_SEAT];
+    constexpr size_t VOICES = sizeof ids / sizeof ids[0];
+    const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
+    const S_EventSource fainter = {.gain = 0.5f, .pitch = 1.0f};
+    CHECK(S_Open(&HOST) == MOTECH_OK);
+    errors = 0;
+    for (size_t i = 0; i < VOICES; i++)
+        CHECK(S_EventPlay(10, &flat, &ids[i]) == MOTECH_OK && S_EventState(ids[i]));
+    for (size_t i = 0; i < VOICES; i++) {
+        uint32_t extra = 37;
+        CHECK(S_EventPlay(10, &fainter, &extra) == MOTECH_OK && extra == 0);
+    }
+    for (size_t i = 0; i < VOICES; i++) {
+        uint32_t next = 0;
+        CHECK(S_EventPlay(10, &flat, &next) == MOTECH_OK && S_EventState(next));
+        CHECK(!S_EventState(ids[i]) && S_EventStop(ids[i]) == MOTECH_ERR_NOT_FOUND);
+        CHECK(S_EventSet(next, &flat) == MOTECH_OK); /* the new voice has a record */
+    }
+    CHECK(errors == 0);
+    S_Close();
+    CHECK(borrowed == 0);
+}
+
+/**
  * Checks the voice records at full polyphony and under start and stop churn across many opens.
  */
 static void check_churn(void) {
     const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
     for (int open = 0; open < 8; open++) {
         CHECK(S_Open(&HOST) == MOTECH_OK);
-        uint32_t ids[MOTECH_AUDIO_MAX_VOICES];
-        for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+        static uint32_t ids[COM_SEAT_MAX * S_VOICES_PER_SEAT];
+        constexpr size_t VOICES = sizeof ids / sizeof ids[0];
+        for (size_t i = 0; i < VOICES; i++)
             CHECK(S_EventPlay(10, &flat, &ids[i]) == MOTECH_OK && S_EventState(ids[i]));
-        uint32_t extra = 0;
+        uint32_t extra = 37;
         errors = 0;
         const S_EventSource fainter = {.gain = 0.5f, .pitch = 1.0f};
-        CHECK(S_EventPlay(10, &fainter, &extra) == MOTECH_ERR_FULL && extra == 0 && errors == 1);
+        CHECK(S_EventPlay(10, &fainter, &extra) == MOTECH_OK && extra == 0 && errors == 0); /* outranked: none starts */
         CHECK(S_PlayFile("a.wav", MOTECH_AUDIO_SFX, 0.1f, 0, true) == MOTECH_ERR_FULL);
-        for (size_t i = 0; i < MOTECH_AUDIO_MAX_VOICES; i++)
+        for (size_t i = 0; i < VOICES; i++)
             cut(ids[i]);
         for (int i = 0; i < 100; i++) {
             uint32_t voice = 0;
             CHECK(S_EventPlay(10, &flat, &voice) == MOTECH_OK);
-            CHECK(voice > ids[MOTECH_AUDIO_MAX_VOICES - 1]);
+            CHECK(voice > ids[VOICES - 1]);
             /* a released voice holds its slot until the device mixes, so few are released */
             if (i % 8 == 1) {
                 CHECK(S_EventStop(voice) == MOTECH_OK);
@@ -577,6 +606,7 @@ int main(void) {
     check_hostile_sources();
     check_closed();
     check_routing();
+    check_saturation();
     check_churn();
     check_music();
     motech_cvar_registry_destroy(cvars);

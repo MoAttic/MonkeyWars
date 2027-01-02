@@ -6,6 +6,7 @@
 #define TEST_MIXER_H
 
 #include "audio/s_mixer.h"
+#include "motech/audio.h"
 #include "motech/cvar.h"
 #include "motech/echo.h"
 
@@ -18,7 +19,7 @@ static inline S_Mixer *test_mixer(uint32_t rate, const MoTechCvar *master, const
         registry = motech_cvar_registry_create();
         full = registry ? motech_cvar_register(registry, "s_testfull", "1", 0) : nullptr;
     }
-    return S_MixerCreate(rate, &(S_MixerVolumes){master, full, music, full});
+    return S_MixerCreate(rate, &(S_MixerVolumes){master, full, music, full}, MOTECH_AUDIO_MAX_VOICES);
 }
 
 /** Runs an echo for one frame and returns what is heard of it. */

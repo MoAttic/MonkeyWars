@@ -149,7 +149,7 @@ static int class_level(const S_MixerVolumes *volumes, uint32_t audio_class)
         tone[i] = 8000;
     const MoTechPcm pcm = {tone, 64, 1, 48000};
     const MoTechPlayDesc desc = {.pcm = &pcm, .audio_class = audio_class, .gain = 1.0f, .pan = -1.0f, .loop = true};
-    S_Mixer *mixer = S_MixerCreate(48000, volumes);
+    S_Mixer *mixer = S_MixerCreate(48000, volumes, MOTECH_AUDIO_MAX_VOICES);
     CHECK(mixer != nullptr);
     CHECK(S_MixerPlay(mixer, &desc) > 0);
     static int16_t block[512];
@@ -1137,13 +1137,14 @@ int main(void)
         motech_cvar_register(cvars, MOTECH_CVAR_S_VOICEVOLUME, S_MIXER_DEFAULT_VOICE_VOLUME, MOTECH_CVAR_ARCHIVE);
     CHECK(volume && sfx && music && voice);
     const S_MixerVolumes volumes = {volume, sfx, music, voice};
-    CHECK(S_MixerCreate(100, &volumes) == nullptr);
-    CHECK(S_MixerCreate(48000, &(S_MixerVolumes){nullptr, sfx, music, voice}) == nullptr);
-    CHECK(S_MixerCreate(48000, &(S_MixerVolumes){volume, nullptr, music, voice}) == nullptr);
-    CHECK(S_MixerCreate(48000, &(S_MixerVolumes){volume, sfx, music, nullptr}) == nullptr);
-    CHECK(S_MixerCreate(48000, nullptr) == nullptr);
+    CHECK(S_MixerCreate(100, &volumes, MOTECH_AUDIO_MAX_VOICES) == nullptr);
+    CHECK(S_MixerCreate(48000, &(S_MixerVolumes){nullptr, sfx, music, voice}, MOTECH_AUDIO_MAX_VOICES) == nullptr);
+    CHECK(S_MixerCreate(48000, &(S_MixerVolumes){volume, nullptr, music, voice}, MOTECH_AUDIO_MAX_VOICES) == nullptr);
+    CHECK(S_MixerCreate(48000, &(S_MixerVolumes){volume, sfx, music, nullptr}, MOTECH_AUDIO_MAX_VOICES) == nullptr);
+    CHECK(S_MixerCreate(48000, nullptr, MOTECH_AUDIO_MAX_VOICES) == nullptr);
+    CHECK(S_MixerCreate(48000, &volumes, 0) == nullptr);
     check_class_volumes(cvars, &volumes);
-    S_Mixer *mixer = S_MixerCreate(48000, &volumes);
+    S_Mixer *mixer = S_MixerCreate(48000, &volumes, MOTECH_AUDIO_MAX_VOICES);
     CHECK(mixer != nullptr);
 
     const MoTechAudioApi api = {mixer, t_play, t_stop, t_gain, t_mix, t_hold};

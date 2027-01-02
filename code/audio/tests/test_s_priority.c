@@ -103,8 +103,9 @@ static void check_ranking(const MoTechCvar *full)
         ids[i] = hum(m, 0.5f, 5);
     CHECK(S_MixerSetGain(m, ids[7], 0.25f) == MOTECH_OK); /* the quietest of priority 5 */
     CHECK(S_MixerSetGain(m, ids[20], 0.25f) == MOTECH_OK);
-    CHECK(hum(m, 1.0f, 4) == MOTECH_ERR_FULL);
-    CHECK(hum(m, 0.2f, 5) == MOTECH_ERR_FULL);
+    CHECK(hum(m, 1.0f, 4) == 0);
+    CHECK(hum(m, 0.2f, 5) == 0);
+    CHECK(S_MixerActiveVoices(m) == MOTECH_AUDIO_MAX_VOICES);
 
     /* equal quietness: the older one goes, then the other */
     const int a = hum(m, 0.25f, 5);

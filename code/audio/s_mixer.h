@@ -66,9 +66,10 @@ typedef struct S_VoiceStart {
  * Creates a mixer.
  * @param sample_rate The output rate in Hz, 8000 to 192000.
  * @param volumes The live volume cvars, copied. They outlive the mixer.
+ * @param voices The voice slots, 1 or more. The command ring grows with them.
  * @return The mixer, or null on bad input or no memory.
  */
-[[nodiscard]] S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes);
+[[nodiscard]] S_Mixer *S_MixerCreate(uint32_t sample_rate, const S_MixerVolumes *volumes, size_t voices);
 
 /**
  * Reads the volume cvars for the audio side. The producer calls it once a tick, so a cvar is never read while another
@@ -88,7 +89,7 @@ void S_MixerDestroy(S_Mixer *mixer);
  * the release time of the description.
  * @param mixer The mixer.
  * @param desc The voice description, its pcm is borrowed and must outlive the voice.
- * @return The answers of S_MixerStart.
+ * @return The answers of S_MixerStart, with MOTECH_ERR_FULL in place of 0.
  */
 int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *desc);
 
@@ -100,8 +101,9 @@ int S_MixerPlay(S_Mixer *mixer, const MoTechPlayDesc *desc);
  * @param mixer The mixer.
  * @param desc The voice description, its pcm is borrowed and must outlive the voice.
  * @param start The loop, pitch, priority, release time and emitter.
- * @return A positive voice id, MOTECH_ERR_INVALID, also for a loop outside the sound, or MOTECH_ERR_FULL when the new
- * voice is of a lower priority than every voice, or of the same and quieter, or the ring is full.
+ * @return A positive voice id, 0 when every voice is in use and the new one is of a lower priority than each, or of the
+ * same and quieter, so it starts no voice, MOTECH_ERR_INVALID, also for a loop outside the sound, or MOTECH_ERR_FULL
+ * when the ring is full.
  */
 int S_MixerStart(S_Mixer *mixer, const MoTechPlayDesc *desc, const S_VoiceStart *start);
 

@@ -38,7 +38,7 @@ static void rates_outside_the_range_make_nothing(MoTechCvar const *volume) {
     CHECK(test_mixer(48000, nullptr, volume) == nullptr);
     CHECK(test_mixer(48000, volume, nullptr) == nullptr);
     S_MixerDestroy(nullptr);
-    S_ReverbDestroy(nullptr);
+    motech_echo_destroy(nullptr);
     S_MidiPlayerDestroy(nullptr);
     S_MidiBankFree(nullptr);
     S_MidiFree(nullptr);
@@ -47,10 +47,10 @@ static void rates_outside_the_range_make_nothing(MoTechCvar const *volume) {
 static void create_and_destroy_over_and_over(MoTechCvar const *volume) {
     for (int cycle = 0; cycle < 20; ++cycle) {
         for (size_t i = 0; i < sizeof GOOD_RATES / sizeof *GOOD_RATES; ++i) {
-            S_Reverb *reverb = S_ReverbCreate(GOOD_RATES[i]);
+            MoTechEcho *reverb = S_ReverbCreate(GOOD_RATES[i]);
             CHECK(reverb != nullptr);
-            CHECK(isfinite(S_ReverbSample(reverb, 1000.0f)));
-            S_ReverbDestroy(reverb);
+            CHECK(isfinite(test_echo(reverb, 1000.0f)));
+            motech_echo_destroy(reverb);
         }
         S_Mixer *mixer = test_mixer(GOOD_RATES[cycle % 7], volume, volume);
         CHECK(mixer != nullptr);
@@ -198,15 +198,15 @@ static void reverb_split_stays_on_the_quarter_circle(void) {
         CHECK(dry >= 0.0f && dry <= 1.0f && wet >= 0.0f && wet <= 1.0f);
         CHECK(fabsf(dry * dry + wet * wet - 1.0f) < 1e-4f);
     }
-    S_Reverb *reverb = S_ReverbCreate(8000);
+    MoTechEcho *reverb = S_ReverbCreate(8000);
     CHECK(reverb != nullptr);
-    CHECK(isfinite(S_ReverbSample(reverb, FLT_TRUE_MIN)));
+    CHECK(isfinite(test_echo(reverb, FLT_TRUE_MIN)));
     for (int i = 0; i < 8000; ++i)
-        CHECK(isfinite(S_ReverbSample(reverb, (i % 2) != 0 ? 32767.0f : -32768.0f)));
+        CHECK(isfinite(test_echo(reverb, (i % 2) != 0 ? 32767.0f : -32768.0f)));
     for (int i = 0; i < 8000 * 20; ++i)
-        CHECK(isfinite(S_ReverbSample(reverb, 0.0f)));
-    CHECK(S_ReverbSample(reverb, 0.0f) == 0.0f);
-    S_ReverbDestroy(reverb);
+        CHECK(isfinite(test_echo(reverb, 0.0f)));
+    CHECK(test_echo(reverb, 0.0f) == 0.0f);
+    motech_echo_destroy(reverb);
 }
 
 static void songs_survive_cuts_and_noise(void) {

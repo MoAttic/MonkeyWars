@@ -88,18 +88,18 @@ static void reverb_rates(void)
     static const uint32_t bad[] = {0, 1, 7999, 192001, UINT32_MAX};
     for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
         CHECK(S_ReverbCreate(bad[i]) == nullptr);
-    S_ReverbDestroy(nullptr);
+    motech_echo_destroy(nullptr);
     /* the first echo leaves section 0 after its input delay of 160 samples at 22050 Hz, scaled to the rate */
     static const uint32_t rates[] = {8000, 22050, 192000};
     static const size_t onset[] = {58, 160, 1393};
     for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
-        S_Reverb *r = S_ReverbCreate(rates[i]);
+        MoTechEcho *r = S_ReverbCreate(rates[i]);
         CHECK(r != nullptr);
-        CHECK(S_ReverbSample(r, 16000.0f) == 0.0f);
+        CHECK(test_echo(r, 16000.0f) == 0.0f);
         for (size_t n = 1; n < onset[i]; n++)
-            CHECK(S_ReverbSample(r, 0.0f) == 0.0f);
-        CHECK(S_ReverbSample(r, 0.0f) < 0.0f);
-        S_ReverbDestroy(r);
+            CHECK(test_echo(r, 0.0f) == 0.0f);
+        CHECK(test_echo(r, 0.0f) < 0.0f);
+        motech_echo_destroy(r);
     }
 }
 
@@ -108,32 +108,32 @@ static void reverb_rates(void)
  */
 static void reverb_levels(void)
 {
-    S_Reverb *r = S_ReverbCreate(8000);
+    MoTechEcho *r = S_ReverbCreate(8000);
     CHECK(r != nullptr);
     for (size_t n = 0; n < 8000; n++)
-        CHECK(S_ReverbSample(r, n % 2 ? FLT_TRUE_MIN : -FLT_MIN / 2.0f) == 0.0f);
+        CHECK(test_echo(r, n % 2 ? FLT_TRUE_MIN : -FLT_MIN / 2.0f) == 0.0f);
     for (size_t n = 0; n < 8000; n++)
-        CHECK(isfinite(S_ReverbSample(r, n % 2 ? 1e30f : -1e30f)));
-    S_ReverbDestroy(r);
+        CHECK(isfinite(test_echo(r, n % 2 ? 1e30f : -1e30f)));
+    motech_echo_destroy(r);
 
     r = S_ReverbCreate(8000);
     CHECK(r != nullptr);
-    (void)S_ReverbSample(r, 32767.0f);
+    (void)test_echo(r, 32767.0f);
     for (size_t n = 0; n < 200000; n++)
-        CHECK(isfinite(S_ReverbSample(r, 0.0f)));
+        CHECK(isfinite(test_echo(r, 0.0f)));
     for (size_t n = 0; n < 4000; n++)
-        CHECK(S_ReverbSample(r, 0.0f) == 0.0f);
-    S_ReverbDestroy(r);
+        CHECK(test_echo(r, 0.0f) == 0.0f);
+    motech_echo_destroy(r);
 
     /* input that is not a number is outside the contract of the bus: it must only stay inside its memory */
     r = S_ReverbCreate(8000);
     CHECK(r != nullptr);
     for (size_t n = 0; n < 4000; n++)
-        (void)S_ReverbSample(r, n % 3 == 0 ? NAN : (n % 3 == 1 ? INFINITY : -INFINITY));
-    S_ReverbDestroy(r);
+        (void)test_echo(r, n % 3 == 0 ? NAN : (n % 3 == 1 ? INFINITY : -INFINITY));
+    motech_echo_destroy(r);
     r = S_ReverbCreate(8000);
-    CHECK(r != nullptr && S_ReverbSample(r, 0.0f) == 0.0f);
-    S_ReverbDestroy(r);
+    CHECK(r != nullptr && test_echo(r, 0.0f) == 0.0f);
+    motech_echo_destroy(r);
 }
 
 /**

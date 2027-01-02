@@ -501,22 +501,22 @@ static void check_reverb(void) {
         CHECK(fabsf(dry * dry + wet * wet - 1.0f) < 1e-5f);
     }
     static const uint32_t rates[] = {8000, 8001, 11025, 22050, 44100, 48000, 96000, 191999, 192000};
-    S_ReverbDestroy(nullptr);
+    motech_echo_destroy(nullptr);
     for (size_t i = 0; i < sizeof rates / sizeof rates[0]; i++) {
-        S_Reverb *r = S_ReverbCreate(rates[i]);
+        MoTechEcho *r = S_ReverbCreate(rates[i]);
         CHECK(r != nullptr);
         for (uint32_t f = 0; f < 4 * rates[i]; f++)
-            CHECK(fabsf(S_ReverbSample(r, FLT_TRUE_MIN)) < 1e-6f);
-        (void)S_ReverbSample(r, 32767.0f);
+            CHECK(fabsf(test_echo(r, FLT_TRUE_MIN)) < 1e-6f);
+        (void)test_echo(r, 32767.0f);
         float late = 0.0f;
         for (uint32_t f = 0; f < 10 * rates[i]; f++) {
-            const float wet = S_ReverbSample(r, 0.0f);
+            const float wet = test_echo(r, 0.0f);
             CHECK(isfinite(wet) && fabsf(wet) < 65536.0f);
             if (f >= 9 * rates[i] && fabsf(wet) > late)
                 late = fabsf(wet);
         }
         CHECK(late < 1.0f);
-        S_ReverbDestroy(r);
+        motech_echo_destroy(r);
     }
 }
 

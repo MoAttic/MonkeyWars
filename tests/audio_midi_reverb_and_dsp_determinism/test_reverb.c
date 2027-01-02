@@ -16,11 +16,11 @@ typedef struct Impulse {
 } Impulse;
 
 /** Digests one second of the response to a single frame. */
-static uint64_t response(S_Reverb *reverb, const Impulse *impulse) {
+static uint64_t response(MoTechEcho *reverb, const Impulse *impulse) {
     uint64_t hash = DET_SEED;
     bool heard = false;
     for (uint32_t i = 0; i < impulse->rate; i++) {
-        const float wet = S_ReverbSample(reverb, i == 0 ? impulse->height : 0.0f);
+        const float wet = test_echo(reverb, i == 0 ? impulse->height : 0.0f);
         CHECK(isfinite(wet) && fabsf(wet) <= 4.0f * fabsf(impulse->height));
         heard = heard || wet != 0.0f;
         det_digest(&hash, &wet, sizeof wet);
@@ -31,10 +31,10 @@ static uint64_t response(S_Reverb *reverb, const Impulse *impulse) {
 
 static uint64_t fresh_response(const void *arg) {
     const Impulse *impulse = arg;
-    S_Reverb *reverb = S_ReverbCreate(impulse->rate);
+    MoTechEcho *reverb = S_ReverbCreate(impulse->rate);
     CHECK(reverb);
     const uint64_t hash = response(reverb, impulse);
-    S_ReverbDestroy(reverb);
+    motech_echo_destroy(reverb);
     return hash;
 }
 
@@ -50,27 +50,27 @@ static void check_impulse(void) {
     CHECK(S_ReverbCreate(7999) == nullptr && S_ReverbCreate(192001) == nullptr);
 
     /* a bus full of noise neither leaks into another nor survives being destroyed */
-    S_Reverb *busy = S_ReverbCreate(DET_RATE);
+    MoTechEcho *busy = S_ReverbCreate(DET_RATE);
     CHECK(busy);
     for (int i = 0; i < 6000; i++)
-        (void)S_ReverbSample(busy, (float)((i * 7919) % 30000 - 15000));
-    S_Reverb *quiet = S_ReverbCreate(DET_RATE);
+        (void)test_echo(busy, (float)((i * 7919) % 30000 - 15000));
+    MoTechEcho *quiet = S_ReverbCreate(DET_RATE);
     CHECK(quiet && response(quiet, &cases[1]) == seen[1]);
-    S_ReverbDestroy(quiet);
-    S_ReverbDestroy(busy);
+    motech_echo_destroy(quiet);
+    motech_echo_destroy(busy);
     CHECK(fresh_response(&cases[1]) == seen[1]);
 }
 
 static void check_long_silence(void) {
-    S_Reverb *reverb = S_ReverbCreate(8000);
+    MoTechEcho *reverb = S_ReverbCreate(8000);
     CHECK(reverb);
     for (int i = 0; i < 4000; i++)
-        (void)S_ReverbSample(reverb, i % 2 ? 32767.0f : -32768.0f);
+        (void)test_echo(reverb, i % 2 ? 32767.0f : -32768.0f);
     for (int i = 0; i < 8000 * 30; i++)
-        CHECK(isfinite(S_ReverbSample(reverb, 0.0f)));
+        CHECK(isfinite(test_echo(reverb, 0.0f)));
     for (int i = 0; i < 8000 * 10; i++)
-        CHECK(S_ReverbSample(reverb, 0.0f) == 0.0f);
-    S_ReverbDestroy(reverb);
+        CHECK(test_echo(reverb, 0.0f) == 0.0f);
+    motech_echo_destroy(reverb);
 }
 
 static void check_split(void) {

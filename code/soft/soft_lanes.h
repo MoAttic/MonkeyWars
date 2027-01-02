@@ -36,12 +36,49 @@ typedef uint32_t Words __attribute__((vector_size(CHUNK * 4)));
 static const Floats lane_places = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
 static const Signs lane_numbers = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
 
-/** Copies lanes of four bytes. */
-SOFT_INLINED void copy_lanes(void *to, const void *from, uint32_t count) {
-    if (count == CHUNK)
-        memcpy(to, from, CHUNK * sizeof(uint32_t)); /* a fixed size needs no call */
-    else
-        memcpy(to, from, count * sizeof(uint32_t));
+#ifdef __x86_64__
+/** A lane in memory, whatever it holds, and a chunk of them. */
+typedef uint32_t Stored __attribute__((may_alias));
+typedef Stored StoredLanes __attribute__((ext_vector_type(CHUNK)));
+
+/** The first lanes of a chunk, as the mask of a load or of a store. */
+typedef bool FirstLanes __attribute__((ext_vector_type(CHUNK)));
+
+SOFT_INLINED FirstLanes first_lanes(uint32_t count) {
+    return __builtin_convertvector(lane_numbers < (int32_t)count, FirstLanes);
+}
+#endif
+
+/** Loads the first lanes of a chunk. The others keep what they hold. A copy of some length would
+ * hold up the whole load of the chunk that comes after it. */
+SOFT_INLINED void load_lanes(void *lanes, const void *from, uint32_t count) {
+    if (count == CHUNK) {
+        memcpy(lanes, from, sizeof(Words));
+        return;
+    }
+#ifdef __x86_64__
+    StoredLanes held;
+    memcpy(&held, lanes, sizeof held);
+    held = __builtin_masked_load(first_lanes(count), (const Stored *)from, held);
+    memcpy(lanes, &held, sizeof held);
+#else
+    memcpy(lanes, from, count * sizeof(uint32_t));
+#endif
+}
+
+/** Stores the first lanes of a chunk and leaves the memory after them alone. */
+SOFT_INLINED void store_lanes(void *to, const void *lanes, uint32_t count) {
+    if (count == CHUNK) {
+        memcpy(to, lanes, sizeof(Words));
+        return;
+    }
+#ifdef __x86_64__
+    StoredLanes held;
+    memcpy(&held, lanes, sizeof held);
+    __builtin_masked_store(first_lanes(count), held, (Stored *)to);
+#else
+    memcpy(to, lanes, count * sizeof(uint32_t));
+#endif
 }
 
 #endif

@@ -98,7 +98,7 @@ SOFT_INLINED bool any_live(Chunk *chunk) {
 /** Takes the pixels of a chunk that Soft_FindTriangle kept for the triangle. */
 SOFT_INLINED bool take_found(const Brush *brush, Chunk *chunk, size_t pixel, const float line[2]) {
     Words owner = {0};
-    copy_lanes(&owner, brush->canvas->owner + (pixel - brush->canvas->start), chunk->count);
+    load_lanes(&owner, brush->canvas->owner + (pixel - brush->canvas->start), chunk->count);
     chunk->depth = line[0] + line[1] * lane_places;
     chunk->live =
         (Words)(lane_numbers < (int32_t)chunk->count) & (Words)(owner == brush->triangle->number);
@@ -109,7 +109,7 @@ SOFT_INLINED bool take_found(const Brush *brush, Chunk *chunk, size_t pixel, con
 SOFT_INLINED bool test_depth(const Brush *brush, Chunk *chunk, size_t pixel, const float line[2]) {
     const Paint *paint = brush->paint;
     Floats there = {0};
-    copy_lanes(&there, brush->canvas->depth + (pixel - brush->canvas->start), chunk->count);
+    load_lanes(&there, brush->canvas->depth + (pixel - brush->canvas->start), chunk->count);
     const Words inside = (Words)(lane_numbers < (int32_t)chunk->count);
     chunk->depth = line[0] + line[1] * lane_places;
     chunk->live = inside;
@@ -498,15 +498,15 @@ SOFT_INLINED void store_whole(const Brush *brush, const Chunk *chunk, size_t at)
 /** Writes the depth of the live pixels of a chunk. */
 SOFT_INLINED void store_depth(const Brush *brush, const Chunk *chunk, size_t at) {
     Words depth = {0};
-    copy_lanes(&depth, brush->canvas->depth + at, chunk->count);
+    load_lanes(&depth, brush->canvas->depth + at, chunk->count);
     depth = ((Words)chunk->depth & chunk->live) | (depth & ~chunk->live);
-    copy_lanes(brush->canvas->depth + at, &depth, chunk->count);
+    store_lanes(brush->canvas->depth + at, &depth, chunk->count);
     if (!brush->paint->sorted)
         return;
     Words owner = {0};
-    copy_lanes(&owner, brush->canvas->owner + at, chunk->count);
+    load_lanes(&owner, brush->canvas->owner + at, chunk->count);
     owner = (chunk->live & brush->triangle->number) | (owner & ~chunk->live);
-    copy_lanes(brush->canvas->owner + at, &owner, chunk->count);
+    store_lanes(brush->canvas->owner + at, &owner, chunk->count);
 }
 
 /** Writes the live pixels of a chunk and their depth. */
@@ -516,13 +516,13 @@ SOFT_INLINED void store_chunk(const Brush *brush, Chunk *chunk, size_t at) {
         return;
     }
     Words under = {0};
-    copy_lanes(&under, brush->canvas->pixels + at, chunk->count);
+    load_lanes(&under, brush->canvas->pixels + at, chunk->count);
     if (brush->paint->state.blend_mode != R_BLEND_NONE)
         blend_chunk(brush->paint->state.blend_mode, chunk, &under);
     Words pixels;
     pack_chunk(chunk, &pixels);
     pixels = (pixels & chunk->live) | (under & ~chunk->live);
-    copy_lanes(brush->canvas->pixels + at, &pixels, chunk->count);
+    store_lanes(brush->canvas->pixels + at, &pixels, chunk->count);
     if (brush->paint->depth_write && !brush->paint->found)
         store_depth(brush, chunk, at - brush->canvas->start);
 }

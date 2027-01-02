@@ -360,7 +360,7 @@ SOFT_INLINED void store_color(const Canvas *canvas, const Fragment *f, const Col
                               size_t at, uint32_t count) {
     static constexpr uint32_t OPAQUE_ALPHA = 0xFF000000u;
     Words under = {0};
-    copy_lanes(&under, canvas->pixels + at, count);
+    load_lanes(&under, canvas->pixels + at, count);
     Words pixels = (Words){0} + OPAQUE_ALPHA;
     const Floats alpha = hold(color->c[ALPHA]);
     for (uint32_t c = RED; c <= BLUE; c++) {
@@ -371,19 +371,19 @@ SOFT_INLINED void store_color(const Canvas *canvas, const Fragment *f, const Col
         pixels |= (Words)whole(out * (float)BRIGHT + 0.5f) << (c * 8u);
     }
     pixels = (pixels & f->live) | (under & ~f->live);
-    copy_lanes(canvas->pixels + at, &pixels, count);
+    store_lanes(canvas->pixels + at, &pixels, count);
 }
 
 /** Writes the depth of the pixels that show. */
 SOFT_INLINED void store_depth(const Canvas *canvas, const Fragment *f, size_t at, uint32_t count) {
     const Floats depth = pick(f->live, f->depth, f->stored);
-    copy_lanes(canvas->depth + at, &depth, count);
+    store_lanes(canvas->depth + at, &depth, count);
     if (!f->paint->sorted)
         return;
     Words owner = {0};
-    copy_lanes(&owner, canvas->owner + at, count);
+    load_lanes(&owner, canvas->owner + at, count);
     owner = (f->live & f->triangle->number) | (owner & ~f->live);
-    copy_lanes(canvas->owner + at, &owner, count);
+    store_lanes(canvas->owner + at, &owner, count);
 }
 
 /** Tests the depth of a chunk. False when no pixel of it shows. */
@@ -392,19 +392,19 @@ SOFT_INLINED bool test_depth(const Canvas *canvas, Fragment *f, size_t at, uint3
     f->stored = all_of(1.0f);
     if (f->paint->found) {
         Words owner = {0};
-        copy_lanes(&owner, canvas->owner + at, count);
+        load_lanes(&owner, canvas->owner + at, count);
         f->live &= (Words)(owner == f->triangle->number);
         return any_of(f->live);
     }
     if (canvas->depth != nullptr)
-        copy_lanes(&f->stored, canvas->depth + at, count);
+        load_lanes(&f->stored, canvas->depth + at, count);
     if (!f->paint->depth_test)
         return true;
     const Words tied = (Words)(f->depth == f->stored) & f->live;
     f->live &= (Words)(f->depth < f->stored);
     if (f->paint->sorted && any_of(tied)) {
         Words owner = {0};
-        copy_lanes(&owner, canvas->owner + at, count);
+        load_lanes(&owner, canvas->owner + at, count);
         f->live |= tied & (Words)(f->triangle->number < owner);
     }
     return __builtin_reduce_or(f->live) != 0;

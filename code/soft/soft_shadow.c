@@ -34,7 +34,7 @@ SOFT_INLINED void cast_chunk(const Square *square, const Triangle *t, uint32_t x
         value[i] = t->from.value[i] + t->down[i] * down + t->across[i] * right;
     float *at = square->depth + (size_t)y * square->side + x;
     Floats stored = all_of(0.0f);
-    copy_lanes(&stored, at, count);
+    load_lanes(&stored, at, count);
     Words live = (Words)(value[AT_DEPTH] < stored);
     if (square->cutoff > 0.0f && any_of(live)) {
         const Paint *paint = &square->paint;
@@ -48,7 +48,7 @@ SOFT_INLINED void cast_chunk(const Square *square, const Triangle *t, uint32_t x
         live &= (Words)(texel.c[ALPHA] >= square->cutoff);
     }
     const Floats left = pick(live, value[AT_DEPTH], stored);
-    copy_lanes(at, &left, count);
+    store_lanes(at, &left, count);
 }
 
 /** Draws the depth of a triangle into its square. */
@@ -123,7 +123,7 @@ SOFT_INLINED float nearest_of(const float *depth, uint32_t stride, uint32_t texe
     for (uint32_t y = 0; y < texels; y++)
         for (uint32_t x = 0; x < texels; x += CHUNK) {
             Floats there = all_of(1.0f);
-            copy_lanes(&there, depth + (size_t)y * stride + x,
+            load_lanes(&there, depth + (size_t)y * stride + x,
                        texels - x < CHUNK ? texels - x : CHUNK);
             nearest = least(nearest, there);
         }

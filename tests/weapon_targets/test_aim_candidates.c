@@ -11,6 +11,7 @@
 #include "COMMON/WORLD.H"
 #include "ENGINE/INSTANCE/GOBJINST_GETACTOROFFSETPOSITIONANDMODEL.H"
 #include "GOBJINST/GASTATE_ADVANCEROOTMOTION_DATA.H"
+#include "game/g_world.h"
 #include "test_check.h"
 
 #include <math.h>
@@ -51,6 +52,7 @@ static void build_scene(int weapon)
 
     memset(&shooter, 0, sizeof shooter);
     memset(actors, 0, sizeof actors);
+    G_WorldFreeLists(&g_world);
     memset(&g_world, 0, sizeof g_world);
     memset(&g_gameSettings, 0, sizeof g_gameSettings);
     prop.header.kind = KIND_PROP;
@@ -71,7 +73,7 @@ static void build_scene(int weapon)
 
 static void register_actor(SharedPlayer *player)
 {
-    g_world.registered[g_world.registeredCount++] = player;
+    G_WorldAddRegistered(&g_world, player);
 }
 
 static void test_lock(int weapon, const char *name)
@@ -142,6 +144,22 @@ static void test_chicken_is_no_player(int weapon)
     Test_Check(target == nullptr, "a shielded player does not lock");
 }
 
+/* The one to lock stands past the place where the list once stopped. */
+static void test_lock_in_a_crowd(void)
+{
+    enum { PROPS = 600 };
+    SharedPlayer *target = nullptr;
+    CVector3 position;
+
+    build_scene(RAZOR_WIND);
+    for (int i = 0; i < PROPS; i++) {
+        register_actor(&actors[PROP]);
+    }
+    register_actor(&actors[AHEAD]);
+    Playerai_ComputeAimRotation(&shooter, &target, &position);
+    Test_Check(target == &actors[AHEAD], "the actor after a crowd of props locks");
+}
+
 static void test_assisted_aim(void)
 {
     const CVector3 origin = {0.0f, 0.0f, 0.0f};
@@ -167,6 +185,7 @@ int main(void)
     test_lock(CEREBRAL_BORE, "Cerebral Bore locks the registered actor ahead");
     test_chicken_is_no_player(RAZOR_WIND);
     test_chicken_is_no_player(CEREBRAL_BORE);
+    test_lock_in_a_crowd();
     test_assisted_aim();
     puts("aim_candidates: ok");
     return 0;

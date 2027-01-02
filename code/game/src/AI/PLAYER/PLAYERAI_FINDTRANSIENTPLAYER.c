@@ -296,7 +296,7 @@ void Playerai_UpdatePlayerRenderResources(void *pool, void *world) {
         ((LevelActor *)node)->eyeHeight = 0;
         ((SharedPlayer *)node)->weapon.eyeHeight = 0;
         if (!InstHdr_CanActorReceiveInteraction(node)) continue;
-        if (scene->interactiveCount < 512) scene->interactive[scene->interactiveCount++] = node;
+        G_WorldAddInteractive(scene, node);
         /* A dead player whose body fell is hit where the body lies, not where its actor still stands. */
         if (!Fighter_HasFallen(node)) G_WorldAddMover(scene, &node->actor);
     }

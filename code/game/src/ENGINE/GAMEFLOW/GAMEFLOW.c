@@ -29,6 +29,7 @@
 #include "COMMON/GEOMETRY_BLEND_AND_INSTANCE_VIEWS.H"
 #include "WORLD/BARREL_SPAWNACTOREFFECT_DATA.H"
 #include "GAMEFLOW/SPAWN_MODEL_EFFECT.H"
+#include "game/g_world.h"
 
 /* 8028FD2C_4.CPP */
 s32 GetPackSize(s32 *bitSet) {
@@ -481,26 +482,13 @@ void DrawVisibleEffects(char *effectPool, char *view) {
 }
 
 void CollectVisibleEffectNodes(EffectSlotPool *effectPool, Shared_World *world) {
-    s32 count;
-    s32 limit;
-    SceneEffect *node;
-
-    node = (SceneEffect *)(effectPool->head);
-    if (node != NULL) {
-        limit = 512;
-        do {
-            const bool candidate = (((u32)node->flags & 3U) == 2U) &&
-                                   (InstHdr_CanActorReceiveInteraction((LevelActor *)node) != 0) &&
-                                   !((u32)node->flags & 0x100U);
-            if (candidate && effect_overlaps(node, &g_stepVolumeBounds.min, &g_stepVolumeBounds.max)) {
-                count = world->interactiveCount;
-                if (count != limit) {
-                    world->interactive[count] = node;
-                    world->interactiveCount = count + 1;
-                }
-            }
-            node = (SceneEffect *)(node->next);
-        } while (node != NULL);
+    for (SceneEffect *node = (SceneEffect *)(effectPool->head); node != NULL; node = (SceneEffect *)(node->next)) {
+        const bool candidate = (((u32)node->flags & 3U) == 2U) &&
+                               (InstHdr_CanActorReceiveInteraction((LevelActor *)node) != 0) &&
+                               !((u32)node->flags & 0x100U);
+        if (candidate && effect_overlaps(node, &g_stepVolumeBounds.min, &g_stepVolumeBounds.max)) {
+            G_WorldAddInteractive(world, node);
+        }
     }
 }
 

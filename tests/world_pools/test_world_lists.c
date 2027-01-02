@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* The lists of a scene with far more movers and sectors than the cartridge had room for. The real registration, the real
- * player pass and the real grid loader fill them, and every thing is there in its order. The frames after the first take
- * nothing from the heap, and the end of a level gives all of it back. */
+/* The lists of a scene with far more actors, effects and sectors than the cartridge had room for. The real registration,
+ * the real player pass, the real effect pass and the real grid loader fill them, and every thing is there in its order.
+ * The frames after the first take nothing from the heap, and the end of a level gives all of it back. */
 #include <stdlib.h>
 #include <string.h>
 
@@ -11,6 +11,7 @@
 #include "COMMON/SHAREDPLAYER.H"
 #include "COMMON/SHARED_GAMESLOT.H"
 #include "COMMON/WORLD.H"
+#include "GAMEFLOW/GAMEFLOW.H"
 #include "SCENE/SCENE_STEP.H"
 #include "game/g_world.h"
 #include "test_check.h"
@@ -24,7 +25,7 @@ extern void Scene_RequestVisibleGridSections(Shared_World *world);
 extern void Scene_UnlockActiveSectionResources(void *world);
 extern void Playerai_UpdatePlayerRenderResources(void *pool, void *world);
 
-enum { MOVERS = 1500, SIDE = 40, SECTORS = SIDE * SIDE, FRAMES = 100 };
+enum { MOVERS = 1500, SIDE = 40, SECTORS = SIDE * SIDE, EFFECTS = 700, FRAMES = 100 };
 
 static int s_taken, s_given; /* blocks asked of the heap and given back to it */
 static int s_unlocked;
@@ -112,6 +113,8 @@ s32 moves(void *actor) {
 
 static LevelActor s_actors[MOVERS];
 static SharedPlayer s_player;
+static SceneEffect s_effects[EFFECTS];
+static EffectSlotPool s_effectPool;
 
 static void build_level(void) {
     static s32 definition[8];
@@ -130,6 +133,13 @@ static void build_level(void) {
     for (int i = 0; i < MOVERS; i++) {
         s_actors[i].definition = (void *)definition;
     }
+    for (int i = 0; i < EFFECTS; i++) {
+        s_effects[i].flags = 2;
+        s_effects[i].minX = s_effects[i].minZ = 2.0f;
+        s_effects[i].maxX = s_effects[i].maxZ = 3.0f;
+        s_effects[i].next = i + 1 < EFFECTS ? (void *)&s_effects[i + 1] : NULL;
+    }
+    s_effectPool.head = (void *)&s_effects[0];
     g_world.gridBoundsAndSections = &s_cells;
     g_gameSession.menu[0].m_ActiveList.head = &s_player;
 }
@@ -143,6 +153,7 @@ static void frame(int movers, int side) {
     }
     Playerai_UpdatePlayerRenderResources(g_gameSession.menu, &g_world);
     g_stepVolumeBounds = (Box){.min = {1.0f, -1.0f, 1.0f}, .max = {(f32)side * 10.0f - 1.0f, 1.0f, (f32)side * 10.0f - 1.0f}};
+    CollectVisibleEffectNodes(&s_effectPool, &g_world);
     Scene_RequestVisibleGridSections(&g_world);
 }
 
@@ -150,9 +161,17 @@ static void check_frame(int movers, int side) {
     Test_Check(g_world.moverCount == movers + 1, "every mover and the player are listed");
     Test_Check(g_world.movers[movers] == (void *)&s_player, "the player comes after the movers");
     Test_Check(g_world.drawableCount == movers, "every drawable is listed");
+    Test_Check(g_world.registeredCount == movers, "every actor is registered");
+    Test_Check(g_world.interactiveCount == movers + 1 + EFFECTS, "every actor, the player and every effect can be touched");
+    Test_Check(g_world.interactive[movers] == (void *)&s_player, "the player comes after the actors");
+    for (int i = 0; i < EFFECTS; i++) {
+        Test_Check(g_world.interactive[movers + 1 + i] == (void *)&s_effects[i], "an effect keeps its place");
+    }
     for (int i = 0; i < movers; i++) {
         Test_Check(g_world.movers[i] == &s_actors[i], "a mover keeps its place");
         Test_Check(g_world.drawables[i] == &s_actors[i], "a drawable keeps its place");
+        Test_Check(g_world.registered[i] == &s_actors[i], "a registered actor keeps its place");
+        Test_Check(g_world.interactive[i] == &s_actors[i], "an interactive actor keeps its place");
     }
     Test_Check(g_world.sectorCount == side * side, "every cell in reach is a sector");
     Test_Check(g_world.sectorEntryCount == side * side, "the light query sees every sector");
@@ -176,7 +195,7 @@ static void play_level(void) {
     frame(MOVERS, SIDE);
     check_frame(MOVERS, SIDE);
     finish(SIDE);
-    Test_Check(s_taken - s_given == before + 3, "three lists hold one block each");
+    Test_Check(s_taken - s_given == before + 5, "five lists hold one block each");
     const int taken = s_taken, given = s_given;
     for (int i = 0; i < FRAMES; i++) {
         frame(MOVERS, SIDE);
@@ -191,7 +210,7 @@ static void play_level(void) {
     finish(SIDE);
     G_WorldFreeLists(&g_world);
     Test_Check(s_taken - s_given == before, "the end of a level gives every block back");
-    Test_Check(g_world.movers == NULL && g_world.drawables == NULL && g_world.sectors == NULL, "no list is left");
+    Test_Check(g_world.interactive == NULL && g_world.registered == NULL && g_world.movers == NULL && g_world.drawables == NULL && g_world.sectors == NULL, "no list is left");
 }
 
 int main(void) {

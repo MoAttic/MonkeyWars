@@ -176,7 +176,7 @@ void Scene_UpdateActorsAndRoundState(void *world) {
     u32 remove_value;
     count = 0;
     total = ((Shared_World *)world)->registeredCount;
-    objects = &((Shared_World *)(world))->registered[0];
+    objects = ((Shared_World *)(world))->registered;
     if (total > 0) {
         object_type = 2;
         skip_mask = 0x40000000;

@@ -27,8 +27,6 @@ typedef struct WorldSector {
     void *bounds;
     u16 ids[2];
 } WorldSector;
-/* The actors that step: a whole arena, since no view thins them. */
-enum { WORLD_REGISTERED_MAX = 512 };
 /* The one world record (g_world). Every reader names its field: no view struct, no byte offset. */
 typedef struct Shared_World {
     s32 mode;
@@ -80,15 +78,17 @@ typedef struct Shared_World {
     void *actors;
     s32 actorCapacity;
     s32 actorCount;
-    void *interactive[512];
     s32 interactiveCount;
+    s32 interactiveCapacity;
+    void **interactive; /* what a collision can touch, grown by G_WorldAddInteractive */
     s32 moverCount;
     s32 moverCapacity;
     void **movers; /* what a sweep can hit, grown by G_WorldAddMover */
     void *queued[64];
     s32 queuedCount;
     s32 registeredCount;
-    void *registered[WORLD_REGISTERED_MAX];
+    s32 registeredCapacity;
+    void **registered; /* the actors that step, grown by G_WorldAddRegistered */
     void *kind1[64];
     s32 kind1Count;
     s32 kind1Cursor; /* round-robin position in kind1, wraps at kind1Count */

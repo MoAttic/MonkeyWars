@@ -247,7 +247,7 @@ SharedPlayer *Scene_FindNearestObjectToFirstPlayer(Shared_World *world) {
     return nearest;
 }
 
-/* Registers an object with a world after preparing it with Gobjinst_RotatePoseMatrixBuffers: adds it to the lists of objects accepted by InstHdr_CanActorReceiveInteraction and InstHdr_HasEnabledMotionHooks, to the list of all objects, to the type 1 list (storing its slot in the object), to the list of objects flagged 2, to the type 5 list, and to the lists of model 0x64F and model 0x64D objects, each while that list has room. */
+/* Registers an object with a world after preparing it with Gobjinst_RotatePoseMatrixBuffers: adds it to the lists of objects accepted by InstHdr_CanActorReceiveInteraction and InstHdr_HasEnabledMotionHooks, to the list of all objects, to the type 1 list (storing its slot in the object), to the list of objects flagged 2, to the type 5 list, and to the lists of model 0x64F and model 0x64D objects. The two accepted lists and the list of all objects grow, the others take entries while they have room. */
 
 
 
@@ -261,15 +261,13 @@ extern s32 InstHdr_HasEnabledMotionHooks(LevelActor *object);
 
 /* Lists an actor among those that can be interacted with, moved against and drawn. */
 static void list_by_use(Shared_World *world, LevelActor *object) {
-    if (InstHdr_CanActorReceiveInteraction(object) != 0 && world->interactiveCount != 512) {
-        world->interactive[world->interactiveCount++] = object;
+    if (InstHdr_CanActorReceiveInteraction(object) != 0) {
+        G_WorldAddInteractive(world, object);
     }
     if (InstHdr_HasEnabledMotionHooks(object) != 0) {
         G_WorldAddMover(world, object);
     }
-    if (world->registeredCount < WORLD_REGISTERED_MAX) {
-        world->registered[world->registeredCount++] = object;
-    }
+    G_WorldAddRegistered(world, object);
 }
 
 /* Lists an actor among those its definition, flags and model mark out. */
@@ -430,7 +428,7 @@ void Scene_ClearActorLinksById(void *scene, s32 linkId) {
     i = 0;
     count = ((Shared_World *)((scene)))->registeredCount;
     {
-        void **garr = &((Shared_World *)((scene)))->registered[0];
+        void **garr = ((Shared_World *)((scene)))->registered;
         if (count > 0) {
             do {
                 entry = ((void *)(*garr));

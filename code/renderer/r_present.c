@@ -45,7 +45,9 @@ static void scale_scissor(R_Scissor *scissor, R_TargetSize from, R_TargetSize to
 }
 
 static bool same_pixels(const R_Scissor *a, const R_Scissor *b) {
-    return a->x == b->x && a->y == b->y && a->width == b->width && a->height == b->height;
+    const bool same_place = a->x == b->x && a->y == b->y;
+    const bool same_size = a->width == b->width && a->height == b->height;
+    return same_place && same_size;
 }
 
 void R_ScalePassView(R_Pass *pass, R_TargetSize from, R_TargetSize to) {

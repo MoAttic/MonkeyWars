@@ -147,9 +147,9 @@ static bool hits_prop(ActorMotion *ray, const PlacedProp *element, f32 *t) {
         return false;
     }
     Box box = {.min = element->min, .max = element->max};
-    return grown_side_meets(&box.min.x, &box.max.x, extent, ray->boundsMin.x, ray->boundsMax.x) &&
-           grown_side_meets(&box.min.z, &box.max.z, extent, ray->boundsMin.z, ray->boundsMax.z) &&
-           grown_side_meets(&box.min.y, &box.max.y, extent, ray->boundsMin.y, ray->boundsMax.y) &&
+    const bool across = grown_side_meets(&box.min.x, &box.max.x, extent, ray->boundsMin.x, ray->boundsMax.x) &&
+                        grown_side_meets(&box.min.z, &box.max.z, extent, ray->boundsMin.z, ray->boundsMax.z);
+    return across && grown_side_meets(&box.min.y, &box.max.y, extent, ray->boundsMin.y, ray->boundsMax.y) &&
            CCollision_IntersectSegmentBox(ray, &box, t) != 0;
 }
 

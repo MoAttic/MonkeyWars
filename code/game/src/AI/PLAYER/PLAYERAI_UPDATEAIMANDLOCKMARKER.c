@@ -221,7 +221,8 @@ typedef struct SpringStep {
  * velocity stays in units of an authored frame. The powers stand until the spring or the step changes. */
 static void solve_spring(SpringStep *step, f32 acceleration, f32 damping) {
     const double frames = (double)Game_StepScale(g_frameElapsedTime);
-    if (step->solved && step->acceleration == acceleration && step->damping == damping && step->frames == frames) {
+    const bool sameSpring = step->acceleration == acceleration && step->damping == damping;
+    if (step->solved && sameSpring && step->frames == frames) {
         return;
     }
     const double a = (double)acceleration, d = (double)damping;

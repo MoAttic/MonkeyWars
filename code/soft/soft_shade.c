@@ -378,23 +378,34 @@ SOFT_INLINED void store_color(const Canvas *canvas, const Fragment *f, const Col
 SOFT_INLINED void store_depth(const Canvas *canvas, const Fragment *f, size_t at, uint32_t count) {
     const Floats depth = pick(f->live, f->depth, f->stored);
     copy_lanes(canvas->depth + at, &depth, count);
-    for (uint32_t i = 0; f->paint->number != 0 && i < count; i++)
-        if (f->live[i] != 0)
-            canvas->owner[at + i] = f->paint->number;
+    if (!f->paint->sorted)
+        return;
+    Words owner = {0};
+    copy_lanes(&owner, canvas->owner + at, count);
+    owner = (f->live & f->triangle->number) | (owner & ~f->live);
+    copy_lanes(canvas->owner + at, &owner, count);
 }
 
 /** Tests the depth of a chunk. False when no pixel of it shows. */
 SOFT_INLINED bool test_depth(const Canvas *canvas, Fragment *f, size_t at, uint32_t count) {
     f->live = (Words)(lane_numbers < (int32_t)count);
     f->stored = all_of(1.0f);
+    if (f->paint->found) {
+        Words owner = {0};
+        copy_lanes(&owner, canvas->owner + at, count);
+        f->live &= (Words)(owner == f->triangle->number);
+        return any_of(f->live);
+    }
     copy_lanes(&f->stored, canvas->depth + at, count);
     if (!f->paint->depth_test)
         return true;
     const Words tied = (Words)(f->depth == f->stored) & f->live;
     f->live &= (Words)(f->depth < f->stored);
-    for (uint32_t i = 0; f->paint->number != 0 && i < count; i++)
-        if (tied[i] != 0 && f->paint->number < canvas->owner[at + i])
-            f->live[i] = UINT32_MAX;
+    if (f->paint->sorted && any_of(tied)) {
+        Words owner = {0};
+        copy_lanes(&owner, canvas->owner + at, count);
+        f->live |= tied & (Words)(f->triangle->number < owner);
+    }
     return __builtin_reduce_or(f->live) != 0;
 }
 
@@ -416,7 +427,7 @@ SOFT_INLINED void shade_chunk(const Canvas *canvas, Fragment *f, uint32_t count)
         f->shade.c[c] = value[AT_RED + c] * f->w;
     const Color color = shade_fragment(canvas, f);
     store_color(canvas, f, &color, pixel, count);
-    if (f->paint->depth_write)
+    if (f->paint->depth_write && !f->paint->found)
         store_depth(canvas, f, pixel - canvas->start, count);
 }
 

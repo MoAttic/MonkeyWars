@@ -48,12 +48,16 @@ typedef struct Fog {
 
 struct Lighting;
 
+/** The words that hold a bit for each light that a batch can name. */
+enum { LIGHT_WORDS = 3, LIGHTS_A_WORD = 32 };
+
 /** How the place and the normal of a lit triangle change, and what its face is as a whole. */
 typedef struct LitTriangle {
     float from[LIT_VALUES], across[LIT_VALUES], down[LIT_VALUES]; /* divided by w */
-    float edge[2][3]; /* from the first corner to the other two */
-    float turn[2][2]; /* how the coordinates of the texture change along them */
-    float side[3];    /* the normal of the face, of any length and on either side */
+    float edge[2][3];             /* from the first corner to the other two */
+    float turn[2][2];             /* how the coordinates of the texture change along them */
+    float side[3];                /* the normal of the face, of any length and on either side */
+    uint32_t lights[LIGHT_WORDS]; /* a bit for each light of the batch that reaches it */
 } LitTriangle;
 
 /** The rows of one band. The color has the whole picture, and the rest the band alone. */
@@ -62,7 +66,7 @@ typedef struct Canvas {
     uint32_t *pixels;
     size_t start; /* the first pixel of the band */
     float *depth;
-    uint32_t *owner; /* the number of the sorted layer that set the depth of a pixel */
+    uint32_t *owner;                  /* the number of the triangle that set the depth of a pixel */
     const struct Lighting *lightings; /* of the lit batches */
     const LitTriangle *faces;         /* of their triangles */
 } Canvas;
@@ -86,9 +90,10 @@ typedef struct Paint {
     bool hard; /* the edge smoothing holds each pixel at its middle */
     bool textured, depth_test, depth_write;
     bool reads_alpha; /* blends or cuts out */
-    /* The place of a sorted layer in the list, from 1, and 0 for a layer that kept its place. Of
-     * two surfaces at one depth the earlier one shows, as if nothing had been sorted. */
-    uint32_t number;
+    /* The layer was sorted. Of two surfaces at one depth the one that the list has first shows
+     * then, as if nothing had been sorted. */
+    bool sorted;
+    bool found; /* Soft_FindTriangle found its pixels that show, before any of them was colored */
     uint32_t lighting; /* the place of its light in the list of the canvas, from 1, 0 for none */
 } Paint;
 
@@ -111,6 +116,7 @@ typedef struct Triangle {
     float across[VALUES], down[VALUES];
     float order[CORNERS][2]; /* the places of the corners from the top down */
     uint32_t top, bottom;    /* its rows */
+    uint32_t number;         /* its place in the list, from 1 */
     uint32_t face;           /* its place in the faces of the canvas, for a lit draw */
     bool gray;               /* red, green and blue of its light are the same */
 } Triangle;
@@ -210,6 +216,18 @@ static inline void Soft_RowEdges(const Triangle *triangle, uint32_t row, float e
  */
 void Soft_RasterTriangle(const Canvas *canvas, const Paint *paint, const Triangle *triangle,
                          uint32_t first, uint32_t end, StageTimer *timer);
+
+/**
+ * Finds the pixels of a triangle that show so far, and keeps their depth and its number. No color
+ * is made, so a surface that a later one hides costs no light.
+ * @param canvas The band.
+ * @param paint The state of its batch, which hides what lies behind it at every pixel.
+ * @param triangle The triangle.
+ * @param first The first row of the band.
+ * @param end The row after the last one of the band.
+ */
+void Soft_FindTriangle(const Canvas *canvas, const Paint *paint, const Triangle *triangle,
+                       uint32_t first, uint32_t end);
 
 /**
  * Draws the pixels of a row in any state, as code/sys/shaders/triangle.frag has it.

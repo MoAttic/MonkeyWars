@@ -44,7 +44,8 @@ typedef struct Layer {
     bool clears_color, clears_depth; /* neither for a batch */
     uint32_t clear_color;
     float clear_depth;
-    bool solid; /* hides what lies behind it */
+    bool solid;     /* hides what lies behind it */
+    size_t run_end; /* the end of the run that starts here and whose pixels are found first, or 0 */
     bool screen;
 } Layer;
 
@@ -78,6 +79,7 @@ struct SoftView {
     size_t triangle_count, triangle_room;
     LitTriangle *faces; /* of the lit triangles */
     size_t face_count, face_room;
+    Sys_GpuTaker taker;  /* what the batch that is added takes of the lights */
     Lighting *lightings; /* of the lit batches */
     size_t lighting_count, lighting_room;
     SoftShadows shadows;
@@ -372,6 +374,7 @@ static bool add_lighting(SoftView *view, Paint *paint, const R_Pass *pass, const
                       .taps = shadow_taps(plan, set)};
     Sys_GpuMaterialUniforms((float *)&out->block, pass, batch, plan, set, &view->frame->look);
     paint->lighting = (uint32_t)view->lighting_count;
+    view->taker = Sys_GpuTakerOf(set, pass);
     const R_MaterialImages *images = &plan->images;
     const bool baked = set->linear && pass->baked;
     const bool mapped = images->normal_map != 0;
@@ -501,6 +504,24 @@ static LitTriangle face_of(const Point corner[CORNERS]) {
     return face;
 }
 
+/** Marks the lights of its batch that reach a triangle. */
+static void mark_lights(SoftView *view, const Layer *layer, const Point corner[CORNERS],
+                        LitTriangle *face) {
+    const LitBlock *block = &view->lightings[layer->paint.lighting - 1u].block;
+    float low[3];
+    float high[3];
+    for (size_t axis = 0; axis < 3u; axis++) {
+        const float at[CORNERS] = {corner[0].lit[axis], corner[1].lit[axis], corner[2].lit[axis]};
+        low[axis] = fminf(at[0], fminf(at[1], at[2]));
+        high[axis] = fmaxf(at[0], fmaxf(at[1], at[2]));
+    }
+    view->taker.box = (MoTechLightBox){{low[0], low[1], low[2]}, {high[0], high[1], high[2]}};
+    const uint32_t total = (uint32_t)block->rig_range[3];
+    for (uint32_t turn = 0; turn < total; turn++)
+        if (Sys_GpuTakes(&view->taker, (size_t)block->reaching[turn]))
+            face->lights[turn / LIGHTS_A_WORD] |= 1u << turn % LIGHTS_A_WORD;
+}
+
 /** Adds a triangle of the screen to a layer. face is that of a lit one, else nullptr. */
 static void add_screen(SoftView *view, Layer *layer, const Corner *const corner[CORNERS], bool gray,
                        const LitTriangle *face) {
@@ -512,7 +533,7 @@ static void add_screen(SoftView *view, Layer *layer, const Corner *const corner[
     }
     if (!Soft_SetTriangle(&layer->paint, corner, out, own))
         return;
-    view->triangle_count++;
+    out->number = (uint32_t)++view->triangle_count;
     out->gray = gray;
     if (own != nullptr)
         out->face = (uint32_t)view->face_count++;
@@ -536,7 +557,11 @@ static void add_triangle(SoftView *view, Layer *layer, const Point corner[CORNER
     if (count > 0) {
         const bool gray = is_gray(corner);
         const bool lit = layer->paint.lighting != 0;
-        const LitTriangle face = lit ? face_of(corner) : (LitTriangle){0};
+        LitTriangle face = {0};
+        if (lit) {
+            face = face_of(corner);
+            mark_lights(view, layer, corner, &face);
+        }
         for (size_t i = 2; i < count; i++)
             add_screen(view, layer,
                        (const Corner *[CORNERS]){&screen[0], &screen[i - 1u], &screen[i]}, gray,
@@ -618,18 +643,36 @@ static int nearest_first(const void *a, const void *b) {
     return (left->place > right->place) - (left->place < right->place);
 }
 
-/** Sorts every run of solid layers. A layer without a number keeps its place. */
+/** True for a solid layer that no pixel drops out of. */
+static bool keeps_all(const Layer *layer) {
+    return layer->paint.state.alpha_compare == R_ALPHA_COMPARE_NONE;
+}
+
+/** Sorts a run of solid layers. When one of them is lit, the pixels that show are found before any
+ * is colored, since light costs more than a second look at the depth. */
+static void sort_run(SoftView *view, size_t start, size_t end) {
+    bool lit = false;
+    for (size_t i = start; i < end; i++)
+        lit = lit || view->layers[i].paint.lighting != 0;
+    if (!lit && end - start < 2u)
+        return;
+    for (size_t i = start; i < end; i++) {
+        view->layers[i].paint.sorted = true;
+        view->layers[i].paint.found = lit && keeps_all(&view->layers[i]);
+    }
+    qsort(&view->layers[start], end - start, sizeof *view->layers, nearest_first);
+    if (lit)
+        view->layers[start].run_end = end;
+}
+
+/** Sorts every run of solid layers. Any other layer keeps its place. */
 static void sort_layers(SoftView *view) {
     size_t start = 0;
     while (start < view->layer_count) {
         size_t end = start;
         while (end < view->layer_count && view->layers[end].solid)
             end++;
-        if (end - start > 1u) {
-            for (size_t i = start; i < end; i++)
-                view->layers[i].paint.number = (uint32_t)view->layers[i].place;
-            qsort(&view->layers[start], end - start, sizeof *view->layers, nearest_first);
-        }
+        sort_run(view, start, end);
         start = end > start ? end : start + 1u;
     }
 }
@@ -647,6 +690,19 @@ static void clear_band(const Canvas *canvas, size_t count, const Layer *layer) {
         pixels[i] = layer->clear_color;
     if (layer->clears_depth)
         fill_depth(canvas, count, layer->clear_depth);
+}
+
+/** Finds the pixels of a run that show in the rows from first to last. */
+static void find_run(const SoftView *view, const Canvas *canvas, const Layer *start, uint32_t first,
+                     uint32_t last) {
+    const Layer *end = view->layers + start->run_end;
+    for (const Layer *layer = start; layer < end; layer++) {
+        const bool seen = layer->top < last && layer->bottom > first;
+        const Triangle *triangles = view->triangles + layer->first;
+        for (size_t t = 0; layer->paint.found && seen && t < layer->count; t++)
+            if (triangles[t].top < last && triangles[t].bottom > first)
+                Soft_FindTriangle(canvas, &layer->paint, &triangles[t], first, last);
+    }
 }
 
 /** Draws every layer in the rows of one band. */
@@ -671,6 +727,11 @@ static void draw_band(void *context, uint32_t part) {
     stage_end(&timer, SOFT_STAGE_CLEAR);
     for (size_t i = 0; i < view->layer_count; i++) {
         const Layer *layer = &view->layers[i];
+        if (layer->run_end != 0) {
+            stage_start(&timer, 1);
+            find_run(view, &canvas, layer, first, last);
+            stage_end(&timer, SOFT_STAGE_DEPTH);
+        }
         if (layer->top >= last || layer->bottom <= first)
             continue;
         timer.screen = layer->screen;

@@ -81,6 +81,22 @@ static inline bool Sys_GpuTakes(const Sys_GpuTaker *taker, size_t light) {
 }
 
 /**
+ * Says what a lit pass takes of the lights of its set. The box is left empty: it is that of a batch or of a triangle.
+ * @param set Light set of the pass.
+ * @param pass A lit pass.
+ * @return The taker.
+ */
+static inline Sys_GpuTaker Sys_GpuTakerOf(const R_LightSet *set, const R_Pass *pass) {
+    const bool profiled = set->linear && pass->rig;
+    return (Sys_GpuTaker){.set = set,
+                          .pass = pass,
+                          .suns = set->rig_count,
+                          .level = set->rig_count + (profiled ? set->room_count : 0),
+                          .wall = profiled && pass->baked,
+                          .body = profiled && !pass->baked};
+}
+
+/**
  * Lists the lights that can change a pixel of a batch, in their order.
  * @param out Receives the numbers of the lights, SYS_REACHING_LIGHTS floats.
  * @param set Light set of the pass.
@@ -91,14 +107,8 @@ static inline bool Sys_GpuTakes(const Sys_GpuTaker *taker, size_t light) {
 static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, const R_Pass *pass, const R_Batch *batch) {
     if (pass->rig && pass->self_lit)
         return 0;
-    const bool profiled = set->linear && pass->rig;
-    const Sys_GpuTaker taker = {.set = set,
-                                .pass = pass,
-                                .box = Sys_GpuBatchBox(pass, batch),
-                                .suns = set->rig_count,
-                                .level = set->rig_count + (profiled ? set->room_count : 0),
-                                .wall = profiled && pass->baked,
-                                .body = profiled && !pass->baked};
+    Sys_GpuTaker taker = Sys_GpuTakerOf(set, pass);
+    taker.box = Sys_GpuBatchBox(pass, batch);
     /* A wall and the weapon take the lights of the level with no light of the frame on the pass too. */
     size_t end = Sys_GpuLightsUsed(set, pass);
     const bool held = pass->rig && pass->weapon_pass;

@@ -49,6 +49,7 @@ typedef struct Surface {
     const LitTriangle *face;
     LitPath path;
     bool weapon, body, pickup; /* a pickup is a body too */
+    bool reached;              /* by any light */
     Words on;                  /* the pixels that show and have a normal */
     Lanes3 world;
     Lanes3 given;  /* the normal of the vertices, of any length */
@@ -76,20 +77,30 @@ SOFT_INLINED Floats seen3(Lanes3 a, const float eye[3]) {
     return a.x * eye[0] + a.y * eye[1] + a.z * eye[2];
 }
 
-/** One channel of the piecewise sRGB curve, to linear light. */
+/** One channel of the piecewise sRGB curve, to linear light. The curve is a fit from 0 to 1, where
+ * every color lies. It is at most a hundredth of a step of the screen off. */
 SOFT_INLINED Floats to_linear(Floats c) {
-    const Floats bent = power_of(most((c + 0.055f) / 1.055f, all_of(1e-6f)), 2.4f);
-    return pick((Words)(c >= 0.04045f), bent, c / 12.92f);
+    const Floats at = least(c, all_of(1.0f));
+    const Floats bent =
+        0.000916889519f +
+        at *
+            (0.0327461027f +
+             at * (0.519381821f + at * (0.667160869f + at * (-0.307377756f + at * 0.0872823671f))));
+    return pick((Words)(c >= 0.04045f), bent, c * (1.0f / 12.92f));
 }
 
 SOFT_INLINED Lanes3 to_linear3(Lanes3 c) {
     return (Lanes3){to_linear(c.x), to_linear(c.y), to_linear(c.z)};
 }
 
-/** One channel of that curve, to the screen. */
+/** One channel of that curve, to the screen: a fit over the root, at most a tenth of a step off. */
 SOFT_INLINED Floats to_screen(Floats c) {
     const Floats held = hold(c);
-    const Floats bent = 1.055f * power_of(most(held, all_of(1e-6f)), 1.0f / 2.4f) - 0.055f;
+    const Floats at = root_of(held);
+    const Floats bent =
+        -0.0401096642f +
+        at * (1.51795173f +
+              at * (-1.40274179f + at * (2.0315876f + at * (-1.62367201f + at * 0.517307818f))));
     return pick((Words)(held >= 0.0031308f), bent, held * 12.92f);
 }
 
@@ -400,28 +411,35 @@ SOFT_INLINED Floats preview_open(const Surface *s) {
     return pick(on, light_shadow(s, &s->lighting->set->lights[row - 1], along, on), open);
 }
 
+/** Adds the light of one light, when it reaches the surface. */
+SOFT_INLINED void gather_light(const Surface *s, LightKind kind, Gathered *sum) {
+    const MoTechLightRow *row = &s->lighting->set->lights[kind.light];
+    if (gives_nothing(s, kind, row))
+        return;
+    if (!(fmaxf(row->radiance[0], fmaxf(row->radiance[1], row->radiance[2])) > 0.0f))
+        return;
+    Reach reach = light_reach(row, s->world, s->on);
+    const Floats facing = dot3(s->normal, reach.toward);
+    reach.on &= (Words)(facing > 0.0f) & (Words)(reach.share > 0.0f);
+    if (any_of(reach.on))
+        add_light(s, kind, row, &reach, facing / MOTECH_PI, sum);
+}
+
 /** Adds up the lights that reach the surface: as own up to own_end, and as shots from shots_first
  * on (gather_lights). */
 SOFT_INLINED Gathered gather_lights(const Surface *s, int own_end, int shots_first) {
     const LitBlock *block = s->block;
     Gathered sum = {.open = preview_open(s)};
-    const int total = (int)block->rig_range[3];
     const int lights = light_total(block);
-    for (int turn = 0; turn < total; turn++) {
-        const int light = (int)block->reaching[turn];
-        const LightKind kind = {
-            .light = light, .shot = light >= shots_first && light < lights, .own = light < own_end};
-        const MoTechLightRow *row = &s->lighting->set->lights[light];
-        if (gives_nothing(s, kind, row))
-            continue;
-        if (!(fmaxf(row->radiance[0], fmaxf(row->radiance[1], row->radiance[2])) > 0.0f))
-            continue;
-        Reach reach = light_reach(row, s->world, s->on);
-        const Floats facing = dot3(s->normal, reach.toward);
-        reach.on &= (Words)(facing > 0.0f) & (Words)(reach.share > 0.0f);
-        if (any_of(reach.on))
-            add_light(s, kind, row, &reach, facing / MOTECH_PI, &sum);
-    }
+    for (size_t word = 0; word < LIGHT_WORDS; word++)
+        for (uint32_t left = s->face->lights[word]; left != 0; left &= left - 1u) {
+            const int light =
+                (int)block->reaching[word * LIGHTS_A_WORD + (uint32_t)__builtin_ctz(left)];
+            const LightKind kind = {.light = light,
+                                    .shot = light >= shots_first && light < lights,
+                                    .own = light < own_end};
+            gather_light(s, kind, &sum);
+        }
     return sum;
 }
 
@@ -839,7 +857,7 @@ SOFT_INLINED void read_bake(Surface *s) {
     const Color stored = sample_smooth(&s->lighting->bake_light->level[0], &edge, &at);
     const Lanes3 root = rgb_of(&stored);
     s->around = scale3(by3(root, root), all_of(s->block->level[2]));
-    if (s->block->rig_range[3] > 0.5f)
+    if (s->reached)
         s->open = sample_smooth(&s->lighting->bake_visibility->level[0], &edge, &at);
 }
 
@@ -871,7 +889,7 @@ SOFT_INLINED void turn_surface(Surface *s, Lanes3 tex) {
     }
     Lanes3 N = s->smooth;
     /* A wall that no light reaches shows its bake alone, whatever its normal is. */
-    if (s->path != LIT_WALL || block->rig_range[3] > 0.5f)
+    if (s->path != LIT_WALL || s->reached)
         N = surface_normal(s, N);
     const bool bumped = block->rig_range[2] > 0.5f && !s->weapon;
     const bool textured = block->combiner[0] < 0.5f && block->own_ambient[3] < 0.5f;
@@ -915,6 +933,7 @@ void Soft_LightChunk(const Lighting *lighting, const Fragment *f, const LitTrian
                  .f = f,
                  .face = face,
                  .path = path_of(block),
+                 .reached = (face->lights[0] | face->lights[1] | face->lights[2]) != 0,
                  .weapon = block->light_info[3] > 0.5f,
                  .body = block->light_info[2] > 0.5f,
                  .pickup = block->light_info[2] > 1.5f};

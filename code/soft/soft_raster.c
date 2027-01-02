@@ -87,6 +87,22 @@ static void settle_ties(Chunk *chunk, const Words *tied, const uint32_t *owner, 
             chunk->live[i] = UINT32_MAX;
 }
 
+/** Notes which pixels of a chunk show. False when none does. */
+SOFT_INLINED bool any_live(Chunk *chunk) {
+    chunk->whole = __builtin_reduce_and(chunk->live) != 0;
+    return chunk->whole || __builtin_reduce_or(chunk->live) != 0;
+}
+
+/** Takes the pixels of a chunk that Soft_FindTriangle kept for the triangle. */
+SOFT_INLINED bool take_found(const Brush *brush, Chunk *chunk, size_t pixel, const float line[2]) {
+    Words owner = {0};
+    copy_lanes(&owner, brush->canvas->owner + (pixel - brush->canvas->start), chunk->count);
+    chunk->depth = line[0] + line[1] * lane_places;
+    chunk->live =
+        (Words)(lane_numbers < (int32_t)chunk->count) & (Words)(owner == brush->triangle->number);
+    return any_live(chunk);
+}
+
 /** Tests the depth of a chunk. False when no pixel of it shows. */
 SOFT_INLINED bool test_depth(const Brush *brush, Chunk *chunk, size_t pixel, const float line[2]) {
     const Paint *paint = brush->paint;
@@ -97,14 +113,13 @@ SOFT_INLINED bool test_depth(const Brush *brush, Chunk *chunk, size_t pixel, con
     chunk->live = inside;
     if (paint->depth_test)
         chunk->live &= (Words)(chunk->depth < there);
-    if (paint->number != 0) {
+    if (paint->sorted) {
         const Words tied = (Words)(chunk->depth == there) & inside;
         if (__builtin_reduce_or(tied) != 0)
             settle_ties(chunk, &tied, brush->canvas->owner + (pixel - brush->canvas->start),
-                        paint->number);
+                        brush->triangle->number);
     }
-    chunk->whole = __builtin_reduce_and(chunk->live) != 0;
-    return chunk->whole || __builtin_reduce_or(chunk->live) != 0;
+    return any_live(chunk);
 }
 
 /** One texel of an image. */
@@ -356,10 +371,11 @@ SOFT_INLINED void store_whole(const Brush *brush, const Chunk *chunk, size_t at)
     Words pixels;
     pack_chunk(chunk, &pixels);
     memcpy(brush->canvas->pixels + at, &pixels, sizeof pixels);
-    if (brush->paint->depth_write)
-        memcpy(brush->canvas->depth + in_band, &chunk->depth, sizeof chunk->depth);
-    const Words number = (Words){0} + brush->paint->number;
-    if (brush->paint->number != 0)
+    if (!brush->paint->depth_write || brush->paint->found)
+        return;
+    memcpy(brush->canvas->depth + in_band, &chunk->depth, sizeof chunk->depth);
+    const Words number = (Words){0} + brush->triangle->number;
+    if (brush->paint->sorted)
         memcpy(brush->canvas->owner + in_band, &number, sizeof number);
 }
 
@@ -369,11 +385,11 @@ SOFT_INLINED void store_depth(const Brush *brush, const Chunk *chunk, size_t at)
     copy_lanes(&depth, brush->canvas->depth + at, chunk->count);
     depth = ((Words)chunk->depth & chunk->live) | (depth & ~chunk->live);
     copy_lanes(brush->canvas->depth + at, &depth, chunk->count);
-    if (brush->paint->number == 0)
+    if (!brush->paint->sorted)
         return;
     Words owner = {0};
     copy_lanes(&owner, brush->canvas->owner + at, chunk->count);
-    owner = (chunk->live & brush->paint->number) | (owner & ~chunk->live);
+    owner = (chunk->live & brush->triangle->number) | (owner & ~chunk->live);
     copy_lanes(brush->canvas->owner + at, &owner, chunk->count);
 }
 
@@ -391,7 +407,7 @@ SOFT_INLINED void store_chunk(const Brush *brush, Chunk *chunk, size_t at) {
     pack_chunk(chunk, &pixels);
     pixels = (pixels & chunk->live) | (under & ~chunk->live);
     copy_lanes(brush->canvas->pixels + at, &pixels, chunk->count);
-    if (brush->paint->depth_write)
+    if (brush->paint->depth_write && !brush->paint->found)
         store_depth(brush, chunk, at - brush->canvas->start);
 }
 
@@ -436,6 +452,13 @@ SOFT_INLINED void color_chunk(Brush *brush, const float from[2], size_t pixel) {
     stage_end(brush->timer, SOFT_STAGE_BLEND);
 }
 
+/** The depth of the first pixel of a chunk, and how it changes from one to the next. */
+SOFT_INLINED void depth_line(const Triangle *triangle, const float from[2], float line[2]) {
+    line[0] = triangle->from.value[AT_DEPTH] + triangle->across[AT_DEPTH] * from[0] +
+              triangle->down[AT_DEPTH] * from[1];
+    line[1] = triangle->across[AT_DEPTH];
+}
+
 /** Draws the pixels of a row between two edges. */
 SOFT_INLINED void draw_row(Brush *brush, uint32_t y, const float edges[2]) {
     const Triangle *triangle = brush->triangle;
@@ -453,12 +476,11 @@ SOFT_INLINED void draw_row(Brush *brush, uint32_t y, const float edges[2]) {
     }
     for (uint32_t x = start; x < end; x += CHUNK) {
         const float from[2] = {(float)x + 0.5f - triangle->from.x, down};
-        const float line[2] = {triangle->from.value[AT_DEPTH] +
-                                   triangle->across[AT_DEPTH] * from[0] +
-                                   triangle->down[AT_DEPTH] * from[1],
-                               triangle->across[AT_DEPTH]};
+        float line[2];
+        depth_line(triangle, from, line);
         brush->chunk.count = end - x < CHUNK ? end - x : CHUNK;
-        const bool shows = test_depth(brush, &brush->chunk, row + x, line);
+        const bool shows = paint->found ? take_found(brush, &brush->chunk, row + x, line)
+                                        : test_depth(brush, &brush->chunk, row + x, line);
         stage_end(brush->timer, SOFT_STAGE_DEPTH);
         if (shows)
             color_chunk(brush, from, row + x);
@@ -475,5 +497,28 @@ void Soft_RasterTriangle(const Canvas *canvas, const Paint *paint, const Triangl
         float edges[2];
         Soft_RowEdges(triangle, y, edges);
         draw_row(&brush, y, edges);
+    }
+}
+
+SOFT_VARIANTS
+void Soft_FindTriangle(const Canvas *canvas, const Paint *paint, const Triangle *triangle,
+                       uint32_t first, uint32_t end) {
+    Brush brush = {.canvas = canvas, .paint = paint, .triangle = triangle};
+    const uint32_t last = triangle->bottom < end ? triangle->bottom : end;
+    for (uint32_t y = triangle->top > first ? triangle->top : first; y < last; y++) {
+        float edges[2];
+        Soft_RowEdges(triangle, y, edges);
+        const uint32_t stop = Soft_PixelAt(fmaxf(edges[0], edges[1]), paint->left, paint->right);
+        const size_t row = (size_t)y * canvas->width;
+        for (uint32_t x = Soft_PixelAt(fminf(edges[0], edges[1]), paint->left, paint->right);
+             x < stop; x += CHUNK) {
+            const float from[2] = {(float)x + 0.5f - triangle->from.x,
+                                   (float)y + 0.5f - triangle->from.y};
+            float line[2];
+            depth_line(triangle, from, line);
+            brush.chunk.count = stop - x < CHUNK ? stop - x : CHUNK;
+            if (test_depth(&brush, &brush.chunk, row + x, line))
+                store_depth(&brush, &brush.chunk, row + x - canvas->start);
+        }
     }
 }

@@ -72,27 +72,6 @@ SOFT_INLINED Floats power_of_two(Floats a) {
     return part * (Floats)((whole(steps) + NO_EXPONENT) << FRACTION_BITS);
 }
 
-/** The power of two that gives a, which is above zero. */
-SOFT_INLINED Floats exponent_of(Floats a) {
-    enum { FRACTION_BITS = 23 };
-    /* The bits of the root of one half. They bring the rest of a number into 0.71 to 1.41. */
-    static constexpr int32_t LOW_BITS = 0x3F3504F3;
-    const Signs bits = (Signs)a - LOW_BITS;
-    const Signs steps = bits >> FRACTION_BITS;
-    const Floats part = (Floats)((Signs)a - (Signs)((Words)steps << FRACTION_BITS));
-    const Floats t = (part - 1.0f) / (part + 1.0f);
-    const Floats square = t * t;
-    const Floats log =
-        t *
-        (2.88539008f + square * (0.961796694f + square * (0.577078016f + square * 0.412198583f)));
-    return __builtin_convertvector(steps, Floats) + log;
-}
-
-/** A number above zero to a power. */
-SOFT_INLINED Floats power_of(Floats a, float power) {
-    return power_of_two(exponent_of(a) * power);
-}
-
 /** A place, a way or the light of three channels for every lane. */
 typedef struct Lanes3 {
     Floats x, y, z;

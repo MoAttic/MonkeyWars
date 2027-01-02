@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "motech/light_reach.h"
 #include "sys_gpu_light.h"
@@ -99,13 +100,39 @@ static inline Sys_GpuTaker Sys_GpuTakerOf(const R_LightSet *set, const R_Pass *p
                           .body = profiled && !pass->baked};
 }
 
+/** A light in the list of a batch, one row of the stream. The shader reads no tile of the light outside of first_tile to end_tile. */
+typedef struct Sys_GpuListedLight {
+    float light, first_tile, end_tile;
+    float sun; /* 1 for a light without a place, whose light does not spread */
+} Sys_GpuListedLight;
+
+/* The floats of a row of the stream: a Sys_GpuListedLight, or the numbers of four lights. */
+enum { SYS_GPU_ROW_FLOATS = 4 };
+static_assert(sizeof(Sys_GpuListedLight) == SYS_GPU_ROW_FLOATS * sizeof(float), "a listed light is one row");
+
 /**
- * Lists the lights that can change a pixel of a batch, in their order.
- * @param out Receives the numbers of the lights, with room for every light of the set.
+ * Says where the rows of the lights start in the list of a batch. Their numbers fill whole rows in front of them.
+ * @param count The lights.
+ * @return The floats before the first Sys_GpuListedLight.
+ */
+static inline size_t Sys_GpuListedAt(size_t count) {
+    return (count + SYS_GPU_ROW_FLOATS - 1u) / SYS_GPU_ROW_FLOATS * SYS_GPU_ROW_FLOATS;
+}
+
+/**
+ * Says how long the list of a batch is.
+ * @param count The lights.
+ * @return Its floats.
+ */
+static inline size_t Sys_GpuListedFloats(size_t count) { return Sys_GpuListedAt(count) + count * SYS_GPU_ROW_FLOATS; }
+
+/**
+ * Lists the lights that can change a pixel of a batch, in their order: the number of each, then a Sys_GpuListedLight for each.
+ * @param out Receives the list, with room for Sys_GpuListedFloats of all lights of the set.
  * @param set Light set of the pass.
  * @param pass A lit pass.
  * @param batch A batch of its mesh.
- * @return How many.
+ * @return How many lights.
  */
 static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, const R_Pass *pass, const R_Batch *batch) {
     if (pass->rig && pass->self_lit)
@@ -118,10 +145,24 @@ static inline uint32_t Sys_GpuReachingLights(float *out, const R_LightSet *set, 
     if (taker.wall || held)
         end = end > taker.level ? end : taker.level;
     uint32_t found = 0;
+    float *rows = out + Sys_GpuListedAt(set->light_count);
     /* A pass without the rig has the light of the level in its colours, so it takes the others alone. */
-    for (size_t light = pass->rig ? 0 : taker.suns; light < end; ++light)
-        if (Sys_GpuTakes(&taker, light))
-            out[found++] = (float)light;
+    for (size_t light = pass->rig ? 0 : taker.suns; light < end; ++light) {
+        if (!Sys_GpuTakes(&taker, light))
+            continue;
+        const MoTechLightRow *row = &set->lights[light];
+        const MoTechTileRun run = motech_light_row_tiles(row, set->tiles, (uint32_t)set->tile_count, &taker.box);
+        const Sys_GpuListedLight listed = {.light = (float)light,
+                                           .first_tile = (float)run.first,
+                                           .end_tile = (float)run.end,
+                                           .sun = row->inverse_range > 0.0f ? 0.0f : 1.0f};
+        memcpy(rows + (size_t)found * SYS_GPU_ROW_FLOATS, &listed, sizeof listed);
+        out[found++] = (float)light;
+    }
+    const size_t at = Sys_GpuListedAt(found);
+    for (size_t i = found; i < at; ++i)
+        out[i] = 0.0f;
+    memmove(out + at, rows, found * sizeof(Sys_GpuListedLight));
     return found;
 }
 

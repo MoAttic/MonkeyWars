@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /**
  * @module Test of the plans of a picture (sys_gpu_plan.h): which lights each draw lists, for more lights than a uniform block
- * would hold, and that equal draws of many views share their lists.
+ * would hold, that equal draws of many views share their lists, and which shadow tiles each light of a draw names.
  */
 #include "sys/sys_gpu_plan.h"
 #include "test_check.h"
@@ -47,6 +47,12 @@ static float listed(const Sys_GpuPlans *plans, const R_LightSet *set, uint32_t r
     return Sys_GpuPlansList(plans, set, row)[at];
 }
 
+/* The row of light `at` of a batch. */
+static Sys_GpuListedLight row_at(const Sys_GpuPlans *plans, const R_LightSet *set, const Sys_GpuBatchPlan *plan, size_t at) {
+    const float *row = Sys_GpuPlansList(plans, set, plan->reaching_row) + Sys_GpuListedAt(plan->reaching_count) + at * SYS_GPU_ROW_FLOATS;
+    return (Sys_GpuListedLight){.light = row[0], .first_tile = row[1], .end_tile = row[2], .sun = row[3]};
+}
+
 static void test_many_lights(void) {
     const R_LightSet set = {.lights = rows, .light_count = LIGHTS, .world_light_count = LIGHTS};
     static const R_Vertex small[3] = {{.position = {2499, 0, 0}}, {.position = {2501, 0, 0}}, {.position = {2500, 1, 0}}};
@@ -67,7 +73,8 @@ static void test_many_lights(void) {
         const Sys_GpuBatchPlan *all = &plans.plans[VIEWS];
         Test_Check(all->reaching_count == LIGHTS, "a draw takes every light that reaches it");
         for (size_t i = 0; i < LIGHTS; ++i)
-            Test_Check(listed(&plans, &set, all->reaching_row, i) == (float)i, "the lights keep their order");
+            Test_Check(listed(&plans, &set, all->reaching_row, i) == (float)i && row_at(&plans, &set, all, i).light == (float)i,
+                       "the lights keep their order");
     }
     Sys_GpuPlansFree(&plans);
 }
@@ -99,6 +106,36 @@ static void test_shares(void) {
     lamps_place();
 }
 
+/* A tile whose matrix keeps every point of the test, so its ball alone bounds it. */
+static MoTechShadowTile tile_at(float x, float radius) {
+    return (MoTechShadowTile){.world_to_clip = {[0] = 1e-4f, [5] = 1e-4f, [10] = 1e-4f, [14] = 0.5f, [15] = 1.0f},
+                              .strength = 1.0f,
+                              .ball = {x, 0, 0},
+                              .ball_square = radius * radius};
+}
+
+/* Each light names the run of its own tiles that reach the draw, and no tile where none does. */
+static void test_tile_runs(void) {
+    const MoTechShadowTile tiles[6] = {tile_at(20, 3), tile_at(900, 5), tile_at(10, 3), tile_at(900, 5), tile_at(18, 1), tile_at(900, 5)};
+    const MoTechLightRow lights[3] = {{.outer_cosine = -2.0f, .first_tile = 1.0f, .tile_count = 1.0f},
+                                      {.inverse_range = 0.01f, .outer_cosine = -2.0f, .first_tile = 1.0f, .tile_count = 5.0f},
+                                      {.outer_cosine = -2.0f}};
+    const R_LightSet set = {.lights = lights, .light_count = 3, .world_light_count = 3, .rig_count = 1, .room_count = 2,
+                            .tiles = tiles, .tile_count = 6, .rig_on = true, .linear = true};
+    static const R_Vertex corners[3] = {{.position = {0, 0, 0}}, {.position = {40, 0, 0}}, {.position = {0, 1, 0}}};
+    R_Pass wall = pass_of(&set, corners);
+    wall.rig = wall.baked = true;
+    const Sys_GpuPicture picture = {0};
+    Sys_GpuPlans plans = {0};
+    Test_Check(Sys_GpuPlansMake(&plans, &wall, 1, &set, &picture), "the picture is planned");
+    Test_Check(plans.plans[0].reaching_count == 2, "the wall takes the sun and the lamp");
+    const Sys_GpuListedLight sun = row_at(&plans, &set, &plans.plans[0], 0), lamp = row_at(&plans, &set, &plans.plans[0], 1);
+    Test_Check(sun.light == 0.0f && sun.sun == 1.0f && sun.first_tile == sun.end_tile, "no tile of the sun reaches the wall");
+    Test_Check(lamp.light == 1.0f && lamp.sun == 0.0f, "the lamp has a place");
+    Test_Check(lamp.first_tile == 2.0f && lamp.end_tile == 5.0f, "its run starts and ends at a tile that reaches the wall");
+    Sys_GpuPlansFree(&plans);
+}
+
 static void test_no_lights(void) {
     static const R_Vertex corners[3] = {{.position = {0, 0, 0}}, {.position = {1, 0, 0}}, {.position = {0, 1, 0}}};
     R_Pass pass = pass_of(NULL, corners);
@@ -117,6 +154,7 @@ int main(void) {
     lamps_place();
     test_many_lights();
     test_shares();
+    test_tile_runs();
     test_no_lights();
     return 0;
 }

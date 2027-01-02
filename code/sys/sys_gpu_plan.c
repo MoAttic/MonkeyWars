@@ -50,7 +50,7 @@ static bool begin(Sys_GpuPlans *plans, const R_Pass *passes, size_t pass_count, 
         return false;
     motech_light_lists_begin(plans->lists);
     return reserve((void **)&plans->plans, &plans->capacity, batches, sizeof *plans->plans) &&
-           reserve((void **)&plans->found, &plans->found_capacity, light_count, sizeof *plans->found);
+           reserve((void **)&plans->found, &plans->found_capacity, Sys_GpuListedFloats(light_count), sizeof *plans->found);
 }
 
 /**
@@ -92,7 +92,8 @@ static bool plan_lights(Sys_GpuPlans *plans, Sys_GpuBatchPlan *plan, const R_Lig
     /* The shader reads both lists for a light that reaches the batch, and for nothing else. */
     if (plan->reaching_count == 0)
         return true;
-    return motech_light_lists_add(plans->lists, plans->found, plan->reaching_count, &plan->reaching_row) == MOTECH_OK &&
+    return motech_light_lists_add(plans->lists, plans->found, Sys_GpuListedFloats(plan->reaching_count),
+                                  &plan->reaching_row) == MOTECH_OK &&
            list_shares(plans, set, pass, &plan->shares_row);
 }
 

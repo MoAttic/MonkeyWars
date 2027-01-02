@@ -38,7 +38,7 @@ typedef struct Sys_GpuBatchPlan {
     /* Of a lit batch, as Sys_GpuPlansMake adds them. Both rows are of the light stream, four floats each. */
     Sys_GpuRole role;        /* what it is, for a device with a program for each */
     uint32_t reaching_count; /* the lights that can change it */
-    uint32_t reaching_row;   /* the first row of their numbers */
+    uint32_t reaching_row;   /* the first row of their numbers, four a row. A Sys_GpuListedLight for each follows */
     uint32_t shares_row;     /* the first row of what of each light of the level reaches it */
 } Sys_GpuBatchPlan;
 

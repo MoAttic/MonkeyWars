@@ -18,7 +18,7 @@ typedef struct Sys_GpuPlans {
     Sys_GpuBatchPlan *plans; /* of every batch of the passes that have a mesh, in their order */
     size_t count, capacity;
     MoTechLightLists *lists;
-    float *found; /* room for the number of every light of the set */
+    float *found; /* room for the list of every light of the set (Sys_GpuReachingLights) */
     size_t found_capacity;
     const float *shares; /* the last shares that were listed, and their row */
     uint32_t shares_row;

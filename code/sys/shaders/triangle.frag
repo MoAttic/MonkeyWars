@@ -126,8 +126,10 @@ RW_UNIFORM_BLOCK(3, 0) Material {
     vec4 comb[4];     /* the legacy combiner selectors A B C D: cycle 0 colour, cycle 0 alpha, cycle 1 colour, cycle 1 alpha */
     vec4 tint;        /* rgb the tint colour, a the amount: a constant mix of the colour after the combiner */
     vec4 rig_sky;     /* rgb the level's light from above, w the number of level lights at the head of the light list */
-    vec4 rig_fog;     /* x the row of the lights that reach this draw, y the row of what of each level light reaches it, w 0
-                         without the rig, 2 for a self lit surface, else the sign that turns the normal outward */
+    vec4 rig_fog;     /* x the row of the lights that reach this draw: their numbers, four a row, then a row for each with
+                         its number, its first shadow tile on this draw, the end of those tiles and 1 for a sun. y the row of
+                         what of each level light reaches it, w 0 without the rig, 2 for a self lit surface, else the sign
+                         that turns the normal outward */
     vec4 rig_range;   /* x how much more light of shots the weapon shows, y what a body takes of its own shots, z bump maps,
                          w how many lights reach this draw */
     vec4 rig_ground;  /* rgb the level's light from below, w the ceiling of a lit surface */
@@ -382,17 +384,19 @@ Gathered gather_lights(int path, int own_end, int shots_first, mediump vec3 N, m
     bool wall = path == LIT_WALL;
     bool baked = path == LIT_BAKED;
     int total = int(material.rig_range.w);
+    int first_entry = int(material.rig_fog.x) + ((total + 3) >> 2);
     int preview_row = int(material.own_direction.w);
     bool preview = has_own_light() && preview_row > 0 && dot(vertex_normal, material.own_direction.xyz) > 0.0;
     for (int turn = 0; turn < total + (preview ? 1 : 0); ++turn) {
         bool itself = turn == total;
-        int light = itself ? preview_row - 1 : int(listed(material.rig_fog.x, turn));
+        vec4 entry = itself ? vec4(float(preview_row - 1), 0.0, 0.0, 0.0) : motech_light_at(first_entry + turn);
+        int light = int(entry.x);
         int row = light * MOTECH_LIGHT_ROWS;
         bool shot = light >= shots_first && light < light_total();
         if (!itself && baked && !shot) continue;
         if (!itself && !wall && is_rest(light)) continue;
         /* A lamp of the bake changes a wall only where a body casts from it. */
-        if (!itself && !baked && !shot && light >= own_end && motech_light_at(row + 3).z < 0.5) continue;
+        if (!itself && !baked && !shot && light >= own_end && entry.y >= entry.z) continue;
         vec3 toward;
         vec3 reach = motech_light_reach(light, vertex_world, toward);
         bool shone = max(reach.r, max(reach.g, reach.b)) > 0.0 && dot(N, toward) > 0.0;
@@ -428,7 +432,7 @@ Gathered gather_lights(int path, int own_end, int shots_first, mediump vec3 N, m
         }
         if (reaches <= 0.0 && sun <= 0.0) continue;
         mediump vec3 given = min(whole * reaches, vec3(LIGHT_MOST));
-        mediump float visible = motech_shadow(light, vertex_world, along);
+        mediump float visible = motech_shadow_run(int(entry.y), int(entry.z), entry.w > 0.5, vertex_world, along);
         if (shot) sum.shots += given * visible;
         else if (own) sum.own += given * visible + material.rig_tint.rgb * (sun * (1.0 - visible));
         else if (is_rest(light)) sum.dark = (1.0 - visible) * reaches;

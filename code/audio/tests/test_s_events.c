@@ -139,7 +139,7 @@ static void check_missing_cues(void)
     static const uint32_t absent[] = {0,    1,    350,  351,  352,  353,  354,  355,  356,
                                       357,  358,  359,  360,  361,  362,  416,  420,  454,
                                       513,  540,  552,  810,  905,  1032, 1120, 1610, 1622,
-                                      1930, 2423, 2510, 2524, 2622, 2960, 2995, 3120, 3130};
+                                      1930, 2423, 2510, 2524, 2622, 2960, 2995, 3120, 3130, 6805};
     static const MoTechHost host = {.log = count_error, .pack_read = read_table, .pack_free = keep_table};
     const S_EventSource flat = {.gain = 1.0f, .pitch = 1.0f};
     /* no listener is set: a positioned sound that starts nothing needs none */

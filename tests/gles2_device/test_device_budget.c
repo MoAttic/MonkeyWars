@@ -85,7 +85,12 @@ void motech_profile_gpu_pass(const MoTechProfileSite *site, uint64_t start_ns, u
     while (at < GPU_PASSES && strcmp(gpu_passes[at].name, site->name) != 0)
         ++at;
     Test_Check(at < GPU_PASSES, "a pass of the GPU has a known name");
-    Test_Check(start_ns <= Sys_Nanoseconds() && ns < 60000000000u, "a pass has a time that can be");
+    const uint64_t now = Sys_Nanoseconds();
+    const bool can_be = start_ns <= now && ns < 60000000000u;
+    if (!can_be)
+        (void)fprintf(stderr, "%s: start %llu, now %llu, took %llu ns\n", site->name, (unsigned long long)start_ns,
+                      (unsigned long long)now, (unsigned long long)ns);
+    Test_Check(can_be, "a pass has a time that can be");
     ++gpu_passes[at].times;
 }
 
@@ -368,7 +373,8 @@ static void world_frame(void) {
     R_Begin(&list, black);
     list.world_width = WIDTH / 2;
     list.world_height = HEIGHT / 2;
-    const R_Pass world = quad_pass(FLOOR, nullptr, R_ALPHA_COMPARE_NONE);
+    R_Pass world = quad_pass(FENCE, nullptr, R_ALPHA_COMPARE_NONE);
+    world.clear_flags = R_CLEAR_ALL;
     R_Pass laid = quad_pass(BAR, nullptr, R_ALPHA_COMPARE_NONE);
     laid.composite = true;
     Test_Check(R_SubmitPass(&list, &world) && R_SubmitPass(&list, &laid), "the passes of the world are valid");

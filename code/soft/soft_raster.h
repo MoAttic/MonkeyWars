@@ -48,16 +48,17 @@ typedef struct Fog {
 
 struct Lighting;
 
-/** The words that hold a bit for each light that a batch can name. */
-enum { LIGHT_WORDS = 3, LIGHTS_A_WORD = 32 };
+/** The lights that one word of marks holds a bit for. */
+enum { LIGHTS_A_WORD = 32 };
 
 /** How the place and the normal of a lit triangle change, and what its face is as a whole. */
 typedef struct LitTriangle {
     float from[LIT_VALUES], across[LIT_VALUES], down[LIT_VALUES]; /* divided by w */
-    float edge[2][3];             /* from the first corner to the other two */
-    float turn[2][2];             /* how the coordinates of the texture change along them */
-    float side[3];                /* the normal of the face, of any length and on either side */
-    uint32_t lights[LIGHT_WORDS]; /* a bit for each light of the batch that reaches it */
+    float edge[2][3]; /* from the first corner to the other two */
+    float turn[2][2]; /* how the coordinates of the texture change along them */
+    float side[3];    /* the normal of the face, of any length and on either side */
+    size_t marks;     /* the first of its words in the marks of its lighting */
+    bool reached;     /* a light of the batch reaches it */
 } LitTriangle;
 
 /** The rows of one band. The color has the whole picture, and the rest the band alone. */

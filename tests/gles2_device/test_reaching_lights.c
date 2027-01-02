@@ -18,7 +18,7 @@ static R_BodyLight around;
 static R_LightSet set = {.lights = rows, .light_count = LIGHTS, .world_light_count = LIGHTS, .rig_count = LEVEL - ROOM,
                          .room_count = ROOM, .rig_on = true, .linear = true};
 static R_Pass pass;
-static float list[SYS_REACHING_LIGHTS];
+static float list[LIGHTS];
 
 static uint32_t seed = 1;
 

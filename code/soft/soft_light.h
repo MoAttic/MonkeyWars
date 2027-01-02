@@ -24,28 +24,36 @@ typedef struct LitBlock {
     float extra[4], prim_color[4], env_color[4], comb[4][4], tint[4];
     float rig_sky[4], rig_fog[4], rig_range[4], rig_ground[4], rig_tint[4], rig_rim[4];
     float rig_rim_aim[4], level[4];
-    float share[R_LEVEL_LIGHTS];
     float air[6][4];
     float room[4], own_ambient[4], own_diffuse[4], own_direction[4], fade[4], own_behind[4];
     float soft[4];
-    float reaching[SYS_REACHING_LIGHTS];
     float forms[80];
 } LitBlock;
 static_assert(sizeof(LitBlock) == SYS_MATERIAL_FLOATS * sizeof(float));
 static_assert(offsetof(LitBlock, rig_sky) == SYS_MATERIAL_RIG * sizeof(float));
 static_assert(offsetof(LitBlock, own_ambient) == SYS_MATERIAL_OWN * sizeof(float));
-static_assert(offsetof(LitBlock, reaching) == SYS_MATERIAL_REACHING * sizeof(float));
+static_assert(offsetof(LitBlock, forms) == SYS_MATERIAL_FORMS * sizeof(float));
 
 /** Everything that lights a batch. */
 typedef struct Lighting {
     LitBlock block;
     const R_LightSet *set;
+    const float *reaching; /* the numbers of the lights that reach the batch (sys/sys_gpu_plan.h) */
+    const float *shares;   /* what of each light of the level reaches it, read for those alone */
+    const uint32_t
+        *marks;          /* of all triangles of the sheet, a bit for each light that reaches one */
+    uint32_t mark_words; /* the words of a triangle of this batch */
     const float *shadow_depth; /* the atlas of the frame, nullptr without a shadow */
     uint32_t shadow_side;      /* its texels in a row */
     uint32_t taps;             /* the texels that a shadow edge reads: 1, 4 or 9 */
     const SoftImage *bake_light, *bake_visibility; /* of a baked wall */
     const SoftImage *normal, *next_normal;         /* of a surface with a normal map */
 } Lighting;
+
+/** The number of the light that the lowest bit left in a word of marks stands for. */
+static inline size_t Soft_MarkedLight(const Lighting *lighting, size_t word, uint32_t left) {
+    return (size_t)lighting->reaching[word * LIGHTS_A_WORD + (uint32_t)__builtin_ctz(left)];
+}
 
 /**
  * Lights 16 pixels.

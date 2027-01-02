@@ -162,7 +162,7 @@ SOFT_INLINED Floats light_visibility(const Surface *s, int light, Lanes3 toward)
                    all_of(1.0f), all_of(0.0f));
     if (block->level[3] < 0.5f || light >= level_total(block))
         return faced;
-    const float share = block->share[light];
+    const float share = s->lighting->shares[light];
     if (block->level[3] >= 1.5f)
         return faced * share;
     const uint32_t channel = (uint32_t)(share + 0.5f);
@@ -431,10 +431,10 @@ SOFT_INLINED Gathered gather_lights(const Surface *s, int own_end, int shots_fir
     const LitBlock *block = s->block;
     Gathered sum = {.open = preview_open(s)};
     const int lights = light_total(block);
-    for (size_t word = 0; word < LIGHT_WORDS; word++)
-        for (uint32_t left = s->face->lights[word]; left != 0; left &= left - 1u) {
-            const int light =
-                (int)block->reaching[word * LIGHTS_A_WORD + (uint32_t)__builtin_ctz(left)];
+    const Lighting *lighting = s->lighting;
+    for (size_t word = 0; word < lighting->mark_words; word++)
+        for (uint32_t left = lighting->marks[s->face->marks + word]; left != 0; left &= left - 1u) {
+            const int light = (int)Soft_MarkedLight(lighting, word, left);
             const LightKind kind = {.light = light,
                                     .shot = light >= shots_first && light < lights,
                                     .own = light < own_end};
@@ -933,7 +933,7 @@ void Soft_LightChunk(const Lighting *lighting, const Fragment *f, const LitTrian
                  .f = f,
                  .face = face,
                  .path = path_of(block),
-                 .reached = (face->lights[0] | face->lights[1] | face->lights[2]) != 0,
+                 .reached = face->reached,
                  .weapon = block->light_info[3] > 0.5f,
                  .body = block->light_info[2] > 0.5f,
                  .pickup = block->light_info[2] > 1.5f};

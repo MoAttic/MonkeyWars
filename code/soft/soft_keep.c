@@ -90,11 +90,10 @@ static uint64_t key_of(const KeepAsk *ask, int32_t level) {
         hash = stir_floats(hash, at->uv, 2);
         hash = stir_floats(hash, at->color, CHANNELS);
     }
-    const LitBlock *block = &ask->lighting->block;
-    for (size_t word = 0; word < LIGHT_WORDS; word++)
-        for (uint32_t left = ask->face->lights[word]; left != 0; left &= left - 1u) {
-            const size_t light =
-                (size_t)block->reaching[word * LIGHTS_A_WORD + (uint32_t)__builtin_ctz(left)];
+    const uint32_t *marks = ask->lighting->marks + ask->face->marks;
+    for (size_t word = 0; word < ask->lighting->mark_words; word++)
+        for (uint32_t left = marks[word]; left != 0; left &= left - 1u) {
+            const size_t light = Soft_MarkedLight(ask->lighting, word, left);
             const MoTechLightRow *row = &ask->lighting->set->lights[light];
             /* The place, the light and the way of the row. Its tiles change with every body. */
             hash = stir_floats(hash, row->position, 12);

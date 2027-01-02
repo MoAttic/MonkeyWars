@@ -45,6 +45,15 @@ typedef struct Sys_GpuPlans {
 const float *Sys_GpuPlansRows(const Sys_GpuPlans *plans, size_t *count);
 
 /**
+ * Gives a list as a processor reads it, in place of the shader that reads its row.
+ * @param plans The plans of the picture.
+ * @param set The light set that they were made with.
+ * @param row The row that a plan names.
+ * @return The first float of the list, which stays until the next picture. NULL when the picture lists nothing.
+ */
+const float *Sys_GpuPlansList(const Sys_GpuPlans *plans, const R_LightSet *set, uint32_t row);
+
+/**
  * Releases the memory and empties the plans.
  * @param plans The plans.
  */

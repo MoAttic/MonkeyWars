@@ -123,6 +123,12 @@ const float *Sys_GpuPlansRows(const Sys_GpuPlans *plans, size_t *count) {
     return plans->lists ? motech_light_lists_rows(plans->lists, count) : NULL;
 }
 
+const float *Sys_GpuPlansList(const Sys_GpuPlans *plans, const R_LightSet *set, uint32_t row) {
+    size_t count = 0;
+    const float *lists = Sys_GpuPlansRows(plans, &count);
+    return lists ? lists + (row - Sys_GpuLightRows(set) * MOTECH_LIGHT_ROW_ROWS) * 4u : NULL;
+}
+
 void Sys_GpuPlansFree(Sys_GpuPlans *plans) {
     free(plans->plans);
     free(plans->found);

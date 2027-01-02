@@ -13,6 +13,7 @@
 #include "soft/soft_setup.h"
 #include "soft/soft_shadow.h"
 #include "sys/sys_gpu_body.h"
+#include "sys/sys_gpu_plan.h"
 
 /* A sheet is drawn in two halves. The first one walks the list once and leaves layers: a clear, or
  * the triangles of a batch on the screen. The second one splits the rows into bands, one for each
@@ -84,6 +85,10 @@ struct SoftView {
     Sys_GpuTaker taker;  /* what the batch that is added takes of the lights */
     Lighting *lightings; /* of the lit batches */
     size_t lighting_count, lighting_room;
+    uint32_t *marks; /* of the lit triangles, as many words each as their batch needs */
+    size_t mark_count, mark_room;
+    Sys_GpuPlans plans; /* of every batch of the list */
+    size_t next_plan;   /* the number of the batch that is added next */
     SoftShadows shadows;
     SoftKeep keep;
     bool keeps;     /* the walls of the batch that is added may be kept */
@@ -205,6 +210,8 @@ void Soft_ViewDestroy(SoftView *view) {
     free(view->triangles);
     free(view->faces);
     free(view->lightings);
+    free(view->marks);
+    Sys_GpuPlansFree(&view->plans);
     Soft_ShadowsFree(&view->shadows);
     Soft_KeepFree(&view->keep);
     free(view->layers);
@@ -376,9 +383,12 @@ static bool add_lighting(SoftView *view, Paint *paint, const R_Pass *pass, const
     const R_LightSet *set = pass->lights;
     Lighting *out = &lightings[view->lighting_count++];
     *out = (Lighting){.set = set,
+                      .reaching = Sys_GpuPlansList(&view->plans, set, plan->reaching_row),
+                      .shares = Sys_GpuPlansList(&view->plans, set, plan->shares_row),
                       .shadow_depth = set->tile_count > 0 ? view->shadows.depth : nullptr,
                       .shadow_side = set->atlas_side,
-                      .taps = shadow_taps(plan, set)};
+                      .taps = shadow_taps(plan, set),
+                      .mark_words = (plan->reaching_count + LIGHTS_A_WORD - 1u) / LIGHTS_A_WORD};
     Sys_GpuMaterialUniforms((float *)&out->block, pass, batch, plan, set, &view->frame->look);
     paint->lighting = (uint32_t)view->lighting_count;
     view->taker = Sys_GpuTakerOf(set, pass);
@@ -396,8 +406,8 @@ static bool add_lighting(SoftView *view, Paint *paint, const R_Pass *pass, const
 /** Reads the state of a batch. */
 static bool read_state(SoftView *view, Paint *paint, const R_Pass *pass, const R_Batch *batch) {
     const Sys_GpuPicture *look = &view->frame->look;
-    const Sys_GpuBatchPlan plan = Sys_GpuPlanBatch(pass, batch, look);
-    const R_DrawState *state = &plan.state;
+    const Sys_GpuBatchPlan *plan = &view->plans.plans[view->next_plan++];
+    const R_DrawState *state = &plan->state;
     float soft[4] = {0};
     Sys_GpuSoftUniforms(soft, pass, state->soft);
     memcpy(paint->soft, soft, sizeof paint->soft);
@@ -410,22 +420,22 @@ static bool read_state(SoftView *view, Paint *paint, const R_Pass *pass, const R
         paint->cut = (uint16_t)cutoff;
     paint->reads_alpha = paint->cut > 0 || state->blend_mode != R_BLEND_NONE;
     paint->textured = state->combiner_mode != R_COMBINER_UNTEXTURED;
-    paint->smooth = plan.shown_filter == R_FILTER_LINEAR;
-    paint->three_point = plan.three_point > 0.0f;
+    paint->smooth = plan->shown_filter == R_FILTER_LINEAR;
+    paint->three_point = plan->three_point > 0.0f;
     paint->hard =
         Sys_DrawHard(state->combiner_mode == R_COMBINER_FXAA, 0.0f, look->world_smooth) > 0.0f;
     paint->shift[0] = Sys_GpuTileScale(state->tile_shift_s);
     paint->shift[1] = Sys_GpuTileScale(state->tile_shift_t);
     paint->brightness = pass->composite ? 1.0f : look->brightness;
     paint->noise = (uint32_t)look->noise_seed;
-    paint->share = plan.images.share;
-    if (!find_image(view, plan.images.texture, &paint->image))
+    paint->share = plan->images.share;
+    if (!find_image(view, plan->images.texture, &paint->image))
         return false;
-    if (paint->share > 0.0f && !find_image(view, plan.images.next_texture, &paint->next))
+    if (paint->share > 0.0f && !find_image(view, plan->images.next_texture, &paint->next))
         return false;
     if (pass->composite)
         paint->image = &view->below;
-    if (pass->lit && !add_lighting(view, paint, pass, batch, &plan))
+    if (pass->lit && !add_lighting(view, paint, pass, batch, plan))
         return false;
     paint->plain = is_plain(paint);
     return true;
@@ -511,10 +521,11 @@ static LitTriangle face_of(const Point corner[CORNERS]) {
     return face;
 }
 
-/** Marks the lights of its batch that reach a triangle. */
+/** Marks the lights of its batch that reach a triangle, in the words that fit_marks made room for.
+ */
 static void mark_lights(SoftView *view, const Layer *layer, const Point corner[CORNERS],
                         LitTriangle *face) {
-    const LitBlock *block = &view->lightings[layer->paint.lighting - 1u].block;
+    const Lighting *lighting = &view->lightings[layer->paint.lighting - 1u];
     float low[3];
     float high[3];
     for (size_t axis = 0; axis < 3u; axis++) {
@@ -523,10 +534,17 @@ static void mark_lights(SoftView *view, const Layer *layer, const Point corner[C
         high[axis] = fmaxf(at[0], fmaxf(at[1], at[2]));
     }
     view->taker.box = (MoTechLightBox){{low[0], low[1], low[2]}, {high[0], high[1], high[2]}};
-    const uint32_t total = (uint32_t)block->rig_range[3];
+    uint32_t *marks = view->marks + view->mark_count;
+    face->marks = view->mark_count;
+    view->mark_count += lighting->mark_words;
+    for (uint32_t word = 0; word < lighting->mark_words; word++)
+        marks[word] = 0;
+    const uint32_t total = (uint32_t)lighting->block.rig_range[3];
     for (uint32_t turn = 0; turn < total; turn++)
-        if (Sys_GpuTakes(&view->taker, (size_t)block->reaching[turn]))
-            face->lights[turn / LIGHTS_A_WORD] |= 1u << turn % LIGHTS_A_WORD;
+        if (Sys_GpuTakes(&view->taker, (size_t)lighting->reaching[turn])) {
+            marks[turn / LIGHTS_A_WORD] |= 1u << turn % LIGHTS_A_WORD;
+            face->reached = true;
+        }
 }
 
 /** True for a batch of baked walls whose lit picture soft_raster.c can draw as a texture. */
@@ -574,11 +592,10 @@ static void keep_batch(SoftView *view, Layer *layer, const R_Pass *pass) {
  */
 static bool lies_still(const SoftView *view, const Lighting *lighting, const LitTriangle *face) {
     const R_LightSet *set = lighting->set;
-    for (size_t word = 0; word < LIGHT_WORDS; word++)
-        for (uint32_t left = face->lights[word]; left != 0; left &= left - 1u) {
-            const size_t light =
-                (size_t)
-                    lighting->block.reaching[word * LIGHTS_A_WORD + (uint32_t)__builtin_ctz(left)];
+    const uint32_t *marks = lighting->marks + face->marks;
+    for (size_t word = 0; word < lighting->mark_words; word++)
+        for (uint32_t left = marks[word]; left != 0; left &= left - 1u) {
+            const size_t light = Soft_MarkedLight(lighting, word, left);
             if (light >= set->rig_count)
                 return false;
             if (motech_light_row_shades(&set->lights[light], set->tiles, (uint32_t)set->tile_count,
@@ -683,6 +700,18 @@ static bool fit_faces(SoftView *view, const R_Batch *batch) {
     return true;
 }
 
+/** Gives the marks room for those of a lit batch, which then reads them while it is added. */
+static bool fit_marks(SoftView *view, const Paint *paint, const R_Batch *batch) {
+    Lighting *lighting = &view->lightings[paint->lighting - 1u];
+    const size_t most = view->mark_count + batch->index_count / CORNERS * lighting->mark_words;
+    uint32_t *marks = grown(view, view->marks, &view->mark_room, most, sizeof *view->marks);
+    if (marks == nullptr)
+        return false;
+    view->marks = marks;
+    lighting->marks = marks;
+    return true;
+}
+
 /** Adds the layer of a batch. */
 static bool add_batch(SoftView *view, const Paint *paint, const R_Pass *pass,
                       const R_Batch *batch) {
@@ -700,6 +729,8 @@ static bool add_batch(SoftView *view, const Paint *paint, const R_Pass *pass,
     layer->paint = *paint;
     layer->top = view->onto->height;
     if (!read_state(view, &layer->paint, pass, batch))
+        return false;
+    if (pass->lit && !fit_marks(view, &layer->paint, batch))
         return false;
     layer->solid = layer->paint.state.blend_mode == R_BLEND_NONE && layer->paint.depth_write;
     layer->screen = !layer->paint.depth_test;
@@ -871,10 +902,13 @@ static bool draw_sheet(SoftView *view, const Sheet *sheet, size_t from, size_t e
     view->triangle_count = 0;
     view->face_count = 0;
     view->lighting_count = 0;
+    view->mark_count = 0;
     view->layer_count = 0;
     for (size_t i = from; i < end; i++)
         if (!add_pass(view, i))
             return false;
+    for (size_t i = 0; i < view->lighting_count; i++)
+        view->lightings[i].marks = view->marks; /* a later batch may have moved the list */
     sort_layers(view);
     stage_start(&view->timer, 1);
     Soft_KeepMake(&view->keep, view->lightings, &view->workers, view->frame->alone);
@@ -906,12 +940,21 @@ static bool draw_world(SoftView *view, size_t *composite) {
     return draw_sheet(view, &view->world, 0, at);
 }
 
-/** Draws the shadows of the frame, which every sheet reads. */
-static bool draw_shadows(SoftView *view) {
+/** Finds the light set of the frame and plans its batches, which the sheets add in the same order.
+ */
+static bool plan_frame(SoftView *view, const R_LightSet **set) {
     const R_CommandList *list = view->frame->list;
-    const R_LightSet *set = nullptr;
-    if (!Sys_GpuFrameLights(list->passes, list->pass_count, &set))
-        return refuse(view, "two light sets, or more lights than a batch can name");
+    view->next_plan = 0;
+    if (!Sys_GpuFrameLights(list->passes, list->pass_count, set))
+        return refuse(view, "two light sets");
+    return Sys_GpuPlansMake(&view->plans, list->passes, list->pass_count, *set,
+                            &view->frame->look) ||
+           refuse(view, "no memory for the plans of a picture");
+}
+
+/** Draws the shadows of the frame, which every sheet reads. */
+static bool draw_shadows(SoftView *view, const R_LightSet *set) {
+    const R_CommandList *list = view->frame->list;
     stage_start(&view->timer, 1);
     if (set == nullptr || set->tile_count == 0) {
         stage_end(&view->timer, SOFT_STAGE_SHADOW);
@@ -935,7 +978,8 @@ const char *Soft_ViewDraw(SoftView *view, const SoftFrame *frame) {
     view->stages = (SoftStages){0};
     view->timer.stages = (SoftStages){0};
     Soft_KeepFrame(&view->keep, (size_t)view->full.width * view->full.height);
-    if (!draw_shadows(view))
+    const R_LightSet *set = nullptr;
+    if (!plan_frame(view, &set) || !draw_shadows(view, set))
         return view->refusal;
     if (frame->list->world_width != 0 && !draw_world(view, &from))
         return view->refusal;

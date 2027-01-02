@@ -43,7 +43,8 @@ static float listed(const Sys_GpuPlans *plans, const R_LightSet *set, uint32_t r
     const float *lists = Sys_GpuPlansRows(plans, &count);
     const size_t first = Sys_GpuLightRows(set) * MOTECH_LIGHT_ROW_ROWS;
     Test_Check(row >= first && row - first + at / 4u < count, "a list lies behind the lights and inside the stream");
-    return lists[(row - first) * 4u + at];
+    Test_Check(Sys_GpuPlansList(plans, set, row) == lists + (row - first) * 4u, "a processor finds the same list");
+    return Sys_GpuPlansList(plans, set, row)[at];
 }
 
 static void test_many_lights(void) {

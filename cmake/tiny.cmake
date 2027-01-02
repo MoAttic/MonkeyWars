@@ -14,7 +14,7 @@ add_library(rage_tiny STATIC
     code/tiny/tiny_bench.c
     code/tiny/tiny_scene.c)
 target_include_directories(rage_tiny PUBLIC "${PROJECT_SOURCE_DIR}/code")
-target_link_libraries(rage_tiny PUBLIC rage_options motech_core motech_render Threads::Threads m)
+target_link_libraries(rage_tiny PUBLIC rage_options motech_core motech_render motech_viewport Threads::Threads m)
 set_source_files_properties(code/tiny/tiny_bench.c PROPERTIES COMPILE_DEFINITIONS _DEFAULT_SOURCE)
 rw_warnings(rage_tiny)
 rage_safety(rage_tiny)

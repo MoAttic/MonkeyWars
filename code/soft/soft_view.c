@@ -49,7 +49,8 @@ typedef struct Layer {
     bool clears_color, clears_depth; /* neither for a batch */
     uint32_t clear_color;
     float clear_depth;
-    bool solid;     /* hides what lies behind it */
+    const SoftLevel *lies; /* the picture of the world, which covers all pixels, else nullptr */
+    bool solid;            /* hides what lies behind it */
     size_t run_end; /* the end of the run that starts here and whose pixels are found first, or 0 */
     bool screen;
 } Layer;
@@ -719,6 +720,12 @@ static bool add_batch(SoftView *view, const Paint *paint, const R_Pass *pass,
         return false;
     if (pass->lit && !fit_marks(view, &layer->paint, batch))
         return false;
+    if (pass->composite && layer->paint.plain && !layer->paint.smooth) {
+        layer->lies = &view->below.level[0];
+        layer->top = 0;
+        layer->bottom = view->onto->height;
+        return true;
+    }
     layer->solid = layer->paint.state.blend_mode == R_BLEND_NONE && layer->paint.depth_write;
     layer->screen = !layer->paint.depth_test;
     keep_batch(view, layer);
@@ -874,6 +881,12 @@ static void draw_band(void *context, uint32_t part) {
             stage_start(&timer, 1);
             clear_band(&canvas, count, layer);
             stage_end(&timer, SOFT_STAGE_CLEAR);
+        }
+        if (layer->lies != nullptr) {
+            const SoftPicture onto = {sheet->pixels, sheet->width, sheet->height};
+            stage_start(&timer, 1);
+            Soft_ImageLay(layer->lies, &onto, first, last);
+            stage_end(&timer, SOFT_STAGE_BLEND);
         }
         const Triangle *triangles = view->triangles + layer->first;
         for (size_t t = 0; t < layer->count; t++)

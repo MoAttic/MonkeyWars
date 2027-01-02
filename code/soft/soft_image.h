@@ -30,6 +30,12 @@ typedef struct SoftImage {
     uint64_t serial;  /* R_Texture.serial */
 } SoftImage;
 
+/** A picture of pixels, 0xAABBGGRR, rows from the top. */
+typedef struct SoftPicture {
+    uint32_t *pixels;
+    uint32_t width, height;
+} SoftPicture;
+
 /** The textures of a frame, at their places in the table of the renderer. */
 typedef struct SoftImages {
     SoftImage *set;
@@ -45,6 +51,16 @@ typedef struct SoftImages {
  * @return The image, which owns nothing.
  */
 SoftImage Soft_ImageOver(const uint8_t *texels, uint32_t width, uint32_t height);
+
+/**
+ * Lays an image over some rows of a picture, all of it over the whole picture. Each pixel takes the
+ * texel under its middle.
+ * @param from The image, at any size.
+ * @param onto The picture.
+ * @param first The first row.
+ * @param end The row after the last one.
+ */
+void Soft_ImageLay(const SoftLevel *from, const SoftPicture *onto, uint32_t first, uint32_t end);
 
 /**
  * Replaces the set. The smaller levels of a texture whose serial did not change stay.

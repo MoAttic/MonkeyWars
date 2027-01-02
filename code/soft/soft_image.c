@@ -17,6 +17,31 @@ SoftImage Soft_ImageOver(const uint8_t *texels, uint32_t width, uint32_t height)
                        .masked = (width & (width - 1u)) == 0 && (height & (height - 1u)) == 0};
 }
 
+/** Lays a row of an image over a row of a picture. */
+static void lay_row(const SoftLevel *from, uint32_t row, uint32_t *onto, uint32_t width) {
+    const uint8_t *texels = from->texels + (size_t)row * from->width * TEXEL_BYTES;
+    /* The way of a pixel in texels, rounded up, so a middle that falls between two takes the later
+     * one. It starts at the middle of the first pixel. */
+    const uint64_t step = (((uint64_t)from->width << 32u) + width - 1u) / width;
+    uint64_t at = step / 2u;
+    for (uint32_t x = 0; x < width; x++, at += step)
+        memcpy(&onto[x], texels + (size_t)(at >> 32u) * TEXEL_BYTES, TEXEL_BYTES);
+}
+
+void Soft_ImageLay(const SoftLevel *from, const SoftPicture *onto, uint32_t first, uint32_t end) {
+    uint32_t last = UINT32_MAX;
+    for (uint32_t y = first; y < end; y++) {
+        uint32_t *row = onto->pixels + (size_t)y * onto->width;
+        const uint32_t under =
+            (uint32_t)((2u * (uint64_t)y + 1u) * from->height / (2u * (uint64_t)onto->height));
+        if (under == last)
+            memcpy(row, row - onto->width, onto->width * sizeof *row);
+        else
+            lay_row(from, under, row, onto->width);
+        last = under;
+    }
+}
+
 /** Counts the bytes of every level but the first. */
 static size_t smaller_bytes(uint32_t width, uint32_t height) {
     size_t bytes = 0;

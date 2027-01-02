@@ -118,17 +118,22 @@ static void cast_pass(Square *square, const Job *job, const MoTechShadowTile *ti
 }
 
 /** Fills the coarse map of a square with the nearest depth under each cell. */
+SOFT_VARIANTS
 static void fill_cells(const Square *square, float cells[SQUARE_CELLS]) {
     const Paint *paint = &square->paint;
     const uint32_t step = (paint->right - paint->left) / SHADOW_CELLS;
     for (uint32_t cell = 0; cell < SQUARE_CELLS; cell++) {
         const uint32_t left = paint->left + cell % SHADOW_CELLS * step;
         const uint32_t top = paint->top + cell / SHADOW_CELLS * step;
-        float nearest = 1.0f;
+        Floats nearest = all_of(1.0f);
         for (uint32_t y = top; y < top + step; y++)
-            for (uint32_t x = left; x < left + step; x++)
-                nearest = fminf(nearest, square->depth[(size_t)y * square->side + x]);
-        cells[cell] = nearest;
+            for (uint32_t x = 0; x < step; x += CHUNK) {
+                Floats there = all_of(1.0f);
+                copy_lanes(&there, square->depth + (size_t)y * square->side + left + x,
+                           step - x < CHUNK ? step - x : CHUNK);
+                nearest = least(nearest, there);
+            }
+        cells[cell] = __builtin_reduce_min(nearest);
     }
 }
 

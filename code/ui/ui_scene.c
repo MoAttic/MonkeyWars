@@ -2573,7 +2573,7 @@ static int draw_trail_node(const Paint *paint, const MoTechRendererApi *r, const
     const MoTechImage *dot = UI_AssetsImage(paint->assets, UI_SHADE_DOT);
     if (!dot)
         return MOTECH_ERR_NOT_FOUND;
-    return UI_TrailDraw(r, dot, box, (uint8_t)lroundf((float)node_alpha(box->node) * in));
+    return UI_TrailDraw(r, dot, box, (uint8_t)lroundf((float)(node_alpha(box->node)) * in));
 }
 
 /**

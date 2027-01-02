@@ -89,6 +89,12 @@ static bool put_pixels(uint32_t *pixels, int width, int height, int x, int y) {
     return put || Sys_VideoFail("copy the picture into the window");
 }
 
+/** The show has the status of its capture too, so nothing waits for it. */
+static void capture_done(void *user, int status) {
+    (void)user;
+    (void)status;
+}
+
 /**
  * Computes a show that scales, turns or filters the picture, and puts it into the window.
  *
@@ -107,7 +113,7 @@ static int show_computed(const MoTechGpuShow *show) {
         if (!held.output)
             return MOTECH_ERR_NOMEM;
     }
-    const MoTechGpuReadback whole = {.rect = {.width = width, .height = height}, .pixels = held.output, .pixel_count = count};
+    const MoTechGpuReadback whole = {.rect = {.width = width, .height = height}, .pixels = held.output, .pixel_count = count, .done = capture_done};
     MoTechGpuShow captured = *show;
     captured.capture = &whole;
     const MoTechGpuApi *device = motech_gpu_soft_api(held.presenter);
@@ -300,7 +306,7 @@ static bool soft_draw(const R_CommandList *commands) {
     const bool alone = draws_alone();
     const SoftFrame frame = {.list = &shown,
                              .images = &held.images,
-                             .look = {.noise_seed = (float)Sys_NoiseSeed(),
+                             .look = {.noise_seed = (float)(Sys_NoiseSeed()),
                                       .brightness = sys_brightness,
                                       .texture_filter = sys_texture_filter,
                                       .world_smooth = sys_world_smooth,
@@ -555,4 +561,4 @@ const Sys_GpuDevice *Sys_GpuBackend(void) {
     return &device;
 }
 
-uint64_t Sys_GpuWindowFlags(void) { return SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN; }
+uint64_t Sys_GpuWindowFlags(void) { return SDL_WINDOW_RESIZABLE; }

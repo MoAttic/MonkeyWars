@@ -375,6 +375,9 @@ static void draw(const char *path) {
     draw_fade(FADE, out);
     draw_fade(FADE_THREE_POINT, out);
     draw_soft(out);
+    Sys_SetCrt(Sys_ShowFiltersSupported());
+    Test_Check(Sys_Present(), "the picture shows through the CRT filter");
+    Sys_SetCrt(false);
     Sys_Shutdown();
     Test_Check(fclose(out) == 0, "the pictures are stored");
 }

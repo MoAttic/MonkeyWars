@@ -292,9 +292,11 @@ static void place_pass(Paint *paint, const Sheet *sheet, const R_PassTarget *at)
     paint->depth_range = at->max_depth - at->min_depth;
     paint->right = sheet->width;
     paint->bottom = sheet->height;
-    const float end[2] = {at->viewport_x + at->viewport_w, at->viewport_y + at->viewport_h};
-    narrow(&paint->left, &paint->right, (int64_t)floorf(at->viewport_x), (int64_t)ceilf(end[0]));
-    narrow(&paint->top, &paint->bottom, (int64_t)floorf(at->viewport_y), (int64_t)ceilf(end[1]));
+    const float low[2] = {floorf(at->viewport_x), floorf(at->viewport_y)};
+    const float high[2] = {ceilf(at->viewport_x + at->viewport_w),
+                           ceilf(at->viewport_y + at->viewport_h)};
+    narrow(&paint->left, &paint->right, (int64_t)low[0], (int64_t)high[0]);
+    narrow(&paint->top, &paint->bottom, (int64_t)low[1], (int64_t)high[1]);
     narrow(&paint->left, &paint->right, at->scissor_x, (int64_t)at->scissor_x + at->scissor_w);
     narrow(&paint->top, &paint->bottom, at->scissor_y, (int64_t)at->scissor_y + at->scissor_h);
 }
@@ -343,8 +345,9 @@ static bool read_state(SoftView *view, Paint *paint, const R_Pass *pass, const R
     paint->depth_test = state->depth_test;
     paint->depth_write = state->depth_test && state->depth_write;
     paint->cut = 0;
+    const float cutoff = ceilf(fminf(fmaxf(state->alpha_cutoff, 0.0f), 1.0f) * (float)BRIGHT);
     if (state->alpha_compare == R_ALPHA_COMPARE_THRESHOLD)
-        paint->cut = (uint16_t)ceilf(fminf(fmaxf(state->alpha_cutoff, 0.0f), 1.0f) * (float)BRIGHT);
+        paint->cut = (uint16_t)cutoff;
     paint->reads_alpha = paint->cut > 0 || state->blend_mode != R_BLEND_NONE;
     paint->textured = state->combiner_mode != R_COMBINER_UNTEXTURED;
     paint->smooth = plan.shown_filter == R_FILTER_LINEAR;

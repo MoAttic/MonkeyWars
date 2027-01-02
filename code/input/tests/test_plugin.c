@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "in_held.h"
 #include "in_pad.h"
 #include "in_keymap.h"
 #include "in_life.h"
@@ -160,6 +161,21 @@ static bool menu_down(int seat, int target)
 }
 
 /**
+ * A mask of more actions than one word holds fills as many words as it takes and no more. The up key is held.
+ */
+static void held_mask_spans_words(void)
+{
+    enum { COUNT = 130 };
+    int actions[COUNT];
+    for (int i = 0; i < COUNT; ++i)
+        actions[i] = IN_Ids()->menu[i == 0 || i == 64 || i == COUNT - 1 ? IN_MENU_UP : IN_MENU_DOWN];
+    uint64_t held[IN_HELD_WORDS(COUNT) + 1];
+    memset(held, 0xFF, sizeof held);
+    IN_HeldMask(IN_PluginMaps()->shared, actions, COUNT, held);
+    TEST_CHECK(held[0] == 1u && held[1] == 1u && held[2] == 2u && held[3] == UINT64_MAX);
+}
+
+/**
  * Mouse buttons and menu actions follow the factory binds.
  */
 static void mouse_and_menu_follow_binds(void)
@@ -181,6 +197,7 @@ static void mouse_and_menu_follow_binds(void)
     InTest_Key(SDL_SCANCODE_UP, true);
     (void)InTest_Frame();
     TEST_CHECK(menu_down(0, IN_MENU_UP) && !menu_down(1, IN_MENU_UP));
+    held_mask_spans_words();
     /* Latched menu edge survives a subsequent zero-tick render frame before consume. */
     (void)InTest_Frame();
     TEST_CHECK(menu_down(0, IN_MENU_UP) && IN_ConsumeMenuEdges(1) == 0u);

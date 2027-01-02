@@ -43,6 +43,7 @@ static uint32_t menu_keys_held[IN_MENU_SEATS]; /* one bit for each pad key a pad
  * seat hold, and apart from it what the actions of its scripted pad hold, which counts once the seat is scripted. */
 static uint32_t menu_held[IN_MENU_SEATS];
 static uint32_t menu_scripted[IN_PLAYERS];
+static_assert(IN_MENU_COUNT <= 32, "the menu actions of a seat are one 32 bit mask");
 static bool spare_start_pending;
 static bool pointer_press_pending;
 static bool pointer_move_pending;
@@ -296,9 +297,11 @@ static void held_refresh(void)
         IN_ACT_DUP, IN_ACT_DDOWN, IN_ACT_DLEFT, IN_ACT_DRIGHT, IN_ACT_A, IN_ACT_B, IN_ACT_CUP, IN_ACT_L, IN_ACT_R,
     };
     IN_PadRefresh();
-    const uint32_t shared = maps.shared ? (uint32_t)IN_HeldMask(maps.shared, ids.menu, IN_MENU_COUNT) : 0u;
+    uint64_t shared = 0;
+    if (maps.shared)
+        IN_HeldMask(maps.shared, ids.menu, IN_MENU_COUNT, &shared);
     for (int seat = 0; seat < IN_MENU_SEATS; ++seat) {
-        uint32_t held = seat == 0 ? shared : 0u;
+        uint32_t held = seat == 0 ? (uint32_t)shared : 0u;
         for (int target = 0; menu_keys_held[seat] != 0u && target < IN_MENU_COUNT; ++target)
             if ((menu_keys_held[seat] & IN_KeymapMenuPadKeys(target)) != 0u)
                 held |= 1u << (unsigned)target;

@@ -30,6 +30,7 @@ typedef struct PlayerState {
     uint64_t actions;    /* the snapshot of the held actions, bit n for IN_Target n */
 } PlayerState;
 
+static_assert(IN_HELD_WORDS(IN_ACT_BUTTON_COUNT) == 1, "the snapshot of a player is one word");
 static PlayerState players[IN_PLAYERS];
 static uint64_t frame_serial = 1;
 static uint64_t mouse_taken_frame;
@@ -81,7 +82,9 @@ void IN_PadRefresh(void)
     const IN_Maps *maps = IN_PluginMaps();
     const IN_MapIds *ids = IN_Ids();
     for (int player = 0; player < IN_PLAYERS; ++player) {
-        const uint64_t held = maps && ids ? IN_HeldMask(maps->seat[player], ids->action, IN_ACT_BUTTON_COUNT) : 0u;
+        uint64_t held = 0;
+        if (maps && ids)
+            IN_HeldMask(maps->seat[player], ids->action, IN_ACT_BUTTON_COUNT, &held);
         players[player].pending |= pad_word(held & ~players[player].actions);
         players[player].actions = held;
     }

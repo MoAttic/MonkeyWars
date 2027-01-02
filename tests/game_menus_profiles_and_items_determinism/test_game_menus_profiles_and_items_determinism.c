@@ -463,6 +463,7 @@ static void case_movers(void) {
             mover.wait = 0;
             mover.x = mover.y = mover.targetX = mover.targetY = 0.0f;
             mover.velX = mover.velY = mover.accelX = mover.accelY = mover.rate = 0.0f;
+            mover.seconds = 0.0f; /* as OnScreen_StartMoverScript leaves it */
             reference_set(SIZES[size].width, SIZES[size].height);
             for (int tick = 0; tick < rate * 4 + 64; tick++) {
                 OnScreen_UpdateMoverScript(&mover);

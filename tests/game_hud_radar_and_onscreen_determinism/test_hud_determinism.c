@@ -702,6 +702,7 @@ static void check_counters(void) {
     const Run run = {480, 360, 480, 360, 1, 60, 1};
     reset(&run, 0xA5);
     seat_players(&run);
+    g_tickSeconds = GAME_AUTHORED_SECONDS;
     for (int frame = 0; frame < 3; ++frame) {
         Hud_FrameOpen();
         OnScreen_DrawStatusBars(&g_gameSession.hud);

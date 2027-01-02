@@ -7,6 +7,7 @@
 #include "PORT/HUMAN_SEAT.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/MELEE_VOCALS.H"
 #include "COMMON/LOADOUT.H"
 #include "COMMON/PICKUP_DEFINITIONS.H"
 #include "COMMON/WEAPON_RECORD.H"
@@ -564,6 +565,9 @@ void Playerai_ApplyDamagePacket(struct LevelActor *levelActor,
         return;
     }
     Playerai_CountHit(credited, packet);
+    if (credited != damaged && wasAlive) {
+        MeleeVocals_Hit(credited);
+    }
     if ((credited != damaged) && (damaged->computerControlled != 0)) {
         damaged->aiController->lastAttacker = credited;
         damaged->aiController->attackedSeconds = 5.0f / 3.0f;

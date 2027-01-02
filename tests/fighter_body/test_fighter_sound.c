@@ -85,6 +85,16 @@ bool Fighter_Shoots(const SharedPlayer *player) {
     (void)player;
     return s_shoots;
 }
+static bool s_holdsAttack; /* the battle cry setting holds the attack cue back */
+bool MeleeVocals_TakesPackAttack(SharedPlayer *player) {
+    (void)player;
+    return s_holdsAttack;
+}
+void MeleeVocals_Step(float seconds) {
+    (void)seconds;
+}
+void MeleeVocals_Reset(void) {
+}
 int Runner_BotPilot(void) {
     return 0;
 }
@@ -290,6 +300,12 @@ int main(void) {
     s_shoots = true;
     Test_Check(hears(30, " attack"), "a burst is one attack");
     s_shoots = false;
+    Fighter_SoundReset();
+    s_holdsAttack = true;
+    s_shoots = true;
+    Test_Check(hears(30, ""), "the battle cry setting holds the attack line back");
+    s_holdsAttack = s_shoots = false;
+    Fighter_SoundReset();
     for (int bot = 0; bot < 2; ++bot) {
         drive(&player, bot != 0);
         check_sight(&player, &foe);

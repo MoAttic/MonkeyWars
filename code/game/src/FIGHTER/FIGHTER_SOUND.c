@@ -25,6 +25,7 @@
 #include "PORT/FIGHTER_SOUND.H"
 #include "PORT/GAME_AUDIO.H"
 #include "PORT/GAME_FAIL.H"
+#include "PORT/MELEE_VOCALS.H"
 #include "PORT/TRIAL_PARTNER.H"
 #include "assets/pack_cast.h"
 #include "audio/s_events.h"
@@ -123,12 +124,16 @@ static void step_player(SharedPlayer *player) {
                                 .draw = motech_rng_unit_f32(Com_RngLocal(COM_RNG_QUIP))};
     const uint32_t started = FighterVoice_Step(&s_seats[seat_of(player)].voice, &moves, &lines);
     for (size_t i = 0; i < sizeof cues / sizeof *cues; ++i) {
-        if (started & cues[i].bit)
-            (void)Fighter_PlayCue(player, cues[i].name);
+        if ((started & cues[i].bit) == 0)
+            continue;
+        if (cues[i].bit == FIGHTER_CUE_ATTACK && MeleeVocals_TakesPackAttack(player))
+            continue;
+        (void)Fighter_PlayCue(player, cues[i].name);
     }
 }
 
 void Fighter_SoundStep(void) {
+    MeleeVocals_Step((float)g_tickSeconds);
     for (SharedPlayer *player = g_transientPlayerList; player != NULL; player = player->next) {
         if (player->record->look != 0)
             step_player(player);
@@ -137,6 +142,7 @@ void Fighter_SoundStep(void) {
 
 void Fighter_SoundReset(void) {
     memset(s_seats, 0, sizeof s_seats);
+    MeleeVocals_Reset();
 }
 
 void Fighter_PlaySelect(int number) {

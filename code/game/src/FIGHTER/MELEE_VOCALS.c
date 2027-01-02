@@ -87,8 +87,8 @@ static uint32_t screech_of(const SharedPlayer *player) {
 }
 
 bool MeleeVocals_CriesAtSight(const SharedPlayer *player) {
-    return in_melee(player) && (screech_of(player) != 0 || player->record->look != 0) &&
-           G_OptionInt("g_meleeBattleCries") == MELEE_CRIES_COMBAT;
+    const bool voiced = screech_of(player) != 0 || player->record->look != 0;
+    return in_melee(player) && voiced && G_OptionInt("g_meleeBattleCries") == MELEE_CRIES_COMBAT;
 }
 
 void MeleeVocals_Cry(SharedPlayer *player) {
